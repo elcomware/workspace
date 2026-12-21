@@ -11,6 +11,7 @@ use App\Contracts\Jurisdictions\TaxRate;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\JurisdictionLabels;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -61,7 +62,7 @@ final class JurisdictionController
                         'code' => $pack->code,
                         'kind' => $pack->kind,
                         'parent_code' => $pack->parentCode,
-                        'name' => $pack->name,
+                        'name' => JurisdictionLabels::pack($pack->name),
                         'framework' => $pack->framework,
                         'status' => $pack->status,
                         'verified' => $pack->verified,
@@ -80,7 +81,7 @@ final class JurisdictionController
                     ], $packs->accounts($selectedCode)),
                     'taxRates' => array_map(fn (TaxRate $rate): array => [
                         'code' => $rate->code,
-                        'name' => $rate->name,
+                        'name' => JurisdictionLabels::rule($rate->code, $rate->name),
                         'kind' => $rate->kind,
                         'rate' => $rate->rate,
                         'effective_from' => $rate->effectiveFrom,
@@ -147,13 +148,13 @@ final class JurisdictionController
             'code' => $pack->code,
             'kind' => $pack->kind,
             'parent_code' => $pack->parent_code,
-            'name' => $pack->name,
+            'name' => JurisdictionLabels::pack($pack->name),
             'country' => $pack->country,
             'currency' => $pack->currency,
             'framework' => $pack->framework,
             'status' => $pack->status,
             'verified' => $pack->verified_at !== null,
-            'source' => $pack->source,
+            'source' => JurisdictionLabels::source($pack->source),
             'verified_by' => $pack->verified_by,
             'verified_at' => $pack->verified_at?->toIso8601String(),
         ];
@@ -188,11 +189,11 @@ final class JurisdictionController
         foreach ($ordered as $row) {
             $map[$row->code] = [
                 'code' => $row->code,
-                'name' => $row->name,
+                'name' => JurisdictionLabels::rule($row->code, $row->name),
                 'authority' => $row->authority,
                 'frequency' => $row->frequency,
                 'due_rule' => $row->due_rule,
-                'source' => $row->source,
+                'source' => JurisdictionLabels::source($row->source),
                 'pack_code' => $row->pack_code,
             ];
         }

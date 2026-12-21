@@ -92,9 +92,17 @@
 }
 
 .nm-next {
+    display: block;
+    min-width: 0;
     font-variant-numeric: tabular-nums;
     font-weight: 560;
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.nm-next .nm-reference,
+.nm-next .nm-example {
+    display: block;
 }
 
 .nm-chip.vc-control[data-tone] {

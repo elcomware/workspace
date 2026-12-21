@@ -158,7 +158,7 @@ export function patternProblem(
     for (const piece of pieces) {
         if (piece.startsWith('{')) {
             if (!/^\{(SEQ:\d{1,2}|YYYY|YY|MM|FY|ENTITY|SCOPE)\}$/.test(piece)) {
-                return `${piece} is not a known part.`;
+                return t(':part is not a known part.', { part: piece });
             }
             tokens.push(piece.slice(1, -1));
         } else if (!/^[A-Za-z0-9\-/._]+$/.test(piece)) {
@@ -177,7 +177,9 @@ export function patternProblem(
     }
     const hasYear = tokens.includes('YYYY') || tokens.includes('YY');
     if (reset === 'yearly' && !hasYear) {
-        return t('Numbers that start again every year must show the year.');
+        return t(
+            'Numbers that start again every year must show the year, or two years would share the same number.',
+        );
     }
     if (reset === 'monthly' && !(hasYear && tokens.includes('MM'))) {
         return t(

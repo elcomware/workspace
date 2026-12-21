@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import './data-table-phone.css';
 import { HelpTip } from './HelpTip';
 import { Panel } from './Panel';
@@ -308,6 +309,7 @@ function FacetFilter({
     selected: string[];
     onChange: (values: string[]) => void;
 }) {
+    const { t } = useT();
     const [find, setFind] = useState('');
     const needle = norm(find);
     const shown = needle
@@ -316,7 +318,7 @@ function FacetFilter({
     const chosen = new Set(selected);
     return (
         <Popover
-            label={'Filter ' + label}
+            label={t('Filter: :label', { label })}
             active={selected.length > 0}
             trigger={
                 <>
@@ -329,8 +331,8 @@ function FacetFilter({
         >
             <input
                 type="search"
-                aria-label={'Search ' + label + ' values'}
-                placeholder={'Search ' + label.toLowerCase()}
+                aria-label={t('Search values: :label', { label })}
+                placeholder={t('Search: :label', { label })}
                 value={find}
                 onChange={(e) => setFind(e.target.value)}
             />
@@ -346,7 +348,7 @@ function FacetFilter({
                         ])
                     }
                 >
-                    Select all
+                    {t('Select all')}
                 </button>
                 <button
                     type="button"
@@ -355,10 +357,13 @@ function FacetFilter({
                         onChange(selected.filter((v) => !drop.has(v)));
                     }}
                 >
-                    None
+                    {t('None')}
                 </button>
             </div>
-            <ul className="et-facets" aria-label={label + ' values'}>
+            <ul
+                className="et-facets"
+                aria-label={t('Values: :label', { label })}
+            >
                 {shown.map((o) => (
                     <li key={o.value}>
                         <label>
@@ -380,7 +385,9 @@ function FacetFilter({
                         </label>
                     </li>
                 ))}
-                {!shown.length && <li className="et-facet-empty">No values</li>}
+                {!shown.length && (
+                    <li className="et-facet-empty">{t('No values')}</li>
+                )}
             </ul>
         </Popover>
     );
@@ -399,6 +406,7 @@ export function RowMenu({
     close: () => void;
     label: string;
 }) {
+    const { t } = useT();
     const dialog = useRef<HTMLDialogElement>(null);
     useLayoutEffect(() => {
         const node = dialog.current!;
@@ -435,7 +443,7 @@ export function RowMenu({
         <dialog
             ref={dialog}
             className="ew-menu"
-            aria-label={'Actions for ' + label}
+            aria-label={t('Actions for :name', { name: label })}
             onCancel={close}
             onClick={(e) => {
                 if (e.target === e.currentTarget) close();
@@ -470,13 +478,16 @@ export function RowMenu({
                     <strong>{label}</strong>
                     <button
                         type="button"
-                        aria-label="Close actions"
+                        aria-label={t('Close actions')}
                         onClick={close}
                     >
                         <X size={15} />
                     </button>
                 </header>
-                <div role="menu" aria-label={'Actions for ' + label}>
+                <div
+                    role="menu"
+                    aria-label={t('Actions for :name', { name: label })}
+                >
                     {actions.map((a, i) => {
                         const Icon = a.icon;
                         return (
@@ -521,13 +532,13 @@ function TableToolbar({
 export function DataTable<T extends { id: RowId }>({
     rows,
     columns,
-    title = 'Records',
+    title: givenTitle,
     heading,
     toolbarHost,
     tools,
     buildActions,
     help,
-    empty = 'No records yet.',
+    empty,
     bulk = [],
     selectable,
     actions,
@@ -540,13 +551,15 @@ export function DataTable<T extends { id: RowId }>({
     serverState,
     onQueryChange,
 }: DataProps<T>) {
+    const { t } = useT();
     const identity = useId();
     const phone = useSyncExternalStore(
         subscribePhone,
         isPhone,
         desktopSnapshot,
     );
-    const tableId = id ?? title;
+    const tableId = id ?? givenTitle ?? 'Records';
+    const title = givenTitle ?? t('Records');
     const server = !!serverState;
     const scrolling = mode === 'scroll';
 
@@ -822,9 +835,11 @@ export function DataTable<T extends { id: RowId }>({
                     <Search size={16} />
                     <input
                         type="search"
-                        aria-label={'Search ' + title}
+                        aria-label={t('Search: :label', { label: title })}
                         placeholder={
-                            toolbarHost || phone ? 'Search' : 'Search records'
+                            toolbarHost || phone
+                                ? t('Search')
+                                : t('Search records')
                         }
                         value={searchText}
                         onChange={(e) => {
@@ -835,7 +850,7 @@ export function DataTable<T extends { id: RowId }>({
                     {searchText && !filterCount && (
                         <button
                             type="button"
-                            aria-label="Clear search"
+                            aria-label={t('Clear search')}
                             onClick={clear}
                         >
                             <X size={15} />
@@ -846,12 +861,12 @@ export function DataTable<T extends { id: RowId }>({
                     <button
                         type="button"
                         aria-expanded={expanded}
-                        aria-label="Filters"
+                        aria-label={t('Filters')}
                         aria-controls={identity}
                         onClick={() => expand(!expanded)}
                     >
                         <SlidersHorizontal size={15} />
-                        <span className="et-filter-label">Filters</span>
+                        <span className="et-filter-label">{t('Filters')}</span>
                         {filterCount > 0 && (
                             <span className="et-badge">{filterCount}</span>
                         )}
@@ -860,7 +875,7 @@ export function DataTable<T extends { id: RowId }>({
                 {filterCount > 0 && !expanded && (
                     <button
                         type="button"
-                        aria-label="Clear filters"
+                        aria-label={t('Clear filters')}
                         onClick={clear}
                     >
                         <X size={15} />
@@ -869,22 +884,25 @@ export function DataTable<T extends { id: RowId }>({
                 {sortable.length > 0 && (
                     <div className="et-phone-sort">
                         <Popover
-                            label={'Sort ' + title}
+                            label={t('Sort: :label', { label: title })}
                             active={!!q.sort}
                             trigger={
                                 <>
-                                    <ChevronsUpDown size={16} /> Sort
+                                    <ChevronsUpDown size={16} /> {t('Sort')}
                                 </>
                             }
                         >
-                            <strong>Sort</strong>
+                            <strong>{t('Sort')}</strong>
                             <span className="et-sort-status" aria-live="polite">
                                 {q.sort && sortColumn
-                                    ? sortColumn.label +
-                                      (q.sort.dir === 'asc'
-                                          ? ' · ascending'
-                                          : ' · descending')
-                                    : 'Original order'}
+                                    ? q.sort.dir === 'asc'
+                                        ? t(':label · ascending', {
+                                              label: sortColumn.label,
+                                          })
+                                        : t(':label · descending', {
+                                              label: sortColumn.label,
+                                          })
+                                    : t('Original order')}
                             </span>
                             {sortable.map((c) => {
                                 const active =
@@ -900,12 +918,18 @@ export function DataTable<T extends { id: RowId }>({
                                         variant="ghost"
                                         aria-pressed={!!active}
                                         aria-label={
-                                            c.label +
-                                            (active?.dir === 'asc'
-                                                ? ': sort descending'
+                                            active?.dir === 'asc'
+                                                ? t(':label: sort descending', {
+                                                      label: c.label,
+                                                  })
                                                 : active?.dir === 'desc'
-                                                  ? ': clear sorting'
-                                                  : ': sort ascending')
+                                                  ? t(':label: clear sorting', {
+                                                        label: c.label,
+                                                    })
+                                                  : t(
+                                                        ':label: sort ascending',
+                                                        { label: c.label },
+                                                    )
                                         }
                                         onClick={() => sortBy(c.key)}
                                     >
@@ -919,27 +943,29 @@ export function DataTable<T extends { id: RowId }>({
                 )}
                 {columns.length > 1 && (
                     <Popover
-                        label="Choose columns"
-                        buttonLabel="Choose columns"
+                        label={t('Choose columns')}
+                        buttonLabel={t('Choose columns')}
                         active={hidden.length > 0}
                         trigger={
                             <>
                                 <Columns3 size={16} />
-                                <span className="et-export-label">Columns</span>
+                                <span className="et-export-label">
+                                    {t('Columns')}
+                                </span>
                             </>
                         }
                     >
                         <div className="et-popover-bar">
-                            <strong>Columns</strong>
+                            <strong>{t('Columns')}</strong>
                             <button
                                 type="button"
                                 disabled={!hidden.length}
                                 onClick={() => chooseHidden([])}
                             >
-                                Show all
+                                {t('Show all')}
                             </button>
                         </div>
-                        <ul className="et-facets" aria-label="Columns">
+                        <ul className="et-facets" aria-label={t('Columns')}>
                             {columns.map((c) => {
                                 const on = !hidden.includes(c.key);
                                 return (
@@ -973,8 +999,8 @@ export function DataTable<T extends { id: RowId }>({
                 )}
                 <button
                     type="button"
-                    aria-label={'Export ' + title + ' as CSV'}
-                    title="Export selection or filtered records"
+                    aria-label={t('Export :title as CSV', { title })}
+                    title={t('Export selection or filtered records')}
                     disabled={!total}
                     onClick={() =>
                         exportRows(
@@ -1013,7 +1039,7 @@ export function DataTable<T extends { id: RowId }>({
                     ))}
                     {filterCount > 0 && (
                         <button type="button" onClick={clear}>
-                            <X size={15} /> Clear filters
+                            <X size={15} /> {t('Clear filters')}
                         </button>
                     )}
                 </div>
@@ -1022,17 +1048,18 @@ export function DataTable<T extends { id: RowId }>({
                 <div
                     className="et-bulk"
                     role="toolbar"
-                    aria-label="Bulk actions"
+                    aria-label={t('Bulk actions')}
                 >
                     <span>
-                        <Check size={15} /> {chosen.length} selected
+                        <Check size={15} />{' '}
+                        {t(':count selected', { count: chosen.length })}
                     </span>
                     {!server && all && chosen.length < sorted.length && (
                         <button
                             type="button"
                             onClick={() => pick(sorted, true)}
                         >
-                            Select all {sorted.length}
+                            {t('Select all :count', { count: sorted.length })}
                         </button>
                     )}
                     {bulk.map((a, i) => {
@@ -1055,7 +1082,7 @@ export function DataTable<T extends { id: RowId }>({
                     })}
                     <button
                         type="button"
-                        aria-label="Clear selection"
+                        aria-label={t('Clear selection')}
                         onClick={() => tick(new Map())}
                     >
                         <X size={15} />
@@ -1069,13 +1096,13 @@ export function DataTable<T extends { id: RowId }>({
                 ref={scroller}
                 tabIndex={0}
                 role="region"
-                aria-label={title + ' table'}
+                aria-label={t('Table: :title', { title })}
             >
                 {phone ? (
                     <div
                         className="et-cards"
                         role="list"
-                        aria-label={title + ' records'}
+                        aria-label={t('Records: :title', { title })}
                     >
                         {selection && (
                             <label className="et-card-select-all">
@@ -1083,8 +1110,8 @@ export function DataTable<T extends { id: RowId }>({
                                     type="checkbox"
                                     aria-label={
                                         scrolling
-                                            ? 'Select loaded rows'
-                                            : 'Select page'
+                                            ? t('Select loaded rows')
+                                            : t('Select page')
                                     }
                                     checked={all}
                                     disabled={!visible.length}
@@ -1094,8 +1121,8 @@ export function DataTable<T extends { id: RowId }>({
                                     onChange={() => pick(visible, !all)}
                                 />
                                 {scrolling
-                                    ? 'Select loaded rows'
-                                    : 'Select page'}
+                                    ? t('Select loaded rows')
+                                    : t('Select page')}
                             </label>
                         )}
                         {visible.map((row) => {
@@ -1115,9 +1142,9 @@ export function DataTable<T extends { id: RowId }>({
                                         {selection && (
                                             <input
                                                 type="checkbox"
-                                                aria-label={
-                                                    'Select ' + name(row)
-                                                }
+                                                aria-label={t('Select :name', {
+                                                    name: name(row),
+                                                })}
                                                 checked={checked.has(row.id)}
                                                 onChange={(e) =>
                                                     pick(
@@ -1135,17 +1162,17 @@ export function DataTable<T extends { id: RowId }>({
                                                 ? phoneTitle.render
                                                     ? phoneTitle.render(row)
                                                     : phoneTitle.value(row)
-                                                : 'Record'}
+                                                : t('Record')}
                                         </div>
                                         {actions && (
                                             <div className="et-action">
                                                 {menuItems?.length ? (
                                                     <Button
                                                         variant="icon"
-                                                        aria-label={
-                                                            'Actions for ' +
-                                                            name(row)
-                                                        }
+                                                        aria-label={t(
+                                                            'Actions for :name',
+                                                            { name: name(row) },
+                                                        )}
                                                         aria-expanded={
                                                             menu?.id === row.id
                                                         }
@@ -1163,7 +1190,11 @@ export function DataTable<T extends { id: RowId }>({
                                                         />
                                                     </Button>
                                                 ) : (
-                                                    <span aria-label="No permitted actions">
+                                                    <span
+                                                        aria-label={t(
+                                                            'No permitted actions',
+                                                        )}
+                                                    >
                                                         —
                                                     </span>
                                                 )}
@@ -1210,8 +1241,8 @@ export function DataTable<T extends { id: RowId }>({
                                             type="checkbox"
                                             aria-label={
                                                 scrolling
-                                                    ? 'Select loaded rows'
-                                                    : 'Select page'
+                                                    ? t('Select loaded rows')
+                                                    : t('Select page')
                                             }
                                             checked={all}
                                             disabled={!visible.length}
@@ -1266,7 +1297,7 @@ export function DataTable<T extends { id: RowId }>({
                                 })}
                                 {actions && (
                                     <th scope="col" className="et-action">
-                                        Actions
+                                        {t('Actions')}
                                     </th>
                                 )}
                             </tr>
@@ -1287,10 +1318,10 @@ export function DataTable<T extends { id: RowId }>({
                                                 <td className="et-check">
                                                     <input
                                                         type="checkbox"
-                                                        aria-label={
-                                                            'Select ' +
-                                                            name(row)
-                                                        }
+                                                        aria-label={t(
+                                                            'Select :name',
+                                                            { name: name(row) },
+                                                        )}
                                                         checked={checked.has(
                                                             row.id,
                                                         )}
@@ -1322,10 +1353,14 @@ export function DataTable<T extends { id: RowId }>({
                                                     {menuItems?.length ? (
                                                         <button
                                                             type="button"
-                                                            aria-label={
-                                                                'Actions for ' +
-                                                                name(row)
-                                                            }
+                                                            aria-label={t(
+                                                                'Actions for :name',
+                                                                {
+                                                                    name: name(
+                                                                        row,
+                                                                    ),
+                                                                },
+                                                            )}
                                                             aria-expanded={
                                                                 menu?.id ===
                                                                 row.id
@@ -1343,7 +1378,11 @@ export function DataTable<T extends { id: RowId }>({
                                                             />
                                                         </button>
                                                     ) : (
-                                                        <span aria-label="No permitted actions">
+                                                        <span
+                                                            aria-label={t(
+                                                                'No permitted actions',
+                                                            )}
+                                                        >
                                                             —
                                                         </span>
                                                     )}
@@ -1376,8 +1415,8 @@ export function DataTable<T extends { id: RowId }>({
             {!visible.length && (
                 <p className="et-empty">
                     {rows.length || total
-                        ? 'No records match your filters.'
-                        : empty}
+                        ? t('No records match your filters.')
+                        : (empty ?? t('No records yet.'))}
                 </p>
             )}
             {menu && selected && available.length > 0 && (
@@ -1391,12 +1430,15 @@ export function DataTable<T extends { id: RowId }>({
             <footer className="et-pager">
                 <span aria-live="polite">
                     {scrolling
-                        ? `${visible.length} of ${total} loaded`
-                        : `${first}–${last} of ${total}`}
+                        ? t(':count of :total loaded', {
+                              count: visible.length,
+                              total,
+                          })
+                        : t(':first–:last of :total', { first, last, total })}
                 </span>
                 {!scrolling && (
                     <label>
-                        Rows
+                        {t('Rows')}
                         <input
                             className="et-per"
                             type="number"
@@ -1404,7 +1446,7 @@ export function DataTable<T extends { id: RowId }>({
                             min={1}
                             max={MAX_PER_PAGE}
                             list={identity + '-sizes'}
-                            aria-label="Rows per page"
+                            aria-label={t('Rows per page')}
                             value={perDraft ?? String(q.perPage)}
                             onFocus={(e) => e.target.select()}
                             onChange={(e) => {
@@ -1436,11 +1478,11 @@ export function DataTable<T extends { id: RowId }>({
                     </label>
                 )}
                 {pages > 1 && (
-                    <nav className="et-pages" aria-label="Pagination">
+                    <nav className="et-pages" aria-label={t('Pagination')}>
                         <button
                             type="button"
                             disabled={page === 1}
-                            aria-label="First page"
+                            aria-label={t('First page')}
                             onClick={() => go(1)}
                         >
                             <ChevronsLeft />
@@ -1448,7 +1490,7 @@ export function DataTable<T extends { id: RowId }>({
                         <button
                             type="button"
                             disabled={page === 1}
-                            aria-label="Previous page"
+                            aria-label={t('Previous page')}
                             onClick={() => go(page - 1)}
                         >
                             <ChevronLeft />
@@ -1466,7 +1508,9 @@ export function DataTable<T extends { id: RowId }>({
                                 <button
                                     type="button"
                                     key={n}
-                                    aria-label={'Page ' + n}
+                                    aria-label={t('Page :number', {
+                                        number: n,
+                                    })}
                                     aria-current={
                                         n === page ? 'page' : undefined
                                     }
@@ -1479,7 +1523,7 @@ export function DataTable<T extends { id: RowId }>({
                         <button
                             type="button"
                             disabled={page === pages}
-                            aria-label="Next page"
+                            aria-label={t('Next page')}
                             onClick={() => go(page + 1)}
                         >
                             <ChevronRight />
@@ -1487,7 +1531,7 @@ export function DataTable<T extends { id: RowId }>({
                         <button
                             type="button"
                             disabled={page === pages}
-                            aria-label="Last page"
+                            aria-label={t('Last page')}
                             onClick={() => go(pages)}
                         >
                             <ChevronsRight />

@@ -52,13 +52,10 @@ export function ArchiveEntityDialog({
                 className="le-dialog"
                 role="dialog"
                 aria-modal="true"
-                aria-label={`Archive ${target.name}`}
+                aria-label={t('Archive :name?', { name: target.name })}
             >
                 <header className="le-dialog-head">
-                    <h2>
-                        {t('Archive')}
-                        {target.name}?
-                    </h2>
+                    <h2>{t('Archive :name?', { name: target.name })}</h2>
                     <Button
                         variant="icon"
                         size="sm"

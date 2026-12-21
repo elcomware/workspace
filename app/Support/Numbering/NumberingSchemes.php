@@ -108,19 +108,19 @@ final class NumberingSchemes
         $pattern = trim($pattern);
 
         if ($legalEntityId !== null && ! $definition['per_entity']) {
-            throw ValidationException::withMessages(['legal_entity_id' => 'This record type is numbered for the whole organisation.']);
+            throw ValidationException::withMessages(['legal_entity_id' => __('This record type is numbered for the whole organisation.')]);
         }
         $problem = NumberPattern::validate($pattern, $reset);
         if ($problem !== null) {
             throw ValidationException::withMessages(['pattern' => $problem]);
         }
         if ($startAt < 1 || $startAt > 99999999) {
-            throw ValidationException::withMessages(['start_at' => 'Enter a starting number of 1 or more.']);
+            throw ValidationException::withMessages(['start_at' => __('Enter a starting number of 1 or more.')]);
         }
         if ($legalEntityId !== null) {
             $owned = DB::table('legal_entities')->where('organization_id', $organizationId)->where('id', $legalEntityId)->exists();
             if (! $owned) {
-                throw ValidationException::withMessages(['legal_entity_id' => 'Choose one of your legal entities.']);
+                throw ValidationException::withMessages(['legal_entity_id' => __('Choose one of your legal entities.')]);
             }
         }
 
@@ -145,7 +145,7 @@ final class NumberingSchemes
 
             $used = DB::table('numbering_counters')->where('scheme_id', $scheme->id)->where('last_value', '>=', $scheme->startAt)->exists();
             if ($used && (int) $scheme->startAt !== $startAt) {
-                throw ValidationException::withMessages(['start_at' => 'The starting number cannot change once a number has been used.']);
+                throw ValidationException::withMessages(['start_at' => __('The starting number cannot change once a number has been used.')]);
             }
 
             DB::table('numbering_schemes')->where('id', $scheme->id)->update([

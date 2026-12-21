@@ -89,9 +89,9 @@ export function buildNumberingColumns(
             value: (r) => r.next_number,
             render: (r) => (
                 <span className="nm-next">
-                    {r.next_number}
+                    <span className="nm-reference">{r.next_number}</span>
                     {r.scope_label && (
-                        <span className="nm-example">{' ' + t('example')}</span>
+                        <span className="nm-example">{t('example')}</span>
                     )}
                 </span>
             ),

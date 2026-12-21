@@ -294,15 +294,15 @@ export function NumberingEditPanel({
                 </div>
                 <div>
                     <span className="nm-muted">
-                        {t('On')}
-                        {f.date(january)}
+                        {t('On :date', { date: f.date(january) })}
                     </span>
                     <strong>{nextYear}</strong>
                 </div>
                 {scheme.scope_label && (
                     <span className="nm-muted nm-wide">
-                        {t('Shown with the example')}{' '}
-                        {scheme.scope_label.toLowerCase()} ABC.
+                        {t('Example with :scope ABC.', {
+                            scope: scheme.scope_label.toLowerCase(),
+                        })}
                     </span>
                 )}
             </div>

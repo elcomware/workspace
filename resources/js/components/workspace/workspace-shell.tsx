@@ -224,11 +224,9 @@ export function WorkspaceShell({
                         <Link
                             className="ws-brand"
                             href={model.home}
-                            aria-label={
-                                t('Elcomware') +
-                                model.label.toLowerCase() +
-                                ' home'
-                            }
+                            aria-label={t('Elcomware: :area home', {
+                                area: model.label,
+                            })}
                         >
                             <img
                                 src={slotUrl('brand.app_icon') || brandMark()}

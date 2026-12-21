@@ -8,6 +8,7 @@ use App\Contracts\Jurisdictions\JurisdictionPacks;
 use App\Contracts\Jurisdictions\PackSummary;
 use App\Models\Membership;
 use App\Models\Organization;
+use App\Support\JurisdictionLabels;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -42,7 +43,7 @@ final class LegalEntityController
 
         $countries = array_map(fn (PackSummary $pack): array => [
             'code' => $pack->code,
-            'name' => $pack->name,
+            'name' => JurisdictionLabels::pack($pack->name),
             'currency' => $pack->currency,
             'framework' => $pack->framework,
             'status' => $pack->status,
