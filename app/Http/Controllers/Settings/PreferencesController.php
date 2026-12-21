@@ -7,6 +7,7 @@ use App\Services\AccountViewData;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -21,6 +22,19 @@ class PreferencesController extends Controller
             'locales' => self::LOCALES,
             'timezones' => \DateTimeZone::listIdentifiers(),
         ]);
+    }
+
+    public function updateLanguage(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'locale' => ['required', 'string', Rule::in(config('app.available_locales', []))],
+        ]);
+
+        $request->user()->forceFill([
+            'locale' => $validated['locale'] === 'fr' ? 'fr-TG' : 'en-GB',
+        ])->save();
+
+        return back(303);
     }
 
     public function update(Request $request): RedirectResponse

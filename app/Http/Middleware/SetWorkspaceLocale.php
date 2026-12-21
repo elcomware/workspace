@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
@@ -12,7 +13,9 @@ final class SetWorkspaceLocale
     public function handle(Request $request, Closure $next): Response
     {
         $previous = App::currentLocale();
-        $language = strtolower(explode('-', str_replace('_', '-', $request->user()?->locale ?? 'en'), 2)[0]);
+        $user = $request->user();
+        $preferred = $user instanceof User ? $user->locale : 'en';
+        $language = strtolower(explode('-', str_replace('_', '-', $preferred), 2)[0]);
         App::setLocale(in_array($language, config('app.available_locales', []), true) ? $language : 'en');
 
         try {
