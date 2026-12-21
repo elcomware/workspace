@@ -1,0 +1,338 @@
+import { InvoiceDialogs } from './InvoiceDialogs';
+import { InvoiceRegister } from './InvoiceRegister';
+import { ProjectBalances } from './ProjectBalances';
+import { ReceiptsTable } from './ReceiptsTable';
+import type { Ctx, Invoice } from './types';
+import type { BillingState } from './invoice-utils';
+import {
+    Action,
+    Metrics,
+    Strip,
+    field,
+    submit,
+    sum,
+} from '@/components/v11/OperationsKit';
+import { CircleDollarSign, HandCoins, NotebookPen, Plus } from 'lucide-react';
+import {
+    invoiceNumber,
+    received,
+    balance,
+    ageing,
+    prepareDocument,
+} from './invoice-utils';
+import { router } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
+import { useFormat } from '@/lib/format';
+
+export function InvoicesSection({ ctx }: { ctx: Ctx }) {
+    const formatter = useFormat();
+    const { billing, work } = ctx;
+    const base = ctx.base;
+    const q = '?entity=' + ctx.entityId;
+    const today = billing.today;
+    const invoices = billing.invoices;
+    const projects = billing.projects;
+    const initialScope =
+        new URLSearchParams(window.location.search).get('project') ?? '';
+    const [edit, setEdit] = useState<Invoice | 'new'>();
+    const [scope, setScope] = useState(
+        projects.some((p) => p.id === initialScope) ? initialScope : '',
+    );
+    const [project, setProject] = useState(scope || projects[0]?.id || '');
+    const [printed, setPrinted] = useState<Invoice>();
+    const [payment, setPayment] = useState<Invoice>();
+    const [issuing, setIssuing] = useState<Invoice[]>([]);
+    const [issueNote, setIssueNote] = useState('');
+    const [bucket, setBucket] = useState('');
+    const [page, setPage] = useState('Invoices');
+    const current = edit === 'new' ? undefined : edit;
+    const selected = projects.find((p) => p.id === project);
+    const invoiced = (projectId: string, except = '') =>
+        sum(
+            invoices
+                .filter((i) => i.projectId === projectId && i.id !== except)
+                .map((i) => i.amount),
+        );
+    const unbilled = selected?.accepted
+        ? selected.accepted - invoiced(project, current?.id)
+        : 0;
+    const scoped = invoices.filter((i) => !scope || i.projectId === scope);
+    const outstanding = (items: Invoice[]) =>
+        sum(items.filter((i) => i.status === 'Issued').map(balance));
+    const rows = scoped.filter((i) => !bucket || ageing(i, today) === bucket);
+    const client = (i: Invoice) => projects.find((p) => p.id === i.projectId);
+    const payments = scoped
+        .flatMap((i) => [
+            ...i.payments.map((p) => ({
+                ...p,
+                id: i.id + '-' + p.id,
+                invoice: i,
+            })),
+            ...(i.status === 'Paid' && !i.payments.length
+                ? [
+                      {
+                          id: 'historical-' + i.id,
+                          invoice: i,
+                          amount: i.amount,
+                          date: '',
+                          reference: 'Opening balance',
+                          author: 'Imported',
+                      },
+                  ]
+                : []),
+        ])
+        .sort((a, b) => b.date.localeCompare(a.date));
+    const accounts = projects
+        .filter((p) => !scope || p.id === scope)
+        .map((p) => {
+            const list = invoices.filter((i) => i.projectId === p.id);
+            const contract = p.accepted ?? 0;
+
+            return {
+                ...p,
+                agreed: p.accepted !== null,
+                contract,
+                remaining: contract - invoiced(p.id),
+                open: outstanding(list),
+                billed: invoiced(p.id),
+                paid: sum(list.map(received)),
+            };
+        });
+    const goProject = (id: string) =>
+        router.visit(work + '/delivery?open=' + encodeURIComponent(id));
+
+    function open(i?: Invoice, pid?: string) {
+        setProject(i?.projectId || pid || scope || projects[0]?.id || '');
+        setEdit(i || 'new');
+    }
+
+    const save = async (d: FormData) => {
+        const title = field(d, 'title');
+
+        if (!title) {
+            throw Error('Describe the work you are billing for.');
+        }
+
+        const data = {
+            projectId: Number(field(d, 'projectId')),
+            title,
+            amount: Number(field(d, 'amount')),
+            due: field(d, 'due'),
+        };
+        const ok = current
+            ? await submit('put', base + '/invoices/' + current.id + q, data)
+            : await submit('post', base + '/invoices' + q, data);
+
+        if (ok) {
+            if (scope && scope !== String(data.projectId)) {
+                setScope(String(data.projectId));
+            }
+
+            setPage('Invoices');
+            setBucket('');
+        }
+
+        return ok;
+    };
+    const issue = () =>
+        submit('post', base + '/invoices/issue' + q, {
+            ids: issuing.map((i) => Number(i.id)),
+        });
+    const collect = async (data: FormData) => {
+        if (!payment) {
+            return false;
+        }
+
+        const amount = Number(field(data, 'amount'));
+        const ref = field(data, 'reference');
+
+        if (
+            !Number.isSafeInteger(amount) ||
+            amount < 1 ||
+            amount > balance(payment)
+        ) {
+            throw Error('Enter a whole amount up to the outstanding balance.');
+        }
+
+        return submit(
+            'post',
+            base + '/invoices/' + payment.id + '/payments' + q,
+            {
+                amount,
+                date: field(data, 'date'),
+                reference: ref || null,
+            },
+        );
+    };
+    const remind = (i: Invoice) =>
+        prepareDocument(work, {
+            kind: 'Email',
+            title: 'Follow-up on ' + invoiceNumber(i.reference),
+            recipient: i.client,
+            reference: i.reference,
+            body: [
+                'Hello ' + (i.client || 'team') + ',',
+                'Our records show an outstanding balance of ' +
+                    formatter.money(balance(i)) +
+                    ' on ' +
+                    invoiceNumber(i.reference) +
+                    ' for ' +
+                    i.title +
+                    '.',
+                'The due date is ' +
+                    formatter.date(i.due) +
+                    '. If payment is already on its way, please share the reference so we can reconcile it.',
+                'Thank you.',
+            ].join('\n\n'),
+        });
+
+    useEffect(() => {
+        if (printed) {
+            window.print();
+            setPrinted(undefined);
+        }
+    }, [printed]);
+    const b: BillingState = {
+        ctx,
+        formatter,
+        today,
+        base,
+        work,
+        billing,
+        invoices,
+        projects,
+        scoped,
+        rows,
+        payments,
+        accounts,
+        scope,
+        setScope,
+        project,
+        setProject,
+        bucket,
+        setBucket,
+        edit,
+        setEdit,
+        current,
+        selected,
+        unbilled,
+        issuing,
+        setIssuing,
+        issueNote,
+        setIssueNote,
+        payment,
+        setPayment,
+        printed,
+        setPrinted,
+        outstanding,
+        client,
+        goProject,
+        open,
+        remind,
+        save,
+        issue,
+        collect,
+        setPage,
+    };
+
+    return (
+        <div className="op">
+            <Strip
+                title="Sales invoices"
+                caption="Bill in stages and reconcile receipts against each invoice. No bills or funds are sent."
+            >
+                <div className="op-actions op-account">
+                    <select
+                        aria-label="Project account"
+                        value={scope}
+                        onChange={(e) => {
+                            setScope(e.target.value);
+                            setBucket('');
+                        }}
+                    >
+                        <option value="">All project accounts</option>
+                        {projects.map((p) => (
+                            <option key={p.id} value={p.id}>
+                                {p.client} · {p.name}
+                            </option>
+                        ))}
+                    </select>
+                    {scope && (
+                        <button
+                            className="op-link"
+                            onClick={() => goProject(scope)}
+                        >
+                            Open project
+                        </button>
+                    )}
+                </div>
+                <div className="op-actions">
+                    {billing.canPayroll && (
+                        <button
+                            className="op-btn"
+                            onClick={() => router.visit(work + '/payroll')}
+                        >
+                            Payroll approvals · {billing.payrollAwaiting}
+                        </button>
+                    )}
+                    {ctx.canManage &&
+                        (projects.length ? (
+                            <Action icon={Plus} onClick={() => open()}>
+                                New invoice
+                            </Action>
+                        ) : (
+                            <Action
+                                icon={Plus}
+                                onClick={() => router.visit(work + '/delivery')}
+                            >
+                                View projects
+                            </Action>
+                        ))}
+                </div>
+            </Strip>
+            <Metrics
+                items={[
+                    [
+                        'Drafts',
+                        formatter.money(
+                            sum(
+                                scoped
+                                    .filter((i) => i.status === 'Draft')
+                                    .map((i) => i.amount),
+                            ),
+                        ),
+                        NotebookPen,
+                    ],
+                    [
+                        'Outstanding',
+                        formatter.money(outstanding(scoped)),
+                        CircleDollarSign,
+                    ],
+                    [
+                        'Received',
+                        formatter.money(sum(scoped.map(received))),
+                        HandCoins,
+                    ],
+                ]}
+            />
+            <nav
+                aria-label="Financial records"
+                className="suite-tabs op-actions ws-view-strip"
+            >
+                {['Invoices', 'Project balances', 'Receipts'].map((v) => (
+                    <button
+                        aria-pressed={page === v}
+                        key={v}
+                        onClick={() => setPage(v)}
+                    >
+                        {v}
+                    </button>
+                ))}
+            </nav>
+            {page === 'Invoices' && <InvoiceRegister b={b} />}
+            {page === 'Project balances' && <ProjectBalances b={b} />}
+            {page === 'Receipts' && <ReceiptsTable b={b} />}
+            <InvoiceDialogs b={b} />
+        </div>
+    );
+}

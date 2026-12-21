@@ -1,0 +1,752 @@
+import './settings.css';
+import { DataTable } from '@/components/v11/DataTable';
+import { Link, router, usePage } from '@inertiajs/react';
+import {
+    Building2,
+    Plus,
+    Trash2,
+    ArrowUp,
+    ArrowDown,
+    UserRound,
+    Globe2,
+    ListChecks,
+    Save,
+    ShieldCheck,
+    Undo2,
+    UsersRound,
+} from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+
+import type { AccessPageProps, PublicContact } from '../types';
+
+const same = (a: PublicContact, b: PublicContact) =>
+    a.organisation === b.organisation &&
+    a.address === b.address &&
+    a.email === b.email &&
+    a.phone === b.phone &&
+    JSON.stringify(a.socials) === JSON.stringify(b.socials);
+
+const tabs = [
+    ['organisation', 'Organisation', Building2],
+    ['access', 'Team access', UsersRound],
+    ['permissions', 'Permissions', ListChecks],
+] as const;
+
+type Props = Pick<
+    AccessPageProps,
+    | 'organization'
+    | 'contact'
+    | 'members'
+    | 'invitations'
+    | 'roles'
+    | 'permissions'
+    | 'memberRoles'
+    | 'capabilities'
+    | 'myMembershipId'
+>;
+
+export function SettingsDesk(props: Props) {
+    const base = `/work/${props.organization.slug}/access`;
+    const initial = new URL(usePage().url, 'http://localhost').searchParams.get(
+        'tab',
+    );
+    const active = tabs.find((t) => t[0] === initial)?.[0] ?? 'organisation';
+
+    return (
+        <div className="ws-set org-settings">
+            <nav
+                aria-label="Settings sections"
+                className="suite-tabs ws-view-strip"
+            >
+                {tabs.map(([key, label, Icon]) => (
+                    <Link
+                        key={key}
+                        href={base + '?tab=' + key}
+                        preserveState
+                        aria-current={active === key ? 'page' : undefined}
+                    >
+                        <Icon size={16} />
+                        {label}
+                    </Link>
+                ))}
+                <Link href="/settings/profile">
+                    <UserRound size={16} />
+                    My profile
+                </Link>
+            </nav>
+            <div className="ws-box ws-prefs">
+                <div hidden={active !== 'organisation'}>
+                    <ContactSettings
+                        base={base}
+                        contact={props.contact}
+                        can={props.capabilities.manageOrganisation}
+                    />
+                </div>
+                {active === 'access' && <TeamAccess base={base} {...props} />}
+                {active === 'permissions' && (
+                    <Permissions base={base} {...props} />
+                )}
+            </div>
+        </div>
+    );
+}
+
+function ContactSettings({
+    base,
+    contact,
+    can,
+}: {
+    base: string;
+    contact: Props['contact'];
+    can: boolean;
+}) {
+    const saved = contact.draft;
+    const published = contact.published;
+    const [edits, setEdits] = useState<PublicContact>();
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState('');
+    const current = edits ?? saved;
+    const dirty = !same(current, saved);
+    const pending = !same(saved, published);
+    const blocked = saving || !can;
+    const socials = current.socials;
+    const update = (change: Partial<PublicContact>) =>
+        setEdits({ ...current, ...change });
+    function move(index: number, delta: number) {
+        const next = [...socials];
+        next.splice(index + delta, 0, ...next.splice(index, 1));
+        update({ socials: next });
+    }
+    function save(publish: boolean) {
+        if (blocked) {
+            return;
+        }
+
+        setSaving(true);
+        const { organisation, address, email, phone } = current;
+        router.put(
+            `${base}/contact`,
+            {
+                contact: { organisation, address, email, phone },
+                socials,
+                publish,
+            },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onSuccess: () => {
+                    setEdits(undefined);
+                    setError('');
+                },
+                onError: (errors) =>
+                    setError(Object.values(errors)[0] ?? 'Not saved.'),
+                onFinish: () => setSaving(false),
+            },
+        );
+    }
+
+    return (
+        <section
+            className="ew-contact-settings"
+            aria-labelledby="ew-contact-title"
+        >
+            <div className="org-heading">
+                <div>
+                    <h2 id="ew-contact-title">
+                        <Building2 size={19} /> Organisation
+                    </h2>
+                    <p>
+                        Choose what appears on the public website. Empty fields
+                        stay hidden.
+                    </p>
+                </div>
+                <strong>
+                    {dirty
+                        ? 'Unsaved changes'
+                        : pending
+                          ? 'Draft saved'
+                          : 'Up to date'}
+                </strong>
+            </div>
+            <fieldset disabled={blocked} className="org-panels">
+                <div className="org-card">
+                    <h3>Public contact details</h3>
+                    <label>
+                        Company name
+                        <input
+                            value={current.organisation}
+                            maxLength={90}
+                            onChange={(e) =>
+                                update({ organisation: e.target.value })
+                            }
+                        />
+                    </label>
+                    <label>
+                        Public email
+                        <input
+                            type="email"
+                            value={current.email}
+                            placeholder="hello@example.org"
+                            onChange={(e) => update({ email: e.target.value })}
+                        />
+                    </label>
+                    <label>
+                        Public phone
+                        <input
+                            type="tel"
+                            value={current.phone}
+                            placeholder="+228 …"
+                            onChange={(e) => update({ phone: e.target.value })}
+                        />
+                    </label>
+                    <label>
+                        Office or postal address
+                        <textarea
+                            rows={3}
+                            maxLength={350}
+                            value={current.address}
+                            onChange={(e) =>
+                                update({ address: e.target.value })
+                            }
+                        />
+                    </label>
+                </div>
+                <div className="org-card">
+                    <div className="org-heading">
+                        <h3>Social profiles</h3>
+                        <button
+                            disabled={socials.length >= 30}
+                            onClick={() =>
+                                update({
+                                    socials: [
+                                        ...socials,
+                                        { label: '', url: '' },
+                                    ],
+                                })
+                            }
+                        >
+                            <Plus size={16} />
+                            Add link
+                        </button>
+                    </div>
+                    <p>
+                        Add any network with a public HTTPS link. The order here
+                        matches the footer.
+                    </p>
+                    {!socials.length && (
+                        <div className="org-empty">
+                            No social links to display.
+                        </div>
+                    )}
+                    {socials.map((row, i) => (
+                        <div className="org-social" key={i}>
+                            <div className="org-heading">
+                                <strong>Profile {i + 1}</strong>
+                                <div className="org-tools">
+                                    <button
+                                        aria-label={
+                                            'Move profile ' + (i + 1) + ' up'
+                                        }
+                                        disabled={!i}
+                                        onClick={() => move(i, -1)}
+                                    >
+                                        <ArrowUp size={15} />
+                                    </button>
+                                    <button
+                                        aria-label={
+                                            'Move profile ' + (i + 1) + ' down'
+                                        }
+                                        disabled={i === socials.length - 1}
+                                        onClick={() => move(i, 1)}
+                                    >
+                                        <ArrowDown size={15} />
+                                    </button>
+                                    <button
+                                        aria-label={'Remove profile ' + (i + 1)}
+                                        onClick={() =>
+                                            update({
+                                                socials: socials.filter(
+                                                    (_, n) => n !== i,
+                                                ),
+                                            })
+                                        }
+                                    >
+                                        <Trash2 size={15} />
+                                    </button>
+                                </div>
+                            </div>
+                            <div className="org-pair">
+                                {(['label', 'url'] as const).map((field) => (
+                                    <label key={field}>
+                                        {field === 'label'
+                                            ? 'Network name'
+                                            : 'Profile URL'}
+                                        <input
+                                            type={
+                                                field === 'url' ? 'url' : 'text'
+                                            }
+                                            placeholder={
+                                                field === 'url'
+                                                    ? 'https://…'
+                                                    : 'Network'
+                                            }
+                                            value={row[field]}
+                                            maxLength={
+                                                field === 'url' ? 350 : 60
+                                            }
+                                            onChange={(e) =>
+                                                update({
+                                                    socials: socials.map(
+                                                        (item, n) =>
+                                                            n === i
+                                                                ? {
+                                                                      ...item,
+                                                                      [field]:
+                                                                          e
+                                                                              .target
+                                                                              .value,
+                                                                  }
+                                                                : item,
+                                                    ),
+                                                })
+                                            }
+                                        />
+                                    </label>
+                                ))}
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            </fieldset>
+            {error && <p role="alert">{error}</p>}
+            {!can && <p>Only organisation managers can edit these details.</p>}
+            {pending && <p>Saved changes are waiting for publication.</p>}
+            <div className="ew-contact-actions">
+                {dirty && (
+                    <button
+                        onClick={() => setEdits(undefined)}
+                        disabled={saving}
+                    >
+                        <Undo2 size={15} />
+                        Discard edits
+                    </button>
+                )}
+                <button
+                    disabled={blocked || !dirty}
+                    onClick={() => save(false)}
+                >
+                    <Save size={16} />
+                    Save contact draft
+                </button>
+                <button
+                    className="ws-action"
+                    disabled={blocked || (!dirty && !pending)}
+                    onClick={() => save(true)}
+                >
+                    <Globe2 size={16} />
+                    Publish contact details
+                </button>
+            </div>
+        </section>
+    );
+}
+
+function TeamAccess({
+    base,
+    organization,
+    members,
+    invitations,
+    roles,
+    memberRoles,
+    capabilities,
+    myMembershipId,
+}: Props & { base: string }) {
+    const [busy, setBusy] = useState(false);
+    const pending = invitations.filter((i) => !i.accepted_at && !i.expired);
+    const [error, setError] = useState('');
+    const roleOf = (id: number) => memberRoles[id];
+
+    function change(memberId: number, roleId: number) {
+        router.put(
+            `${base}/members/${memberId}/role`,
+            { role_id: roleId },
+            {
+                onStart: () => setBusy(true),
+                onFinish: () => setBusy(false),
+                preserveScroll: true,
+                preserveState: true,
+                onSuccess: () => setError(''),
+                onError: (errors) =>
+                    setError(Object.values(errors)[0] ?? 'Not saved.'),
+            },
+        );
+    }
+
+    function add(e: FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+        const form = e.currentTarget;
+        const data = new FormData(form);
+        const email = data.get('email');
+        const role = data.get('role');
+
+        if (typeof email !== 'string' || typeof role !== 'string') {
+            return;
+        }
+
+        router.post(
+            `${base}/invitations`,
+            { email: email.trim(), role_id: +role },
+            {
+                onStart: () => setBusy(true),
+                onFinish: () => setBusy(false),
+                preserveScroll: true,
+                preserveState: true,
+                onSuccess: () => {
+                    form.reset();
+                    setError('');
+                },
+                onError: (errors) =>
+                    setError(Object.values(errors)[0] ?? 'Not saved.'),
+            },
+        );
+    }
+
+    return (
+        <section>
+            <div className="org-heading">
+                <div>
+                    <h2>Team access</h2>
+                    <p>
+                        Manage organisation roles. Changes take effect
+                        immediately.
+                    </p>
+                </div>
+                <strong>
+                    {members.filter((m) => m.status === 'active').length} active
+                </strong>
+            </div>
+            {error && <p role="alert">{error}</p>}
+            {capabilities.manageInvitations && (
+                <form className="org-invite" onSubmit={add}>
+                    <input
+                        disabled={busy}
+                        aria-label="Member email"
+                        name="email"
+                        type="email"
+                        required
+                        maxLength={254}
+                        placeholder="Member email"
+                    />
+                    <select aria-label="Role" name="role" required>
+                        {roles.map((r) => (
+                            <option key={r.id} value={r.id}>
+                                {r.title}
+                            </option>
+                        ))}
+                    </select>
+                    <button disabled={busy} className="ws-action">
+                        Invite member
+                    </button>
+                </form>
+            )}
+            {pending.length > 0 && (
+                <details className="org-pending">
+                    <summary>Pending invitations · {pending.length}</summary>
+                    {pending.map((i) => (
+                        <p key={i.id}>
+                            {i.email} · {i.role_title} · Expires{' '}
+                            {new Date(i.expires_at).toLocaleDateString()}
+                        </p>
+                    ))}
+                </details>
+            )}
+            <DataTable
+                id={'team-access-' + organization.slug}
+                title="Members"
+                rows={members.map((m) => ({
+                    ...m,
+                    id: String(m.id),
+                    role: roleOf(m.id)?.role_title ?? 'No role',
+                }))}
+                columns={[
+                    {
+                        key: 'name',
+                        label: 'Team member',
+                        value: (m) => m.name,
+                        render: (m) => (
+                            <strong>
+                                {m.name}
+                                {Number(m.id) === myMembershipId
+                                    ? ' (you)'
+                                    : ''}
+                            </strong>
+                        ),
+                    },
+                    { key: 'email', label: 'Email', value: (m) => m.email },
+                    {
+                        key: 'status',
+                        label: 'Status',
+                        value: (m) => m.status,
+                        filter: true,
+                    },
+                    {
+                        key: 'role',
+                        label: 'Organisation role',
+                        value: (m) => m.role,
+                        filter: true,
+                        render: (m) =>
+                            Number(m.id) === myMembershipId ||
+                            !capabilities.manageMembers ? (
+                                m.role
+                            ) : (
+                                <select
+                                    aria-label={'Role for ' + m.name}
+                                    disabled={busy}
+                                    value={roleOf(Number(m.id))?.role_id ?? ''}
+                                    onChange={(e) =>
+                                        change(
+                                            Number(m.id),
+                                            Number(e.target.value),
+                                        )
+                                    }
+                                >
+                                    {!roleOf(Number(m.id)) && (
+                                        <option value="" disabled>
+                                            No role
+                                        </option>
+                                    )}
+                                    {roles.map((r) => (
+                                        <option key={r.id} value={r.id}>
+                                            {r.title}
+                                        </option>
+                                    ))}
+                                </select>
+                            ),
+                    },
+                ]}
+            />
+        </section>
+    );
+}
+
+function Permissions({
+    roles,
+    permissions,
+    base,
+    capabilities,
+    memberRoles,
+    myMembershipId,
+}: Props & { base: string }) {
+    const [search, setSearch] = useState('');
+    const [selected, select] = useState(roles[0]?.id);
+    const role = roles.find((r) => r.id === selected);
+    const [draft, edit] = useState<number[]>();
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    const [heldOnly, limit] = useState(false);
+    const ids = draft ?? role?.permission_ids ?? [];
+    const dirty = Boolean(
+        role &&
+        (ids.length !== role.permission_ids.length ||
+            ids.some((id) => !role.permission_ids.includes(id))),
+    );
+    const own = memberRoles[myMembershipId]?.role_id === selected;
+    const can = capabilities.manageRoles && !own;
+    const visible = permissions.filter(
+        (p) =>
+            (!heldOnly || ids.includes(p.id)) &&
+            (p.code + ' ' + p.description)
+                .toLowerCase()
+                .includes(search.toLowerCase().trim()),
+    );
+    const options = {
+        preserveScroll: true,
+        onStart: () => setBusy(true),
+        onFinish: () => setBusy(false),
+        onError: (errors: Record<string, string>) =>
+            setError(Object.values(errors)[0]),
+        onSuccess: () => {
+            setError('');
+            edit(undefined);
+        },
+    };
+    return (
+        <section>
+            <div className="org-heading">
+                <div>
+                    <h2>Role permissions</h2>
+                    <p>
+                        Select a role to review its permissions across the
+                        workspace.
+                    </p>
+                </div>
+                <strong>{roles.length} roles</strong>
+            </div>
+            {capabilities.manageRoles && (
+                <details className="org-pending">
+                    <summary>Create a role</summary>
+                    <form
+                        className="org-invite"
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            const form = e.currentTarget;
+                            const data = new FormData(form);
+                            const title = data.get('title');
+                            const code = data.get('code');
+                            if (
+                                typeof title !== 'string' ||
+                                typeof code !== 'string'
+                            )
+                                return;
+                            router.post(
+                                base + '/roles',
+                                {
+                                    title,
+                                    code,
+                                },
+                                {
+                                    ...options,
+                                    onSuccess: (page) => {
+                                        form.reset();
+                                        setError('');
+                                        const created = (
+                                            page.props.roles as Props['roles']
+                                        ).find(
+                                            (r) => r.code === data.get('code'),
+                                        );
+                                        if (created) select(created.id);
+                                        edit(undefined);
+                                        limit(false);
+                                        setSearch('');
+                                    },
+                                },
+                            );
+                        }}
+                    >
+                        <input
+                            aria-label="Role title"
+                            name="title"
+                            required
+                            placeholder="Role title"
+                            maxLength={120}
+                        />
+                        <input
+                            aria-label="Role code"
+                            name="code"
+                            required
+                            pattern="[a-z0-9_]+"
+                            placeholder="role_code"
+                            maxLength={60}
+                        />
+                        <button disabled={dirty || busy} className="ws-action">
+                            Create role
+                        </button>
+                    </form>
+                </details>
+            )}
+            {error && <p role="alert">{error}</p>}
+            <div className="org-roles">
+                <div className="org-card">
+                    {roles.map((r) => (
+                        <button
+                            key={r.id}
+                            aria-pressed={selected === r.id}
+                            disabled={busy || (dirty && selected !== r.id)}
+                            onClick={() => {
+                                select(r.id);
+                                edit(undefined);
+                                setError('');
+                            }}
+                        >
+                            <ShieldCheck size={15} />
+                            {r.title}
+                            <small>{r.permission_ids.length}</small>
+                        </button>
+                    ))}
+                </div>
+                {role && (
+                    <div className="org-card">
+                        <div className="org-heading">
+                            <h3>{role.title}</h3>
+                            <strong>
+                                {ids.length} of {permissions.length} granted
+                            </strong>
+                        </div>
+                        {own && (
+                            <p>
+                                Ask another administrator to change your own
+                                role.
+                            </p>
+                        )}
+                        <div className="org-tools">
+                            <input
+                                type="search"
+                                aria-label="Find permission"
+                                placeholder="Find a permission"
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                            />
+                            <button
+                                aria-pressed={heldOnly}
+                                onClick={() => limit(!heldOnly)}
+                            >
+                                Granted only
+                            </button>
+                        </div>
+                        {dirty && (
+                            <div className="org-heading">
+                                <button
+                                    disabled={busy}
+                                    onClick={() => edit(undefined)}
+                                >
+                                    Discard changes
+                                </button>
+                                <button
+                                    className="ws-action"
+                                    disabled={!can || busy}
+                                    onClick={() =>
+                                        router.put(
+                                            base +
+                                                '/roles/' +
+                                                role.id +
+                                                '/permissions',
+                                            { permission_ids: ids },
+                                            options,
+                                        )
+                                    }
+                                >
+                                    Save permissions
+                                </button>
+                            </div>
+                        )}
+                        {!visible.length && <p>No matching permissions.</p>}
+                        <div className="org-perms">
+                            {visible.map((p) => (
+                                <label key={p.id}>
+                                    <input
+                                        type="checkbox"
+                                        checked={ids.includes(p.id)}
+                                        disabled={busy || !can}
+                                        onChange={(e) =>
+                                            edit(
+                                                e.target.checked
+                                                    ? [...ids, p.id]
+                                                    : ids.filter(
+                                                          (id) => id !== p.id,
+                                                      ),
+                                            )
+                                        }
+                                    />
+                                    <span>
+                                        <b>{p.code}</b>
+                                        <small>{p.description}</small>
+                                    </span>
+                                </label>
+                            ))}
+                        </div>
+                    </div>
+                )}
+            </div>
+        </section>
+    );
+}

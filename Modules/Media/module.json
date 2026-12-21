@@ -1,0 +1,9 @@
+{
+    "name": "Media",
+    "alias": "media",
+    "description": "Private shared-media libraries and folder workflows",
+    "keywords": ["media"],
+    "priority": 0,
+    "providers": ["Modules\\Media\\Providers\\MediaServiceProvider"],
+    "files": []
+}

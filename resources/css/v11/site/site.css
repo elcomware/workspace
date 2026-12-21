@@ -1,0 +1,21 @@
+/* Public website (prototype-v11 Astro site): base layer, header/footer directory, locale picker. */
+@import './site-tokens.css';
+@import './global.css';
+@import './directory.css';
+@import './locale.css';
+@import './short-hero.css';
+/* pages/404.astro (scoped style) */
+.lost {
+    padding-block: var(--space);
+}
+.lost h1 {
+    margin-block: 1.4rem;
+    max-width: 19ch;
+}
+.lost h1 span {
+    display: block;
+    color: var(--accent);
+}
+.lost a {
+    margin: 1.75rem 0.7rem 0 0;
+}

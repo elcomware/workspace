@@ -1,0 +1,89 @@
+/* Ported from prototype components/LibrarySample.astro (scoped style made global) */
+.library-sample {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(140deg, #1b251f55, #38302735);
+    display: grid;
+    place-items: center;
+    container-type: size;
+    pointer-events: none;
+}
+.library-window {
+    width: min(79cqw, 130cqh);
+    color: #164338;
+    background: #f9f4e8;
+    border-radius: 0.4em;
+    box-shadow:
+        0 0.6em 1.8em #13171260,
+        0 0.1em 0.5em #1b27195e;
+    font:
+        540 min(2.45cqw, 4cqh)/1.25 'Inter',
+        sans-serif;
+    letter-spacing: -0.01em;
+    overflow: hidden;
+    transform: rotate(-3deg);
+}
+.library-bar,
+.library-info,
+.library-info span {
+    display: flex;
+    align-items: center;
+}
+.library-bar,
+.library-info {
+    padding: 1em 1.25em;
+    gap: 0.6em;
+}
+.library-bar b {
+    font-weight: 670;
+}
+.library-bar svg,
+.library-info svg {
+    height: 1.3em;
+    width: 1.3em;
+    flex: none;
+}
+.library-bar i {
+    margin-inline-start: auto;
+    border-block: 0.13em solid currentColor;
+    width: 1.5em;
+    height: 0.57em;
+}
+.library-feature {
+    padding: 0.7em 1.5em;
+    background: #164338;
+    color: #fcf7da;
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    align-items: center;
+    gap: 0.5em;
+}
+.library-feature span {
+    font-size: 0.85em;
+    font-weight: 650;
+    color: #f1bd63;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+.library-feature b {
+    font:
+        italic 500 3.15em/0.95 'Newsreader',
+        serif;
+    letter-spacing: -0.04em;
+    display: block;
+    margin-top: 0.34em;
+    text-wrap: balance;
+}
+[dir='rtl'] .library-feature b {
+    font: 600 2.5em/1.14 sans-serif;
+    letter-spacing: 0;
+}
+.library-feature svg {
+    width: 100%;
+}
+.library-info {
+    justify-content: space-between;
+}
+.library-info span {
+    gap: 0.45em;
+}

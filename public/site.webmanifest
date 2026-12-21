@@ -1,0 +1,19 @@
+{
+  "name": "Elcomware \u2014 Tools for Work",
+  "short_name": "Elcomware",
+  "theme_color": "#181E2A",
+  "background_color": "#0F131B",
+  "display": "standalone",
+  "icons": [
+    {
+      "src": "/android-chrome-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/android-chrome-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

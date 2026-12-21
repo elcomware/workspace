@@ -1,0 +1,157 @@
+import { useEffect, useState } from 'react';
+import { Glyph } from './Glyph';
+import { icons } from '../lib/icons';
+import type { Lang } from '../lib/model';
+import {
+    imageURL,
+    pageHref,
+    type Layout,
+    type PageBlock,
+} from '../lib/page-blocks';
+import { localDownload } from '../lib/resources';
+import '../../../../css/v11/site/pageBlocks.css';
+
+export type Article = {
+    title: string;
+    description?: string | null;
+    blocks: PageBlock[];
+};
+
+export function Section({ block, lang }: { block: PageBlock; lang: Lang }) {
+    if (!block.visible || block.kind === 'built-in') return null;
+    const { en, icon, kind, tone, pattern, flipped } = block;
+    const copy = block[lang];
+    const marker = copy.marker || en.marker;
+    const title = copy.title || en.title;
+    const text = copy.text || en.text;
+    const action = copy.action || en.action;
+    const image = block.media?.[0]?.url || imageURL(block.image);
+    const link = pageHref(block.href, lang);
+    const download =
+        link.startsWith('/downloads/') ||
+        link.startsWith('/media/slot/site.download.');
+    return (
+        <section
+            className="pbx-section"
+            id={block.anchor || undefined}
+            data-align={block.align}
+            data-spacing={block.spacing}
+            data-pbx="section"
+            data-kind={kind}
+            data-tone={tone}
+            data-pattern={pattern}
+        >
+            <div
+                className="wrap pbx-inner"
+                data-photo={image ? 'true' : undefined}
+                data-flip={flipped || undefined}
+            >
+                <div className="pbx-body">
+                    {(marker || icon) && (
+                        <div className="pbx-label">
+                            {Object.hasOwn(icons, icon) && (
+                                <Glyph name={icon} />
+                            )}
+                            {marker}
+                        </div>
+                    )}
+                    {title && <h2 className="pbx-heading">{title}</h2>}
+                    {text
+                        .trim()
+                        .split(/\n\s*\n/)
+                        .map((part, i) => {
+                            if (!part.trim()) return null;
+                            const lines = part.split('\n');
+                            return lines.every((line) =>
+                                line.startsWith('- '),
+                            ) ? (
+                                <ul className="pbx-list" key={i}>
+                                    {lines.map((line, j) => (
+                                        <li className="pbx-line" key={j}>
+                                            {line.slice(2)}
+                                        </li>
+                                    ))}
+                                </ul>
+                            ) : (
+                                <p key={i} className="pbx-text">
+                                    {part}
+                                </p>
+                            );
+                        })}
+                    {action && link && (
+                        <a
+                            className="btn pbx-action"
+                            href={localDownload(link, lang, lang)}
+                            download={download}
+                            rel={
+                                kind === 'download' && !download
+                                    ? 'noreferrer'
+                                    : undefined
+                            }
+                        >
+                            <Glyph name={download ? 'cloud' : 'arrow'} />
+                            {action}
+                        </a>
+                    )}
+                </div>
+                {image && (
+                    <figure className="pbx-photo">
+                        {(block.media?.length
+                            ? block.media
+                            : [{ id: 0, url: image }]
+                        ).map((file) => (
+                            <img
+                                key={file.id}
+                                src={file.url}
+                                alt={copy.alt || en.alt}
+                                loading="lazy"
+                            />
+                        ))}{' '}
+                    </figure>
+                )}
+            </div>
+        </section>
+    );
+}
+
+// Only the builder's same-origin frame receives unsaved edits, never a public endpoint.
+export function usePreview(home = false) {
+    const [layout, setLayout] = useState<Layout>();
+    useEffect(() => {
+        if (window.parent === window) return;
+        const params = new URLSearchParams(location.search);
+        const token = params.get('layout-preview');
+        const slug = home ? '/' : params.get('slug');
+        if (!token || !slug) return;
+        function receive(event: MessageEvent) {
+            if (
+                event.origin !== location.origin ||
+                event.source !== window.parent ||
+                event.data?.layoutToken !== token
+            )
+                return;
+            const draft: Layout | undefined = event.data.layout;
+            if (draft && draft.slug === (home ? '/' : '/' + slug))
+                setLayout(draft);
+        }
+        function preventNavigation(event: Event) {
+            if (
+                event.type === 'submit' ||
+                (event.target instanceof Element && event.target.closest('a'))
+            ) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+            }
+        }
+        window.addEventListener('message', receive);
+        document.addEventListener('click', preventNavigation, true);
+        document.addEventListener('submit', preventNavigation, true);
+        window.parent.postMessage({ layoutReady: token }, location.origin);
+        return () => {
+            window.removeEventListener('message', receive);
+            document.removeEventListener('click', preventNavigation, true);
+            document.removeEventListener('submit', preventNavigation, true);
+        };
+    }, [home]);
+    return layout;
+}

@@ -1,0 +1,32 @@
+import type { LucideIcon } from 'lucide-react';
+
+export type NavigationLink = { label: string; href: string; icon: LucideIcon };
+export type NavEntry = NavigationLink & {
+    key: string;
+    badge?: number;
+    exactOnly?: boolean;
+    ownHeading?: boolean;
+    heading?: string;
+};
+export type NavSection = { name: string; links: NavEntry[] };
+
+/** A shell receives a complete navigation model. No implicit staff links are appended. */
+export type WorkspaceNavigation = {
+    home: string;
+    label: string;
+    brand: string;
+    role: string;
+    search: string;
+    sections: NavSection[];
+    searchItems?: { key: string; label: string; href: string; group: string }[];
+    expanded?: string;
+    preferenceKey: string;
+    alert?: { href: string; label: string; title: string; active: boolean };
+    profile?: NavigationLink[];
+    tools?: NavigationLink[];
+    switcher?: {
+        label: string;
+        value: string;
+        options: { label: string; href: string; value: string }[];
+    };
+};

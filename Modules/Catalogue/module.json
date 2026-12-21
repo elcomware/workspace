@@ -1,0 +1,9 @@
+{
+    "name": "Catalogue",
+    "alias": "catalogue",
+    "description": "Independent service groups, offers, dated pricing windows and deliverables",
+    "keywords": ["catalogue", "services", "offers", "pricing"],
+    "priority": 0,
+    "providers": ["Modules\\Catalogue\\Providers\\CatalogueServiceProvider"],
+    "files": []
+}

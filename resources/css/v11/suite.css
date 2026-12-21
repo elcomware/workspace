@@ -1,0 +1,380 @@
+:root {
+    --canvas: #10151d;
+    --surface: #19222d;
+    --ink: #edf1f5;
+    --quiet: #b2bcc9;
+    --accent: #edc781;
+    --field: #111922;
+    --chip: #242f3e;
+    --rule: #384451;
+    --danger: #ffaca6;
+    --success: #7bd4af;
+    --ws-gold: #e4bd76;
+    color-scheme: dark;
+}
+:root[data-theme='light'] {
+    --canvas: #edeae2;
+    --surface: #f8f6f0;
+    --ink: #242925;
+    --quiet: #545b57;
+    --accent: #775019;
+    --field: #fffdf8;
+    --chip: #e8e3d8;
+    --rule: #c8c3b8;
+    --danger: #973b2d;
+    --success: #226551;
+    --ws-panel: var(--surface);
+    --ws-bg: var(--canvas);
+    color-scheme: light;
+}
+.suite {
+    display: grid;
+    gap: var(--ws-gap, 12px);
+    color: var(--ink);
+    font-size: var(--fs-md);
+    line-height: 1.55;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    container-type: inline-size;
+}
+.suite :is(h1, h2, h3, h4, p) {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+.suite :is(h1, h2, h3, h4) {
+    font-weight: 590;
+    line-height: 1.26;
+    letter-spacing: -0.025em;
+    text-wrap: pretty;
+}
+.suite h1 {
+    font-size: clamp(1.5rem, 2.7vw, 2.3rem);
+}
+.suite h2 {
+    font-size: clamp(1.15rem, 1.8vw, 1.45rem);
+}
+.suite h3 {
+    font-size: var(--fs-lg);
+}
+.suite small,
+.suite-muted {
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+    line-height: 1.55;
+}
+.suite-card {
+    min-width: 0;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    box-shadow: var(--cut-frame);
+    border-radius: var(--r-md);
+    padding: clamp(12px, 1.15vw, 18px);
+}
+.suite-head,
+.suite-row,
+.suite-tabs {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+.suite-head {
+    justify-content: space-between;
+    gap: 9px;
+}
+.suite-card > :is(.suite-head, h2, h3):not(:last-child) {
+    margin-bottom: 10px;
+}
+.suite-grid,
+.suite-form,
+.suite-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    min-width: 0;
+}
+.suite :is(.suite-grid, .suite-form, .suite-head, .suite-row) > * {
+    min-width: 0;
+    max-width: 100%;
+}
+.suite :is(.suite-form, .suite-grid) > .wide {
+    grid-column: 1/-1;
+}
+.suite-stats {
+    grid-template-columns: repeat(auto-fit, minmax(min(157px, 100%), 1fr));
+    gap: 12px;
+}
+.suite-stats > * {
+    background: var(--surface);
+    border-radius: var(--r-md);
+    border: 1px solid var(--rule);
+    box-shadow: var(--cut-frame);
+    padding: 10px 13px;
+    overflow-wrap: anywhere;
+    min-width: 0;
+}
+.suite-stats > * > strong {
+    display: block;
+    letter-spacing: -0.035em;
+    font-size: clamp(1.25rem, 2vw, 1.7rem);
+    font-weight: 580;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+    margin: 3px 0;
+}
+.suite-pill {
+    font-size: var(--fs-xs);
+    border-radius: var(--r-xs);
+    background: var(--chip);
+    color: var(--accent);
+    padding: 4px 9px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-weight: 580;
+    line-height: 1.4;
+}
+.suite-btn,
+.suite-tabs button,
+.ws-theme {
+    min-height: var(--ws-control, 39px);
+    line-height: 1.3;
+    padding: 6px 11px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    box-shadow: var(--cut-frame);
+    border-radius: var(--r-sm);
+    font-weight: 540;
+    font-size: var(--fs-md);
+    color: var(--ink);
+    overflow-wrap: anywhere;
+}
+.suite-btn:hover,
+.suite-tabs button:hover,
+.ws-theme:hover {
+    background: var(--chip);
+    border-color: var(--accent);
+}
+.suite-btn.primary {
+    color: #211b0f !important;
+    background: var(--ws-gold);
+    border-color: #ba9354;
+}
+.suite-btn.primary:hover {
+    background: #edca8e;
+}
+.suite-btn.danger,
+.suite .danger {
+    color: var(--danger);
+}
+.suite label {
+    font-weight: 530;
+    font-size: var(--fs-sm);
+    line-height: 1.5;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.suite label:has(> input:is([type='checkbox'], [type='radio'])) {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+}
+.suite
+    :is(
+        select,
+        textarea,
+        input:not(
+            [type='checkbox'],
+            [type='radio'],
+            [type='range'],
+            [type='color']
+        )
+    ) {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 42px;
+    line-height: 1.4;
+    padding: 9px 11px;
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-frame);
+    border: 1px solid var(--rule);
+    background: var(--field);
+    color: var(--ink);
+    font-size: var(--fs-md);
+    font-weight: 430;
+}
+.suite .suite-row > :is(select, input) {
+    width: auto;
+    max-width: 100%;
+}
+.suite textarea {
+    min-height: 95px;
+    resize: vertical;
+}
+.suite input:is([type='checkbox'], [type='radio'], [type='range']),
+.ew-table input[type='checkbox'] {
+    accent-color: var(--accent);
+}
+.suite-tabs {
+    gap: 4px;
+    border-bottom: 1px solid var(--rule);
+    box-shadow: var(--cut-bottom);
+    padding-bottom: 4px;
+}
+.suite-tabs button {
+    border: 0;
+    box-shadow: none;
+    background: transparent;
+    color: var(--quiet);
+    border-radius: var(--r-xs);
+    min-height: 37px;
+}
+.suite-tabs button[aria-pressed='true'],
+.suite-tabs button[aria-selected='true'],
+.suite-tabs button.active {
+    background: var(--surface);
+    color: var(--accent);
+    box-shadow:
+        var(--cut-frame),
+        inset 0 -2px var(--accent);
+}
+.suite :is(button, input, select, textarea):focus-visible,
+.ew-table :focus-visible,
+.ws-theme:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+.suite dialog {
+    color: var(--ink);
+    max-width: min(720px, 95vw);
+    max-height: 90dvh;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-md);
+    box-shadow: 0 20px 65px #0004;
+    padding: 22px;
+}
+.suite dialog::backdrop {
+    background: #0f131a80;
+}
+.suite progress {
+    max-width: 100%;
+    accent-color: var(--accent);
+}
+.ws-theme {
+    min-width: 35px;
+    padding: 7px;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    color: inherit;
+}
+.ws-theme svg {
+    flex-shrink: 0;
+}
+@container (max-width:650px) {
+    .suite-form,
+    .suite-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .suite-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 9px;
+    }
+    .suite-stats > * {
+        padding: 11px;
+    }
+    .suite-card {
+        padding: 14px;
+    }
+    .suite-tabs button {
+        padding: 7px 10px;
+    }
+    .suite .suite-row > :is(input, select) {
+        width: 100%;
+    }
+}
+@media (max-width: 620px) {
+    .ws-root .ws-header {
+        gap: 5px;
+        padding-inline: 10px;
+    }
+    .ws-header .ws-crumb,
+    .ws-header .ws-demo,
+    .ws-header .ws-refresh {
+        display: none;
+    }
+    .ws-theme {
+        min-width: 32px;
+    }
+    .suite-btn {
+        min-height: 42px;
+    }
+}
+@media print {
+    .ws-theme,
+    .suite-tabs,
+    .suite-btn,
+    .et-tools,
+    .et-bulk,
+    .et-pager,
+    .et-filters,
+    .et-action,
+    .et-check {
+        display: none !important;
+    }
+}
+.ew-careerbar {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 12px max(4vw, 20px);
+    box-shadow: var(--cut-bottom);
+    background: var(--surface);
+    color: var(--ink);
+    border-bottom: 1px solid var(--rule);
+}
+.ew-careerbar a:first-child {
+    font-weight: 680;
+    margin-right: auto;
+    letter-spacing: -0.03em;
+    font-size: var(--fs-xl);
+}
+@media (max-width: 680px) {
+    .cp-portal header .cp-wrap > .cp-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .cp-portal .cp-picker {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+    }
+}
+
+@media screen and (min-width: 961px) {
+    .ws-root
+        .suite
+        :is(.suite-head, .suite-row)
+        :is(
+            select,
+            input:not(
+                [type='checkbox'],
+                [type='radio'],
+                [type='range'],
+                [type='color']
+            )
+        ) {
+        padding-block: 5px;
+        min-height: var(--ws-control);
+    }
+}

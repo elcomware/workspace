@@ -1,0 +1,80 @@
+.client-dashboard .cp-gates {
+    container-type: inline-size;
+    min-width: 0;
+    gap: 12px;
+    margin-bottom: var(--db-gap);
+    scroll-margin-top: var(--control-h);
+}
+.cp-gates .cp-gate-grid,
+.cp-gate-body,
+.cp-gate-scope,
+.cp-gate-scope article {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    align-content: start;
+    overflow-wrap: anywhere;
+}
+.cp-gates .cp-gate-grid {
+    gap: 16px;
+}
+.cp-gates .cp-gate-body .cp-stack {
+    gap: 8px;
+}
+.cp-gate-scope article {
+    background: var(--field);
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-well);
+    padding: 12px;
+    gap: 4px;
+}
+.cp-gates .cp-gate-scope p,
+.cp-gates .cp-gate-body p {
+    margin: 0;
+    font-size: var(--fs-md);
+    color: var(--quiet);
+}
+.cp-gates .cp-split {
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.cp-gates .cp-split > strong {
+    font-size: var(--fs-md);
+}
+.cp-gates .cp-gate-grid h3 {
+    margin: 0;
+    font-size: var(--fs-lg);
+}
+.cp-gates .cp-prior {
+    font-size: var(--fs-sm);
+    color: var(--accent);
+    margin-bottom: 8px;
+}
+@container (min-width:690px) {
+    .cp-gates .cp-gate-grid {
+        grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr);
+        gap: 20px;
+    }
+}
+.client-space .cp-needs {
+    position: sticky;
+    top: var(--control-h);
+    z-index: 3;
+    max-height: 25vh;
+    overflow: auto;
+}
+.client-space .cp-needs a {
+    background: var(--chip);
+    box-shadow: var(--cut-frame);
+    border-radius: var(--r-sm);
+    padding: 7px 9px;
+    color: var(--ink);
+}
+.client-space :is(#agreements, #decisions) {
+    scroll-margin-top: 30vh;
+}
+.client-space .news-feed {
+    grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+    align-items: start;
+}

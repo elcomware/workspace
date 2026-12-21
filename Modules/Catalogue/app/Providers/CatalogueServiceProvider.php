@@ -1,0 +1,45 @@
+<?php
+
+namespace Modules\Catalogue\Providers;
+
+use App\Contracts\Catalogue\OfferCatalogue;
+use App\Contracts\Catalogue\OfferOutputs;
+use App\Contracts\Catalogue\OfferPortfolio;
+use App\Contracts\Publishing\PublishedOffers;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Modules\Catalogue\Models\Offer;
+use Modules\Catalogue\Services\Contracts\CatalogueOfferDirectory;
+use Modules\Catalogue\Services\Contracts\CatalogueOfferOutputs;
+use Modules\Catalogue\Services\Contracts\CatalogueOfferPortfolio;
+use Modules\Catalogue\Services\Contracts\LiveOffers;
+use Nwidart\Modules\Support\ModuleServiceProvider;
+
+class CatalogueServiceProvider extends ModuleServiceProvider
+{
+    protected string $name = 'Catalogue';
+
+    protected string $nameLower = 'catalogue';
+
+    /** @var string[] */
+    protected array $providers = [
+        RouteServiceProvider::class,
+    ];
+
+    /** @var array<class-string, class-string> */
+    public array $bindings = [
+        PublishedOffers::class => LiveOffers::class,
+        OfferPortfolio::class => CatalogueOfferPortfolio::class,
+        OfferOutputs::class => CatalogueOfferOutputs::class,
+        OfferCatalogue::class => CatalogueOfferDirectory::class,
+    ];
+
+    public function boot(): void
+    {
+        parent::boot();
+
+        // Polymorphic aliases for this module's records (media attachments point at them).
+        Relation::morphMap([
+            'offer' => Offer::class,
+        ]);
+    }
+}

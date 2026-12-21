@@ -35,9 +35,10 @@ return [
 
     'pages' => [
 
-        'paths' => [
-            resource_path('js/pages'),
-        ],
+        'paths' => array_merge(
+            [resource_path('js/pages')],
+            glob(base_path('Modules/*/resources/js/Pages'), GLOB_ONLYDIR) ?: [],
+        ),
 
         'extensions' => [
             'js',

@@ -1,0 +1,95 @@
+/* Phone rows share the table query/selection and the standard Panel surface. */
+.et-phone-sort {
+    display: none;
+}
+@media (max-width: 768px) {
+    .et-phone-sort {
+        display: block;
+    }
+    .ew-table .et-tools :is(.et-export-label, .et-filter-label) {
+        display: none;
+    }
+    .ew-table.ew-table .et-tools button {
+        min-width: 40px;
+    }
+    .ew-table .et-card .et-action button {
+        min-width: 42px;
+        min-height: 42px;
+    }
+    .ew-table.ew-table .et-scroll {
+        overflow-x: clip;
+    }
+    .ew-table .et-cards {
+        display: grid;
+        gap: 12px;
+        padding: 12px;
+        min-width: 0;
+    }
+    .ew-table .et-card[data-active='true'] {
+        background: var(--chip);
+    }
+    .ew-table .et-card-head {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        min-width: 0;
+    }
+    .ew-table .et-card-head > input {
+        flex: none;
+        margin-block-start: 8px;
+    }
+    .ew-table .et-card-title {
+        flex: 1;
+        min-width: 0;
+        overflow-wrap: anywhere;
+        font-size: var(--fs-md);
+        font-weight: 610;
+    }
+    .ew-table .et-card-title > * {
+        max-width: 100%;
+    }
+    .ew-table .et-card .et-action {
+        flex: none;
+        margin-inline-start: auto;
+    }
+    .ew-table .et-card-meta {
+        display: grid;
+        gap: 8px;
+        margin: 0;
+        min-width: 0;
+    }
+    .ew-table .et-card-meta > div {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+        align-items: start;
+        gap: 12px;
+        min-width: 0;
+    }
+    .ew-table .et-card-meta dt {
+        color: var(--quiet);
+    }
+    .ew-table .et-card-meta dd {
+        margin: 0;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+    .ew-table .et-card-meta [data-align='right'] {
+        text-align: end;
+        font-variant-numeric: tabular-nums;
+    }
+    .ew-table .et-card-meta dd > * {
+        max-width: 100%;
+    }
+    .ew-table .et-card-detail {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+    .ew-table.ew-table .et-card-select-all {
+        color: var(--ink);
+        gap: 8px;
+    }
+    .et-phone-sort .et-sort-status {
+        color: var(--quiet);
+        font-size: var(--fs-xs);
+    }
+}

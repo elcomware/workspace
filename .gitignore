@@ -46,3 +46,5 @@ yarn-error.log
 /.env.*
 !/.env.example
 /docs/prototype-v11/prototype/.local/
+/storage/agent-review
+/.agent/board/

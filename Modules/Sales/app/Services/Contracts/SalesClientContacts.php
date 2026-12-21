@@ -1,0 +1,53 @@
+<?php
+
+namespace Modules\Sales\Services\Contracts;
+
+use App\Contracts\Sales\ClientContact;
+use App\Contracts\Sales\ClientContacts;
+use Modules\Sales\Models\Contact;
+use Modules\Sales\Models\Contract;
+
+/** Sales' implementation of the core client contact directory. */
+final class SalesClientContacts implements ClientContacts
+{
+    public function contacts(int $organizationId): array
+    {
+        $contacts = [];
+        foreach (Contact::query()->where('organization_id', $organizationId)->orderBy('name')->get() as $contact) {
+            $contacts[] = self::dto($contact);
+        }
+
+        return $contacts;
+    }
+
+    public function find(int $organizationId, int $contactId): ?ClientContact
+    {
+        $contact = Contact::query()->where('organization_id', $organizationId)->whereKey($contactId)->first();
+
+        return $contact instanceof Contact ? self::dto($contact) : null;
+    }
+
+    public function contractReferences(int $organizationId): array
+    {
+        $references = [];
+        foreach (Contract::query()->where('organization_id', $organizationId)->orderBy('reference')->get(['id', 'reference']) as $contract) {
+            $references[$contract->id] = $contract->reference;
+        }
+
+        return $references;
+    }
+
+    public function contractBelongsToAccount(int $organizationId, int $contractId, int $accountId): bool
+    {
+        return Contract::query()
+            ->where('organization_id', $organizationId)
+            ->where('account_id', $accountId)
+            ->whereKey($contractId)
+            ->exists();
+    }
+
+    private static function dto(Contact $contact): ClientContact
+    {
+        return new ClientContact($contact->id, $contact->account_id, $contact->name, $contact->email);
+    }
+}

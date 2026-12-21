@@ -1,0 +1,293 @@
+.ew-editor {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-frame);
+    overflow: hidden;
+    font:
+        normal 0.83rem/1.42 Inter,
+        Arial,
+        sans-serif;
+    container: ew-editor/inline-size;
+}
+.ew-editor:focus-within {
+    border-color: var(--accent);
+}
+.ew-editor .re-bar,
+.ew-editor .re-count,
+.ew-editor .re-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 3px 10px;
+}
+.ew-editor .re-bar > .re-set {
+    flex-shrink: 0;
+}
+.ew-editor .re-bar {
+    font-size: var(--fs-md);
+    font-weight: 620;
+}
+.ew-editor .re-count {
+    border-top: 1px solid var(--rule);
+    box-shadow: var(--cut-top);
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+    font-variant-numeric: tabular-nums;
+    padding-block: 5px;
+}
+.ew-editor .re-tools,
+.ew-editor .re-set {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+.ew-editor .re-tools {
+    padding: 4px 6px;
+    gap: 4px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+    border-block: 1px solid var(--rule);
+    box-shadow: var(--cut-block);
+    background: color-mix(in srgb, var(--chip) 75%, var(--surface));
+    position: relative;
+}
+.ew-editor .re-tools .re-set {
+    gap: 0;
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+}
+.ew-editor .re-tools select {
+    width: auto;
+    min-height: 32px;
+    max-width: 100%;
+    flex: 0 0 135px;
+    padding: 4px 6px;
+    font-size: var(--fs-md);
+    border-radius: var(--r-xs);
+}
+.ew-editor :is(.re-set, .re-link) button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 5px;
+    border: 0;
+    border-radius: var(--r-sm);
+    cursor: pointer;
+    background: transparent;
+    box-shadow: none;
+    color: inherit;
+    font: inherit;
+}
+.ew-editor .re-set button:hover,
+.ew-editor .re-link button:hover {
+    background: var(--surface);
+    color: var(--accent);
+}
+.ew-editor :is(.re-set, .re-link) button[aria-pressed='true'],
+.ew-editor .re-set button:active {
+    background: color-mix(in srgb, var(--ws-gold) 20%, var(--chip));
+    color: var(--accent);
+    box-shadow:
+        inset 0 2px 4px #100b0130,
+        inset 0 -1px #fff5,
+        0 1px 0 #fff3;
+}
+.ew-editor :is(button, select, input):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+.ew-editor .re-link {
+    flex-wrap: wrap;
+    padding: 8px;
+}
+.ew-editor .re-link input {
+    flex: 1 1 145px;
+    min-width: 0;
+}
+.ew-editor .re-link button:first-of-type {
+    font-weight: 600;
+    color: var(--accent);
+}
+.ew-editor .re-warning {
+    padding: 6px 10px;
+    color: var(--danger);
+    font: inherit;
+}
+.ew-editor .re-pad,
+.ew-editor .re-code textarea {
+    display: block;
+    min-width: 0;
+    width: 100%;
+    padding: 18px;
+    line-height: 1.6;
+    font-size: var(--fs-lg);
+    min-height: 265px;
+    height: clamp(260px, 36vh, 465px);
+    max-height: 80vh;
+    background: var(--field);
+    color: var(--ink);
+    overflow: auto;
+    resize: vertical;
+    outline: none;
+}
+.ew-editor .re-pad {
+    font-family: var(--re-type, inherit);
+    white-space: pre-wrap;
+    caret-color: var(--accent);
+}
+.ew-editor .re-pad:focus {
+    box-shadow: inset 0 0 0 1px var(--accent);
+}
+.ew-editor .re-code p {
+    margin: 8px 12px;
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+}
+.ew-editor .re-code textarea {
+    font-family: ui-monospace, monospace;
+    font-size: var(--fs-md);
+    border-radius: 0;
+}
+.ew-prose {
+    overflow-wrap: anywhere;
+    text-align: start;
+}
+.ew-prose p,
+.ew-prose li,
+.ew-prose div {
+    font: inherit;
+    color: inherit;
+    margin: 0;
+}
+.ew-prose :is(b, strong) {
+    font-weight: 700;
+}
+.ew-prose i {
+    font-style: italic;
+}
+.ew-prose :is(s, strike) {
+    text-decoration: line-through;
+}
+.ew-prose u {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+.ew-prose mark {
+    background-color: #fae3a2;
+    color: #26221b;
+}
+.ew-prose a {
+    color: var(--d-ink, var(--accent));
+    text-decoration: underline;
+    text-underline-offset: 0.16em;
+}
+.ew-prose ul,
+.ew-prose ol {
+    padding-inline-start: 1.6em;
+    margin-block: 0.24em;
+    list-style-position: outside;
+}
+.ew-prose ul {
+    list-style-type: disc;
+}
+.ew-prose ol {
+    list-style-type: decimal;
+}
+.ew-prose li {
+    padding-inline-start: 0.15em;
+    display: list-item;
+}
+.ew-prose li::marker {
+    color: var(--d-accent, var(--accent));
+}
+.ew-prose blockquote {
+    font:
+        italic 1.06em/1.55 Georgia,
+        serif;
+    margin: 1em 1.6em;
+    color: inherit;
+}
+.ew-editor .re-pad h3,
+.ew-editor .re-pad h4,
+.ds-paper .ds-copy h4 {
+    font-family: inherit;
+    font-weight: 700;
+    line-height: 1.28;
+    color: inherit;
+    margin: 1em 0 0.4em;
+    break-after: avoid;
+}
+.ew-editor .re-pad h3 {
+    font-size: 1.16em;
+}
+.ew-editor .re-pad h4,
+.ds-paper .ds-copy h4 {
+    font-size: 1.04em;
+}
+.ew-editor .re-pad > :first-child {
+    margin-top: 0;
+}
+.ew-editor .re-pad hr {
+    margin: 1.4em 0;
+    border: none;
+    border-top: 1px dashed var(--quiet);
+}
+.ew-editor.re-large {
+    position: fixed;
+    inset: 0;
+    margin: 0;
+    height: 100dvh;
+    max-height: none;
+    box-sizing: border-box;
+    z-index: 9999;
+    max-width: none;
+    display: flex;
+    flex-direction: column;
+    padding: 12px max(12px, calc((100vw - 960px) / 2));
+    border-radius: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+.ew-editor.re-large :is(.re-pad, .re-code, .re-code textarea) {
+    flex: 1;
+    max-height: none;
+    padding: clamp(16px, 5vw, 64px);
+}
+.ew-editor.re-large .re-code {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+}
+.ew-editor.re-large :is(.re-set, .re-tools, .re-bar) {
+    flex-shrink: 0;
+}
+@container ew-editor (max-width:350px) {
+    .ew-editor .re-tools {
+        gap: 4px;
+        padding: 5px;
+    }
+    .ew-editor .re-pad {
+        padding: 14px;
+    }
+}
+@media (pointer: coarse) {
+    .ew-editor .re-set button,
+    .ew-editor .re-tools select {
+        min-height: 40px;
+        min-width: 40px;
+    }
+}

@@ -2,6 +2,13 @@
 
 namespace App\Http\Middleware;
 
+use App\Contracts\Access\AccessControl;
+use App\Contracts\Access\MembershipRoles;
+use App\Contracts\Communications\InboxSummary;
+use App\Contracts\Support\ServiceDesk;
+use App\Models\Organization;
+use App\Support\PeopleDirectory;
+use App\Support\PublicSiteSlots;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -35,13 +42,68 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $user = $request->user();
+        $organizations = [];
+        $currentOrganization = null;
+        $permissions = [];
+        $role = null;
+        $unread = 0;
+
+        if ($user) {
+            $organizations = Organization::query()
+                ->whereHas('memberships', function ($query) use ($user): void {
+                    $query->where('user_id', $user->id)
+                        ->where('status', 'active');
+                })
+                ->orderBy('name')
+                ->get(['id', 'name', 'slug', 'currency'])
+                ->map(fn (Organization $org): array => [
+                    'id' => $org->id,
+                    'name' => $org->name,
+                    'slug' => $org->slug,
+                    'currency' => $org->currency,
+                ])
+                ->all();
+
+            $routeOrg = $request->route('organization');
+            if ($routeOrg instanceof Organization) {
+                $access = app(AccessControl::class);
+                $membership = $access->activeMembership($user, $routeOrg);
+                if ($membership) {
+                    $currentOrganization = [
+                        'id' => $routeOrg->id,
+                        'name' => $routeOrg->name,
+                        'slug' => $routeOrg->slug,
+                        'currency' => $routeOrg->currency,
+                    ];
+                    $permissions = $access->effectivePermissionCodes($membership);
+                }
+            }
+
+            $roleOrgId = $currentOrganization['id'] ?? ($organizations[0]['id'] ?? null);
+            if ($roleOrgId !== null) {
+                $role = app(MembershipRoles::class)->primaryRoleTitle($user->id, $roleOrgId);
+                $unread = app(InboxSummary::class)->unreadCount($user->id, $roleOrgId);
+            }
+        }
+
         return [
             ...parent::share($request),
             'name' => config('app.name'),
             'auth' => [
-                'user' => ($user = $request->user()) ? [...$user->toArray(), 'avatar' => $user->avatar_path ? route('avatar.show', ['v' => sha1($user->avatar_path)]) : null] : null,
+                'user' => $user ? [...$user->toArray(), 'avatar' => $user->avatar_path ? route('avatar.show', ['v' => PeopleDirectory::version($user)]) : null] : null,
             ],
+            'mediaSlots' => fn (): array => PublicSiteSlots::toProps(),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            'people' => fn () => $currentOrganization ? PeopleDirectory::for($currentOrganization['id']) : [],
+            'workspace' => [
+                'organizations' => $organizations,
+                'currentOrganization' => $currentOrganization,
+                'permissions' => $permissions,
+                'role' => $role,
+                'unread' => $unread,
+                'supportUnread' => isset($membership) && in_array('support.manage', $permissions, true) ? app(ServiceDesk::class)->unread($membership->organization_id, $membership->id) : 0,
+            ],
         ];
     }
 }

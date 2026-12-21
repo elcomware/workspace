@@ -1,0 +1,30 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+use Modules\Finance\Http\Controllers\BooksController;
+use Modules\Finance\Http\Controllers\FinanceController;
+
+Route::middleware(['auth', 'verified', 'org.member'])
+    ->prefix('/work/{organization:slug}/finance')
+    ->name('finance.')
+    ->group(function (): void {
+        Route::get('/', [FinanceController::class, 'index'])->name('index');
+        Route::post('/invoices', [FinanceController::class, 'storeInvoice'])->name('invoices.store');
+        Route::post('/invoices/issue', [FinanceController::class, 'issueInvoices'])->name('invoices.issue');
+        Route::put('/invoices/{invoice}', [FinanceController::class, 'updateInvoice'])->whereNumber('invoice')->name('invoices.update');
+        Route::post('/invoices/{invoice}/payments', [FinanceController::class, 'storePayment'])->whereNumber('invoice')->name('invoices.payments.store');
+        Route::post('/journal', [FinanceController::class, 'storeJournal'])->name('journal.store');
+
+        Route::post('/entries', [BooksController::class, 'storeEntry'])->name('entries.store');
+        Route::put('/entries/{entry}', [BooksController::class, 'updateEntry'])->whereNumber('entry')->name('entries.update');
+        Route::post('/entries/{entry}/reverse', [BooksController::class, 'reverseEntry'])->whereNumber('entry')->name('entries.reverse');
+        Route::post('/entries/{entry}/discard', [BooksController::class, 'discardEntry'])->whereNumber('entry')->name('entries.discard');
+        Route::post('/accounts', [BooksController::class, 'storeAccount'])->name('accounts.store');
+        Route::put('/accounts/{account}', [BooksController::class, 'renameAccount'])->whereNumber('account')->name('accounts.rename');
+        Route::post('/accounts/{account}/active', [BooksController::class, 'setAccountActive'])->whereNumber('account')->name('accounts.active');
+        Route::post('/periods/next-year', [BooksController::class, 'nextYear'])->name('periods.next-year');
+        Route::post('/periods/{period}/close', [BooksController::class, 'closePeriod'])->whereNumber('period')->name('periods.close');
+        Route::post('/periods/{period}/reopen', [BooksController::class, 'reopenPeriod'])->whereNumber('period')->name('periods.reopen');
+        Route::get('/export/ledger', [BooksController::class, 'exportLedger'])->name('export.ledger');
+        Route::get('/export/trial-balance', [BooksController::class, 'exportTrialBalance'])->name('export.trial-balance');
+    });

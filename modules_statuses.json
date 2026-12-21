@@ -1,0 +1,22 @@
+{
+    "Media": true,
+    "Access": true,
+    "Publishing": true,
+    "Catalogue": true,
+    "Marketing": true,
+    "Sales": true,
+    "Delivery": true,
+    "Portal": true,
+    "Support": true,
+    "Documents": true,
+    "Communications": true,
+    "People": true,
+    "Payroll": true,
+    "Strategy": true,
+    "Performance": true,
+    "Operations": true,
+    "Finance": true,
+    "Integrations": true,
+    "Reporting": true,
+    "Jurisdictions": true
+}

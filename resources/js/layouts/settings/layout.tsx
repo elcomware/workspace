@@ -1,77 +1,119 @@
-import { Link } from '@inertiajs/react';
+import './account-settings.css';
+import { Link, usePage } from '@inertiajs/react';
+import {
+    Laptop,
+    ShieldCheck,
+    SlidersHorizontal,
+    UserRound,
+} from 'lucide-react';
 import type { PropsWithChildren } from 'react';
-import Heading from '@/components/heading';
-import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
 import { useCurrentUrl } from '@/hooks/use-current-url';
-import { cn, toUrl } from '@/lib/utils';
-import { edit as editAppearance } from '@/routes/appearance';
-import { edit } from '@/routes/profile';
-import { edit as editSecurity } from '@/routes/security';
-import type { NavItem } from '@/types';
+import type { Auth } from '@/types';
 
-const sidebarNavItems: NavItem[] = [
+type AccountCard = {
+    name: string;
+    email: string;
+    avatar: string | null;
+    role: string;
+    organization: string;
+    organization_slug?: string | null;
+    two_factor_enabled?: boolean;
+};
+
+type SharedProps = {
+    auth: Auth;
+    account?: AccountCard;
+    workspace?: {
+        role?: string | null;
+        currentOrganization?: { name: string } | null;
+        organizations?: { name: string }[];
+    };
+};
+
+const tabs = [
+    { label: 'Profile', href: '/settings/profile', Icon: UserRound },
     {
-        title: 'Profile',
-        href: edit(),
-        icon: null,
+        label: 'Preferences',
+        href: '/settings/appearance',
+        Icon: SlidersHorizontal,
     },
-    {
-        title: 'Security',
-        href: editSecurity(),
-        icon: null,
-    },
-    {
-        title: 'Appearance',
-        href: editAppearance(),
-        icon: null,
-    },
+    { label: 'Security', href: '/settings/security', Icon: ShieldCheck },
+    { label: 'Sessions', href: '/settings/sessions', Icon: Laptop },
 ];
+
+const initials = (name: string) =>
+    name
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((w) => w[0] ?? '')
+        .join('')
+        .toUpperCase() || '?';
 
 export default function SettingsLayout({ children }: PropsWithChildren) {
     const { isCurrentOrParentUrl } = useCurrentUrl();
+    const { auth, account, workspace } = usePage<SharedProps>().props;
+
+    const name = account?.name || auth.user?.name || 'User';
+    const email = account?.email || auth.user?.email || '';
+    const avatar =
+        account?.avatar ??
+        (auth.user?.avatar ? String(auth.user.avatar) : null);
+    const role = account?.role || workspace?.role || 'Member';
+    const org =
+        account?.organization ||
+        workspace?.currentOrganization?.name ||
+        workspace?.organizations?.[0]?.name ||
+        'Workspace';
+    const has2fa = Boolean(
+        account?.two_factor_enabled ?? auth.user?.two_factor_confirmed_at,
+    );
 
     return (
-        <div className="px-4 py-6">
-            <Heading
-                title="Settings"
-                description="Manage your profile and account settings"
-            />
+        <div className="ac-page">
+            <h1>My account</h1>
+            <nav
+                className="suite-tabs ws-view-strip"
+                aria-label="Account settings"
+            >
+                {tabs.map(({ label, href, Icon }) => {
+                    const active = isCurrentOrParentUrl(href);
+                    return (
+                        <Link
+                            key={href}
+                            href={href}
+                            aria-current={active ? 'page' : undefined}
+                        >
+                            <Icon size={16} />
+                            {label}
+                        </Link>
+                    );
+                })}
+            </nav>
 
-            <div className="flex flex-col lg:flex-row lg:space-x-12">
-                <aside className="w-full max-w-xl lg:w-48">
-                    <nav
-                        className="flex flex-col space-y-1 space-x-0"
-                        aria-label="Settings"
-                    >
-                        {sidebarNavItems.map((item, index) => (
-                            <Button
-                                key={`${toUrl(item.href)}-${index}`}
-                                size="sm"
-                                variant="ghost"
-                                asChild
-                                className={cn('w-full justify-start', {
-                                    'bg-muted': isCurrentOrParentUrl(item.href),
-                                })}
-                            >
-                                <Link href={item.href}>
-                                    {item.icon && (
-                                        <item.icon className="h-4 w-4" />
-                                    )}
-                                    {item.title}
-                                </Link>
-                            </Button>
-                        ))}
-                    </nav>
+            <div className="ac-grid">
+                <aside aria-label="Account summary">
+                    <span className="ac-avatar">
+                        {avatar ? (
+                            <img src={avatar} alt={name} />
+                        ) : (
+                            initials(name)
+                        )}
+                    </span>
+                    <div>
+                        <h2>{name}</h2>
+                        <p>
+                            {role} · {org}
+                        </p>
+                        <small>{email}</small>
+                    </div>
+                    <Link data-secured={has2fa} href="/settings/security">
+                        <ShieldCheck size={16} />
+                        {has2fa ? '2FA enabled' : '2FA recommended'}
+                    </Link>
                 </aside>
 
-                <Separator className="my-6 lg:hidden" />
-
-                <div className="flex-1 md:max-w-2xl">
-                    <section className="max-w-xl space-y-12">
-                        {children}
-                    </section>
-                </div>
+                <section>{children}</section>
             </div>
         </div>
     );

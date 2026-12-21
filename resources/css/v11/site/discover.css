@@ -1,0 +1,712 @@
+/* Ported from prototype components/Discover.astro (scoped style made global) */
+html:not(.js) .discover-grid {
+    display: none;
+}
+.discover-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 7fr);
+    align-items: start;
+    gap: clamp(2.5rem, 8vw, 8.5rem);
+    padding-block: 0.7rem var(--space);
+    margin-inline: auto;
+    max-width: 1150px;
+    color: var(--ink);
+}
+@scope (.discovery) {
+    aside ol {
+        border-top: 1px solid var(--line);
+        box-shadow: var(--cut-top);
+    }
+    aside li {
+        border-bottom: 1px solid var(--line);
+        box-shadow: var(--cut-bottom);
+    }
+    aside button {
+        display: flex;
+        text-align: start;
+        width: 100%;
+        gap: 1.1rem;
+        padding-block: 1.15rem;
+        align-items: center;
+        color: var(--muted);
+    }
+    aside button:disabled {
+        cursor: default;
+    }
+    aside button::before {
+        content: '';
+        width: 2px;
+        height: 1.35rem;
+    }
+    aside button span {
+        font-size: var(--fs-sm);
+        letter-spacing: 0.075em;
+        font-variant-numeric: tabular-nums;
+    }
+    aside strong {
+        font-weight: 520;
+    }
+    aside button svg {
+        margin-inline-start: auto;
+        color: var(--accent);
+        flex: none;
+    }
+    aside button:disabled svg {
+        display: none;
+    }
+    aside button:enabled:hover,
+    aside [aria-current] button {
+        color: var(--accent);
+    }
+    aside [aria-current] button::before {
+        background-color: currentColor;
+    }
+    .privacy {
+        color: var(--muted);
+        font-size: var(--fs-md);
+        display: flex;
+        gap: 0.6rem;
+        align-items: flex-start;
+        margin-top: 1.7rem;
+    }
+    .privacy svg,
+    .choices svg {
+        color: var(--accent);
+        flex-shrink: 0;
+    }
+    .privacy svg {
+        margin-top: 0.15rem;
+    }
+    fieldset {
+        min-width: 0;
+        margin: 0;
+        padding: 0;
+        border: none;
+    }
+    legend,
+    h2 {
+        font: 570 clamp(1.7rem, 2.45vw, 2.45rem) / 1.2
+            var(--elcomware-font-brand);
+        letter-spacing: -0.04em;
+        max-width: 100%;
+        text-wrap: balance;
+        overflow-wrap: anywhere;
+        scroll-margin-top: 2rem;
+    }
+    legend:focus,
+    h2:focus {
+        outline: none;
+        box-shadow: none;
+    }
+    fieldset p,
+    article p {
+        color: var(--muted);
+        margin-top: 0.75rem;
+    }
+    .choices {
+        margin-top: 1.5rem;
+        display: grid;
+        gap: 0.72rem;
+    }
+    .multiple {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .choices label {
+        background-color: var(--soft);
+        border: 1px solid var(--line);
+        box-shadow: var(--cut-frame);
+        border-radius: var(--r-xs);
+        display: flex;
+        align-items: center;
+        padding: 1.05rem 1.25rem;
+        gap: 1rem;
+        line-height: 1.45;
+        font-weight: 505;
+        cursor: pointer;
+    }
+    .choices label:has(:checked) {
+        border-color: var(--accent);
+        background-color: color-mix(in srgb, var(--accent) 8%, var(--soft));
+    }
+    .choices label:focus-within,
+    .choices label:hover {
+        border-color: var(--accent);
+    }
+    .choices input,
+    #discovery-offers input {
+        accent-color: var(--accent);
+        width: 1.15rem;
+        height: 1.15rem;
+        flex-shrink: 0;
+        cursor: pointer;
+    }
+    .choices input {
+        order: 1;
+        margin-inline-start: auto;
+    }
+    #discovery-error,
+    [data-storage-message],
+    [data-unavailable] {
+        color: var(--accent);
+        margin-top: 1rem;
+    }
+    .actions {
+        display: flex;
+        gap: 0.9rem 1.7rem;
+        margin-top: 1.8rem;
+        align-items: center;
+        flex-wrap: wrap;
+    }
+    form .actions {
+        justify-content: space-between;
+    }
+    form .btn {
+        margin-inline-start: auto;
+    }
+    [dir='rtl'] .btn svg {
+        transform: scaleX(-1);
+    }
+    .btn:disabled {
+        opacity: 0.7;
+        cursor: progress;
+    }
+    .plan-summary {
+        font-size: var(--fs-lg);
+    }
+    article h3 {
+        font-size: clamp(1.25rem, 1.6vw, 1.65rem);
+        margin-block: 1.8rem 0.75rem;
+    }
+    article ol {
+        list-style: decimal;
+        padding-inline-start: 1.5rem;
+    }
+    article li {
+        padding-inline-start: 0.4rem;
+        margin-bottom: 0.75rem;
+    }
+    article li::marker {
+        color: var(--accent);
+        font-weight: 600;
+    }
+    .proposal {
+        margin-block: 2rem 1.5rem;
+        padding-inline: clamp(1rem, 2.2vw, 2rem);
+        background: var(--soft);
+        border: 1px solid var(--line);
+        box-shadow: var(--relief);
+        border-radius: var(--r-sm);
+    }
+    .proposal summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.8rem;
+        padding-block: 1.15rem;
+        font-weight: 565;
+        min-height: 48px;
+        cursor: pointer;
+    }
+    .proposal summary::-webkit-details-marker {
+        display: none;
+    }
+    .proposal summary:hover,
+    .proposal summary svg {
+        color: var(--accent);
+    }
+    .proposal summary svg {
+        flex: none;
+    }
+    .proposal[open] summary svg {
+        transform: rotate(180deg);
+    }
+    [data-quote-body] {
+        padding-block: 0.75rem 1.25rem;
+        border-block-start: 1px solid var(--line);
+        box-shadow: var(--cut-top);
+    }
+    .brief-hint {
+        margin-top: 0.6rem;
+        font-size: var(--fs-md);
+        color: var(--muted);
+    }
+    [data-brief-start] {
+        white-space: normal;
+        text-wrap: balance;
+        line-height: 1.4;
+    }
+    .proposal h3 {
+        margin-top: 0;
+    }
+    .proposal p {
+        font-size: var(--fs-md);
+        margin-bottom: 1.3rem;
+    }
+    #discovery-offers label {
+        display: flex;
+        gap: 0.8rem;
+        padding-block: 1.1rem 0.15rem;
+        align-items: flex-start;
+        cursor: pointer;
+        border-top: 1px solid var(--line);
+        box-shadow: var(--cut-top);
+    }
+    #discovery-offers a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        margin-inline-start: calc(1.2rem + 0.8rem);
+        margin-bottom: 0.5rem;
+        font-size: var(--fs-md);
+        color: var(--muted);
+        text-underline-offset: 0.24em;
+        text-decoration: underline;
+        text-decoration-color: var(--accent);
+    }
+    #discovery-offers a:hover {
+        color: var(--accent);
+    }
+    #discovery-offers input {
+        margin-top: 0.22rem;
+    }
+    #discovery-offers small {
+        display: block;
+        font-size: var(--fs-md);
+        color: var(--muted);
+        margin-top: 0.3rem;
+    }
+    #discovery-offers bdi {
+        white-space: normal;
+        flex-shrink: 0;
+        max-width: 40%;
+        text-align: end;
+        margin-inline-start: auto;
+        font-variant-numeric: tabular-nums;
+    }
+    .total {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.65rem;
+        justify-content: space-between;
+        padding-block-start: 1.25rem;
+        border-top: 1px solid var(--line);
+        box-shadow: var(--cut-top);
+        color: var(--accent);
+    }
+    [data-restart] {
+        margin-top: 1.2rem;
+        color: var(--muted);
+        font-size: var(--fs-md);
+        border: none;
+        text-decoration: underline;
+        text-underline-offset: 0.25em;
+    }
+    @media (max-width: 58rem) {
+        .discover-grid {
+            grid-template-columns: minmax(0, 1fr);
+            gap: 1.45rem;
+            padding-top: 0;
+        }
+        aside {
+            display: contents;
+        }
+        aside ol {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            border: 0;
+            box-shadow: none;
+            column-gap: 0.5rem;
+        }
+        aside li {
+            border: none;
+            box-shadow: none;
+        }
+        aside button {
+            padding-block: 0.4rem;
+            align-items: start;
+            gap: 0.45rem;
+            border-top: 2px solid var(--line);
+            font-size: var(--fs-sm);
+        }
+        aside button::before,
+        aside button svg {
+            display: none;
+        }
+        aside button:enabled,
+        aside [aria-current] button {
+            border-color: var(--accent);
+        }
+        .privacy {
+            order: 1;
+            margin-top: 0.3rem;
+        }
+    }
+    @media (max-width: 40rem) {
+        aside button {
+            display: grid;
+            gap: 0.2rem;
+            line-height: 1.4;
+        }
+        aside strong {
+            font-size: var(--fs-xs);
+            overflow-wrap: anywhere;
+        }
+        .multiple {
+            grid-template-columns: minmax(0, 1fr);
+        }
+        .choices label {
+            padding: 0.8rem 0.9rem;
+            gap: 0.7rem;
+            font-size: var(--fs-lg);
+        }
+        #discovery-offers label {
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr);
+            gap: 0.5rem 0.8rem;
+        }
+        #discovery-offers bdi {
+            grid-column: 2;
+            max-width: none;
+            text-align: start;
+            margin-inline-start: 0;
+        }
+    }
+    .chapter {
+        display: grid;
+        align-items: center;
+        grid-template-columns: 1fr auto;
+        gap: 1rem;
+        padding: 1.15rem 1.3rem;
+        color: #fff;
+        background:
+            linear-gradient(100deg, #10141be8, #10141b9c),
+            var(--slot-site-image-identity-w640) center 38% / cover;
+        font-size: var(--fs-md);
+        font-weight: 600;
+        border-radius: var(--r-xs) var(--r-xs) 0 0;
+    }
+    .chapter bdi {
+        font-variant-numeric: tabular-nums;
+        color: var(--gold);
+    }
+    progress {
+        display: block;
+        grid-column: 1/-1;
+        inline-size: 100%;
+        block-size: 3px;
+        appearance: none;
+        border: 0;
+        background: #ffffff59;
+        color: var(--gold);
+    }
+    progress::-webkit-progress-bar {
+        background: transparent;
+    }
+    progress::-webkit-progress-value {
+        background: var(--gold);
+    }
+    progress::-moz-progress-bar {
+        background: var(--gold);
+    }
+    aside li:not(.complete) button svg {
+        display: none;
+    }
+    .optional {
+        display: grid;
+        gap: 0.5rem;
+        margin-top: 1.25rem;
+        font-size: var(--fs-md);
+        font-weight: 540;
+    }
+    .optional input,
+    .optional textarea {
+        width: 100%;
+        min-width: 0;
+        border-radius: var(--r-xs);
+        padding: 0.74rem 1rem;
+        border: 1px solid color-mix(in srgb, var(--muted) 50%, var(--line));
+        box-shadow: var(--cut-frame);
+        font-size: var(--fs-lg);
+        font-weight: 400;
+        color: var(--ink);
+        background: var(--paper);
+        resize: vertical;
+    }
+    .optional small {
+        font-size: var(--fs-md);
+        color: var(--muted);
+        font-weight: 400;
+    }
+    .optional strong {
+        margin-inline-end: 0.55rem;
+        color: var(--accent);
+    }
+    .print-head {
+        display: none;
+    }
+    .plan-summary,
+    .draft p {
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+    }
+    .draft {
+        margin-top: 1.25rem;
+    }
+    .draft p {
+        margin-top: 0.15rem;
+    }
+    .start-here {
+        margin-block: 1.5rem 0.5rem;
+        display: flex;
+        align-items: flex-start;
+        padding: clamp(1rem, 2.5vw, 1.55rem);
+        gap: 1.15rem;
+        background: color-mix(in srgb, var(--gold) 10%, var(--paper));
+        border: 1px solid var(--line);
+        box-shadow: var(--relief);
+        border-radius: var(--r-sm);
+    }
+    .start-here svg,
+    .next-tools svg {
+        color: var(--accent);
+        flex-shrink: 0;
+    }
+    .start-here strong {
+        color: var(--accent);
+        font-size: var(--fs-md);
+    }
+    .start-here p {
+        color: var(--ink);
+        font-weight: 510;
+        font-size: clamp(1.05rem, 1.5vw, 1.25rem);
+        line-height: 1.4;
+        margin-top: 0.15rem;
+    }
+    .plan-tools {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 1.3rem;
+    }
+    .plan-tools .text-link {
+        font-size: var(--fs-md);
+        gap: 0.5rem;
+    }
+    article ol li {
+        color: var(--muted);
+        padding-block: 0.65rem 0.9rem;
+        margin: 0;
+        border-bottom: 1px solid var(--line);
+        box-shadow: var(--cut-bottom);
+    }
+    article ol li strong {
+        display: block;
+        color: var(--ink);
+        font-weight: 580;
+        margin-bottom: 0.25rem;
+    }
+    .next-tools a {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        font-weight: 530;
+        padding-block: 1rem;
+        border-bottom: 1px solid var(--line);
+        box-shadow: var(--cut-bottom);
+    }
+    .next-tools a:hover {
+        color: var(--accent);
+    }
+    .next-tools h3 {
+        margin-top: 2.5rem;
+    }
+    @media (max-width: 58rem) {
+        .chapter {
+            display: none;
+        }
+        aside button {
+            min-height: 44px;
+        }
+        .discover-grid {
+            gap: 1rem;
+        }
+        aside button:enabled:not(:hover) {
+            color: var(--ink);
+        }
+        aside li.complete button {
+            border-top-color: color-mix(
+                in srgb,
+                var(--accent) 65%,
+                var(--line)
+            );
+        }
+        aside [aria-current] button {
+            border-top: 3px solid var(--accent);
+        }
+    }
+    @media (max-width: 40rem) {
+        .actions {
+            margin-top: 1.25rem;
+            gap: 0.5rem 1rem;
+        }
+        .choices {
+            margin-top: 1rem;
+        }
+        .actions .text-link {
+            font-size: var(--fs-sm);
+        }
+        .start-here {
+            gap: 0.75rem;
+        }
+        .start-here svg {
+            width: 22px;
+        }
+        .plan-tools .text-link {
+            min-height: 44px;
+            border: 0;
+            color: var(--accent);
+        }
+        .plan-tools {
+            gap: 0 1rem;
+        }
+        .actions [data-review]:not([hidden]) ~ .btn {
+            flex-basis: 100%;
+        }
+        .proposal label span {
+            overflow-wrap: anywhere;
+        }
+    }
+}
+@media print {
+    @page ew-identity {
+        size: A4 portrait;
+        margin: 15mm 16mm 17mm;
+    }
+    html:has(#discovery-plan:not([hidden])),
+    body:has(#discovery-plan:not([hidden])) {
+        page: ew-identity;
+        padding: 0 !important;
+        margin: 0 !important;
+        background: white !important;
+        color-scheme: light;
+    }
+    :has(> #main:has(#discovery-plan:not([hidden]))) > :not(#main),
+    #main:has(#discovery-plan:not([hidden])) > :not(.discovery),
+    .discovery:has(article:not([hidden])) > .short-hero,
+    .discover-grid:has(article:not([hidden])) aside,
+    article .actions,
+    article button,
+    article a,
+    .plan-tools,
+    .next-tools,
+    [data-storage-message],
+    #discovery-offers a,
+    #discovery-offers input,
+    #discovery-offers label:not(:has(:checked)),
+    .brief-hint,
+    .proposal summary,
+    .proposal:not([open]),
+    .proposal:not(:has(:checked)) {
+        display: none !important;
+    }
+    #main:has(#discovery-plan:not([hidden])),
+    .discovery:has(article:not([hidden])),
+    .discover-grid:has(article:not([hidden])) {
+        --ink: #111722;
+        --line: #d2d4d7;
+        --muted: #384452;
+        --accent: #755416;
+        --paper: white;
+        --soft: white;
+        display: block;
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        max-width: none;
+        color: var(--ink);
+        font-size: 10pt;
+        line-height: 1.4;
+        print-color-adjust: exact;
+    }
+    .print-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-bottom: 3mm;
+        margin-bottom: 5mm;
+        border-bottom: 1.5pt solid var(--gold);
+        font-weight: 550;
+    }
+    article h2 {
+        font-size: 21pt;
+    }
+    .plan-summary {
+        font-size: 13pt;
+        margin-top: 1mm;
+    }
+    .draft {
+        margin-top: 4mm;
+    }
+    .start-here {
+        margin: 4mm 0;
+        padding: 3mm 4mm;
+    }
+    .start-here p {
+        font-size: 11pt;
+    }
+    article h3 {
+        font-size: 14pt;
+        margin: 4mm 0 2mm;
+        break-after: avoid;
+    }
+    .draft,
+    .start-here,
+    article li,
+    .proposal,
+    #discovery-offers label,
+    .total {
+        break-inside: avoid;
+    }
+    [data-quote-body],
+    #discovery-offers label,
+    .total,
+    article ol li {
+        box-shadow: none;
+    }
+    article ol li {
+        padding-block: 2mm;
+    }
+    article ol li strong {
+        margin-bottom: 0;
+    }
+    [data-quote-body] {
+        padding: 0;
+        border: 0;
+    }
+    .proposal {
+        padding: 4mm;
+        margin: 5mm 0 0;
+        border: 1px solid var(--line);
+        border: 1pt solid currentColor;
+    }
+    .proposal p,
+    #discovery-offers small {
+        font-size: 9pt;
+        margin: 0 0 2mm;
+    }
+    #discovery-offers label {
+        display: flex;
+        gap: 3mm;
+        padding: 2mm 0;
+    }
+    #discovery-offers bdi {
+        margin-inline-start: auto;
+        text-align: end;
+        max-width: 40%;
+    }
+    #discovery-offers small {
+        margin: 0;
+    }
+    .total {
+        padding-block-start: 2mm;
+    }
+}

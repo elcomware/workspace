@@ -1,0 +1,101 @@
+import { useFormat } from '@/lib/format';
+import { Panel } from '@/components/v11/Panel';
+import { Link } from '@inertiajs/react';
+import { Plus } from 'lucide-react';
+import { date } from '../ClientShell';
+import type { SharedFile, Ticket } from './types';
+export function RecordList({
+    fileView,
+    filtered,
+    path,
+    records,
+    search,
+    setSearch,
+    filter,
+    selected,
+}: {
+    fileView: boolean;
+    filtered: boolean;
+    path: string;
+    records: (SharedFile | Ticket)[];
+    search: string;
+    setSearch: (v: string) => void;
+    filter: string | null;
+    selected: string | undefined;
+}) {
+    const formatter = useFormat();
+    const query = search.trim().toLowerCase();
+    const list = records.filter((row) =>
+        [
+            row.title,
+            row.status,
+            'description' in row ? row.description : row.body,
+        ]
+            .join(' ')
+            .toLowerCase()
+            .includes(query),
+    );
+    return (
+        <Panel className="db-box cp-details">
+            <div className="cp-split">
+                <h2>
+                    {fileView ? 'Shared files' : 'Requests'} · {list.length}
+                </h2>
+                <Link
+                    className="cp-text"
+                    href={
+                        filtered
+                            ? path
+                            : path +
+                              '&filter=' +
+                              (fileView ? 'pending' : 'open')
+                    }
+                >
+                    {filtered
+                        ? 'Show all'
+                        : fileView
+                          ? 'Pending only'
+                          : 'Open only'}
+                </Link>
+            </div>
+            {!fileView && (
+                <Link className="v-button v-primary" href={path + '&open=new'}>
+                    <Plus />
+                    New request
+                </Link>
+            )}
+            {records.length > 3 && (
+                <input
+                    type="search"
+                    value={search}
+                    aria-label={fileView ? 'Search files' : 'Search requests'}
+                    placeholder={fileView ? 'Search files' : 'Search requests'}
+                    onChange={(e) => setSearch(e.target.value)}
+                />
+            )}
+            {query && !list.length && <p role="status">No matching results.</p>}
+            {list.map((row) => (
+                <Link
+                    className="client-choice"
+                    key={row.id}
+                    href={
+                        path +
+                        (filtered ? '&filter=' + filter : '') +
+                        '&open=' +
+                        row.id
+                    }
+                    aria-current={selected === row.id ? 'page' : undefined}
+                >
+                    <strong>{row.title}</strong>
+                    <small>
+                        {row.status} ·{' '}
+                        {date(
+                            formatter,
+                            'created' in row ? row.created : row.at,
+                        )}
+                    </small>
+                </Link>
+            ))}
+        </Panel>
+    );
+}

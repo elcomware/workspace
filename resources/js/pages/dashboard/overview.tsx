@@ -1,0 +1,296 @@
+import { useFormat } from '@/lib/format';
+import { Link } from '@inertiajs/react';
+import {
+    CalendarRange,
+    ChevronRight,
+    ClipboardList,
+    FileChartColumn,
+    FileText,
+    FolderKanban,
+    Kanban,
+    ListChecks,
+    ListTree,
+    Plus,
+    UsersRound,
+    type LucideIcon,
+} from 'lucide-react';
+import { useId, useState } from 'react';
+import { HelpTip } from '@/components/v11/HelpTip';
+import { KpiTile } from '@/components/v11/charts';
+import { OverviewCharts } from './insights';
+import { DashboardGrid, DashboardSwitch } from './layout';
+import { Timeline } from './timeline';
+import { TaskEditor, type TaskModal } from './task-editor';
+import {
+    formatDay,
+    initials,
+    ratio,
+    work,
+    type Panel,
+    type Task,
+} from './types';
+
+const complete = (t: Task) => t.status === 'Done';
+const done = (tasks: Task[]) => tasks.filter(complete).length;
+type Metric = [string, number, number, string, LucideIcon, string];
+
+export function Meter({ value }: { value: number }) {
+    return (
+        <span className="db-meter" aria-hidden="true">
+            <span style={{ width: value + '%' }} />
+        </span>
+    );
+}
+
+function Totals(panel: Panel) {
+    const { pipeline, portfolio, me, organization } = panel;
+    const slug = organization.slug;
+    const active = portfolio.projects.filter((p) => p.phase !== 'Complete');
+    const mine = portfolio.tasks.filter(
+        (t) => me.memberId !== null && t.assigneeMemberId === me.memberId,
+    );
+    const metrics: Metric[] = [
+        [
+            'Open leads',
+            pipeline.openLeads.count,
+            pipeline.openLeads.total,
+            'enquiries',
+            UsersRound,
+            work(slug, 'sales'),
+        ],
+        [
+            'Active projects',
+            active.length,
+            portfolio.projects.length,
+            'projects',
+            FolderKanban,
+            work(slug, 'delivery'),
+        ],
+        [
+            'For approval',
+            pipeline.proposalsAwaitingDecision.count,
+            pipeline.proposalsAwaitingDecision.total,
+            'proposals',
+            FileText,
+            work(slug, 'sales', 'proposals'),
+        ],
+        [
+            'My open tasks',
+            mine.length - done(mine),
+            mine.length,
+            'assigned tasks',
+            ListChecks,
+            '/dashboard?view=mine',
+        ],
+    ];
+
+    return (
+        <div className="dbx-kpis">
+            {metrics.map(([name, n, total, kind, Icon, href]) => (
+                <KpiTile
+                    key={name}
+                    label={name}
+                    icon={Icon}
+                    value={n}
+                    total={total}
+                    noun={kind}
+                    href={href}
+                    percent={ratio(n, total)}
+                    ringSize={44}
+                />
+            ))}
+        </div>
+    );
+}
+
+function Register(panel: Panel) {
+    const formatter = useFormat();
+    const slug = panel.organization.slug;
+    const projects = panel.portfolio.projects.filter(
+        (p) => p.phase !== 'Complete',
+    );
+
+    return (
+        <section className="db-register">
+            <div className="db-row">
+                <h2>Project delivery</h2>
+                <Link href={work(slug, 'delivery')}>
+                    All projects <ChevronRight size={14} />
+                </Link>
+            </div>
+            <div className="db-projects">
+                <div className="db-cols" aria-hidden="true">
+                    <span>Project</span>
+                    <span>Stage</span>
+                    <span>Completion</span>
+                    <span>Lead</span>
+                    <span>Due date</span>
+                </div>
+                {projects.map((p) => {
+                    const tasks = panel.portfolio.tasks.filter(
+                        (t) => t.projectId === p.id,
+                    );
+                    const percent = ratio(done(tasks), tasks.length);
+                    const owner = p.leadName;
+                    const Icon =
+                        p.phase === 'Develop'
+                            ? Kanban
+                            : p.phase === 'Discover'
+                              ? FileChartColumn
+                              : ClipboardList;
+
+                    return (
+                        <Link
+                            key={p.id}
+                            className="db-cols"
+                            href={work(slug, 'delivery', undefined, {
+                                project: p.id,
+                            })}
+                        >
+                            <span className="db-name">
+                                <i>
+                                    <Icon size={17} strokeWidth={1.6} />
+                                </i>
+                                <span>
+                                    {p.name}
+                                    <small>{p.client}</small>
+                                </span>
+                            </span>
+                            <span>
+                                <span className="db-stage" data-phase={p.phase}>
+                                    {p.phase}
+                                </span>
+                            </span>
+                            <span
+                                className="db-progress"
+                                title={
+                                    done(tasks) +
+                                    ' of ' +
+                                    tasks.length +
+                                    ' completed'
+                                }
+                            >
+                                <Meter value={percent} />
+                                {percent}%
+                            </span>
+                            <span>
+                                <span
+                                    className="db-avatar"
+                                    title={owner || 'Unassigned'}
+                                    aria-label={owner || 'Unassigned'}
+                                >
+                                    {owner ? initials(owner) : '–'}
+                                </span>
+                            </span>
+                            <span className="db-due">
+                                {formatDay(formatter, p.due)}
+                            </span>
+                        </Link>
+                    );
+                })}
+                {!projects.length && (
+                    <p className="db-empty">No active projects.</p>
+                )}
+            </div>
+        </section>
+    );
+}
+
+export function Overview(panel: Panel) {
+    const { portfolio, organization } = panel;
+    const [showProjects, setShowProjects] = useState(false);
+    const id = useId();
+    const [projectId, setProjectId] = useState(0);
+    const [modal, setModal] = useState<TaskModal>();
+    const project =
+        portfolio.projects.find((p) => p.id === projectId) ??
+        portfolio.projects.find((p) => p.phase !== 'Complete') ??
+        portfolio.projects[0];
+
+    return (
+        <div className="db-root">
+            <div className="db-row db-title">
+                <h1>Active workflow pipelines</h1>
+                <div className="db-actions">
+                    <Link href="/dashboard?view=mine">
+                        <ListChecks size={16} />
+                        My work
+                    </Link>
+                    {project && project.phase !== 'Complete' ? (
+                        <button onClick={() => setModal({ project })}>
+                            <Plus size={17} />
+                            New task
+                        </button>
+                    ) : (
+                        <Link href={work(organization.slug, 'delivery')}>
+                            <Plus size={17} />
+                            New project
+                        </Link>
+                    )}
+                </div>
+            </div>
+            <DashboardGrid
+                panel={panel}
+                lead={<Totals {...panel} />}
+                insight={<OverviewCharts {...panel} />}
+                work={
+                    <section className="vz-card dbx-delivery">
+                        <div className="vz-head">
+                            <div className="db-caption">
+                                <h2>Delivery</h2>
+                                <HelpTip label="About delivery">
+                                    {showProjects
+                                        ? 'Completion is the share of finished tasks in each active project. Open a project to see the full record.'
+                                        : 'Each marker shows the points due on that day. Select a task to edit it or select the date range to return to today.'}
+                                </HelpTip>
+                            </div>
+                            <DashboardSwitch
+                                label="Delivery view"
+                                choices={[
+                                    {
+                                        label: 'Timeline',
+                                        icon: CalendarRange,
+                                        controls: id + '-timeline',
+                                    },
+                                    {
+                                        label: 'Projects',
+                                        icon: ListTree,
+                                        controls: id + '-register',
+                                    },
+                                ]}
+                                selected={showProjects}
+                                change={setShowProjects}
+                            />
+                        </div>
+                        <div id={id + '-timeline'} hidden={showProjects}>
+                            {project ? (
+                                <Timeline
+                                    project={project}
+                                    choose={setProjectId}
+                                    key={project.id}
+                                    panel={panel}
+                                    edit={(task) => setModal({ project, task })}
+                                />
+                            ) : (
+                                <section className="db-empty">
+                                    Create your first project to see its
+                                    timeline.
+                                </section>
+                            )}
+                        </div>
+                        <div id={id + '-register'} hidden={!showProjects}>
+                            <Register {...panel} />
+                        </div>
+                    </section>
+                }
+            />
+            {modal && (
+                <TaskEditor
+                    panel={panel}
+                    modal={modal}
+                    close={() => setModal(undefined)}
+                />
+            )}
+        </div>
+    );
+}

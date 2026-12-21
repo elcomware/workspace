@@ -1,0 +1,141 @@
+.st-thread,
+.st-feed,
+.st-composer,
+.st-list,
+.st-inbox {
+    display: grid;
+    min-width: 0;
+    gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+}
+.st-feed {
+    max-height: 48vh;
+    min-height: clamp(170px, 34vh, 440px);
+    overflow: auto;
+    gap: 16px;
+    padding: 8px;
+}
+.st-message {
+    display: flex;
+    gap: 9px;
+    min-width: 0;
+    max-width: min(85%, 680px);
+    justify-self: start;
+    align-items: flex-start;
+}
+.st-message[data-own='true'] {
+    justify-self: end;
+    flex-direction: row-reverse;
+}
+.st-message > div {
+    padding: 12px;
+    background: var(--chip);
+    border-radius: var(--r-md);
+    box-shadow: var(--cut-frame);
+    overflow-wrap: anywhere;
+}
+.st-message[data-own='true'] > div {
+    background: color-mix(in srgb, var(--chart-2) 12%, var(--surface));
+}
+.st-message[data-note='true'] > div,
+.st-composer[data-note='true'] {
+    background: color-mix(in srgb, var(--accent) 15%, var(--surface));
+}
+.st-message p {
+    white-space: pre-wrap;
+    margin-top: 8px;
+    line-height: 1.55;
+}
+.st-thread small,
+.st-list small {
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+}
+.st-thread a {
+    color: var(--accent);
+    display: block;
+    text-decoration: underline;
+}
+.st-thread .st-composer {
+    padding: 10px;
+    border-radius: var(--r-md);
+    background: var(--field);
+    box-shadow: var(--cut-well);
+    gap: 10px;
+}
+.st-composer .vc-wrap {
+    max-width: 190px;
+    margin-inline-start: auto;
+}
+.st-composer .v-line > small {
+    margin-inline-end: auto;
+}
+.st-thread .st-composer textarea,
+.st-list input {
+    display: block;
+    width: 100%;
+    max-width: none;
+    padding: 9px;
+    box-shadow: var(--cut-well);
+    background: var(--surface);
+    border-radius: var(--r-sm);
+    font-size: var(--fs-sm);
+    color: var(--ink);
+}
+.st-inbox {
+    grid-template-columns: minmax(300px, 30%) minmax(0, 1fr);
+    align-items: start;
+    gap: 14px;
+}
+.st-list {
+    max-height: 73vh;
+    overflow: auto;
+    padding: 3px;
+}
+.st-row {
+    min-width: 0;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px;
+    padding: 11px;
+    text-align: left;
+    background: var(--surface);
+    border-radius: var(--r-md);
+    box-shadow: var(--cut-frame);
+    align-items: start;
+}
+.st-row[aria-current='true'] {
+    background: var(--chip);
+    box-shadow: var(--cut-pressed);
+}
+.st-row > span:last-child {
+    display: grid;
+    gap: 5px;
+    min-width: 0;
+}
+.st-row :is(b, small) {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.st-row i {
+    color: var(--accent);
+}
+.st-row .v-line {
+    justify-content: space-between;
+}
+@media (max-width: 930px) {
+    .st-inbox {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .st-list {
+        max-height: 33vh;
+    }
+    .st-message {
+        max-width: 100%;
+    }
+    .st-feed {
+        min-height: 140px;
+    }
+}

@@ -1,0 +1,10 @@
+{
+    "name": "elcomware/publishing",
+    "type": "laravel-module",
+    "autoload": {
+        "psr-4": {
+            "Modules\\Publishing\\": "app/",
+            "Modules\\Publishing\\Database\\Seeders\\": "database/seeders/"
+        }
+    }
+}

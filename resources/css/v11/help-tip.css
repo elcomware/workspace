@@ -1,0 +1,99 @@
+@media screen {
+    html body :is(#workspace, dialog, .ew-menu) button.ew-help-tip {
+        display: inline-grid;
+        place-items: center;
+        vertical-align: middle;
+        width: 26px;
+        height: 26px;
+        min-width: 26px;
+        min-height: 26px;
+        padding: 0;
+        margin: 0 2px;
+        flex: 0 0 26px;
+        border: 1px solid transparent;
+        border-radius: 50%;
+        background: none;
+        box-shadow: none;
+        color: var(--quiet);
+        cursor: help;
+        line-height: 1;
+        font-weight: 450;
+    }
+    html body #workspace button.ew-help-tip svg,
+    html body dialog button.ew-help-tip svg {
+        width: 16px;
+        height: 16px;
+        margin: 0;
+        color: inherit;
+    }
+    html
+        body
+        :is(#workspace, dialog)
+        button.ew-help-tip:is(:hover, :focus-visible, [aria-expanded='true']) {
+        color: var(--accent);
+        background: var(--well);
+        box-shadow: var(--well-shadow);
+    }
+    html body div.ew-tip-float {
+        position: fixed;
+        inset: auto;
+        z-index: 2147483645;
+        margin: 0;
+        text-transform: none;
+        letter-spacing: normal;
+        text-align: start;
+        background: #222932;
+        border: 1px solid #ffffff24;
+        color: #fffaf2;
+        border-radius: var(--r-md);
+        box-shadow:
+            inset 0 1px #ffffff12,
+            0 4px 14px #0c111a3d;
+        font:
+            450 0.875rem/1.55 Inter,
+            system-ui,
+            sans-serif;
+        width: max-content;
+        max-width: min(21rem, calc(100vw - 22px));
+        overflow: visible;
+        padding: 11px 14px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    html[data-theme='dark'] body div.ew-tip-float {
+        background: #eee7d9;
+        color: #292822;
+    }
+    html body div.ew-tip-float:after {
+        content: '';
+        position: absolute;
+        left: var(--pointer);
+        width: 10px;
+        height: 10px;
+        transform: translateX(-50%) rotate(45deg);
+        background: inherit;
+        top: -5px;
+    }
+    html body div.ew-tip-float[data-side='above']:after {
+        top: auto;
+        bottom: -5px;
+    }
+    html body div.ew-short-tip {
+        pointer-events: none;
+        padding: 6px 10px;
+        font-size: var(--fs-sm);
+    }
+    @media (pointer: coarse) {
+        html body :is(#workspace, dialog) button.ew-help-tip {
+            width: 34px;
+            height: 34px;
+            flex-basis: 34px;
+        }
+    }
+}
+@media print {
+    .ew-help-tip,
+    .ew-tip-float {
+        display: none !important;
+    }
+}

@@ -1,0 +1,10 @@
+{
+    "name": "elcomware/strategy",
+    "type": "laravel-module",
+    "autoload": {
+        "psr-4": {
+            "Modules\\Strategy\\": "app/",
+            "Modules\\Strategy\\Database\\Seeders\\": "database/seeders/"
+        }
+    }
+}

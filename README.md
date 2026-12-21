@@ -9,7 +9,7 @@ This repository is the Laravel starter for the public site, team workspace and f
 - Elcomware landing page, registration, email verification, recovery, passkeys, authenticator-based two-factor authentication and profile settings.
 - Private profile photos, preferred regional format and time zone, appearance controls, an authenticated dashboard, a Tiptap notebook and an ECharts seven-day activity chart.
 - Laravel 13, PHP 8.4, Inertia 3, React 19, TypeScript, Tailwind CSS 4, PostgreSQL, Redis, S3-compatible storage, Reverb, Pest, Docker Compose and GitHub Actions. Dependency versions are pinned in both lockfiles.
-- Organisation and membership tables are ready for access-control work. Registration creates a personal account only. The first [Media module](app/Modules/Media) supports private libraries and nested folder creation. Uploads, sharing and the other business modules remain planned.
+- Organisation and membership tables are ready for access-control work. Registration creates a personal account only. The first [Media module](Modules/Media) supports private libraries and nested folder creation. Uploads, sharing and the other business modules remain planned.
 
 ## Quick start
 

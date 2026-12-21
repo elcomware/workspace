@@ -1,6 +1,6 @@
 # Learn the module pattern by creating a folder
 
-[Application map](Application-map.md) · [Media source](../app/Modules/Media) · [Media roadmap](Media.md) · [Schema](database/10-shared-media-library.md)
+[Application map](Application-map.md) · [Media source](../Modules/Media) · [Media roadmap](Media.md) · [Schema](database/10-shared-media-library.md)
 
 Start with one question. **When I create a folder called Brand, how does the system know where to put it and who can open it?** Follow the same operation through the running application and the source code. The example creates actual database records. It does not store file contents yet.
 
@@ -21,14 +21,14 @@ php artisan route:list --path=media
 
 ## Where Laravel connects the module
 
-[bootstrap/providers.php](../bootstrap/providers.php) registers [MediaServiceProvider](../app/Modules/Media/MediaServiceProvider.php). Its `boot()` loads the module’s migrations and routes, maps MediaLibrary to a policy and registers the [practice command](../app/Modules/Media/Console/CreateDemoLibrary.php) locally. This is the connection to the main application. There is no extra web server or second login.
+[Nwidart](https://nwidart.github.io/laravel-modules/start-here/introduction/) discovers the enabled module from [module.json](../Modules/Media/module.json) and loads [MediaServiceProvider](../Modules/Media/app/Providers/MediaServiceProvider.php). Its `boot()` loads the module migrations and routes, maps MediaLibrary to a policy and registers the [practice command](../Modules/Media/app/Console/CreateDemoLibrary.php) locally. Laravel core still provides the shared Inertia application, authenticated layout and common controls; there is no extra web server or second login.
 
-The [sidebar](../resources/js/components/app-sidebar.tsx) links to `media.index`. The [Vite configuration](../vite.config.ts) generates typed URL functions with Wayfinder. The [Inertia application](../resources/js/app.tsx) supplies the shared authenticated layout. Keep the server component name and the page filename aligned, including lowercase spelling on Linux.
+The [sidebar](../resources/js/components/app-sidebar.tsx) links to `media.index`. The [Vite configuration](../vite.config.ts) generates typed URL functions with Wayfinder. The [Inertia application](../resources/js/app.tsx) discovers module pages and supplies the shared authenticated layout. Keep the server component name and the page filename aligned, including lowercase spelling on Linux.
 
 | Route name | HTTP | What the browser receives |
 |---|---|---|
-| `media.index` | `GET /media` | [Library list](../resources/js/pages/media/index.tsx) with just the owner’s library IDs and titles |
-| `media.show` | `GET /media/{library}/{folder?}` | [Folder page](../resources/js/pages/media/show.tsx) with the current parent, 24 children per page and the creation capability |
+| `media.index` | `GET /media` | [Library list](../Modules/Media/resources/js/Pages/media/index.tsx) with just the owner’s library IDs and titles |
+| `media.show` | `GET /media/{library}/{folder?}` | [Folder page](../Modules/Media/resources/js/Pages/media/show.tsx) with the current parent, 24 children per page and the creation capability |
 | `media.store` | `POST /media/{library}/folders` | Redirect to the new folder or validation feedback. Authenticated, verified, rate-limited to 30 attempts per minute |
 
 ## Follow a write
@@ -71,22 +71,22 @@ Open the files below in order in VS Code. For debugging, put a breakpoint in eac
 
 | Step | File and method | What to observe |
 |---|---|---|
-| 1 | [CreateFolderForm](../resources/js/modules/media/create-folder-form.tsx) | `useForm` holds the entered name and the current parent’s ID. `store.url(libraryId)` builds the URL. A failed submission keeps the text |
-| 2 | [Routes](../app/Modules/Media/Routes/web.php) | Laravel applies web session and CSRF middleware, authentication, email verification, numeric route matching, implicit model binding and throttling |
-| 3 | [StoreFolderRequest](../app/Modules/Media/Http/Requests/StoreFolderRequest.php) | `authorize()` checks the bound library before `rules()` accepts name and parent. Forged organisation, library and author fields are prohibited |
-| 4 | [MediaLibraryPolicy](../app/Modules/Media/Policies/MediaLibraryPolicy.php) | Both `view` and `createFolder` require a verified account and active owner membership. A denied check returns 404 |
-| 5 | [LibraryController](../app/Modules/Media/Http/Controllers/LibraryController.php) | `store()` converts HTTP values into an actor, library, FolderName and optional parent. The controller converts business errors into field errors |
-| 6 | [FolderName](../app/Modules/Media/Domain/FolderName.php) | Trim whitespace, reject empty names, dot paths, slashes and control characters, and enforce the 180-character limit. This class runs without Laravel |
-| 7 | [CreateFolder](../app/Modules/Media/Application/Actions/CreateFolder.php) | `handle()` reloads and locks the library, locks the membership, rechecks the permission, scopes the parent, assigns the next sibling position and saves. Rechecking protects calls made outside HTTP |
-| 8 | [MediaLibrary](../app/Modules/Media/Infrastructure/Models/MediaLibrary.php) and [MediaFolder](../app/Modules/Media/Infrastructure/Models/MediaFolder.php) | Eloquent maps one library to many folders. The creator is the verified owner’s **membership ID**, which can differ from their user ID |
-| 9 | [Migration](../app/Modules/Media/Infrastructure/Database/Migrations/2026_12_17_000002_create_media_libraries_and_folders.php) | PostgreSQL enforces scoped references and sibling uniqueness even during concurrent submissions. The action converts the named unique violation to [DuplicateFolder](../app/Modules/Media/Domain/DuplicateFolder.php) |
-| 10 | [Browser page](../resources/js/pages/media/show.tsx) | The redirect fetches new server data. React shows the current folder and the authorized actions |
+| 1 | [CreateFolderForm](../Modules/Media/resources/js/Components/media/create-folder-form.tsx) | `useForm` holds the entered name and the current parent’s ID. `store.url(libraryId)` builds the URL. A failed submission keeps the text |
+| 2 | [Routes](../Modules/Media/routes/web.php) | Laravel applies web session and CSRF middleware, authentication, email verification, numeric route matching, implicit model binding and throttling |
+| 3 | [StoreFolderRequest](../Modules/Media/app/Http/Requests/StoreFolderRequest.php) | `authorize()` checks the bound library before `rules()` accepts name and parent. Forged organisation, library and author fields are prohibited |
+| 4 | [MediaLibraryPolicy](../Modules/Media/app/Policies/MediaLibraryPolicy.php) | Both `view` and `createFolder` require a verified account and active owner membership. A denied check returns 404 |
+| 5 | [LibraryController](../Modules/Media/app/Http/Controllers/LibraryController.php) | `store()` converts HTTP values into an actor, library, FolderName and optional parent. The controller converts business errors into field errors |
+| 6 | [FolderName](../Modules/Media/app/Classes/FolderName.php) | Trim whitespace, reject empty names, dot paths, slashes and control characters, and enforce the 180-character limit |
+| 7 | [CreateFolder](../Modules/Media/app/Actions/CreateFolder.php) | `handle()` reloads and locks the library, locks the membership, rechecks the permission, scopes the parent, assigns the next sibling position and saves. Rechecking protects calls made outside HTTP |
+| 8 | [MediaLibrary](../Modules/Media/app/Models/MediaLibrary.php) and [MediaFolder](../Modules/Media/app/Models/MediaFolder.php) | Eloquent maps one library to many folders. The creator is the verified owner’s **membership ID**, which can differ from their user ID |
+| 9 | [Migration](../Modules/Media/database/migrations/2026_12_17_000002_create_media_libraries_and_folders.php) | PostgreSQL enforces scoped references and sibling uniqueness even during concurrent submissions. The action converts the named unique violation to [DuplicateFolder](../Modules/Media/app/Exceptions/DuplicateFolder.php) |
+| 10 | [Browser page](../Modules/Media/resources/js/Pages/media/show.tsx) | The redirect fetches new server data. React shows the current folder and the authorized actions |
 
 ## Follow a read
 
-[OwnedLibraries](../app/Modules/Media/Application/Queries/OwnedLibraries.php) finds libraries whose owner membership is active, belongs to the current user and matches the library’s organisation. The policy reuses this scope.
+[OwnedLibraries](../Modules/Media/app/Queries/OwnedLibraries.php) finds libraries whose owner membership is active, belongs to the current user and matches the library’s organisation. The policy reuses this scope.
 
-[BrowseFolders](../app/Modules/Media/Application/Queries/BrowseFolders.php) authorizes the library first and looks up the requested parent through its folder relation. It filters trashed rows, orders by position and ID and paginates siblings. Only the ID and name of each child are sent. The server also returns `canCreate` so the interface can hide the form if the user lacks that ability.
+[BrowseFolders](../Modules/Media/app/Queries/BrowseFolders.php) authorizes the library first and looks up the requested parent through its folder relation. It filters trashed rows, orders by position and ID and paginates siblings. Only the ID and name of each child are sent. The server also returns `canCreate` so the interface can hide the form if the user lacks that ability.
 
 For a local database, compare the visible tree with this read-only query. Substitute the library number printed by the command. Keep database access in development tools.
 

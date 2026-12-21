@@ -17,6 +17,13 @@ export default defineConfig({
         wayfinder({
             formVariants: true,
         }),
+        {
+            // In dev, CSS url('/fonts/…') resolves against the Vite origin.
+            // laravel-vite-plugin turns publicDir off, so serve public/ here.
+            name: 'serve-public-in-dev',
+            apply: 'serve',
+            config: () => ({ publicDir: 'public' }),
+        },
     ]),
     server: {
         watch: {
@@ -60,6 +67,8 @@ export default defineConfig({
             'composer.json',
             'resources/js/components/ui/*',
             'resources/views/mail/*',
+            'public/**',
+            'Modules/*/database/seeders/assets/**',
         ],
         sortTailwindcss: {
             functions: ['clsx', 'cn', 'cva'],

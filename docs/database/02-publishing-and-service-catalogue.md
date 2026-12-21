@@ -2,7 +2,7 @@
 
 [Database guide](README.md)
 
-Status — Proposed for a later module. See [PostgreSQL design](proposed.sql).
+Status — Installed by the [Publishing](../../Modules/Publishing/database/migrations) and [Catalogue](../../Modules/Catalogue/database/migrations) migrations.
 
 [locales](02-publishing-and-service-catalogue.md#locales) · [sites](02-publishing-and-service-catalogue.md#sites) · [site_locales](02-publishing-and-service-catalogue.md#site_locales) · [pages](02-publishing-and-service-catalogue.md#pages) · [page_routes](02-publishing-and-service-catalogue.md#page_routes) · [page_versions](02-publishing-and-service-catalogue.md#page_versions) · [content_blocks](02-publishing-and-service-catalogue.md#content_blocks) · [menus](02-publishing-and-service-catalogue.md#menus) · [menu_items](02-publishing-and-service-catalogue.md#menu_items) · [resources](02-publishing-and-service-catalogue.md#resources) · [questionnaires](02-publishing-and-service-catalogue.md#questionnaires) · [questions](02-publishing-and-service-catalogue.md#questions) · [service_groups](02-publishing-and-service-catalogue.md#service_groups) · [offers](02-publishing-and-service-catalogue.md#offers) · [offer_prices](02-publishing-and-service-catalogue.md#offer_prices) · [offer_outputs](02-publishing-and-service-catalogue.md#offer_outputs)
 

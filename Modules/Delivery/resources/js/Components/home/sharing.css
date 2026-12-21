@@ -1,0 +1,222 @@
+.df-folders,
+.df-file,
+.df-folders button,
+.df-chip,
+.dx .df-check {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+.df-folders button,
+.df-chip,
+.df-note {
+    padding: 8px 10px;
+    background: var(--surface);
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-frame);
+    font-size: var(--fs-sm);
+    color: var(--ink);
+}
+.df-folders button {
+    font-weight: 560;
+    min-height: var(--control-h);
+    max-width: 100%;
+    flex-wrap: nowrap;
+}
+.df-folders button span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.df-folders button:hover,
+.df-folders button[aria-pressed='true'] {
+    box-shadow: var(--cut-pressed);
+    color: var(--accent);
+    background: var(--chip);
+}
+.df-folders button[data-private='true'],
+.df-note {
+    background: var(--chip);
+}
+.df-chip {
+    display: inline-flex;
+    padding: 5px 9px;
+    gap: 5px;
+    background: var(--chip);
+    white-space: nowrap;
+}
+.df-file,
+.df-title {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    color: var(--ink);
+    flex-wrap: nowrap;
+    overflow-wrap: anywhere;
+    min-width: 0;
+}
+.df-title {
+    display: grid;
+    gap: 3px;
+}
+.df-file svg,
+.df-folders svg {
+    flex: none;
+    color: var(--accent);
+}
+.df-file img {
+    width: 32px;
+    height: 32px;
+    border-radius: var(--r-xs);
+    object-fit: cover;
+    flex: none;
+}
+.df-file small,
+.df-title small {
+    display: block;
+    color: var(--quiet);
+}
+.df-kind {
+    text-transform: capitalize;
+}
+.dx .df-check input {
+    min-height: 0;
+    width: auto;
+}
+.df-layout,
+.df-preview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
+    min-width: 0;
+}
+.df-layout {
+    grid-template-columns: minmax(0, 1fr) clamp(236px, 31%, 320px);
+}
+.df-table {
+    container: df / inline-size;
+    min-width: 0;
+}
+.df-table .ew-table.ew-table table {
+    table-layout: fixed;
+}
+html .ws-canvas .df-table .ew-table.ew-table table :is(td, th) {
+    min-width: 0;
+    padding-inline: 10px;
+}
+.df-table [data-column='kind'] {
+    width: 110px;
+}
+.df-table [data-column='updated_at'] {
+    width: 135px;
+}
+.df-table [data-column='sharing'] {
+    width: 128px;
+}
+.df-table [data-column='visibility'] {
+    width: 134px;
+}
+.df-wait .df-file {
+    padding: 10px;
+    background: var(--canvas);
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-well);
+}
+.df-preview article p {
+    white-space: pre-line;
+}
+@container df (max-width:720px) {
+    .df-table [data-column='kind'] {
+        display: none;
+    }
+}
+@container df (max-width:600px) {
+    .df-table [data-column='updated_at'] {
+        display: none;
+    }
+}
+@container df (max-width:490px) {
+    .df-table [data-column='sharing'] {
+        display: none;
+    }
+    .df-table .ew-table.ew-table .et-export-label {
+        display: none;
+    }
+    .df-table .ew-table.ew-table .et-tools .et-search {
+        order: 3;
+        flex: 1 0 100%;
+    }
+    .df-table .ew-table.ew-table .et-heading {
+        width: auto;
+        flex: 1;
+    }
+}
+@container delivery (max-width:750px) {
+    .df-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .df-wait {
+        order: -1;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+        gap: 8px;
+    }
+    .df-wait .dx-row,
+    .df-wait > small {
+        grid-column: 1/-1;
+    }
+}
+@container df (490px < width < 715px) {
+    .df-table .ew-table.ew-table .et-tools .et-search {
+        flex: 1 1 128px;
+        min-width: 120px;
+    }
+    .df-table .ew-table.ew-table .et-export-label {
+        display: none;
+    }
+}
+@container delivery (max-width: 465px) {
+    .df-client-switch > small {
+        display: none;
+    }
+}
+.news-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
+    gap: 16px;
+}
+.news-layout input:not([type='checkbox']),
+.news-layout textarea {
+    display: block;
+    width: 100%;
+    box-shadow: var(--cut-well);
+    padding: 8px;
+    background: var(--field);
+    border-radius: var(--r-sm);
+}
+.news-row,
+.news-share {
+    display: grid;
+    gap: 5px;
+    justify-items: start;
+    align-items: center;
+    overflow-wrap: anywhere;
+}
+.news-share {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+}
+.news-share small {
+    display: block;
+}
+@container delivery (max-width:740px) {
+    .news-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+.news-title {
+    min-width: max-content;
+}

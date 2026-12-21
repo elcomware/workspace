@@ -1,0 +1,92 @@
+<?php
+
+use App\Models\Membership;
+use App\Models\User;
+use Modules\Access\Actions\BootstrapOrganization;
+use Modules\Publishing\Actions\CreateBuilderPage;
+use Modules\Publishing\Actions\SavePageLayout;
+use Modules\Publishing\Models\Locale;
+use Modules\Publishing\Models\Site;
+use Modules\Publishing\Models\SiteLocale;
+use Modules\Publishing\Queries\PageBuilderScreenData;
+
+use function Pest\Laravel\get;
+
+function publicBuilderStudio(): array
+{
+    $org = app(BootstrapOrganization::class)->handle(User::factory()->create(), 'Public studio', 'public-studio', 'XOF');
+    config(['app.public_site_organization' => $org->slug]);
+    $actor = Membership::query()->where('organization_id', $org->id)->firstOrFail();
+
+    foreach (['en-GB', 'fr-TG'] as $tag) {
+        $locale = Locale::create([
+            'organization_id' => $org->id, 'tag' => $tag, 'direction' => 'ltr', 'currency' => 'XOF',
+            'timezone' => 'UTC', 'decimal_mark' => '.', 'group_mark' => ',', 'precision_digits' => 0,
+            'date_pattern' => 'YYYY-MM-DD', 'percent_pattern' => '#%',
+        ]);
+        $site ??= Site::create([
+            'organization_id' => $org->id, 'hostname' => 'public-studio.test', 'default_locale_id' => $locale->id,
+            'name' => 'Studio', 'contacts' => [], 'social_links' => [],
+        ]);
+        SiteLocale::create(['organization_id' => $org->id, 'site_id' => $site->id, 'locale_id' => $locale->id, 'enabled' => true]);
+    }
+
+    return [$org, $actor];
+}
+
+it('serves only visible published builder sections with localized copy and English fallbacks', function () {
+    [$org, $actor] = publicBuilderStudio();
+
+    $blocks = [
+        ['id' => 'intro', 'kind' => 'feature', 'visible' => true, 'en' => ['title' => 'Launch', 'text' => 'Fallback'], 'fr' => ['title' => 'Lancement'], 'image' => 'kit', 'flipped' => true, 'tone' => 'gold', 'pattern' => 'grid'],
+        ['id' => 'hidden', 'kind' => 'text', 'visible' => false, 'en' => ['text' => 'Hidden copy']],
+        ['id' => 'file', 'kind' => 'download', 'visible' => true, 'href' => '/downloads/guide-en.pdf', 'en' => ['action' => 'Guide']],
+    ];
+    $page = app(CreateBuilderPage::class)->handle($org, $actor, 'Teams', 'Équipes', 'teams', $blocks);
+    get('/en/page?slug=teams')->assertInertia(fn ($view) => $view->where('article', null));
+    $save = app(SavePageLayout::class);
+    $save->handle($org, $actor, $page, null, $blocks, true);
+    $blocks[0]['en']['text'] = 'Unpublished update';
+    $save->handle($org, $actor, $page, null, $blocks, false);
+
+    get('/fr/page/?slug=teams')->assertInertia(fn ($view) => $view
+        ->component('site/studio-page')->where('article.title', 'Équipes')->has('article.blocks', 2)
+        ->where('article.blocks.0.fr.title', 'Lancement')->where('article.blocks.0.en.text', 'Fallback')
+        ->where('article.blocks.0.image', 'kit')->where('article.blocks.0.flipped', true)
+        ->where('article.blocks.0.tone', 'gold')->where('article.blocks.0.pattern', 'grid')
+        ->where('article.blocks.1.href', '/downloads/guide-en.pdf'));
+    get('/en/page/?slug=teams&layout-preview=private')->assertInertia(fn ($view) => $view->where('article.title', 'Teams')->where('article.blocks.0.en.text', 'Fallback'));
+
+    $screen = app(PageBuilderScreenData::class);
+    expect($screen->forOrganization($org, $actor)['pages'][0]['publicSlug'])->toBe('teams');
+    config(['app.public_site_organization' => 'another-studio']);
+    expect($screen->forOrganization($org, $actor)['pages'][0])->not->toHaveKey('publicSlug');
+    get('/en/page?slug=teams')->assertInertia(fn ($view) => $view->where('article', null));
+});
+
+it('renders the published home order and settings without leaking later drafts or hidden sections', function () {
+    [$org, $actor] = publicBuilderStudio();
+    $page = app(CreateBuilderPage::class)->handle($org, $actor, 'Start', 'Accueil', 'landing', []);
+    $page->update(['template' => 'front', 'kind' => 'landing']);
+    get('/en/')->assertInertia(fn ($view) => $view->where('homepage', null));
+    $page->routes()->update(['path' => '/']);
+    $blocks = [];
+    foreach (['journal', 'hero', 'tools', 'services', 'story', 'band'] as $key) {
+        $blocks[] = ['id' => $key, 'kind' => 'built-in', 'section' => $key, 'visible' => true];
+    }
+    foreach (['text', 'feature', 'callout', 'download'] as $kind) {
+        $blocks[] = ['id' => $kind, 'kind' => $kind, 'visible' => true, 'anchor' => $kind, 'spacing' => 'compact', 'align' => 'center', 'en' => ['title' => 'Public'], 'fr' => ['title' => 'Publié']];
+    }
+    $blocks[] = ['id' => 'secret', 'kind' => 'text', 'visible' => false, 'en' => ['text' => 'Hidden']];
+    $save = app(SavePageLayout::class);
+    $save->handle($org, $actor, $page, null, $blocks, true);
+    $blocks[0]['visible'] = false;
+    $save->handle($org, $actor, $page, null, $blocks, false);
+    get('/fr/')->assertInertia(fn ($view) => $view->component('welcome')->has('homepage.blocks', 10)
+        ->where('homepage.blocks.0.section', 'journal')->where('homepage.blocks.1.section', 'hero')
+        ->where('homepage.blocks.6.fr.title', 'Publié')->where('homepage.blocks.6.anchor', 'text')
+        ->where('homepage.blocks.7.align', 'center')->where('homepage.blocks.8.spacing', 'compact')
+        ->where('homepage.blocks.9.kind', 'download'));
+    $save->handle($org, $actor, $page, null, $blocks, true);
+    get('/en/')->assertInertia(fn ($view) => $view->has('homepage.blocks', 9)->where('homepage.blocks.0.section', 'hero'));
+});

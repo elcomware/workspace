@@ -1,0 +1,58 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+use Modules\Sales\Http\Controllers\LeadController;
+use Modules\Sales\Http\Controllers\PublicEnquiryController;
+use Modules\Sales\Http\Controllers\SalesController;
+
+// Public brief capture (never creates a workspace user or grants org access)
+Route::post('/site/{organization:slug}/enquiries', [PublicEnquiryController::class, 'store'])
+    ->middleware('throttle:20,1')
+    ->name('sales.public.enquiries.store');
+
+Route::middleware(['auth', 'verified', 'org.member'])
+    ->prefix('/work/{organization:slug}/sales')
+    ->name('sales.')
+    ->group(function (): void {
+        Route::get('/', [SalesController::class, 'index'])->name('index');
+
+        Route::post('/accounts', [SalesController::class, 'storeAccount'])->name('accounts.store');
+        Route::post('/contacts', [SalesController::class, 'storeContact'])->name('contacts.store');
+        Route::post('/enquiries', [SalesController::class, 'storeEnquiry'])->name('enquiries.store');
+        Route::post('/enquiries/{enquiry}/convert', [SalesController::class, 'convertEnquiry'])
+            ->whereNumber('enquiry')
+            ->name('enquiries.convert');
+
+        Route::post('/opportunities/{opportunity}/stage', [SalesController::class, 'moveStage'])
+            ->whereNumber('opportunity')
+            ->name('opportunities.stage');
+        Route::post('/opportunities/{opportunity}/follow-ups', [SalesController::class, 'storeFollowUp'])
+            ->whereNumber('opportunity')
+            ->name('opportunities.follow-ups.store');
+        Route::post('/follow-ups/{followUp}/complete', [SalesController::class, 'completeFollowUp'])
+            ->whereNumber('followUp')
+            ->name('follow-ups.complete');
+
+        Route::post('/opportunities/{opportunity}/proposals', [SalesController::class, 'storeProposal'])
+            ->whereNumber('opportunity')
+            ->name('opportunities.proposals.store');
+        // Office pipeline: a "lead" is an open enquiry (e12) or an opportunity (o5).
+        Route::post('/leads', [LeadController::class, 'storeEnquiry'])->name('leads.store');
+        Route::post('/leads/import', [LeadController::class, 'import'])->name('leads.import');
+        Route::post('/drafts', [LeadController::class, 'draftDocument'])->name('drafts.store');
+        Route::post('/leads/bulk', [LeadController::class, 'bulk'])->name('leads.bulk');
+        Route::post('/leads/{lead}/brief', [LeadController::class, 'updateBrief'])->where('lead', '[eo][0-9]+')->name('leads.brief');
+        Route::post('/leads/{lead}/stage', [LeadController::class, 'stage'])->where('lead', '[eo][0-9]+')->name('leads.stage');
+        Route::post('/leads/{lead}/next-step', [LeadController::class, 'nextStep'])->where('lead', '[eo][0-9]+')->name('leads.next-step');
+        Route::post('/leads/{lead}/activities', [LeadController::class, 'activity'])->where('lead', '[eo][0-9]+')->name('leads.activities');
+        Route::post('/leads/{lead}/proposals', [LeadController::class, 'storeProposal'])->where('lead', '[eo][0-9]+')->name('leads.proposals');
+        Route::post('/proposals/{proposal}/share', [LeadController::class, 'shareProposal'])
+            ->whereNumber('proposal')
+            ->name('proposals.share');
+        Route::post('/proposals/{proposal}/decline', [LeadController::class, 'declineProposal'])
+            ->whereNumber('proposal')
+            ->name('proposals.decline');
+        Route::post('/proposals/{proposal}/accept', [SalesController::class, 'acceptProposal'])
+            ->whereNumber('proposal')
+            ->name('proposals.accept');
+    });

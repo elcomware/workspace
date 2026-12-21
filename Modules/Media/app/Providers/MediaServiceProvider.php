@@ -1,0 +1,54 @@
+<?php
+
+namespace Modules\Media\Providers;
+
+use App\Contracts\Media\MediaAssets;
+use App\Contracts\Media\MediaSelections;
+use App\Contracts\Media\MediaSlots;
+use App\Contracts\Media\MediaSpaces;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
+use Modules\Media\Console\CreateDemoLibrary;
+use Modules\Media\Console\MediaDoctorCommand;
+use Modules\Media\Models\MediaLibrary;
+use Modules\Media\Policies\MediaLibraryPolicy;
+use Modules\Media\Services\Contracts\AssetDirectory;
+use Modules\Media\Services\Contracts\CoreMediaSpaces;
+use Modules\Media\Services\Contracts\LibrarySelections;
+use Modules\Media\Services\Contracts\SlotDirectory;
+use Modules\Media\Services\Contracts\WorkspaceMediaSpaces;
+
+final class MediaServiceProvider extends ServiceProvider
+{
+    /**
+     * Core contracts this module implements.
+     *
+     * @var array<class-string, class-string>
+     */
+    public array $bindings = [
+        MediaSelections::class => LibrarySelections::class,
+        MediaAssets::class => AssetDirectory::class,
+        MediaSpaces::class => WorkspaceMediaSpaces::class,
+        MediaSlots::class => SlotDirectory::class,
+    ];
+
+    public function register(): void
+    {
+        $this->app->tag([CoreMediaSpaces::class], 'media.space_providers');
+    }
+
+    public function boot(): void
+    {
+        $this->loadMigrationsFrom(__DIR__.'/../../database/migrations');
+        $this->loadRoutesFrom(__DIR__.'/../../routes/web.php');
+        Gate::policy(MediaLibrary::class, MediaLibraryPolicy::class);
+
+        if ($this->app->runningInConsole()) {
+            $commands = [MediaDoctorCommand::class];
+            if ($this->app->environment('local', 'testing')) {
+                $commands[] = CreateDemoLibrary::class;
+            }
+            $this->commands($commands);
+        }
+    }
+}

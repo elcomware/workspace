@@ -1,0 +1,295 @@
+.ac-menu {
+    position: relative;
+    flex: none;
+}
+.ac-menu .ws-me {
+    max-width: 13ch;
+    white-space: nowrap;
+    text-align: left;
+    text-overflow: ellipsis;
+    overflow: hidden;
+}
+.ac-avatar {
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #f5e2bd, #c6a263);
+    color: #302712;
+    font-weight: 600;
+}
+.ac-avatar img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.ac-pop:not([hidden]) {
+    position: absolute;
+    inset-block-start: calc(100% + 9px);
+    inset-inline-end: 0;
+    width: min(310px, calc(100vw - 24px));
+    background: var(--surface);
+    color: var(--ink);
+    padding: 14px;
+    border-radius: var(--r-md);
+    box-shadow:
+        var(--cut-frame),
+        0 15px 36px #16130d33;
+    display: grid;
+    gap: 4px;
+    max-height: calc(100dvh - 72px);
+    overflow: auto;
+    font-size: var(--fs-md);
+    overflow-wrap: anywhere;
+}
+.ac-pop fieldset {
+    border-block: 1px solid var(--rule);
+    margin-block: 5px;
+    display: grid;
+    gap: 6px;
+    padding-block: 10px;
+    min-width: 0;
+}
+.ac-pop label,
+.ac-pop a,
+.ws-header .ac-pop button,
+.ac-page a,
+.ac-page button,
+.ac-photo label {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    min-height: 36px;
+    justify-content: flex-start;
+}
+.ac-pop a,
+.ac-pop button,
+.ac-page a,
+.ac-page button,
+.ac-photo label {
+    border-radius: var(--r-sm);
+    color: var(--ink);
+    padding: 6px 11px;
+    cursor: pointer;
+    text-decoration: none;
+    font-weight: 540;
+}
+.ac-pop a:hover,
+.ws-header .ac-pop button:hover,
+.ac-page a:hover,
+.ac-page button:hover,
+.ac-photo label:hover {
+    background: var(--chip);
+    color: var(--accent);
+}
+.ac-pop select {
+    margin-inline-start: auto;
+    width: 62%;
+    font-size: var(--fs-md);
+}
+.ac-page {
+    display: grid;
+    gap: 12px;
+    color: var(--ink);
+    font-size: var(--fs-md);
+    max-width: 1120px;
+    margin-inline: auto;
+}
+.ac-page nav {
+    display: flex;
+    overflow: auto;
+}
+.ac-page nav a {
+    white-space: nowrap;
+}
+.ac-page nav [aria-current],
+.ac-page [aria-pressed='true'] {
+    background: var(--chip);
+    box-shadow:
+        inset 0 1px 4px #0003,
+        0 1px 0 #fff4;
+    color: var(--accent);
+}
+.ac-grid {
+    display: grid;
+    grid-template-columns: minmax(210px, 27%) minmax(0, 1fr);
+    align-items: start;
+    gap: 14px;
+}
+.ac-grid aside,
+.ac-grid section,
+.ac-grid form {
+    display: grid;
+    min-width: 0;
+    gap: 16px;
+    overflow-wrap: anywhere;
+}
+.ac-grid aside,
+.ac-grid section {
+    padding: clamp(16px, 2vw, 30px);
+    background: var(--surface);
+    box-shadow:
+        var(--cut-frame),
+        0 4px 9px #1711070c;
+    border-radius: var(--r-md);
+}
+.ac-grid aside {
+    justify-items: center;
+    text-align: center;
+    background: linear-gradient(145deg, var(--chip), var(--surface) 70%);
+}
+.ac-grid .ac-avatar {
+    width: 94px;
+    height: 94px;
+    font-size: 29px;
+    box-shadow:
+        0 0 0 4px var(--surface),
+        0 0 0 5px var(--rule);
+}
+.ac-grid h2 {
+    font-size: var(--fs-2xl);
+    font-weight: 640;
+    letter-spacing: -0.035em;
+}
+.ac-grid p,
+.ac-grid small,
+.ac-pop small {
+    color: var(--quiet);
+    line-height: 1.6;
+}
+.ac-grid p[role='status'],
+.ac-grid aside a {
+    color: var(--success);
+}
+.ac-grid .ac-error {
+    color: var(--danger);
+}
+.ac-page .ac-fields {
+    display: grid;
+    gap: 14px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ac-page label {
+    font-weight: 550;
+    font-size: var(--fs-md);
+    min-width: 0;
+}
+.ac-page :is(input, textarea, select),
+.ac-pop select {
+    display: block;
+    border: 1px solid var(--rule);
+    box-shadow: inset 0 1px 3px #17110717;
+    background: var(--field);
+    color: var(--ink);
+    min-width: 0;
+    border-radius: var(--r-sm);
+    padding: 8px 10px;
+    font-weight: 430;
+}
+.ac-page :is(input, textarea, select) {
+    width: 100%;
+    margin-top: 5px;
+    font-size: var(--fs-lg);
+    resize: vertical;
+}
+.ac-page input[readonly] {
+    background: var(--chip);
+}
+.ac-page footer,
+.ac-photo {
+    display: flex;
+    gap: 9px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.ac-page footer {
+    justify-content: flex-end;
+    padding-top: 14px;
+    border-top: 1px solid var(--rule);
+}
+.ac-grid button,
+.ac-photo label {
+    box-shadow: var(--cut-frame);
+    background: var(--field);
+    justify-content: center;
+    font-size: var(--fs-md);
+}
+.ac-photo label {
+    position: relative;
+    overflow: hidden;
+}
+.ac-photo input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    height: 100%;
+}
+.ac-photo label:focus-within {
+    outline: 2px solid var(--accent);
+}
+.ac-grid button.primary {
+    background: linear-gradient(#edcd8c, #d8b16a);
+    color: #2a2213;
+}
+.ac-grid button:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+.ac-note {
+    padding: 14px;
+    background: var(--chip);
+    box-shadow: inset 0 1px 3px #17110722;
+    border-radius: var(--r-sm);
+}
+.ac-note code {
+    display: block;
+    font-size: var(--fs-xl);
+    letter-spacing: 0.05em;
+    margin: 12px 0;
+    user-select: all;
+}
+@media (max-width: 960px) {
+    .ac-pop:not([hidden]) {
+        position: fixed;
+        top: 54px;
+        right: 10px;
+    }
+    .ac-page button,
+    .ac-photo label,
+    .ac-pop a,
+    .ac-page nav a {
+        min-height: 42px;
+    }
+}
+@media (max-width: 740px) {
+    .ac-grid,
+    .ac-page .ac-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .ac-grid aside {
+        grid-template-columns: auto minmax(0, 1fr);
+        justify-items: start;
+        text-align: left;
+        align-items: center;
+        gap: 6px 16px;
+    }
+    .ac-grid .ac-avatar {
+        width: 64px;
+        height: 64px;
+        font-size: var(--fs-2xl);
+        grid-row: span 2;
+    }
+    .ac-grid aside a {
+        padding: 0;
+        min-height: 30px;
+    }
+    .ac-page footer button {
+        flex: 1;
+    }
+    .ac-page nav a {
+        font-size: var(--fs-md);
+        padding-inline: 8px;
+    }
+}

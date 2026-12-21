@@ -1,212 +1,288 @@
-import { store, destroy } from '@/routes/avatar';
-import { Form, Head, usePage } from '@inertiajs/react';
-/* @chisel-email-verification */
-import { Link } from '@inertiajs/react';
-/* @end-chisel-email-verification */
+import { Form, Head, Link, router, usePage } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
+import { Trash2, Upload } from 'lucide-react';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
 import DeleteUser from '@/components/delete-user';
-import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { edit } from '@/routes/profile';
-import type { Auth } from '@/types';
-/* @chisel-email-verification */
+import { destroy, store } from '@/routes/avatar';
 import { send } from '@/routes/verification';
-/* @end-chisel-email-verification */
+import type { Auth } from '@/types';
+
+type AccountProps = {
+    name: string;
+    email: string;
+    avatar: string | null;
+    role: string;
+    organization: string;
+    location: string;
+    phone: string;
+    bio: string;
+};
 
 type PageProps = {
     auth: Auth;
+    account?: AccountProps;
+    mustVerifyEmail: boolean;
+    status?: string;
 };
 
-export default function Profile(
-    /* @chisel-email-verification */
-    {
-        mustVerifyEmail,
-        status,
-    }: {
-        mustVerifyEmail: boolean;
-        status?: string;
-    },
-    /* @end-chisel-email-verification */
-) {
-    const { auth } = usePage<PageProps>().props;
+export default function Profile({ mustVerifyEmail, status }: PageProps) {
+    const { auth, account } = usePage<PageProps>().props;
+    const avatar =
+        account?.avatar ??
+        (auth.user?.avatar ? String(auth.user.avatar) : null);
 
+    const [file, choose] = useState<File>();
+    const [preview, show] = useState<string>();
+    const [problem, report] = useState('');
+    const [uploading, setUploading] = useState(false);
+    useEffect(() => {
+        if (!file) {
+            show(undefined);
+            return;
+        }
+        const url = URL.createObjectURL(file);
+        show(url);
+        return () => URL.revokeObjectURL(url);
+    }, [file]);
+    function savePhoto() {
+        if (!file || uploading) return;
+        router.post(
+            store.url(),
+            { photo: file },
+            {
+                forceFormData: true,
+                preserveScroll: true,
+                onStart: () => setUploading(true),
+                onError: (errors) =>
+                    report(errors.photo ?? 'Photo could not be saved.'),
+                onSuccess: () => {
+                    choose(undefined);
+                    report('');
+                },
+                onFinish: () => setUploading(false),
+            },
+        );
+    }
     return (
         <>
             <Head title="Profile settings" />
 
-            <h1 className="sr-only">Profile settings</h1>
+            <div>
+                <h2>Profile</h2>
+                <p>
+                    Update your contact details, bio, and profile photo used
+                    across the workspace.
+                </p>
+            </div>
 
-            <div className="space-y-6">
-                <Heading
-                    variant="small"
-                    title="Profile"
-                    description="Update your name and email address"
-                />
-
-                <Form {...store.form()} className="grid gap-3">
-                    {({ errors, processing }) => (
-                        <>
-                            {' '}
-                            <Label htmlFor="photo">Profile photo</Label>
-                            {auth.user.avatar && (
-                                <img
-                                    className="size-16 rounded-full object-cover"
-                                    src={auth.user.avatar}
-                                    alt="Current profile"
-                                />
-                            )}
-                            <Input
+            <div className="account-portrait">
+                {preview && (
+                    <span className="ac-avatar">
+                        <img
+                            src={preview}
+                            alt="New profile photo preview"
+                            onError={() => {
+                                choose(undefined);
+                                report(
+                                    'Choose a readable JPEG, PNG or WebP image.',
+                                );
+                            }}
+                        />
+                    </span>
+                )}
+                <div>
+                    <strong>Profile picture</strong>
+                    <p>JPEG, PNG or WebP · Up to 2 MB · 4096 × 4096 pixels</p>
+                    <div className="ac-photo">
+                        <label>
+                            <Upload size={16} />
+                            {avatar || preview
+                                ? 'Change photo'
+                                : 'Choose photo'}
+                            <input
                                 type="file"
                                 name="photo"
-                                id="photo"
-                                required
+                                disabled={uploading}
                                 accept="image/jpeg,image/png,image/webp"
+                                onChange={(e) => {
+                                    const selected = e.target.files?.[0];
+                                    e.target.value = '';
+                                    if (!selected) return;
+                                    const error =
+                                        selected.size > 2097152
+                                            ? 'Choose an image smaller than 2 MB.'
+                                            : ![
+                                                    'image/jpeg',
+                                                    'image/png',
+                                                    'image/webp',
+                                                ].includes(selected.type)
+                                              ? 'Choose a JPEG, PNG or WebP image.'
+                                              : '';
+                                    report(error);
+                                    choose(error ? undefined : selected);
+                                }}
                             />
-                            <InputError message={errors.photo} />
-                            <Button
-                                className="justify-self-start"
-                                variant="outline"
-                                disabled={processing}
-                            >
-                                Upload photo · 2 MB max
-                            </Button>
-                        </>
+                        </label>
+                        {file ? (
+                            <>
+                                <button
+                                    className="primary"
+                                    disabled={uploading}
+                                    onClick={savePhoto}
+                                >
+                                    {uploading ? 'Saving…' : 'Save photo'}
+                                </button>
+                                <button
+                                    disabled={uploading}
+                                    onClick={() => {
+                                        choose(undefined);
+                                        report('');
+                                    }}
+                                >
+                                    Cancel
+                                </button>
+                            </>
+                        ) : (
+                            avatar && (
+                                <Form
+                                    {...destroy.form()}
+                                    options={{ preserveScroll: true }}
+                                >
+                                    {({ processing }) => (
+                                        <button
+                                            type="submit"
+                                            disabled={processing}
+                                        >
+                                            <Trash2 size={15} />
+                                            Remove photo
+                                        </button>
+                                    )}
+                                </Form>
+                            )
+                        )}
+                    </div>
+                    {problem && (
+                        <p className="ac-error" role="alert">
+                            {problem}
+                        </p>
                     )}
-                </Form>
-                {auth.user.avatar && (
-                    <Form {...destroy.form()}>
-                        <Button variant="ghost">Remove photo</Button>
-                    </Form>
-                )}
-                <Form
-                    {...ProfileController.update.form()}
-                    options={{
-                        preserveScroll: true,
-                    }}
-                    className="space-y-6"
-                >
-                    {({ processing, errors }) => (
-                        <>
-                            <div className="grid gap-2">
-                                <Label htmlFor="name">Name</Label>
-
-                                <Input
+                </div>
+            </div>
+            <Form
+                {...ProfileController.update.form()}
+                options={{ preserveScroll: true }}
+            >
+                {({ processing, errors }) => (
+                    <>
+                        <div className="ac-fields">
+                            <label htmlFor="name">
+                                Full name
+                                <input
                                     id="name"
-                                    className="mt-1 block w-full"
-                                    defaultValue={auth.user.name}
                                     name="name"
+                                    defaultValue={
+                                        account?.name ?? auth.user.name
+                                    }
                                     required
                                     autoComplete="name"
                                     placeholder="Full name"
                                 />
+                                <InputError message={errors.name} />
+                            </label>
 
-                                <InputError
-                                    className="mt-2"
-                                    message={errors.name}
-                                />
-                            </div>
-
-                            <div className="grid gap-2">
-                                <Label htmlFor="email">Email address</Label>
-
-                                <Input
+                            <label htmlFor="email">
+                                Email address
+                                <input
                                     id="email"
                                     type="email"
-                                    className="mt-1 block w-full"
-                                    defaultValue={auth.user.email}
                                     name="email"
+                                    defaultValue={
+                                        account?.email ?? auth.user.email
+                                    }
                                     required
                                     autoComplete="username"
                                     placeholder="Email address"
                                 />
+                                <InputError message={errors.email} />
+                            </label>
 
-                                <InputError
-                                    className="mt-2"
-                                    message={errors.email}
+                            <label htmlFor="location">
+                                Location
+                                <input
+                                    id="location"
+                                    name="location"
+                                    defaultValue={account?.location ?? ''}
+                                    maxLength={120}
+                                    placeholder="Lomé, Togo"
                                 />
-                            </div>
+                                <InputError message={errors.location} />
+                            </label>
 
-                            <Label htmlFor="locale">Regional format</Label>
-                            <select
-                                id="locale"
-                                className="w-full rounded-md border p-2"
-                                name="locale"
-                                defaultValue={auth.user.locale}
-                            >
-                                {[
-                                    'en-GB',
-                                    'en-US',
-                                    'fr-TG',
-                                    'fr-FR',
-                                    'pt-PT',
-                                    'ar-EG',
-                                ].map((code) => (
-                                    <option key={code}>{code}</option>
-                                ))}
-                            </select>
-                            <InputError message={errors.locale} />
-                            <Label htmlFor="timezone">Time zone</Label>
-                            <Input
-                                name="timezone"
-                                id="timezone"
-                                defaultValue={auth.user.timezone}
-                                maxLength={64}
-                                required
+                            <label htmlFor="phone">
+                                Phone
+                                <input
+                                    id="phone"
+                                    name="phone"
+                                    defaultValue={account?.phone ?? ''}
+                                    maxLength={40}
+                                    placeholder="+228 90 00 00 00"
+                                />
+                                <InputError message={errors.phone} />
+                            </label>
+                        </div>
+
+                        <label htmlFor="bio">
+                            Bio
+                            <textarea
+                                id="bio"
+                                name="bio"
+                                rows={3}
+                                maxLength={1000}
+                                defaultValue={account?.bio ?? ''}
+                                placeholder="Short note about your role and focus"
                             />
-                            <InputError message={errors.timezone} />
-                            {/* @chisel-email-verification */}
-                            {mustVerifyEmail &&
-                                auth.user.email_verified_at === null && (
-                                    <div>
-                                        <p className="-mt-4 text-sm text-muted-foreground">
-                                            Your email address is unverified.{' '}
-                                            <Link
-                                                href={send()}
-                                                as="button"
-                                                className="text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
-                                            >
-                                                Click here to re-send the
-                                                verification email.
-                                            </Link>
+                            <InputError message={errors.bio} />
+                        </label>
+
+                        {/* @chisel-email-verification */}
+                        {mustVerifyEmail &&
+                            auth.user.email_verified_at === null && (
+                                <div className="ac-note">
+                                    <p>
+                                        Your email address is unverified.{' '}
+                                        <Link href={send()} as="button">
+                                            Re-send verification email
+                                        </Link>
+                                    </p>
+                                    {status === 'verification-link-sent' && (
+                                        <p role="status">
+                                            A new verification link has been
+                                            sent to your email address.
                                         </p>
+                                    )}
+                                </div>
+                            )}
+                        {/* @end-chisel-email-verification */}
 
-                                        {status ===
-                                            'verification-link-sent' && (
-                                            <div className="mt-2 text-sm font-medium text-green-600">
-                                                A new verification link has been
-                                                sent to your email address.
-                                            </div>
-                                        )}
-                                    </div>
-                                )}
-                            {/* @end-chisel-email-verification */}
+                        <footer>
+                            <button
+                                className="primary"
+                                type="submit"
+                                disabled={processing}
+                                data-test="update-profile-button"
+                            >
+                                {processing ? 'Saving…' : 'Save profile'}
+                            </button>
+                        </footer>
+                    </>
+                )}
+            </Form>
 
-                            <div className="flex items-center gap-4">
-                                <Button
-                                    disabled={processing}
-                                    data-test="update-profile-button"
-                                >
-                                    Save
-                                </Button>
-                            </div>
-                        </>
-                    )}
-                </Form>
-            </div>
-
-            <DeleteUser />
+            <details className="ac-note account-delete">
+                <summary>Delete account</summary>
+                <DeleteUser />
+            </details>
         </>
     );
 }
-
-Profile.layout = {
-    breadcrumbs: [
-        {
-            title: 'Profile settings',
-            href: edit(),
-        },
-    ],
-};

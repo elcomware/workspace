@@ -1,0 +1,9 @@
+{
+    "name": "Publishing",
+    "alias": "publishing",
+    "description": "Sites, locales, localized pages, draft revisions, content blocks, menus, resources and questionnaires",
+    "keywords": ["publishing", "cms", "locales", "menus"],
+    "priority": 0,
+    "providers": ["Modules\\Publishing\\Providers\\PublishingServiceProvider"],
+    "files": []
+}

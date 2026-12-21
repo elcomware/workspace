@@ -1,0 +1,83 @@
+<?php
+
+namespace Modules\Access\Policies;
+
+use App\Models\Organization;
+use App\Models\User;
+use Illuminate\Auth\Access\Response;
+use Modules\Access\Services\AccessContext;
+
+final class OrganizationAccessPolicy
+{
+    public function __construct(private readonly AccessContext $access) {}
+
+    public function view(User $actor, Organization $organization): Response
+    {
+        return $this->access->activeMembership($actor, $organization) !== null
+            ? Response::allow()
+            : Response::denyAsNotFound();
+    }
+
+    public function manageUnits(User $actor, Organization $organization, ?int $unitId = null): Response
+    {
+        return $this->check($actor, $organization, 'units.manage', $unitId);
+    }
+
+    public function manageTeams(User $actor, Organization $organization, ?int $unitId = null): Response
+    {
+        return $this->check($actor, $organization, 'teams.manage', $unitId);
+    }
+
+    public function manageOrganisation(User $actor, Organization $organization): Response
+    {
+        return $this->check($actor, $organization, 'access.manage');
+    }
+
+    public function manageRoles(User $actor, Organization $organization): Response
+    {
+        return $this->check($actor, $organization, 'roles.manage');
+    }
+
+    public function manageInvitations(User $actor, Organization $organization): Response
+    {
+        return $this->check($actor, $organization, 'invitations.manage');
+    }
+
+    public function manageMembers(User $actor, Organization $organization): Response
+    {
+        return $this->check($actor, $organization, 'members.manage');
+    }
+
+    public function requestApproval(User $actor, Organization $organization): Response
+    {
+        return $this->check($actor, $organization, 'approvals.request');
+    }
+
+    public function decideApproval(User $actor, Organization $organization): Response
+    {
+        return $this->access->activeMembership($actor, $organization) !== null
+            ? Response::allow()
+            : Response::denyAsNotFound();
+    }
+
+    public function manageEntities(User $actor, Organization $organization): Response
+    {
+        return $this->check($actor, $organization, 'entities.manage');
+    }
+
+    public function viewAudit(User $actor, Organization $organization): Response
+    {
+        return $this->check($actor, $organization, 'audit.view');
+    }
+
+    private function check(User $actor, Organization $organization, string $permission, ?int $unitId = null): Response
+    {
+        if ($this->access->activeMembership($actor, $organization) === null) {
+            return Response::denyAsNotFound();
+        }
+
+        return $this->access->hasPermission($actor, $organization, $permission, $unitId)
+            ? Response::allow()
+            : Response::deny('You do not have permission to perform this action.');
+    }
+}

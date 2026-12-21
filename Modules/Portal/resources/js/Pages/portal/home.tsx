@@ -1,0 +1,698 @@
+import { useFormat } from '@/lib/format';
+import { Combobox } from '@/components/v11/Controls';
+import { Link, usePage } from '@inertiajs/react';
+import {
+    CalendarDays,
+    Check,
+    ChevronDown,
+    ChevronRight,
+    ChevronUp,
+    CircleCheck,
+    FileCheck2,
+    FolderKanban,
+    LifeBuoy,
+    ListChecks,
+    MessageSquare,
+    Plus,
+    ShieldCheck,
+    type LucideIcon,
+} from 'lucide-react';
+import { useId, useState } from 'react';
+import { KpiTile, Ring, Segmented } from '@/components/v11/charts';
+import { HelpTip } from '@/components/v11/HelpTip';
+import { DashboardSwitch } from '@/pages/dashboard/layout';
+import { ratio } from '@/pages/dashboard/types';
+import {
+    ClientShell,
+    date,
+    initials,
+    type Summary,
+} from '../../Components/ClientShell';
+import '@/components/v11/charts.css';
+
+type Shared = Summary & {
+    url: string;
+    organization: string;
+    pending: number;
+    decisions: { title: string; url: string }[];
+    openTickets: number;
+    canApprove: boolean;
+    expires: string | null;
+};
+
+type Row = {
+    key: string;
+    p: Shared;
+    kind: 'Reviews' | 'Support' | 'Delivery';
+    title: string;
+    detail: string;
+    when: string;
+    Icon: LucideIcon;
+    href: string;
+};
+
+const stages = ['Discover', 'Develop', 'Deploy', 'Complete'];
+const plural = (n: number, one: string, many: string) =>
+    n + ' ' + (n === 1 ? one : many);
+
+function daysUntil(iso: string | null) {
+    if (!iso) return null;
+    const target = new Date(iso.slice(0, 10) + 'T12:00:00Z').getTime();
+    return Math.round((target - Date.now()) / 86_400_000);
+}
+
+function Priorities({ rows: all }: { rows: Row[] }) {
+    const formatter = useFormat();
+    const [filter, setFilter] = useState('All');
+    const [expanded, setExpanded] = useState(false);
+    const kinds = ['Reviews', 'Support', 'Delivery'] as const;
+    const rows = all.filter((r) => filter === 'All' || r.kind === filter);
+    const limit = 4;
+
+    return (
+        <section
+            className="vz-card dpx"
+            id="priorities"
+            aria-labelledby="client-priorities"
+        >
+            <header className="vz-head">
+                <div className="db-caption">
+                    <h2 id="client-priorities">Priorities</h2>
+                    <HelpTip label="About priorities">
+                        Shared files awaiting feedback, open requests and
+                        upcoming delivery dates across your projects.
+                    </HelpTip>
+                </div>
+                <time className="dpx-date">
+                    <CalendarDays size={14} aria-hidden="true" />
+                    {formatter.weekday(new Date()) +
+                        ', ' +
+                        formatter.dateShort(new Date())}
+                </time>
+            </header>
+            <div className="dpx-scroll">
+                <Segmented
+                    label="Filter priorities"
+                    value={filter}
+                    onChange={(id) => {
+                        setFilter(id);
+                        setExpanded(false);
+                    }}
+                    items={[
+                        { id: 'All', label: 'All', count: all.length },
+                        ...kinds.map((k) => ({
+                            id: k,
+                            label: k,
+                            count: all.filter((r) => r.kind === k).length,
+                            urgent:
+                                k === 'Reviews' &&
+                                all.some((r) => r.kind === k),
+                        })),
+                    ]}
+                />
+            </div>
+            <div
+                className="dpx-rows"
+                aria-live="polite"
+                data-expanded={expanded}
+                key={filter}
+            >
+                {rows.slice(0, expanded ? undefined : limit).map((r) => (
+                    <Link
+                        key={r.key}
+                        href={r.href}
+                        className="dpx-item"
+                        data-state={r.kind === 'Reviews' ? 'review' : 'open'}
+                    >
+                        <span className="dpx-icon">
+                            <r.Icon size={16} aria-hidden="true" />
+                        </span>
+                        <span className="dpx-text">
+                            <strong>{r.title}</strong>
+                            <small>{r.detail}</small>
+                        </span>
+                        <small className="dpx-when">{r.when}</small>
+                        <ChevronRight size={15} aria-hidden="true" />
+                    </Link>
+                ))}
+                {!rows.length && (
+                    <p className="dpx-empty">
+                        <CircleCheck size={17} aria-hidden="true" />
+                        Nothing outstanding here.
+                    </p>
+                )}
+            </div>
+            {rows.length > limit && (
+                <footer className="dpx-foot">
+                    <button
+                        type="button"
+                        className="vz-link"
+                        aria-expanded={expanded}
+                        onClick={() => setExpanded(!expanded)}
+                    >
+                        {expanded ? (
+                            <>
+                                Show less <ChevronUp size={14} />
+                            </>
+                        ) : (
+                            <>
+                                Show all {rows.length} <ChevronDown size={14} />
+                            </>
+                        )}
+                    </button>
+                </footer>
+            )}
+        </section>
+    );
+}
+
+function Delivery({
+    projects,
+    query,
+    setQuery,
+}: {
+    projects: Shared[];
+    query: string;
+    setQuery: (v: string) => void;
+}) {
+    const visible = projects.filter((p) =>
+        [p.code, p.name, p.client, p.organization]
+            .join(' ')
+            .toLowerCase()
+            .includes(query.trim().toLowerCase()),
+    );
+
+    return (
+        <section
+            className="vz-card dpx cpx-delivery"
+            id="delivery"
+            aria-labelledby="client-delivery"
+        >
+            <header className="vz-head">
+                <div className="db-caption">
+                    <h2 id="client-delivery">Project delivery</h2>
+                    <HelpTip label="About project delivery">
+                        Completion is the share of finished tasks in each
+                        project. Open a project to see its files, messages and
+                        invoices.
+                    </HelpTip>
+                </div>
+                {projects.length > 1 && (
+                    <input
+                        type="search"
+                        className="cpx-search"
+                        aria-label="Search projects"
+                        placeholder="Search projects"
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                    />
+                )}
+            </header>
+            <div className="dpx-rows">
+                {visible.map((p) => {
+                    const percent = ratio(p.tasksDone, p.tasksTotal);
+                    return (
+                        <Link
+                            key={p.url}
+                            href={p.url}
+                            className="dpx-item cpx-project"
+                            title={plural(
+                                p.tasksDone,
+                                'task done',
+                                'tasks done',
+                            )}
+                        >
+                            <span className="dpx-icon">
+                                <FolderKanban size={16} aria-hidden="true" />
+                            </span>
+                            <span className="dpx-text">
+                                <strong>{p.name}</strong>
+                                <small>
+                                    {p.code} · {p.client}
+                                </small>
+                            </span>
+                            <span className="cpx-stage" data-phase={p.stage}>
+                                {p.stage}
+                            </span>
+                            <span className="cpx-pct">
+                                <span className="cpx-bar" aria-hidden="true">
+                                    <i style={{ width: percent + '%' }} />
+                                </span>
+                                {p.tasksTotal ? percent + '%' : 'Planning'}
+                            </span>
+                            <ChevronRight size={15} aria-hidden="true" />
+                        </Link>
+                    );
+                })}
+                {!visible.length && (
+                    <p className="dpx-empty">No matching projects.</p>
+                )}
+            </div>
+            <footer className="dpx-foot cpx-links">
+                {(
+                    [
+                        ['Files', 'files'],
+                        ['Messages', 'messages'],
+                        ['Support', 'support'],
+                        ['Invoices', 'invoices'],
+                    ] as const
+                ).map(([label, view]) => (
+                    <Link
+                        key={view}
+                        className="vz-link"
+                        href={(visible[0] ?? projects[0]).url + '?view=' + view}
+                    >
+                        {label} <ChevronRight size={14} aria-hidden="true" />
+                    </Link>
+                ))}
+            </footer>
+        </section>
+    );
+}
+
+function DeliveryCard({ p }: { p: Shared }) {
+    const formatter = useFormat();
+    const percent = ratio(p.tasksDone, p.tasksTotal);
+    const current = stages.indexOf(p.stage);
+    const left = daysUntil(p.due);
+
+    return (
+        <section className="vz-card cpx-card" aria-labelledby="client-progress">
+            <header className="vz-head">
+                <div className="db-caption">
+                    <h2 id="client-progress">Delivery</h2>
+                    <HelpTip label="About delivery progress">
+                        Completed tasks as a share of the project’s total tasks,
+                        and where the project is in its delivery stages.
+                    </HelpTip>
+                </div>
+                <Link className="vz-link" href={p.url}>
+                    Open <ChevronRight size={14} aria-hidden="true" />
+                </Link>
+            </header>
+            <div className="cpx-hero">
+                <Ring
+                    value={p.tasksTotal ? percent : null}
+                    size={76}
+                    stroke={7}
+                    label={percent + '% of tasks complete'}
+                >
+                    <strong>{p.tasksTotal ? percent + '%' : '–'}</strong>
+                </Ring>
+                <div>
+                    <strong className="cpx-name">{p.name}</strong>
+                    <small>
+                        {p.tasksTotal
+                            ? p.tasksDone +
+                              ' of ' +
+                              p.tasksTotal +
+                              ' tasks complete'
+                            : 'Planning under way'}
+                    </small>
+                    <span className="cpx-due">
+                        <CalendarDays size={14} aria-hidden="true" />
+                        {p.due
+                            ? 'Target ' + date(formatter, p.due)
+                            : 'Target to be agreed'}
+                        {left !== null &&
+                            left >= 0 &&
+                            p.stage !== 'Complete' && (
+                                <b>
+                                    {left === 0
+                                        ? 'today'
+                                        : plural(left, 'day', 'days') +
+                                          ' to go'}
+                                </b>
+                            )}
+                    </span>
+                </div>
+            </div>
+            <ol className="cpx-stages" aria-label="Delivery stages">
+                {stages.map((stage, i) => (
+                    <li
+                        key={stage}
+                        data-state={
+                            i < current || p.stage === 'Complete'
+                                ? 'past'
+                                : i === current
+                                  ? 'current'
+                                  : 'next'
+                        }
+                        aria-current={i === current ? 'step' : undefined}
+                    >
+                        <span>
+                            {i < current || p.stage === 'Complete' ? (
+                                <Check size={12} aria-hidden="true" />
+                            ) : (
+                                i + 1
+                            )}
+                        </span>
+                        {stage}
+                    </li>
+                ))}
+            </ol>
+        </section>
+    );
+}
+
+function Decisions({ projects }: { projects: Shared[] }) {
+    const waiting = projects.filter((p) => p.pending);
+    const total = waiting.reduce((n, p) => n + p.pending, 0);
+
+    return (
+        <section className="vz-card cpx-card" aria-labelledby="client-decide">
+            <header className="vz-head">
+                <div className="db-caption">
+                    <h2 id="client-decide">Awaiting your decision</h2>
+                    <HelpTip label="About decisions">
+                        Shared files, phase gates and change requests.
+                    </HelpTip>
+                </div>
+                {total > 0 && <span className="cpx-count">{total}</span>}
+            </header>
+            <div className="dpx-rows">
+                {waiting.flatMap((p) =>
+                    p.decisions.map((d) => (
+                        <Link
+                            key={p.url + d.url}
+                            href={p.url + d.url}
+                            className="dpx-item cpx-decision"
+                            data-state="review"
+                        >
+                            <span className="dpx-icon">
+                                <FileCheck2 size={16} aria-hidden="true" />
+                            </span>
+                            <span className="dpx-text">
+                                <strong>{d.title}</strong>
+                                <small>{p.name}</small>
+                            </span>
+                            <span className="cpx-action">
+                                {p.canApprove ? 'Review' : 'Comment'}
+                                <ChevronRight size={14} aria-hidden="true" />
+                            </span>
+                        </Link>
+                    )),
+                )}
+                {!waiting.length && (
+                    <p className="dpx-empty">
+                        <CircleCheck size={17} aria-hidden="true" />
+                        Nothing is waiting on you.
+                    </p>
+                )}
+            </div>
+        </section>
+    );
+}
+
+function Team({ projects }: { projects: Shared[] }) {
+    const people = new Map<
+        string,
+        { name: string; role: string; url: string }
+    >();
+    for (const p of projects) {
+        const name = p.owner || p.organization;
+        const known = people.get(name);
+        if (!known) {
+            people.set(name, {
+                name,
+                role: p.owner ? 'Project lead' : 'Elcomware team',
+                url: p.url,
+            });
+        }
+    }
+
+    return (
+        <section className="vz-card cpx-card" aria-labelledby="client-team">
+            <header className="vz-head">
+                <h2 id="client-team">Project team</h2>
+            </header>
+            <div className="dpx-rows">
+                {[...people.values()].map((m) => (
+                    <div key={m.name} className="dpx-item cpx-person">
+                        <span className="cpx-avatar" aria-hidden="true">
+                            {initials(m.name)}
+                        </span>
+                        <span className="dpx-text">
+                            <strong>{m.name}</strong>
+                            <small>{m.role}</small>
+                        </span>
+                        <Link
+                            className="cpx-action"
+                            href={m.url + '?view=messages'}
+                            aria-label={'Message ' + m.name}
+                        >
+                            <MessageSquare size={14} aria-hidden="true" />
+                            Message
+                        </Link>
+                    </div>
+                ))}
+            </div>
+        </section>
+    );
+}
+
+function Access({ projects }: { projects: Shared[] }) {
+    const formatter = useFormat();
+    return (
+        <section className="vz-card cpx-card" aria-labelledby="client-access">
+            <header className="vz-head">
+                <h2 id="client-access">Your access</h2>
+            </header>
+            <div className="dbx-well">
+                {projects.map((p) => {
+                    const left = daysUntil(p.expires);
+                    return (
+                        <Link
+                            key={p.url}
+                            href={p.url + '?view=files'}
+                            className="cpx-grant"
+                        >
+                            <ShieldCheck size={16} aria-hidden="true" />
+                            <span className="dpx-text">
+                                <strong>
+                                    {p.canApprove ? 'Approver' : 'Reviewer'}
+                                </strong>
+                                <small>{p.name}</small>
+                            </span>
+                            <small
+                                className="dpx-when"
+                                data-soon={left !== null && left <= 14}
+                            >
+                                {p.expires
+                                    ? 'Until ' + date(formatter, p.expires)
+                                    : 'No expiry'}
+                            </small>
+                        </Link>
+                    );
+                })}
+            </div>
+        </section>
+    );
+}
+
+export default function Home({ projects }: { projects: Shared[] }) {
+    const formatter = useFormat();
+    const user = usePage().props.auth.user;
+    const [query, setQuery] = useState('');
+    const [selected, setSelected] = useState('');
+    const [insights, setInsights] = useState(false);
+    const id = useId();
+    const active = projects.filter((p) => p.stage !== 'Complete');
+    const target =
+        projects.find((p) => p.url === selected) ?? active[0] ?? projects[0];
+    const done = projects.reduce((n, p) => n + p.tasksDone, 0);
+    const total = projects.reduce((n, p) => n + p.tasksTotal, 0);
+    const reviews = projects.filter((p) => p.pending);
+    const requests = projects.filter((p) => p.openTickets);
+
+    const agenda: Row[] = [
+        ...reviews.map((p) => ({
+            key: 'r' + p.url,
+            p,
+            kind: 'Reviews' as const,
+            title: plural(p.pending, 'item', 'items') + ' ready for review',
+            detail:
+                p.name +
+                ' · ' +
+                (p.canApprove ? 'Review and decide' : 'Review and comment'),
+            when: 'Review',
+            Icon: FileCheck2,
+            href: p.url + '?view=files&filter=pending',
+        })),
+        ...requests.map((p) => ({
+            key: 's' + p.url,
+            p,
+            kind: 'Support' as const,
+            title: plural(p.openTickets, 'open request', 'open requests'),
+            detail: p.name + ' · Support',
+            when: 'Support',
+            Icon: LifeBuoy,
+            href: p.url + '?view=support&filter=open',
+        })),
+        ...active
+            .filter((p) => p.due)
+            .sort((a, b) => String(a.due).localeCompare(String(b.due)))
+            .map((p) => ({
+                key: 'd' + p.url,
+                p,
+                kind: 'Delivery' as const,
+                title: p.name,
+                detail: p.client + ' · Target delivery',
+                when: date(formatter, p.due),
+                Icon: CalendarDays,
+                href: p.url,
+            })),
+    ];
+
+    return (
+        <ClientShell
+            title="Client dashboard"
+            projects={projects}
+            project={target?.url}
+            counts={{ files: target?.pending, support: target?.openTickets }}
+        >
+            <div className="db-root client-dashboard">
+                <div className="db-row db-title">
+                    <h1>Project dashboard</h1>
+                    {target && (
+                        <div className="db-actions">
+                            {projects.length > 1 && (
+                                <Combobox
+                                    label="Project for quick actions"
+                                    value={target.url}
+                                    onChange={setSelected}
+                                    options={projects.map((p) => ({
+                                        value: p.url,
+                                        label: p.name,
+                                    }))}
+                                />
+                            )}
+                            <Link href={target.url + '?view=messages'}>
+                                <MessageSquare size={16} />
+                                Message team
+                            </Link>
+                            <Link href={target.url + '?view=support&open=new'}>
+                                <Plus size={17} />
+                                New request
+                            </Link>
+                        </div>
+                    )}
+                </div>
+                {!projects.length || !target ? (
+                    <section className="vz-card">
+                        <div className="vz-head">
+                            <h2>No projects shared yet</h2>
+                        </div>
+                        <p className="dpx-empty">
+                            Signed in as {user.email}. Ask your project lead to
+                            share a project with this email address or renew
+                            your access.
+                        </p>
+                        <Link className="vz-link" href="/en/contact/">
+                            Contact Elcomware
+                        </Link>
+                    </section>
+                ) : (
+                    <div
+                        className="db-layout"
+                        data-show={insights ? 'insights' : 'work'}
+                    >
+                        <DashboardSwitch
+                            mode
+                            label="Dashboard view"
+                            choices={[
+                                {
+                                    label: 'Priorities',
+                                    icon: ListChecks,
+                                    controls: id + '-work',
+                                },
+                                {
+                                    label: 'Project',
+                                    icon: FolderKanban,
+                                    controls: id + '-aside',
+                                },
+                            ]}
+                            selected={insights}
+                            change={setInsights}
+                        />
+                        <div id={id + '-work'} className="db-main">
+                            <div className="dbx-kpis">
+                                <KpiTile
+                                    label="Active projects"
+                                    icon={FolderKanban}
+                                    value={active.length}
+                                    total={projects.length}
+                                    noun="projects"
+                                    href="#delivery"
+                                    percent={ratio(
+                                        active.length,
+                                        projects.length,
+                                    )}
+                                    ringSize={44}
+                                />
+                                <KpiTile
+                                    label="Tasks complete"
+                                    icon={ListChecks}
+                                    value={done}
+                                    total={total}
+                                    noun="tasks"
+                                    href={target.url}
+                                    percent={ratio(done, total)}
+                                    ringSize={44}
+                                />
+                                <KpiTile
+                                    label="For review"
+                                    icon={FileCheck2}
+                                    value={reviews.length}
+                                    total={projects.length}
+                                    noun="projects"
+                                    href={
+                                        target.url +
+                                        '?view=files&filter=pending'
+                                    }
+                                    percent={ratio(
+                                        reviews.length,
+                                        projects.length,
+                                    )}
+                                    ringSize={44}
+                                />
+                                <KpiTile
+                                    label="Open requests"
+                                    icon={LifeBuoy}
+                                    value={requests.length}
+                                    total={projects.length}
+                                    noun="projects"
+                                    href={
+                                        target.url + '?view=support&filter=open'
+                                    }
+                                    percent={ratio(
+                                        requests.length,
+                                        projects.length,
+                                    )}
+                                    ringSize={44}
+                                />
+                            </div>
+                            <Priorities rows={agenda} />
+                            <Delivery
+                                projects={projects}
+                                query={query}
+                                setQuery={setQuery}
+                            />
+                        </div>
+                        <aside
+                            id={id + '-aside'}
+                            className="db-aside"
+                            aria-label="Project summary"
+                        >
+                            <DeliveryCard p={target} />
+                            <Decisions projects={projects} />
+                            <Team projects={projects} />
+                            <Access projects={projects} />
+                        </aside>
+                    </div>
+                )}
+            </div>
+        </ClientShell>
+    );
+}
+Home.layout = [] as never[];

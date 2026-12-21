@@ -1,0 +1,70 @@
+.cs-spaces {
+    display: grid;
+    gap: 16px;
+    color: var(--ink);
+    font-size: var(--fs-md);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.cs-spaces h1 {
+    font-size: var(--fs-2xl);
+    font-weight: 600;
+}
+.cs-spaces h3 {
+    font-size: var(--fs-lg);
+    font-weight: 600;
+}
+.cs-spaces :is(header, .cs-row) div > span:not([class]),
+.cs-spaces header > span,
+.cs-project p {
+    display: block;
+    font-size: var(--fs-md);
+    color: var(--quiet);
+}
+.cs-project,
+.cs-contact {
+    padding-block: 14px;
+    border-top: 1px solid var(--border);
+}
+.cs-project:last-child {
+    padding-bottom: 0;
+}
+.cs-project ul {
+    margin: 10px 0 12px;
+    padding-inline-start: 18px;
+    list-style: disc;
+}
+.cs-project a:hover {
+    text-decoration: underline;
+}
+.cs-row,
+.cs-actions,
+.cs-identity {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+.cs-row {
+    justify-content: space-between;
+}
+.cs-identity {
+    flex-wrap: nowrap;
+}
+.cs-actions {
+    gap: 6px;
+}
+.cs-preview {
+    margin: auto;
+    width: 94vw;
+    max-width: 94vw;
+    background: var(--surface);
+    color: var(--ink);
+    border-radius: var(--r-lg);
+    padding: 12px;
+}
+.cs-preview iframe {
+    width: 100%;
+    height: 78dvh;
+    margin-top: 10px;
+}

@@ -1,0 +1,162 @@
+{
+  "brand": "Elcomware",
+  "identity": "EW Geometric Interlock",
+  "mission": "Design, develop, and distribute hardware and software tools that make individual and institutional work easier.",
+  "colors": {
+    "primary_brand": [
+      {
+        "name": "Titanium Silver",
+        "role": "Primary Metallic / Hardware",
+        "hex": "#C4CBD4",
+        "rgb": "196, 203, 212",
+        "hsl": "214\u00b0, 16%, 80%",
+        "cmyk": "8, 4, 0, 17"
+      },
+      {
+        "name": "Brushed Steel",
+        "role": "Secondary Silver / Shadow",
+        "hex": "#8B95A5",
+        "rgb": "139, 149, 165",
+        "hsl": "217\u00b0, 13%, 60%",
+        "cmyk": "16, 10, 0, 35"
+      },
+      {
+        "name": "Antique Gold",
+        "role": "Primary Brand Accent (W)",
+        "hex": "#D4A853",
+        "rgb": "212, 168, 83",
+        "hsl": "40\u00b0, 60%, 58%",
+        "cmyk": "0, 21, 61, 17"
+      },
+      {
+        "name": "Burnished Bronze",
+        "role": "Gold Depth / Hover State",
+        "hex": "#9E7328",
+        "rgb": "158, 115, 40",
+        "hsl": "38\u00b0, 60%, 39%",
+        "cmyk": "0, 27, 75, 38"
+      }
+    ],
+    "dark_ui_surfaces": [
+      {
+        "name": "Midnight Obsidian",
+        "role": "Primary Dark Canvas",
+        "hex": "#0F131B",
+        "rgb": "15, 19, 27",
+        "hsl": "220\u00b0, 29%, 8%",
+        "cmyk": "44, 30, 0, 89"
+      },
+      {
+        "name": "Steel Charcoal",
+        "role": "App Icon / Cards / Nav",
+        "hex": "#181E2A",
+        "rgb": "24, 30, 42",
+        "hsl": "220\u00b0, 27%, 13%",
+        "cmyk": "43, 29, 0, 84"
+      },
+      {
+        "name": "Elevated Slate",
+        "role": "Panels / Inspector UI",
+        "hex": "#232B3A",
+        "rgb": "35, 43, 58",
+        "hsl": "219\u00b0, 25%, 18%",
+        "cmyk": "40, 26, 0, 77"
+      },
+      {
+        "name": "Graphite Border",
+        "role": "Hairlines / Dividers",
+        "hex": "#333E52",
+        "rgb": "51, 62, 82",
+        "hsl": "219\u00b0, 23%, 26%",
+        "cmyk": "38, 24, 0, 68"
+      }
+    ],
+    "light_ui_surfaces": [
+      {
+        "name": "Pure White",
+        "role": "Print / Light Surface",
+        "hex": "#FFFFFF",
+        "rgb": "255, 255, 255",
+        "hsl": "0\u00b0, 0%, 100%",
+        "cmyk": "0, 0, 0, 0"
+      },
+      {
+        "name": "Alabaster Mist",
+        "role": "Light App Background",
+        "hex": "#F8FAFC",
+        "rgb": "248, 250, 252",
+        "hsl": "210\u00b0, 40%, 98%",
+        "cmyk": "2, 1, 0, 1"
+      },
+      {
+        "name": "Silver Hairline",
+        "role": "Light Mode Borders",
+        "hex": "#E2E8F0",
+        "rgb": "226, 232, 240",
+        "hsl": "214\u00b0, 32%, 91%",
+        "cmyk": "6, 3, 0, 6"
+      },
+      {
+        "name": "Obsidian Ink",
+        "role": "Primary Light-Mode Text",
+        "hex": "#12161F",
+        "rgb": "18, 22, 31",
+        "hsl": "222\u00b0, 27%, 10%",
+        "cmyk": "42, 29, 0, 88"
+      }
+    ],
+    "semantic": [
+      {
+        "name": "Operational Green",
+        "role": "System Online / Success",
+        "hex": "#10B981",
+        "rgb": "16, 185, 129",
+        "hsl": "160\u00b0, 84%, 39%",
+        "cmyk": "91, 0, 30, 27"
+      },
+      {
+        "name": "Precision Amber",
+        "role": "Warning / Maintenance",
+        "hex": "#F59E0B",
+        "rgb": "245, 158, 11",
+        "hsl": "38\u00b0, 92%, 50%",
+        "cmyk": "0, 36, 96, 4"
+      },
+      {
+        "name": "Alert Crimson",
+        "role": "Error / Critical",
+        "hex": "#EF4444",
+        "rgb": "239, 68, 68",
+        "hsl": "0\u00b0, 84%, 60%",
+        "cmyk": "0, 72, 72, 6"
+      },
+      {
+        "name": "Telemetry Blue",
+        "role": "Info / Diagnostics",
+        "hex": "#3B82F6",
+        "rgb": "59, 130, 246",
+        "hsl": "217\u00b0, 91%, 60%",
+        "cmyk": "76, 47, 0, 4"
+      }
+    ]
+  },
+  "gradients": {
+    "titanium_metallic": "linear-gradient(135deg, #E2E8F0 0%, #C4CBD4 50%, #8B95A5 100%)",
+    "antique_gold_metallic": "linear-gradient(135deg, #F0CB78 0%, #D4A853 50%, #9E7328 100%)",
+    "dark_icon_surface": "linear-gradient(180deg, #1E2430 0%, #10141C 100%)",
+    "light_icon_surface": "linear-gradient(180deg, #FFFFFF 0%, #ECEFF4 100%)"
+  },
+  "typography": {
+    "wordmark_font": "Montserrat, Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+    "ui_font": "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    "code_font": "'JetBrains Mono', 'Fira Code', ui-monospace, monospace",
+    "wordmark_weight": 700,
+    "wordmark_tracking": "0.08em"
+  },
+  "guidelines": {
+    "minimum_mark_size_px": 16,
+    "minimum_lockup_width_px": 140,
+    "clearspace_rule": "Keep clearspace of at least 25% of the EW mark height around all four sides.",
+    "hardware_marking": "Use monochrome dark or inverse white EW mark for laser etching, silk-screening, and chassis embossing."
+  }
+}

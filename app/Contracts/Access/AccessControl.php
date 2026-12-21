@@ -1,0 +1,27 @@
+<?php
+
+namespace App\Contracts\Access;
+
+use App\Models\Membership;
+use App\Models\Organization;
+use App\Models\User;
+use Illuminate\Container\Attributes\Bind;
+
+/**
+ * Who may do what in an organisation: the active membership of a user and the
+ * permission codes their current role assignments grant ("sales.manage", …),
+ * optionally narrowed to a business unit. Every module authorises through it.
+ * Implemented by the Access module.
+ */
+#[Bind(NullAccessControl::class)]
+interface AccessControl
+{
+    /** The user's active membership, or null when absent, inactive or unverified. */
+    public function activeMembership(User $user, Organization $organization): ?Membership;
+
+    /** @return array<int, string> */
+    public function effectivePermissionCodes(Membership $membership, ?int $unitId = null): array;
+
+    /** True when the user holds the permission (or "access.manage"). */
+    public function hasPermission(User $user, Organization $organization, string $permissionCode, ?int $unitId = null): bool;
+}

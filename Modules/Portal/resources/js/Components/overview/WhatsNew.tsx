@@ -1,0 +1,165 @@
+import { Link } from '@inertiajs/react';
+import { RichText } from '@/components/v11/RichEditor';
+import type { SharedFile } from '../project/types';
+import { useState } from 'react';
+import { useFormat } from '@/lib/format';
+import { Panel } from '@/components/v11/Panel';
+import { Button } from '@/components/v11/Button';
+import { StatusChip } from '@/components/v11/Controls';
+import { PersonAvatar } from '@/components/v11/PersonAvatar';
+import { Newspaper, ArrowUp } from 'lucide-react';
+import { refKey, type ActionItem, type FeedItem } from './model';
+export function WhatsNew({
+    items,
+    actions,
+    onReview,
+    url,
+    files,
+}: {
+    items: FeedItem[];
+    actions: ActionItem[];
+    onReview: (key: string) => void;
+    url: string;
+    files: SharedFile[];
+}) {
+    const f = useFormat();
+    const [all, showAll] = useState(false);
+    const actionKeys = new Set(actions.map((a) => a.key));
+    const recent = items.filter((item) => !actionKeys.has(refKey(item.ref)));
+    const visible = all ? items : recent.slice(0, 6);
+    return (
+        <Panel
+            title={
+                <span className="co-panel-title">
+                    <span className="v-icon-tile">
+                        <Newspaper size={18} />
+                    </span>
+                    What's new
+                </span>
+            }
+            actions={
+                items.length > 0 && (
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-expanded={all}
+                        onClick={() => showAll(!all)}
+                    >
+                        {all ? 'Show recent' : 'See all'}
+                    </Button>
+                )
+            }
+        >
+            {visible.length ? (
+                <ol className="co-feed">
+                    {visible.map((item) => {
+                        const key = refKey(item.ref);
+                        const needsYou = actionKeys.has(key);
+                        const meaningful =
+                            /^(approved|accepted|changes requested|rejected)$/i.test(
+                                item.state,
+                            );
+                        return (
+                            <li key={key} className="co-feed-entry">
+                                <PersonAvatar
+                                    name={item.by || 'Project team'}
+                                    size={28}
+                                />
+                                <div className="co-feed-content">
+                                    <div className="co-feed-meta">
+                                        <strong>
+                                            {item.by || 'Project team'}
+                                        </strong>
+                                        <time dateTime={item.at}>
+                                            {f.dateShort(item.at)}
+                                        </time>
+                                        <span>{item.kind}</span>
+                                    </div>
+                                    {item.ref.type === 'file' ? (
+                                        <Link
+                                            className="co-feed-title"
+                                            href={
+                                                url +
+                                                '?view=files&open=' +
+                                                item.ref.id
+                                            }
+                                        >
+                                            {item.title}
+                                        </Link>
+                                    ) : (
+                                        <strong className="co-feed-title">
+                                            {item.title}
+                                        </strong>
+                                    )}
+                                    {item.summary && (
+                                        <p
+                                            className={
+                                                all ? 'co-quiet' : 'co-snippet'
+                                            }
+                                            title={
+                                                all ? undefined : item.summary
+                                            }
+                                        >
+                                            {item.summary}
+                                        </p>
+                                    )}
+                                    {all && item.body && (
+                                        <RichText value={item.body} />
+                                    )}{' '}
+                                    {all &&
+                                        item.ref.type === 'post' &&
+                                        files
+                                            .filter((file) =>
+                                                item.files?.includes(file.id),
+                                            )
+                                            .map((file) => (
+                                                <Link
+                                                    key={file.id}
+                                                    className="cp-text"
+                                                    href={
+                                                        url +
+                                                        '?view=files&open=' +
+                                                        file.id
+                                                    }
+                                                >
+                                                    {file.title}
+                                                </Link>
+                                            ))}
+                                    <div className="co-feed-footer">
+                                        {meaningful && (
+                                            <StatusChip value={item.state} />
+                                        )}{' '}
+                                        {needsYou && (
+                                            <>
+                                                <StatusChip value="Needs you" />
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    onClick={() =>
+                                                        onReview(key)
+                                                    }
+                                                    aria-label={
+                                                        'Review ' + item.title
+                                                    }
+                                                >
+                                                    <ArrowUp size={13} />
+                                                    Review
+                                                </Button>
+                                            </>
+                                        )}
+                                    </div>
+                                </div>
+                            </li>
+                        );
+                    })}
+                </ol>
+            ) : (
+                <p className="co-quiet">
+                    {items.length
+                        ? 'No other project news yet. Your reviews are listed above.'
+                        : 'The team will share project news here.'}
+                </p>
+            )}
+        </Panel>
+    );
+}

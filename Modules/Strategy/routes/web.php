@@ -1,0 +1,60 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+use Modules\Strategy\Http\Controllers\InitiativeController;
+use Modules\Strategy\Http\Controllers\KpiController;
+use Modules\Strategy\Http\Controllers\ObjectiveController;
+use Modules\Strategy\Http\Controllers\PerspectiveController;
+use Modules\Strategy\Http\Controllers\ReviewController;
+use Modules\Strategy\Http\Controllers\StrategyController;
+
+Route::middleware(['auth', 'verified', 'org.member'])
+    ->prefix('/work/{organization:slug}/strategy')
+    ->name('strategy.')
+    ->group(function (): void {
+        Route::get('/', [StrategyController::class, 'index'])->name('index');
+        Route::post('/plans', [StrategyController::class, 'storePlan'])->name('plans.store');
+        Route::put('/plans/{plan}', [StrategyController::class, 'updatePlan'])->whereNumber('plan')->name('plans.update');
+
+        // Balanced Scorecard perspectives
+        Route::post('/plans/{plan}/perspectives', [PerspectiveController::class, 'store'])->whereNumber('plan')->name('perspectives.store');
+        Route::put('/perspectives/{perspective}', [PerspectiveController::class, 'update'])->whereNumber('perspective')->name('perspectives.update');
+
+        // OKRs: objectives, key results, check-ins, cause-effect map links
+        Route::post('/okrs', [ObjectiveController::class, 'store'])->name('okrs.store');
+        Route::put('/okrs/{objective}', [ObjectiveController::class, 'update'])->whereNumber('objective')->name('okrs.update');
+        Route::post('/okrs/{objective}/key-results', [ObjectiveController::class, 'storeKeyResult'])->whereNumber('objective')->name('krs.store');
+        Route::put('/key-results/{keyResult}', [ObjectiveController::class, 'updateKeyResult'])->whereNumber('keyResult')->name('krs.update');
+        Route::post('/key-results/{keyResult}/checkins', [ObjectiveController::class, 'storeCheckin'])->whereNumber('keyResult')->name('krs.checkins.store');
+        Route::post('/plans/{plan}/links', [ObjectiveController::class, 'storeLink'])->whereNumber('plan')->name('links.store');
+        Route::delete('/links/{link}', [ObjectiveController::class, 'destroyLink'])->whereNumber('link')->name('links.destroy');
+
+        // KPI library, readings & CSV import
+        Route::post('/kpis', [KpiController::class, 'store'])->name('kpis.store');
+        Route::put('/kpis/{kpi}', [KpiController::class, 'update'])->whereNumber('kpi')->name('kpis.update');
+        Route::post('/kpis/{kpi}/readings', [KpiController::class, 'storeReading'])->whereNumber('kpi')->name('kpis.readings.store');
+        Route::post('/kpis/import', [KpiController::class, 'importCsv'])->name('kpis.import');
+
+        // Strategic initiatives portfolio (linked to Delivery via contract)
+        Route::post('/initiatives', [InitiativeController::class, 'store'])->name('initiatives.store');
+        Route::put('/initiatives/{initiative}', [InitiativeController::class, 'update'])->whereNumber('initiative')->name('initiatives.update');
+        Route::delete('/initiatives/{initiative}', [InitiativeController::class, 'destroy'])->whereNumber('initiative')->name('initiatives.destroy');
+
+        // Quarterly strategy reviews & Document Studio export
+        Route::post('/reviews', [ReviewController::class, 'store'])->name('reviews.store');
+        Route::put('/reviews/{review}', [ReviewController::class, 'update'])->whereNumber('review')->name('reviews.update');
+        Route::post('/reviews/{review}/export', [ReviewController::class, 'export'])->whereNumber('review')->name('reviews.export');
+
+        // Legacy planning-desk routes (kept intact for existing consumers & tests)
+        Route::post('/plans/{plan}/goals', [StrategyController::class, 'storeGoal'])->whereNumber('plan')->name('goals.store');
+        Route::put('/plans/{plan}/goals/{goal}', [StrategyController::class, 'updateGoal'])->whereNumber('plan')->name('goals.update');
+        Route::post('/plans/{plan}/stakes', [StrategyController::class, 'storeStake'])->whereNumber('plan')->name('stakes.store');
+        Route::put('/plans/{plan}/stakes/{stake}', [StrategyController::class, 'updateStake'])->whereNumber('plan')->name('stakes.update');
+        Route::post('/plans/{plan}/positions', [StrategyController::class, 'storePosition'])->whereNumber('plan')->name('positions.store');
+        Route::post('/plans/{plan}/checks', [StrategyController::class, 'storeCheck'])->whereNumber('plan')->name('checks.store');
+        Route::post('/stakes/{stake}/readings', [StrategyController::class, 'storeReading'])->name('stakes.readings.store');
+        Route::post('/objectives', [StrategyController::class, 'storeObjective'])->name('objectives.store');
+        Route::post('/measurements', [StrategyController::class, 'storeMeasurement'])->name('measurements.store');
+        Route::post('/stakeholders', [StrategyController::class, 'storeStakeholder'])->name('stakeholders.store');
+        Route::put('/stakeholders/{stakeholder}', [StrategyController::class, 'updateStakeholder'])->whereNumber('stakeholder')->name('stakeholders.update');
+    });

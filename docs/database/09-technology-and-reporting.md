@@ -2,7 +2,7 @@
 
 [Database guide](README.md)
 
-Status — Proposed for a later module. See [PostgreSQL design](proposed.sql).
+Status — Implemented by the [Integrations migration](../../Modules/Integrations/database/migrations/2026_12_18_000018_create_integrations_tables.php) and [Reporting migration](../../Modules/Reporting/database/migrations/2026_12_18_000019_create_reporting_tables.php).
 
 [integrations](09-technology-and-reporting.md#integrations) · [sync_events](09-technology-and-reporting.md#sync_events) · [external_tasks](09-technology-and-reporting.md#external_tasks) · [outbox_events](09-technology-and-reporting.md#outbox_events) · [reports](09-technology-and-reporting.md#reports) · [report_runs](09-technology-and-reporting.md#report_runs)
 

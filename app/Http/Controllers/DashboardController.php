@@ -1,0 +1,118 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Contracts\Access\AccessControl;
+use App\Contracts\Access\MemberDirectory;
+use App\Contracts\Access\MembershipRoles;
+use App\Contracts\Access\PendingApprovals;
+use App\Contracts\Communications\InboxSummary;
+use App\Contracts\Delivery\PortfolioSnapshot;
+use App\Contracts\Finance\Receivables;
+use App\Contracts\Marketing\CampaignCalendar;
+use App\Contracts\People\PeopleQueues;
+use App\Contracts\Sales\PipelineSummary;
+use App\Contracts\Strategy\Scorecard;
+use App\Contracts\Support\ServiceDesk;
+use App\Contracts\Workspace\PriorityContext;
+use App\Contracts\Workspace\PriorityFeed;
+use App\Contracts\Workspace\Tally;
+use App\Models\Organization;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * The workspace dashboard: the director overview, the role desk for other
+ * members, "My work" (?view=mine) and the private notebook (?view=notebook).
+ *
+ * Core screen: every module figure comes through an App\Contracts read model.
+ */
+class DashboardController extends Controller
+{
+    public function __invoke(
+        Request $request,
+        AccessControl $access,
+        MembershipRoles $roles,
+        MemberDirectory $directory,
+        PortfolioSnapshot $delivery,
+        PipelineSummary $sales,
+        Scorecard $strategy,
+        PriorityFeed $feed,
+        PeopleQueues $people,
+        Receivables $finance,
+        ServiceDesk $support,
+        CampaignCalendar $marketing,
+        PendingApprovals $approvals,
+        InboxSummary $inbox,
+    ): Response {
+        /** @var User $user */
+        $user = $request->user();
+        $today = now($user->timezone)->toDateString();
+
+        $organization = Organization::query()
+            ->whereHas('memberships', fn ($q) => $q->where('user_id', $user->id)->where('status', 'active'))
+            ->orderBy('name')
+            ->first(['id', 'name', 'slug', 'currency']);
+
+        $workspace = null;
+        if ($organization !== null) {
+            $membership = $access->activeMembership($user, $organization);
+            $permissions = $membership !== null ? array_values($access->effectivePermissionCodes($membership)) : [];
+            $memberId = $membership?->id;
+            $context = new PriorityContext($organization->id, $organization->slug, $user->id, $memberId, $permissions, $today);
+            $queues = $people->queues($organization->id);
+            $unread = $inbox->unreadCount($user->id, $organization->id);
+
+            $workspace = [
+                'organization' => ['name' => $organization->name, 'slug' => $organization->slug, 'currency' => $organization->currency],
+                'me' => [
+                    'memberId' => $memberId,
+                    'name' => $user->name,
+                    'role' => $roles->primaryRoleTitle($user->id, $organization->id) ?? 'Employee',
+                    'permissions' => $permissions,
+                    'director' => in_array('access.manage', $permissions, true),
+                ],
+                'members' => collect($directory->displayNames($organization->id))
+                    ->map(fn (string $name, int $id) => ['id' => $id, 'name' => $name])->values()->all(),
+                'portfolio' => $delivery->portfolio($organization->id),
+                'pipeline' => $sales->summary($organization->id),
+                'scorecard' => $strategy->year($organization->id, (int) substr($today, 0, 4)),
+                'priorities' => $feed->for($context),
+                'desk' => [
+                    'applications' => $queues->applicationsInReview,
+                    'onboarding' => $queues->activeOnboarding,
+                    'leave' => $queues->leaveRequests,
+                    'invoices' => $finance->openInvoices($organization->id),
+                    'support' => $support->openRequests($organization->id),
+                    'campaigns' => $marketing->activeCampaigns($organization->id),
+                    'approvals' => $approvals->awaiting($organization->id, $memberId),
+                    'unread' => new Tally($unread, $unread),
+                ],
+            ];
+        }
+
+        $start = now($user->timezone)->startOfDay()->subDays(6);
+        $notes = DB::table('personal_notes')->where('user_id', $user->id);
+        $counts = (clone $notes)->where('created_at', '>=', $start->copy()->utc())->pluck('created_at')
+            ->countBy(fn ($t) => Carbon::parse($t)->setTimezone($user->timezone)->toDateString());
+
+        return Inertia::render('dashboard', [
+            'today' => $today,
+            'overview' => $workspace,
+            'week' => array_map(function (int $i) use ($start, $counts): array {
+                $day = $start->copy()->addDays($i)->toDateString();
+
+                return ['day' => $day, 'count' => $counts->get($day, 0)];
+            }, range(0, 6)),
+            'notes' => $notes->latest('id')->limit(6)->get()->map(fn ($r) => [
+                'id' => $r->id,
+                'content' => json_decode($r->content, true),
+                'created' => Carbon::parse($r->created_at)->toISOString(),
+            ]),
+        ]);
+    }
+}

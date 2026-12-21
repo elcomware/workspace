@@ -41,42 +41,40 @@ The diagram includes future modules. Every state-changing request must pass its 
 
 | Location from the root | Owner and purpose |
 |---|---|
-| [bootstrap/app.php](../bootstrap/app.php) and [bootstrap/providers.php](../bootstrap/providers.php) | Register global web middleware, core routes and the explicit provider list. Add one provider per module |
+| [bootstrap/app.php](../bootstrap/app.php) and [bootstrap/providers.php](../bootstrap/providers.php) | Register global web middleware, core routes and core providers. Nwidart discovers enabled module providers from each `module.json` |
 | [app/Models/User.php](../app/Models/User.php), [app/Actions/Fortify](../app/Actions/Fortify), [app/Providers](../app/Providers) | Shared identity, login flows, time and security defaults |
 | [routes](../routes) and [app/Http](../app/Http) | Existing welcome page, dashboard, settings, middleware and account controllers |
 | [database/migrations](../database/migrations) | Core users, organisations, memberships, notes and framework tables. Keep shared tables under one owner |
-| [app/Modules/Media](../app/Modules/Media) | Reference module. Each future module gets its own sibling folder and namespace `App\Modules\Name` |
-| [resources/js/app.tsx](../resources/js/app.tsx), [layouts](../resources/js/layouts) and [components](../resources/js/components) | Inertia shell, navigation and shared controls. The default layout is the staff shell. Select a public or portal layout explicitly for future surfaces |
-| [resources/js/pages/media](../resources/js/pages/media) and [resources/js/modules/media](../resources/js/modules/media) | Inertia entry screens and reusable feature-specific React components. Keep generated Wayfinder routes out of Git |
+| [Modules/Media](../Modules/Media) | Reference Nwidart module. Each module has its own sibling folder and namespace `Modules\<Name>` |
+| [resources/js/app.tsx](../resources/js/app.tsx), [layouts](../resources/js/layouts) and [components](../resources/js/components) | Core Inertia shell, shared layouts, navigation and controls. Modules use this shell and select a public, staff or portal layout explicitly |
+| [Modules/Media/resources/js/Pages](../Modules/Media/resources/js/Pages) | Media-owned Inertia pages and components. Core pages remain in `resources/js/pages`; generated Wayfinder routes stay in core and out of Git |
 | [resources/css/app.css](../resources/css/app.css) and [public](../public) | Shared tokens, light and dark appearance, public brand assets. Private media belongs on a protected disk |
 | [config](../config), [compose.yaml](../compose.yaml), [.github/workflows](../.github/workflows) | Environment bindings, local infrastructure and CI. Credentials stay outside source control |
-| [tests/Unit/Media](../tests/Unit/Media) and [tests/Feature/Workspace/Media](../tests/Feature/Workspace/Media) | Domain tests and end-to-end HTTP tests. Add tests beside the correct audience and configure database resets in [Pest.php](../tests/Pest.php) |
+| [tests/Unit/Media](../tests/Unit/Media) and [tests/Feature/Workspace/Media](../tests/Feature/Workspace/Media) | Pest unit and HTTP tests. Add tests beside the correct audience and configure database resets in [Pest.php](../tests/Pest.php) |
 | [docs/database](database/README.md) | Table, column, relationship and constraint contracts. Promote reviewed SQL into migrations incrementally |
 
 ## 3. The pattern inside each module
 
-Use `app/Modules/<Name>/` as the base. Add directories when their first use case is implemented. Laravel already loads classes under `App` through Composer. There is no runtime search for installed modules.
+Use `Modules/<Name>/` as the base. Nwidart scans enabled modules, reads their `module.json` providers and merges each module's Composer PSR-4 mapping. The namespace is `Modules\<Name>`; the Laravel core remains in `App`.
 
 | Relative path | What belongs here | Example |
 |---|---|---|
-| `<Name>ServiceProvider.php` | Register policies, migrations, routes, commands and future interface bindings | [MediaServiceProvider](../app/Modules/Media/MediaServiceProvider.php) |
-| `Routes/web.php` | URL, route name, middleware and throttling | [Media routes](../app/Modules/Media/Routes/web.php) |
-| `Http/Requests` | Input shape and first permission check | [StoreFolderRequest](../app/Modules/Media/Http/Requests/StoreFolderRequest.php) |
-| `Http/Controllers` | Convert HTTP input to an action or query and return props, validation feedback or redirect | [LibraryController](../app/Modules/Media/Http/Controllers/LibraryController.php) |
-| `Domain` | Rules, value objects and named business errors independent of Laravel | [FolderName](../app/Modules/Media/Domain/FolderName.php) |
-| `Policies` | What the authenticated actor can do with a specific resource | [MediaLibraryPolicy](../app/Modules/Media/Policies/MediaLibraryPolicy.php) |
-| `Application/Queries` | Scope and project data for a particular read | [BrowseFolders](../app/Modules/Media/Application/Queries/BrowseFolders.php) |
-| `Application/Actions` | Perform one business operation, check rights and own the transaction | [CreateFolder](../app/Modules/Media/Application/Actions/CreateFolder.php) |
-| `Infrastructure/Models` | Eloquent storage mapping and relations | [MediaFolder](../app/Modules/Media/Infrastructure/Models/MediaFolder.php) |
-| `Infrastructure/Database/Migrations` | Dated reversible schema changes, foreign keys, indexes and checks | [Media schema](../app/Modules/Media/Infrastructure/Database/Migrations) |
-| `Console` | Artisan entry points | [Local practice setup](../app/Modules/Media/Console/CreateDemoLibrary.php) |
-| `Contracts`, `Events`, `Jobs` and `Infrastructure/Adapters` | Future public interfaces, immutable event data, workers and external systems | Introduce on first consumer, for example image scanning or a CRM handoff |
+| `module.json` and `composer.json` | Declare module providers and the module PSR-4 namespace | [Media manifest](../Modules/Media/module.json) |
+| `app/Providers` | Register policies, migrations, routes and commands | [MediaServiceProvider](../Modules/Media/app/Providers/MediaServiceProvider.php) |
+| `routes/web.php` | URL, route name, middleware and throttling | [Media routes](../Modules/Media/routes/web.php) |
+| `app/Http/Requests` and `app/Http/Controllers` | Validate input and translate HTTP requests into module operations and Inertia responses | [Media requests](../Modules/Media/app/Http/Requests) |
+| `app/Actions` and `app/Queries` | Perform writes and scope reads using Laravel services and Eloquent | [CreateFolder](../Modules/Media/app/Actions/CreateFolder.php) and [BrowseFolders](../Modules/Media/app/Queries/BrowseFolders.php) |
+| `app/Classes` and `app/Exceptions` | Keep small reusable rules and named errors without an extra architecture layer | [FolderName](../Modules/Media/app/Classes/FolderName.php) |
+| `app/Models` and `app/Policies` | Eloquent records, relationships and authorization | [MediaFolder](../Modules/Media/app/Models/MediaFolder.php) and [MediaLibraryPolicy](../Modules/Media/app/Policies/MediaLibraryPolicy.php) |
+| `database/migrations` | Dated reversible schema changes, foreign keys, indexes and checks | [Media schema](../Modules/Media/database/migrations) |
+| `resources/js/Pages` and `resources/js/Components` | Module-owned React pages and controls, rendered inside the core shared layout | [Media pages](../Modules/Media/resources/js/Pages) |
+| `tests` | Optional module-local tests; this starter currently keeps feature tests in the root Pest suites | [Media feature tests](../tests/Feature/Workspace/Media) |
 
-This is a pragmatic split. The application actions and queries can use their own Eloquent models. Keep calculations and rules that have value outside HTTP in Domain. Keep foreign modules behind explicit operations. Do not duplicate every model with a repository class if it adds no business behavior.
+Keep the module in Laravel's conventional folders and add them only as needed. Put shared identity, layouts and UI primitives in core; keep feature pages and feature behavior with their module. Use Eloquent directly and avoid extra repository or architecture layers unless a concrete use case requires them.
 
 ## 4. Planned ownership by module
 
-The folder names are relative to `app/Modules`. Each row links to its schema. A table has one write owner even when several screens display its records.
+The module names are relative to `Modules`. Each row links to its schema. A table has one write owner even when several screens display its records.
 
 | Folder | Data owned | Main connection |
 |---|---|---|
@@ -117,7 +115,7 @@ Use a direct PHP call when a user needs the answer before proceeding. Bind the c
 ## 6. Adding the next module
 
 1. Choose one workflow and name the person, permission, inputs, output and failure case. Confirm ownership in the table above.
-2. Add a service provider in `app/Modules/<Name>` and register it once in `bootstrap/providers.php`. Load routes with `web` middleware and use unique route names. Do not register the same routes again in `routes/web.php`.
+2. Run `php artisan module:make <Name>`. Keep the generated `Modules/<Name>/app`, `routes`, `database`, `resources` and manifest structure. List its provider in `module.json`; Nwidart loads enabled modules, while Laravel core retains shared identity, layouts and UI controls. Use Pest for module tests.
 3. Timestamp migrations after their dependencies. Move the relevant DDL out of `docs/database/proposed.sql` and update the dictionary, status, tests and counts together. Never rewrite an already deployed migration.
 4. Implement the policy and scoped query first. Test denial with an unrelated organisation, a suspended member and a forged parent ID. Then implement one action and its rules.
 5. Add the Form Request, controller, React page and navigation. Use named Wayfinder routes. Render only capabilities returned for the signed-in person.

@@ -2,7 +2,7 @@
 
 [Database guide](README.md)
 
-Status — Proposed for a later module. See [PostgreSQL design](proposed.sql).
+Status — Installed by the [Documents](../../Modules/Documents/database/migrations) (4 tables) and [Communications](../../Modules/Communications/database/migrations) (2 tables) modules.
 
 [brand_profiles](05-documents-and-communication.md#brand_profiles) · [templates](05-documents-and-communication.md#templates) · [documents](05-documents-and-communication.md#documents) · [document_versions](05-documents-and-communication.md#document_versions) · [mail_queue](05-documents-and-communication.md#mail_queue) · [notifications](05-documents-and-communication.md#notifications)
 

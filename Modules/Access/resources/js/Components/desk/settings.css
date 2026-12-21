@@ -1,0 +1,219 @@
+.org-settings .ws-prefs {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    padding: clamp(0.8rem, 1.7vw, 1.5rem);
+}
+.org-settings .org-heading,
+.org-settings .org-tools {
+    display: flex;
+    gap: 0.65rem;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.org-settings .org-heading {
+    justify-content: space-between;
+}
+.org-settings .org-heading strong {
+    font-size: 0.84rem;
+    color: var(--accent);
+}
+.org-settings .org-heading h2,
+.org-settings .org-card h3 {
+    margin: 0;
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    letter-spacing: -0.02em;
+}
+.org-settings .org-card h3 {
+    font-size: 1.03rem;
+}
+.org-settings .ws-prefs p {
+    margin: 0.25rem 0 0.65rem;
+    font-size: 0.9rem;
+    line-height: 1.5;
+}
+.org-settings .ws-prefs p[role='alert'] {
+    color: var(--danger);
+}
+.org-settings .org-panels,
+.org-settings .org-roles {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start;
+    padding: 0;
+    border: 0;
+    margin: 1rem 0;
+    min-width: 0;
+}
+.org-settings .org-roles {
+    grid-template-columns: minmax(13rem, 1fr) minmax(0, 3fr);
+}
+.org-settings .org-card,
+.org-settings .org-pending {
+    padding: 1rem;
+    min-width: 0;
+    background: var(--surface);
+    box-shadow: var(--cut-frame);
+    border-radius: var(--r-md);
+}
+.org-settings .org-card {
+    display: grid;
+    gap: 0.85rem;
+}
+.org-settings .org-card p {
+    margin: 0;
+}
+.org-settings .org-card label {
+    display: grid;
+    gap: 0.35rem;
+    font-size: 0.88rem;
+    font-weight: 550;
+    min-width: 0;
+}
+.org-settings .org-card :is(input:not([type='checkbox']), textarea),
+.org-settings .org-invite :is(input, select) {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    background: var(--field);
+    box-shadow: var(--cut-well);
+    color: var(--ink);
+    border: none;
+    border-radius: var(--r-sm);
+    padding: 0.65rem;
+    font: inherit;
+    font-weight: 440;
+}
+.org-settings .org-card button {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 2.2rem;
+    padding: 0.45rem 0.7rem;
+    box-shadow: var(--cut-frame);
+    border-radius: var(--r-sm);
+    background: var(--field);
+    font-weight: 560;
+}
+.org-settings .org-card button[aria-pressed='true'],
+.org-settings .org-card button:active {
+    box-shadow: var(--cut-pressed);
+    background: var(--chip);
+    color: var(--accent);
+}
+.org-settings .org-card button small {
+    margin-inline-start: auto;
+}
+.org-settings button:disabled {
+    opacity: 0.58;
+}
+.org-settings .org-social,
+.org-settings .org-empty {
+    padding: 0.85rem;
+    box-shadow: var(--cut-well);
+    background: var(--canvas);
+    border-radius: var(--r-sm);
+    overflow-wrap: anywhere;
+}
+.org-settings .org-empty {
+    color: var(--quiet);
+}
+.org-settings .org-pair {
+    display: grid;
+    gap: 0.65rem;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    margin-top: 0.5rem;
+}
+.org-settings .org-pending {
+    margin: 0.65rem 0;
+}
+.org-settings .ws-prefs .org-invite {
+    padding: 0.75rem 0;
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+}
+.org-settings .org-perms {
+    display: grid;
+    gap: 0.2rem;
+    max-height: 57dvh;
+    overflow: auto;
+}
+.org-settings .org-perms label {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.65rem;
+    box-shadow: var(--cut-bottom);
+    overflow-wrap: anywhere;
+}
+.org-settings .org-perms input[type='checkbox'] {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+    accent-color: var(--accent);
+    box-shadow: none;
+}
+.org-settings .org-perms small {
+    display: block;
+    color: var(--quiet);
+    font-size: 0.85rem;
+    margin-top: 0.2rem;
+}
+.org-settings .org-card button.ws-action {
+    background: var(--ws-gold);
+    color: #241c10;
+}
+.org-settings .org-card .org-tools input {
+    min-width: 9rem;
+}
+@media (max-width: 960px) {
+    .org-settings .org-panels,
+    .org-settings .org-roles,
+    .org-settings .ws-prefs .org-invite,
+    .org-settings .org-pair {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .org-settings .org-roles > .org-card:first-child {
+        display: flex;
+        overflow: auto;
+    }
+    .org-settings .org-roles > .org-card:first-child button {
+        flex: none;
+    }
+}
+#workspace .org-settings .ws-view-strip > a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.8rem;
+    min-height: 2.4rem;
+    font-weight: 560;
+    border-radius: var(--r-sm);
+    white-space: nowrap;
+}
+#workspace .org-settings .ws-view-strip > a:last-child {
+    margin-inline-start: auto;
+}
+#workspace .org-settings .ws-view-strip > a:hover {
+    background: var(--chip);
+}
+#workspace .org-settings .ws-view-strip > a[aria-current='page'] {
+    background: var(--chip);
+    box-shadow: var(--cut-pressed);
+    color: var(--accent);
+}
+@media (max-width: 620px) {
+    #workspace .org-settings .ws-view-strip {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        height: auto;
+        gap: 0.35rem;
+    }
+    #workspace .org-settings .ws-view-strip > a:last-child {
+        margin-inline-start: 0;
+    }
+}

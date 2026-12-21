@@ -2,7 +2,7 @@
 
 [Database guide](README.md)
 
-Status — Proposed for a later module. See [PostgreSQL design](proposed.sql).
+Status — Installed by the [Access](../../Modules/Access/database/migrations) and [Media](../../Modules/Media/database/migrations) migrations (`assets` is owned by Media; the other 13 tables are owned by Access).
 
 [locations](01-access-and-governance.md#locations) · [units](01-access-and-governance.md#units) · [teams](01-access-and-governance.md#teams) · [team_members](01-access-and-governance.md#team_members) · [roles](01-access-and-governance.md#roles) · [permissions](01-access-and-governance.md#permissions) · [role_permissions](01-access-and-governance.md#role_permissions) · [role_assignments](01-access-and-governance.md#role_assignments) · [invitations](01-access-and-governance.md#invitations) · [assets](01-access-and-governance.md#assets) · [member_profiles](01-access-and-governance.md#member_profiles) · [audit_events](01-access-and-governance.md#audit_events) · [approval_requests](01-access-and-governance.md#approval_requests) · [approval_steps](01-access-and-governance.md#approval_steps)
 

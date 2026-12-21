@@ -1,0 +1,10 @@
+{
+    "name": "elcomware/people",
+    "type": "laravel-module",
+    "autoload": {
+        "psr-4": {
+            "Modules\\People\\": "app/",
+            "Modules\\People\\Database\\Seeders\\": "database/seeders/"
+        }
+    }
+}

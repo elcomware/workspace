@@ -17,7 +17,7 @@ An authenticated, email-verified user creates a Tiptap JSON note. The controller
 |---|---|---|
 | Authentication | app/Actions/Fortify and config/fortify.php | Keep framework flows and test account lifecycle |
 | HTTP boundary | routes, app/Http and app/Events | Authorize before reads and writes, return minimal props |
-| Data | database/migrations, factories and seeders | Core schema here. Module migrations live under app/Modules/Name/Infrastructure/Database/Migrations |
+| Data | database/migrations, factories and seeders | Core schema here. Module migrations live under Modules/Name/database/migrations |
 | Client | resources/js/pages, components, hooks and layouts | Keep shared typed controls and keyboard support |
 | Design | resources/css/app.css and public | Use Elcomware assets and light-first theme |
 | Infrastructure | compose.yaml, config and .github/workflows | Keep service secrets external |

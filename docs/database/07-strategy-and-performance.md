@@ -2,7 +2,7 @@
 
 [Database guide](README.md)
 
-Status — Proposed for a later module. See [PostgreSQL design](proposed.sql).
+Status — Installed by the [Strategy](../../Modules/Strategy/database/migrations) (10 tables) and [Performance](../../Modules/Performance/database/migrations) (8 tables) modules.
 
 [strategic_plans](07-strategy-and-performance.md#strategic_plans) · [annual_plans](07-strategy-and-performance.md#annual_plans) · [objectives](07-strategy-and-performance.md#objectives) · [indicators](07-strategy-and-performance.md#indicators) · [measurements](07-strategy-and-performance.md#measurements) · [stakeholders](07-strategy-and-performance.md#stakeholders) · [stakeholder_interests](07-strategy-and-performance.md#stakeholder_interests) · [initiatives](07-strategy-and-performance.md#initiatives) · [offer_strategies](07-strategy-and-performance.md#offer_strategies) · [offer_results](07-strategy-and-performance.md#offer_results) · [review_cycles](07-strategy-and-performance.md#review_cycles) · [rating_bands](07-strategy-and-performance.md#rating_bands) · [appraisals](07-strategy-and-performance.md#appraisals) · [employee_goals](07-strategy-and-performance.md#employee_goals) · [goal_evidence](07-strategy-and-performance.md#goal_evidence) · [evaluations](07-strategy-and-performance.md#evaluations) · [goal_scores](07-strategy-and-performance.md#goal_scores) · [review_decisions](07-strategy-and-performance.md#review_decisions)
 

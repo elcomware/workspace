@@ -1,0 +1,16 @@
+<?php
+
+namespace App\Contracts\Sales;
+
+final class NullCampaignAttribution implements CampaignAttribution
+{
+    public function byCampaign(int $organizationId): array
+    {
+        return [];
+    }
+
+    public function totalEnquiries(int $organizationId): int
+    {
+        return 0;
+    }
+}

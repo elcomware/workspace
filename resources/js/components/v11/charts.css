@@ -1,0 +1,452 @@
+/* Shared chart kit: tokens only, so light and dark follow data-theme at runtime. */
+:root {
+    --chart-1: var(--accent);
+    --chart-2: #338ced;
+    --chart-grid: color-mix(in srgb, var(--quiet) 22%, transparent);
+    --chart-track: color-mix(in srgb, var(--ink) 11%, transparent);
+}
+:root[data-theme='light'] {
+    --chart-2: #257de0;
+}
+.vz {
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+}
+.vz-card {
+    min-width: 0;
+    border-radius: var(--r-md);
+    background: var(--surface);
+    box-shadow: var(--cut-frame);
+    padding: 0.8rem 0.95rem 0.9rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+}
+.vz-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+.vz-head h2,
+.vz-head h3 {
+    margin: 0;
+    font-size: var(--fs-lg);
+    font-weight: 600;
+    letter-spacing: -0.018em;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+.vz-well {
+    border-radius: var(--r-sm);
+    background: var(--canvas);
+    box-shadow: var(--cut-well);
+}
+.vz-seg {
+    display: inline-flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: var(--r-sm);
+    background: var(--canvas);
+    box-shadow: var(--cut-well);
+}
+.vz-seg button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: var(--control-h-sm);
+    padding: 0 0.65rem;
+    border: 0;
+    border-radius: var(--r-xs);
+    background: transparent;
+    color: var(--quiet);
+    font: inherit;
+    font-size: var(--fs-sm);
+    font-weight: 520;
+    cursor: pointer;
+}
+.vz-seg button:hover {
+    color: var(--ink);
+}
+.vz-seg button[aria-pressed='true'],
+.vz-seg button[aria-selected='true'] {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--cut-frame);
+}
+.vz-seg button b {
+    font-weight: 600;
+    font-size: var(--fs-xs);
+    color: var(--ink);
+}
+.vz-seg button[data-urgent='true'] b {
+    color: var(--danger);
+}
+
+/* Legend */
+.vz-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.9rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--fs-xs);
+    color: var(--quiet);
+}
+.vz-legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+.vz-legend i {
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: var(--r-xs);
+    background: var(--sw, var(--chart-1));
+}
+.vz-legend b {
+    color: var(--ink);
+    font-weight: 600;
+}
+
+/* Cartesian chart */
+.vz-plot {
+    position: relative;
+    height: var(--chart-h);
+    min-width: 0;
+}
+.vz-plot svg {
+    display: block;
+    overflow: visible;
+}
+.vz-plot:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: var(--r-sm);
+}
+.vz-axis text {
+    fill: var(--quiet);
+    font-size: var(--fs-2xs);
+}
+.vz-grid line {
+    stroke: var(--chart-grid);
+    stroke-dasharray: 2 4;
+}
+.vz-grid line.vz-base {
+    stroke-dasharray: none;
+    stroke: color-mix(in srgb, var(--quiet) 40%, transparent);
+}
+.vz-line {
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.vz-cross {
+    stroke: color-mix(in srgb, var(--ink) 40%, transparent);
+    stroke-width: 1;
+}
+.vz-now {
+    stroke: var(--accent);
+    stroke-width: 1;
+    stroke-dasharray: 3 3;
+}
+.vz-now-label {
+    fill: var(--accent);
+    font-size: var(--fs-2xs);
+    font-weight: 600;
+}
+.vz-dot {
+    stroke: var(--surface);
+    stroke-width: 2;
+}
+.vz-val {
+    fill: var(--ink);
+    font-size: var(--fs-2xs);
+    font-weight: 600;
+}
+.vz-tip {
+    position: absolute;
+    top: 0;
+    z-index: 2;
+    pointer-events: none;
+    min-width: 8rem;
+    padding: 0.5rem 0.65rem;
+    border-radius: var(--r-md);
+    background: var(--surface);
+    box-shadow:
+        var(--cut-frame),
+        0 10px 24px rgb(0 0 0 / 22%);
+    font-size: var(--fs-xs);
+    transition: left 0.12s ease-out;
+}
+.vz-tip strong {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+}
+.vz-tip div {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--quiet);
+}
+.vz-tip div i {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: var(--r-xs);
+    background: var(--sw);
+}
+.vz-tip div b {
+    margin-inline-start: auto;
+    padding-inline-start: 0.8rem;
+    color: var(--ink);
+}
+.vz-in {
+    animation: vz-rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    transform-origin: bottom;
+    transform-box: fill-box;
+}
+.vz-draw {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+    animation: vz-draw 0.8s ease-out both;
+}
+.vz-fade {
+    animation: vz-fade 0.5s ease-out both;
+}
+@keyframes vz-rise {
+    from {
+        transform: scaleY(0);
+    }
+}
+@keyframes vz-draw {
+    from {
+        stroke-dashoffset: 1;
+    }
+}
+@keyframes vz-fade {
+    from {
+        opacity: 0;
+    }
+}
+.vz-data {
+    height: var(--chart-h);
+    overflow: auto;
+    scrollbar-width: thin;
+}
+.vz-data table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--fs-xs);
+}
+.vz-data th,
+.vz-data td {
+    padding: 0.3rem 0.5rem;
+    text-align: end;
+    box-shadow: var(--cut-top);
+}
+.vz-data th:first-child,
+.vz-data td:first-child {
+    text-align: start;
+}
+.vz-data th {
+    color: var(--quiet);
+    font-weight: 540;
+}
+.vz-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    min-height: var(--control-h-sm);
+    padding: 0 0.6rem;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    box-shadow: var(--cut-frame);
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--fs-sm);
+    font-weight: 540;
+    text-decoration: none;
+    cursor: pointer;
+}
+.vz-link:hover {
+    color: var(--accent);
+}
+
+/* Ring gauge */
+.vz-ring {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+}
+.vz-ring svg {
+    display: block;
+    transform: rotate(-90deg);
+}
+.vz-ring circle {
+    fill: none;
+}
+.vz-ring .vz-track {
+    stroke: var(--chart-track);
+}
+.vz-ring .vz-arc {
+    stroke: var(--sw, var(--chart-1));
+    stroke-linecap: round;
+    animation: vz-ring 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes vz-ring {
+    from {
+        stroke-dashoffset: var(--c);
+    }
+}
+.vz-ring > span {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-weight: 600;
+    font-size: var(--fs-md);
+    letter-spacing: -0.02em;
+}
+.vz-ring > span small {
+    font-size: var(--fs-2xs);
+    font-weight: 500;
+    color: var(--quiet);
+}
+
+/* Stacked bar */
+.vz-stack {
+    display: flex;
+    gap: 2px;
+    height: 1.9rem;
+}
+.vz-stack > span {
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    border-radius: var(--r-xs);
+    background: var(--sw);
+    color: var(--surface);
+    font-size: var(--fs-xs);
+    font-weight: 650;
+    animation: vz-grow 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    transform-origin: left;
+}
+.vz-stack > span[data-tone='muted'] {
+    background:
+        repeating-linear-gradient(
+            135deg,
+            transparent 0 4px,
+            color-mix(in srgb, var(--quiet) 35%, transparent) 4px 5px
+        ),
+        var(--chip);
+    color: var(--ink);
+}
+@keyframes vz-grow {
+    from {
+        transform: scaleX(0);
+    }
+}
+.vz-empty-bar {
+    height: 1.9rem;
+    border-radius: var(--r-xs);
+    background: var(--chip);
+}
+
+/* Segment meter */
+.vz-segs {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 2px;
+    height: 0.4rem;
+}
+.vz-segs i {
+    border-radius: 1px;
+    background: var(--chart-track);
+}
+.vz-segs i[data-on='true'] {
+    background: var(--sw, var(--chart-1));
+}
+
+/* KPI tile */
+.vz-kpi {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.1rem 0.6rem;
+    min-width: 0;
+    padding: 0.65rem 0.8rem;
+    border-radius: var(--r-md);
+    background: var(--surface);
+    box-shadow: var(--cut-frame);
+    color: var(--ink);
+    text-decoration: none;
+    transition: background 0.15s;
+}
+.vz-kpi:hover {
+    background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+}
+.vz-kpi:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+.vz-kpi > span {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+    font-weight: 500;
+    min-width: 0;
+}
+.vz-kpi > span svg {
+    flex: none;
+}
+.vz-kpi strong {
+    grid-column: 1;
+    font-size: var(--fs-3xl);
+    font-weight: 620;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+}
+.vz-kpi strong small {
+    margin-inline-start: 0.25rem;
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+    font-weight: 450;
+    letter-spacing: 0;
+}
+.vz-kpi .vz-ring {
+    grid-column: 2;
+    grid-row: 1 / 3;
+}
+
+.vz-note {
+    margin: 0;
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+}
+.vz-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+    .vz *,
+    .vz-in,
+    .vz-draw,
+    .vz-fade {
+        animation: none !important;
+        transition: none !important;
+    }
+}

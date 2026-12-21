@@ -5,31 +5,12 @@ namespace App\Http\Controllers;
 use App\Events\NoteAdded;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use Inertia\Inertia;
-use Inertia\Response;
 
+/** Saves private notebook entries shown on the dashboard (?view=notebook). */
 class NotebookController extends Controller
 {
-    public function index(Request $request): Response
-    {
-        $user = $request->user();
-        $start = now($user->timezone)->startOfDay()->subDays(6);
-        $query = DB::table('personal_notes')->where('user_id', $user->id);
-        $counts = (clone $query)->where('created_at', '>=', $start->copy()->utc())->pluck('created_at')->countBy(fn ($t) => Carbon::parse($t)->setTimezone($user->timezone)->toDateString());
-
-        return Inertia::render('dashboard', [
-            'week' => array_map(function ($i) use ($start, $counts) {
-                $day = $start->copy()->addDays($i)->toDateString();
-
-                return ['day' => $day, 'count' => $counts->get($day, 0)];
-            }, range(0, 6)),
-            'notes' => $query->latest('id')->limit(6)->get()->map(fn ($r) => ['id' => $r->id, 'content' => json_decode($r->content, true), 'created' => Carbon::parse($r->created_at)->toISOString()]),
-        ]);
-    }
-
     public function store(Request $request): RedirectResponse
     {
         $user = $request->user();

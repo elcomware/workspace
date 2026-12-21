@@ -2,7 +2,11 @@
 
 namespace App\Providers;
 
+use App\Models\Membership;
+use App\Models\User;
+use App\Support\PeopleDirectory;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
@@ -24,6 +28,18 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        Membership::saved([PeopleDirectory::class, 'forget']);
+        Membership::deleted([PeopleDirectory::class, 'forget']);
+        User::updated([PeopleDirectory::class, 'changed']);
+        User::deleting([PeopleDirectory::class, 'changed']);
+
+        // Polymorphic columns store aliases, never class names. Core maps its own
+        // models here; each module maps its records in its own service provider.
+        Relation::requireMorphMap();
+        Relation::morphMap([
+            'user' => User::class,
+            'membership' => Membership::class,
+        ]);
     }
 
     /**

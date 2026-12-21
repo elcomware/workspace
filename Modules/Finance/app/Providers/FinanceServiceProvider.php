@@ -1,0 +1,59 @@
+<?php
+
+namespace Modules\Finance\Providers;
+
+use App\Contracts\Finance\BillingLedger;
+use App\Contracts\Finance\ClientInvoices;
+use App\Contracts\Finance\ProjectExpenses;
+use App\Contracts\Finance\Receivables;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Modules\Finance\Console\ApplyChart;
+use Modules\Finance\Models\Invoice;
+use Modules\Finance\Models\Voucher;
+use Modules\Finance\Services\Contracts\FinanceBillingLedger;
+use Modules\Finance\Services\Contracts\FinanceMediaSpace;
+use Modules\Finance\Services\Contracts\FinanceReceivables;
+use Modules\Finance\Services\Contracts\IssuedClientInvoices;
+use Modules\Finance\Services\PostedProjectExpenses;
+use Nwidart\Modules\Support\ModuleServiceProvider;
+
+class FinanceServiceProvider extends ModuleServiceProvider
+{
+    /** @var array<class-string, class-string> */
+    public array $bindings = [
+        ClientInvoices::class => IssuedClientInvoices::class,
+        ProjectExpenses::class => PostedProjectExpenses::class,
+        Receivables::class => FinanceReceivables::class,
+        BillingLedger::class => FinanceBillingLedger::class,
+    ];
+
+    /** @var array<int, class-string> */
+    protected array $commands = [ApplyChart::class];
+
+    protected string $name = 'Finance';
+
+    protected string $nameLower = 'finance';
+
+    /** @var string[] */
+    protected array $providers = [
+        RouteServiceProvider::class,
+    ];
+
+    public function register(): void
+    {
+        parent::register();
+
+        $this->app->tag([FinanceMediaSpace::class], 'media.space_providers');
+    }
+
+    public function boot(): void
+    {
+        parent::boot();
+
+        // Polymorphic aliases for this module's records (media attachments point at them).
+        Relation::morphMap([
+            'invoice' => Invoice::class,
+            'voucher' => Voucher::class,
+        ]);
+    }
+}

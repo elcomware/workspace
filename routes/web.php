@@ -1,13 +1,34 @@
 <?php
 
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\NotebookController;
+use App\Http\Controllers\WebsiteController;
 use Illuminate\Support\Facades\Route;
 
-Route::inertia('/', 'welcome')->name('home');
+// Public website (EN/FR). `/` is the English home page.
+Route::get('/', [WebsiteController::class, 'home'])->name('home');
+Route::get('{lang}', [WebsiteController::class, 'home'])->whereIn('lang', ['en', 'fr'])->name('site.home');
+Route::post('{lang}/contact', [WebsiteController::class, 'brief'])
+    ->whereIn('lang', ['en', 'fr'])
+    ->middleware('throttle:10,1')
+    ->name('site.brief');
+Route::post('{lang}/careers/apply', [WebsiteController::class, 'apply'])
+    ->whereIn('lang', ['en', 'fr'])
+    ->middleware('throttle:10,1')
+    ->name('site.apply');
+Route::get('{lang}/{path}', [WebsiteController::class, 'show'])
+    ->whereIn('lang', ['en', 'fr'])
+    ->where('path', '.*')
+    ->name('site.page');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::get('dashboard', [NotebookController::class, 'index'])->name('dashboard');
+    Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::post('notes', [NotebookController::class, 'store'])->middleware('throttle:30,1')->name('notes.store');
 });
 
 require __DIR__.'/settings.php';
+
+Route::get('/portal', [WebsiteController::class, 'portal'])->name('portal.entry');
+Route::get('/concepts/{concept?}', fn (?string $concept = null) => redirect('/en/concepts'.($concept ? '/'.$concept : '')))->whereIn('concept', ['studio', 'work', 'institution']);
+Route::fallback(fn () => app(WebsiteController::class)->missing());
+Route::get('api/public', [WebsiteController::class, 'feed']);

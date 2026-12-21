@@ -1,12 +1,13 @@
 <?php
 
 use App\Models\User;
-use App\Modules\Media\Application\Actions\CreateFolder;
-use App\Modules\Media\Domain\FolderName;
-use App\Modules\Media\Infrastructure\Models\MediaLibrary;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
+use Modules\Media\Actions\CreateFolder;
+use Modules\Media\Classes\FolderName;
+use Modules\Media\Models\MediaLibrary;
 
 beforeEach(function () {
     $this->owner = User::factory()->create();
@@ -51,6 +52,47 @@ it('allows the same name in another parent but rejects duplicates and forged own
     $this->postJson($post, ['name' => 'A', 'organization_id' => 999])->assertUnprocessable()->assertJsonValidationErrors('organization_id');
     $this->postJson($post, ['name' => 'Photos', 'parent_id' => $this->library->folders()->sole()->id])->assertRedirect();
     $this->assertDatabaseCount('media_folders', 2);
+});
+
+it('rejects invalid media library classifications in the database', function () {
+    expect(fn () => DB::table('media_libraries')->where('id', $this->library->id)->update(['classification' => 'public']))
+        ->toThrow(QueryException::class);
+});
+
+it('enforces media quota, retention, and folder checks in PostgreSQL', function () {
+    if (DB::getDriverName() !== 'pgsql') {
+        $this->markTestSkipped('PostgreSQL check constraints are verified on pgsql.');
+    }
+
+    expect(fn () => DB::table('media_libraries')->where('id', $this->library->id)->update(['quota_bytes' => 0]))
+        ->toThrow(QueryException::class);
+    expect(fn () => DB::table('media_libraries')->where('id', $this->library->id)->update(['default_retention_days' => -1]))
+        ->toThrow(QueryException::class);
+
+    $folder = [
+        'organization_id' => $this->library->organization_id,
+        'library_id' => $this->library->id,
+        'parent_id' => null,
+        'name' => ' ',
+        'position' => 0,
+        'inherit_access' => true,
+        'created_by' => $this->library->owner_id,
+    ];
+
+    expect(fn () => DB::table('media_folders')->insert($folder))
+        ->toThrow(QueryException::class);
+
+    $folder['name'] = 'Valid name';
+    $folder['position'] = -1;
+
+    expect(fn () => DB::table('media_folders')->insert($folder))
+        ->toThrow(QueryException::class);
+
+    $folder['position'] = 0;
+    $id = DB::table('media_folders')->insertGetId($folder);
+
+    expect(fn () => DB::table('media_folders')->where('id', $id)->update(['parent_id' => $id]))
+        ->toThrow(QueryException::class);
 });
 
 it('rejects a parent from another library even for the same user', function () {
