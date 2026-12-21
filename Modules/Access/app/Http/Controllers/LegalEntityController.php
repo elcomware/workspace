@@ -90,7 +90,7 @@ final class LegalEntityController
             'address' => $data['address'] ?? null,
         ]);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Legal entity added.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Legal entity added.')]);
 
         return to_route('access.entities.index', ['organization' => $organization, 'open' => $entity->id]);
     }
@@ -125,7 +125,7 @@ final class LegalEntityController
         $actor = $request->attributes->get('active_membership');
         $action->handle($organization, $actor, $legalEntity);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Legal entity archived.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Legal entity archived.')]);
 
         return to_route('access.entities.index', ['organization' => $organization]);
     }
@@ -138,7 +138,7 @@ final class LegalEntityController
         $actor = $request->attributes->get('active_membership');
         $action->handle($organization, $actor, $legalEntity);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Primary legal entity updated.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Primary legal entity updated.')]);
 
         return back();
     }

@@ -1,3 +1,4 @@
+import { type Translate, msg } from '@/lib/i18n';
 export type Scheme = {
     id: number;
     document_type: string;
@@ -32,10 +33,10 @@ export type NumberingProps = {
 };
 
 export const RESETS = [
-    { value: 'never', label: 'Never' },
-    { value: 'yearly', label: 'Every year' },
-    { value: 'monthly', label: 'Every month' },
-    { value: 'fiscal_year', label: 'Every fiscal year' },
+    { value: 'never', label: msg('Never') },
+    { value: 'yearly', label: msg('Every year') },
+    { value: 'monthly', label: msg('Every month') },
+    { value: 'fiscal_year', label: msg('Every fiscal year') },
 ];
 
 export const resetName = (value: string) =>
@@ -46,14 +47,15 @@ export type PatternPart =
     | { kind: 'token'; token: string; label: string };
 
 const TOKEN_LABELS: Record<string, string> = {
-    YYYY: 'Year',
-    YY: 'Year (2 digits)',
-    MM: 'Month',
-    FY: 'Fiscal year',
-    ENTITY: 'Entity code',
+    YYYY: msg('Year'),
+    YY: msg('Year (2 digits)'),
+    MM: msg('Month'),
+    FY: msg('Fiscal year'),
+    ENTITY: msg('Entity code'),
 };
 
 export function partsOf(
+    t: Translate,
     pattern: string,
     scopeLabel: string | null,
 ): PatternPart[] {
@@ -68,16 +70,19 @@ export function partsOf(
             parts.push({
                 kind: 'token',
                 token,
-                label: `Number, ${digits} ${digits === 1 ? 'digit' : 'digits'}`,
+                label:
+                    digits === 1
+                        ? t('Number, :count digit', { count: digits })
+                        : t('Number, :count digits', { count: digits }),
             });
         } else if (token === 'SCOPE') {
             parts.push({
                 kind: 'token',
                 token,
-                label: scopeLabel ?? 'Scope',
+                label: scopeLabel ?? t('Scope'),
             });
         } else if (TOKEN_LABELS[token]) {
-            parts.push({ kind: 'token', token, label: TOKEN_LABELS[token] });
+            parts.push({ kind: 'token', token, label: t(TOKEN_LABELS[token]) });
         } else {
             parts.push({ kind: 'text', text: piece });
         }
@@ -85,14 +90,14 @@ export function partsOf(
     return parts;
 }
 
-export function insertableTokens(scopeLabel: string | null) {
+export function insertableTokens(t: Translate, scopeLabel: string | null) {
     const tokens = [
-        { token: '{SEQ:4}', label: 'Number' },
-        { token: '{YYYY}', label: 'Year' },
-        { token: '{YY}', label: 'Year (2 digits)' },
-        { token: '{MM}', label: 'Month' },
-        { token: '{FY}', label: 'Fiscal year' },
-        { token: '{ENTITY}', label: 'Entity code' },
+        { token: '{SEQ:4}', label: t('Number') },
+        { token: '{YYYY}', label: t('Year') },
+        { token: '{YY}', label: t('Year (2 digits)') },
+        { token: '{MM}', label: t('Month') },
+        { token: '{FY}', label: t('Fiscal year') },
+        { token: '{ENTITY}', label: t('Entity code') },
     ];
     if (scopeLabel) tokens.push({ token: '{SCOPE}', label: scopeLabel });
     return tokens;
@@ -140,9 +145,13 @@ export function expandPattern(
 }
 
 /** Returns a plain-language problem, or null when the pattern can be saved. */
-export function patternProblem(pattern: string, reset: string): string | null {
+export function patternProblem(
+    t: Translate,
+    pattern: string,
+    reset: string,
+): string | null {
     if (pattern.trim() === '' || pattern.length > 80) {
-        return 'The pattern must be between 1 and 80 characters.';
+        return t('The pattern must be between 1 and 80 characters.');
     }
     const pieces = pattern.split(/(\{[^{}]*\})/).filter((p) => p !== '');
     const tokens: string[] = [];
@@ -153,26 +162,32 @@ export function patternProblem(pattern: string, reset: string): string | null {
             }
             tokens.push(piece.slice(1, -1));
         } else if (!/^[A-Za-z0-9\-/._]+$/.test(piece)) {
-            return 'Use only letters, digits and the signs - / . _ between the parts.';
+            return t(
+                'Use only letters, digits and the signs - / . _ between the parts.',
+            );
         }
     }
     const numbers = tokens.filter((t) => t.startsWith('SEQ:'));
     if (numbers.length !== 1) {
-        return 'The pattern needs the Number part exactly once.';
+        return t('The pattern needs the Number part exactly once.');
     }
     const digits = Number(numbers[0].slice(4));
     if (digits < 1 || digits > 8) {
-        return 'The number can have between 1 and 8 digits.';
+        return t('The number can have between 1 and 8 digits.');
     }
     const hasYear = tokens.includes('YYYY') || tokens.includes('YY');
     if (reset === 'yearly' && !hasYear) {
-        return 'Numbers that start again every year must show the year.';
+        return t('Numbers that start again every year must show the year.');
     }
     if (reset === 'monthly' && !(hasYear && tokens.includes('MM'))) {
-        return 'Numbers that start again every month must show the year and the month.';
+        return t(
+            'Numbers that start again every month must show the year and the month.',
+        );
     }
     if (reset === 'fiscal_year' && !tokens.includes('FY')) {
-        return 'Numbers that start again every fiscal year must show the fiscal year.';
+        return t(
+            'Numbers that start again every fiscal year must show the fiscal year.',
+        );
     }
     const longest = expandPattern(
         pattern,
@@ -183,7 +198,7 @@ export function patternProblem(pattern: string, reset: string): string | null {
         'ABCDEF',
     );
     if (longest.length > 40) {
-        return 'The finished number would be longer than 40 characters.';
+        return t('The finished number would be longer than 40 characters.');
     }
     return null;
 }

@@ -135,7 +135,7 @@ final class JurisdictionController
             'verified_at' => $pack->verified_at?->toIso8601String(),
         ]);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Country rules marked as checked.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Country rules marked as checked.')]);
 
         return back();
     }

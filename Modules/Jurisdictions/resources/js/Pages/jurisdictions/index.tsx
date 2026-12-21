@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { Head, router } from '@inertiajs/react';
 import { Scale } from 'lucide-react';
 import { useState } from 'react';
@@ -15,6 +16,7 @@ export default function JurisdictionsIndex({
     selected,
     canVerify,
 }: Props) {
+    const { t } = useT();
     const base = `/work/${organization.slug}/jurisdictions`;
     const [verifyOpen, setVerifyOpen] = useState(false);
 
@@ -28,7 +30,7 @@ export default function JurisdictionsIndex({
 
     return (
         <div className="jpk-root" data-workspace="finance">
-            <Head title="Country rules" />
+            <Head title={t('Country rules')} />
 
             <Panel className="jpk-page-head">
                 <div className="jpk-head-title">
@@ -36,10 +38,11 @@ export default function JurisdictionsIndex({
                         <Scale size={18} />
                     </span>
                     <div>
-                        <h1>Country rules</h1>
+                        <h1>{t('Country rules')}</h1>
                         <p>
-                            Accounting, tax and filing rules for each country
-                            this workspace works in.
+                            {t(
+                                'Accounting, tax and filing rules for each country this workspace works in.',
+                            )}
                         </p>
                     </div>
                 </div>
@@ -51,13 +54,15 @@ export default function JurisdictionsIndex({
                 min={28}
                 max={58}
                 stackBelow={900}
-                startLabel="Rule packs"
-                endLabel="Rule pack details"
+                startLabel={t('Rule packs')}
+                endLabel={t('Rule pack details')}
                 start={
                     <Panel
                         className="jpk-list-panel"
-                        title="Rule packs"
-                        description="Frameworks, zones and countries, with the state of each pack."
+                        title={t('Rule packs')}
+                        description={t(
+                            'Frameworks, zones and countries, with the state of each pack.',
+                        )}
                     >
                         <PackTree
                             packs={packs}
@@ -77,8 +82,9 @@ export default function JurisdictionsIndex({
                     ) : (
                         <Panel>
                             <p className="jpk-muted">
-                                Select a rule pack to see its accounts, tax
-                                rates and filing obligations.
+                                {t(
+                                    'Select a rule pack to see its accounts, tax rates and filing obligations.',
+                                )}
                             </p>
                         </Panel>
                     )

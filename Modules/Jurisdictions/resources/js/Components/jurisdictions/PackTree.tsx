@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { Fragment } from 'react';
 import { Tree, TreeRow, useTreeState } from '@/components/v11/CollapsibleTree';
 import { packChip, packIcon } from './presentation';
@@ -12,6 +13,7 @@ export function PackTree({
     selectedCode: string | null;
     onChoose: (code: string) => void;
 }) {
+    const { t } = useT();
     const childrenOf = new Map<string | null, Pack[]>();
     for (const pack of packs) {
         const key = pack.parent_code;
@@ -45,7 +47,7 @@ export function PackTree({
                             {packIcon(pack.kind)}
                         </span>
                     }
-                    trailing={packChip(pack)}
+                    trailing={packChip(t, pack)}
                     selected={selectedCode === pack.code}
                     open={open}
                     onToggle={
@@ -63,7 +65,7 @@ export function PackTree({
     };
 
     return (
-        <Tree label="Rule packs grouped by framework, zone and country">
+        <Tree label={t('Rule packs grouped by framework, zone and country')}>
             {roots.map((pack) => renderBranch(pack, 0))}
         </Tree>
     );

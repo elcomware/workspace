@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { ChevronsDownUp, ChevronsUpDown, Search } from 'lucide-react';
 import { Fragment, useMemo, useState } from 'react';
 import { Button } from '@/components/v11/Button';
@@ -10,12 +11,18 @@ type ClassGroup = {
     accounts: Account[];
 };
 
-function groupByClass(accounts: Account[]): ClassGroup[] {
+function accountName(account: Account, locale: string): string {
+    return locale === 'fr'
+        ? account.name_fr || account.name_en || ''
+        : account.name_en || account.name_fr;
+}
+
+function groupByClass(accounts: Account[], locale: string): ClassGroup[] {
     const groups = new Map<string, ClassGroup>();
     for (const account of accounts) {
         const key = String(account.class);
         const group = groups.get(key) ?? { key, title: '', accounts: [] };
-        if (account.code === key) group.title = account.name_fr;
+        if (account.code === key) group.title = accountName(account, locale);
         else group.accounts.push(account);
         groups.set(key, group);
     }
@@ -25,9 +32,13 @@ function groupByClass(accounts: Account[]): ClassGroup[] {
 }
 
 export function AccountTree({ accounts }: { accounts: Account[] }) {
+    const { locale, t, tc } = useT();
     const [query, setQuery] = useState('');
     const [openKeys, setOpenKeys] = useState<string[]>([]);
-    const groups = useMemo(() => groupByClass(accounts), [accounts]);
+    const groups = useMemo(
+        () => groupByClass(accounts, locale),
+        [accounts, locale],
+    );
     const needle = query.trim().toLowerCase();
     const searching = needle !== '';
 
@@ -54,7 +65,7 @@ export function AccountTree({ accounts }: { accounts: Account[] }) {
     if (accounts.length === 0) {
         return (
             <p className="jpk-muted">
-                No chart of accounts has been set up for these rules yet.
+                {t('No chart of accounts has been set up for these rules yet.')}
             </p>
         );
     }
@@ -74,8 +85,8 @@ export function AccountTree({ accounts }: { accounts: Account[] }) {
                     <Search size={15} aria-hidden="true" />
                     <input
                         type="search"
-                        aria-label="Search accounts by code or name"
-                        placeholder="Search by code or name"
+                        aria-label={t('Search accounts by code or name')}
+                        placeholder={t('Search by code or name')}
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                     />
@@ -86,7 +97,8 @@ export function AccountTree({ accounts }: { accounts: Account[] }) {
                     disabled={searching}
                     onClick={() => setOpenKeys(groups.map((g) => g.key))}
                 >
-                    <ChevronsUpDown size={14} /> Open all
+                    <ChevronsUpDown size={14} />
+                    {t('Open all')}
                 </Button>
                 <Button
                     variant="ghost"
@@ -94,13 +106,19 @@ export function AccountTree({ accounts }: { accounts: Account[] }) {
                     disabled={searching}
                     onClick={() => setOpenKeys([])}
                 >
-                    <ChevronsDownUp size={14} /> Close all
+                    <ChevronsDownUp size={14} />
+                    {t('Close all')}
                 </Button>
             </div>
             {visible.length === 0 ? (
-                <p className="jpk-muted">No account matches your search.</p>
+                <p className="jpk-muted">
+                    {t('No account matches your search.')}
+                </p>
             ) : (
-                <Tree label="Chart of accounts" className="jpk-account-tree">
+                <Tree
+                    label={t('Chart of accounts')}
+                    className="jpk-account-tree"
+                >
                     {visible.map((group) => {
                         const classId = `class:${group.key}`;
                         const open = isOpen(group.key);
@@ -109,10 +127,16 @@ export function AccountTree({ accounts }: { accounts: Account[] }) {
                                 <TreeRow
                                     id={classId}
                                     depth={0}
-                                    name={`Class ${group.key}`}
+                                    name={t('Class :number', {
+                                        number: group.key,
+                                    })}
                                     label={
                                         <span>
-                                            <strong>Class {group.key}</strong>
+                                            <strong>
+                                                {t('Class :number', {
+                                                    number: group.key,
+                                                })}
+                                            </strong>
                                             {group.title && ` · ${group.title}`}
                                         </span>
                                     }
@@ -121,10 +145,10 @@ export function AccountTree({ accounts }: { accounts: Account[] }) {
                                     onSelect={() => toggle(group.key, !open)}
                                     trailing={
                                         <span className="jpk-count">
-                                            {group.accounts.length}{' '}
-                                            {group.accounts.length === 1
-                                                ? 'account'
-                                                : 'accounts'}
+                                            {tc(
+                                                '{0} No accounts|{1} :count account|[2,*] :count accounts',
+                                                group.accounts.length,
+                                            )}
                                         </span>
                                     }
                                 />
@@ -135,13 +159,17 @@ export function AccountTree({ accounts }: { accounts: Account[] }) {
                                             id={`account:${account.code}`}
                                             parentId={classId}
                                             depth={1}
-                                            name={`${account.code} ${account.name_fr}`}
+                                            name={`${account.code} ${accountName(account, locale)}`}
                                             label={
                                                 <span>
                                                     <strong>
                                                         {account.code}
                                                     </strong>{' '}
-                                                    · {account.name_fr}
+                                                    ·{' '}
+                                                    {accountName(
+                                                        account,
+                                                        locale,
+                                                    )}
                                                 </span>
                                             }
                                             onSelect={() => {}}

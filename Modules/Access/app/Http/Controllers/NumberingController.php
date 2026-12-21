@@ -27,14 +27,14 @@ final class NumberingController
         $rows = array_map(static fn (SchemeSummary $scheme): array => [
             'id' => $scheme->id,
             'document_type' => $scheme->documentType,
-            'label' => $scheme->label,
+            'label' => __($scheme->label),
             'pattern' => $scheme->pattern,
             'reset' => $scheme->reset,
             'start_at' => $scheme->startAt,
             'legal_entity_id' => $scheme->legalEntityId,
             'legal_entity_name' => $scheme->legalEntityName,
             'per_entity' => $scheme->perEntity,
-            'scope_label' => $scheme->scopeLabel,
+            'scope_label' => $scheme->scopeLabel === null ? null : __($scheme->scopeLabel),
             'next_number' => $scheme->nextNumber,
             'next_sequence' => $scheme->nextSequence,
             'next_year_number' => $scheme->nextYearNumber,
@@ -86,7 +86,7 @@ final class NumberingController
             (int) $data['start_at'],
         );
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Pattern saved. New records will use it; existing references stay as they are.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Pattern saved. New records will use it; existing references stay as they are.')]);
 
         return back();
     }
@@ -102,7 +102,7 @@ final class NumberingController
         $actor = $request->attributes->get('active_membership');
         $action->handle($organization, $actor, $documentType, isset($data['legal_entity_id']) ? (int) $data['legal_entity_id'] : null);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Pattern restored. Existing references stay as they are.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Pattern restored. Existing references stay as they are.')]);
 
         return back();
     }
