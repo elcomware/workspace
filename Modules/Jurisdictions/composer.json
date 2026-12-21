@@ -1,0 +1,10 @@
+{
+    "name": "elcomware/jurisdictions",
+    "type": "laravel-module",
+    "autoload": {
+        "psr-4": {
+            "Modules\\Jurisdictions\\": "app/",
+            "Modules\\Jurisdictions\\Database\\Seeders\\": "database/seeders/"
+        }
+    }
+}

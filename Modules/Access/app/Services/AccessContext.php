@@ -1,0 +1,88 @@
+<?php
+
+namespace Modules\Access\Services;
+
+use App\Contracts\Access\AccessControl;
+use App\Models\Membership;
+use App\Models\Organization;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Modules\Access\Models\ApprovalRequest;
+use Modules\Access\Models\ApprovalStep;
+
+final class AccessContext implements AccessControl
+{
+    public function activeMembership(User $user, Organization $organization): ?Membership
+    {
+        if (! $user->hasVerifiedEmail()) {
+            return null;
+        }
+
+        return Membership::query()
+            ->where('organization_id', $organization->id)
+            ->where('user_id', $user->id)
+            ->where('status', 'active')
+            ->first();
+    }
+
+    /** @return array<int, string> */
+    public function effectivePermissionCodes(Membership $membership, ?int $unitId = null): array
+    {
+        if ($membership->status !== 'active') {
+            return [];
+        }
+
+        $now = now();
+
+        return DB::table('role_assignments')
+            ->join('role_permissions', function ($join): void {
+                $join->on('role_permissions.role_id', '=', 'role_assignments.role_id')
+                    ->on('role_permissions.organization_id', '=', 'role_assignments.organization_id');
+            })
+            ->join('permissions', function ($join): void {
+                $join->on('permissions.id', '=', 'role_permissions.permission_id')
+                    ->on('permissions.organization_id', '=', 'role_permissions.organization_id');
+            })
+            ->where('role_assignments.organization_id', $membership->organization_id)
+            ->where('role_assignments.member_id', $membership->id)
+            ->where('role_assignments.starts', '<=', $now)
+            ->where(function ($query) use ($now): void {
+                $query->whereNull('role_assignments.ends')
+                    ->orWhere('role_assignments.ends', '>=', $now);
+            })
+            ->where(function ($query) use ($unitId): void {
+                $query->whereNull('role_assignments.unit_id');
+                if ($unitId !== null) {
+                    $query->orWhere('role_assignments.unit_id', $unitId);
+                }
+            })
+            ->distinct()
+            ->orderBy('permissions.code')
+            ->pluck('permissions.code')
+            ->map(fn (mixed $code): string => (string) $code)
+            ->all();
+    }
+
+    public function hasPermission(User $user, Organization $organization, string $permissionCode, ?int $unitId = null): bool
+    {
+        $membership = $this->activeMembership($user, $organization);
+        if (! $membership) {
+            return false;
+        }
+
+        $codes = $this->effectivePermissionCodes($membership, $unitId);
+
+        return in_array($permissionCode, $codes, true) || in_array('access.manage', $codes, true);
+    }
+
+    public function canDecideApprovalStep(Membership $actor, ApprovalRequest $request, ApprovalStep $step): bool
+    {
+        return $actor->status === 'active'
+            && $actor->organization_id === $request->organization_id
+            && $actor->organization_id === $step->organization_id
+            && $step->request_id === $request->id
+            && $step->approver_id === $actor->id
+            && $step->decision === 'pending'
+            && $request->requested_by !== $actor->id;
+    }
+}

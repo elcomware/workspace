@@ -1,0 +1,385 @@
+/* Shared screen surfaces. The top and left lips fall in shade when
+   a control is selected. Printed stationery keeps its own materials. */
+@media screen {
+    :root {
+        --face-edge: #ffffff14;
+        --well: #10171f;
+        --well-shadow:
+            inset 0 0 0 1px #0007, inset 0 2px 3px #0009, inset 1px 0 2px #0004,
+            0 1px 0 #ffffff26;
+        --lift: inset 0 1px 0 #ffffff16, 0 1px 1px #0007, 0 3px 8px #0002;
+        --tile:
+            inset 0 1px 0 #ffffff18, 0 1px 0 #0009, 0 3px 6px #0002,
+            0 9px 20px #0002;
+    }
+    :root[data-theme='light'] {
+        --face-edge: #6c593721;
+        --well: #e5dac3;
+        --well-shadow:
+            inset 0 0 0 1px #61431938, inset 0 2px 3px #62491e44,
+            inset 1px 0 2px #4933171a, 0 1px 0 #fffef7;
+        --lift: inset 0 1px 0 #fff, 0 1px 0 #58401d33, 0 2px 4px #382d1b11;
+        --tile:
+            inset 0 1px 0 #fff, 0 1px 0 #56421c26, 0 2px 4px #3225120a,
+            0 6px 13px #3225120b;
+    }
+    /* The shared inset chevron survives later background shorthand rules.
+     Keep native multi-select, listbox and forced-colour controls. */
+    html[data-theme]
+        .ws-root
+        .ws-canvas
+        :is(.sales-root, .dl, .suite, .rep-grid, .ew-hero-options)
+        select:not([multiple], [size], .ew-table *) {
+        appearance: none;
+        cursor: pointer;
+        padding-inline-end: 2rem;
+        text-overflow: ellipsis;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.25 6 8 10.5 12.75 6' stroke='%239eabbc' fill='none' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 0.65rem center;
+        background-size: 15px 15px;
+    }
+    html[data-theme='light']
+        .ws-root
+        .ws-canvas
+        :is(.sales-root, .dl, .suite, .rep-grid, .ew-hero-options)
+        select:not([multiple], [size], .ew-table *) {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.25 6 8 10.5 12.75 6' stroke='%234b453d' fill='none' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    }
+    html[data-theme]
+        .ws-root
+        .ws-canvas
+        :is(.sales-root, .dl, .suite, .rep-grid, .ew-hero-options)
+        select:dir(rtl):not([multiple], [size], .ew-table *) {
+        background-position: left 0.65rem center;
+    }
+    @media (forced-colors: active) {
+        html[data-theme]
+            .ws-root
+            .ws-canvas
+            :is(.sales-root, .dl, .suite, .rep-grid, .ew-hero-options)
+            select:not([multiple], [size], .ew-table *) {
+            appearance: auto;
+            background-image: none;
+            padding-inline-end: 0.6rem;
+        }
+    }
+    html .ws-root .ws-canvas {
+        padding: 9px clamp(12px, 1.2vw, 22px) 20px;
+    }
+    html .ws-main .ws-heading {
+        margin-bottom: 7px;
+        padding-bottom: 6px;
+    }
+    html .ws-heading h1 {
+        font-size: var(--fs-xl);
+        line-height: 1.25;
+    }
+    html .ws-root .ws-crumb strong {
+        font-weight: 600;
+        font-size: var(--fs-lg);
+        letter-spacing: -0.025em;
+        color: var(--ink);
+    }
+    @media (min-width: 761px) {
+        /* The sticky breadcrumb already carries the page name. Keep one semantic heading. */
+        .ws-root .ws-main:has(> .ws-header) .ws-canvas > .ws-heading {
+            position: absolute;
+            inline-size: 1px;
+            block-size: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
+            margin: 0;
+            padding: 0;
+            border: 0;
+            box-shadow: none;
+        }
+    }
+    html .ws-root .ws-nav nav a[aria-current]::before {
+        content: none;
+    }
+    html .ws-root .ws-nav nav a[aria-current],
+    html .ws-root .ws-nav nav a[aria-current]:hover {
+        background: var(--well);
+        color: var(--ink);
+        box-shadow: var(--well-shadow);
+        font-weight: 580;
+    }
+    html .ws-root .ws-nav nav a[aria-current] b {
+        background: transparent;
+    }
+    html .ws-canvas > .suite {
+        gap: var(--ws-gap, 10px);
+    }
+    html .ws-root .suite-tabs {
+        gap: 5px;
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+    }
+    html .ws-root .suite-tabs button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        min-height: 32px;
+        padding: 6px 10px;
+        color: var(--quiet);
+        background: transparent;
+        border-radius: var(--r-sm);
+        font-weight: 500;
+    }
+    html .ws-root .suite-tabs button:hover {
+        background: var(--surface);
+        color: var(--ink);
+    }
+    html
+        .ws-root
+        :is(
+            .suite-btn,
+            .op-btn,
+            .ws-action,
+            .dl-btn,
+            .sales-btn,
+            .cms-button,
+            .comm-button,
+            .comm-filter,
+            .dp-cta,
+            .et-tools > button,
+            .et-pager button
+        ),
+    html .ewcp .cp-btn {
+        box-shadow: var(--lift);
+    }
+    html
+        .ws-root
+        .ws-main
+        :is(
+            .suite-tabs,
+            .comm-root,
+            .dl,
+            .dp-filters,
+            .op,
+            .people-desk,
+            .cms-area,
+            .mn-tree,
+            .mn-builder,
+            .pg-tabs,
+            .sales-root,
+            .lc-rows,
+            .lc-tabs,
+            .eco,
+            .ws-set,
+            .re-tools
+        )
+        :is(
+            button[aria-pressed='true'],
+            button[aria-selected='true'],
+            button[aria-current='true'],
+            button[aria-current='page'],
+            a[aria-current='page'],
+            .suite-tabs button.active
+        ),
+    html .ws-root .ws-canvas .pg-row.pg-on,
+    html .ws-root .ws-canvas .comm-choice[aria-current],
+    html
+        .ws-root
+        .ws-canvas
+        .suite-tabs
+        button:is([aria-pressed='true'], [aria-selected='true']),
+    html .ewcp .cp-choice[aria-pressed='true'] {
+        background-color: var(--well);
+        color: var(--ink);
+        box-shadow: var(--well-shadow);
+        border-color: transparent;
+        border-radius: var(--r-sm);
+    }
+    html .ws-root a:active,
+    html .ws-root button:active:not(:disabled),
+    html .ewcp button:active:not(:disabled) {
+        box-shadow: var(--well-shadow);
+    }
+    html
+        .ws-root
+        :is(
+            .suite-card,
+            .dl-panel,
+            .op-panel,
+            .db-box,
+            .ra-panel,
+            .td-panel,
+            .cms-panel,
+            .ws-prefs,
+            .ws-canvas .ew-table
+        ),
+    html
+        .ws-root
+        .ws-canvas
+        :is(.sales-root .sales-card, .dl .dl-card, .dl-task-card) {
+        box-shadow: var(--tile);
+        border-color: color-mix(in srgb, var(--rule) 72%, var(--surface));
+        border-radius: var(--r-md);
+    }
+    html
+        .ws-root
+        .ws-canvas
+        :is(
+            .cms-alert,
+            .ds-note,
+            .comm-note,
+            .ew-contact-pending,
+            .ew-contact-examples,
+            .str-warning,
+            .rev-outcome,
+            .str-review blockquote,
+            .sales-note,
+            .dl-callout
+        ),
+    html
+        .ws-root
+        .ws-canvas
+        :is(.mn-contact, .ew-contact-settings)
+        p[role='alert'] {
+        border: 1px solid var(--face-edge);
+        box-shadow: var(--tile);
+        border-radius: var(--r-sm);
+        padding: 12px 15px;
+    }
+    .ws-set {
+        display: grid;
+        gap: var(--ws-gap, 10px);
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .ws-set .ws-prefs {
+        width: 100%;
+        max-width: 78rem;
+        padding: clamp(12px, 1.1vw, 18px);
+    }
+    .ws-set .ws-prefs .suite-head input {
+        flex: 0 1 245px;
+        color: var(--ink);
+        background: var(--field);
+        border: 1px solid var(--rule);
+        border-radius: var(--r-sm);
+        padding: 7px 10px;
+    }
+    .ws-set .ws-prefs .ew-contact-settings {
+        margin: 0;
+        border: 0;
+        box-shadow: none;
+        padding: 0;
+    }
+    .ws-set .ws-prefs form {
+        padding: 16px 0 0;
+    }
+    .ws-set .ws-prefs .ws-record {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .ws-seat-grid {
+        display: grid;
+        column-gap: 32px;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 385px), 1fr));
+    }
+    .ws-seat-grid .ws-record select {
+        max-width: 100%;
+        font-size: var(--fs-md);
+    }
+    .ws-set .ws-prefs .ew-contact-grid {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    }
+    .ws-set .ew-contact-settings .ew-contact-grid > * {
+        grid-column: auto;
+    }
+    @media (max-width: 620px) {
+        html .ws-root .ws-canvas {
+            padding: 7px 10px 18px;
+        }
+        html .ws-root .suite-tabs {
+            gap: 3px;
+        }
+        html .ws-root .suite-tabs button {
+            min-height: 40px;
+            padding: 7px 10px;
+        }
+        .ws-seat-grid .ws-record select {
+            width: 100%;
+        }
+    }
+}
+
+@media screen {
+    html .ws-root .ws-group-toggle[data-active] {
+        color: var(--accent);
+        background: var(--well);
+        border-radius: var(--r-sm);
+        box-shadow: var(--well-shadow);
+    }
+    html .ws-root .ws-group-toggle[aria-expanded='true'] {
+        color: var(--accent);
+    }
+}
+
+@media screen {
+    html .ws-root .suite-tabs.ws-view-strip {
+        min-width: 0;
+        max-width: 100%;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: thin;
+        overscroll-behavior-inline: contain;
+        scroll-padding: 6px;
+        padding: 3px 3px 4px;
+    }
+    html .ws-root .suite-tabs.ws-view-strip > button {
+        flex: none;
+        white-space: nowrap;
+    }
+    html .ws-root .ws-canvas :is(.ws-set, .unit-desk) > .suite-head {
+        gap: 8px;
+        justify-content: flex-start;
+    }
+    @media (min-width: 761px) {
+        .ws-root
+            .ws-canvas
+            .unit-desk
+            > .suite-head:first-child
+            .suite-row
+            label {
+            flex-direction: row;
+            align-items: center;
+            white-space: nowrap;
+            gap: 8px;
+        }
+        .ws-root
+            .ws-canvas
+            .unit-desk
+            > .suite-head:first-child
+            .suite-row
+            select {
+            width: auto;
+            max-width: min(22rem, 40vw);
+        }
+    }
+    @media (pointer: coarse) {
+        .ws-root {
+            --ws-control: 40px;
+        }
+        html .ws-root .suite-tabs button {
+            min-height: 40px;
+        }
+    }
+}
+
+@media screen and (max-width: 760px) {
+    .ws-root .ws-canvas:has(> .cms-editor) > .ws-heading {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        padding: 0;
+        margin: 0;
+    }
+}

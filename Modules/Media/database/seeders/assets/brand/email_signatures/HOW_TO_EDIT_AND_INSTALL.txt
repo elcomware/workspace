@@ -1,0 +1,18 @@
+HOW TO CUSTOMIZE & INSTALL YOUR ELCOMWARE EMAIL SIGNATURE
+=========================================================
+
+1. Open email_signature_light.html (recommended for standard email clients)
+   or email_signature_dark.html in VS Code, Notepad, or any text editor.
+2. Search for "[EDIT:" and replace:
+   - Your Full Name
+   - Job Title / Department
+   - Email address, Phone number, and Website URL
+3. Save the file and double-click it to open it in Chrome, Edge, or Safari.
+4. Press Ctrl+A (or Cmd+A) to select all, then Ctrl+C (or Cmd+C) to copy.
+5. Open Gmail / Outlook / Apple Mail -> Settings -> Signature -> Paste (Ctrl+V / Cmd+V).
+
+PRO TIP FOR GMAIL / OUTLOOK:
+Some email clients strip base64-embedded images on send. If your logo does not
+appear for recipients, upload `desktop_icons/dark/elcomware_app_icon_dark_128.png`
+to your website (e.g. https://elcomware.com/assets/email-logo.png) and replace
+the `data:image/png;base64,...` string in the <img src="..."> tag with that URL.

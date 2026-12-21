@@ -1,0 +1,54 @@
+<?php
+
+namespace Modules\Finance\Services;
+
+use App\Contracts\Access\LegalEntities;
+use App\Contracts\Access\LegalEntitySummary;
+use App\Contracts\Jurisdictions\JurisdictionPacks;
+use App\Models\Organization;
+use Illuminate\Http\Request;
+use Modules\Finance\Actions\ApplyChartOfAccounts;
+use Modules\Finance\Models\LedgerAccount;
+
+/** Which legal entity's books a request is about: `?entity=<id>`, else the primary entity. */
+final class FinanceEntities
+{
+    public function __construct(
+        private readonly LegalEntities $entities,
+        private readonly JurisdictionPacks $packs,
+        private readonly ApplyChartOfAccounts $apply,
+        private readonly FiscalCalendar $calendar,
+    ) {}
+
+    public function current(Request $request, Organization $organization): LegalEntitySummary
+    {
+        $asked = $request->input('entity');
+        $entity = is_numeric($asked) ? $this->entities->find($organization->id, (int) $asked) : $this->entities->primary($organization->id);
+        abort_unless($entity instanceof LegalEntitySummary, 404);
+
+        return $entity;
+    }
+
+    /** Makes sure the entity has its chart and this fiscal year's periods (the first time its books are opened). */
+    public function prepare(Organization $organization, LegalEntitySummary $entity): void
+    {
+        if (! LedgerAccount::query()->ofEntity($organization->id, $entity->id)->exists() && $this->packs->accounts($entity->packCode) !== []) {
+            $this->apply->handle($organization, $entity->id);
+        }
+        $this->calendar->ensureYear($organization->id, $entity->id, now()->toDateString(), $entity->fiscalYearStartMonth);
+    }
+
+    /** @return list<LegalEntitySummary> */
+    public function all(Organization $organization): array
+    {
+        return $this->entities->forOrganization($organization->id);
+    }
+
+    /** @return array{name: string, verified: bool} the country rules the entity follows */
+    public function rules(LegalEntitySummary $entity): array
+    {
+        $pack = $this->packs->find($entity->packCode);
+
+        return ['name' => $pack->name ?? $entity->packCode, 'verified' => $pack->verified ?? false];
+    }
+}

@@ -17,6 +17,7 @@
         "laravel/wayfinder": "^0.1.14",
         "laravel/reverb": "^1.0",
         "league/flysystem-aws-s3-v3": "^3.0",
+        "nwidart/laravel-modules": "^13.0",
         "predis/predis": "^3.0"
     },
     "require-dev": {
@@ -49,6 +50,7 @@
             "@php -r \"file_exists('.env') || copy('.env.example', '.env');\"",
             "@php scripts/initialize-key.php",
             "@php artisan migrate",
+            "@php artisan storage:link --no-interaction",
             "npm ci",
             "npm run build"
         ],
@@ -99,6 +101,11 @@
     "extra": {
         "laravel": {
             "dont-discover": []
+        },
+        "merge-plugin": {
+            "include": [
+                "Modules/*/composer.json"
+            ]
         }
     },
     "config": {
@@ -107,7 +114,8 @@
         "sort-packages": true,
         "allow-plugins": {
             "pestphp/pest-plugin": true,
-            "php-http/discovery": true
+            "php-http/discovery": true,
+            "wikimedia/composer-merge-plugin": true
         }
     },
     "minimum-stability": "stable",

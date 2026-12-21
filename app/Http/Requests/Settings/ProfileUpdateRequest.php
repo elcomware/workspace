@@ -28,6 +28,13 @@ class ProfileUpdateRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [...$this->profileRules($this->user()->id), 'timezone' => ['sometimes', 'required', 'timezone', 'max:64'], 'locale' => ['sometimes', 'required', 'in:en-GB,en-US,fr-TG,fr-FR,pt-PT,ar-EG']];
+        return [
+            ...$this->profileRules($this->user()->id),
+            'timezone' => ['sometimes', 'required', 'timezone', 'max:64'],
+            'locale' => ['sometimes', 'required', 'in:en-GB,en-US,fr-TG,fr-FR,pt-PT,ar-EG'],
+            'location' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'phone' => ['sometimes', 'nullable', 'string', 'max:40'],
+            'bio' => ['sometimes', 'nullable', 'string', 'max:1000'],
+        ];
     }
 }

@@ -1,0 +1,77 @@
+/*
+ * Recessed rules. A single border is the centre of each channel.
+ * Light comes from the top left, so the near wall is shaded and
+ * the far wall catches light. No change to the box or hit target.
+ */
+:root {
+    --cut-shade: rgb(0 2 5 / 88%);
+    --cut-light: rgb(249 245 231 / 10%);
+}
+:root[data-theme='light'] {
+    --cut-shade: rgb(67 47 17 / 22%);
+    --cut-light: rgb(255 253 247 / 98%);
+}
+:is(
+    .foot,
+    .ew-rail,
+    [data-theme='dark'] .fr-cover,
+    .fr-feature > svg,
+    .sc-identity,
+    .fr-summary,
+    .mast.overlay:not(.passed):not(:has(details[open], #mobile-nav.open)):not(
+            [data-theme='light'] .frontmast
+        )
+) {
+    --cut-shade: rgb(0 0 0 / 86%);
+    --cut-light: rgb(255 246 220 / 11%);
+}
+
+/* Resolve the palette again on dark islands within a light page. */
+:root,
+.mast,
+.foot,
+.ew-rail,
+.fr-cover,
+.fr-feature > svg,
+.sc-identity,
+.fr-summary {
+    --cut-top: 0 -1px 0 var(--cut-shade), inset 0 1px 0 var(--cut-light);
+    --cut-bottom: inset 0 -1px 0 var(--cut-shade), 0 1px 0 var(--cut-light);
+    --cut-left: -1px 0 0 var(--cut-shade), inset 1px 0 0 var(--cut-light);
+    --cut-right: inset -1px 0 0 var(--cut-shade), 1px 0 0 var(--cut-light);
+    --cut-block: var(--cut-top), var(--cut-bottom);
+    --cut-inline: var(--cut-left), var(--cut-right);
+    --cut-start: var(--cut-left);
+    --cut-end: var(--cut-right);
+    --cut-frame:
+        -1px -1px 0 var(--cut-shade), inset 1px 1px 0 var(--cut-light),
+        inset -1px -1px 0 var(--cut-shade), 1px 1px 0 var(--cut-light);
+    --cut-hairline-h: 0 -1px 0 var(--cut-shade), 0 1px 0 var(--cut-light);
+    --cut-hairline-v: -1px 0 0 var(--cut-shade), 1px 0 0 var(--cut-light);
+}
+:root:dir(rtl),
+:is(
+    .mast,
+    .foot,
+    .ew-rail,
+    .fr-cover,
+    .fr-feature > svg,
+    .sc-identity,
+    .fr-summary
+):dir(rtl) {
+    --cut-start: var(--cut-right);
+    --cut-end: var(--cut-left);
+}
+@media print, (forced-colors: active) {
+    :root,
+    .mast,
+    .foot,
+    .ew-rail,
+    .fr-cover,
+    .fr-feature > svg,
+    .sc-identity,
+    .fr-summary {
+        --cut-shade: transparent !important;
+        --cut-light: transparent !important;
+    }
+}

@@ -1,0 +1,11 @@
+{
+    "name": "Jurisdictions",
+    "alias": "jurisdictions",
+    "description": "Jurisdiction packs with charts of accounts, tax rates and filing obligations",
+    "keywords": ["jurisdictions", "accounting", "tax"],
+    "priority": 0,
+    "providers": [
+        "Modules\\Jurisdictions\\Providers\\JurisdictionsServiceProvider"
+    ],
+    "files": []
+}

@@ -1,0 +1,10 @@
+{
+    "name": "elcomware/performance",
+    "type": "laravel-module",
+    "autoload": {
+        "psr-4": {
+            "Modules\\Performance\\": "app/",
+            "Modules\\Performance\\Database\\Seeders\\": "database/seeders/"
+        }
+    }
+}

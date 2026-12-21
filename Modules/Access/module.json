@@ -1,0 +1,9 @@
+{
+    "name": "Access",
+    "alias": "access",
+    "description": "Organisations, units, teams, roles, permissions, invitations, member profiles, approvals and audit history",
+    "keywords": ["access", "governance", "rbac"],
+    "priority": 0,
+    "providers": ["Modules\\Access\\Providers\\AccessServiceProvider"],
+    "files": []
+}

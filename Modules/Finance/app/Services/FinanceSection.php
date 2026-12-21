@@ -1,0 +1,144 @@
+<?php
+
+namespace Modules\Finance\Services;
+
+use App\Contracts\Access\LegalEntitySummary;
+use App\Models\Membership;
+use App\Models\Organization;
+use Illuminate\Http\Request;
+use Modules\Finance\Models\FiscalPeriod;
+use Modules\Finance\Models\LedgerAccount;
+
+/** The props of the Finance page: what every section shares, plus the data of the section being shown. */
+final class FinanceSection
+{
+    public const array SECTIONS = ['overview', 'banking', 'invoices', 'journals', 'ledger', 'trial-balance', 'chart', 'assets', 'periods', 'reports'];
+
+    public function __construct(
+        private readonly FinanceEntities $entities,
+        private readonly FinanceDashboardData $dashboard,
+        private readonly OverviewData $overview,
+        private readonly BankingData $banking,
+        private readonly AssetsData $assets,
+        private readonly PeriodsData $periods,
+        private readonly ChartData $chart,
+        private readonly JournalList $journals,
+        private readonly EntryDetail $entryDetail,
+        private readonly LedgerReports $reports,
+    ) {}
+
+    /** @return array<string, mixed> */
+    public function props(Request $request, Organization $organization, Membership $membership, LegalEntitySummary $entity): array
+    {
+        $section = $request->string('section')->toString();
+        $section = in_array($section, self::SECTIONS, true) ? $section : 'overview';
+        $permissions = $this->dashboard->permissions($membership);
+        $canManage = in_array('finance.manage', $permissions, true) || in_array('access.manage', $permissions, true);
+        $today = now()->toDateString();
+
+        $period = FiscalPeriod::query()->ofEntity($organization->id, $entity->id)->whereDate('starts', '<=', $today)->whereDate('ends', '>=', $today)->first();
+        $rules = $this->entities->rules($entity);
+
+        $props = [
+            'organization' => ['id' => $organization->id, 'name' => $organization->name, 'slug' => $organization->slug, 'currency' => $organization->currency],
+            'entity' => [
+                'id' => $entity->id, 'name' => $entity->name, 'country' => $entity->country, 'currency' => $entity->currency, 'legalForm' => $entity->legalForm,
+                'packCode' => $entity->packCode, 'fiscalYearStartMonth' => $entity->fiscalYearStartMonth, 'isPrimary' => $entity->isPrimary,
+            ],
+            'entities' => array_map(static fn (LegalEntitySummary $e): array => ['id' => $e->id, 'name' => $e->name, 'country' => $e->country, 'isPrimary' => $e->isPrimary], $this->entities->all($organization)),
+            'rules' => $rules,
+            'section' => $section,
+            'canManage' => $canManage,
+            'today' => $today,
+            'period' => $period instanceof FiscalPeriod ? ['id' => $period->id, 'starts' => $period->starts->toDateString(), 'ends' => $period->ends->toDateString(), 'status' => $period->status] : null,
+            'meId' => $membership->id,
+        ];
+
+        $open = $request->integer('open') ?: null;
+        $entry = $open !== null && in_array($section, ['journals', 'ledger'], true) ? $this->entryDetail->find($organization->id, $entity->id, $open) : null;
+
+        return $props + ['data' => $this->data($section, $request, $organization, $entity, $permissions, $today, $entry)];
+    }
+
+    /**
+     * @param  list<string>  $permissions
+     * @param  array<string, mixed>|null  $entry
+     * @return array<string, mixed>
+     */
+    private function data(string $section, Request $request, Organization $organization, LegalEntitySummary $entity, array $permissions, string $today, ?array $entry): array
+    {
+        $org = $organization->id;
+        $yearStart = FiscalCalendar::yearStart($today, $entity->fiscalYearStartMonth)->toDateString();
+
+        return match ($section) {
+            'overview' => $this->overview->forEntity($org, $entity->id, $today, $entity->fiscalYearStartMonth),
+            'banking' => $this->banking->forEntity($org, $entity->id, $today),
+            'assets' => $this->assets->forEntity($org, $entity->id),
+            'periods' => $this->periods->forEntity($org, $entity->id) + ['today' => $today],
+            'chart' => ['accounts' => $this->chart->accounts($organization, $entity, $today), 'asAt' => $today],
+            'invoices' => ['billing' => $this->dashboard->billing($organization, $entity, $permissions, false)],
+            'reports' => ['billing' => $this->dashboard->billing($organization, $entity, $permissions, true)],
+            'journals' => $this->journalsData($request, $organization, $entity) + ['entry' => $entry],
+            'ledger' => $this->ledgerData($request, $organization, $entity, $yearStart, $today) + ['entry' => $entry],
+            'trial-balance' => $this->trialData($request, $org, $entity->id, $yearStart, $today),
+            default => [],
+        };
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function journalsData(Request $request, Organization $organization, LegalEntitySummary $entity): array
+    {
+        $roles = [];
+        foreach (LedgerAccount::query()->ofEntity($organization->id, $entity->id)->whereNotNull('role')->get(['id', 'role']) as $account) {
+            $roles[$account->role] = $account->id;
+        }
+
+        return [
+            'table' => $this->journals->page($request, $organization->id, $entity->id),
+            'accountChoices' => $this->accountChoices($organization->id, $entity->id),
+            'roleAccounts' => $roles,
+            'periods' => FiscalPeriod::query()->ofEntity($organization->id, $entity->id)->orderByDesc('starts')->get(['id', 'starts', 'ends', 'status'])
+                ->map(fn (FiscalPeriod $p): array => ['id' => $p->id, 'starts' => $p->starts->toDateString(), 'status' => $p->status])->all(),
+            'filters' => ['period' => $request->integer('period') ?: null, 'account' => $request->integer('account') ?: null],
+            'billing' => $this->dashboard->journalChoices($organization),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function ledgerData(Request $request, Organization $organization, LegalEntitySummary $entity, string $yearStart, string $today): array
+    {
+        $from = $this->date($request->input('from'), $yearStart);
+        $to = $this->date($request->input('to'), $today);
+        $accountId = $request->integer('account') ?: null;
+        $ledger = null;
+        if ($accountId !== null && LedgerAccount::query()->ofEntity($organization->id, $entity->id)->whereKey($accountId)->exists()) {
+            $ledger = $this->reports->ledger($organization->id, $entity->id, $accountId, $from, $to, $request->integer('page', 1), 100);
+        }
+
+        return ['accountChoices' => $this->accountChoices($organization->id, $entity->id, false), 'accountId' => $accountId, 'from' => $from, 'to' => $to, 'ledger' => $ledger];
+    }
+
+    /** @return array<string, mixed> */
+    private function trialData(Request $request, int $organizationId, int $entityId, string $yearStart, string $today): array
+    {
+        $asAt = $this->date($request->input('as_at'), $today);
+        $hide = $request->boolean('hide_empty', true);
+
+        return ['trial' => $this->reports->trialBalance($organizationId, $entityId, $asAt, $yearStart, $hide), 'asAt' => $asAt, 'yearStart' => $yearStart, 'hideEmpty' => $hide];
+    }
+
+    /** @return array<int, array{value: int, label: string, postable: bool, active: bool}> */
+    public function accountChoices(int $organizationId, int $entityId, bool $onlyPostable = true): array
+    {
+        return LedgerAccount::query()->ofEntity($organizationId, $entityId)->when($onlyPostable, fn ($q) => $q->where('postable', true)->where('active', true))
+            ->orderBy('code')->get(['id', 'code', 'name', 'display_name', 'postable', 'active'])
+            ->map(static fn (LedgerAccount $a): array => ['value' => $a->id, 'label' => $a->code.' · '.($a->display_name ?? $a->name), 'postable' => $a->postable, 'active' => $a->active])->values()->all();
+    }
+
+    private function date(mixed $value, string $fallback): string
+    {
+        return is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1 ? $value : $fallback;
+    }
+}

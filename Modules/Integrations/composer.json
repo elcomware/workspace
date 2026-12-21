@@ -1,0 +1,10 @@
+{
+    "name": "elcomware/integrations",
+    "type": "laravel-module",
+    "autoload": {
+        "psr-4": {
+            "Modules\\Integrations\\": "app/",
+            "Modules\\Integrations\\Database\\Seeders\\": "database/seeders/"
+        }
+    }
+}

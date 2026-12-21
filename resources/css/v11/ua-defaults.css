@@ -1,0 +1,41 @@
+/*
+ * The prototype runs without a CSS reset, so wherever its own stylesheets set
+ * nothing it relies on the browser's defaults (paragraph and heading margins,
+ * heading sizes, list indents). Tailwind's preflight zeroes those. Inside the
+ * office (#workspace) we hand them back to the browser with `revert`. This
+ * lives in the base layer, so every prototype rule (unlayered) and every
+ * Tailwind utility still takes precedence.
+ */
+@layer base {
+    #workspace
+        :is(
+            p,
+            h1,
+            h2,
+            h3,
+            h4,
+            h5,
+            h6,
+            ul,
+            ol,
+            menu,
+            dl,
+            dd,
+            blockquote,
+            figure,
+            hr,
+            pre
+        ) {
+        margin: revert;
+    }
+
+    #workspace :is(h1, h2, h3, h4, h5, h6) {
+        font-size: revert;
+        font-weight: revert;
+    }
+
+    #workspace :is(ul, ol, menu) {
+        padding: revert;
+        list-style: revert;
+    }
+}

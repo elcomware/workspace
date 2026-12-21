@@ -1,0 +1,10 @@
+{
+    "name": "elcomware/media",
+    "type": "laravel-module",
+    "autoload": {
+        "psr-4": {
+            "Modules\\Media\\": "app/",
+            "Modules\\Media\\Database\\Seeders\\": "database/seeders/"
+        }
+    }
+}

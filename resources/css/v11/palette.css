@@ -1,0 +1,124 @@
+/*
+ * Living colour layer: one mature accent per workspace, plus warning and info.
+ * Every --ws-* colour meets 4.5:1 text contrast on --surface in its theme.
+ *
+ * Use: put data-workspace="finance" (or delivery, sales…) on the workspace root.
+ * Inside it, var(--ws) is that workspace's colour, var(--ws-soft) a tinted
+ * background and var(--ws-line) a tinted outline. Outside any workspace,
+ * --ws falls back to the brand accent.
+ */
+:root {
+    --ws-direction: #4a5aa8;
+    --ws-sales: #b4512f;
+    --ws-marketing: #94457f;
+    --ws-delivery: #1d7068;
+    --ws-operations: #9a6414;
+    --ws-finance: #2c7149;
+    --ws-people: #a8435f;
+    --ws-publishing: #28649f;
+    --ws-governance: #5b5189;
+    --ws-clients: #8a6420;
+
+    --warning: #9a6414;
+    --info: #28649f;
+
+    --ws: var(--ws-clients);
+}
+
+.dark,
+html[data-theme='dark'] {
+    --ws-direction: #a3b0f2;
+    --ws-sales: #f2a184;
+    --ws-marketing: #e0a6d3;
+    --ws-delivery: #79d3c6;
+    --ws-operations: #efc177;
+    --ws-finance: #86d6a6;
+    --ws-people: #f2a7bb;
+    --ws-publishing: #94c4f2;
+    --ws-governance: #bcb2ea;
+    --ws-clients: #e8c071;
+
+    --warning: #efc177;
+    --info: #94c4f2;
+}
+
+[data-workspace='direction'] {
+    --ws: var(--ws-direction);
+}
+[data-workspace='sales'] {
+    --ws: var(--ws-sales);
+}
+[data-workspace='marketing'] {
+    --ws: var(--ws-marketing);
+}
+[data-workspace='delivery'] {
+    --ws: var(--ws-delivery);
+}
+[data-workspace='operations'] {
+    --ws: var(--ws-operations);
+}
+[data-workspace='finance'] {
+    --ws: var(--ws-finance);
+}
+[data-workspace='people'] {
+    --ws: var(--ws-people);
+}
+[data-workspace='publishing'] {
+    --ws: var(--ws-publishing);
+}
+[data-workspace='governance'] {
+    --ws: var(--ws-governance);
+}
+[data-workspace='clients'] {
+    --ws: var(--ws-clients);
+}
+
+:root,
+[data-workspace] {
+    --ws-soft: color-mix(in srgb, var(--ws) 12%, var(--surface));
+    --ws-softer: color-mix(in srgb, var(--ws) 6%, var(--surface));
+    --ws-line: color-mix(in srgb, var(--ws) 35%, transparent);
+}
+
+/* Tinted icon tile: <span class="v-icon-tile"><Icon/></span>. Add a tone class for a fixed colour. */
+.v-icon-tile {
+    display: inline-grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    flex: none;
+    border-radius: var(--r-md);
+    background: var(--ws-soft);
+    color: var(--ws);
+    box-shadow: inset 0 0 0 1px var(--ws-line);
+}
+.v-icon-tile.is-sm {
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: var(--r-sm);
+}
+.v-icon-tile.tone-success {
+    --ws: var(--success);
+}
+.v-icon-tile.tone-warning {
+    --ws: var(--warning);
+}
+.v-icon-tile.tone-danger {
+    --ws: var(--danger);
+}
+.v-icon-tile.tone-info {
+    --ws: var(--info);
+}
+
+/* Gentle life: numbers and panels settle in; nothing moves for people who ask for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+    .v-enter {
+        animation: v-enter 220ms ease-out both;
+    }
+    @keyframes v-enter {
+        from {
+            opacity: 0;
+            transform: translateY(4px);
+        }
+    }
+}

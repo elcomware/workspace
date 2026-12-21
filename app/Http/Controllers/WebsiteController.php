@@ -1,0 +1,268 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Contracts\Access\OrganizationContactDetails;
+use App\Contracts\People\OpenVacancies;
+use App\Contracts\People\PublicVacancy;
+use App\Contracts\People\VacancyApplicant;
+use App\Contracts\Portal\ClientLanding;
+use App\Contracts\Publishing\PublishedEntry;
+use App\Contracts\Publishing\PublishedMenuIcons;
+use App\Contracts\Publishing\PublishedOffers;
+use App\Contracts\Publishing\PublishedWebsite;
+use App\Contracts\Sales\EnquiryIntake;
+use App\Contracts\Sales\PublicEnquiry;
+use App\Models\Organization;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+use Laravel\Fortify\Features;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
+
+/**
+ * The public Elcomware website (prototype-v11 Astro site): home, editorial
+ * pages, free tools, project brief and careers in English and French.
+ */
+final class WebsiteController
+{
+    /** Editorial records that have their own detail page. */
+    private const DETAILS = [
+        'services' => ['identity', 'technology', 'environment'],
+        'work' => ['school', 'library', 'ngo', 'reception'],
+        'insights' => ['brand-guide', 'handoffs', 'shared-desk'],
+    ];
+
+    /** Paths rendered by the editorial interior page. */
+    private const INTERIOR = ['services', 'work', 'insights', 'about', 'products', 'sectors', 'privacy'];
+
+    /** Paths that render a dedicated tool page. */
+    private const TOOLS = [
+        'concepts' => 'site/concepts', 'concepts/studio' => 'site/concepts', 'concepts/work' => 'site/concepts', 'concepts/institution' => 'site/concepts',
+        'pricing' => 'site/pricing',
+        'resources' => 'site/resources',
+        'discover' => 'site/discover',
+        'develop' => 'site/stage',
+        'deploy' => 'site/stage',
+        'letterhead' => 'site/letterhead',
+        'contact' => 'site/contact',
+        'careers' => 'site/careers',
+        'page' => 'site/studio-page',
+    ];
+
+    public function __construct(private readonly OrganizationContactDetails $contacts) {}
+
+    public function portal(Request $request, ClientLanding $landing): HttpResponse|Response
+    {
+        if (! $request->user()) {
+            $request->session()->put('url.intended', url('/portal'));
+
+            return self::login($request, true);
+        }
+        if (! $request->user()->hasVerifiedEmail()) {
+            return redirect()->guest(route('verification.notice'));
+        }
+
+        return Inertia::render('portal/home', [
+            'projects' => $landing->projects((int) $request->user()->getAuthIdentifier()),
+        ]);
+    }
+
+    public static function login(Request $request, bool $client = false): Response
+    {
+        $intended = parse_url((string) $request->session()->get('url.intended'), PHP_URL_PATH);
+        if (! $client && $intended === '/portal') {
+            $request->session()->forget('url.intended');
+        }
+        $client = $client || str_starts_with((string) $intended, '/portal/');
+
+        return Inertia::render('auth/login', [
+            'client' => $client,
+            // Fixed WorkspaceDemoSeeder fixtures, never a directory of registered users.
+            'demo' => app()->isProduction() ? null : [
+                'presets' => $client ? ['Lomé Academy' => 'client@lome-academy.example'] : [
+                    'Director' => 'test@example.com',
+                    'Kofi' => 'kofi@elcomware.test',
+                    'Nadia' => 'nadia@elcomware.test',
+                ],
+                'password' => 'password',
+            ],
+            'canResetPassword' => Features::enabled(Features::resetPasswords()),
+            'canRegister' => Features::enabled(Features::registration()),
+            'status' => $request->session()->get('status'),
+        ]);
+    }
+
+    /** @return array{entries:list<PublishedEntry>} */
+    public function feed(): array
+    {
+        $id = (int) Organization::where('slug', $this->organizationSlug())->value('id');
+
+        return ['entries' => $id ? [...app(PublishedWebsite::class)->entries($id), ...app(PublishedOffers::class)->entries($id)] : []];
+    }
+
+    public function home(string $lang = 'en'): Response
+    {
+        $id = (int) Organization::where('slug', $this->organizationSlug())->value('id');
+
+        return Inertia::render('welcome', $this->props($lang, '') + [
+            'homepage' => fn () => $id ? app(PublishedWebsite::class)->page($id, $lang, '') : null,
+        ]);
+    }
+
+    public function show(Request $request, OpenVacancies $vacancies, string $lang, string $path): Response|HttpResponse
+    {
+        $path = trim($path, '/');
+
+        $path = ['story' => 'about', 'showcases' => 'work', 'brief' => 'contact'][$path] ?? $path;
+        if (isset(self::TOOLS[$path])) {
+            $props = $this->props($lang, $path);
+
+            if ($path === 'page') {
+                $slug = (string) $request->string('slug');
+                $props['article'] = preg_match('/^[a-z0-9_-]{1,120}$/iD', $slug)
+                    ? app(PublishedWebsite::class)->page((int) Organization::where('slug', $this->organizationSlug())->value('id'), $lang, $slug)
+                    : null;
+            }
+            if ($path === 'careers') {
+                $props['vacancies'] = array_map(
+                    static fn (PublicVacancy $vacancy): array => [
+                        'id' => (string) $vacancy->id,
+                        'title' => $vacancy->title,
+                        'unit' => $vacancy->unit,
+                        'location' => $vacancy->location,
+                        'closing' => $vacancy->closing ?? '',
+                        'description' => $vacancy->description,
+                        'stages' => $vacancy->stages,
+                        'criteria' => $vacancy->criteria,
+                        'status' => 'Published',
+                    ],
+                    $vacancies->published($this->organizationSlug()),
+                );
+            }
+
+            return Inertia::render(self::TOOLS[$path], $props);
+        }
+
+        [$section, $slug] = array_pad(explode('/', $path, 2), 2, null);
+
+        if (in_array($path, self::INTERIOR, true)
+            || ($slug !== null && in_array($slug, self::DETAILS[$section] ?? [], true))) {
+            return Inertia::render('site/interior', $this->props($lang, $path));
+        }
+
+        return $this->missing($lang);
+    }
+
+    public function missing(string $lang = 'en'): HttpResponse
+    {
+        if (request()->user() && request()->is('work', 'work/*', 'dashboard', 'dashboard/*', 'settings', 'settings/*')) {
+            return Inertia::render('workspace/not-found')->toResponse(request())->setStatusCode(404);
+        }
+
+        return Inertia::render('site/not-found', $this->props($lang, '404'))
+            ->toResponse(request())
+            ->setStatusCode(404);
+    }
+
+    public function brief(Request $request, EnquiryIntake $intake, string $lang): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:160'],
+            'contact' => ['required', 'string', 'max:254'],
+            'preferred' => ['nullable', 'string', 'in:email,phone,whatsapp'],
+            'organisation' => ['nullable', 'string', 'max:160'],
+            'service' => ['nullable', 'string', 'max:80'],
+            'goal' => ['nullable', 'string', 'max:80'],
+            'objective' => ['required', 'string', 'max:5000'],
+            'timeframe' => ['nullable', 'string', 'max:80'],
+            'budget' => ['nullable', 'string', 'max:80'],
+            'offerIds' => ['nullable', 'array', 'max:20'],
+            'offerIds.*' => ['string', 'max:80'],
+        ]);
+
+        $byEmail = ($data['preferred'] ?? 'email') === 'email';
+
+        if ($byEmail) {
+            $request->validate(['contact' => ['email']]);
+        }
+
+        $received = $intake->receive($this->organizationSlug(), new PublicEnquiry(
+            sender: $data['name'],
+            email: $byEmail ? $data['contact'] : '',
+            needs: $data['objective'],
+            details: array_filter([
+                'Language' => $lang,
+                'Organisation' => $data['organisation'] ?? '',
+                'Service' => $data['service'] ?? '',
+                'Project type' => $data['goal'] ?? '',
+                'Timeframe' => $data['timeframe'] ?? '',
+                'Budget' => $data['budget'] ?? '',
+                'Preferred contact' => ($data['preferred'] ?? 'email').($byEmail ? '' : ': '.$data['contact']),
+                'Selected offers' => implode(', ', $data['offerIds'] ?? []),
+            ], static fn (string $value): bool => $value !== ''),
+        ));
+
+        if ($received === null) {
+            return response()->json(['message' => 'Briefs cannot be received right now.'], 503);
+        }
+
+        return response()->json(['id' => $received->id, 'status' => $received->status], 201);
+    }
+
+    public function apply(Request $request, OpenVacancies $vacancies, string $lang): JsonResponse
+    {
+        $data = $request->validate([
+            'job' => ['required', 'integer', 'min:1'],
+            'name' => ['required', 'string', 'max:160'],
+            'email' => ['required', 'email', 'max:254'],
+            'phone' => ['nullable', 'string', 'max:32'],
+            'note' => ['required', 'string', 'max:1800'],
+            'reference' => ['nullable', 'string', 'max:250'],
+        ]);
+
+        $accepted = $vacancies->apply($this->organizationSlug(), (int) $data['job'], new VacancyApplicant(
+            name: $data['name'],
+            email: $data['email'],
+            phone: $data['phone'] ?? null,
+            experience: $data['note'],
+            portfolio: $data['reference'] ?? null,
+        ));
+
+        return response()->json(['ok' => $accepted], $accepted ? 201 : 422);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function props(string $lang, string $path): array
+    {
+        return [
+            'lang' => $lang === 'fr' ? 'fr' : 'en',
+            'path' => $path,
+            'contact' => $this->contact(),
+            'menuIcons' => fn () => app(PublishedMenuIcons::class)->forSite((int) Organization::where('slug', $this->organizationSlug())->value('id')),
+            'signedIn' => auth()->check(),
+            'entries' => fn () => $this->feed()['entries'],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function contact(): ?array
+    {
+        $organization = Organization::query()->where('slug', $this->organizationSlug())->first();
+        $details = $organization instanceof Organization ? $this->contacts->published($organization->id) : null;
+
+        return $details === null ? null : get_object_vars($details);
+    }
+
+    private function organizationSlug(): string
+    {
+        $slug = config('app.public_site_organization', 'elcomware-studio');
+
+        return is_string($slug) ? $slug : 'elcomware-studio';
+    }
+}

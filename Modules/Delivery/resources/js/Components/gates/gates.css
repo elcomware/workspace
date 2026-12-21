@@ -1,0 +1,366 @@
+.dx dialog:has(.dg-fields) {
+    width: min(510px, calc(100% - 24px));
+    background: var(--surface);
+    color: var(--ink);
+    border: none;
+    box-shadow: var(--cut-frame);
+}
+.dx dialog:has(.dg-fields) form {
+    padding: 16px;
+    gap: 12px;
+}
+.dx dialog:has(.dg-fields) :is(header, footer) {
+    border: none;
+    box-shadow: none;
+    padding: 0;
+}
+.dg-fields,
+.dg-pair {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
+}
+.dg-pair {
+    grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+}
+.dg-fields small {
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+}
+.dg-checks {
+    max-height: 42dvh;
+    overflow: auto;
+    box-shadow: var(--cut-well);
+    border-radius: var(--r-md);
+    padding: 8px;
+}
+.dx .dg-checks label {
+    display: flex;
+    align-items: center;
+    padding: 6px;
+}
+.dx .dg-checks input[type='checkbox'] {
+    width: auto;
+    height: auto;
+    min-height: 0;
+}
+.dg-checks small {
+    display: block;
+}
+.dg-main,
+.dg-side,
+.dg-section,
+.dg-detail,
+.dg-version {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    align-content: start;
+}
+.dg-layout .dg-selection {
+    gap: 6px;
+    overflow-wrap: anywhere;
+    font-size: var(--fs-sm);
+}
+.dg-side {
+    position: sticky;
+    top: 64px;
+}
+.dg-layout .dx-card {
+    padding: 14px;
+    gap: 12px;
+}
+.dg-layout .dg-gate {
+    gap: 10px;
+}
+.dg-section {
+    gap: 8px;
+    background: var(--canvas);
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-well);
+    padding: 12px;
+}
+.dg-section h3 {
+    font-size: var(--fs-md);
+}
+.dg-section blockquote {
+    margin: 0;
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+}
+.dg-between,
+.dg-meta,
+.dg-check,
+.dg-add,
+.dg-expand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.dg-between {
+    justify-content: space-between;
+}
+.dg-icon {
+    display: grid;
+    place-content: center;
+    width: var(--control-h-sm);
+    height: var(--control-h-sm);
+    background: var(--chip);
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-frame);
+}
+.dg-check {
+    flex-wrap: nowrap;
+}
+.dg-check svg {
+    flex: none;
+    color: var(--quiet);
+}
+.dg-check[data-complete='true'] svg {
+    color: var(--success);
+}
+.dg-checklist progress {
+    display: block;
+    width: 100%;
+    height: 6px;
+    accent-color: var(--accent);
+}
+.dg-revision {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.dg-revision strong {
+    color: var(--accent);
+    background: var(--chip);
+    box-shadow: var(--cut-frame);
+    border-radius: var(--r-sm);
+    padding: 6px;
+}
+.dg-revision span:first-of-type {
+    flex: 1;
+}
+.dg-revision span:last-of-type {
+    text-align: right;
+}
+.dg-expand:before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    box-shadow: inset -2px -2px var(--quiet);
+    transform: rotate(-45deg);
+    flex: none;
+}
+.dg-expand[aria-expanded='true']:before {
+    transform: rotate(45deg);
+}
+.dg-version {
+    gap: 6px;
+    background: var(--canvas);
+    padding: 12px;
+    box-shadow: var(--cut-well);
+    border-radius: var(--r-sm);
+    margin-top: 10px;
+}
+.dg-table {
+    min-width: 0;
+    box-shadow: var(--cut-frame);
+    background: var(--surface);
+    border-radius: var(--r-md);
+    container: deliverables / inline-size;
+}
+.dg-table .ew-table.ew-table {
+    border: none;
+    box-shadow: none;
+    background: transparent;
+    min-width: 0;
+}
+.dg-table .ew-table.ew-table .et-pager {
+    display: none;
+}
+.dg-table .ew-table.ew-table .et-tools {
+    gap: 6px;
+    padding: 10px;
+}
+.dg-table .ew-table.ew-table .et-export-label {
+    display: none;
+}
+.dg-table .ew-table.ew-table .et-tools .et-search {
+    flex: 1 1 100px;
+    min-width: 90px;
+    max-width: 230px;
+}
+html .ws-canvas .dg-table .ew-table.ew-table table {
+    table-layout: fixed;
+    width: 100%;
+    min-width: 0;
+}
+html
+    .ws-canvas
+    .dg-table
+    .ew-table.ew-table
+    table
+    :is(td, th, td.et-action, th.et-action) {
+    min-width: 0;
+    padding-inline: 6px;
+    font-size: var(--fs-sm);
+    border: none;
+    white-space: normal;
+}
+.dg-table table [data-column='num'] {
+    width: 28px;
+    text-align: center;
+}
+.dg-table table [data-column='owner'] {
+    width: 62px;
+}
+.dg-table table [data-column='due'] {
+    width: 90px;
+}
+.dg-table table [data-column='format'] {
+    width: 14%;
+}
+.dg-table table [data-column='value'] {
+    width: 112px;
+}
+.dg-table table [data-column='status'] {
+    width: 129px;
+}
+.dg-table table [data-column='visibility'] {
+    width: 60px;
+}
+html .ws-canvas .dg-table .ew-table.ew-table table .et-action {
+    width: 68px;
+}
+.dg-table .dg-expand {
+    flex-wrap: nowrap;
+    text-align: left;
+    font-weight: 600;
+    line-height: 1.45;
+    color: var(--ink);
+    width: 100%;
+    cursor: pointer;
+}
+.dg-table .dg-expand:hover {
+    color: var(--accent);
+}
+.dg-detail {
+    gap: 10px;
+    padding: 4px 10px;
+    overflow-wrap: anywhere;
+}
+.dg-detail small {
+    display: block;
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+    margin-bottom: 4px;
+}
+.dg-detail .vc-inline {
+    width: 100%;
+    align-items: flex-start;
+    min-height: var(--control-h);
+    padding: 8px;
+}
+.dg-meta {
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+}
+.dg-meta span {
+    background: var(--chip);
+    padding: 2px 6px;
+    border-radius: var(--r-xs);
+}
+.dg-meta :is(.dg-format, .dg-value, .dg-due) {
+    display: none;
+}
+.dg-table .dg-add {
+    color: var(--accent);
+    padding: 10px 14px;
+    width: 100%;
+    text-align: left;
+    box-shadow: var(--cut-top);
+    font-weight: 600;
+}
+.dg-table .dg-add:hover,
+.dg-icon:hover {
+    background: var(--chip);
+    box-shadow: var(--cut-pressed);
+}
+/* Keep the title readable while the split pane resizes, before the
+   column chooser catches up with the new width. */
+@container deliverables (width < 840px) {
+    .dg-table [data-column='format'] {
+        display: none;
+    }
+    .dg-meta .dg-format {
+        display: block;
+    }
+}
+@container deliverables (width < 720px) {
+    .dg-table [data-column='value'] {
+        display: none;
+    }
+    .dg-meta .dg-value {
+        display: block;
+    }
+}
+@container deliverables (width < 610px) {
+    .dg-table [data-column='due'] {
+        display: none;
+    }
+    .dg-meta .dg-due {
+        display: block;
+    }
+}
+@container deliverables (width < 530px) {
+    .dg-table [data-column='visibility'] {
+        display: none;
+    }
+}
+@container deliverables (width < 440px) {
+    .dg-table :is([data-column='num'], [data-column='owner']) {
+        display: none;
+    }
+}
+@container deliverables (max-width:455px) {
+    .dg-table .ew-table.ew-table .et-tools .et-search {
+        order: 3;
+        flex: 1 0 100%;
+        max-width: none;
+    }
+    .dg-table .ew-table.ew-table .et-tools .et-heading {
+        width: auto;
+        flex: 1;
+    }
+}
+@container delivery (max-width:705px) {
+    .dg-side {
+        position: static;
+    }
+    .dg-layout .kit-split-start,
+    .dg-main {
+        display: contents;
+    }
+    .dg-history {
+        order: 3;
+    }
+}
+@container delivery (max-width:445px) {
+    .dg-layout .dx-card {
+        padding: 12px;
+    }
+    .dg-revision {
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+    .dg-revision span:last-of-type {
+        text-align: left;
+        flex-basis: 85%;
+    }
+}
+.dg-selection .dg-between > small:first-child {
+    flex: 1;
+    min-width: 0;
+}

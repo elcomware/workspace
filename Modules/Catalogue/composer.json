@@ -1,0 +1,10 @@
+{
+    "name": "elcomware/catalogue",
+    "type": "laravel-module",
+    "autoload": {
+        "psr-4": {
+            "Modules\\Catalogue\\": "app/",
+            "Modules\\Catalogue\\Database\\Seeders\\": "database/seeders/"
+        }
+    }
+}

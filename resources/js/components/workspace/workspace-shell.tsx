@@ -1,0 +1,631 @@
+import { Link, router, usePage } from '@inertiajs/react';
+import {
+    Bell,
+    ChevronDown,
+    Globe,
+    LogOut,
+    Menu,
+    Monitor,
+    Moon,
+    PanelLeftClose,
+    PanelLeftOpen,
+    RefreshCw,
+    Search,
+    Sun,
+    X,
+} from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useAppearance } from '@/hooks/use-appearance';
+import { logout } from '@/routes';
+import type { BreadcrumbItem } from '@/types';
+import type { WorkspaceNavigation } from './navigation';
+import { brandMark, slotUrl } from '@/lib/media-slots';
+
+type Props = {
+    children: ReactNode;
+    breadcrumbs?: BreadcrumbItem[];
+    navigation: WorkspaceNavigation;
+};
+
+function initials(name: string): string {
+    return name
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => part[0] ?? '')
+        .join('')
+        .toUpperCase();
+}
+
+/** Split an href or page url into its path and its `view` query value. */
+function locate(href: string): { path: string; view: string } {
+    const [path, query = ''] = href.split('#')[0].split('?');
+    return { path, view: new URLSearchParams(query).get('view') ?? '' };
+}
+
+export function WorkspaceShell({
+    children,
+    breadcrumbs = [],
+    navigation: model,
+}: Props) {
+    const { url, props } = usePage();
+    const { auth } = props;
+    const { appearance, updateAppearance } = useAppearance();
+
+    const { sections, alert, switcher, preferenceKey } = model;
+    const flatItems = useMemo(
+        () =>
+            sections.flatMap((section) =>
+                section.links.map((item) => ({
+                    ...item,
+                    group: section.name,
+                })),
+            ),
+        [sections],
+    );
+
+    const here = locate(url);
+    const current = useMemo(() => {
+        const exact = flatItems.find((item) => {
+            const target = locate(item.href);
+            return target.path === here.path && target.view === here.view;
+        });
+        if (exact) return exact;
+        // Unknown view or nested page: fall back to the module's main item.
+        return flatItems.find((item) => {
+            const target = locate(item.href);
+            return (
+                !target.view &&
+                !item.exactOnly &&
+                (here.path === target.path ||
+                    here.path.startsWith(target.path + '/'))
+            );
+        });
+    }, [flatItems, here.path, here.view]);
+
+    const [open, setOpen] = useState(false);
+    const [compact, setCompactState] = useState(false);
+    const [search, setSearch] = useState('');
+    const [expanded, setExpanded] = useState(
+        current?.group || model.expanded || '',
+    );
+    const [accountOpen, setAccountOpen] = useState(false);
+    const searchRef = useRef<HTMLInputElement>(null);
+    const accountRef = useRef<HTMLDivElement>(null);
+
+    // The collapsed sidebar is a per-browser preference, read after mount so
+    // server and client render the same first frame.
+    useEffect(() => {
+        setCompactState(localStorage.getItem(preferenceKey) === 'compact');
+    }, [preferenceKey]);
+    const setCompact = (next: boolean) => {
+        setCompactState(next);
+        localStorage.setItem(preferenceKey, next ? 'compact' : 'full');
+    };
+    useEffect(() => {
+        function onKey(event: KeyboardEvent) {
+            if (
+                (event.ctrlKey || event.metaKey) &&
+                event.key.toLowerCase() === 'b' &&
+                !(event.target as HTMLElement | null)?.closest(
+                    'input, textarea, [contenteditable]',
+                )
+            ) {
+                event.preventDefault();
+                setCompactState((was) => {
+                    localStorage.setItem(
+                        preferenceKey,
+                        was ? 'full' : 'compact',
+                    );
+                    return !was;
+                });
+            }
+        }
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [preferenceKey]);
+
+    useEffect(() => {
+        setExpanded(current?.group || model.expanded || '');
+    }, [current?.group, model.expanded]);
+
+    useEffect(() => {
+        function onKey(event: KeyboardEvent) {
+            if (
+                (event.ctrlKey || event.metaKey) &&
+                event.key.toLowerCase() === 'k'
+            ) {
+                event.preventDefault();
+                searchRef.current?.focus();
+            }
+        }
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, []);
+
+    useEffect(() => {
+        if (!accountOpen) return;
+        function close(event: Event) {
+            if (!accountRef.current?.contains(event.target as Node)) {
+                setAccountOpen(false);
+            }
+        }
+        function escape(event: KeyboardEvent) {
+            if (event.key === 'Escape') setAccountOpen(false);
+        }
+        document.addEventListener('pointerdown', close);
+        document.addEventListener('keydown', escape);
+        return () => {
+            document.removeEventListener('pointerdown', close);
+            document.removeEventListener('keydown', escape);
+        };
+    }, [accountOpen]);
+
+    const searchMatches = useMemo(() => {
+        const q = search.trim().toLowerCase();
+        if (!q) return [];
+        return [...flatItems, ...(model.searchItems ?? [])].filter(
+            (item) =>
+                item.label.toLowerCase().includes(q) ||
+                item.group.toLowerCase().includes(q),
+        );
+    }, [flatItems, search, model.searchItems]);
+
+    const title =
+        current?.label ??
+        breadcrumbs[breadcrumbs.length - 1]?.title ??
+        model.label;
+
+    const userName = auth.user?.name ?? 'User';
+    const userRole = model.role;
+    const signOut = () => router.post(logout.url());
+
+    return (
+        // #workspace wraps the office app in the prototype (office.astro); shared
+        // styles such as help tips are scoped to it.
+        <div id="workspace">
+            <div className={`ws-root${compact ? ' ws-compact' : ''}`}>
+                {open && (
+                    <button
+                        type="button"
+                        className="ws-scrim"
+                        aria-label="Close navigation"
+                        onClick={() => setOpen(false)}
+                    />
+                )}
+                <aside
+                    id="workspace-sidebar"
+                    className={`ws-nav${open ? ' ws-open' : ''}`}
+                    role={open ? 'dialog' : undefined}
+                    aria-modal={open || undefined}
+                    aria-label="Workspace menu"
+                >
+                    <div className="ws-logo">
+                        <Link
+                            className="ws-brand"
+                            href={model.home}
+                            aria-label={
+                                'Elcomware ' +
+                                model.label.toLowerCase() +
+                                ' home'
+                            }
+                        >
+                            <img
+                                src={slotUrl('brand.app_icon') || brandMark()}
+                                alt=""
+                            />
+                            <span>
+                                Elcomware
+                                <small>{model.brand}</small>
+                            </span>
+                        </Link>
+                        <button
+                            type="button"
+                            className="ws-collapse"
+                            data-tip={
+                                compact
+                                    ? 'Expand sidebar (Ctrl B)'
+                                    : 'Collapse sidebar (Ctrl B)'
+                            }
+                            aria-label={
+                                compact ? 'Expand sidebar' : 'Collapse sidebar'
+                            }
+                            aria-keyshortcuts="Control+B Meta+B"
+                            aria-pressed={compact}
+                            onClick={() => setCompact(!compact)}
+                        >
+                            {compact ? (
+                                <PanelLeftOpen size={17} />
+                            ) : (
+                                <PanelLeftClose size={17} />
+                            )}
+                        </button>
+                        <button
+                            type="button"
+                            className="ws-close"
+                            onClick={() => setOpen(false)}
+                            aria-label="Close menu"
+                        >
+                            <X />
+                        </button>
+                    </div>
+                    <nav aria-label={model.label + ' navigation'}>
+                        {sections.map(({ name, links }, index) => {
+                            const visible = expanded === name || !name;
+                            return (
+                                <div key={name || 'home'} className="ws-group">
+                                    {name && (
+                                        <button
+                                            type="button"
+                                            className="ws-group-toggle"
+                                            data-active={
+                                                (current?.group === name &&
+                                                    !visible) ||
+                                                undefined
+                                            }
+                                            aria-controls={'ws-group-' + index}
+                                            aria-expanded={visible}
+                                            onClick={() =>
+                                                setExpanded(visible ? '' : name)
+                                            }
+                                        >
+                                            {name}
+                                            <ChevronDown size={14} />
+                                        </button>
+                                    )}
+                                    <div
+                                        id={'ws-group-' + index}
+                                        className={
+                                            visible
+                                                ? 'ws-group-links'
+                                                : 'ws-group-links folded'
+                                        }
+                                    >
+                                        {links.map(
+                                            ({
+                                                key,
+                                                label,
+                                                href,
+                                                icon: Icon,
+                                                badge,
+                                            }) => (
+                                                <Link
+                                                    key={key}
+                                                    href={href}
+                                                    onClick={() =>
+                                                        setOpen(false)
+                                                    }
+                                                    data-tip={
+                                                        compact
+                                                            ? label
+                                                            : undefined
+                                                    }
+                                                    aria-label={label}
+                                                    aria-current={
+                                                        current?.key === key
+                                                            ? 'page'
+                                                            : undefined
+                                                    }
+                                                >
+                                                    <Icon size={17} />
+                                                    <span>{label}</span>
+                                                    {badge != null &&
+                                                        badge > 0 && (
+                                                            <b>{badge}</b>
+                                                        )}
+                                                </Link>
+                                            ),
+                                        )}
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </nav>
+                    <a
+                        className="ws-site"
+                        href="/"
+                        data-tip={compact ? 'View website' : undefined}
+                    >
+                        <Globe size={18} />
+                        <span>View website</span>
+                    </a>
+                </aside>
+
+                <div className="ws-main" inert={open}>
+                    <header className="ws-header">
+                        <button
+                            type="button"
+                            className="ws-burger"
+                            aria-label="Open navigation"
+                            aria-controls="workspace-sidebar"
+                            aria-expanded={open}
+                            onClick={() => setOpen(true)}
+                        >
+                            <Menu />
+                        </button>
+                        <div className="ws-crumb">
+                            <Link href={model.home}>{model.label}</Link>
+                            <span>/</span>
+                            <strong>{title}</strong>
+                        </div>
+                        <div
+                            className="ws-search"
+                            onBlur={(event) => {
+                                if (
+                                    event.relatedTarget &&
+                                    !event.currentTarget.contains(
+                                        event.relatedTarget,
+                                    )
+                                ) {
+                                    setSearch('');
+                                }
+                            }}
+                            onKeyDown={(event) => {
+                                if (!search.trim()) return;
+                                const buttons = Array.from(
+                                    event.currentTarget.querySelectorAll(
+                                        'button',
+                                    ),
+                                );
+                                if (!buttons.length) return;
+                                const index = buttons.findIndex(
+                                    (b) => b === event.target,
+                                );
+                                if (
+                                    event.key === 'ArrowDown' ||
+                                    event.key === 'ArrowUp'
+                                ) {
+                                    event.preventDefault();
+                                    const next =
+                                        index +
+                                        (event.key === 'ArrowDown' ? 1 : -1);
+                                    if (index < 0 && event.key === 'ArrowUp') {
+                                        buttons[buttons.length - 1].focus();
+                                    } else {
+                                        (
+                                            buttons[next] ?? searchRef.current
+                                        )?.focus();
+                                    }
+                                }
+                            }}
+                        >
+                            <Search size={18} />
+                            <input
+                                ref={searchRef}
+                                type="search"
+                                placeholder={model.search}
+                                aria-label={model.search}
+                                aria-keyshortcuts="Control+K Meta+K"
+                                aria-controls={
+                                    search.trim()
+                                        ? 'workspace-results'
+                                        : undefined
+                                }
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Escape') {
+                                        setSearch('');
+                                    } else if (
+                                        e.key === 'Enter' &&
+                                        searchMatches.length > 0 &&
+                                        !e.nativeEvent.isComposing
+                                    ) {
+                                        e.preventDefault();
+                                        router.visit(searchMatches[0].href);
+                                        setSearch('');
+                                    }
+                                }}
+                            />
+                            {!search.trim() && <kbd>Ctrl K</kbd>}
+                            {search.trim() && (
+                                <div id="workspace-results">
+                                    {searchMatches.length === 0
+                                        ? 'No results'
+                                        : searchMatches.map((item) => (
+                                              <button
+                                                  key={item.key}
+                                                  type="button"
+                                                  onClick={() => {
+                                                      setSearch('');
+                                                      router.visit(item.href);
+                                                  }}
+                                              >
+                                                  <small>
+                                                      {item.group ||
+                                                          model.label}
+                                                  </small>
+                                                  {item.label}
+                                              </button>
+                                          ))}
+                                </div>
+                            )}
+                        </div>
+                        {alert && (
+                            <Link
+                                className="ws-alert"
+                                href={alert.href}
+                                data-tip={alert.title}
+                                aria-label={alert.label}
+                            >
+                                <Bell size={18} />
+                                {alert.active &&
+                                    auth.user?.inbox_badge !== 'off' && <i />}
+                            </Link>
+                        )}
+                        <div className="ac-menu" ref={accountRef}>
+                            <button
+                                type="button"
+                                className="ws-person"
+                                aria-expanded={accountOpen}
+                                aria-label={'Account menu for ' + userName}
+                                onClick={() => setAccountOpen(!accountOpen)}
+                            >
+                                <span className="ac-avatar">
+                                    {auth.user?.avatar ? (
+                                        <img
+                                            src={String(auth.user.avatar)}
+                                            alt="Profile"
+                                        />
+                                    ) : (
+                                        initials(userName)
+                                    )}
+                                </span>
+                                <span className="ws-me">{userName}</span>
+                                <ChevronDown size={14} />
+                            </button>
+                            <div
+                                className="ac-pop ws-account"
+                                hidden={!accountOpen}
+                            >
+                                <div className="ws-account-head">
+                                    <span className="ac-avatar">
+                                        {auth.user?.avatar ? (
+                                            <img
+                                                src={String(auth.user.avatar)}
+                                                alt=""
+                                            />
+                                        ) : (
+                                            initials(userName)
+                                        )}
+                                    </span>
+                                    <span>
+                                        <strong>{userName}</strong>
+                                        <small>{userRole}</small>
+                                        {auth.user?.email && (
+                                            <small>
+                                                {String(auth.user.email)}
+                                            </small>
+                                        )}
+                                    </span>
+                                </div>
+                                {model.profile && (
+                                    <div className="ws-well">
+                                        {model.profile.map(
+                                            ({ label, href, icon: Icon }) => (
+                                                <Link
+                                                    href={href}
+                                                    key={href}
+                                                    onClick={() =>
+                                                        setAccountOpen(false)
+                                                    }
+                                                >
+                                                    <Icon size={16} />
+                                                    {label}
+                                                </Link>
+                                            ),
+                                        )}
+                                    </div>
+                                )}
+                                <div
+                                    className="ws-theme-switch"
+                                    role="radiogroup"
+                                    aria-label="Theme"
+                                >
+                                    {(
+                                        [
+                                            ['light', 'Light', Sun],
+                                            ['dark', 'Dark', Moon],
+                                            ['system', 'System', Monitor],
+                                        ] as const
+                                    ).map(([mode, label, Icon]) => (
+                                        <button
+                                            key={mode}
+                                            type="button"
+                                            role="radio"
+                                            aria-checked={appearance === mode}
+                                            onClick={() =>
+                                                updateAppearance(mode)
+                                            }
+                                        >
+                                            <Icon size={15} />
+                                            {label}
+                                        </button>
+                                    ))}
+                                </div>
+                                <div className="ws-well">
+                                    {switcher && (
+                                        <label>
+                                            {switcher.label}
+                                            <select
+                                                aria-label={
+                                                    'Switch ' +
+                                                    switcher.label.toLowerCase()
+                                                }
+                                                value={switcher.value}
+                                                onChange={(e) => {
+                                                    const option =
+                                                        switcher.options.find(
+                                                            (o) =>
+                                                                o.value ===
+                                                                e.target.value,
+                                                        );
+                                                    if (option) {
+                                                        setAccountOpen(false);
+                                                        router.visit(
+                                                            option.href,
+                                                        );
+                                                    }
+                                                }}
+                                            >
+                                                {switcher.options.map((o) => (
+                                                    <option
+                                                        key={o.value}
+                                                        value={o.value}
+                                                    >
+                                                        {o.label}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </label>
+                                    )}
+                                    {model.tools?.map(
+                                        ({ label, href, icon: Icon }) => (
+                                            <Link
+                                                key={href}
+                                                href={href}
+                                                onClick={() =>
+                                                    setAccountOpen(false)
+                                                }
+                                            >
+                                                <Icon size={16} />
+                                                {label}
+                                            </Link>
+                                        ),
+                                    )}
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setAccountOpen(false);
+                                            setSearch('');
+                                            router.reload();
+                                        }}
+                                    >
+                                        <RefreshCw size={16} />
+                                        Reload data
+                                    </button>
+                                </div>
+                                <button
+                                    type="button"
+                                    className="ws-account-out"
+                                    onClick={signOut}
+                                >
+                                    <LogOut size={16} />
+                                    Sign out
+                                </button>
+                            </div>
+                        </div>
+                    </header>
+                    <main className="ws-canvas" tabIndex={-1}>
+                        {current && !current.ownHeading && (
+                            <div className="ws-heading">
+                                <h1>{current.heading ?? current.label}</h1>
+                            </div>
+                        )}
+                        {children}
+                    </main>
+                </div>
+            </div>
+        </div>
+    );
+}

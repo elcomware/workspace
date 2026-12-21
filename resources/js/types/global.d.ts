@@ -1,5 +1,21 @@
 import type { Auth } from '@/types/auth';
 
+export type WorkspaceOrganization = {
+    id: number;
+    name: string;
+    slug: string;
+    currency: string;
+};
+
+export type WorkspaceContext = {
+    organizations: WorkspaceOrganization[];
+    currentOrganization: WorkspaceOrganization | null;
+    permissions: string[];
+    role: string | null;
+    unread: number;
+    supportUnread?: number;
+};
+
 declare module 'react' {
     interface InputHTMLAttributes<T> {
         passwordrules?: string;
@@ -12,6 +28,7 @@ declare module '@inertiajs/core' {
             name: string;
             auth: Auth;
             sidebarOpen: boolean;
+            workspace: WorkspaceContext;
             [key: string]: unknown;
         };
     }

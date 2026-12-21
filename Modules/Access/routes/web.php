@@ -1,0 +1,78 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+use Modules\Access\Http\Controllers\ApprovalController;
+use Modules\Access\Http\Controllers\InvitationController;
+use Modules\Access\Http\Controllers\InvitationRedemptionController;
+use Modules\Access\Http\Controllers\LegalEntityController;
+use Modules\Access\Http\Controllers\LocationController;
+use Modules\Access\Http\Controllers\MemberController;
+use Modules\Access\Http\Controllers\NumberingController;
+use Modules\Access\Http\Controllers\OrganizationContactController;
+use Modules\Access\Http\Controllers\OrganizationController;
+use Modules\Access\Http\Controllers\RoleController;
+use Modules\Access\Http\Controllers\TeamController;
+use Modules\Access\Http\Controllers\UnitActionController;
+use Modules\Access\Http\Controllers\UnitController;
+
+Route::middleware(['auth', 'verified'])->group(function (): void {
+    Route::get('/work', [OrganizationController::class, 'index'])->name('access.organizations.index');
+    Route::post('/work/organizations', [OrganizationController::class, 'store'])
+        ->middleware('throttle:20,1')
+        ->name('access.organizations.store');
+
+    Route::get('/invitations/{token}', [InvitationRedemptionController::class, 'show'])
+        ->where('token', '[A-Za-z0-9]+')
+        ->name('access.invitations.show');
+    Route::post('/invitations/{token}/accept', [InvitationRedemptionController::class, 'accept'])
+        ->where('token', '[A-Za-z0-9]+')
+        ->middleware('throttle:20,1')
+        ->name('access.invitations.accept');
+
+    Route::middleware(['org.member'])
+        ->prefix('/work/{organization:slug}/access')
+        ->name('access.')
+        ->group(function (): void {
+            Route::get('/', [OrganizationController::class, 'show'])->name('index');
+
+            Route::post('/locations', [LocationController::class, 'store'])->name('locations.store');
+
+            Route::get('/entities', [LegalEntityController::class, 'index'])->name('entities.index');
+            Route::post('/entities', [LegalEntityController::class, 'store'])->name('entities.store');
+            Route::patch('/entities/{legalEntity}', [LegalEntityController::class, 'update'])->whereNumber('legalEntity')->name('entities.update');
+            Route::post('/entities/{legalEntity}/archive', [LegalEntityController::class, 'archive'])->whereNumber('legalEntity')->name('entities.archive');
+            Route::post('/entities/{legalEntity}/primary', [LegalEntityController::class, 'primary'])->whereNumber('legalEntity')->name('entities.primary');
+
+            Route::get('/numbering', [NumberingController::class, 'index'])->name('numbering.index');
+            Route::put('/numbering/{documentType}', [NumberingController::class, 'update'])->where('documentType', '[a-z_]+')->name('numbering.update');
+            Route::delete('/numbering/{documentType}', [NumberingController::class, 'restore'])->where('documentType', '[a-z_]+')->name('numbering.restore');
+
+            Route::post('/units', [UnitController::class, 'store'])->name('units.store');
+            Route::patch('/units/{unit}', [UnitController::class, 'update'])->whereNumber('unit')->name('units.update');
+
+            Route::post('/teams', [TeamController::class, 'store'])->name('teams.store');
+            Route::post('/teams/{team}/members', [TeamController::class, 'assignMember'])->whereNumber('team')->name('teams.members.store');
+
+            Route::post('/roles', [RoleController::class, 'store'])->name('roles.store');
+            Route::put('/roles/{role}/permissions', [RoleController::class, 'syncPermissions'])->whereNumber('role')->name('roles.permissions.sync');
+
+            Route::post('/role-assignments', [RoleController::class, 'assign'])->name('assignments.store');
+            Route::delete('/role-assignments/{assignment}', [RoleController::class, 'revoke'])->whereNumber('assignment')->name('assignments.destroy');
+
+            Route::post('/invitations', [InvitationController::class, 'store'])->name('invitations.store');
+
+            Route::patch('/members/{membership}/status', [MemberController::class, 'updateStatus'])->whereNumber('membership')->name('members.status.update');
+            Route::put('/members/{membership}/role', [MemberController::class, 'updateRole'])->whereNumber('membership')->name('members.role.update');
+            Route::put('/contact', [OrganizationContactController::class, 'update'])->name('contact.update');
+
+            Route::post('/unit-actions', [UnitActionController::class, 'store'])->name('unit-actions.store');
+            Route::put('/unit-actions/{unitAction}', [UnitActionController::class, 'update'])->whereNumber('unitAction')->name('unit-actions.update');
+            Route::post('/unit-actions/{unitAction}/status', [UnitActionController::class, 'advance'])->whereNumber('unitAction')->name('unit-actions.advance');
+            Route::patch('/profile', [MemberController::class, 'updateProfile'])->name('profile.update');
+
+            Route::post('/approvals', [ApprovalController::class, 'store'])->name('approvals.store');
+            Route::post('/approvals/{approvalRequest}/steps/{step}/decide', [ApprovalController::class, 'decide'])
+                ->whereNumber(['approvalRequest', 'step'])
+                ->name('approvals.steps.decide');
+        });
+});

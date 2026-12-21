@@ -1,0 +1,49 @@
+<?php
+
+namespace Modules\Publishing\Providers;
+
+use App\Contracts\Publishing\PublishedMenuIcons;
+use App\Contracts\Publishing\PublishedWebsite;
+use App\Contracts\Publishing\SiteContent;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Modules\Publishing\Models\ContentBlock;
+use Modules\Publishing\Models\PageVersion;
+use Modules\Publishing\Models\ResourceItem;
+use Modules\Publishing\Models\Site;
+use Modules\Publishing\Services\Contracts\LiveWebsite;
+use Modules\Publishing\Services\Contracts\PublishingMediaSpace;
+use Modules\Publishing\Services\Contracts\PublishingSiteContent;
+use Nwidart\Modules\Support\ModuleServiceProvider;
+
+class PublishingServiceProvider extends ModuleServiceProvider
+{
+    protected string $name = 'Publishing';
+
+    protected string $nameLower = 'publishing';
+
+    /** @var array<class-string, class-string> */
+    public array $bindings = [
+        PublishedWebsite::class => LiveWebsite::class,
+        PublishedMenuIcons::class => LiveWebsite::class,
+        SiteContent::class => PublishingSiteContent::class,
+    ];
+
+    /** @var string[] */
+    protected array $providers = [
+        RouteServiceProvider::class,
+    ];
+
+    public function boot(): void
+    {
+        parent::boot();
+        $this->app->tag([PublishingMediaSpace::class], 'media.space_providers');
+
+        // Polymorphic aliases for this module's records (media attachments point at them).
+        Relation::morphMap([
+            'page_version' => PageVersion::class,
+            'site' => Site::class,
+            'content_block' => ContentBlock::class,
+            'resource' => ResourceItem::class,
+        ]);
+    }
+}

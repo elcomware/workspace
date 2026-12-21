@@ -1,12 +1,8 @@
 import { Form, Head } from '@inertiajs/react';
 import { useRef } from 'react';
 import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
-import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
-import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
-import { edit } from '@/routes/security';
 /* @chisel-passkeys */
 import type { Props as ManagePasskeysProps } from '@/components/manage-passkeys';
 import ManagePasskeys from '@/components/manage-passkeys';
@@ -30,127 +26,121 @@ export default function Security(props: Props) {
         <>
             <Head title="Security settings" />
 
-            <h1 className="sr-only">Security settings</h1>
+            <div>
+                <h2>Security</h2>
+                <p>
+                    Update your password, manage two-factor authentication, and
+                    configure passkeys.
+                </p>
+            </div>
 
-            <div className="space-y-6">
-                <Heading
-                    variant="small"
-                    title="Update password"
-                    description="Ensure your account is using a long, random password to stay secure"
-                />
-
-                <Form
-                    {...SecurityController.update.form()}
-                    options={{
-                        preserveScroll: true,
-                    }}
-                    resetOnError={[
-                        'password',
-                        'password_confirmation',
-                        'current_password',
-                    ]}
-                    resetOnSuccess
-                    onError={(errors) => {
-                        if (errors.password) {
-                            passwordInput.current?.focus();
-                        }
-
-                        if (errors.current_password) {
-                            currentPasswordInput.current?.focus();
-                        }
-                    }}
-                    className="space-y-6"
-                >
-                    {({ errors, processing }) => (
-                        <>
-                            <div className="grid gap-2">
-                                <Label htmlFor="current_password">
-                                    Current password
-                                </Label>
-
+            <nav className="account-jumps" aria-label="Security options">
+                <a href="#password-settings">Password</a>
+                {props.canManageTwoFactor && (
+                    <a href="#two-factor-settings">
+                        Two-factor · {props.twoFactorEnabled ? 'On' : 'Off'}
+                    </a>
+                )}
+                {props.canManagePasskeys && (
+                    <a href="#passkey-settings">
+                        Passkeys · {props.passkeys?.length ?? 0}
+                    </a>
+                )}
+            </nav>
+            <Form
+                id="password-settings"
+                {...SecurityController.update.form()}
+                options={{ preserveScroll: true }}
+                resetOnError={[
+                    'password',
+                    'password_confirmation',
+                    'current_password',
+                ]}
+                resetOnSuccess
+                onError={(errors) => {
+                    if (errors.password) {
+                        passwordInput.current?.focus();
+                    }
+                    if (errors.current_password) {
+                        currentPasswordInput.current?.focus();
+                    }
+                }}
+            >
+                {({ errors, processing }) => (
+                    <>
+                        <div className="ac-fields password-fields">
+                            <label htmlFor="current_password">
+                                Current password
                                 <PasswordInput
                                     id="current_password"
                                     ref={currentPasswordInput}
                                     name="current_password"
-                                    className="mt-1 block w-full"
                                     autoComplete="current-password"
                                     placeholder="Current password"
                                 />
-
                                 <InputError message={errors.current_password} />
-                            </div>
+                            </label>
 
-                            <div className="grid gap-2">
-                                <Label htmlFor="password">New password</Label>
-
+                            <label htmlFor="password">
+                                New password
                                 <PasswordInput
                                     id="password"
                                     ref={passwordInput}
                                     name="password"
-                                    className="mt-1 block w-full"
                                     autoComplete="new-password"
                                     placeholder="New password"
                                     passwordrules={props.passwordRules}
                                 />
-
                                 <InputError message={errors.password} />
-                            </div>
+                            </label>
 
-                            <div className="grid gap-2">
-                                <Label htmlFor="password_confirmation">
-                                    Confirm password
-                                </Label>
-
+                            <label htmlFor="password_confirmation">
+                                Confirm password
                                 <PasswordInput
                                     id="password_confirmation"
                                     name="password_confirmation"
-                                    className="mt-1 block w-full"
                                     autoComplete="new-password"
                                     placeholder="Confirm password"
                                     passwordrules={props.passwordRules}
                                 />
-
                                 <InputError
                                     message={errors.password_confirmation}
                                 />
-                            </div>
+                            </label>
+                        </div>
 
-                            <div className="flex items-center gap-4">
-                                <Button
-                                    disabled={processing}
-                                    data-test="update-password-button"
-                                >
-                                    Save
-                                </Button>
-                            </div>
-                        </>
-                    )}
-                </Form>
-            </div>
+                        <footer>
+                            <button
+                                className="primary"
+                                type="submit"
+                                disabled={processing}
+                                data-test="update-password-button"
+                            >
+                                {processing ? 'Saving…' : 'Update password'}
+                            </button>
+                        </footer>
+                    </>
+                )}
+            </Form>
 
             {/* @chisel-2fa */}
-            <ManageTwoFactor
-                canManageTwoFactor={props.canManageTwoFactor}
-                requiresConfirmation={props.requiresConfirmation}
-                twoFactorEnabled={props.twoFactorEnabled}
-            />
+            <div id="two-factor-settings" className="ac-note">
+                <ManageTwoFactor
+                    canManageTwoFactor={props.canManageTwoFactor}
+                    requiresConfirmation={props.requiresConfirmation}
+                    twoFactorEnabled={props.twoFactorEnabled}
+                />
+            </div>
             {/* @end-chisel-2fa */}
 
             {/* @chisel-passkeys */}
-            <ManagePasskeys
-                canManagePasskeys={props.canManagePasskeys}
-                passkeys={props.passkeys}
-            />
+            <div id="passkey-settings" className="ac-note">
+                <ManagePasskeys
+                    canManagePasskeys={props.canManagePasskeys}
+                    passkeys={props.passkeys}
+                />
+            </div>
             {/* @end-chisel-passkeys */}
         </>
     );
 }
-
-Security.layout = {
-    breadcrumbs: [
-        {
-            title: 'Security settings',
-            href: edit(),
-        },
-    ],
-};

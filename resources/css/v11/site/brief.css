@@ -1,0 +1,425 @@
+/* Ported from prototype components/Brief.astro (scoped style made global) */
+.offer-unavailable,
+.requested-items {
+    border: 1px solid var(--line);
+    box-shadow: var(--cut-frame);
+    background: var(--soft);
+    padding: 18px 20px;
+    margin-bottom: 24px;
+    border-radius: var(--r-sm);
+}
+.offer-unavailable button,
+#brief-estimate summary {
+    color: var(--accent);
+    font-size: var(--fs-md);
+    font-weight: 570;
+    cursor: pointer;
+    padding-block: 12px;
+    margin-inline-end: 1rem;
+    min-height: 44px;
+}
+#brief-estimate {
+    border-top: 1px solid var(--line);
+    box-shadow: var(--cut-top);
+    margin-top: 10px;
+}
+.requested-items:not(:has(#brief-estimate[open])) .line-price {
+    display: none;
+}
+.requested-items strong {
+    font-size: var(--fs-md);
+    color: var(--accent);
+    font-weight: 600;
+}
+#brief-items div {
+    margin-top: 9px;
+    display: flex;
+    align-items: center;
+    gap: 6px 16px;
+    flex-wrap: wrap;
+    border-top: 1px solid var(--line);
+    box-shadow: var(--cut-top);
+    font-size: var(--fs-md);
+    line-height: 1.4;
+    padding-top: 10px;
+}
+#brief-items span:first-child {
+    flex: 1 1 150px;
+    font-weight: 560;
+}
+#brief-items button {
+    font-size: var(--fs-md);
+    color: var(--muted);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    padding-block: 8px;
+}
+#brief-items button:hover {
+    color: var(--accent);
+}
+
+.enquiry-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+    align-items: start;
+    gap: clamp(2rem, 7.5vw, 8.75rem);
+    padding-block: 0.7rem clamp(4rem, 8vw, 8rem);
+    color: var(--ink);
+}
+.enquiry h2 {
+    font-family: 'Manrope', Inter, sans-serif;
+    font-weight: 550;
+    text-wrap: balance;
+}
+.brief-discovery {
+    margin-top: 1rem;
+    border-block: 1px solid var(--line);
+    box-shadow: var(--cut-block);
+    font-size: var(--fs-lg);
+}
+.brief-discovery summary {
+    padding-block: 0.85rem;
+    cursor: pointer;
+    font-weight: 580;
+}
+.brief-discovery summary::marker {
+    color: var(--accent);
+}
+.brief-discovery a {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    min-height: 46px;
+    border-top: 1px solid var(--line);
+    box-shadow: var(--cut-top);
+}
+.brief-discovery a:hover {
+    color: var(--accent);
+}
+.brief-sum {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.45rem 1rem;
+    justify-content: space-between;
+    border-top: 1px solid var(--line);
+    box-shadow: var(--cut-top);
+    margin-top: 10px;
+    padding-top: 15px;
+    font-weight: 620;
+    font-size: var(--fs-lg);
+    font-variant-numeric: tabular-nums;
+}
+.brief-sum bdi {
+    font-size: var(--fs-xl);
+}
+#objective[data-touched] {
+    min-height: 11rem;
+}
+.brief-progress {
+    margin-block-end: 1rem;
+}
+.enquiry-grid .brief-progress progress {
+    height: 4px;
+}
+@media (max-width: 38rem) {
+    .brief-discovery {
+        margin-top: 0.7rem;
+    }
+    .requested-items {
+        padding: 14px;
+    }
+    #brief-items span:first-child {
+        flex-basis: 100%;
+    }
+    #brief-items button {
+        margin-inline-start: auto;
+        min-height: 42px;
+    }
+    .brief-sum {
+        margin-top: 4px;
+    }
+    .enquiry-grid .brief-progress {
+        gap: 0.65rem;
+        font-size: var(--fs-md);
+    }
+}
+
+.brief-discovery svg {
+    flex-shrink: 0;
+    color: var(--accent);
+}
+.brief-plate {
+    position: relative;
+    aspect-ratio: 2.08;
+    overflow: hidden;
+    margin-block-end: 1.6rem;
+    background: var(--soft);
+}
+.brief-plate img {
+    height: 100%;
+    width: 100%;
+    object-fit: cover;
+    object-position: center 50%;
+}
+.demo-note {
+    font-size: var(--fs-md);
+    line-height: 1.65;
+    color: var(--muted);
+    max-width: 46ch;
+}
+.demo-note strong {
+    display: block;
+    color: var(--ink);
+    font-weight: 600;
+    margin-bottom: 0.25rem;
+}
+.demo-note a,
+#brief-download {
+    display: inline-block;
+    color: var(--ink);
+    font-weight: 500;
+    line-height: 1.65;
+    border-bottom: 1px solid var(--accent);
+    margin-top: 0.6rem;
+}
+.demo-note a:hover,
+#brief-download:hover {
+    color: var(--accent);
+}
+form,
+fieldset,
+.field {
+    min-width: 0;
+}
+fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+fieldset:disabled {
+    opacity: 0.75;
+}
+.brief-progress {
+    display: flex;
+    align-items: center;
+    gap: 1.15rem;
+    color: var(--muted);
+    font-size: var(--fs-md);
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+.brief-progress span {
+    color: var(--accent);
+    white-space: nowrap;
+    letter-spacing: 0.06em;
+}
+progress {
+    flex: 1;
+    appearance: none;
+    min-width: 1rem;
+    inline-size: 0;
+    height: 2px;
+    background: var(--line);
+    border: none;
+}
+progress::-webkit-progress-bar {
+    background: var(--line);
+}
+progress::-webkit-progress-value {
+    background: var(--accent);
+    transition: width 0.25s;
+}
+progress::-moz-progress-bar {
+    background: var(--accent);
+}
+.brief-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem 1.5rem;
+}
+.wide {
+    grid-column: 1/-1;
+}
+.brief-grid h2 svg {
+    color: var(--accent);
+    flex: none;
+}
+.brief-grid h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    font-size: clamp(1.45rem, 2vw, 2rem);
+    line-height: 1.25;
+    letter-spacing: -0.035em;
+    margin-top: 1rem;
+}
+.brief-grid h2:first-child {
+    margin-top: 2.2rem;
+}
+.brief-grid h2:not(:first-child) {
+    padding-top: 1.8rem;
+    border-top: 1px solid var(--line);
+    box-shadow: var(--cut-top);
+}
+.field label {
+    display: block;
+    font-size: var(--fs-md);
+    font-weight: 525;
+    margin-bottom: 0.47rem;
+    color: var(--ink);
+}
+.field small {
+    color: var(--muted);
+    font-size: var(--fs-md);
+    font-weight: 400;
+}
+.field :is(input, textarea, select) {
+    display: block;
+    width: 100%;
+    padding: 0.78rem 0.9rem;
+    min-height: 50px;
+    font-size: var(--fs-lg);
+    line-height: 1.5;
+    background-color: var(--soft);
+    color: var(--ink);
+    border: 1px solid color-mix(in srgb, var(--ink) 9%, var(--line));
+    box-shadow: var(--cut-frame);
+    border-radius: var(--r-xs);
+    transition: border-color 0.16s;
+}
+.field select {
+    cursor: pointer;
+    appearance: none;
+    padding-inline-end: 2.4rem;
+    text-overflow: ellipsis;
+    background-image:
+        linear-gradient(
+            45deg,
+            transparent 45%,
+            var(--muted) 46% 60%,
+            transparent 61%
+        ),
+        linear-gradient(
+            135deg,
+            transparent 45%,
+            var(--muted) 46% 60%,
+            transparent 61%
+        );
+    background-repeat: no-repeat;
+    background-position:
+        right 21px top 53%,
+        right 15px top 53%;
+    background-size: 7px 7px;
+}
+[dir='rtl'] .field select {
+    background-position:
+        left 15px top 53%,
+        left 21px top 53%;
+}
+.field select:invalid,
+.field :is(input, textarea)::placeholder {
+    color: var(--muted);
+    opacity: 1;
+}
+.field select option {
+    color: var(--ink);
+    background: var(--soft);
+}
+.field :is(input, textarea, select):hover {
+    border-color: var(--muted);
+}
+.field textarea {
+    resize: vertical;
+    min-height: 106px;
+}
+.enquiry :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+    box-shadow: none;
+}
+.field [aria-invalid='true'] {
+    border-color: var(--accent);
+}
+.error-message:not(:empty) {
+    display: block;
+    color: var(--accent);
+    font-size: var(--fs-md);
+    margin-top: 0.4rem;
+}
+.submit-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem 1.2rem;
+    flex-wrap: wrap;
+    margin-top: 2rem;
+}
+.test-failure {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    font-size: var(--fs-md);
+    color: var(--muted);
+    cursor: pointer;
+    min-height: 44px;
+}
+.test-failure input {
+    inline-size: 1.05rem;
+    block-size: 1.05rem;
+    accent-color: var(--accent);
+}
+.enquiry :is(input, select, textarea, button, p) {
+    scroll-margin-top: 9rem;
+}
+#brief-result {
+    background: var(--soft);
+    margin-top: 1.4rem;
+    padding: 1.5rem;
+    border-top: 2px solid var(--accent);
+    line-height: 1.65;
+}
+#brief-download {
+    font-size: var(--fs-lg);
+}
+@media (max-width: 67rem) {
+    .enquiry-grid {
+        grid-template-columns: minmax(0, 35fr) minmax(0, 65fr);
+        gap: clamp(1.4rem, 4vw, 3rem);
+    }
+    .brief-plate {
+        aspect-ratio: 1.25;
+    }
+}
+@media (max-width: 56rem) {
+    .enquiry-grid {
+        grid-template-columns: 100%;
+        gap: 1.6rem;
+    }
+    .demo-note {
+        max-width: 56ch;
+    }
+    .brief-plate {
+        display: none;
+    }
+    .demo-note {
+        padding-inline-start: 1.2rem;
+        border-inline-start: 1px solid var(--accent);
+    }
+}
+@media (max-width: 38rem) {
+    .brief-grid {
+        grid-template-columns: 100%;
+        gap: 1rem;
+    }
+    .brief-grid h2:first-child {
+        margin-top: 1.5rem;
+    }
+    .submit-row {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    #brief-submit {
+        width: 100%;
+    }
+}

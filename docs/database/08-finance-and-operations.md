@@ -2,7 +2,7 @@
 
 [Database guide](README.md)
 
-Status — Proposed for a later module. See [PostgreSQL design](proposed.sql).
+Status — Installed by the [Operations](../../Modules/Operations/database/migrations) (2 tables: `purchase_orders`, `purchase_lines`) and [Finance](../../Modules/Finance/database/migrations) (13 tables) modules.
 
 [fiscal_periods](08-finance-and-operations.md#fiscal_periods) · [ledger_accounts](08-finance-and-operations.md#ledger_accounts) · [journal_entries](08-finance-and-operations.md#journal_entries) · [journal_lines](08-finance-and-operations.md#journal_lines) · [invoices](08-finance-and-operations.md#invoices) · [invoice_lines](08-finance-and-operations.md#invoice_lines) · [payments](08-finance-and-operations.md#payments) · [allocations](08-finance-and-operations.md#allocations) · [vouchers](08-finance-and-operations.md#vouchers) · [purchase_orders](08-finance-and-operations.md#purchase_orders) · [purchase_lines](08-finance-and-operations.md#purchase_lines) · [fixed_assets](08-finance-and-operations.md#fixed_assets) · [depreciation_entries](08-finance-and-operations.md#depreciation_entries) · [bank_accounts](08-finance-and-operations.md#bank_accounts) · [bank_transactions](08-finance-and-operations.md#bank_transactions)
 

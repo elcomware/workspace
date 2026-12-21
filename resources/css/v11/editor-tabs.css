@@ -1,0 +1,79 @@
+html .ws-root .ew-editor-tabs {
+    display: flex;
+    align-items: stretch;
+    gap: 2px;
+    max-width: 100%;
+    width: fit-content;
+    border-radius: var(--r-md);
+    border: 1px solid var(--rule);
+    background: var(--surface);
+    box-shadow: var(--lift);
+    padding: 2px;
+}
+html .ws-root .ws-main .ew-editor-tabs button[role='tab'] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1 1 auto;
+    gap: 6px;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    border-radius: var(--r-sm);
+    color: var(--quiet);
+    font:
+        560 0.875rem/1.25 Inter,
+        system-ui,
+        sans-serif;
+    padding: 5px 12px;
+    min-height: 30px;
+    min-width: 0;
+}
+html .ws-root .ws-main .ew-editor-tabs button[role='tab']:hover {
+    color: var(--ink);
+    background: var(--chip);
+}
+html
+    .ws-root
+    .ws-main
+    .ew-editor-tabs
+    button[role='tab'][aria-selected='true'] {
+    background: var(--well);
+    color: var(--ink);
+    box-shadow: var(--well-shadow);
+    font-weight: 620;
+}
+html .ws-root .ew-editor-tabs button[aria-selected='true'] svg {
+    color: var(--accent);
+}
+html .ws-root .ws-main [role='tabpanel'][hidden] {
+    display: none !important;
+}
+@media (max-width: 600px) {
+    html .ws-root .ew-editor-tabs {
+        width: 100%;
+        gap: 2px;
+    }
+    html .ws-root .ws-main .ew-editor-tabs button[role='tab'] {
+        font-size: var(--fs-md);
+        padding: 8px 4px;
+        gap: 5px;
+        min-height: 40px;
+    }
+}
+@media (max-width: 380px) {
+    html .ws-root .ew-editor-tabs button svg {
+        display: none;
+    }
+}
+@media print {
+    .ew-editor-tabs {
+        display: none !important;
+    }
+}
+
+@media (pointer: coarse) {
+    html .ws-root .ws-main .ew-editor-tabs button[role='tab'] {
+        min-height: 40px;
+    }
+}

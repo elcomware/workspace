@@ -1,0 +1,501 @@
+[
+    {
+        "id": "home",
+        "kind": "home",
+        "updated": "2026-12-16T10:00:00Z",
+        "published": {
+            "en": {
+                "title": "Work should fit people.",
+                "summary": "We design brand identities, digital tools and physical spaces around the people who use them.",
+                "body": "From a school’s first admissions letter to the software and desk behind it, we design your identity, digital tools and physical spaces together."
+            },
+            "fr": {
+                "title": "Le travail à votre mesure.",
+                "summary": "Nous concevons des identités, des outils numériques et des espaces adaptés à celles et ceux qui les utilisent.",
+                "body": "De la première lettre d’admission au logiciel et au bureau d’accueil, nous concevons ensemble votre identité, vos outils numériques et vos espaces."
+            },
+            "image": "atelier",
+            "icon": "home",
+            "price": 0,
+            "service": "unsure"
+        }
+    },
+    {
+        "id": "story",
+        "kind": "story",
+        "updated": "2026-12-16T10:00:00Z",
+        "published": {
+            "en": {
+                "title": "Why Elcomware exists",
+                "summary": "A new system can still leave a team doing the same work twice.",
+                "body": "A family fills in an application online. At reception, someone types the same details into a spreadsheet, prints a form and walks across the room for a signature. Each tool works. The people using them carry the extra work.\n\nElcomware is a design and technology company based in Togo. We start where the work happens. We ask who uses each tool, how old they are, what feels uncomfortable and what the institution can afford to maintain.\n\nWhether you are opening a new institution or improving an existing one, we build around your people and the identity you want them to recognise."
+            },
+            "fr": {
+                "title": "La raison d’être d’Elcomware",
+                "summary": "Un nouveau logiciel peut laisser une équipe faire deux fois le même travail.",
+                "body": "Une famille remplit une demande en ligne. À l’accueil, une personne recopie les données dans un tableau, imprime un formulaire et traverse le bureau pour une signature. Chaque outil fonctionne. C’est l’équipe qui supporte la double saisie.\n\nElcomware est une entreprise de design et de technologie basée au Togo. Nous observons le travail sur place. Qui utilise chaque outil ? Quel âge ont les utilisateurs ? Qu’est-ce qui les gêne et quel budget pouvez-vous consacrer à l’entretien ?\n\nPour une nouvelle institution comme pour une structure existante, nous concevons les solutions autour de vos équipes et de votre identité."
+            },
+            "image": "school",
+            "icon": "people",
+            "price": 0,
+            "service": "unsure"
+        }
+    },
+    {
+        "id": "identity",
+        "kind": "service",
+        "updated": "2026-12-16T10:00:00Z",
+        "published": {
+            "en": {
+                "title": "Brand & identity",
+                "summary": "Give your team the words, logo and everyday documents to explain what you do and who you serve.",
+                "body": "Ask three colleagues to describe your organisation. If their answers sound like three different organisations, we sit down with your team and the people you serve to find what they have in common.\n\n- A statement of purpose grounded in the work your team actually does\n- A shared way to introduce your services to staff, partners and the public\n- A visual language for your logo, colours, typography and everyday documents\n\nTogether we try the new identity on a live task, such as preparing a letter or explaining a service. Your team takes away the approved language, design files and guidance for the work you selected."
+            },
+            "fr": {
+                "title": "Marque et identité",
+                "summary": "Donnez à votre équipe les mots, le logo et les documents pour présenter votre travail et les personnes que vous accompagnez.",
+                "body": "Demandez à trois collègues de présenter votre organisation. Si leurs réponses semblent décrire trois structures différentes, nous écoutons votre équipe et vos publics pour trouver ce qui les réunit.\n\n- Une raison d’être ancrée dans le travail quotidien de votre équipe\n- Des mots communs pour présenter vos services au personnel, aux partenaires et au public\n- Une identité visuelle pour votre logo, vos couleurs, vos polices et vos documents courants\n\nNous testons ensemble la nouvelle identité sur un cas concret, par exemple un courrier ou la présentation d’un service. Votre équipe reçoit les textes, les fichiers et les consignes correspondant à la prestation choisie."
+            },
+            "image": "kit",
+            "icon": "compass",
+            "price": 0,
+            "service": "identity"
+        }
+    },
+    {
+        "id": "technology",
+        "kind": "service",
+        "updated": "2026-12-16T10:00:00Z",
+        "published": {
+            "en": {
+                "title": "Websites, software & spaces",
+                "summary": "Make a website easier to use, replace a manual task with software or redesign a shared workspace.",
+                "body": "A family completes a form online. A receptionist types it again. We follow that request from the screen to the front desk, then design the parts that need to change.\n\n- An editable website organised around visitors’ questions and next steps\n- A digital workflow with clear responsibilities and access for each role\n- A measured room plan and equipment choices suited to people of different ages and abilities\n\nYour staff try a working version before sign-off. Depending on the brief, you receive the website, application code or measured plans, along with instructions for the people who will maintain them."
+            },
+            "fr": {
+                "title": "Sites, logiciels et espaces",
+                "summary": "Simplifiez la navigation sur votre site, automatisez une tâche ou repensez un espace de travail partagé.",
+                "body": "Une famille remplit un formulaire en ligne. À l’accueil, un collègue saisit les mêmes informations. Nous suivons la demande de l’écran au comptoir pour concevoir ce qui doit changer.\n\n- Un site modifiable qui répond aux questions des visiteurs et facilite leurs démarches\n- Un circuit numérique avec des responsabilités et des droits d’accès adaptés à chaque rôle\n- Un plan coté et des équipements adaptés à des personnes d’âges et de capacités différents\n\nVotre équipe essaie une version fonctionnelle avant validation. Selon le projet, vous recevez le site, le code de l’application ou les plans cotés, avec les consignes d’entretien et de mise à jour."
+            },
+            "image": "console",
+            "icon": "layers",
+            "price": 0,
+            "service": "technology"
+        }
+    },
+    {
+        "id": "environment",
+        "kind": "service",
+        "updated": "2026-12-16T10:00:00Z",
+        "published": {
+            "en": {
+                "title": "Installation & training",
+                "summary": "Already have a system or equipment? We can handle the launch, set it up on site or train your staff.",
+                "body": "Who opens the office on Monday, restores access if someone is locked out or adjusts the equipment between shifts? We rehearse an ordinary working day and agree who handles each step.\n\n- A launch sequence with data checks, named owners and a fallback plan\n- Installed equipment checked in place with staff and visitors\n- Practical training, a handover record and an agreed support period\n\nYour team completes a real task independently. We agree which remaining issues need attention, who will resolve them and how to contact support."
+            },
+            "fr": {
+                "title": "Installation et formation",
+                "summary": "Vous avez déjà un logiciel ou du matériel ? Nous pouvons assurer la mise en service, l’installation sur place ou la formation du personnel.",
+                "body": "Qui ouvre le bureau lundi, rétablit un accès bloqué ou ajuste les équipements entre deux équipes ? Nous simulons une journée habituelle pour attribuer chaque responsabilité.\n\n- Un calendrier de lancement avec contrôle des données, responsables et solution de repli\n- Un équipement installé et vérifié sur place avec le personnel et les visiteurs\n- Une formation pratique, un dossier de passation et une période d’assistance convenue\n\nVotre équipe réalise une tâche réelle en autonomie. Nous identifions les questions en suspens, les personnes qui les traiteront et les moyens de joindre l’assistance."
+            },
+            "image": "environment",
+            "icon": "rocket",
+            "price": 0,
+            "service": "environment"
+        }
+    },
+    {
+        "id": "offer-purpose",
+        "kind": "offer",
+        "updated": "2026-12-16T10:00:00Z",
+        "published": {
+            "en": {
+                "title": "Purpose & positioning",
+                "summary": "Bring your leadership and frontline teams together around a clear reason for the work.",
+                "body": "One facilitated discovery workshop\nA map of the people you serve and their needs\nA one-page purpose and positioning statement",
+                "before": "Tell us where colleagues disagree about your purpose so we can plan one workshop with the right people.",
+                "deliverables": "You get a map of your audiences and their needs, plus a page explaining your purpose and what sets you apart.",
+                "after": "We help your team try the statement in a conversation with a new partner and flag any wording that needs work."
+            },
+            "fr": {
+                "title": "Mission et positionnement",
+                "summary": "Réunissez la direction et les équipes de terrain autour d’une mission commune.",
+                "body": "Un atelier de découverte animé\nUne cartographie des publics et de leurs besoins\nUne page sur votre raison d’être et votre positionnement",
+                "before": "Repérons les points de désaccord sur votre mission pour réunir les bonnes personnes lors d’un atelier.",
+                "deliverables": "Vous recevez une cartographie de vos publics et de leurs besoins, ainsi qu’une page sur votre mission et ce qui vous distingue.",
+                "after": "Nous vous aidons à tester cette présentation auprès d’un nouveau partenaire et à repérer les formulations à clarifier."
+            },
+            "image": "studio",
+            "icon": "target",
+            "price": 180000,
+            "service": "identity"
+        }
+    },
+    {
+        "id": "offer-voice",
+        "kind": "offer",
+        "updated": "2026-12-16T10:00:00Z",
+        "published": {
+            "en": {
+                "title": "Naming & messaging",
+                "summary": "Find the words to introduce your organisation and explain what each service does.",
+                "body": "Review of your current names and messages\nA short introduction and three service descriptions\nTone of voice guide with examples",
+                "before": "Share the names and messages you use today, including the questions people still ask after reading them.",
+                "deliverables": "You receive a short introduction, three service descriptions and a writing guide with examples in your own voice.",
+                "after": "We show a colleague how to adapt the same introduction for an email and a website."
+            },
+            "fr": {
+                "title": "Nom et messages",
+                "summary": "Trouvez les mots pour présenter votre organisation et expliquer chaque service.",
+                "body": "Revue de vos noms et messages actuels\nUne présentation courte et trois fiches de service\nUn guide de ton avec exemples",
+                "before": "Montrez-nous vos noms et messages actuels et les questions que vos lecteurs se posent encore.",
+                "deliverables": "Vous recevez une présentation courte, trois descriptions de services et un guide de rédaction avec des exemples adaptés à votre ton.",
+                "after": "Nous montrons à un membre de votre équipe comment adapter la même présentation à un courriel et à une page web."
+            },
+            "image": "identity",
+            "icon": "messages",
+            "price": 225000,
+            "service": "identity"
+        }
+    },
+    {
+        "id": "offer-identity",
+        "kind": "offer",
+        "updated": "2026-12-16T10:00:00Z",
+        "published": {
+            "en": {
+                "title": "Visual identity",
+                "summary": "Make your organisation recognisable in print, on screen and in everyday correspondence.",
+                "body": "Logo variations and a colour palette\nType, photography and layout guidelines\nEditable letterhead and presentation templates",
+                "before": "Bring your existing logo, if you have one, and two documents your team uses often.",
+                "deliverables": "Your kit includes SVG and PNG logos, a visual style guide with your colours, and editable letterhead and slide templates.",
+                "after": "We help staff choose the right logo file and prepare a letter without changing the master template."
+            },
+            "fr": {
+                "title": "Identité visuelle",
+                "summary": "Rendez votre organisation reconnaissable sur papier, à l’écran et dans vos courriers.",
+                "body": "Déclinaisons du logo et palette de couleurs\nGuide des polices, photos et mises en page\nModèles de courrier et de présentation modifiables",
+                "before": "Apportez votre logo si vous en avez un et deux documents que votre équipe utilise souvent.",
+                "deliverables": "Votre kit comprend les logos en SVG et PNG, une charte graphique et des modèles modifiables de papier à en-tête et de diapositives.",
+                "after": "Nous aidons vos collègues à choisir le bon fichier de logo et à préparer un courrier en préservant le modèle original."
+            },
+            "image": "kit",
+            "icon": "palette",
+            "price": 350000,
+            "service": "identity"
+        }
+    },
+    {
+        "id": "offer-technology",
+        "kind": "offer",
+        "updated": "2026-12-16T10:00:00Z",
+        "published": {
+            "en": {
+                "title": "Websites",
+                "summary": "Help people find what they need, make an enquiry and reach the right colleague.",
+                "body": "Five responsive pages with an editor\nEnquiry form and tracking board\nTesting on mobile and desktop",
+                "before": "We agree on the questions your five pages should answer and who will respond to enquiries.",
+                "deliverables": "You receive a five-page website tested on phones and computers, a page editor, an enquiry form and a tracking board.",
+                "after": "We show staff how to update a page and follow a test enquiry from the form to the tracking board."
+            },
+            "fr": {
+                "title": "Sites web",
+                "summary": "Aidez vos visiteurs à trouver la bonne information et à joindre la bonne personne.",
+                "body": "Cinq pages adaptatives avec éditeur\nFormulaire de demande et tableau de suivi\nTests sur téléphone et ordinateur",
+                "before": "Nous définissons avec vous les questions auxquelles répondront les cinq pages et la personne qui traitera les demandes.",
+                "deliverables": "Vous recevez un site de cinq pages testé sur téléphone et ordinateur, un éditeur, un formulaire et un tableau de suivi des demandes.",
+                "after": "Nous guidons votre équipe pour modifier une page et suivre une demande test du formulaire au tableau de suivi."
+            },
+            "image": "technology",
+            "icon": "monitor",
+            "price": 850000,
+            "service": "technology"
+        }
+    },
+    {
+        "id": "offer-software",
+        "kind": "offer",
+        "updated": "2026-12-16T10:00:00Z",
+        "published": {
+            "en": {
+                "title": "Software & workflows",
+                "summary": "Turn a repeated manual process into a shared application with clear responsibilities.",
+                "body": "One workflow from intake to approval\nRole-based views and a progress dashboard\nA working pilot with test records",
+                "before": "Walk us through one request and show us who receives it, checks it and gives final approval.",
+                "deliverables": "You get a working pilot for that process, with sample records, a view for each role and a progress dashboard.",
+                "after": "We review a test case with the people who handled it and identify changes to make before wider use."
+            },
+            "fr": {
+                "title": "Logiciels et processus",
+                "summary": "Transformez une tâche manuelle récurrente en application partagée aux responsabilités claires.",
+                "body": "Un circuit du dépôt à la validation\nVues par rôle et tableau de suivi\nUn pilote fonctionnel avec des dossiers fictifs",
+                "before": "Montrez-nous le parcours d’une demande et les personnes qui la reçoivent, la vérifient et la valident.",
+                "deliverables": "Vous recevez une application pilote fonctionnelle avec des dossiers fictifs, une vue par rôle et un tableau de suivi.",
+                "after": "Nous examinons un dossier test avec les personnes qui l’ont traité et relevons les ajustements à prévoir avant de généraliser l’outil."
+            },
+            "image": "console",
+            "icon": "code",
+            "price": 1250000,
+            "service": "technology"
+        }
+    },
+    {
+        "id": "offer-spaces",
+        "kind": "offer",
+        "updated": "2026-12-16T10:00:00Z",
+        "published": {
+            "en": {
+                "title": "Ergonomic spaces",
+                "summary": "Design a reception desk, classroom or office around the people who share it.",
+                "body": "One room assessment and measured layout\nFurniture and equipment shortlist\nFull-scale layout trial, excluding purchases",
+                "before": "Show us one room, who shares it and where people struggle to reach, see or move comfortably.",
+                "deliverables": "You receive a measured room plan and a shortlist of furniture and equipment to source separately.",
+                "after": "We test the layout at full scale with your team and point out any clearances to check before ordering."
+            },
+            "fr": {
+                "title": "Espaces ergonomiques",
+                "summary": "Concevez un accueil, une salle de classe ou un bureau adapté à ses utilisateurs.",
+                "body": "Diagnostic et plan coté d’une pièce\nSélection de mobilier et de matériel\nEssai à taille réelle, hors achats",
+                "before": "Montrez-nous la pièce et indiquez qui l’utilise et où il est difficile de voir, de circuler ou d’atteindre le matériel.",
+                "deliverables": "Vous recevez un plan coté de la pièce et une sélection de meubles et de matériel à vous procurer séparément.",
+                "after": "Nous testons le plan à taille réelle avec votre équipe et indiquons les espaces de passage à vérifier avant de commander."
+            },
+            "image": "environment",
+            "icon": "armchair",
+            "price": 250000,
+            "service": "technology"
+        }
+    },
+    {
+        "id": "offer-launch",
+        "kind": "offer",
+        "updated": "2026-12-16T10:00:00Z",
+        "published": {
+            "en": {
+                "title": "Launch & migration",
+                "summary": "Move an existing site or application into service without losing track of important records.",
+                "body": "Backup and test migration for one site\nLaunch checklist and rollback procedure\nAccess and data checks after launch",
+                "before": "Bring your existing website or application, even if another team built it, and identify the records that must carry over.",
+                "deliverables": "For one site, we back up the data, rehearse the migration and give you a launch checklist and a rollback procedure.",
+                "after": "After launch, we check that people can sign in and that key records match the originals."
+            },
+            "fr": {
+                "title": "Mise en ligne et migration",
+                "summary": "Mettez un site ou une application en service en gardant la trace de vos dossiers.",
+                "body": "Sauvegarde et migration test d’un site\nListe de contrôle et procédure de retour arrière\nVérification des accès et données après lancement",
+                "before": "Présentez-nous votre site ou application, même si une autre équipe l’a créé, et précisez les données à conserver.",
+                "deliverables": "Pour un site, nous sauvegardons les données, testons la migration et vous remettons une liste de contrôle et une procédure de retour arrière.",
+                "after": "Après la mise en ligne, nous vérifions les accès et comparons les données essentielles aux originaux."
+            },
+            "image": "technology",
+            "icon": "cloud",
+            "price": 300000,
+            "service": "environment"
+        }
+    },
+    {
+        "id": "offer-environment",
+        "kind": "offer",
+        "updated": "2026-12-16T10:00:00Z",
+        "published": {
+            "en": {
+                "title": "Installation & fit-out",
+                "summary": "Set up an approved room layout and check it with each person who works there.",
+                "body": "Installation of one workstation with client-supplied equipment\nCable management and personal adjustments\nOn-site checks and a signed equipment record",
+                "before": "Share your approved layout and confirm which desk, screen and other equipment you will supply.",
+                "deliverables": "You get one installed workstation with your equipment, neatly routed cables and a signed equipment record.",
+                "after": "We check the workstation on site with each user and show them how to adjust it between shifts."
+            },
+            "fr": {
+                "title": "Installation et aménagement",
+                "summary": "Réalisez un aménagement validé et vérifiez-le avec chaque personne qui y travaille.",
+                "body": "Installation d’un poste avec le matériel fourni par le client\nGestion des câbles et réglages personnalisés\nContrôles sur place et inventaire signé",
+                "before": "Transmettez-nous le plan validé et précisez quels meubles, écrans et autres équipements vous fournirez.",
+                "deliverables": "Nous installons un poste avec votre matériel, organisons les câbles et vous remettons un inventaire signé.",
+                "after": "Sur place, nous vérifions le poste avec chaque utilisateur et lui montrons comment refaire les réglages à la relève."
+            },
+            "image": "environment",
+            "icon": "wrench",
+            "price": 150000,
+            "service": "environment"
+        }
+    },
+    {
+        "id": "offer-training",
+        "kind": "offer",
+        "updated": "2026-12-16T10:00:00Z",
+        "published": {
+            "en": {
+                "title": "Training & support",
+                "summary": "Give colleagues a chance to practise the work and get help after handover.",
+                "body": "One practical team training session\nAn illustrated guide to routine tasks\nTwo weeks of follow-up support",
+                "before": "Tell us which tools you already use and which tasks colleagues still need help completing.",
+                "deliverables": "Your team practises those tasks in one hands-on session and keeps an illustrated guide for daily use.",
+                "after": "For two weeks after the session, we answer questions as colleagues put their training into practice."
+            },
+            "fr": {
+                "title": "Formation et assistance",
+                "summary": "Permettez à chacun de s’exercer et de poser ses questions après la passation.",
+                "body": "Une séance pratique en équipe\nUn guide illustré des tâches courantes\nDeux semaines d’assistance après la formation",
+                "before": "Indiquez-nous les outils que vous utilisez déjà et les tâches pour lesquelles vos collègues ont encore besoin d’aide.",
+                "deliverables": "Votre équipe s’exerce à ces tâches pendant une séance pratique et conserve un guide illustré pour le quotidien.",
+                "after": "Pendant les deux semaines qui suivent la séance, nous répondons aux questions de vos collègues sur la mise en pratique."
+            },
+            "image": "school",
+            "icon": "graduation",
+            "price": 120000,
+            "service": "environment"
+        }
+    },
+    {
+        "id": "school",
+        "kind": "work",
+        "updated": "2026-12-16T10:00:00Z",
+        "published": {
+            "en": {
+                "title": "A school admissions kit",
+                "summary": "A bilingual concept that gives families the same clear next step on a phone, in a printed pack or at the school office.",
+                "body": "The admissions team needs to update dates and document requirements each term. Families may receive a forwarded screenshot long after the original letter was sent.\n\nUse a common heading for the school year and entry level. Put the deadline, documents and admissions contact in the same order across every format.\n\n- An English and French checklist that fits on one printed page\n- A mobile invitation with the school year and deadline visible together\n- An editable letter with a dedicated field for the next appointment\n\nAsk a parent to identify the deadline and the documents to bring, then ask a staff member to prepare the next term’s pack without design help."
+            },
+            "fr": {
+                "title": "Un dossier d’admission scolaire",
+                "summary": "Un projet de supports bilingues pour guider les familles sur téléphone, sur papier et au secrétariat de l’école.",
+                "body": "Le service des admissions actualise régulièrement les dates et les pièces à fournir. Une capture d’écran peut encore circuler entre parents des semaines après l’envoi du courrier.\n\nFaire figurer l’année scolaire et la classe demandée dans un en-tête commun. Présenter la date limite, les pièces à fournir et le contact dans le même ordre sur chaque support.\n\n- Une liste des pièces à fournir en français et en anglais, sur une page par langue\n- Une invitation lisible sur téléphone qui présente ensemble l’année scolaire et la date limite\n- Un courrier modifiable avec un emplacement pour le prochain rendez-vous\n\nDemander à un parent de retrouver la date limite et les pièces à apporter, puis à un membre du personnel de préparer le prochain dossier sans aide graphique."
+            },
+            "image": "school",
+            "icon": "palette",
+            "category": "identity",
+            "price": 0,
+            "service": "identity"
+        }
+    },
+    {
+        "id": "library",
+        "kind": "work",
+        "updated": "2026-12-16T10:00:00Z",
+        "published": {
+            "en": {
+                "title": "A library open on any screen",
+                "summary": "A mobile website concept for families who need branch hours, directions and a place at a reading session.",
+                "body": "A parent who sees a poster on a Friday evening needs to know whether the right branch opens on Saturday, accepts children of that age and still has places.\n\nPut opening hours beside the branch name. Give each session its own page with the age range, remaining places and a short reservation form.\n\n- A branch page with today’s opening hours and accessible entrances\n- A calendar filtered by age, location and date\n- An editor view where staff can change a session or close bookings\n\nAsk a parent on a phone to find a Saturday session for a seven-year-old. Then ask library staff to cancel the session and check that the update is visible everywhere."
+            },
+            "fr": {
+                "title": "Une bibliothèque à portée de main",
+                "summary": "Un projet de site mobile pour trouver les horaires, préparer sa visite et réserver une place à un atelier de lecture.",
+                "body": "Un parent découvre une affiche le vendredi soir. Il veut savoir si la bonne bibliothèque ouvre le samedi, accueille son enfant et dispose encore de places.\n\nAfficher les horaires à côté du nom de la bibliothèque. Consacrer une page à chaque atelier avec la tranche d’âge, les places restantes et un formulaire de réservation court.\n\n- Une page par établissement avec les horaires du jour et les entrées accessibles\n- Un agenda par âge, lieu et date\n- Un espace où le personnel peut modifier un atelier ou fermer les inscriptions\n\nDemander à un parent de trouver sur son téléphone un atelier du samedi pour un enfant de sept ans. Faire annuler la séance par le personnel et vérifier que la mise à jour apparaît partout."
+            },
+            "image": "identity",
+            "icon": "monitor",
+            "category": "website",
+            "price": 0,
+            "service": "technology"
+        }
+    },
+    {
+        "id": "ngo",
+        "kind": "work",
+        "updated": "2026-12-16T10:00:00Z",
+        "published": {
+            "en": {
+                "title": "From application to review",
+                "summary": "A proposed application portal for an NGO that runs calls for grants in English and French.",
+                "body": "Applicants need to know their files arrived. A small programme team needs to see which submissions still require a reviewer, without circulating attachments by email.\n\nGive each application a reference and a clear status. Separate completeness checks from assessment so reviewers only see submissions assigned to them.\n\n- A short eligibility check before applicants prepare supporting files\n- A submission receipt with a reference and the next expected update\n- A staff queue for incomplete, unassigned and reviewed applications\n\nUse fictional applications to test a missing file, an interrupted upload and a reviewer reassignment. Check that the former reviewer loses access."
+            },
+            "fr": {
+                "title": "Du dépôt à l’évaluation",
+                "summary": "Un projet de portail pour une ONG qui lance des appels à projets en français et en anglais.",
+                "body": "Les candidats veulent savoir si leurs fichiers sont arrivés. L’équipe doit repérer les dossiers en attente d’attribution tout en évitant de faire circuler les pièces jointes par courriel.\n\nAttribuer une référence et un statut à chaque dossier. Distinguer la vérification des pièces de l’évaluation et limiter l’accès de chaque évaluateur aux dossiers qui lui sont confiés.\n\n- Une vérification rapide des critères d’éligibilité avant la préparation des pièces\n- Un accusé de réception indiquant la référence et la date prévue des prochaines nouvelles\n- Une vue des dossiers incomplets, à attribuer ou déjà évalués\n\nSimuler une pièce manquante, un envoi interrompu et un changement d’évaluateur avec des dossiers fictifs. Vérifier que le premier évaluateur perd son accès."
+            },
+            "image": "console",
+            "icon": "code",
+            "category": "technology",
+            "price": 0,
+            "service": "technology"
+        }
+    },
+    {
+        "id": "reception",
+        "kind": "work",
+        "updated": "2026-12-16T10:00:00Z",
+        "published": {
+            "en": {
+                "title": "One counter, two shifts",
+                "summary": "A reception desk concept for a shared team that needs to greet visitors, check appointments and handle documents.",
+                "body": "Staff change shifts at the same desk. A wide monitor can block eye contact, and the next visitor in line may see a private document on the counter.\n\nMark out the counter at full scale. Separate the visitor writing surface from the staff work area and test the position of each device before purchase.\n\n- A visitor writing surface with a clear approach for seated users\n- An adjustable screen positioned away from the queue\n- A shared printer and document tray within reach of both shifts\n\nInvite staff from each shift and a seated visitor to rehearse a check-in. Observe where people reach, turn or lose sight of each other."
+            },
+            "fr": {
+                "title": "Un comptoir pour deux équipes",
+                "summary": "Un projet de poste d’accueil partagé pour recevoir les visiteurs, vérifier les rendez-vous et échanger des documents.",
+                "body": "Deux équipes se relaient au même poste. Un grand écran peut masquer le visage du visiteur et les personnes dans la file risquent de voir un document confidentiel posé sur le comptoir.\n\nReproduire le comptoir à taille réelle. Séparer la surface où le visiteur écrit du plan de travail du personnel et tester la place de chaque appareil avant l’achat.\n\n- Une tablette où une personne assise peut s’installer pour écrire\n- Un écran réglable orienté à l’abri des regards dans la file\n- Une imprimante et un bac à documents à portée de main pour les deux équipes\n\nSimuler un accueil avec les deux équipes et une personne assise. Observer les gestes qui obligent à se pencher, à se tourner ou à perdre le contact visuel."
+            },
+            "image": "environment",
+            "icon": "armchair",
+            "category": "environment",
+            "price": 0,
+            "service": "environment"
+        }
+    },
+    {
+        "id": "brand-guide",
+        "kind": "article",
+        "updated": "2026-12-16T10:00:00Z",
+        "published": {
+            "en": {
+                "title": "Can your team use the brand guide?",
+                "summary": "A routine letter can tell you whether the identity system works on an ordinary working day.",
+                "body": "Start with the last letter sent\nFind a notice that went to families, donors or partners. Ask the author where they found the template and how they knew it was current. The answer tells you where to put the master file.\n\nChange the difficult parts\nTry a longer recipient name, a French subject line and a second page. Watch the spacing around the logo and signature. Build a second layout into the template if staff regularly have to shrink the text.\n\nHand it to a colleague\nAsk someone outside communications to prepare a fresh notice and export a PDF. Write down the first question they ask. Add that answer beside the template, then repeat the exercise."
+            },
+            "fr": {
+                "title": "Votre charte graphique sert-elle au quotidien ?",
+                "summary": "Un simple courrier permet de vérifier si vos équipes peuvent appliquer la charte dans leur travail courant.",
+                "body": "Reprenez le dernier courrier envoyé\nChoisissez une note destinée aux familles, aux donateurs ou aux partenaires. Demandez à la personne qui l’a rédigée où elle a trouvé le modèle et comment elle a vérifié sa version. Sa réponse vous aidera à choisir où ranger le fichier de référence.\n\nTestez les cas difficiles\nEssayez un nom plus long, un objet sur deux lignes et une deuxième page. Observez les espaces autour du logo et de la signature. Si le personnel réduit souvent la taille du texte, prévoyez une seconde mise en page.\n\nConfiez le modèle à un collègue\nDemandez à une personne extérieure au service communication de créer une note et de l’exporter en PDF. Relevez sa première question. Placez la réponse à côté du modèle et recommencez le test."
+            },
+            "image": "identity",
+            "icon": "book",
+            "price": 0,
+            "service": "identity"
+        }
+    },
+    {
+        "id": "handoffs",
+        "kind": "article",
+        "updated": "2026-12-16T10:00:00Z",
+        "published": {
+            "en": {
+                "title": "Where does an enquiry get stuck?",
+                "summary": "Follow a single request through your team before choosing what to automate.",
+                "body": "Trace the route\nPick a recent enquiry and remove identifying details. On one sheet, record when it arrived, who saw it, where they entered the details and when the sender received a useful reply.\n\nLook for waiting time\nCircle the points where the request sat untouched. If a shared inbox leaves everyone assuming a colleague has replied, give each enquiry a named owner and a next action.\n\nTest a day of absence\nImagine the owner is away tomorrow. Can a colleague find the last message and see what was promised? Try a handover with a sample request before automating reminders."
+            },
+            "fr": {
+                "title": "Où les demandes restent-elles en attente ?",
+                "summary": "Avant de choisir les tâches à automatiser, suivez le parcours d’une demande au sein de votre équipe.",
+                "body": "Retracez le parcours\nChoisissez une demande récente et retirez les renseignements personnels. Sur une feuille, notez l’heure d’arrivée, le premier destinataire, l’endroit où il a saisi les informations et le moment où l’expéditeur a reçu une réponse utile.\n\nRepérez les temps morts\nEntourez les étapes où personne n’a traité la demande. Si chacun pense qu’un collègue a déjà répondu dans la boîte partagée, attribuez chaque demande à une personne et précisez la prochaine action.\n\nSimulez une absence\nImaginez que la personne responsable soit absente demain. Un collègue peut-il retrouver le dernier message et les engagements pris ? Faites un essai de passation avec une demande fictive avant d’automatiser les rappels."
+            },
+            "image": "technology",
+            "icon": "messages",
+            "price": 0,
+            "service": "technology"
+        }
+    },
+    {
+        "id": "shared-desk",
+        "kind": "article",
+        "updated": "2026-12-16T10:00:00Z",
+        "published": {
+            "en": {
+                "title": "Try the desk before you buy it",
+                "summary": "Masking tape, a spare table and a few minutes with each shift can reveal problems a floor plan misses.",
+                "body": "Mark out the footprint\nUse tape to mark the proposed furniture on the floor. Include the space taken by an open drawer, a chair pulled back and a visitor waiting with a bag.\n\nRehearse a real task\nPlace the screen, keyboard and a box the size of the printer on the table. Ask each person to greet a visitor, check a booking and pass over a document. Note every awkward turn.\n\nChange one thing and repeat\nMove the printer or change the screen position and run the same task again. Record the preferred arrangement and the adjustments each shift needs. Use those notes when comparing supplier quotes."
+            },
+            "fr": {
+                "title": "Essayez le bureau avant de l’acheter",
+                "summary": "Un rouleau de ruban adhésif, une table et quelques minutes avec chaque équipe peuvent révéler ce qui échappe au plan.",
+                "body": "Délimitez l’espace au sol\nMarquez l’emplacement du futur mobilier avec du ruban adhésif. Prévoyez la place que prennent un tiroir ouvert, une chaise reculée et une personne qui attend avec un sac.\n\nReproduisez une tâche courante\nPosez sur la table un écran, un clavier et une boîte de la taille de l’imprimante. Demandez à chacun d’accueillir une personne, de vérifier un rendez-vous et de remettre un document. Relevez les mouvements gênants.\n\nModifiez un élément à la fois\nDéplacez l’imprimante ou réorientez l’écran, puis répétez la même tâche. Notez la disposition retenue et les réglages nécessaires à chaque équipe. Appuyez-vous sur ces observations pour comparer les devis."
+            },
+            "image": "environment",
+            "icon": "armchair",
+            "price": 0,
+            "service": "environment"
+        }
+    }
+]

@@ -1,0 +1,176 @@
+<?php
+
+namespace Modules\Portal\Services;
+
+use App\Contracts\Access\AccessControl;
+use App\Contracts\Delivery\ClientProject;
+use App\Contracts\Delivery\ClientProjects;
+use App\Contracts\Delivery\ClientReviews;
+use App\Contracts\Finance\ClientInvoices;
+use App\Contracts\Sales\ClientContacts;
+use App\Contracts\Support\ClientSupport;
+use App\Contracts\Support\ProjectTickets;
+use App\Models\Membership;
+use App\Models\Organization;
+use App\Models\User;
+use App\Support\PeopleDirectory;
+use Modules\Portal\Models\PortalAccess;
+
+final class PortalProjectData
+{
+    public function __construct(
+        private readonly AccessControl $access,
+        private readonly ClientProjects $projects,
+        private readonly ClientContacts $contacts,
+        private readonly ClientSupport $support,
+        private readonly ClientInvoices $invoices,
+    ) {}
+
+    /** @return array<string, mixed> */
+    public function staffOverview(Organization $organization, Membership $membership): array
+    {
+        $projects = [];
+        foreach ($this->projects->projects($organization->id) as $project) {
+            $projects[$project->id] = self::project($project) + ['accountId' => (string) $project->accountId];
+        }
+        $contacts = [];
+        foreach ($this->contacts->contacts($organization->id) as $contact) {
+            $contacts[$contact->id] = ['id' => (string) $contact->id, 'name' => $contact->name, 'email' => $contact->email, 'accountId' => (string) $contact->accountId];
+        }
+
+        $grants = [];
+        $rows = PortalAccess::query()
+            ->where('organization_id', $organization->id)
+            ->with('user')
+            ->orderByDesc('id')
+            ->get();
+        foreach ($rows as $grant) {
+            $grants[] = [
+                'id' => (string) $grant->id,
+                'projectId' => (string) $grant->project_id,
+                'lastVisit' => $grant->getAttribute('last_visited_at'),
+                'avatar' => $grant->user->avatar_path ? route('portal.staff.avatar', [$organization, $grant, PeopleDirectory::version($grant->user)], false) : null,
+                'contact' => $contacts[$grant->contact_id]['name'] ?? 'Client contact',
+                'user' => $grant->user->name,
+                'email' => $grant->user->email,
+                'canApprove' => $grant->can_approve,
+                'active' => $grant->isActive(),
+                'expires' => $grant->expires_at?->toIso8601String() ?? '',
+                'revoked' => $grant->revoked_at?->toIso8601String() ?? '',
+                'created' => $grant->created_at->toIso8601String(),
+            ];
+        }
+
+        $permissions = $this->access->effectivePermissionCodes($membership);
+        $canManage = in_array('portal.manage', $permissions, true) || in_array('access.manage', $permissions, true);
+
+        return [
+            'organization' => [
+                'id' => $organization->id,
+                'name' => $organization->name,
+                'slug' => $organization->slug,
+            ],
+            'grants' => $grants,
+            'decisions' => app(ClientReviews::class)->decisions($organization->id, array_keys($projects)),
+            'open' => app(ProjectTickets::class)->openByProject($organization->id),
+            'projects' => array_values($projects),
+            'contacts' => array_values($contacts),
+            'users' => ! $canManage ? [] : User::query()
+                ->whereDoesntHave('memberships', fn ($q) => $q->where('organization_id', $organization->id))
+                ->orderBy('name')
+                ->limit(100)
+                ->get(['id', 'name', 'email'])
+                ->map(static fn (User $u): array => ['id' => (string) $u->id, 'name' => $u->name, 'email' => $u->email])
+                ->all(),
+            'canManage' => $canManage,
+        ];
+    }
+
+    /**
+     * Strictly client-safe projection: versions shared for review, the
+     * client conversation and the client's requests; never internal
+     * forecasts, budgets, risks or internal threads.
+     *
+     * @return array<string, mixed>
+     */
+    public function clientProjection(Organization $organization, ClientProject $project, PortalAccess $access, User $user): array
+    {
+        $available = [];
+        $grants = PortalAccess::query()
+            ->where('organization_id', $organization->id)
+            ->where('user_id', $user->id)
+            ->get();
+        $allowed = $grants->filter(fn (PortalAccess $grant) => $grant->isActive())->keyBy('project_id');
+        foreach ($this->projects->projects($organization->id) as $other) {
+
+            if ($allowed->has($other->id) && $other->clientAccess) {
+                $available[] = ['id' => (string) $other->id, 'name' => $other->name, 'client' => $other->client];
+            }
+        }
+
+        $files = [];
+        foreach ($this->projects->sharedVersions($organization->id, $project->id) as $version) {
+            $files[] = [
+                'id' => (string) $version->id,
+                'title' => $version->title,
+                'url' => str_starts_with($version->url, 'versions/') ? '/portal/'.$organization->slug.'/projects/'.$project->id.'/'.$version->url : $version->url,
+                'description' => $version->description,
+                'created' => $version->created,
+                'status' => $version->status,
+                'comments' => array_map(static fn ($c): array => ['id' => (string) $c->id, 'author' => $c->author, 'body' => $c->body, 'at' => $c->at, 'fromClient' => $c->fromClient], $version->comments),
+            ];
+        }
+
+        $messages = [];
+        foreach ($this->support->conversation($organization->id, $project->id) as $message) {
+            $messages[] = [
+                'id' => (string) $message->id,
+                'author' => $message->fromClient ? $project->client : 'Elcomware',
+                'fromClient' => $message->fromClient,
+                'body' => $message->body,
+                'at' => $message->at,
+            ];
+        }
+
+        $tickets = [];
+        foreach ($this->support->requests($organization->id, $project->id, $access->id) as $request) {
+            $tickets[] = [
+                'id' => (string) $request->id,
+                'title' => $request->title,
+                'body' => $request->body,
+                'status' => $request->status,
+                'at' => $request->at,
+                'owner' => $request->ownerName,
+                'replies' => array_map(static fn ($r): array => ['id' => (string) $r->id, 'author' => $r->author, 'body' => $r->body, 'at' => $r->at, 'fromClient' => $r->fromClient, 'files' => array_map(fn ($a) => ['title' => $a['title'], 'url' => '/portal/'.$organization->slug.'/projects/'.$project->id.'/tickets/'.$request->id.'/assets/'.$a['asset']], $r->files)], $request->replies),
+            ];
+        }
+
+        return [
+            'organization' => ['name' => $organization->name, 'slug' => $organization->slug],
+            'project' => self::project($project),
+            'projects' => $available,
+            'access' => ['canApprove' => $access->can_approve, 'expires' => $access->expires_at?->toIso8601String()],
+            'invoices' => $this->invoices->issued($organization->id, $project->accountId, $project->id),
+            'updates' => $this->projects->updates($organization->id, $project->id), 'files' => $files,
+            'messages' => $messages,
+            'tickets' => $tickets,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private static function project(ClientProject $project): array
+    {
+        return [
+            'id' => (string) $project->id,
+            'code' => $project->code,
+            'name' => $project->name,
+            'client' => $project->client,
+            'owner' => $project->ownerName,
+            'due' => $project->due ?? '',
+            'stage' => $project->stage,
+            'clientAccess' => $project->clientAccess,
+            'tasksTotal' => $project->tasksTotal,
+            'tasksDone' => $project->tasksDone,
+        ];
+    }
+}

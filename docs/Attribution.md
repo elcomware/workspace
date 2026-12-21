@@ -1,6 +1,6 @@
 # Attribution
 
-The Laravel application derives from [laravel/react-starter-kit](https://github.com/laravel/react-starter-kit), retrieved 17 December 2026. Dependency versions and licences are recorded in composer.lock and package-lock.json. Laravel starter kit code is distributed under the MIT licence. The original Elcomware prototype and its brand artwork remain separate project materials. See [Inter licence](../public/inter-variable-OFL.txt) and [prototype assets](prototype-v11/docs/Assets.md).
+The Laravel application derives from [laravel/react-starter-kit](https://github.com/laravel/react-starter-kit), retrieved 17 December 2026. Dependency versions and licences are recorded in composer.lock and package-lock.json. Laravel starter kit code is distributed under the MIT licence. The original Elcomware prototype and its brand artwork remain separate project materials. See [Inter licence](../public/fonts/inter-variable-OFL.txt) and [prototype assets](prototype-v11/docs/Assets.md).
 
 ## MIT licence for Laravel starter code
 

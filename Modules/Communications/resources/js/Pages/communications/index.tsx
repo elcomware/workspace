@@ -1,0 +1,897 @@
+import { useFormat, type Formatter } from '@/lib/format';
+import { Head, router } from '@inertiajs/react';
+import {
+    CheckCheck,
+    ContactRound,
+    Inbox,
+    ListFilter,
+    Mail,
+    MessagesSquare,
+    PencilLine,
+    Search,
+    Send,
+    UsersRound,
+    X,
+} from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+    DataTable,
+    type DataColumn,
+    type DataQuery,
+    type DataServerState,
+} from '@/components/v11/DataTable';
+import { actionIcons } from '@/components/v11/actionIcons';
+import { HelpTip } from '@/components/v11/HelpTip';
+
+type Message = {
+    id: number;
+    direction: 'client' | 'team';
+    body: string;
+    sent_at: string;
+    read: boolean;
+};
+
+type Conversation = {
+    id: number;
+    title: string;
+    contact_name: string;
+    channel: string;
+    contact: string;
+    topic: string | null;
+    stage: string | null;
+    summary: string | null;
+    next_action: string | null;
+    owner: string | null;
+    created_at: string;
+    messages: Message[];
+};
+
+type ThreadRow = {
+    id: number;
+    title: string;
+    contact_name: string;
+    contact: string;
+    channel: string;
+    topic: string;
+    stage: string;
+    owner: string;
+    messages: number;
+    unread: number;
+    read_state: string;
+    snippet: string;
+    updated: string;
+};
+
+type MailQueueRow = {
+    id: number;
+    document_title: string;
+    revision: number;
+    recipient: string;
+    status: string;
+    provider_ref: string;
+    send_after: string;
+    sent_at: string | null;
+};
+
+type TablePayload<T> = {
+    rows: T[];
+    serverState: DataServerState;
+};
+
+type Props = {
+    organization: { id: number; name: string; slug: string };
+    conversations: Conversation[];
+    canManage: boolean;
+    view?: 'inbox' | 'threads' | 'queue';
+    threadTable?: TablePayload<ThreadRow>;
+    mailQueueTable?: TablePayload<MailQueueRow>;
+};
+
+const shortDate = (formatter: Formatter, iso: string, dateOnly = false) => {
+    return !Number.isFinite(Date.parse(iso))
+        ? ''
+        : dateOnly
+          ? formatter.date(iso)
+          : formatter.dateTime(iso);
+};
+const initials = (text: string) =>
+    text
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((word) => word[0])
+        .join('')
+        .toUpperCase();
+const channels: Record<string, string> = {
+    email: 'Email',
+    phone: 'Phone',
+    whatsapp: 'WhatsApp',
+};
+
+function threads(conversations: Conversation[]) {
+    return conversations
+        .map((c) => {
+            const messages = [...c.messages].sort((a, b) =>
+                a.sent_at.localeCompare(b.sent_at),
+            );
+            const unread = messages.filter(
+                (m) => m.direction === 'client' && !m.read,
+            ).length;
+            const latest = messages.at(-1);
+            return {
+                c,
+                messages,
+                unread,
+                latest,
+                stamp: latest?.sent_at ?? c.created_at,
+            };
+        })
+        .sort((a, b) => b.stamp.localeCompare(a.stamp));
+}
+
+function openParam(): number | null {
+    if (typeof window === 'undefined') return null;
+    const raw = new URLSearchParams(window.location.search).get('open');
+    return raw ? Number(raw) || null : null;
+}
+
+export default function CommunicationsIndex({
+    organization,
+    conversations,
+    canManage,
+    view: initialView = 'inbox',
+    threadTable,
+    mailQueueTable,
+}: Props) {
+    const formatter = useFormat();
+    const base = `/work/${organization.slug}/communications`;
+    const [tab, setTab] = useState<'inbox' | 'threads' | 'queue'>(initialView);
+    const [id, setId] = useState<number | null>(openParam);
+    const [query, setQuery] = useState('');
+    const [unreadOnly, setUnreadOnly] = useState(false);
+    const [choosing, setChoosing] = useState(false);
+    const [preview, setPreview] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const [drafts, setDrafts] = useState<Record<string, string>>({});
+    const threadBody = useRef<HTMLDivElement>(null);
+
+    const switchTab = (next: 'inbox' | 'threads' | 'queue') => {
+        setTab(next);
+        router.get(base, next === 'inbox' ? {} : { view: next }, {
+            preserveScroll: true,
+            preserveState: true,
+            replace: true,
+        });
+    };
+
+    const queryTable = (nextView: 'threads' | 'queue', q: DataQuery) => {
+        router.get(
+            base,
+            {
+                view: nextView,
+                page: q.page,
+                per_page: q.perPage,
+                ...(q.search ? { search: q.search } : {}),
+                ...(q.sort ? { sort: q.sort.key, dir: q.sort.dir } : {}),
+                ...(Object.keys(q.filters).length
+                    ? { filters: q.filters }
+                    : {}),
+            },
+            { preserveScroll: true, preserveState: true, replace: true },
+        );
+    };
+
+    const threadColumns: DataColumn<ThreadRow>[] = [
+        {
+            key: 'title',
+            label: 'Conversation',
+            value: (r) => r.title,
+            render: (r) => (
+                <button
+                    type="button"
+                    className="dt-link"
+                    onClick={() => {
+                        setId(r.id);
+                        setTab('inbox');
+                        window.history.replaceState(
+                            window.history.state,
+                            '',
+                            `${base}?open=${r.id}`,
+                        );
+                    }}
+                >
+                    <strong>{r.title}</strong>
+                </button>
+            ),
+        },
+        {
+            key: 'contact',
+            label: 'Contact',
+            value: (r) => r.contact_name,
+        },
+        {
+            key: 'channel',
+            label: 'Channel',
+            filter: true,
+            value: (r) => r.channel,
+            render: (r) => channels[r.channel] ?? r.channel,
+        },
+        {
+            key: 'read_state',
+            label: 'State',
+            filter: true,
+            sortable: false,
+            value: (r) => r.read_state,
+            render: (r) => (
+                <span className={r.unread > 0 ? 'comm-count' : 'dt-muted'}>
+                    {r.unread > 0 ? `${r.unread} unread` : 'Read'}
+                </span>
+            ),
+        },
+        {
+            key: 'messages',
+            label: 'Messages',
+            align: 'right',
+            value: (r) => r.messages,
+        },
+        {
+            key: 'owner',
+            label: 'Owner',
+            sortable: false,
+            hidden: true,
+            value: (r) => r.owner,
+        },
+        {
+            key: 'updated',
+            label: 'Updated',
+            value: (r) => r.updated,
+            render: (r) => shortDate(formatter, r.updated),
+        },
+    ];
+
+    const mailColumns: DataColumn<MailQueueRow>[] = [
+        {
+            key: 'recipient',
+            label: 'Recipient',
+            value: (r) => r.recipient,
+        },
+        {
+            key: 'document_title',
+            label: 'Document',
+            sortable: false,
+            value: (r) => `${r.document_title} rev ${r.revision}`,
+        },
+        {
+            key: 'status',
+            label: 'Status',
+            filter: true,
+            value: (r) => r.status,
+        },
+        {
+            key: 'provider_ref',
+            label: 'Reference',
+            sortable: false,
+            value: (r) => r.provider_ref,
+        },
+        {
+            key: 'send_after',
+            label: 'Scheduled',
+            value: (r) => r.send_after,
+            render: (r) => shortDate(formatter, r.send_after),
+        },
+        {
+            key: 'sent_at',
+            label: 'Sent',
+            value: (r) => r.sent_at ?? '',
+            render: (r) => (r.sent_at ? shortDate(formatter, r.sent_at) : '—'),
+        },
+    ];
+
+    const list = threads(conversations);
+    const total = list.reduce((n, t) => n + t.unread, 0);
+    const needle = query.trim().toLocaleLowerCase();
+    const results = list.filter(
+        ({ c, messages, unread }) =>
+            (!unreadOnly || unread > 0) &&
+            [
+                c.contact_name,
+                c.title,
+                c.contact,
+                c.summary ?? '',
+                ...messages.map((m) => m.body),
+            ].some((t) => t.toLocaleLowerCase().includes(needle)),
+    );
+    const active = id ? list.find((t) => t.c.id === id) : results[0];
+    const lead = active?.c;
+    const key = (lead?.id ?? '') + (preview ? ':client' : ':team');
+    const body = drafts[key] ?? '';
+    const side = preview ? 'client' : 'team';
+
+    const go = (next: number | null) => {
+        setId(next);
+        const target = new URL(window.location.href);
+        if (next) target.searchParams.set('open', String(next));
+        else target.searchParams.delete('open');
+        window.history.replaceState(window.history.state, '', target);
+    };
+    const select = (next: number | null) => {
+        setPreview(false);
+        setChoosing(false);
+        go(next);
+    };
+
+    useEffect(() => {
+        if (threadBody.current)
+            threadBody.current.scrollTop = threadBody.current.scrollHeight;
+    }, [lead?.id, active?.latest?.id]);
+
+    const markRead = () => {
+        if (!lead || busy) return;
+        router.post(
+            `${base}/conversations/${lead.id}/read`,
+            {},
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onStart: () => setBusy(true),
+                onFinish: () => setBusy(false),
+            },
+        );
+    };
+
+    const send = (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        if (!lead || !body.trim() || busy) return;
+        const wasPreview = preview;
+        router.post(
+            `${base}/conversations/${lead.id}/messages`,
+            { body: body.trim(), direction: side },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onStart: () => setBusy(true),
+                onFinish: () => setBusy(false),
+                onSuccess: () => {
+                    setDrafts((d) => ({ ...d, [key]: '' }));
+                    if (!id) go(lead.id);
+                    if (wasPreview) setPreview(false);
+                },
+            },
+        );
+    };
+
+    return (
+        <>
+            <Head title="Inbox" />
+            <div className="comm-root">
+                <div className="comm-toolbar">
+                    <div
+                        className="suite-tabs ws-view-strip"
+                        role="tablist"
+                        aria-label="Inbox views"
+                    >
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={tab === 'inbox'}
+                            aria-current={tab === 'inbox' ? 'page' : undefined}
+                            onClick={() => switchTab('inbox')}
+                        >
+                            <Inbox size={15} />
+                            Inbox
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={tab === 'threads'}
+                            aria-current={
+                                tab === 'threads' ? 'page' : undefined
+                            }
+                            onClick={() => switchTab('threads')}
+                        >
+                            <ListFilter size={15} />
+                            All threads
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={tab === 'queue'}
+                            aria-current={tab === 'queue' ? 'page' : undefined}
+                            onClick={() => switchTab('queue')}
+                        >
+                            <Mail size={15} />
+                            Mail queue
+                        </button>
+                    </div>
+                    <p className="comm-summary" aria-live="polite">
+                        <span>
+                            <Mail size={17} />
+                            <strong>{total}</strong> unread
+                        </span>
+                        <span>
+                            <MessagesSquare size={17} />
+                            <strong>{list.length}</strong>{' '}
+                            {list.length === 1
+                                ? 'conversation'
+                                : 'conversations'}
+                        </span>
+                    </p>
+                    {tab === 'inbox' &&
+                        (list.length ? (
+                            <button
+                                className="comm-button comm-primary"
+                                disabled={busy}
+                                onClick={() => {
+                                    setChoosing(true);
+                                    setQuery('');
+                                    setUnreadOnly(false);
+                                    setPreview(false);
+                                }}
+                            >
+                                <PencilLine size={16} />
+                                New message
+                            </button>
+                        ) : (
+                            <button
+                                className="comm-button comm-primary"
+                                onClick={() =>
+                                    router.visit(
+                                        `/work/${organization.slug}/sales`,
+                                    )
+                                }
+                            >
+                                <PencilLine size={16} />
+                                Go to CRM
+                            </button>
+                        ))}
+                </div>
+                {tab === 'threads' && threadTable && (
+                    <DataTable<ThreadRow>
+                        id="communications-threads"
+                        title="All conversations"
+                        rows={threadTable.rows}
+                        columns={threadColumns}
+                        serverState={threadTable.serverState}
+                        onQueryChange={(q) => queryTable('threads', q)}
+                        empty="No conversations match these filters."
+                        actions={(row) => [
+                            {
+                                label: 'Open thread',
+                                icon: actionIcons.open,
+                                run: () => {
+                                    setId(row.id);
+                                    setTab('inbox');
+                                    window.history.replaceState(
+                                        window.history.state,
+                                        '',
+                                        `${base}?open=${row.id}`,
+                                    );
+                                },
+                            },
+                            ...(canManage && row.unread > 0
+                                ? [
+                                      {
+                                          label: 'Mark read',
+                                          icon: actionIcons.approve,
+                                          run: () =>
+                                              router.post(
+                                                  `${base}/conversations/${row.id}/read`,
+                                                  {},
+                                                  {
+                                                      preserveScroll: true,
+                                                      preserveState: true,
+                                                  },
+                                              ),
+                                      },
+                                  ]
+                                : []),
+                        ]}
+                        bulk={
+                            canManage
+                                ? [
+                                      {
+                                          label: 'Mark read',
+                                          icon: actionIcons.approve,
+                                          run: (selected) =>
+                                              router.post(
+                                                  `${base}/conversations/bulk-read`,
+                                                  {
+                                                      ids: selected.map(
+                                                          (r) => r.id,
+                                                      ),
+                                                  },
+                                                  {
+                                                      preserveScroll: true,
+                                                      preserveState: true,
+                                                  },
+                                              ),
+                                      },
+                                  ]
+                                : undefined
+                        }
+                    />
+                )}
+                {tab === 'queue' && mailQueueTable && (
+                    <DataTable<MailQueueRow>
+                        id="communications-mail-queue"
+                        title="Outbound mail queue"
+                        rows={mailQueueTable.rows}
+                        columns={mailColumns}
+                        serverState={mailQueueTable.serverState}
+                        onQueryChange={(q) => queryTable('queue', q)}
+                        empty="No queued messages match these filters."
+                        actions={(row) =>
+                            canManage && row.status === 'queued'
+                                ? [
+                                      {
+                                          label: 'Mark sent',
+                                          icon: actionIcons.approve,
+                                          run: () =>
+                                              router.post(
+                                                  `${base}/mail/${row.id}/sent`,
+                                                  {},
+                                                  {
+                                                      preserveScroll: true,
+                                                      preserveState: true,
+                                                  },
+                                              ),
+                                      },
+                                  ]
+                                : []
+                        }
+                    />
+                )}
+                {tab === 'inbox' && (
+                    <div
+                        className={
+                            'comm-shell comm-inbox ' +
+                            (id && !choosing
+                                ? 'comm-conversation'
+                                : 'comm-browse')
+                        }
+                    >
+                        <section className="comm-list" aria-label="Enquiries">
+                            <div className="comm-tools">
+                                <div className="comm-row">
+                                    <h2>
+                                        {choosing
+                                            ? 'Choose a contact'
+                                            : 'Conversations'}
+                                    </h2>
+                                    {choosing ? (
+                                        <button
+                                            className="comm-button"
+                                            onClick={() => setChoosing(false)}
+                                            aria-label="Close contact picker"
+                                        >
+                                            <X size={17} />
+                                        </button>
+                                    ) : (
+                                        <button
+                                            className="comm-filter"
+                                            aria-pressed={unreadOnly}
+                                            onClick={() =>
+                                                setUnreadOnly(!unreadOnly)
+                                            }
+                                        >
+                                            Unread
+                                        </button>
+                                    )}
+                                </div>
+                                <label className="comm-search">
+                                    <Search size={17} />
+                                    <input
+                                        type="search"
+                                        value={query}
+                                        onChange={(e) =>
+                                            setQuery(e.target.value)
+                                        }
+                                        placeholder="Search conversations"
+                                        aria-label="Search conversations"
+                                    />
+                                </label>
+                            </div>
+                            <div className="comm-threads">
+                                {results.map((t) => (
+                                    <button
+                                        className="comm-choice"
+                                        type="button"
+                                        disabled={busy}
+                                        key={t.c.id}
+                                        onClick={() => select(t.c.id)}
+                                        aria-current={
+                                            !choosing && lead?.id === t.c.id
+                                                ? 'true'
+                                                : undefined
+                                        }
+                                    >
+                                        <span
+                                            className="comm-avatar"
+                                            aria-hidden="true"
+                                        >
+                                            {initials(t.c.title)}
+                                        </span>
+                                        <span className="comm-title">
+                                            <span className="comm-row">
+                                                <strong>{t.c.title}</strong>
+                                                <time dateTime={t.stamp}>
+                                                    {shortDate(
+                                                        formatter,
+                                                        t.stamp,
+                                                        true,
+                                                    )}
+                                                </time>
+                                            </span>
+                                            <span className="comm-row">
+                                                <small>
+                                                    {choosing
+                                                        ? t.c.contact_name
+                                                        : (t.latest
+                                                              ?.direction ===
+                                                          'team'
+                                                              ? 'Team · '
+                                                              : '') +
+                                                          (t.latest?.body ||
+                                                              t.c.summary ||
+                                                              '')}
+                                                </small>
+                                                {t.unread > 0 && (
+                                                    <span
+                                                        className="comm-count"
+                                                        aria-label={
+                                                            t.unread +
+                                                            ' unread messages'
+                                                        }
+                                                    >
+                                                        {t.unread}
+                                                    </span>
+                                                )}
+                                            </span>
+                                        </span>
+                                    </button>
+                                ))}
+                                {!results.length && (
+                                    <div className="comm-empty">
+                                        <Inbox size={26} />
+                                        <p>
+                                            {!list.length
+                                                ? 'A new website brief will appear here.'
+                                                : 'No matching conversations.'}
+                                        </p>
+                                        {list.length > 0 && (
+                                            <button
+                                                className="comm-button"
+                                                onClick={() => {
+                                                    setQuery('');
+                                                    setUnreadOnly(false);
+                                                }}
+                                            >
+                                                Clear filters
+                                            </button>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        </section>
+                        <section
+                            className="comm-detail"
+                            aria-label="Conversation"
+                        >
+                            <button
+                                className="comm-back"
+                                onClick={() => select(null)}
+                                disabled={busy}
+                            >
+                                <Inbox size={16} />
+                                All conversations
+                            </button>
+                            {!lead || !active || choosing ? (
+                                <div className="comm-empty">
+                                    <UsersRound size={32} />
+                                    <p>
+                                        {list.length
+                                            ? 'Choose a contact to open their conversation.'
+                                            : 'Create an enquiry to start a conversation.'}
+                                    </p>
+                                </div>
+                            ) : (
+                                <>
+                                    <header className="comm-header">
+                                        <div className="comm-row">
+                                            <div>
+                                                <h2>
+                                                    {preview
+                                                        ? 'Client preview'
+                                                        : lead.title}
+                                                </h2>
+                                                <small>
+                                                    {preview
+                                                        ? lead.contact_name +
+                                                          ' · ' +
+                                                          lead.title
+                                                        : [
+                                                              lead.contact_name,
+                                                              channels[
+                                                                  lead.channel
+                                                              ] || lead.channel,
+                                                              lead.contact,
+                                                          ]
+                                                              .filter(Boolean)
+                                                              .join(' · ')}
+                                                </small>
+                                            </div>
+                                            {!preview && (
+                                                <button
+                                                    className="comm-button"
+                                                    disabled={busy}
+                                                    onClick={() =>
+                                                        router.visit(
+                                                            `/work/${organization.slug}/sales?view=contacts`,
+                                                        )
+                                                    }
+                                                >
+                                                    <ContactRound size={16} />
+                                                    Open CRM
+                                                </button>
+                                            )}
+                                        </div>
+                                        <div className="comm-row">
+                                            <button
+                                                className="comm-switch"
+                                                role="switch"
+                                                aria-label="Client preview"
+                                                aria-checked={preview}
+                                                disabled={busy}
+                                                onClick={() =>
+                                                    setPreview(!preview)
+                                                }
+                                            >
+                                                <span aria-hidden="true" />
+                                                Client preview
+                                            </button>
+                                            {!preview &&
+                                                active.unread > 0 &&
+                                                canManage && (
+                                                    <button
+                                                        className="comm-read"
+                                                        disabled={busy}
+                                                        onClick={markRead}
+                                                    >
+                                                        <CheckCheck size={16} />
+                                                        Mark as read
+                                                    </button>
+                                                )}
+                                        </div>
+                                    </header>
+                                    {!preview && (
+                                        <details
+                                            className="comm-brief"
+                                            key={lead.id}
+                                        >
+                                            <summary>
+                                                {[lead.topic, lead.stage]
+                                                    .filter(Boolean)
+                                                    .join(' · ')}
+                                            </summary>
+                                            <p>{lead.summary}</p>
+                                            <small>
+                                                Owner ·{' '}
+                                                {lead.owner ?? 'Unassigned'}
+                                                {lead.next_action
+                                                    ? ' · Next action · ' +
+                                                      lead.next_action
+                                                    : ''}
+                                            </small>
+                                        </details>
+                                    )}
+                                    <div
+                                        className="comm-stream"
+                                        ref={threadBody}
+                                        role="log"
+                                        aria-label="Message history"
+                                        tabIndex={0}
+                                    >
+                                        {!active.messages.length && (
+                                            <div className="comm-empty">
+                                                <Mail size={26} />
+                                                <p>
+                                                    No messages yet. Start the
+                                                    conversation below.
+                                                </p>
+                                            </div>
+                                        )}
+                                        {active.messages.map((m) => (
+                                            <article
+                                                key={m.id}
+                                                className={
+                                                    m.direction === side
+                                                        ? 'comm-outgoing'
+                                                        : 'comm-incoming'
+                                                }
+                                            >
+                                                <div className="comm-bubble">
+                                                    {m.body}
+                                                </div>
+                                                <small>
+                                                    {m.direction === 'team'
+                                                        ? 'Elcomware'
+                                                        : lead.contact_name}{' '}
+                                                    ·{' '}
+                                                    <time dateTime={m.sent_at}>
+                                                        {shortDate(
+                                                            formatter,
+                                                            m.sent_at,
+                                                        )}
+                                                    </time>
+                                                </small>
+                                            </article>
+                                        ))}
+                                    </div>
+                                    <form
+                                        className="comm-compose"
+                                        onSubmit={send}
+                                    >
+                                        <label htmlFor="comm-draft">
+                                            {preview
+                                                ? 'Reply as ' +
+                                                  lead.contact_name
+                                                : 'Reply as Elcomware'}
+                                        </label>
+                                        <textarea
+                                            id="comm-draft"
+                                            rows={2}
+                                            placeholder="Write a message…"
+                                            disabled={busy || !canManage}
+                                            value={body}
+                                            maxLength={2000}
+                                            onChange={(e) =>
+                                                setDrafts({
+                                                    ...drafts,
+                                                    [key]: e.target.value,
+                                                })
+                                            }
+                                            onKeyDown={(e) => {
+                                                if (
+                                                    e.key === 'Enter' &&
+                                                    (e.ctrlKey || e.metaKey)
+                                                ) {
+                                                    e.preventDefault();
+                                                    e.currentTarget.form?.requestSubmit();
+                                                }
+                                            }}
+                                        />
+                                        <div className="comm-row">
+                                            <small>
+                                                Ctrl + Enter to send{' '}
+                                                <HelpTip label="Sending replies">
+                                                    Press Ctrl + Enter or ⌘ +
+                                                    Enter to send a reply within
+                                                    this workspace. External
+                                                    messages are disabled.
+                                                </HelpTip>
+                                            </small>
+                                            <button
+                                                className="comm-button comm-primary"
+                                                type="submit"
+                                                disabled={
+                                                    !body.trim() ||
+                                                    busy ||
+                                                    !canManage
+                                                }
+                                            >
+                                                <Send size={16} />
+                                                {preview
+                                                    ? 'Add client reply'
+                                                    : 'Send reply'}
+                                            </button>
+                                        </div>
+                                    </form>
+                                </>
+                            )}
+                        </section>
+                    </div>
+                )}
+            </div>
+        </>
+    );
+}

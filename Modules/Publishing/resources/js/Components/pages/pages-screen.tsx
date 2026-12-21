@@ -1,0 +1,2013 @@
+import { MediaField } from '@/components/v11/MediaPicker';
+import { router, usePage } from '@inertiajs/react';
+import {
+    ArrowDown,
+    ArrowUp,
+    ArrowUpRight,
+    Check,
+    ChevronDown,
+    Copy,
+    ExternalLink,
+    Eye,
+    EyeOff,
+    FileDown,
+    FilePenLine,
+    FilePlus2,
+    Globe2,
+    GripVertical,
+    Image,
+    Layers3,
+    LayoutPanelTop,
+    Link2,
+    Monitor,
+    PanelBottom,
+    PanelRightClose,
+    PanelRightOpen,
+    PanelTop,
+    Plus,
+    RotateCcw,
+    Save,
+    Smartphone,
+    Tablet,
+    Trash2,
+    Type,
+    Undo2,
+    X,
+} from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { HelpTip } from '@/components/v11/HelpTip';
+import { Slider } from '@/components/v11/Slider';
+import type { Entry } from '@/components/v11/cmsModel';
+import { Glyph } from '@/pages/site/components/Glyph';
+import type { Props } from '../../types';
+import { PageCanvas, type Device } from './page-canvas';
+import { downloadPath, downloads } from './site-downloads';
+import { icons } from './site-icons';
+import {
+    block,
+    imageURL,
+    pageHref,
+    templates,
+    uid,
+    type Layout,
+    type PageBlock,
+    type PageCopy,
+    type SectionSettings,
+} from './site-pages';
+
+type Lang = 'en' | 'fr';
+
+type BuilderBlock = PageBlock &
+    SectionSettings & {
+        section?: string | null;
+    };
+
+type BuilderLayout = Omit<Layout, 'blocks'> & {
+    blocks: BuilderBlock[];
+};
+
+type BuilderPage = {
+    id: string;
+    template: string;
+    path: string;
+    publicSlug?: string;
+    locales: { en: string; fr: string | null };
+    updated: string | null;
+    summary: {
+        en: { title: string; summary: string };
+        fr: { title: string; summary: string };
+    };
+    draft: BuilderLayout | null;
+    live: BuilderLayout | null;
+};
+
+type PageBuilderProp = {
+    pages: BuilderPage[];
+    publicBase: string;
+};
+
+type CmsProp = {
+    entries: Entry[];
+};
+
+const tools = {
+    text: { name: 'Text', icon: Type },
+    feature: { name: 'Image and text', icon: Image },
+    callout: { name: 'Call to action', icon: PanelBottom },
+    download: { name: 'Publication or template', icon: FileDown },
+};
+const actionTypes = ['text', 'feature', 'callout', 'download'] as const;
+
+const downloadFields = (
+    item?: (typeof downloads)[number],
+): Partial<BuilderBlock> => ({
+    icon: item?.icon ?? 'booklet',
+    href: item ? downloadPath(item, 'en') : '',
+    en: {
+        marker: 'Publication',
+        title: '',
+        text: '',
+        action: 'Download',
+        alt: '',
+        ...item?.en,
+    },
+    fr: {
+        marker: 'Publication',
+        title: '',
+        text: '',
+        action: 'Télécharger',
+        alt: '',
+        ...item?.fr,
+    },
+});
+
+const serial = (item: BuilderLayout) => JSON.stringify(item);
+
+const fieldNames: Record<keyof PageCopy, string> = {
+    title: 'Heading',
+    marker: 'Section label',
+    text: 'Body text',
+    action: 'Button label',
+    alt: 'Image description',
+};
+
+const cleanSlug = (title: string) =>
+    title
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .slice(0, 70)
+        .replace(/^-|-$/g, '');
+
+function readLocal(key: string): { base: string; page: BuilderLayout } | null {
+    try {
+        return JSON.parse(sessionStorage.getItem(key) || 'null');
+    } catch {
+        return null;
+    }
+}
+
+function remember(
+    key: string,
+    item: { base: string; page: BuilderLayout } | null,
+) {
+    try {
+        if (item) sessionStorage.setItem(key, JSON.stringify(item));
+        else sessionStorage.removeItem(key);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+function Modal({
+    name,
+    close,
+    children,
+    toolbar,
+}: {
+    name: string;
+    close: () => void;
+    children: ReactNode;
+    toolbar?: ReactNode;
+}) {
+    const dialog = useRef<HTMLDialogElement>(null);
+    useEffect(() => {
+        const el = dialog.current;
+        if (!el) return;
+        el.showModal();
+        return () => {
+            if (el.open) el.close();
+        };
+    }, []);
+    return (
+        <dialog
+            ref={dialog}
+            className={'pg-modal' + (toolbar ? ' pg-full' : '')}
+            aria-label={name}
+            onCancel={close}
+        >
+            <div className="pg-modal-title">
+                <h2>{name}</h2>
+                {toolbar}
+                <button
+                    aria-label="Close dialog"
+                    type="button"
+                    className="pg-tool"
+                    onClick={close}
+                >
+                    <X size={19} />
+                </button>
+            </div>
+            {children}
+        </dialog>
+    );
+}
+
+function Preview({
+    pageId,
+    title,
+    lang,
+    previewUrl,
+    draft,
+    close,
+}: {
+    pageId: string;
+    title: string;
+    lang: Lang;
+    previewUrl: string;
+    draft?: BuilderLayout;
+    close: () => void;
+}) {
+    const [device, setDevice] = useState<Device>('desktop');
+    const [token] = useState(() => uid());
+    const frame = useRef<HTMLIFrameElement>(null);
+    useEffect(() => {
+        if (!draft) return;
+        function send(event: MessageEvent) {
+            const child = frame.current?.contentWindow;
+            if (
+                !child ||
+                event.source !== child ||
+                event.origin !== location.origin ||
+                event.data?.layoutReady !== token
+            )
+                return;
+            child.postMessage(
+                { layoutToken: token, layout: draft },
+                location.origin,
+            );
+        }
+        window.addEventListener('message', send);
+        return () => window.removeEventListener('message', send);
+    }, [draft, token]);
+    return (
+        <Modal
+            close={close}
+            name="Draft preview"
+            toolbar={
+                <div className="pg-framebar">
+                    <span>
+                        {lang.toUpperCase()} · {title}
+                    </span>
+                    <div
+                        className="pg-tabs"
+                        role="group"
+                        aria-label="Preview device"
+                    >
+                        {(
+                            [
+                                ['desktop', 'Desktop', Monitor],
+                                ['tablet', 'Tablet', Tablet],
+                                ['mobile', 'Mobile', Smartphone],
+                            ] as const
+                        ).map(([id, name, Icon]) => (
+                            <button
+                                type="button"
+                                key={id}
+                                aria-pressed={device === id}
+                                onClick={() => setDevice(id)}
+                            >
+                                <Icon size={15} />
+                                {name}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            }
+        >
+            <iframe
+                key={pageId + '-' + lang}
+                className={device === 'desktop' ? '' : 'pg-' + device}
+                title="Website draft"
+                ref={frame}
+                src={
+                    draft ? previewUrl + '&layout-preview=' + token : previewUrl
+                }
+            />
+        </Modal>
+    );
+}
+
+function NewPage({
+    all,
+    createUrl,
+    close,
+}: {
+    all: BuilderPage[];
+    createUrl: string;
+    close: () => void;
+}) {
+    const [title, setTitle] = useState('');
+    const [french, setFrench] = useState('');
+    const [slug, setSlug] = useState('');
+    const [error, setError] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [start, setStart] = useState<'text' | 'feature'>('text');
+    const path = cleanSlug(slug || title);
+    return (
+        <Modal name="New page" close={close}>
+            <form
+                className="pg-form"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!title.trim() || !path) {
+                        setError(
+                            'Enter a title and a web address with at least one letter or number.',
+                        );
+                        return;
+                    }
+                    if (all.some((item) => item.path === '/' + path)) {
+                        setError(
+                            'Another page already uses that address. Choose a different one.',
+                        );
+                        return;
+                    }
+                    setBusy(true);
+                    setError('');
+                    const first = block(start);
+                    router.post(
+                        createUrl,
+                        {
+                            title: title.trim(),
+                            french: french.trim() || null,
+                            slug: path,
+                            blocks: [
+                                {
+                                    ...first,
+                                    section: null,
+                                },
+                            ],
+                        },
+                        {
+                            onSuccess: () => {
+                                setBusy(false);
+                                close();
+                            },
+                            onError: (errors) => {
+                                setBusy(false);
+                                setError(
+                                    Object.values(errors)[0] ??
+                                        'Could not create the draft. Try again.',
+                                );
+                            },
+                        },
+                    );
+                }}
+            >
+                <label>
+                    Page title
+                    <input
+                        autoFocus
+                        required
+                        value={title}
+                        maxLength={125}
+                        placeholder="For example, Training workshops"
+                        onChange={(e) => setTitle(e.target.value)}
+                    />
+                </label>
+                <label>
+                    French title (optional)
+                    <input
+                        value={french}
+                        maxLength={125}
+                        lang="fr"
+                        onChange={(e) => setFrench(e.target.value)}
+                    />
+                </label>
+                <label>
+                    Web address
+                    <input
+                        value={slug}
+                        maxLength={70}
+                        placeholder={path || 'training-workshops'}
+                        onChange={(e) => setSlug(e.target.value)}
+                    />
+                    <small>/en/{path || '…'}</small>
+                </label>
+                <label>
+                    First section
+                    <select
+                        value={start}
+                        onChange={(e) =>
+                            setStart(e.target.value as 'text' | 'feature')
+                        }
+                    >
+                        <option value="text">Text</option>
+                        <option value="feature">Image and text</option>
+                    </select>
+                </label>
+                <p>
+                    Add this page to a menu after publishing. Its address stays
+                    the same when you rename it.
+                </p>
+                {error && (
+                    <p className="pg-warning" role="alert">
+                        {error}
+                    </p>
+                )}
+                <div className="pg-end">
+                    <button type="button" className="pg-button" onClick={close}>
+                        Cancel
+                    </button>
+                    <button disabled={busy} className="ws-action" type="submit">
+                        <FilePlus2 size={17} />
+                        Create draft
+                    </button>
+                </div>
+            </form>
+        </Modal>
+    );
+}
+
+/** Port of prototype office/Pages.tsx wired to PageBuilderController. */
+export function PagesScreen({ organization, capabilities }: Props) {
+    const page = usePage<{
+        pageBuilder: PageBuilderProp;
+        cms: CmsProp;
+        auth: { user: { id: number } };
+    }>();
+    const { pageBuilder, cms } = page.props;
+    const base = `/work/${organization.slug}/publishing`;
+    const query = page.url.includes('?')
+        ? page.url.slice(page.url.indexOf('?') + 1)
+        : '';
+    const requestedId = new URLSearchParams(query).get('page');
+
+    const all = pageBuilder.pages.filter((p) => p.draft !== null);
+    const active =
+        all.find((p) => p.id === requestedId) ??
+        all.find((p) => p.template === 'home') ??
+        all[0];
+
+    if (!active || !active.draft) {
+        return (
+            <section className="pg" aria-label="Page builder">
+                <div className="pg-panel pg-inspector">
+                    <p>No pages available yet. Add a page to begin building.</p>
+                </div>
+            </section>
+        );
+    }
+
+    return (
+        <Editor
+            key={page.props.auth.user.id + '-' + active.id}
+            organization={organization}
+            capabilities={capabilities}
+            all={all}
+            active={active}
+            saved={active.draft}
+            live={active.live ?? undefined}
+            entries={cms.entries}
+            publicBase={pageBuilder.publicBase}
+            base={base}
+            member={String(page.props.auth.user.id)}
+        />
+    );
+}
+
+function Editor({
+    organization,
+    capabilities,
+    all,
+    active,
+    saved,
+    live,
+    entries,
+    base,
+    member,
+}: {
+    organization: Props['organization'];
+    capabilities: Props['capabilities'];
+    all: BuilderPage[];
+    active: BuilderPage;
+    saved: BuilderLayout;
+    live?: BuilderLayout;
+    entries: Entry[];
+    publicBase: string;
+    base: string;
+    member: string;
+}) {
+    const key = 'ew-editor:layout:' + member + ':' + saved.id;
+    const [local] = useState(() => readLocal(key));
+    const [draft, setDraft] = useState<BuilderLayout>(local?.page ?? saved);
+    const [baseSerial, setBaseSerial] = useState(local?.base ?? serial(saved));
+    const [selected, setSelected] = useState(draft.blocks[0]?.id ?? '');
+    const [lang, setLang] = useState<Lang>('en');
+    const [dialog, setDialog] = useState<
+        '' | 'preview' | 'create' | 'discard' | 'unpublish' | 'reset' | 'remove'
+    >('');
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    const [stored, setStored] = useState(true);
+    const [tab, setTab] = useState<'copy' | 'style' | 'settings'>('copy');
+    const uiKey = 'ew-pg-ui-v1:' + member;
+    const [ui, setUi] = useState<{ device: Device; inspector: boolean }>(() => {
+        try {
+            const v = JSON.parse(localStorage.getItem(uiKey) || '{}');
+            return {
+                device: ['desktop', 'tablet', 'mobile'].includes(v.device)
+                    ? v.device
+                    : 'desktop',
+                inspector: v.inspector !== false,
+            };
+        } catch {
+            return { device: 'desktop', inspector: true };
+        }
+    });
+    const { device, inspector: inspectorOpen } = ui;
+    function setPrefs(next: Partial<typeof ui>) {
+        const merged = { ...ui, ...next };
+        setUi(merged);
+        try {
+            localStorage.setItem(uiKey, JSON.stringify(merged));
+        } catch {
+            /* storage may be unavailable */
+        }
+    }
+    const [drag, setDrag] = useState('');
+    const [indicator, setIndicator] = useState('');
+    const inspector = useRef<HTMLDivElement>(null);
+
+    const template = templates.find((t) => t.id === active.template);
+    const dirty = serial(draft) !== serial(saved);
+    const published = live !== undefined && serial(live) === serial(draft);
+    const stale = baseSerial !== serial(saved) && !busy;
+    const chosen =
+        draft.blocks.find((b) => b.id === selected) ?? draft.blocks[0];
+    const info = (item: BuilderBlock) =>
+        template?.parts.find((b) => b.id === item.section || b.id === item.id);
+    const native = chosen ? info(chosen) : undefined;
+    const source = native?.edit
+        ? entries.find((e) => e.kind === native.edit || e.id === native.edit)
+              ?.published
+        : undefined;
+    const label = (item: BuilderBlock) =>
+        info(item)?.name ||
+        item[lang].title ||
+        item.en.title ||
+        (item.kind === 'built-in' ? 'Section' : tools[item.kind].name);
+    const status = dirty
+        ? 'Unsaved changes'
+        : published
+          ? 'Published'
+          : live
+            ? 'Draft changes'
+            : 'Draft';
+    const publishReady = draft.blocks.some((b) => b.visible);
+    const untitled = lang === 'en' ? 'Untitled page' : 'Page sans titre';
+    const liveTitle = draft.title[lang] || draft.title.en || untitled;
+    const liveUrl = (l: Lang) => {
+        if (active.publicSlug)
+            return `/${l}/page/?slug=${encodeURIComponent(active.publicSlug)}`;
+        // Public routes are /{lang}/{path}/ (see routes/web.php), not the
+        // internal /site/{org}/{locale-tag}/ form.
+        const path = active.path.replace(/^\/|\/$/g, '');
+        return path ? `/${l}/${path}/` : `/${l}/`;
+    };
+
+    const pageLink = (page: BuilderPage) => {
+        if (page.publicSlug)
+            return `/en/page/?slug=${encodeURIComponent(page.publicSlug)}`;
+        if (active.publicSlug) {
+            const target = templates.find((item) => item.id === page.template);
+            if (target) return target.path ? `/en/${target.path}/` : '/en/';
+        }
+        return '/' + page.path.replace(/^\//, '');
+    };
+
+    const pageLinks = all
+        .filter((p) => p.live !== null)
+        .map((p) => ({
+            href: pageLink(p),
+            en: p.summary.en.title || p.draft?.title.en || p.path,
+            fr: p.summary.fr.title || p.draft?.title.fr || p.path,
+        }));
+
+    function change(next: BuilderLayout) {
+        setError('');
+        setDraft(next);
+        setStored(
+            remember(
+                key,
+                serial(next) === serial(saved)
+                    ? null
+                    : { page: next, base: baseSerial },
+            ),
+        );
+    }
+
+    function changeBlock(item: BuilderBlock, values: Partial<BuilderBlock>) {
+        change({
+            ...draft,
+            blocks: draft.blocks.map((b) =>
+                b.id === item.id ? { ...b, ...values } : b,
+            ),
+        });
+    }
+
+    function focusBlock(id: string) {
+        setSelected(id);
+        setTab('copy');
+        requestAnimationFrame(() => {
+            const element = inspector.current;
+            if (
+                element &&
+                (window.innerWidth < 985 ||
+                    element.getBoundingClientRect().top < 64)
+            )
+                element.scrollIntoView({ block: 'start' });
+        });
+    }
+
+    function move(from: number, to: number) {
+        if (from < 0 || to < 0 || to >= draft.blocks.length || from === to)
+            return;
+        const next = draft.blocks.slice();
+        next.splice(to, 0, ...next.splice(from, 1));
+        change({ ...draft, blocks: next });
+    }
+
+    function insert(item: BuilderBlock, index = draft.blocks.length) {
+        const next = draft.blocks.slice();
+        next.splice(index, 0, item);
+        change({ ...draft, blocks: next });
+        focusBlock(item.id);
+    }
+
+    function duplicate(id: string) {
+        const at = draft.blocks.findIndex((b) => b.id === id);
+        const item = draft.blocks[at];
+        if (!item || info(item) || draft.blocks.length >= 60) return;
+        insert({ ...item, id: uid(), anchor: '' }, at + 1);
+    }
+
+    function nudge(id: string, direction: -1 | 1) {
+        const at = draft.blocks.findIndex((b) => b.id === id);
+        move(at, at + direction);
+        setSelected(id);
+    }
+
+    function toggle(id: string) {
+        const item = draft.blocks.find((b) => b.id === id);
+        if (item) changeBlock(item, { visible: !item.visible });
+    }
+
+    function revertToPublished() {
+        if (live) {
+            change(live);
+            setSelected(live.blocks[0]?.id ?? '');
+        }
+    }
+
+    function persist(how: 'draft' | 'publish' | 'unpublish') {
+        if (busy || stale) return;
+        if (how !== 'unpublish') {
+            if (!template && !draft.title.en.trim()) {
+                setError('Enter the English page title.');
+                return;
+            }
+            if (how === 'publish' && !publishReady) {
+                setError('Show at least one section before publishing.');
+                return;
+            }
+            for (const item of draft.blocks) {
+                if (item.kind === 'built-in') continue;
+                let problem = '';
+                if (item.href.trim() && !pageHref(item.href, lang))
+                    problem = 'Enter a link beginning with /, # or https://.';
+                else if (
+                    item.kind === 'download' &&
+                    item.href.trim() &&
+                    !/^https:\/\//i.test(item.href.trim()) &&
+                    !/^\/downloads\/[a-z0-9-]+\.(?:pdf|docx)$/i.test(
+                        item.href.trim(),
+                    )
+                )
+                    problem =
+                        'Choose a library file or enter an HTTPS address for a published document.';
+                else if (how === 'publish' && item.visible) {
+                    if (
+                        item.kind === 'download' &&
+                        (!item.href.trim() || !item.en.title.trim())
+                    )
+                        problem =
+                            'Add an English document heading and choose a file before publishing.';
+                    else if (
+                        !!item.href.trim() !== !!item.en.action.trim() ||
+                        (item.fr.action.trim() && !item.href.trim())
+                    )
+                        problem =
+                            'Set both an English button label and a link, or clear both.';
+                    else if (
+                        !item.en.title.trim() &&
+                        !item.en.text.trim() &&
+                        !item.image &&
+                        !item.media?.length &&
+                        !item.en.action.trim()
+                    )
+                        problem =
+                            'Add a heading, text, image or button to this section, or hide it before publishing.';
+                }
+                if (problem) {
+                    focusBlock(item.id);
+                    setLang('en');
+                    setError(problem);
+                    return;
+                }
+            }
+        }
+
+        setError('');
+        setBusy(true);
+
+        const endpoint =
+            how === 'publish'
+                ? `${base}/page-builder/pages/${active.id}/publish`
+                : how === 'unpublish'
+                  ? `${base}/page-builder/pages/${active.id}/unpublish`
+                  : `${base}/page-builder/pages/${active.id}/draft`;
+
+        const payload =
+            how === 'unpublish'
+                ? {}
+                : {
+                      title: template ? null : draft.title,
+                      blocks: draft.blocks.map((b) => ({
+                          ...b,
+                          section:
+                              b.kind === 'built-in'
+                                  ? (b.section ?? b.id)
+                                  : null,
+                      })),
+                  };
+
+        router.post(endpoint, payload, {
+            preserveScroll: true,
+            onSuccess: () => {
+                remember(key, null);
+                setBaseSerial(serial(draft));
+                setDialog('');
+                setBusy(false);
+            },
+            onError: (errors) => {
+                setBusy(false);
+                setError(
+                    Object.values(errors)[0] ??
+                        'Could not save your page. Check the workspace notice and retry.',
+                );
+            },
+        });
+    }
+
+    function reset() {
+        setDialog('');
+        setError('');
+        setBaseSerial(serial(saved));
+        remember(key, null);
+        setDraft(saved);
+        setSelected(saved.blocks[0]?.id ?? '');
+        setTab('copy');
+    }
+
+    const field = (k: keyof PageCopy) => {
+        if (!chosen) return null;
+        const text = chosen[lang][k];
+        const onValue = (v: string) =>
+            changeBlock(chosen, { [lang]: { ...chosen[lang], [k]: v } });
+        const placeholder = native
+            ? 'Use the original text'
+            : lang === 'fr'
+              ? chosen.en[k]
+              : k === 'title'
+                ? 'What should the visitor know?'
+                : '';
+        return (
+            <label>
+                {fieldNames[k]}
+                {k === 'text' ? (
+                    <textarea
+                        lang={lang}
+                        rows={5}
+                        value={text}
+                        maxLength={8000}
+                        placeholder={placeholder}
+                        onChange={(e) => onValue(e.target.value)}
+                    />
+                ) : (
+                    <input
+                        lang={lang}
+                        value={text}
+                        maxLength={250}
+                        placeholder={placeholder}
+                        onChange={(e) => onValue(e.target.value)}
+                    />
+                )}
+            </label>
+        );
+    };
+
+    const websitePages = all.filter((item) => item.template !== 'custom');
+    const customPages = all.filter((item) => item.template === 'custom');
+
+    return (
+        <section className="pg pg-studio" aria-label="Page builder">
+            <div className="pg-top">
+                <div className="pg-picker">
+                    <LayoutPanelTop size={20} />
+                    <select
+                        aria-label="Select page"
+                        value={active.id}
+                        onChange={(e) =>
+                            router.get(base, {
+                                view: 'pages',
+                                page: e.target.value,
+                            })
+                        }
+                    >
+                        {websitePages.length > 0 && (
+                            <optgroup label="Website pages">
+                                {websitePages.map((item) => (
+                                    <option key={item.id} value={item.id}>
+                                        {item.template === 'home'
+                                            ? 'Homepage'
+                                            : item.draft?.title.en ||
+                                              item.summary.en.title}
+                                    </option>
+                                ))}
+                            </optgroup>
+                        )}
+                        {customPages.length > 0 && (
+                            <optgroup label="Custom pages">
+                                {customPages.map((item) => (
+                                    <option key={item.id} value={item.id}>
+                                        {item.draft?.title.en ||
+                                            item.summary.en.title}
+                                    </option>
+                                ))}
+                            </optgroup>
+                        )}
+                    </select>
+                    <ChevronDown size={16} />
+                </div>
+                <button
+                    type="button"
+                    className="pg-button pg-create"
+                    aria-label="New page"
+                    disabled={busy || !capabilities.manage}
+                    onClick={() => setDialog('create')}
+                >
+                    <Plus size={17} />
+                    <span>New page</span>
+                </button>
+                <div className="pg-spacer" />
+                <span
+                    className={
+                        'pg-badge' +
+                        (status === 'Published'
+                            ? ' pg-live'
+                            : dirty
+                              ? ' pg-dirty'
+                              : '')
+                    }
+                    role="status"
+                >
+                    {published ? (
+                        <Check size={14} />
+                    ) : (
+                        <FilePenLine size={13} />
+                    )}
+                    {status}
+                </span>
+                {live && (
+                    <a
+                        className="pg-action"
+                        aria-label="View live"
+                        href={liveUrl(lang)}
+                        target="_blank"
+                        rel="noreferrer"
+                    >
+                        <span>View live</span>
+                        <ExternalLink size={14} />
+                    </a>
+                )}
+                <button
+                    type="button"
+                    className="pg-button"
+                    onClick={() => setDialog('preview')}
+                >
+                    <Eye size={16} />
+                    Preview
+                </button>
+            </div>
+            <div
+                className="pg-workbench"
+                data-inspector={inspectorOpen ? 'open' : 'closed'}
+            >
+                <div className="pg-panel pg-left">
+                    <div className="pg-heading">
+                        <span>
+                            <Layers3 size={17} />
+                            Page outline
+                        </span>
+                        <small>
+                            {draft.blocks.filter((b) => b.visible).length}{' '}
+                            visible
+                        </small>
+                    </div>
+                    <div className="pg-outline">
+                        {draft.blocks.map((item, i) => {
+                            const title = label(item);
+                            const Icon =
+                                item.kind === 'built-in'
+                                    ? PanelTop
+                                    : tools[item.kind].icon;
+                            const custom = !info(item);
+                            return (
+                                <div
+                                    key={item.id}
+                                    className={
+                                        'pg-row' +
+                                        (item.id === chosen?.id
+                                            ? ' pg-on'
+                                            : '') +
+                                        (item.visible ? '' : ' pg-off') +
+                                        (drag === item.id
+                                            ? ' pg-dragging'
+                                            : '') +
+                                        (indicator === item.id
+                                            ? ' pg-over'
+                                            : '')
+                                    }
+                                    draggable
+                                    onDragStart={(e) => {
+                                        setDrag(item.id);
+                                        e.dataTransfer.setData(
+                                            'text/plain',
+                                            item.id,
+                                        );
+                                        e.dataTransfer.effectAllowed = 'move';
+                                    }}
+                                    onDragOver={(e) => {
+                                        if (drag && drag !== item.id) {
+                                            e.preventDefault();
+                                            setIndicator(item.id);
+                                        }
+                                    }}
+                                    onDragEnd={() => {
+                                        setDrag('');
+                                        setIndicator('');
+                                    }}
+                                    onDrop={(e) => {
+                                        e.preventDefault();
+                                        move(
+                                            draft.blocks.findIndex(
+                                                (b) => b.id === drag,
+                                            ),
+                                            i,
+                                        );
+                                        setDrag('');
+                                        setIndicator('');
+                                    }}
+                                >
+                                    <span
+                                        className="pg-grip"
+                                        aria-hidden="true"
+                                        title="Drag to reorder"
+                                    >
+                                        <GripVertical size={15} />
+                                    </span>
+                                    <button
+                                        type="button"
+                                        className="pg-item"
+                                        aria-label={'Edit ' + title}
+                                        aria-pressed={item.id === chosen?.id}
+                                        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                                        onClick={() => focusBlock(item.id)}
+                                        onKeyDown={(e) => {
+                                            if (
+                                                e.altKey &&
+                                                (e.key === 'ArrowUp' ||
+                                                    e.key === 'ArrowDown')
+                                            ) {
+                                                e.preventDefault();
+                                                nudge(
+                                                    item.id,
+                                                    e.key === 'ArrowUp'
+                                                        ? -1
+                                                        : 1,
+                                                );
+                                                requestAnimationFrame(() =>
+                                                    document
+                                                        .querySelector<HTMLElement>(
+                                                            '.pg-on .pg-item',
+                                                        )
+                                                        ?.focus(),
+                                                );
+                                            }
+                                        }}
+                                    >
+                                        <Icon size={16} />
+                                        <span>{title}</span>
+                                    </button>
+                                    <div
+                                        className="pg-row-tools"
+                                        role="group"
+                                        aria-label={title + ' actions'}
+                                    >
+                                        {custom && (
+                                            <button
+                                                type="button"
+                                                className="pg-tool"
+                                                title={'Duplicate ' + title}
+                                                aria-label={
+                                                    'Duplicate ' + title
+                                                }
+                                                disabled={
+                                                    draft.blocks.length >= 60
+                                                }
+                                                onClick={() =>
+                                                    duplicate(item.id)
+                                                }
+                                            >
+                                                <Copy size={14} />
+                                            </button>
+                                        )}
+                                        <button
+                                            type="button"
+                                            className="pg-tool"
+                                            title={
+                                                (item.visible
+                                                    ? 'Hide '
+                                                    : 'Show ') + title
+                                            }
+                                            aria-label={
+                                                (item.visible
+                                                    ? 'Hide '
+                                                    : 'Show ') + title
+                                            }
+                                            aria-pressed={item.visible}
+                                            onClick={() => toggle(item.id)}
+                                        >
+                                            {item.visible ? (
+                                                <Eye size={15} />
+                                            ) : (
+                                                <EyeOff size={15} />
+                                            )}
+                                        </button>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                    <div className="pg-add">
+                        <h3>Add a section</h3>
+                        {actionTypes.map((k) => {
+                            const Icon = tools[k].icon;
+                            return (
+                                <button
+                                    key={k}
+                                    type="button"
+                                    disabled={draft.blocks.length >= 60}
+                                    onClick={() =>
+                                        insert(
+                                            k === 'download'
+                                                ? {
+                                                      ...block(k),
+                                                      ...downloadFields(),
+                                                      section: null,
+                                                  }
+                                                : {
+                                                      ...block(k),
+                                                      section: null,
+                                                  },
+                                        )
+                                    }
+                                    aria-label={
+                                        'Add ' + tools[k].name.toLowerCase()
+                                    }
+                                >
+                                    <Icon size={17} />
+                                    {tools[k].name}
+                                    <Plus size={16} />
+                                </button>
+                            );
+                        })}
+                    </div>
+                    <div className="pg-bottom">
+                        <button
+                            type="button"
+                            className="pg-action"
+                            onClick={() => router.get(base, { view: 'menus' })}
+                        >
+                            <Link2 size={15} />
+                            Menu builder <ArrowUpRight size={14} />
+                        </button>
+                        {template && (
+                            <button
+                                type="button"
+                                className="pg-action"
+                                onClick={() => setDialog('reset')}
+                            >
+                                <RotateCcw size={14} />
+                                Reset layout
+                            </button>
+                        )}
+                    </div>
+                </div>
+                <div className="pg-panel pg-canvas">
+                    <div className="pg-heading">
+                        <span>
+                            <Monitor size={17} />
+                            Canvas
+                            <HelpTip label="Canvas">
+                                A live layout of this page at the chosen width.
+                                Click a section to edit it. Alt+Up and Alt+Down
+                                move the selected section. Preview shows the
+                                page on the website itself.
+                            </HelpTip>
+                        </span>
+                        <div
+                            className="pg-tabs pg-devices"
+                            role="group"
+                            aria-label="Canvas width"
+                        >
+                            {(
+                                [
+                                    ['desktop', 'Desktop', Monitor],
+                                    ['tablet', 'Tablet', Tablet],
+                                    ['mobile', 'Mobile', Smartphone],
+                                ] as const
+                            ).map(([id, name, DeviceIcon]) => (
+                                <button
+                                    type="button"
+                                    key={id}
+                                    aria-pressed={device === id}
+                                    aria-label={name}
+                                    title={name}
+                                    onClick={() => setPrefs({ device: id })}
+                                >
+                                    <DeviceIcon size={15} />
+                                    <span>{name}</span>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                    <PageCanvas
+                        blocks={draft.blocks}
+                        selectedId={chosen?.id ?? ''}
+                        lang={lang}
+                        device={device}
+                        url={liveUrl(lang)}
+                        title={liveTitle}
+                        names={label}
+                        editable={(b) => !info(b)}
+                        atLimit={draft.blocks.length >= 60}
+                        onSelect={focusBlock}
+                        onMove={nudge}
+                        onDuplicate={duplicate}
+                        onToggle={toggle}
+                        onRemove={(id) => {
+                            setSelected(id);
+                            setDialog('remove');
+                        }}
+                    />
+                </div>
+                <div
+                    className="pg-panel pg-inspector"
+                    ref={inspector}
+                    data-open={inspectorOpen}
+                >
+                    <div className="pg-heading">
+                        <span>
+                            <FilePenLine size={17} />
+                            <span className="pg-label">Section editor</span>
+                            <HelpTip label="Section editor">
+                                {native
+                                    ? 'Leave fields empty to keep the original wording. Use the outline to move or hide this section and preview the result.'
+                                    : 'Separate paragraphs with a blank line. Start each list item with a hyphen and a space. Empty French fields use the English version.'}
+                            </HelpTip>
+                        </span>
+                        <div
+                            className="pg-tabs"
+                            role="group"
+                            aria-label="Editing language"
+                        >
+                            {(['en', 'fr'] as const).map((code) => (
+                                <button
+                                    type="button"
+                                    key={code}
+                                    aria-pressed={code === lang}
+                                    aria-label={
+                                        code === 'en' ? 'English' : 'Français'
+                                    }
+                                    title={
+                                        code === 'en' ? 'English' : 'Français'
+                                    }
+                                    onClick={() => setLang(code)}
+                                >
+                                    {code.toUpperCase()}
+                                </button>
+                            ))}
+                        </div>
+                        <button
+                            type="button"
+                            className="pg-tool pg-collapse"
+                            aria-expanded={inspectorOpen}
+                            aria-label={
+                                inspectorOpen
+                                    ? 'Collapse section editor'
+                                    : 'Expand section editor'
+                            }
+                            title={
+                                inspectorOpen
+                                    ? 'Collapse section editor'
+                                    : 'Expand section editor'
+                            }
+                            onClick={() =>
+                                setPrefs({ inspector: !inspectorOpen })
+                            }
+                        >
+                            {inspectorOpen ? (
+                                <PanelRightClose size={17} />
+                            ) : (
+                                <PanelRightOpen size={17} />
+                            )}
+                        </button>
+                    </div>
+                    {!template && (
+                        <div className="pg-form pg-titles">
+                            <label>
+                                Page title
+                                <input
+                                    lang={lang}
+                                    value={draft.title[lang]}
+                                    maxLength={125}
+                                    placeholder={draft.title.en}
+                                    onChange={(e) =>
+                                        change({
+                                            ...draft,
+                                            title: {
+                                                ...draft.title,
+                                                [lang]: e.target.value,
+                                            },
+                                        })
+                                    }
+                                />
+                            </label>
+                            <span className="pg-path">{liveUrl(lang)}</span>
+                        </div>
+                    )}
+                    {chosen ? (
+                        <div className="pg-editor">
+                            <div className="pg-edit-title">
+                                <h3>
+                                    {native?.name ||
+                                        (chosen.kind === 'built-in'
+                                            ? 'Section'
+                                            : tools[chosen.kind].name)}
+                                </h3>
+                                <div
+                                    className="pg-tabs pg-mode"
+                                    role="group"
+                                    aria-label="Section options"
+                                >
+                                    <button
+                                        type="button"
+                                        aria-pressed={tab === 'copy'}
+                                        onClick={() => setTab('copy')}
+                                    >
+                                        Content
+                                    </button>
+                                    {!native && (
+                                        <button
+                                            type="button"
+                                            aria-pressed={tab === 'style'}
+                                            onClick={() => setTab('style')}
+                                        >
+                                            Design &amp; icons
+                                        </button>
+                                    )}
+                                    <button
+                                        type="button"
+                                        aria-pressed={tab === 'settings'}
+                                        onClick={() => setTab('settings')}
+                                    >
+                                        Settings
+                                    </button>
+                                </div>
+                                {!native && (
+                                    <>
+                                        <button
+                                            type="button"
+                                            className="pg-tool"
+                                            title="Duplicate section"
+                                            aria-label="Duplicate section"
+                                            disabled={draft.blocks.length >= 60}
+                                            onClick={() => duplicate(chosen.id)}
+                                        >
+                                            <Copy size={16} />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="pg-tool"
+                                            title="Remove section"
+                                            aria-label="Remove section"
+                                            onClick={() => setDialog('remove')}
+                                        >
+                                            <Trash2 size={16} />
+                                        </button>
+                                    </>
+                                )}
+                            </div>
+                            {!chosen.visible && tab !== 'settings' && (
+                                <p className="pg-warning">
+                                    Hidden on the website.{' '}
+                                    <button
+                                        type="button"
+                                        className="pg-action"
+                                        onClick={() =>
+                                            changeBlock(chosen, {
+                                                visible: true,
+                                            })
+                                        }
+                                    >
+                                        Show section
+                                    </button>
+                                </p>
+                            )}
+                            {tab === 'settings' ||
+                            (native && tab !== 'copy') ? (
+                                <div className="pg-form pg-flush pg-settings">
+                                    <h4>Visibility</h4>
+                                    <button
+                                        type="button"
+                                        className="pg-switch"
+                                        role="switch"
+                                        aria-checked={chosen.visible}
+                                        onClick={() => toggle(chosen.id)}
+                                    >
+                                        {chosen.visible ? (
+                                            <Eye size={16} />
+                                        ) : (
+                                            <EyeOff size={16} />
+                                        )}
+                                        <span>
+                                            {chosen.visible
+                                                ? 'Shown on the website'
+                                                : 'Hidden from the website'}
+                                        </span>
+                                        <i aria-hidden="true" />
+                                    </button>
+                                    <h4>Layout</h4>
+                                    <Slider
+                                        label="Section spacing"
+                                        min={0}
+                                        max={2}
+                                        step={1}
+                                        largeStep={1}
+                                        value={[
+                                            'compact',
+                                            'normal',
+                                            'spacious',
+                                        ].indexOf(chosen.spacing)}
+                                        marks={[0, 1, 2]}
+                                        format={(v) =>
+                                            ['Compact', 'Normal', 'Spacious'][v]
+                                        }
+                                        onChange={(v) =>
+                                            changeBlock(chosen, {
+                                                spacing: (
+                                                    [
+                                                        'compact',
+                                                        'normal',
+                                                        'spacious',
+                                                    ] as const
+                                                )[v],
+                                            })
+                                        }
+                                    />
+                                    <div className="pg-field">
+                                        <span id="pg-align">
+                                            Text alignment
+                                        </span>
+                                        <div
+                                            className="pg-tabs pg-mode"
+                                            role="group"
+                                            aria-labelledby="pg-align"
+                                        >
+                                            {(
+                                                [
+                                                    ['start', 'Left'],
+                                                    ['center', 'Centred'],
+                                                ] as const
+                                            ).map(([value, name]) => (
+                                                <button
+                                                    type="button"
+                                                    key={value}
+                                                    aria-pressed={
+                                                        chosen.align === value
+                                                    }
+                                                    onClick={() =>
+                                                        changeBlock(chosen, {
+                                                            align: value,
+                                                        })
+                                                    }
+                                                >
+                                                    {name}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                    <label>
+                                        Link anchor
+                                        <input
+                                            value={chosen.anchor}
+                                            maxLength={40}
+                                            placeholder="for example: pricing"
+                                            onChange={(e) =>
+                                                changeBlock(chosen, {
+                                                    anchor: e.target.value
+                                                        .toLowerCase()
+                                                        .replace(
+                                                            /[^a-z0-9-]+/g,
+                                                            '-',
+                                                        )
+                                                        .replace(
+                                                            /^[^a-z]+/,
+                                                            '',
+                                                        ),
+                                                })
+                                            }
+                                        />
+                                        <small>
+                                            Lets a button link straight to this
+                                            section: {liveUrl(lang)}#
+                                            {chosen.anchor || 'anchor'}
+                                        </small>
+                                    </label>
+                                    <h4>Position</h4>
+                                    <div className="pg-order">
+                                        <button
+                                            type="button"
+                                            className="pg-button"
+                                            disabled={
+                                                draft.blocks.indexOf(chosen) ===
+                                                0
+                                            }
+                                            onClick={() => nudge(chosen.id, -1)}
+                                        >
+                                            <ArrowUp size={15} />
+                                            Move up
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="pg-button"
+                                            disabled={
+                                                draft.blocks.indexOf(chosen) ===
+                                                draft.blocks.length - 1
+                                            }
+                                            onClick={() => nudge(chosen.id, 1)}
+                                        >
+                                            <ArrowDown size={15} />
+                                            Move down
+                                        </button>
+                                    </div>
+                                </div>
+                            ) : native ? (
+                                <div className="pg-form pg-flush">
+                                    {source && (
+                                        <div className="pg-spot">
+                                            <img
+                                                src={imageURL(
+                                                    source.image,
+                                                    true,
+                                                )}
+                                                alt=""
+                                            />
+                                            <div>
+                                                <small>Published content</small>
+                                                <strong>
+                                                    {source[lang].title}
+                                                </strong>
+                                                <p>{source[lang].summary}</p>
+                                            </div>
+                                        </div>
+                                    )}
+                                    {chosen.section === 'hero' && (
+                                        <MediaField
+                                            label={
+                                                chosen.section === 'hero'
+                                                    ? 'Choose hero images'
+                                                    : 'Choose images'
+                                            }
+                                            multiple
+                                            value={chosen.media}
+                                            onChange={(media) =>
+                                                changeBlock(chosen, {
+                                                    media,
+                                                    image: '',
+                                                })
+                                            }
+                                        />
+                                    )}
+                                    {native.marker && field('marker')}
+                                    {native.title && field('title')}
+                                    {native.text && field('text')}
+                                    {native.edit && (
+                                        <div className="pg-linked">
+                                            <p>
+                                                {native.edit === 'offers'
+                                                    ? 'The same offers appear in service details and project briefs.'
+                                                    : 'This section uses shared website content. Edit the source to update every page that uses it.'}
+                                            </p>
+                                            <button
+                                                type="button"
+                                                className="pg-action"
+                                                onClick={() => {
+                                                    if (
+                                                        native.edit === 'offers'
+                                                    ) {
+                                                        router.get(
+                                                            `/work/${organization.slug}/catalogue`,
+                                                        );
+                                                        return;
+                                                    }
+                                                    const target = entries.find(
+                                                        (e) =>
+                                                            e.kind ===
+                                                                native.edit ||
+                                                            e.id ===
+                                                                native.edit,
+                                                    );
+                                                    router.get(
+                                                        base,
+                                                        target &&
+                                                            native.edit !==
+                                                                'cms'
+                                                            ? {
+                                                                  open: target.id,
+                                                              }
+                                                            : {},
+                                                    );
+                                                }}
+                                            >
+                                                {native.edit === 'offers'
+                                                    ? 'View offers'
+                                                    : 'Edit shared content'}
+                                                <ArrowUpRight size={15} />
+                                            </button>
+                                        </div>
+                                    )}
+                                    {!native.edit &&
+                                        !native.marker &&
+                                        !native.title &&
+                                        !native.text && (
+                                            <p>
+                                                Use the outline to hide this
+                                                section or move it. Preview to
+                                                check the result.
+                                            </p>
+                                        )}
+                                </div>
+                            ) : tab === 'copy' ? (
+                                <div className="pg-form pg-flush">
+                                    {chosen.kind === 'download' && (
+                                        <label>
+                                            Document
+                                            <select
+                                                aria-label="Document"
+                                                value={
+                                                    downloads.find(
+                                                        (file) =>
+                                                            downloadPath(
+                                                                file,
+                                                                'en',
+                                                            ) === chosen.href,
+                                                    )?.id ?? ''
+                                                }
+                                                onChange={(e) => {
+                                                    const file = downloads.find(
+                                                        (f) =>
+                                                            f.id ===
+                                                            e.target.value,
+                                                    );
+                                                    changeBlock(
+                                                        chosen,
+                                                        file
+                                                            ? downloadFields(
+                                                                  file,
+                                                              )
+                                                            : { href: '' },
+                                                    );
+                                                }}
+                                            >
+                                                <option value="">
+                                                    Custom HTTPS link
+                                                </option>
+                                                {downloads.map((file) => (
+                                                    <option
+                                                        key={file.id}
+                                                        value={file.id}
+                                                    >
+                                                        {file[lang].title} ·{' '}
+                                                        {file.format.toUpperCase()}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                            <small>
+                                                Choosing a library file fills
+                                                both languages and replaces this
+                                                section’s copy. Visitors get the
+                                                matching English, French or
+                                                Arabic edition.
+                                            </small>
+                                        </label>
+                                    )}
+                                    {field('marker')}
+                                    {field('title')}
+                                    {field('text')}
+                                    {chosen.image || chosen.media?.length
+                                        ? field('alt')
+                                        : null}
+                                    {field('action')}
+                                    <label>
+                                        {chosen.kind === 'download'
+                                            ? 'File link'
+                                            : 'Button link'}
+                                        <input
+                                            value={chosen.href}
+                                            maxLength={1790}
+                                            list={
+                                                chosen.kind === 'download'
+                                                    ? undefined
+                                                    : 'pg-links'
+                                            }
+                                            placeholder={
+                                                chosen.kind === 'download'
+                                                    ? 'https://example.org/guide.pdf'
+                                                    : '/en/contact/'
+                                            }
+                                            onChange={(e) =>
+                                                changeBlock(chosen, {
+                                                    href: e.target.value,
+                                                })
+                                            }
+                                        />
+                                        <small>
+                                            {chosen.kind === 'download'
+                                                ? 'For a custom document, paste a public HTTPS link. All languages will use that file.'
+                                                : 'Choose a page, enter a site path or paste an HTTPS link. Site links follow the visitor’s language.'}
+                                        </small>
+                                    </label>
+                                    <datalist id="pg-links">
+                                        {pageLinks.map((p) => (
+                                            <option key={p.href} value={p.href}>
+                                                {p[lang]}
+                                            </option>
+                                        ))}
+                                    </datalist>
+                                </div>
+                            ) : (
+                                <div className="pg-form pg-flush">
+                                    <h4>Section background</h4>
+                                    <div className="pg-swatches">
+                                        {(
+                                            [
+                                                'paper',
+                                                'soft',
+                                                'ink',
+                                                'gold',
+                                            ] as const
+                                        ).map((tone) => (
+                                            <button
+                                                key={tone}
+                                                type="button"
+                                                data-tone={tone}
+                                                aria-pressed={
+                                                    chosen.tone === tone
+                                                }
+                                                onClick={() =>
+                                                    changeBlock(chosen, {
+                                                        tone,
+                                                    })
+                                                }
+                                            >
+                                                <i />
+                                                {tone === 'paper'
+                                                    ? 'Default'
+                                                    : tone}
+                                            </button>
+                                        ))}
+                                    </div>
+                                    <label>
+                                        Pattern
+                                        <select
+                                            value={chosen.pattern}
+                                            onChange={(e) =>
+                                                changeBlock(chosen, {
+                                                    pattern: e.target
+                                                        .value as PageBlock['pattern'],
+                                                })
+                                            }
+                                        >
+                                            <option value="none">Solid</option>
+                                            <option value="grid">Grid</option>
+                                            <option value="lines">
+                                                Diagonal lines
+                                            </option>
+                                            <option value="dots">Dots</option>
+                                        </select>
+                                    </label>
+                                    <h4>Section icon</h4>
+                                    <div className="pg-icons">
+                                        <button
+                                            type="button"
+                                            aria-pressed={!chosen.icon}
+                                            title="No icon"
+                                            onClick={() =>
+                                                changeBlock(chosen, {
+                                                    icon: '',
+                                                })
+                                            }
+                                        >
+                                            <X size={17} />
+                                        </button>
+                                        {Object.keys(icons).map((icon) => (
+                                            <button
+                                                key={icon}
+                                                type="button"
+                                                aria-pressed={
+                                                    icon === chosen.icon
+                                                }
+                                                title={'Use ' + icon + ' icon'}
+                                                onClick={() =>
+                                                    changeBlock(chosen, {
+                                                        icon,
+                                                    })
+                                                }
+                                            >
+                                                <Glyph name={icon} size={20} />
+                                            </button>
+                                        ))}
+                                    </div>
+                                    <h4>Image</h4>
+                                    <MediaField
+                                        label={
+                                            chosen.section === 'hero'
+                                                ? 'Choose hero images'
+                                                : 'Choose images'
+                                        }
+                                        multiple
+                                        value={chosen.media}
+                                        onChange={(media) =>
+                                            changeBlock(chosen, {
+                                                media,
+                                                image: '',
+                                            })
+                                        }
+                                    />{' '}
+                                    {chosen.image && !chosen.media?.length && (
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                changeBlock(chosen, {
+                                                    image: '',
+                                                })
+                                            }
+                                        >
+                                            Remove template image
+                                        </button>
+                                    )}{' '}
+                                    {!!(
+                                        chosen.image || chosen.media?.length
+                                    ) && (
+                                        <label>
+                                            Image position
+                                            <select
+                                                value={
+                                                    chosen.flipped
+                                                        ? 'before'
+                                                        : 'after'
+                                                }
+                                                onChange={(e) =>
+                                                    changeBlock(chosen, {
+                                                        flipped:
+                                                            e.target.value ===
+                                                            'before',
+                                                    })
+                                                }
+                                            >
+                                                <option value="after">
+                                                    After text
+                                                </option>
+                                                <option value="before">
+                                                    Before text
+                                                </option>
+                                            </select>
+                                        </label>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    ) : (
+                        <div className="pg-editor">
+                            Choose a section type to start building this page.
+                        </div>
+                    )}
+                </div>
+            </div>
+            <div className="pg-panel pg-save">
+                {!stored && (
+                    <p className="pg-warning">
+                        Save this draft before changing pages. The browser could
+                        not retain edits.
+                    </p>
+                )}
+                {error && (
+                    <p className="pg-warning" role="alert">
+                        {error}
+                    </p>
+                )}
+                {stale && (
+                    <p role="alert" className="pg-warning">
+                        Another editor changed this page.{' '}
+                        <button
+                            type="button"
+                            className="pg-action"
+                            onClick={reset}
+                        >
+                            Load saved version
+                        </button>{' '}
+                        or{' '}
+                        <button
+                            type="button"
+                            className="pg-action"
+                            onClick={() => {
+                                setBaseSerial(serial(saved));
+                                remember(key, {
+                                    page: draft,
+                                    base: serial(saved),
+                                });
+                            }}
+                        >
+                            keep my edits
+                        </button>
+                    </p>
+                )}
+                <div className="pg-tools">
+                    <span
+                        className={
+                            'pg-state' +
+                            (status === 'Published' ? ' pg-live' : '')
+                        }
+                    >
+                        {published ? (
+                            <Check size={15} />
+                        ) : (
+                            <FilePenLine size={14} />
+                        )}
+                        {status}
+                    </span>
+                    {dirty ? (
+                        <button
+                            type="button"
+                            className="pg-action"
+                            onClick={() => setDialog('discard')}
+                        >
+                            Discard edits
+                        </button>
+                    ) : live && !template ? (
+                        <button
+                            type="button"
+                            className="pg-action"
+                            onClick={() => setDialog('unpublish')}
+                        >
+                            Unpublish
+                        </button>
+                    ) : null}
+                    {live && !published && (
+                        <button
+                            type="button"
+                            className="pg-action"
+                            onClick={revertToPublished}
+                        >
+                            <Undo2 size={14} />
+                            Revert to published
+                        </button>
+                    )}
+                    <div className="pg-spacer" />
+                    <button
+                        type="button"
+                        className="pg-button"
+                        disabled={
+                            !dirty || stale || busy || !capabilities.manage
+                        }
+                        onClick={() => persist('draft')}
+                    >
+                        <Save size={16} />
+                        Save draft
+                    </button>
+                    <button
+                        type="button"
+                        className="ws-action"
+                        disabled={
+                            published || stale || busy || !capabilities.publish
+                        }
+                        onClick={() => persist('publish')}
+                    >
+                        <Globe2 size={16} />
+                        Publish
+                    </button>
+                </div>
+            </div>
+            {dialog === 'preview' && (
+                <Preview
+                    pageId={active.id}
+                    title={liveTitle}
+                    lang={lang}
+                    draft={active.publicSlug ? draft : undefined}
+                    previewUrl={
+                        active.publicSlug
+                            ? liveUrl(lang)
+                            : `${base}/page-builder/pages/${active.id}/preview?lang=${lang}`
+                    }
+                    close={() => setDialog('')}
+                />
+            )}
+            {dialog === 'create' && (
+                <NewPage
+                    all={all}
+                    createUrl={`${base}/page-builder/pages`}
+                    close={() => setDialog('')}
+                />
+            )}
+            {dialog && dialog !== 'preview' && dialog !== 'create' && (
+                <Modal
+                    name={
+                        dialog === 'discard'
+                            ? 'Discard edits?'
+                            : dialog === 'remove'
+                              ? 'Remove section?'
+                              : dialog === 'reset'
+                                ? 'Reset layout?'
+                                : 'Unpublish page?'
+                    }
+                    close={() => setDialog('')}
+                >
+                    <div className="pg-form">
+                        <p>
+                            {dialog === 'discard'
+                                ? 'Your unsaved changes will be lost.'
+                                : dialog === 'remove'
+                                  ? 'This section will be removed from your draft. The live page will stay as it is until you publish.'
+                                  : dialog === 'reset'
+                                    ? 'Return this draft to the original sections and ordering. Shared website content stays as it is.'
+                                    : 'Remove “' +
+                                      liveTitle +
+                                      '” from the website and keep a draft. Remove any links to this page from your menus.'}
+                        </p>
+                        <div className="pg-end">
+                            <button
+                                type="button"
+                                className="pg-button"
+                                onClick={() => setDialog('')}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                className="ws-action"
+                                disabled={busy || stale}
+                                onClick={() => {
+                                    if (dialog === 'unpublish') {
+                                        persist('unpublish');
+                                        return;
+                                    }
+                                    if (dialog === 'discard') reset();
+                                    if (dialog === 'reset') {
+                                        change(saved);
+                                        setSelected(saved.blocks[0]?.id ?? '');
+                                    }
+                                    if (dialog === 'remove' && chosen) {
+                                        const blocks = draft.blocks.filter(
+                                            (b) => b.id !== chosen.id,
+                                        );
+                                        change({ ...draft, blocks });
+                                        setSelected(blocks[0]?.id ?? '');
+                                        setTab('copy');
+                                    }
+                                    setDialog('');
+                                }}
+                            >
+                                Confirm {dialog}
+                            </button>
+                        </div>
+                    </div>
+                </Modal>
+            )}
+        </section>
+    );
+}

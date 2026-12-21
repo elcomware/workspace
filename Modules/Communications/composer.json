@@ -1,0 +1,10 @@
+{
+    "name": "elcomware/communications",
+    "type": "laravel-module",
+    "autoload": {
+        "psr-4": {
+            "Modules\\Communications\\": "app/",
+            "Modules\\Communications\\Database\\Seeders\\": "database/seeders/"
+        }
+    }
+}

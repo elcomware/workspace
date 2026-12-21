@@ -1,0 +1,112 @@
+/* Ported from prototype components/ShortHero.astro (scoped style made global) */
+header.short-hero {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(0, 1fr) min(20%, 225px);
+    gap: 4%;
+    padding-block: clamp(1.35rem, 2.6vw, 2.4rem);
+    margin-bottom: clamp(1.35rem, 2.2vw, 2.1rem);
+    border-bottom: 1px solid var(--line);
+    overflow: clip;
+    box-shadow: var(--cut-bottom);
+}
+.short-hero:before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: -1;
+    background-image:
+        repeating-linear-gradient(
+            60deg,
+            transparent 0 28px,
+            var(--cut-shade) 28.5px 29.5px,
+            var(--cut-light) 29.5px 30.5px,
+            transparent 31px 58px
+        ),
+        repeating-linear-gradient(
+            120deg,
+            transparent 0 28px,
+            var(--cut-shade) 28.5px 29.5px,
+            var(--cut-light) 29.5px 30.5px,
+            transparent 31px 58px
+        );
+    mask-image: linear-gradient(90deg, transparent 55%, #0009 98%);
+}
+html[dir='rtl'] .short-hero:before {
+    transform: scaleX(-1);
+}
+.short-hero:after {
+    content: '';
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-start: 0;
+    width: 4rem;
+    height: 2px;
+    background: var(--accent);
+}
+.sh-topic {
+    display: flex;
+    align-items: center;
+    gap: 0.68rem;
+    color: var(--accent);
+    margin-bottom: 0.85rem;
+}
+header.short-hero .eyebrow {
+    font-size: var(--fs-xs);
+    letter-spacing: 0.135em;
+    margin: 0;
+}
+header.short-hero .eyebrow:before {
+    display: none;
+}
+.short-hero .sh-copy h1 {
+    font-size: clamp(2rem, 3.75vw, 3.65rem);
+    line-height: 1.12;
+    letter-spacing: -0.045em;
+    font-weight: 610;
+    margin: 0;
+    max-width: 25ch;
+}
+.short-hero .sh-copy p.summary {
+    font-size: clamp(1rem, 1.12vw, 1.14rem);
+    line-height: 1.55;
+    margin: 0.85rem 0 0;
+    color: var(--muted);
+    max-width: 65ch;
+}
+.sh-seal {
+    display: grid;
+    place-items: center;
+    opacity: 0.8;
+}
+html[data-theme='light'] .sh-seal img {
+    filter: contrast(1.15) brightness(0.77);
+    opacity: 0.79;
+    mix-blend-mode: multiply;
+}
+html[data-theme='light'] .short-hero:before {
+    mask-image: linear-gradient(90deg, transparent 54%, #0008 99%);
+}
+.sh-seal img {
+    width: 61%;
+    height: auto;
+    opacity: 0.57;
+}
+@media (max-width: 720px) {
+    header.short-hero {
+        display: block;
+        padding-block: 1.2rem 1.4rem;
+    }
+    .sh-seal {
+        display: none;
+    }
+    .short-hero:before {
+        opacity: 0.32;
+    }
+    .short-hero .sh-copy h1 {
+        font-size: clamp(1.9rem, 7.8vw, 2.55rem);
+    }
+}

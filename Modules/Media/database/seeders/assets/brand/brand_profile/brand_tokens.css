@@ -1,0 +1,40 @@
+:root {
+  /* Primary Brand Palette — Elcomware EW Interlock */
+  --elcomware-silver: #C4CBD4;
+  --elcomware-steel: #8B95A5;
+  --elcomware-gold: #D4A853;
+  --elcomware-bronze: #9E7328;
+
+  /* Semantic Status */
+  --elcomware-success: #10B981;
+  --elcomware-warning: #F59E0B;
+  --elcomware-error: #EF4444;
+  --elcomware-info: #3B82F6;
+
+  /* Typography */
+  --elcomware-font-brand: 'Montserrat', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --elcomware-font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --elcomware-font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+}
+
+/* Dark Mode (Default) */
+:root, [data-theme="dark"] {
+  --elcomware-bg-canvas: #0F131B;
+  --elcomware-bg-surface: #181E2A;
+  --elcomware-bg-elevated: #232B3A;
+  --elcomware-border: #333E52;
+  --elcomware-text-primary: #F8FAFC;
+  --elcomware-text-secondary: #94A3B8;
+  --elcomware-text-muted: #647080;
+}
+
+/* Light Mode */
+[data-theme="light"] {
+  --elcomware-bg-canvas: #F8FAFC;
+  --elcomware-bg-surface: #FFFFFF;
+  --elcomware-bg-elevated: #ECEFF4;
+  --elcomware-border: #E2E8F0;
+  --elcomware-text-primary: #12161F;
+  --elcomware-text-secondary: #475569;
+  --elcomware-text-muted: #647080;
+}

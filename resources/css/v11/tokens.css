@@ -1,0 +1,40 @@
+/* Design tokens for the workspace. Use these instead of literal values:
+   a text size or corner radius that is not a token is a bug.
+
+   Type scale (the workspace root is 15px, see shell-refine.css):
+     --fs-2xs  ~10px  eyebrow / caps labels, counters
+     --fs-xs   ~11px  meta, captions, table headers, badges
+     --fs-sm   ~12px  secondary text, compact controls
+     --fs-md   ~13px  body and default control text
+     --fs-lg    15px  emphasised body, panel titles
+     --fs-xl   ~17px  section titles
+     --fs-2xl  ~21px  page titles
+     --fs-3xl  ~26px  hero numbers, display
+
+   Radius scale (by role, not by taste):
+     --r-xs    4px    badges, tags, kbd, checkboxes, tiny chips
+     --r-sm    6px    buttons, inputs, selects, menu items, tabs
+     --r-md    8px    cards, panels, tiles, table frames
+     --r-lg   12px    popovers, dialogs, drawers, sheets
+     --r-pill 999px   pills, avatars-in-pills, toggles
+
+   Control height keeps every button, input and select on one line. */
+:root {
+    --fs-2xs: 0.6875rem;
+    --fs-xs: 0.75rem;
+    --fs-sm: 0.8125rem;
+    --fs-md: 0.875rem;
+    --fs-lg: 1rem;
+    --fs-xl: 1.125rem;
+    --fs-2xl: 1.375rem;
+    --fs-3xl: 1.75rem;
+
+    --r-xs: 4px;
+    --r-sm: 6px;
+    --r-md: 8px;
+    --r-lg: 12px;
+    --r-pill: 999px;
+
+    --control-h: 2.25rem;
+    --control-h-sm: 1.875rem;
+}

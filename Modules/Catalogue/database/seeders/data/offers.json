@@ -1,0 +1,245 @@
+[
+    {
+        "id": "offer-purpose",
+        "kind": "offer",
+        "published": {
+            "en": {
+                "title": "Purpose & positioning",
+                "summary": "Bring your leadership and frontline teams together around a clear reason for the work.",
+                "body": "One facilitated discovery workshop\nA map of the people you serve and their needs\nA one-page purpose and positioning statement",
+                "before": "Tell us where colleagues disagree about your purpose so we can plan one workshop with the right people.",
+                "deliverables": "You get a map of your audiences and their needs, plus a page explaining your purpose and what sets you apart.",
+                "after": "We help your team try the statement in a conversation with a new partner and flag any wording that needs work."
+            },
+            "fr": {
+                "title": "Mission et positionnement",
+                "summary": "Réunissez la direction et les équipes de terrain autour d’une mission commune.",
+                "body": "Un atelier de découverte animé\nUne cartographie des publics et de leurs besoins\nUne page sur votre raison d’être et votre positionnement",
+                "before": "Repérons les points de désaccord sur votre mission pour réunir les bonnes personnes lors d’un atelier.",
+                "deliverables": "Vous recevez une cartographie de vos publics et de leurs besoins, ainsi qu’une page sur votre mission et ce qui vous distingue.",
+                "after": "Nous vous aidons à tester cette présentation auprès d’un nouveau partenaire et à repérer les formulations à clarifier."
+            },
+            "image": "studio",
+            "service": "identity",
+            "price": 180000,
+            "icon": "target"
+        },
+        "updated": "2026-12-16T10:00:00Z"
+    },
+    {
+        "id": "offer-voice",
+        "kind": "offer",
+        "published": {
+            "en": {
+                "title": "Naming & messaging",
+                "summary": "Find the words to introduce your organisation and explain what each service does.",
+                "body": "Review of your current names and messages\nA short introduction and three service descriptions\nTone of voice guide with examples",
+                "before": "Share the names and messages you use today, including the questions people still ask after reading them.",
+                "deliverables": "You receive a short introduction, three service descriptions and a writing guide with examples in your own voice.",
+                "after": "We show a colleague how to adapt the same introduction for an email and a website."
+            },
+            "fr": {
+                "title": "Nom et messages",
+                "summary": "Trouvez les mots pour présenter votre organisation et expliquer chaque service.",
+                "body": "Revue de vos noms et messages actuels\nUne présentation courte et trois fiches de service\nUn guide de ton avec exemples",
+                "before": "Montrez-nous vos noms et messages actuels et les questions que vos lecteurs se posent encore.",
+                "deliverables": "Vous recevez une présentation courte, trois descriptions de services et un guide de rédaction avec des exemples adaptés à votre ton.",
+                "after": "Nous montrons à un membre de votre équipe comment adapter la même présentation à un courriel et à une page web."
+            },
+            "image": "identity",
+            "service": "identity",
+            "price": 225000,
+            "icon": "messages"
+        },
+        "updated": "2026-12-16T10:00:00Z"
+    },
+    {
+        "id": "offer-identity",
+        "kind": "offer",
+        "published": {
+            "en": {
+                "title": "Visual identity",
+                "summary": "Make your organisation recognisable in print, on screen and in everyday correspondence.",
+                "body": "Logo variations and a colour palette\nType, photography and layout guidelines\nEditable letterhead and presentation templates",
+                "before": "Bring your existing logo, if you have one, and two documents your team uses often.",
+                "deliverables": "Your kit includes SVG and PNG logos, a visual style guide with your colours, and editable letterhead and slide templates.",
+                "after": "We help staff choose the right logo file and prepare a letter without changing the master template."
+            },
+            "fr": {
+                "title": "Identité visuelle",
+                "summary": "Rendez votre organisation reconnaissable sur papier, à l’écran et dans vos courriers.",
+                "body": "Déclinaisons du logo et palette de couleurs\nGuide des polices, photos et mises en page\nModèles de courrier et de présentation modifiables",
+                "before": "Apportez votre logo si vous en avez un et deux documents que votre équipe utilise souvent.",
+                "deliverables": "Votre kit comprend les logos en SVG et PNG, une charte graphique et des modèles modifiables de papier à en-tête et de diapositives.",
+                "after": "Nous aidons vos collègues à choisir le bon fichier de logo et à préparer un courrier en préservant le modèle original."
+            },
+            "image": "kit",
+            "service": "identity",
+            "price": 350000,
+            "icon": "palette"
+        },
+        "updated": "2026-12-16T10:00:00Z"
+    },
+    {
+        "id": "offer-technology",
+        "kind": "offer",
+        "published": {
+            "en": {
+                "title": "Websites",
+                "summary": "Help people find what they need, make an enquiry and reach the right colleague.",
+                "body": "Five responsive pages with an editor\nEnquiry form and tracking board\nTesting on mobile and desktop",
+                "before": "We agree on the questions your five pages should answer and who will respond to enquiries.",
+                "deliverables": "You receive a five-page website tested on phones and computers, a page editor, an enquiry form and a tracking board.",
+                "after": "We show staff how to update a page and follow a test enquiry from the form to the tracking board."
+            },
+            "fr": {
+                "title": "Sites web",
+                "summary": "Aidez vos visiteurs à trouver la bonne information et à joindre la bonne personne.",
+                "body": "Cinq pages adaptatives avec éditeur\nFormulaire de demande et tableau de suivi\nTests sur téléphone et ordinateur",
+                "before": "Nous définissons avec vous les questions auxquelles répondront les cinq pages et la personne qui traitera les demandes.",
+                "deliverables": "Vous recevez un site de cinq pages testé sur téléphone et ordinateur, un éditeur, un formulaire et un tableau de suivi des demandes.",
+                "after": "Nous guidons votre équipe pour modifier une page et suivre une demande test du formulaire au tableau de suivi."
+            },
+            "image": "technology",
+            "service": "technology",
+            "price": 850000,
+            "icon": "monitor"
+        },
+        "updated": "2026-12-16T10:00:00Z"
+    },
+    {
+        "id": "offer-software",
+        "kind": "offer",
+        "published": {
+            "en": {
+                "title": "Software & workflows",
+                "summary": "Turn a repeated manual process into a shared application with clear responsibilities.",
+                "body": "One workflow from intake to approval\nRole-based views and a progress dashboard\nA working pilot with test records",
+                "before": "Walk us through one request and show us who receives it, checks it and gives final approval.",
+                "deliverables": "You get a working pilot for that process, with sample records, a view for each role and a progress dashboard.",
+                "after": "We review a test case with the people who handled it and identify changes to make before wider use."
+            },
+            "fr": {
+                "title": "Logiciels et processus",
+                "summary": "Transformez une tâche manuelle récurrente en application partagée aux responsabilités claires.",
+                "body": "Un circuit du dépôt à la validation\nVues par rôle et tableau de suivi\nUn pilote fonctionnel avec des dossiers fictifs",
+                "before": "Montrez-nous le parcours d’une demande et les personnes qui la reçoivent, la vérifient et la valident.",
+                "deliverables": "Vous recevez une application pilote fonctionnelle avec des dossiers fictifs, une vue par rôle et un tableau de suivi.",
+                "after": "Nous examinons un dossier test avec les personnes qui l’ont traité et relevons les ajustements à prévoir avant de généraliser l’outil."
+            },
+            "image": "console",
+            "service": "technology",
+            "price": 1250000,
+            "icon": "code"
+        },
+        "updated": "2026-12-16T10:00:00Z"
+    },
+    {
+        "id": "offer-spaces",
+        "kind": "offer",
+        "published": {
+            "en": {
+                "title": "Ergonomic spaces",
+                "summary": "Design a reception desk, classroom or office around the people who share it.",
+                "body": "One room assessment and measured layout\nFurniture and equipment shortlist\nFull-scale layout trial, excluding purchases",
+                "before": "Show us one room, who shares it and where people struggle to reach, see or move comfortably.",
+                "deliverables": "You receive a measured room plan and a shortlist of furniture and equipment to source separately.",
+                "after": "We test the layout at full scale with your team and point out any clearances to check before ordering."
+            },
+            "fr": {
+                "title": "Espaces ergonomiques",
+                "summary": "Concevez un accueil, une salle de classe ou un bureau adapté à ses utilisateurs.",
+                "body": "Diagnostic et plan coté d’une pièce\nSélection de mobilier et de matériel\nEssai à taille réelle, hors achats",
+                "before": "Montrez-nous la pièce et indiquez qui l’utilise et où il est difficile de voir, de circuler ou d’atteindre le matériel.",
+                "deliverables": "Vous recevez un plan coté de la pièce et une sélection de meubles et de matériel à vous procurer séparément.",
+                "after": "Nous testons le plan à taille réelle avec votre équipe et indiquons les espaces de passage à vérifier avant de commander."
+            },
+            "image": "environment",
+            "service": "technology",
+            "price": 250000,
+            "icon": "armchair"
+        },
+        "updated": "2026-12-16T10:00:00Z"
+    },
+    {
+        "id": "offer-launch",
+        "kind": "offer",
+        "published": {
+            "en": {
+                "title": "Launch & migration",
+                "summary": "Move an existing site or application into service without losing track of important records.",
+                "body": "Backup and test migration for one site\nLaunch checklist and rollback procedure\nAccess and data checks after launch",
+                "before": "Bring your existing website or application, even if another team built it, and identify the records that must carry over.",
+                "deliverables": "For one site, we back up the data, rehearse the migration and give you a launch checklist and a rollback procedure.",
+                "after": "After launch, we check that people can sign in and that key records match the originals."
+            },
+            "fr": {
+                "title": "Mise en ligne et migration",
+                "summary": "Mettez un site ou une application en service en gardant la trace de vos dossiers.",
+                "body": "Sauvegarde et migration test d’un site\nListe de contrôle et procédure de retour arrière\nVérification des accès et données après lancement",
+                "before": "Présentez-nous votre site ou application, même si une autre équipe l’a créé, et précisez les données à conserver.",
+                "deliverables": "Pour un site, nous sauvegardons les données, testons la migration et vous remettons une liste de contrôle et une procédure de retour arrière.",
+                "after": "Après la mise en ligne, nous vérifions les accès et comparons les données essentielles aux originaux."
+            },
+            "image": "technology",
+            "service": "environment",
+            "price": 300000,
+            "icon": "cloud"
+        },
+        "updated": "2026-12-16T10:00:00Z"
+    },
+    {
+        "id": "offer-environment",
+        "kind": "offer",
+        "published": {
+            "en": {
+                "title": "Installation & fit-out",
+                "summary": "Set up an approved room layout and check it with each person who works there.",
+                "body": "Installation of one workstation with client-supplied equipment\nCable management and personal adjustments\nOn-site checks and a signed equipment record",
+                "before": "Share your approved layout and confirm which desk, screen and other equipment you will supply.",
+                "deliverables": "You get one installed workstation with your equipment, neatly routed cables and a signed equipment record.",
+                "after": "We check the workstation on site with each user and show them how to adjust it between shifts."
+            },
+            "fr": {
+                "title": "Installation et aménagement",
+                "summary": "Réalisez un aménagement validé et vérifiez-le avec chaque personne qui y travaille.",
+                "body": "Installation d’un poste avec le matériel fourni par le client\nGestion des câbles et réglages personnalisés\nContrôles sur place et inventaire signé",
+                "before": "Transmettez-nous le plan validé et précisez quels meubles, écrans et autres équipements vous fournirez.",
+                "deliverables": "Nous installons un poste avec votre matériel, organisons les câbles et vous remettons un inventaire signé.",
+                "after": "Sur place, nous vérifions le poste avec chaque utilisateur et lui montrons comment refaire les réglages à la relève."
+            },
+            "image": "environment",
+            "service": "environment",
+            "price": 150000,
+            "icon": "wrench"
+        },
+        "updated": "2026-12-16T10:00:00Z"
+    },
+    {
+        "id": "offer-training",
+        "kind": "offer",
+        "published": {
+            "en": {
+                "title": "Training & support",
+                "summary": "Give colleagues a chance to practise the work and get help after handover.",
+                "body": "One practical team training session\nAn illustrated guide to routine tasks\nTwo weeks of follow-up support",
+                "before": "Tell us which tools you already use and which tasks colleagues still need help completing.",
+                "deliverables": "Your team practises those tasks in one hands-on session and keeps an illustrated guide for daily use.",
+                "after": "For two weeks after the session, we answer questions as colleagues put their training into practice."
+            },
+            "fr": {
+                "title": "Formation et assistance",
+                "summary": "Permettez à chacun de s’exercer et de poser ses questions après la passation.",
+                "body": "Une séance pratique en équipe\nUn guide illustré des tâches courantes\nDeux semaines d’assistance après la formation",
+                "before": "Indiquez-nous les outils que vous utilisez déjà et les tâches pour lesquelles vos collègues ont encore besoin d’aide.",
+                "deliverables": "Votre équipe s’exerce à ces tâches pendant une séance pratique et conserve un guide illustré pour le quotidien.",
+                "after": "Pendant les deux semaines qui suivent la séance, nous répondons aux questions de vos collègues sur la mise en pratique."
+            },
+            "image": "school",
+            "service": "environment",
+            "price": 120000,
+            "icon": "graduation"
+        },
+        "updated": "2026-12-16T10:00:00Z"
+    }
+]

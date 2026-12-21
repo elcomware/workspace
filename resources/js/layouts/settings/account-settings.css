@@ -1,0 +1,128 @@
+#workspace .ac-page {
+    max-width: none;
+    gap: 1rem;
+}
+#workspace .ac-page h1 {
+    font-size: 1.5rem;
+    letter-spacing: -0.03em;
+    margin: 0;
+}
+#workspace .ac-page .ac-grid {
+    grid-template-columns: minmax(14rem, 23%) minmax(0, 1fr);
+    gap: 1rem;
+}
+#workspace .ac-grid :is(h2, p) {
+    margin: 0;
+}
+#workspace .ac-grid h2 {
+    margin-bottom: 0.3rem;
+}
+#workspace .ac-grid aside a[data-secured='false'] {
+    color: var(--accent);
+}
+#workspace .ac-grid footer {
+    border: none;
+    box-shadow: var(--cut-top);
+}
+#workspace .ac-grid .ac-note,
+#workspace .account-portrait {
+    box-shadow: var(--cut-well);
+    border-radius: var(--r-md);
+    padding: 1rem;
+    background: var(--canvas);
+}
+#workspace .ac-grid .ac-note:empty {
+    display: none;
+}
+#workspace .ac-grid :is(input, select, textarea) {
+    box-shadow: var(--cut-well);
+    border: 0;
+    background: var(--field);
+    font-size: 1rem;
+}
+#workspace .account-portrait,
+#workspace .account-devices,
+#workspace .account-confirm {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+#workspace .account-portrait .ac-avatar {
+    width: 4.5rem;
+    height: 4.5rem;
+}
+#workspace .account-portrait p {
+    font-size: 0.87rem;
+    margin: 0.25rem 0 0.6rem;
+}
+#workspace .account-delete summary {
+    color: var(--danger);
+    cursor: pointer;
+    font-weight: 600;
+}
+#workspace .account-delete[open] summary {
+    margin-bottom: 1rem;
+}
+#workspace .account-themes button {
+    flex: 1;
+    min-height: 3.1rem;
+}
+#workspace .account-themes button[aria-pressed='true'] {
+    color: var(--accent);
+    background: var(--canvas);
+    box-shadow: var(--cut-pressed);
+}
+#workspace .account-jumps {
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    padding: 0.2rem;
+}
+#workspace .account-jumps a {
+    box-shadow: var(--cut-frame);
+    background: var(--field);
+}
+#workspace .password-fields > label:first-child {
+    grid-column: 1/-1;
+}
+#workspace .ac-grid [id$='-settings'] {
+    scroll-margin-top: 5rem;
+}
+#workspace .account-devices {
+    justify-content: space-between;
+}
+#workspace .account-devices input {
+    width: min(100%, 20rem);
+}
+@media (max-width: 800px) {
+    #workspace .ac-page .ac-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    #workspace .ac-page {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    #workspace .ac-grid > section {
+        padding: 1rem;
+    }
+}
+
+@media (max-width: 620px) {
+    #workspace .ac-page > nav {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        height: auto;
+        gap: 0.35rem;
+    }
+}
+#workspace .ac-grid .account-session-list {
+    min-width: 0;
+}
+#workspace .ac-grid .account-session-list input {
+    width: auto;
+    max-width: 100%;
+    margin: 0;
+}
+#workspace .ac-grid .account-session-list button {
+    min-height: 2rem;
+    padding: 0.35rem 0.55rem;
+}

@@ -1,0 +1,225 @@
+.ew-proof-view {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    container: proof / inline-size;
+    min-width: 0;
+    max-width: 100%;
+    width: 100%;
+    background: var(--chip);
+    color: var(--ink);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-md);
+    box-shadow: var(--tile);
+    isolation: isolate;
+    padding: 0;
+}
+.ew-proof-view.pf-full {
+    position: fixed;
+    inset: 0;
+    z-index: 2200;
+    border: 0;
+    margin: 0;
+    max-width: none;
+    max-height: none;
+    height: 100dvh;
+    width: 100%;
+    border-radius: 0;
+    background: var(--canvas);
+}
+.ew-proof-view .pf-tools,
+.ew-proof-view .pf-common,
+.ew-proof-view .pf-set,
+.ew-proof-view .pf-tools button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.ew-proof-view .pf-tools {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px;
+    background: var(--surface);
+    padding: 4px 8px;
+    border-radius: var(--r-md) var(--r-md) 0 0;
+    border-bottom: 1px solid var(--rule);
+    box-shadow: var(--cut-bottom);
+}
+.ew-proof-view .pf-common {
+    gap: 10px;
+    flex-wrap: wrap;
+    max-width: 100%;
+    justify-content: space-between;
+}
+.ew-proof-view .pf-set {
+    gap: 3px;
+    min-width: 0;
+}
+html .ws-root .ew-proof-view .pf-tools .pf-set button:not(.ew-help-tip) {
+    background: transparent;
+    color: var(--ink);
+    font:
+        540 0.875rem/1 Inter,
+        system-ui,
+        sans-serif;
+    padding: 5px 8px;
+    min-height: 32px;
+    min-width: 32px;
+    box-shadow: none;
+    border: 0;
+    gap: 7px;
+    border-radius: var(--r-sm);
+}
+html .ws-root .ew-proof-view .pf-tools .pf-set button:not(.ew-help-tip):hover {
+    background: var(--chip);
+}
+html .ws-root .ew-proof-view .pf-tools .pf-set button[aria-pressed='true'] {
+    background: var(--well);
+    box-shadow: var(--well-shadow);
+}
+.ew-proof-view .pf-percent {
+    color: var(--quiet);
+    font-size: var(--fs-md);
+    min-width: 3.25rem;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+.ew-proof-view .pf-stage {
+    padding: 7px 18px 22px;
+    box-shadow: inset 0 2px 4px #00000012;
+    background: radial-gradient(
+            color-mix(in srgb, var(--quiet) 19%, transparent) 0.65px,
+            transparent 0.75px
+        )
+        0 0/10px 10px;
+    min-height: 0;
+}
+.ew-proof-view .pf-window {
+    margin: auto;
+    max-width: 100%;
+    position: relative;
+}
+.ew-proof-view .pf-scroll {
+    position: absolute;
+    inset: 0;
+    overflow: auto;
+    scrollbar-width: thin;
+    overscroll-behavior: contain;
+    min-width: 0;
+    background: color-mix(in srgb, var(--canvas) 76%, #777 24%);
+    border-radius: var(--r-sm);
+    box-shadow: var(--well-shadow);
+    padding: 6px 10px;
+}
+.ew-proof-view .pf-size {
+    position: relative;
+    margin-inline: auto;
+    overflow: clip;
+    box-shadow: 0 2px 8px #0002;
+}
+.ew-proof-view .pf-page {
+    position: absolute;
+    inset: 0 auto auto 0;
+    transform-origin: top left;
+    display: flow-root;
+    max-width: none;
+}
+.ew-proof-view .pf-page iframe {
+    display: block;
+}
+.ew-proof-view .pf-handle {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    z-index: 1;
+    touch-action: none;
+    user-select: none;
+    outline-offset: -1px;
+}
+.ew-proof-view .pf-width {
+    right: -18px;
+    top: 0;
+    width: 24px;
+    bottom: 0;
+    cursor: ew-resize;
+}
+.ew-proof-view .pf-height {
+    bottom: -21px;
+    left: 12%;
+    right: 12%;
+    height: 25px;
+    cursor: ns-resize;
+}
+.ew-proof-view .pf-handle svg {
+    box-sizing: border-box;
+    background: var(--surface);
+    color: var(--quiet);
+    box-shadow: var(--lift);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    pointer-events: none;
+}
+.ew-proof-view .pf-width svg {
+    height: 60px;
+    width: 19px;
+}
+.ew-proof-view .pf-height svg {
+    width: 60px;
+    height: 18px;
+}
+.ew-proof-view .pf-handle:is(:focus-visible, :hover) svg {
+    background: var(--well);
+    color: var(--accent);
+    border-color: var(--accent);
+}
+.ew-proof-view.pf-dragging {
+    user-select: none;
+}
+.ew-proof-view.pf-dragging .pf-page {
+    pointer-events: none;
+}
+.ew-proof-view.pf-full .pf-stage {
+    padding-bottom: 12px;
+}
+@container proof (max-width: 950px) {
+    .ew-proof-view .pf-tools .pf-common button span {
+        display: none;
+    }
+}
+@container proof (max-width: 610px) {
+    .ew-proof-view .pf-tools .pf-common {
+        width: 100%;
+        gap: 2px;
+    }
+}
+@container proof (max-width:520px) {
+    .ew-proof-view .pf-tools {
+        padding: 6px;
+        gap: 2px;
+    }
+    .ew-proof-view .pf-set {
+        gap: 1px;
+    }
+    .ew-proof-view .pf-tools .pf-set button span {
+        display: none;
+    }
+    .ew-proof-view .pf-percent {
+        min-width: 2.7rem;
+    }
+}
+@container proof (max-width:305px) {
+    .ew-proof-view .pf-tools {
+        justify-content: center;
+        row-gap: 4px;
+    }
+    .ew-proof-view .pf-percent {
+        min-width: 2.4rem;
+    }
+}
+
+@media (max-width: 700px), (pointer: coarse) {
+    html .ws-root .ew-proof-view .pf-tools .pf-set button:not(.ew-help-tip) {
+        min-height: 40px;
+        min-width: 36px;
+    }
+}

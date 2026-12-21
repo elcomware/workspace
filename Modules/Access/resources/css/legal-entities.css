@@ -1,0 +1,302 @@
+/* Legal entities workspace styles. Tokens only; shared controls come from v11. */
+
+.le-root {
+    min-width: 0;
+    color: var(--ink);
+    font-size: var(--fs-md);
+    display: grid;
+    gap: 0.75rem;
+    align-content: start;
+}
+
+.v-panel.le-page-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding: 0.65rem 0.85rem;
+}
+
+.le-head-title {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+}
+
+.le-head-title h1 {
+    margin: 0;
+    font-size: var(--fs-xl);
+    font-weight: 660;
+    line-height: 1.2;
+}
+
+.le-head-title p {
+    margin: 0.1rem 0 0;
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+}
+
+.le-stack {
+    display: grid;
+    gap: 0.75rem;
+    min-width: 0;
+    align-content: start;
+}
+
+.le-detail-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.6rem;
+    min-width: 0;
+}
+
+.le-detail-title {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-width: 0;
+}
+
+.le-detail-title h2 {
+    margin: 0;
+    font-size: var(--fs-lg);
+    font-weight: 650;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.le-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    align-items: center;
+}
+
+.le-muted {
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+    margin: 0;
+}
+
+.le-sentence {
+    margin: 0;
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+    line-height: 1.5;
+}
+
+.le-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: 0.65rem 0.85rem;
+    align-items: start;
+}
+
+.le-field {
+    display: grid;
+    gap: 0.25rem;
+    font-size: var(--fs-xs);
+    font-weight: 560;
+    color: var(--quiet);
+    min-width: 0;
+}
+
+.le-field-wide {
+    grid-column: 1 / -1;
+}
+
+.le-field .vc-wrap,
+.le-field .vc-control {
+    width: 100%;
+}
+
+.le-inline {
+    min-height: var(--control-h);
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+
+.le-inline > * {
+    width: 100%;
+}
+
+.le-total {
+    color: var(--quiet);
+    font-weight: 500;
+}
+
+.le-inline .vc-inline,
+.le-inline .vc-editor {
+    width: 100%;
+}
+
+.le-inline .vc-inline {
+    font-size: var(--fs-md);
+    font-weight: 500;
+    color: var(--ink);
+    text-align: left;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.le-readonly {
+    width: 100%;
+    min-height: var(--control-h);
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+    color: var(--ink);
+    font-size: var(--fs-md);
+    font-weight: 500;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.le-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    padding-top: 0.65rem;
+    box-shadow: var(--cut-top);
+}
+
+.le-empty {
+    display: grid;
+    justify-items: start;
+    gap: 0.65rem;
+}
+
+.le-name-link {
+    min-width: 11rem;
+    display: grid;
+    justify-items: start;
+    gap: 0.2rem;
+    text-align: left;
+}
+
+.le-cell-stack {
+    display: grid;
+    justify-items: start;
+    gap: 0.2rem;
+}
+
+.le-chip.is-good.vc-control[data-tone] {
+    --vc-tone: var(--success);
+}
+
+.le-chip.is-warn.vc-control[data-tone] {
+    --vc-tone: var(--warning);
+}
+
+.le-chip.is-accent.vc-control[data-tone] {
+    --vc-tone: var(--accent);
+}
+
+.le-chip.is-danger.vc-control[data-tone] {
+    --vc-tone: var(--danger);
+}
+
+.le-modal-wrap {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+}
+
+.le-backdrop {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    background: color-mix(in srgb, var(--ink) 38%, transparent);
+    cursor: pointer;
+}
+
+.le-dialog {
+    position: relative;
+    z-index: 1;
+    width: min(36rem, 100%);
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+    padding: 1rem 1.1rem;
+    border-radius: var(--r-lg);
+    background: var(--surface);
+    box-shadow: var(--cut-frame);
+    display: grid;
+    gap: 0.75rem;
+}
+
+.le-dialog-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.le-dialog-head h2 {
+    margin: 0;
+    font-size: var(--fs-lg);
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+.le-form {
+    display: grid;
+    gap: 0.65rem;
+}
+
+.le-form-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    gap: 0.55rem;
+}
+
+.le-input,
+.le-textarea {
+    width: 100%;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: var(--field);
+    color: var(--ink);
+    box-shadow: var(--cut-well);
+    font-size: var(--fs-md);
+    padding: 0 0.65rem;
+    min-width: 0;
+}
+
+.le-input {
+    height: var(--control-h);
+    min-height: var(--control-h);
+}
+
+.le-textarea {
+    padding: 0.5rem 0.65rem;
+    resize: vertical;
+}
+
+.le-error {
+    margin: 0;
+    color: var(--danger);
+    font-size: var(--fs-xs);
+    font-weight: 560;
+}
+
+.le-dialog-foot {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding-top: 0.4rem;
+    box-shadow: var(--cut-top);
+}
+
+.le-readonly .vc-control {
+    width: auto;
+}

@@ -1,0 +1,27 @@
+.money-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+    gap: 10px;
+}
+.money-tiles strong {
+    font-size: var(--fs-xl);
+}
+.money-tiles progress {
+    width: 100%;
+    accent-color: var(--chart-1);
+}
+.money-key {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.money-key i {
+    width: 10px;
+    height: 10px;
+    border-radius: var(--r-pill);
+}
+.money-summary {
+    line-height: 1.65;
+    font-size: var(--fs-md);
+    max-width: 105ch;
+}

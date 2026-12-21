@@ -1,0 +1,878 @@
+.ds-studio {
+    container: studio / inline-size;
+}
+.ds-studio [role='tabpanel'] {
+    min-width: 0;
+}
+.ds-studio [role='tabpanel'][hidden] {
+    display: none;
+}
+.ds-studio-head,
+.ds-nav,
+.ds-compose-tools,
+.ds-draft-status,
+.ds-save-actions,
+.ds-label,
+.ds-output,
+.ds-writing-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    min-width: 0;
+    gap: 8px;
+}
+html .ws-canvas > .suite.ds-studio {
+    gap: 8px;
+}
+.ds-studio-head {
+    gap: 6px 12px;
+}
+.ds-nav {
+    gap: 6px;
+}
+html .ws-root .ds-nav .suite-tabs {
+    gap: 2px;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+}
+html .ws-root .ds-nav .suite-tabs button,
+.ds-studio .ds-studio-head .suite-btn,
+.ds-studio .ds-output .suite-btn {
+    font-size: var(--fs-md);
+    min-height: 34px;
+    padding: 5px 9px;
+    white-space: nowrap;
+    gap: 5px;
+}
+.ds-studio-head .ds-compose-tools {
+    flex: 1 1 auto;
+    gap: 6px;
+}
+.ds-save-actions {
+    margin-inline-start: auto;
+    gap: 5px;
+}
+.ds-studio-head .ds-draft-status {
+    gap: 5px;
+}
+.ds-unsaved {
+    color: var(--accent);
+    font-weight: 600;
+}
+.ds-draft-status,
+.ds-writing-title > span,
+.ds-output {
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+    font-variant-numeric: tabular-nums;
+}
+.ds-label > svg,
+.ds-writing-title > svg {
+    color: var(--accent);
+    flex-shrink: 0;
+}
+.ds-details {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 12px;
+}
+.ds-studio .ds-details .ds-controls {
+    gap: 12px;
+    padding: clamp(12px, 1.25cqi, 18px);
+}
+.ds-details .ds-controls > .ds-label {
+    padding-bottom: 8px;
+    margin: 0;
+    min-height: 32px;
+    box-shadow: var(--cut-bottom);
+}
+.ds-controls .suite-form > label {
+    width: 100%;
+}
+.ds-controls select {
+    text-overflow: ellipsis;
+}
+.ds-continue {
+    grid-column: 1/-1;
+    display: flex;
+    justify-content: flex-end;
+}
+.ds-continue .suite-btn {
+    min-height: 42px;
+}
+.ds-writing {
+    display: grid;
+    scroll-margin-top: var(--ws-header, 60px);
+    grid-template-columns: minmax(0, 1fr);
+}
+.ds-writing-title {
+    flex: 1;
+    flex-wrap: nowrap;
+}
+.ds-writing-title strong {
+    font-weight: 580;
+    font-size: var(--fs-lg);
+    letter-spacing: -0.02em;
+    margin-inline-end: auto;
+}
+.ds-writing-title :is(strong, span) {
+    min-width: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow: hidden;
+}
+.ds-writing-title > span {
+    max-width: 35%;
+}
+.ds-writing .ew-editor:not(.re-large) {
+    box-shadow: var(--tile);
+    border-radius: var(--r-md);
+}
+.ds-writing .ew-editor:not(.re-large) :is(.re-code textarea, .re-pad) {
+    min-height: 330px;
+    height: clamp(330px, 100dvh - 300px, 82dvh);
+    max-height: 90dvh;
+    padding: clamp(18px, 3cqi, 44px) clamp(18px, calc((100% - 76ch) / 2), 24%);
+    font-size: var(--fs-xl);
+    line-height: 1.68;
+}
+.ds-writing .ew-editor:not(.re-large) .re-code textarea {
+    font-size: var(--fs-md);
+    padding-inline: clamp(16px, 3cqi, 36px);
+}
+.ds-output {
+    gap: 8px;
+    flex: 0 1 auto;
+}
+.ds-output .ds-label {
+    gap: 4px;
+}
+.ds-review {
+    color: var(--accent);
+}
+.ds-output .ds-actions {
+    gap: 4px;
+}
+.ds-studio .ds-output .ds-actions .suite-btn {
+    padding-inline: 8px;
+    min-width: 34px;
+}
+@container proof (max-width: 1160px) {
+    .ds-output .ds-review span {
+        display: none;
+    }
+}
+@container proof (max-width: 990px) {
+    .ds-output .ds-actions .suite-btn span {
+        display: none;
+    }
+}
+@container proof (max-width: 770px) {
+    .ds-output > .ds-label:first-child > span {
+        display: none;
+    }
+    .ds-split .ds-output > .ds-label:first-child > span {
+        display: inline;
+    }
+}
+@container proof (max-width: 620px) {
+    .ds-output {
+        width: 100%;
+        justify-content: center;
+        gap: 6px;
+    }
+    .ds-studio .ds-output .ds-actions .suite-btn {
+        min-width: 40px;
+        min-height: 40px;
+    }
+}
+@container proof (min-width: 462px) and (max-width: 620px) {
+    .ds-output .ds-actions .suite-btn span {
+        display: inline;
+    }
+}
+.ds-studio .ds-split {
+    display: grid;
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+    align-items: start;
+    gap: clamp(12px, 1.25vw, 20px);
+}
+.ds-controls,
+.ds-proof,
+.ds-history {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+    align-content: start;
+}
+.ds-studio .ds-controls .suite-form {
+    gap: 10px 14px;
+}
+.ds-studio .ds-controls > :is(.suite-head, h3):not(:last-child) {
+    margin-bottom: 0;
+}
+.ds-controls input,
+.ds-controls select,
+.ds-controls textarea,
+.ds-controls label,
+.ds-controls .wide {
+    min-width: 0;
+    max-width: 100%;
+}
+.ds-controls textarea {
+    resize: vertical;
+    line-height: 1.54;
+}
+.ds-controls input[type='color'] {
+    padding: 4px;
+    width: 100%;
+    min-height: 42px;
+}
+.ds-controls input[type='file'] {
+    font-size: var(--fs-sm);
+}
+.ds-note {
+    padding: 7px 12px;
+    border: 0;
+    border-radius: var(--r-md);
+    box-shadow: var(--cut-frame);
+    background: var(--surface);
+    color: var(--ink);
+}
+.ds-templates {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(255px, 100%), 1fr));
+    gap: 16px;
+}
+.ds-templates > .suite-card {
+    display: grid;
+    gap: 13px;
+    align-content: space-between;
+}
+.ds-templates .suite-head > svg {
+    color: var(--accent);
+}
+.ds-brand-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
+    gap: 10px;
+}
+.ds-brand-list button {
+    color: var(--ink);
+    position: relative;
+    display: grid;
+    align-content: start;
+    text-align: start;
+    padding: 12px;
+    box-shadow: var(--cut-frame);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    gap: 4px;
+    overflow-wrap: anywhere;
+}
+.ds-brand-list button > span {
+    width: 40px;
+    height: 20px;
+    border-radius: var(--r-xs);
+    margin-bottom: 4px;
+}
+.ds-brand-list button > small {
+    color: var(--quiet);
+}
+.ds-brand-list button:is([aria-pressed='true'], :hover) {
+    border-color: var(--accent);
+    background: var(--chip);
+}
+.ds-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.ds-studio .ds-link-title {
+    color: var(--accent);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    text-align: start;
+    min-height: 32px;
+    padding-inline: 4px;
+}
+.ds-link-title:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.ds-link {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: 10px;
+    min-width: 0;
+}
+.ds-link > label {
+    flex: 1 1 140px;
+}
+.ds-split .ds-proof {
+    position: sticky;
+    top: calc(var(--ws-header, 65px) + 1rem);
+    gap: 12px;
+}
+.ds-proof {
+    gap: 10px;
+    grid-template-columns: minmax(0, 1fr);
+}
+.ds-sheets {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    width: 100%;
+    user-select: text;
+}
+.ds-actions > .suite-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+}
+.ds-paper {
+    width: 100%;
+    min-height: 1123px;
+    box-sizing: border-box;
+    box-shadow:
+        0 8px 22px #0002,
+        0 0 0 1px #0001;
+    display: flex;
+    flex-direction: column;
+    color-scheme: light;
+    background: #fff;
+    color: var(--d-ink);
+    font-family: var(--d-type), serif;
+    font-size: 11pt;
+    line-height: 1.57;
+    padding: 17mm 18mm;
+    overflow-wrap: anywhere;
+}
+.ds-paper header {
+    display: flex;
+    gap: 1.5em;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    border-bottom: 1px solid color-mix(in srgb, var(--d-ink) 22%, transparent);
+    background: linear-gradient(var(--d-accent), var(--d-accent)) left
+        bottom/5.5em 3px no-repeat;
+    padding-bottom: 1.65em;
+    margin-bottom: 1.7em;
+}
+.ds-paper header > div {
+    display: flex;
+    align-items: center;
+    gap: 0.7em;
+    min-width: 0;
+}
+.ds-paper header img {
+    display: block;
+    max-width: 6em;
+    max-height: 3em;
+    object-fit: contain;
+}
+.ds-paper header strong {
+    font:
+        740 1.18em/1.18 Arial,
+        sans-serif;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+.ds-paper header small {
+    color: inherit;
+    white-space: pre-line;
+    max-width: 22em;
+    margin-inline-start: auto;
+    text-align: end;
+    font:
+        normal 0.8em/1.42 Arial,
+        sans-serif;
+}
+.ds-paper.ds-Band header {
+    background: var(--d-ink);
+    color: white;
+    padding: 5%;
+    border-bottom: 4px solid var(--d-accent);
+}
+.ds-paper.ds-Editorial header {
+    background: none;
+    border-block: 1px solid var(--d-accent);
+    border-top-width: 4px;
+    padding-top: 1.5em;
+}
+.ds-code {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 2.8em;
+    text-transform: uppercase;
+    letter-spacing: 0.075em;
+    font:
+        600 0.78em/1.4 Arial,
+        sans-serif;
+}
+.ds-recipient {
+    white-space: pre-wrap;
+    font-weight: 700;
+    margin-bottom: 1.1em;
+}
+.ds-sheets .ds-paper h2 {
+    font:
+        700 1.58em/1.16 var(--d-type),
+        serif;
+    letter-spacing: -0.025em;
+    color: inherit;
+    margin: 0 0 1em;
+    text-wrap: balance;
+}
+.ds-sheets .ds-paper.ds-Editorial h2 {
+    font-size: 2.35em;
+}
+.ds-sheets .ds-paper h3 {
+    font:
+        700 1.12em/1.28 var(--d-type),
+        serif;
+    margin: 1.35em 0 0.38em;
+    color: inherit;
+    break-after: avoid;
+}
+.ds-sheets .ds-paper .ds-copy > :first-child {
+    margin-top: 0;
+}
+.ds-paper .ds-copy p {
+    white-space: pre-wrap;
+    font: inherit;
+    color: inherit;
+    line-height: 1.54;
+    margin: 0;
+    orphans: 3;
+    widows: 3;
+}
+.ds-space {
+    height: 0.8em;
+}
+.ds-break {
+    text-align: center;
+    font:
+        500 0.8em Arial,
+        sans-serif;
+    padding: 0.5em 0;
+    margin: 1.4em 0;
+    border-block: 1px dashed var(--d-accent);
+}
+.ds-signature {
+    margin: 2.1em 0 3.4em;
+    display: grid;
+    break-inside: avoid;
+}
+.ds-signature strong {
+    margin-top: 0.75em;
+}
+.ds-signature span {
+    font:
+        normal 0.87em/1.56 Arial,
+        sans-serif;
+}
+.ds-paper footer {
+    margin-top: auto;
+    padding-top: 1.1em;
+    border-top: 1px solid var(--d-accent);
+    display: grid;
+    gap: 0.45em;
+    font:
+        normal 0.78em/1.5 Arial,
+        sans-serif;
+    break-inside: avoid;
+}
+.ds-print {
+    display: none;
+}
+@container studio (max-width:900px) {
+    .ds-studio .ds-split,
+    .ds-details {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .ds-split .ds-proof {
+        position: static;
+    }
+    .ds-writing .ew-editor:not(.re-large) .re-pad {
+        padding: 24px;
+    }
+}
+/* The navigation and draft controls share one line when their labels fit.
+   On smaller workspaces, keep document actions alongside the editor tabs. */
+@container studio (990px <= width <= 1520px) or (width <= 800px) {
+    .ds-blank span,
+    .ds-save-actions
+        .suite-btn:is([aria-label='Versions'], [aria-label='Make a copy'])
+        span {
+        display: none;
+    }
+    .ds-studio-head .suite-btn {
+        min-width: 34px;
+    }
+}
+@container studio (min-width: 990px) {
+    .ds-writing .ew-editor:not(.re-large) .re-pad {
+        height: clamp(330px, 100dvh - 245px, 82dvh);
+    }
+}
+@container studio (min-width: 990px) and (max-width: 1370px) {
+    .ds-draft-status:has(.ds-unsaved) .ds-state {
+        display: none;
+    }
+}
+@container studio (max-width: 989px) {
+    .ds-studio-head .ds-compose-tools {
+        flex-basis: 100%;
+    }
+    .ds-studio-head .ds-draft-status {
+        margin-inline-start: auto;
+    }
+}
+@container studio (max-width: 900px) {
+    .ds-writing .ew-editor:not(.re-large) :is(.re-code textarea, .re-pad) {
+        height: clamp(260px, 100dvh - 334px, 80dvh);
+    }
+}
+@container studio (max-width: 740px) {
+    .ds-draft-status .ds-state {
+        display: none;
+    }
+    .ds-nav .suite-tabs button[aria-pressed='false'] span {
+        display: none;
+    }
+    html .ws-root .ds-nav .suite-tabs button,
+    .ds-studio .ds-studio-head .suite-btn {
+        min-width: 40px;
+        min-height: 40px;
+        padding: 6px;
+    }
+    .ds-studio-head .ds-nav {
+        gap: 3px;
+    }
+}
+@container studio (max-width:650px) {
+    .ds-save-actions .suite-btn span {
+        display: none;
+    }
+    .ds-writing .ew-editor:not(.re-large) .re-pad {
+        padding: 16px;
+        min-height: 260px;
+        font-size: var(--fs-lg);
+    }
+    .ds-writing-title > span {
+        display: none;
+    }
+    .ds-controls .suite-form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .ds-continue .suite-btn {
+        width: 100%;
+    }
+    .ds-studio-head .ew-editor-tabs {
+        flex: 1;
+    }
+}
+@container studio (max-width:455px) {
+    .ds-nav .suite-tabs button span {
+        display: none;
+    }
+    .ds-studio-head .ds-save-actions {
+        gap: 3px;
+    }
+    .ds-studio-head .ew-editor-tabs button svg {
+        display: none;
+    }
+    .ds-compose-tools:has(.ds-save-actions button:nth-child(3))
+        .ew-editor-tabs {
+        flex-basis: 100%;
+    }
+}
+@container studio (max-width: 318px) {
+    .ds-studio-head .ew-editor-tabs {
+        flex-basis: 100%;
+    }
+}
+@media (pointer: coarse) {
+    html .ws-root .ds-nav .suite-tabs button,
+    .ds-studio .ds-studio-head .suite-btn,
+    .ds-studio .ds-output .ds-actions .suite-btn {
+        min-width: 40px;
+        min-height: 40px;
+    }
+}
+@media print {
+    @page studio {
+        size: A4;
+        margin: 17mm 18mm;
+    }
+    body:has(> .ds-print) > *:not(.ds-print) {
+        display: none !important;
+    }
+    body:has(> .ds-print) {
+        background: #fff;
+        color: #000;
+        margin: 0;
+        padding: 0;
+        display: block;
+    }
+    body > .ds-print {
+        display: block;
+        page: studio;
+    }
+    .ds-print .ds-sheets {
+        display: block;
+    }
+    .ds-print .ds-paper + .ds-paper {
+        break-before: page;
+    }
+    .ds-print .ds-paper {
+        display: flex;
+        margin: 0;
+        padding: 0;
+        max-width: none;
+        min-height: 262mm;
+        box-shadow: none;
+        font-size: 11pt;
+        background: #fff;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
+    .ds-print .ds-paper.ds-Band header {
+        margin: 0 0 1.5em;
+        padding: 5%;
+    }
+    .ds-print .ds-break {
+        break-before: page;
+        height: 0;
+        color: transparent;
+        border: 0;
+        padding: 0;
+        margin: 0;
+        font-size: 0;
+    }
+}
+
+.ds-defaults {
+    min-width: 0;
+    margin: 0;
+    padding: 14px 0;
+    border: 0;
+    box-shadow: var(--cut-top);
+}
+.ds-defaults legend {
+    padding-inline-end: 10px;
+    font-weight: 590;
+}
+.ds-defaults > div {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(134px, 100%), 1fr));
+    gap: 10px;
+    margin-bottom: 10px;
+}
+.ds-defaults small {
+    color: var(--quiet);
+}
+
+@container studio (990px <= width <= 1160px) {
+    .ds-studio-head .ds-nav .suite-tabs button[aria-pressed='false'] svg {
+        display: none;
+    }
+    .ds-studio-head .ds-draft-status .ds-state {
+        display: none;
+    }
+    html .ws-root .ds-studio-head .suite-tabs button,
+    .ds-studio .ds-studio-head .suite-btn {
+        padding-inline: 7px;
+    }
+    .ds-studio-head {
+        column-gap: 8px;
+    }
+}
+
+/* ---- Studio header: one raised bar, two rows ----
+   Row one: areas, new document and draft state. Row two (Compose only):
+   Details / Write / Preview on the left, save actions on the right, set off
+   by a cut rather than a rule. */
+html .ws-canvas > .suite.ds-studio {
+    gap: 12px;
+}
+.ds-studio .ds-studio-head {
+    display: grid;
+    gap: 0;
+    padding: 6px 10px;
+    border-radius: var(--r-lg);
+    background: var(--surface);
+    box-shadow: var(--cut-frame);
+}
+.ds-studio .ds-nav {
+    min-height: 2.9rem;
+    gap: 8px;
+}
+.ds-studio .ds-nav .ds-draft-status {
+    margin-inline-start: auto;
+    padding: 0.25rem 0.5rem;
+    border-radius: var(--r-md);
+    background: var(--canvas);
+    box-shadow: var(--cut-well);
+}
+.ds-studio .ds-studio-head .ds-compose-tools {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding-top: 6px;
+    margin-top: 2px;
+    box-shadow: var(--cut-top);
+}
+.ds-studio .ds-save-actions {
+    margin-inline-start: auto;
+}
+.ds-state {
+    font-weight: 560;
+    color: var(--ink);
+}
+
+/* ---- Detail cards ---- */
+.ds-studio .ds-details {
+    gap: 14px;
+    align-items: start;
+}
+.ds-studio .ds-details .ds-controls {
+    gap: 14px;
+    padding: clamp(14px, 1.5cqi, 22px);
+}
+.ds-studio .ds-continue {
+    padding-top: 10px;
+    margin-top: 2px;
+    box-shadow: var(--cut-top);
+}
+
+/* ---- Write: split pane, editor and live paper ---- */
+.ds-writing .kit-split-start {
+    min-width: 0;
+}
+.ds-writing .kit-split-end {
+    position: sticky;
+    top: calc(var(--ws-header, 65px) + 0.75rem);
+}
+.ds-writing .kit-split.is-stacked .kit-split-end {
+    position: static;
+}
+.ds-proof-fill {
+    height: clamp(30rem, calc(100dvh - 11.5rem), 72rem);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 0;
+}
+.ds-proof-fill > .ew-proof-view {
+    height: 100%;
+}
+.ds-writing .kit-split.is-stacked .ds-proof-fill {
+    height: clamp(26rem, 75dvh, 56rem);
+}
+.ds-writing .ew-editor:not(.re-large) :is(.re-code textarea, .re-pad) {
+    height: clamp(26rem, calc(100dvh - 20rem), 70rem);
+}
+.ds-writing .kit-split-start .ds-writing-title {
+    flex-wrap: wrap;
+}
+
+/* The paper's toolbar keeps its status line compact in a narrow pane. */
+.ds-proof-fill .ew-proof-view .pf-tools {
+    align-items: center;
+}
+.ds-proof-fill .ds-output {
+    flex: 1 1 14rem;
+}
+
+/* ---- Sheets on the desk: guides and page tags ---- */
+.ds-sheets {
+    gap: 40px;
+    margin-inline: auto;
+}
+.ds-guide {
+    position: absolute;
+    inset-inline: 0;
+    height: 0;
+    pointer-events: none;
+    border-top: 2px dashed color-mix(in srgb, var(--d-accent) 55%, transparent);
+}
+.ds-guide b {
+    position: absolute;
+    inset-inline-end: 12px;
+    top: 6px;
+    padding: 2px 8px;
+    border-radius: var(--r-xs);
+    background: color-mix(in srgb, var(--d-accent) 12%, #fff);
+    color: #3a3a3a;
+    font:
+        600 11px/1.4 Inter,
+        system-ui,
+        sans-serif;
+}
+.ds-sheet-tag {
+    position: absolute;
+    top: calc(100% + 10px);
+    inset-inline-start: 0;
+    color: #fff;
+    font:
+        600 12px/1 Inter,
+        system-ui,
+        sans-serif;
+    letter-spacing: 0.03em;
+    text-shadow: 0 1px 2px rgb(0 0 0 / 55%);
+    pointer-events: none;
+}
+@media print {
+    .ds-guide,
+    .ds-sheet-tag {
+        display: none;
+    }
+}
+
+/* Paper toolbar in two rows: status and exports above, zoom and view below. */
+.ds-proof-fill .ew-proof-view.pf-paper .pf-tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.4rem;
+}
+.ds-proof-fill .ew-proof-view.pf-paper .ds-output {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    gap: 0.4rem 0.75rem;
+}
+.ds-proof-fill
+    .ew-proof-view.pf-paper
+    .ds-output
+    > .ds-label:first-child
+    > span {
+    display: inline;
+}
+.ds-proof-fill .ew-proof-view.pf-paper .ds-output .ds-actions {
+    margin-inline-start: auto;
+}
+.ds-proof-fill .ew-proof-view.pf-paper .pf-common {
+    width: 100%;
+    justify-content: space-between;
+    padding-top: 0.4rem;
+    box-shadow: var(--cut-top);
+}
+.ds-proof-fill .ew-proof-view.pf-paper .kit-zoom {
+    min-width: 0;
+}
+.ds-writing .kit-split-end {
+    align-self: start;
+}
+/* A narrower editor wraps its toolbar instead of scrolling it out of sight. */
+.ds-writing .ew-editor .re-tools {
+    flex-wrap: wrap;
+    overflow: visible;
+}

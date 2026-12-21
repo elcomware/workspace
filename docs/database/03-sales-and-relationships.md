@@ -2,7 +2,7 @@
 
 [Database guide](README.md)
 
-Status — Proposed for a later module. See [PostgreSQL design](proposed.sql).
+Status — Installed by the [Marketing](../../Modules/Marketing/database/migrations) (1 table: `campaigns`) and [Sales](../../Modules/Sales/database/migrations) (12 tables) modules.
 
 [accounts](03-sales-and-relationships.md#accounts) · [contacts](03-sales-and-relationships.md#contacts) · [campaigns](03-sales-and-relationships.md#campaigns) · [enquiries](03-sales-and-relationships.md#enquiries) · [answers](03-sales-and-relationships.md#answers) · [pipelines](03-sales-and-relationships.md#pipelines) · [pipeline_stages](03-sales-and-relationships.md#pipeline_stages) · [opportunities](03-sales-and-relationships.md#opportunities) · [stage_history](03-sales-and-relationships.md#stage_history) · [follow_ups](03-sales-and-relationships.md#follow_ups) · [proposals](03-sales-and-relationships.md#proposals) · [proposal_lines](03-sales-and-relationships.md#proposal_lines) · [contracts](03-sales-and-relationships.md#contracts)
 

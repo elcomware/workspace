@@ -1,0 +1,49 @@
+4.1|Integration|Initiating|Stakeholders|Develop project charter|Business case|Facilitation|Charter
+4.2|Integration|Planning|Planning|Develop project management plan|Charter|Expert judgement|Integrated plan
+4.3|Integration|Executing|Project work|Direct and manage project work|Approved changes|Information systems|Deliverables
+4.4|Integration|Executing|Team|Manage project knowledge|Deliverables|Knowledge sharing|Lessons register
+4.5|Integration|Monitoring and controlling|Measurement|Monitor and control project work|Performance information|Variance analysis|Performance reports
+4.6|Integration|Monitoring and controlling|Project work|Perform integrated change control|Change requests|Change board|Approved changes
+4.7|Integration|Closing|Delivery|Close project or phase|Accepted deliverables|Document review|Final report
+5.1|Scope|Planning|Planning|Plan scope management|Charter|Meetings|Scope plan
+5.2|Scope|Planning|Stakeholders|Collect requirements|Stakeholder register|Interviews|Requirements matrix
+5.3|Scope|Planning|Delivery|Define scope|Requirements|Product analysis|Scope statement
+5.4|Scope|Planning|Planning|Create WBS|Scope statement|Decomposition|Scope baseline
+5.5|Scope|Monitoring and controlling|Delivery|Validate scope|Verified deliverables|Inspection|Accepted deliverables
+5.6|Scope|Monitoring and controlling|Measurement|Control scope|Scope baseline|Variance analysis|Change requests
+6.1|Schedule|Planning|Development approach and life cycle|Plan schedule management|Charter|Expert judgement|Schedule plan
+6.2|Schedule|Planning|Planning|Define activities|WBS|Rolling wave planning|Activity list
+6.3|Schedule|Planning|Planning|Sequence activities|Activity list|Precedence diagrams|Network diagram
+6.4|Schedule|Planning|Planning|Estimate activity durations|Resource calendars|Three-point estimates|Duration estimates
+6.5|Schedule|Planning|Development approach and life cycle|Develop schedule|Network diagram|Critical path|Schedule baseline
+6.6|Schedule|Monitoring and controlling|Measurement|Control schedule|Schedule baseline|Trend analysis|Schedule forecast
+7.1|Cost|Planning|Planning|Plan cost management|Charter|Meetings|Cost plan
+7.2|Cost|Planning|Planning|Estimate costs|Resource needs|Bottom-up estimates|Cost estimates
+7.3|Cost|Planning|Planning|Determine budget|Cost estimates|Aggregation|Cost baseline
+7.4|Cost|Monitoring and controlling|Measurement|Control costs|Cost baseline|Earned value|Cost forecast
+8.1|Quality|Planning|Planning|Plan quality management|Requirements|Benchmarking|Quality metrics
+8.2|Quality|Executing|Delivery|Manage quality|Metrics|Audits|Quality reports
+8.3|Quality|Monitoring and controlling|Measurement|Control quality|Deliverables|Testing|Verified deliverables
+9.1|Resource|Planning|Team|Plan resource management|Charter|Responsibility matrix|Team charter
+9.2|Resource|Planning|Planning|Estimate activity resources|Activity list|Analogous estimation|Resource requirements
+9.3|Resource|Executing|Team|Acquire resources|Resource plan|Negotiation|Team assignments
+9.4|Resource|Executing|Team|Develop team|Team charter|Training|Performance assessments
+9.5|Resource|Executing|Team|Manage team|Team assessments|Conflict resolution|Team updates
+9.6|Resource|Monitoring and controlling|Project work|Control resources|Physical assignments|Problem solving|Performance information
+10.1|Communications|Planning|Stakeholders|Plan communications management|Stakeholder register|Needs analysis|Communication plan
+10.2|Communications|Executing|Project work|Manage communications|Performance reports|Presentation|Project communications
+10.3|Communications|Monitoring and controlling|Stakeholders|Monitor communications|Communications|Observation|Performance information
+11.1|Risk|Planning|Uncertainty|Plan risk management|Charter|Meetings|Risk plan
+11.2|Risk|Planning|Uncertainty|Identify risks|Assumptions|Brainstorming|Risk register
+11.3|Risk|Planning|Uncertainty|Perform qualitative risk analysis|Risk register|Probability and impact matrix|Prioritised risks
+11.4|Risk|Planning|Uncertainty|Perform quantitative risk analysis|Risk register|Simulation|Risk report
+11.5|Risk|Planning|Uncertainty|Plan risk responses|Risk report|Strategy selection|Response actions
+11.6|Risk|Executing|Uncertainty|Implement risk responses|Risk register|Influencing|Change requests
+11.7|Risk|Monitoring and controlling|Uncertainty|Monitor risks|Performance data|Risk audits|Risk updates
+12.1|Procurement|Planning|Development approach and life cycle|Plan procurement management|Scope baseline|Make or buy analysis|Procurement strategy
+12.2|Procurement|Executing|Project work|Conduct procurements|Proposals|Source selection|Agreements
+12.3|Procurement|Monitoring and controlling|Project work|Control procurements|Agreements|Inspection|Closed contracts
+13.1|Stakeholder|Initiating|Stakeholders|Identify stakeholders|Charter|Stakeholder analysis|Stakeholder register
+13.2|Stakeholder|Planning|Stakeholders|Plan stakeholder engagement|Stakeholder register|Engagement matrix|Engagement plan
+13.3|Stakeholder|Executing|Stakeholders|Manage stakeholder engagement|Engagement plan|Negotiation|Issue log
+13.4|Stakeholder|Monitoring and controlling|Stakeholders|Monitor stakeholder engagement|Issue log|Feedback|Performance information

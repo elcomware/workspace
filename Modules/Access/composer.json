@@ -1,0 +1,10 @@
+{
+    "name": "elcomware/access",
+    "type": "laravel-module",
+    "autoload": {
+        "psr-4": {
+            "Modules\\Access\\": "app/",
+            "Modules\\Access\\Database\\Seeders\\": "database/seeders/"
+        }
+    }
+}

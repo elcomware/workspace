@@ -1,6 +1,6 @@
 <?php
 
-use App\Modules\Media\Domain\FolderName;
+use Modules\Media\Classes\FolderName;
 
 it('keeps multilingual names and counts characters', function () {
     $name = str_repeat('é', 180);

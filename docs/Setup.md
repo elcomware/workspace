@@ -46,7 +46,7 @@ composer setup
 php artisan serve --host=127.0.0.1 --port=8000
 ~~~
 
-Setup creates a missing environment file, initializes an empty app key, applies migrations, restores npm dependencies and builds assets. Keep your original key on later deployments. Open http://localhost:8000 and register. For email verification check http://localhost:8025 or your configured mail log. Verify your account, create a private note, try the chart, and change your settings. Use a second user to verify isolation. Passkeys require localhost or HTTPS.
+Setup creates a missing environment file, initializes an empty app key, applies migrations, links `public/storage` to `storage/app/public`, restores npm dependencies and builds assets. Keep your original key on later deployments. If you clone or pull an older checkout without the symlink, run `php artisan storage:link` once. Open http://localhost:8000 and register. For email verification check http://localhost:8025 or your configured mail log. Verify your account, create a private note, try the chart, and change your settings. Use a second user to verify isolation. Passkeys require localhost or HTTPS.
 
 For active development run npm run dev in a second terminal. Run php artisan queue:work in a separate terminal for queued work. After editing .env, clear stale settings with php artisan config:clear and restart the relevant processes.
 
@@ -59,6 +59,10 @@ php artisan media:demo learner@example.com
 ~~~
 
 Open **Media** from the sidebar. See the [walkthrough](Media-walkthrough.md) to create nested folders and test the access boundary. Each run provisions another isolated practice organisation. The command is available only in local and testing environments.
+
+### Module convention
+
+The app uses `nwidart/laravel-modules` 13 for Laravel 13. Generate a module with `php artisan module:make Name`; its provider is declared in `Modules/Name/module.json`, Composer autoloading reads `Modules/*/composer.json`, and enabled modules are recorded in `modules_statuses.json`. Keep shared identity, layouts and common React controls in Laravel core. Put each module's routes, models, migrations and React pages under `Modules/Name`; module pages automatically use the core Inertia shell and layout. Run tests with Pest.
 
 ## 4. Optional services
 

@@ -2,7 +2,7 @@
 
 [Database guide](README.md)
 
-Status — Proposed for a later module. See [PostgreSQL design](proposed.sql).
+Status — Installed by the [People](../../Modules/People/database/migrations) (16 tables) and [Payroll](../../Modules/Payroll/database/migrations) (6 tables) modules.
 
 [positions](06-people-and-recruitment.md#positions) · [vacancies](06-people-and-recruitment.md#vacancies) · [hiring_stages](06-people-and-recruitment.md#hiring_stages) · [candidates](06-people-and-recruitment.md#candidates) · [applications](06-people-and-recruitment.md#applications) · [interviews](06-people-and-recruitment.md#interviews) · [criteria](06-people-and-recruitment.md#criteria) · [interview_scores](06-people-and-recruitment.md#interview_scores) · [job_offers](06-people-and-recruitment.md#job_offers) · [employees](06-people-and-recruitment.md#employees) · [employment_contracts](06-people-and-recruitment.md#employment_contracts) · [onboarding_plans](06-people-and-recruitment.md#onboarding_plans) · [onboarding_tasks](06-people-and-recruitment.md#onboarding_tasks) · [leave_types](06-people-and-recruitment.md#leave_types) · [leave_balances](06-people-and-recruitment.md#leave_balances) · [leave_requests](06-people-and-recruitment.md#leave_requests) · [pay_components](06-people-and-recruitment.md#pay_components) · [pay_rules](06-people-and-recruitment.md#pay_rules) · [employee_benefits](06-people-and-recruitment.md#employee_benefits) · [pay_runs](06-people-and-recruitment.md#pay_runs) · [payslips](06-people-and-recruitment.md#payslips) · [payslip_lines](06-people-and-recruitment.md#payslip_lines)
 

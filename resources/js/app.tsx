@@ -5,14 +5,41 @@ import { initializeTheme } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/settings/layout';
+import type { ComponentType } from 'react';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+const pageModules = import.meta.glob<{ default: ComponentType }>([
+    './pages/**/*.tsx',
+    '../../Modules/*/resources/js/Pages/**/*.tsx',
+]);
+const pages = Object.fromEntries(
+    Object.entries(pageModules).map(([path, load]) => [
+        path
+            .replace(/^\.\/pages\//, '')
+            .replace(/^\.\.\/\.\.\/Modules\/[^/]+\/resources\/js\/Pages\//, '')
+            .replace(/\.tsx$/, ''),
+        load,
+    ]),
+);
 
 void createInertiaApp({
+    resolve: async (name) => {
+        const load = pages[name];
+        if (!load) {
+            throw new Error(`Inertia page not found: ${name}`);
+        }
+
+        return (await load()).default;
+    },
     title: (title) => (title ? `${title} - ${appName}` : appName),
     layout: (name) => {
         switch (true) {
-            case name === 'welcome':
+            case name === 'welcome' ||
+                name === 'publishing/public-page' ||
+                name === 'auth/login' ||
+                name.startsWith('site/') ||
+                name === 'portal/home' ||
+                name === 'portal/project':
                 return null;
             case name.startsWith('auth/'):
                 return AuthLayout;

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Settings;
 
+use App\Models\Membership;
+use App\Support\PeopleDirectory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -10,12 +12,24 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AvatarController
 {
+    public function member(Request $request, Membership $member, string $version): StreamedResponse
+    {
+        abort_unless($member->status === 'active' && $request->user()->memberships()->where('organization_id', $member->organization_id)->where('status', 'active')->exists(), 404);
+        $user = $member->user;
+        abort_unless($user->avatar_path && $version === PeopleDirectory::version($user), 404);
+
+        return Storage::disk()->response($user->avatar_path, null, ['Cache-Control' => 'private, max-age=31536000, immutable', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
     public function show(Request $request): StreamedResponse
     {
         $path = $request->user()->avatar_path;
         abort_unless(is_string($path) && $path !== '', 404);
 
-        return Storage::disk()->response($path, null, ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+        $versioned = $request->filled('v');
+        abort_if($versioned && $request->query('v') !== PeopleDirectory::version($request->user()), 404);
+
+        return Storage::disk()->response($path, null, ['Cache-Control' => $versioned ? 'private, max-age=31536000, immutable' : 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     public function store(Request $request): RedirectResponse

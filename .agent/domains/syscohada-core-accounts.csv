@@ -1,0 +1,122 @@
+code,name_fr,name_en,class,category,normal_side,parent_code,postable,role,section
+1,Comptes de ressources durables,Durable resources,1,equity,credit,,false,,
+10,Capital,Capital,1,equity,credit,1,false,,BS_EQUITY
+101,Capital social,Share capital,1,equity,credit,10,true,capital,BS_EQUITY
+11,Réserves,Reserves,1,equity,credit,1,false,,BS_EQUITY
+12,Report à nouveau,Retained earnings brought forward,1,equity,credit,1,false,,BS_EQUITY
+121,Report à nouveau créditeur,Retained earnings (credit),1,equity,credit,12,true,retained,BS_EQUITY
+129,Report à nouveau débiteur,Accumulated losses brought forward,1,equity,debit,12,true,,BS_EQUITY
+13,Résultat net de l'exercice,Net result for the year,1,equity,credit,1,false,,BS_EQUITY
+131,Résultat net : bénéfice,Net profit,1,equity,credit,13,true,result_profit,BS_EQUITY
+139,Résultat net : perte,Net loss,1,equity,debit,13,true,result_loss,BS_EQUITY
+14,Subventions d'investissement,Investment grants,1,equity,credit,1,false,,BS_EQUITY
+15,Provisions réglementées et fonds assimilés,Regulated provisions,1,equity,credit,1,false,,BS_EQUITY
+16,Emprunts et dettes assimilées,Borrowings and similar debts,1,liability,credit,1,false,,BS_FIN_DEBT
+162,Emprunts et dettes auprès des établissements de crédit,Bank loans,1,liability,credit,16,true,longLoan,BS_FIN_DEBT
+17,Dettes de location-acquisition,Lease liabilities,1,liability,credit,1,false,,BS_FIN_DEBT
+19,Provisions pour risques et charges,Provisions for risks and charges,1,liability,credit,1,false,,BS_FIN_DEBT
+2,Comptes d'actif immobilisé,Fixed assets,2,asset,debit,,false,,
+21,Immobilisations incorporelles,Intangible assets,2,asset,debit,2,false,,BS_FIXED
+22,Terrains,Land,2,asset,debit,2,false,,BS_FIXED
+23,"Bâtiments, installations techniques et agencements","Buildings, installations and fittings",2,asset,debit,2,false,,BS_FIXED
+24,"Matériel, mobilier et actifs biologiques","Equipment, furniture and biological assets",2,asset,debit,2,false,,BS_FIXED
+244,Matériel et mobilier,Equipment and furniture,2,asset,debit,24,true,equipment,BS_FIXED
+25,Avances et acomptes versés sur immobilisations,Advances paid on fixed assets,2,asset,debit,2,false,,BS_FIXED
+26,Titres de participation,Equity investments,2,asset,debit,2,false,,BS_FIXED
+27,Autres immobilisations financières,Other financial assets,2,asset,debit,2,false,,BS_FIXED
+28,Amortissements,Accumulated depreciation,2,asset,credit,2,false,,BS_FIXED
+284,Amortissements du matériel,Accumulated depreciation of equipment,2,asset,credit,28,true,depreciation,BS_FIXED
+29,Dépréciations des immobilisations,Impairment of fixed assets,2,asset,credit,2,false,,BS_FIXED
+3,Comptes de stocks,Inventories,3,asset,debit,,false,,
+31,Marchandises,Goods for resale,3,asset,debit,3,true,stock,BS_CURRENT_ASSET
+32,Matières premières et fournitures liées,Raw materials,3,asset,debit,3,false,,BS_CURRENT_ASSET
+33,Autres approvisionnements,Other supplies,3,asset,debit,3,false,,BS_CURRENT_ASSET
+35,Services en cours,Services in progress,3,asset,debit,3,false,,BS_CURRENT_ASSET
+39,Dépréciations des stocks et encours de production,Inventory impairment,3,asset,credit,3,false,,BS_CURRENT_ASSET
+4,Comptes de tiers,Third parties,4,asset,debit,,false,,
+40,Fournisseurs et comptes rattachés,Suppliers,4,liability,credit,4,false,,BS_THIRD_PARTY
+401,"Fournisseurs, dettes en compte",Suppliers - trade payables,4,liability,credit,40,true,vendor,BS_THIRD_PARTY
+408,"Fournisseurs, factures non parvenues",Suppliers - invoices not yet received,4,liability,credit,40,true,,BS_THIRD_PARTY
+41,Clients et comptes rattachés,Clients,4,asset,debit,4,false,,BS_THIRD_PARTY
+411,Clients,Clients - trade receivables,4,asset,debit,41,true,receivable,BS_THIRD_PARTY
+418,"Clients, produits à recevoir",Clients - income to be invoiced,4,asset,debit,41,true,,BS_THIRD_PARTY
+419,Clients créditeurs,Clients - advances received,4,liability,credit,41,true,client_advance,BS_THIRD_PARTY
+42,Personnel,Staff,4,liability,credit,4,false,,BS_THIRD_PARTY
+421,"Personnel, avances et acomptes",Staff advances,4,asset,debit,42,true,,BS_THIRD_PARTY
+422,"Personnel, rémunérations dues",Salaries payable,4,liability,credit,42,true,wages,BS_THIRD_PARTY
+43,Organismes sociaux,Social security bodies,4,liability,credit,4,false,,BS_THIRD_PARTY
+431,Sécurité sociale,Social security,4,liability,credit,43,true,provisions,BS_THIRD_PARTY
+44,État et collectivités publiques,State and public authorities,4,liability,credit,4,false,,BS_THIRD_PARTY
+441,"État, impôt sur les bénéfices",State - income tax,4,liability,credit,44,true,income_tax_payable,BS_THIRD_PARTY
+443,"État, TVA facturée",State - VAT charged,4,liability,credit,44,false,,BS_THIRD_PARTY
+4431,TVA facturée sur ventes,VAT charged on sales,4,liability,credit,443,true,vat_collected,BS_THIRD_PARTY
+444,"État, TVA due ou crédit de TVA",State - VAT due or VAT credit,4,liability,credit,44,false,,BS_THIRD_PARTY
+4441,"État, TVA due",State - VAT payable,4,liability,credit,444,true,vat_payable,BS_THIRD_PARTY
+4449,"État, crédit de TVA à reporter",State - VAT credit carried forward,4,asset,debit,444,true,vat_credit,BS_THIRD_PARTY
+445,"État, TVA récupérable",State - recoverable VAT,4,asset,debit,44,false,,BS_THIRD_PARTY
+4452,TVA récupérable sur achats,Recoverable VAT on purchases,4,asset,debit,445,true,vat_deductible,BS_THIRD_PARTY
+447,"État, impôts retenus à la source",State - taxes withheld at source,4,liability,credit,44,true,withholding_payable,BS_THIRD_PARTY
+46,"Apporteurs, associés et groupe","Shareholders, partners and group",4,liability,credit,4,false,,BS_THIRD_PARTY
+465,"Associés, dividendes à payer",Dividends payable,4,liability,credit,46,true,drawings,BS_THIRD_PARTY
+47,Débiteurs et créditeurs divers,Other debtors and creditors,4,asset,debit,4,false,,BS_THIRD_PARTY
+48,Créances et dettes hors activités ordinaires,Non-ordinary receivables and payables,4,liability,credit,4,false,,BS_THIRD_PARTY
+481,Fournisseurs d'investissements,Fixed asset suppliers,4,liability,credit,48,true,equipmentVendor,BS_THIRD_PARTY
+5,Comptes de trésorerie,Cash and treasury,5,asset,debit,,false,,
+50,Titres de placement,Short-term investments,5,asset,debit,5,false,,BS_CASH_ASSET
+51,Valeurs à encaisser,Items for collection,5,asset,debit,5,false,,BS_CASH_ASSET
+52,Banques,Banks,5,asset,debit,5,false,,BS_CASH_ASSET
+521,Banques locales,Local banks,5,asset,debit,52,true,cash,BS_CASH_ASSET
+55,Instruments de monnaie électronique,Electronic money (mobile money),5,asset,debit,5,false,,BS_CASH_ASSET
+56,"Banques, crédits de trésorerie et d'escompte",Bank overdrafts and short-term credit,5,liability,credit,5,false,,BS_CASH_LIAB
+561,Crédits de trésorerie,Short-term bank credit,5,liability,credit,56,true,shortLoan,BS_CASH_LIAB
+57,Caisse,Cash on hand,5,asset,debit,5,false,,BS_CASH_ASSET
+571,Caisse siège social,Head office cash,5,asset,debit,57,true,petty_cash,BS_CASH_ASSET
+58,"Régies d'avances, accréditifs et virements internes",Internal transfers,5,asset,debit,5,false,,BS_CASH_ASSET
+585,Virements de fonds,Funds in transit between accounts,5,asset,debit,58,true,transfer,BS_CASH_ASSET
+6,Comptes de charges des activités ordinaires,Ordinary expenses,6,expense,debit,,false,,
+60,Achats et variations de stocks,Purchases and stock movements,6,expense,debit,6,false,,IS_OPEX
+601,Achats de marchandises,Purchases of goods,6,expense,debit,60,true,,IS_OPEX
+604,Achats stockés de matières et fournitures consommables,Purchases of consumable supplies,6,expense,debit,60,true,,IS_OPEX
+605,Autres achats,Other purchases,6,expense,debit,60,true,direct,IS_OPEX
+61,Transports,Transport,6,expense,debit,6,false,,IS_OPEX
+62,Services extérieurs,External services,6,expense,debit,6,false,,IS_OPEX
+622,Locations et charges locatives,Rent and rental charges,6,expense,debit,62,true,,IS_OPEX
+624,Entretien et réparations,Maintenance and repairs,6,expense,debit,62,true,,IS_OPEX
+625,Primes d'assurance,Insurance premiums,6,expense,debit,62,true,,IS_OPEX
+627,"Publicité, publications, relations publiques","Advertising and public relations",6,expense,debit,62,true,,IS_OPEX
+628,Frais de télécommunications,Telecommunications,6,expense,debit,62,true,,IS_OPEX
+63,Autres services extérieurs,Other external services,6,expense,debit,6,false,,IS_OPEX
+631,Frais bancaires,Bank charges,6,expense,debit,63,true,bank_fees,IS_OPEX
+632,Rémunérations d'intermédiaires et de conseils,Fees for advisers and intermediaries,6,expense,debit,63,true,,IS_OPEX
+637,Rémunérations de personnel extérieur à l'entreprise,External staff costs,6,expense,debit,63,true,,IS_OPEX
+638,Autres charges externes,Other external charges,6,expense,debit,63,true,overhead,IS_OPEX
+64,Impôts et taxes,Taxes and duties,6,expense,debit,6,false,,IS_OPEX
+641,Impôts et taxes directs,Direct taxes and duties,6,expense,debit,64,true,,IS_OPEX
+65,Autres charges,Other expenses,6,expense,debit,6,false,,IS_OPEX
+66,Charges de personnel,Staff costs,6,expense,debit,6,false,,IS_OPEX
+661,Rémunérations directes versées au personnel national,Salaries - national staff,6,expense,debit,66,true,payroll,IS_OPEX
+664,Charges sociales,Social security charges,6,expense,debit,66,true,payroll_social,IS_OPEX
+67,Frais financiers et charges assimilées,Financial expenses,6,expense,debit,6,false,,IS_FIN_EXP
+671,Intérêts des emprunts,Interest on loans,6,expense,debit,67,true,interest,IS_FIN_EXP
+68,Dotations aux amortissements,Depreciation charges,6,expense,debit,6,false,,IS_OPEX
+681,Dotations aux amortissements d'exploitation,Operating depreciation,6,expense,debit,68,true,wear,IS_OPEX
+69,Dotations aux provisions et aux dépréciations,Provisions and impairment charges,6,expense,debit,6,false,,IS_OPEX
+7,Comptes de produits des activités ordinaires,Ordinary income,7,income,credit,,false,,
+70,Ventes,Sales,7,income,credit,7,false,,IS_OPINC
+701,Ventes de marchandises,Sales of goods,7,income,credit,70,true,,IS_OPINC
+706,Services vendus,Services sold,7,income,credit,70,true,sales,IS_OPINC
+707,Produits accessoires,Ancillary income,7,income,credit,70,true,,IS_OPINC
+71,Subventions d'exploitation,Operating grants,7,income,credit,7,false,,IS_OPINC
+75,Autres produits,Other income,7,income,credit,7,false,,IS_OPINC
+77,Revenus financiers et produits assimilés,Financial income,7,income,credit,7,false,,IS_FIN_INC
+771,Intérêts de prêts,Interest received,7,income,credit,77,true,interest_income,IS_FIN_INC
+78,Transferts de charges,Expense transfers,7,income,credit,7,false,,IS_OPINC
+79,"Reprises de provisions, de dépréciations et autres",Reversals of provisions,7,income,credit,7,false,,IS_OPINC
+8,Comptes des autres charges et des autres produits,Other (non-ordinary) items,8,expense,debit,,false,,
+81,Valeurs comptables des cessions d'immobilisations,Carrying amount of disposed assets,8,expense,debit,8,false,,IS_HAO_EXP
+82,Produits des cessions d'immobilisations,Proceeds from asset disposals,8,income,credit,8,false,,IS_HAO_INC
+83,Charges hors activités ordinaires,Non-ordinary expenses,8,expense,debit,8,false,,IS_HAO_EXP
+84,Produits hors activités ordinaires,Non-ordinary income,8,income,credit,8,false,,IS_HAO_INC
+87,Participation des travailleurs,Employee profit sharing,8,expense,debit,8,false,,IS_STAFF_PART
+89,Impôts sur le résultat,Income tax,8,expense,debit,8,false,,IS_TAX
+891,Impôts sur les bénéfices de l'exercice,Income tax for the year,8,expense,debit,89,true,tax,IS_TAX

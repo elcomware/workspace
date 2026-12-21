@@ -1,0 +1,1501 @@
+import { useFormat } from '@/lib/format';
+import { router, usePage } from '@inertiajs/react';
+import { tableVisit } from '@/components/v11/tableVisit';
+import type { DataServerState } from '@/components/v11/DataTable';
+import {
+    ArrowUpRight,
+    BadgeCheck,
+    BadgeDollarSign,
+    Building2,
+    CalendarDays,
+    Columns3,
+    GripVertical,
+    Handshake,
+    Inbox,
+    List,
+    Plus,
+    Search,
+    Upload,
+    UsersRound,
+} from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { useBoardCards } from '@/components/v11/BoardCards';
+import { DataTable } from '@/components/v11/DataTable';
+import { HelpTip } from '@/components/v11/HelpTip';
+import {
+    Avatar,
+    Badge,
+    blankLead,
+    byLead,
+    channels,
+    contactKey,
+    current,
+    Dialog,
+    draftNote,
+    fieldText,
+    goals,
+    isOpen,
+    keyFor,
+    lanes,
+    matched,
+    money,
+    offset,
+    OwnerOptions,
+    person,
+    serviceNames,
+    stamp,
+    timeframes,
+    title,
+    today,
+    useSalesFilter,
+    useSalesToggle,
+    type Ctx,
+    type Lead,
+    type Stage,
+} from './sales-model';
+import { actionIcons } from '@/components/v11/actionIcons';
+
+const help = [
+    'New enquiries appear here.',
+    'Review the brief and arrange a call.',
+    'Create a proposal for review.',
+    'Accept a proposal to start delivery.',
+];
+
+const sampleSheet = [
+    'name,organisation,contact,source,need,deliverables',
+    'Nami Demo,Example Cooperative,nami@example.org,Referral,"Help field staff log reports, including offline",Mobile reporting form',
+    'Isa Demo,Sample College,isa@example.org,Event,Train the admissions team,Staff training session',
+].join('\n');
+
+function readSheet(text: string) {
+    const rows: string[][] = [];
+    const input = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+    const first = input.split('\n')[0];
+    const delimiter = first.includes('\t')
+        ? '\t'
+        : first.includes(';')
+          ? ';'
+          : ',';
+    let quoted = false,
+        word = '',
+        row: string[] = [];
+    for (let i = 0; i <= input.length; i++) {
+        const char = input[i] ?? '\n';
+        if (char === '"' && quoted && input[i + 1] === '"') {
+            word += '"';
+            i++;
+        } else if (char === '"' && (quoted || word === '')) quoted = !quoted;
+        else if (!quoted && (char === delimiter || char === '\n')) {
+            row.push(word.trim());
+            word = '';
+            if (char === '\n') {
+                if (row.some(Boolean)) rows.push(row);
+                row = [];
+            }
+        } else word += char;
+    }
+    if (quoted) throw Error('A quoted cell is missing its closing quote.');
+    if (rows.length < 2)
+        throw Error('Include a heading row and at least one contact.');
+    if (rows.length > 101) throw Error('Preview up to 100 contacts per file.');
+    const names = rows.shift()!.map((s) => s.toLowerCase());
+    if (!['name', 'contact', 'need'].every((key) => names.includes(key)))
+        throw Error('Include name, contact and need in the first row.');
+    if (new Set(names).size !== names.length)
+        throw Error('Use a different heading for each column.');
+    return rows.map((row, index) => {
+        const get = (key: string) => row[names.indexOf(key)] || '';
+        const contact = get('contact');
+        const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact);
+        const validPhone =
+            /^\+?[\d ().-]+$/.test(contact) &&
+            /^\d{7,15}$/.test(contactKey(contact));
+        const reason =
+            row.length !== names.length
+                ? 'Check the number of columns'
+                : !get('name') || !get('need')
+                  ? 'Missing name or need'
+                  : !validEmail && !validPhone
+                    ? 'Invalid email or number'
+                    : row.some((s) => s.length > 2500) ||
+                        contact.length > 254 ||
+                        get('name').length > 120 ||
+                        get('organisation').length > 160
+                      ? 'Field too long'
+                      : '';
+        return {
+            id: String(index + 2),
+            reason,
+            contact,
+            name: get('name'),
+            organisation: get('organisation'),
+            objective: get('need'),
+            source: get('source') || 'Imported list',
+            deliverables: get('deliverables'),
+        };
+    });
+}
+type ImportRow = ReturnType<typeof readSheet>[number];
+
+type DirectoryProps = {
+    contactPage: {
+        state: DataServerState;
+        ids: string[];
+        counts: Record<string, number>;
+    };
+    duplicateChecks?: { about: string; objective: string }[];
+};
+
+function useDuplicateChecks(c: Ctx) {
+    const { props } = usePage<DirectoryProps>();
+    return (
+        props.duplicateChecks ??
+        c.leads.map((l) => ({ about: l.contact, objective: l.objective }))
+    );
+}
+
+function ImportProspects({
+    c,
+    close,
+    done,
+}: {
+    c: Ctx;
+    close: () => void;
+    done: (count: number) => void;
+}) {
+    const [text, setText] = useState('');
+    const [rows, setRows] = useState<ImportRow[]>([]);
+    const [error, setError] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [source, setSource] = useState('');
+    const [owner, setOwner] = useState(String(c.currentMemberId));
+    const [service, setService] = useState('unsure');
+    const [followUp, setFollowUp] = useState(offset(1));
+    const known = new Set(
+        useDuplicateChecks(c).map((l) => contactKey(l.about)),
+    );
+    const checked = rows.map((r) => {
+        const key = contactKey(r.contact);
+        const reason = r.reason || (known.has(key) ? 'Duplicate contact' : '');
+        if (!reason) known.add(key);
+        return { ...r, reason };
+    });
+    const ready = checked.filter((r) => !r.reason);
+    function change(t: string) {
+        setText(t);
+        setRows([]);
+        setError('');
+    }
+    function inspect() {
+        try {
+            setRows(readSheet(text));
+            setError('');
+        } catch (err) {
+            setRows([]);
+            setError((err as Error).message);
+        }
+    }
+    function add() {
+        if (!ready.length || busy || !followUp) return;
+        setBusy(true);
+        c.post(
+            '/leads/import',
+            {
+                rows: ready.map((r) => ({
+                    name: r.name,
+                    organisation: r.organisation,
+                    contact: r.contact,
+                    need: r.objective,
+                    source: r.source,
+                    deliverables: r.deliverables,
+                })),
+                owner_id: owner,
+                service,
+                source: source.trim(),
+                follow_up: followUp,
+            },
+            (ok) => {
+                setBusy(false);
+                if (ok) done(ready.length);
+                else
+                    setError(
+                        'Could not import this batch. Review the records and try again.',
+                    );
+            },
+        );
+    }
+    return (
+        <Dialog label="Import prospects" close={close}>
+            <p className="sales-help">
+                Paste spreadsheet rows or open a CSV with a header. Include
+                name, contact and need. Organisation, source and deliverables
+                are optional. Separate deliverables with |.
+            </p>
+            <div className="sales-import">
+                <div className="sales-between">
+                    <input
+                        aria-label="Prospect file"
+                        type="file"
+                        accept=".csv,.tsv,text/csv"
+                        onChange={async (e) => {
+                            const file = e.currentTarget.files?.[0];
+                            if (!file) return;
+                            change('');
+                            if (file.size > 250000)
+                                return setError(
+                                    'Please choose a file smaller than 250 KB.',
+                                );
+                            try {
+                                change(await file.text());
+                            } catch {
+                                setError('Could not read the selected file.');
+                            }
+                        }}
+                    />
+                    <button
+                        className="sales-link"
+                        onClick={() => change(sampleSheet)}
+                    >
+                        Load example
+                    </button>
+                </div>
+                <label>
+                    Prospect rows
+                    <textarea
+                        rows={4}
+                        maxLength={250000}
+                        placeholder={sampleSheet.split('\n')[0]}
+                        value={text}
+                        onChange={(e) => change(e.target.value)}
+                    />
+                </label>
+                <div className="sales-grid">
+                    <label>
+                        Assign to
+                        <select
+                            value={owner}
+                            onChange={(e) => setOwner(e.target.value)}
+                        >
+                            <OwnerOptions members={c.members} />
+                        </select>
+                    </label>
+                    <label>
+                        Service area
+                        <select
+                            value={service}
+                            onChange={(e) => setService(e.target.value)}
+                        >
+                            {Object.entries(serviceNames).map(([id, label]) => (
+                                <option key={id} value={id}>
+                                    {label}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                    <label>
+                        Override source
+                        <input
+                            value={source}
+                            maxLength={120}
+                            placeholder="Keep source from file"
+                            onChange={(e) => setSource(e.target.value)}
+                        />
+                    </label>
+                    <label>
+                        First follow-up
+                        <input
+                            type="date"
+                            value={followUp}
+                            onChange={(e) => setFollowUp(e.target.value)}
+                        />
+                    </label>
+                </div>
+                {!!rows.length && (
+                    <div>
+                        <strong>
+                            {ready.length} ready · {rows.length - ready.length}{' '}
+                            skipped
+                        </strong>
+                        <div role="list" className="sales-preview">
+                            {checked.map((r) => (
+                                <div
+                                    role="listitem"
+                                    className="sales-between"
+                                    key={r.id}
+                                >
+                                    <div>
+                                        <strong>
+                                            {r.id}. {r.name} · {r.organisation}
+                                        </strong>
+                                        <small>
+                                            {r.contact} ·{' '}
+                                            {source.trim() || r.source}
+                                        </small>
+                                        <small>{r.objective}</small>
+                                    </div>
+                                    <span
+                                        className={r.reason ? 'sales-warn' : ''}
+                                    >
+                                        {r.reason || 'New prospect'}
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                )}
+                {error && (
+                    <p role="alert" className="sales-warn">
+                        {error}
+                    </p>
+                )}
+                <div className="sales-end">
+                    <button
+                        className="sales-btn"
+                        disabled={busy}
+                        onClick={close}
+                    >
+                        Cancel
+                    </button>
+                    {rows.length ? (
+                        <button
+                            className="sales-btn sales-primary"
+                            disabled={!ready.length || busy || !followUp}
+                            onClick={add}
+                        >
+                            Import {ready.length}{' '}
+                            {ready.length === 1 ? 'prospect' : 'prospects'}
+                        </button>
+                    ) : (
+                        <button
+                            className="sales-btn sales-primary"
+                            disabled={!text.trim()}
+                            onClick={inspect}
+                        >
+                            Review import
+                        </button>
+                    )}
+                </div>
+            </div>
+        </Dialog>
+    );
+}
+
+export function EnquiryForm({
+    c,
+    lead,
+    close,
+    repeat,
+}: {
+    c: Ctx;
+    lead?: Lead;
+    close: () => void;
+    repeat?: boolean;
+}) {
+    const formatter = useFormat();
+    const checks = useDuplicateChecks(c);
+    const edit = lead && !repeat;
+    const [busy, setBusy] = useState(false);
+    const [channel, setChannel] = useState<string>(lead?.preferred || 'email');
+    const initial = edit ? lead : undefined;
+    const checkedItems = initial?.requestedOffers || [];
+    const standardItems = c.offers.map((o) => ({
+        id: 'offer-' + o.id,
+        offerId: o.id,
+        label: o.name,
+        price: Number(o.price_amount),
+        currency: o.price_currency || c.organization.currency,
+    }));
+    const agreed = !!edit && (lead.stage === 'Won' || !!current(c, lead));
+    const [error, setError] = useState('');
+    function save(e: FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+        const form = new FormData(e.currentTarget);
+        const get = (name: string) => fieldText(form, name);
+        if (!get('name') || !get('objective') || !get('contact'))
+            return setError(
+                'Add a contact name, reply address and project brief.',
+            );
+        if (channel !== 'email' && !/^\+?[\d ().-]+$/.test(get('contact')))
+            return setError('Use a phone number for this contact method.');
+        if (
+            channel !== 'email' &&
+            !/^\d{7,15}$/.test(get('contact').replace(/\D/g, ''))
+        )
+            return setError('Enter between 7 and 15 digits.');
+        if (
+            !edit &&
+            !repeat &&
+            checks.some(
+                (l) =>
+                    contactKey(l.about) === contactKey(get('contact')) &&
+                    l.objective.trim().toLowerCase() ===
+                        get('objective').toLowerCase(),
+            )
+        )
+            return setError(
+                'This contact already has an identical brief. Open that enquiry or add a different need.',
+            );
+        const selected = form
+            .getAll('catalogue')
+            .filter((v): v is string => typeof v === 'string')
+            .map((v) => Number(v.replace('offer-', '')));
+        const keep = (lead?.requestedOffers || []).filter((o) =>
+            o.id.startsWith('offer-'),
+        );
+        const data = {
+            name: get('name'),
+            organisation: get('organisation'),
+            preferred: channel,
+            contact: get('contact'),
+            service: agreed ? lead.service : get('service') || 'unsure',
+            goal: get('goal') || 'unsure',
+            objective: get('objective'),
+            deliverables: agreed
+                ? (lead.requestedOffers || [])
+                      .filter((o) => !o.id.startsWith('offer-'))
+                      .map((o) => o.label)
+                      .join('\n')
+                : get('deliverables'),
+            catalogue: agreed
+                ? keep.map((o) => Number(o.id.replace('offer-', '')))
+                : selected,
+            budget: get('budget'),
+            timeframe: get('timeframe') || 'flexible',
+            owner_id: get('owner'),
+            source: get('source') || 'Team',
+            view: c.view,
+        };
+        setBusy(true);
+        c.post(
+            edit ? '/leads/' + lead.id + '/brief' : '/leads',
+            data,
+            (ok, err) => {
+                setBusy(false);
+                if (ok) close();
+                else setError(err);
+            },
+        );
+    }
+    const linked = edit
+        ? c.leads.filter((l) => keyFor(l) === keyFor(lead)).length
+        : 0;
+    return (
+        <Dialog
+            label={
+                edit
+                    ? 'Edit contact and brief'
+                    : c.view === 'contacts'
+                      ? 'Add a contact and enquiry'
+                      : 'New enquiry'
+            }
+            close={close}
+        >
+            <form onSubmit={save}>
+                <p className="sales-help">
+                    {linked > 1
+                        ? 'Contact changes apply to all ' +
+                          linked +
+                          ' enquiries linked to this address.'
+                        : 'Record the brief as the client described it.'}
+                </p>
+                <div className="sales-grid">
+                    <label>
+                        Contact name
+                        <input
+                            name="name"
+                            required
+                            defaultValue={lead?.name}
+                            maxLength={120}
+                        />
+                    </label>
+                    <label>
+                        Organisation
+                        <input
+                            name="organisation"
+                            defaultValue={lead?.organisation}
+                            maxLength={150}
+                        />
+                    </label>
+                    <label>
+                        Preferred channel
+                        <select
+                            name="preferred"
+                            value={channel}
+                            onChange={(e) => setChannel(e.target.value)}
+                        >
+                            {Object.entries(channels).map(([key, name]) => (
+                                <option value={key} key={key}>
+                                    {name}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                    <label>
+                        {channel === 'email' ? 'Email address' : 'Phone number'}
+                        <input
+                            key={channel}
+                            name="contact"
+                            type={channel === 'email' ? 'email' : 'tel'}
+                            defaultValue={
+                                channel === lead?.preferred ? lead.contact : ''
+                            }
+                            required
+                            maxLength={254}
+                            placeholder={
+                                channel === 'email'
+                                    ? 'name@example.org'
+                                    : '+228 …'
+                            }
+                        />
+                    </label>
+                    <label>
+                        Service
+                        <select
+                            name="service"
+                            disabled={agreed}
+                            defaultValue={initial?.service || 'unsure'}
+                        >
+                            {Object.entries(serviceNames).map(([key, name]) => (
+                                <option value={key} key={key}>
+                                    {name}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                    <label>
+                        Project type
+                        <select
+                            name="goal"
+                            defaultValue={initial?.goal || 'unsure'}
+                        >
+                            {Object.entries(goals).map(([key, name]) => (
+                                <option key={key} value={key}>
+                                    {name}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                    <label className="sales-wide">
+                        Project brief
+                        <textarea
+                            name="objective"
+                            rows={3}
+                            defaultValue={initial?.objective}
+                            required
+                            maxLength={2500}
+                            placeholder="What should change for the client?"
+                        />
+                    </label>
+                    {agreed ? (
+                        <p className="sales-wide sales-help">
+                            Your proposal holds the agreed items. Revise it
+                            there to keep scope and pricing together.
+                        </p>
+                    ) : (
+                        <div className="sales-wide sales-scope">
+                            <label>
+                                Proposed deliverables
+                                <textarea
+                                    name="deliverables"
+                                    rows={2}
+                                    maxLength={2200}
+                                    defaultValue={checkedItems
+                                        .filter(
+                                            (o) => !o.id.startsWith('offer-'),
+                                        )
+                                        .map((o) => o.label)
+                                        .join('\n')}
+                                    placeholder="One custom item per line. Price each item in the proposal."
+                                />
+                            </label>
+                            {!!standardItems.length && (
+                                <details open={!!checkedItems.length}>
+                                    <summary>
+                                        Choose from the service catalogue
+                                    </summary>
+                                    {standardItems.map((o) => (
+                                        <label key={o.id}>
+                                            <input
+                                                type="checkbox"
+                                                name="catalogue"
+                                                value={o.id}
+                                                defaultChecked={checkedItems.some(
+                                                    (item) => item.id === o.id,
+                                                )}
+                                            />
+                                            <span>{o.label}</span>
+                                            <small>
+                                                {money(
+                                                    formatter,
+                                                    o.price,
+                                                    o.currency,
+                                                )}
+                                            </small>
+                                        </label>
+                                    ))}
+                                </details>
+                            )}
+                        </div>
+                    )}
+                    <label>
+                        Budget
+                        <input
+                            name="budget"
+                            defaultValue={initial?.budget}
+                            maxLength={120}
+                            placeholder="Range and currency"
+                        />
+                    </label>
+                    <label>
+                        Timeframe
+                        <select
+                            name="timeframe"
+                            defaultValue={initial?.timeframe || 'flexible'}
+                        >
+                            {Object.entries(timeframes).map(([key, name]) => (
+                                <option key={key} value={key}>
+                                    {name}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                    <label>
+                        Owner
+                        <select
+                            name="owner"
+                            defaultValue={initial?.owner || c.currentMemberId}
+                        >
+                            <OwnerOptions members={c.members} />
+                        </select>
+                    </label>
+                    <label>
+                        Source
+                        <input
+                            name="source"
+                            list="prospect-sources"
+                            required
+                            defaultValue={initial?.source || 'Direct'}
+                            maxLength={150}
+                        />
+                    </label>
+                    <datalist id="prospect-sources">
+                        {[
+                            'Direct',
+                            'Referral',
+                            'LinkedIn',
+                            'Phone',
+                            'WhatsApp',
+                            'Email',
+                            'Event',
+                            'Public opportunity',
+                            'Partner',
+                        ].map((label) => (
+                            <option value={label} key={label} />
+                        ))}
+                    </datalist>
+                </div>
+                {error && (
+                    <p role="alert" className="sales-warn">
+                        {error}
+                    </p>
+                )}
+                <div className="sales-end">
+                    <button type="button" className="sales-btn" onClick={close}>
+                        Cancel
+                    </button>
+                    <button className="sales-btn sales-primary" disabled={busy}>
+                        {edit ? 'Save changes' : 'Create enquiry'}
+                    </button>
+                </div>
+            </form>
+        </Dialog>
+    );
+}
+
+type Row = Lead & { contactOnly?: boolean };
+
+function PipelineTable({
+    c,
+    records,
+    contacts,
+    move,
+    addFor,
+}: {
+    c: Ctx;
+    records: Row[];
+    contacts: boolean;
+    move: (id: string, stage: Stage) => void;
+    addFor: (row: Row) => void;
+}) {
+    const formatter = useFormat();
+    const {
+        url,
+        props: { contactPage },
+    } = usePage<DirectoryProps>();
+    const count = (l: Lead) => contactPage.counts[l.id] ?? 0;
+    function assign(rows: Row[], schedule: boolean) {
+        const ids = rows.filter((r) => !r.contactOnly && isOpen(r));
+        if (!ids.length) return;
+        c.post('/leads/bulk', {
+            leads: ids.map((r) => r.id),
+            action: schedule ? 'schedule' : 'assign',
+        });
+    }
+    return (
+        <DataTable
+            title={contacts ? 'Contact directory' : 'Opportunity register'}
+            rows={records}
+            serverState={contacts ? contactPage.state : undefined}
+            onQueryChange={
+                contacts
+                    ? (query) =>
+                          tableVisit(url, query, [
+                              'contactPage',
+                              'contacts',
+                              'leads',
+                              'quotes',
+                          ])
+                    : undefined
+            }
+            columns={[
+                {
+                    key: 'name',
+                    label: contacts ? 'Contact' : 'Organisation',
+                    value: (l) => (contacts ? l.name : title(l)),
+                    render: (l) => (
+                        <div>
+                            <button
+                                className="sales-link"
+                                onClick={() =>
+                                    l.contactOnly
+                                        ? addFor(l)
+                                        : c.go(c.view, l.id)
+                                }
+                            >
+                                {contacts ? l.name : title(l)}
+                            </button>
+                            <small>{contacts ? l.organisation : l.name}</small>
+                        </div>
+                    ),
+                },
+                {
+                    key: 'about',
+                    label: contacts ? 'Address' : 'Service',
+                    value: (l) =>
+                        contacts ? l.contact : serviceNames[l.service],
+                    filter: !contacts,
+                },
+                {
+                    key: 'source',
+                    label: 'Source',
+                    value: (l) => l.source,
+                    filter: true,
+                },
+                {
+                    key: 'owner',
+                    label: 'Owner',
+                    value: (l) => person(c, l.owner),
+                    filter: true,
+                },
+                {
+                    key: 'follow',
+                    label: contacts ? 'Enquiries' : 'Follow-up',
+                    value: (l) =>
+                        contacts
+                            ? l.contactOnly
+                                ? 0
+                                : count(l)
+                            : isOpen(l)
+                              ? l.followUp
+                              : '',
+                    render: (l) =>
+                        contacts
+                            ? l.contactOnly
+                                ? 0
+                                : count(l)
+                            : isOpen(l)
+                              ? stamp(formatter, l.followUp)
+                              : 'Closed',
+                },
+                {
+                    key: 'stage',
+                    label: 'Stage',
+                    value: (l) => (l.contactOnly ? 'Contact' : l.stage),
+                    filter: true,
+                    render: (l) =>
+                        l.contactOnly ? '—' : <Badge value={l.stage} />,
+                },
+            ]}
+            actions={(l) => {
+                if (l.contactOnly)
+                    return !c.canManage
+                        ? []
+                        : [
+                              {
+                                  icon: actionIcons.add,
+                                  label: 'Add enquiry',
+                                  run: () => addFor(l),
+                              },
+                          ];
+                const q = current(c, l);
+                return [
+                    {
+                        icon: actionIcons.open,
+                        label: 'View details',
+                        run: () => c.go(c.view, l.id),
+                    },
+                    ...(c.canManage
+                        ? [
+                              {
+                                  icon: actionIcons.draft,
+                                  label: 'Draft outreach',
+                                  run: () => draftNote(c, l),
+                              },
+                          ]
+                        : []),
+                    {
+                        icon: actionIcons.message,
+                        label: 'Messages',
+                        run: () => c.go('inbox'),
+                    },
+                    ...(l.projectId
+                        ? [
+                              {
+                                  icon: actionIcons.project,
+                                  label: 'Open project',
+                                  run: () =>
+                                      c.go(
+                                          'projects',
+                                          l.projectId ?? undefined,
+                                      ),
+                              },
+                          ]
+                        : []),
+                    ...((c.canManage && isOpen(l)) || q
+                        ? [
+                              {
+                                  icon: q
+                                      ? actionIcons.proposal
+                                      : actionIcons.add,
+                                  label: q
+                                      ? 'Open proposal'
+                                      : 'Create proposal',
+                                  run: () => c.go('proposals', q?.id || l.id),
+                              },
+                          ]
+                        : []),
+                    ...(c.canManage && l.stage === 'New'
+                        ? [
+                              {
+                                  icon: actionIcons.start,
+                                  label: 'Start discovery',
+                                  run: () => move(l.id, 'Discovery'),
+                              },
+                          ]
+                        : []),
+                    ...(c.canManage && l.stage === 'Lost'
+                        ? [
+                              {
+                                  icon: actionIcons.reopen,
+                                  label: 'Reopen enquiry',
+                                  run: () => move(l.id, 'New'),
+                              },
+                          ]
+                        : []),
+                ];
+            }}
+            bulk={
+                !c.canManage
+                    ? undefined
+                    : [
+                          {
+                              icon: actionIcons.assign,
+                              label: 'Assign open enquiries to me',
+                              run: (rows) => assign(rows, false),
+                          },
+                          {
+                              icon: actionIcons.followUp,
+                              label: 'Follow up open enquiries tomorrow',
+                              run: (rows) => assign(rows, true),
+                          },
+                      ]
+            }
+        />
+    );
+}
+
+function SourceReport({ c }: { c: Ctx }) {
+    const formatter = useFormat();
+    const sources = Array.from(new Set(c.leads.map((l) => l.source))).map(
+        (source) => {
+            const leads = c.leads.filter((l) => l.source === source);
+            const won = leads.filter((l) => l.stage === 'Won');
+            const closed = leads.filter((l) => !isOpen(l));
+            const accepted = won.reduce(
+                (n, l) =>
+                    n +
+                    byLead(c, l)
+                        .filter((q) => q.status === 'Accepted')
+                        .reduce((a, q) => a + q.total, 0),
+                0,
+            );
+            return {
+                id: source || 'Unknown',
+                source,
+                leads: leads.length,
+                won: won.length,
+                closed: closed.length,
+                rate: closed.length
+                    ? Math.round((won.length * 100) / closed.length)
+                    : -1,
+                accepted,
+            };
+        },
+    );
+    return (
+        <details className="sales-sources">
+            <summary>
+                Source performance · {sources.length}{' '}
+                {sources.length === 1 ? 'channel' : 'channels'}
+            </summary>
+
+            <DataTable
+                title="Acquisition channels"
+                help="Win rate counts won enquiries as a share of all decided enquiries. Accepted value comes from approved proposals across the full pipeline."
+                rows={sources}
+                columns={[
+                    { key: 'source', label: 'Channel', value: (r) => r.source },
+                    { key: 'leads', label: 'Enquiries', value: (r) => r.leads },
+                    { key: 'won', label: 'Won', value: (r) => r.won },
+                    { key: 'closed', label: 'Decided', value: (r) => r.closed },
+                    {
+                        key: 'rate',
+                        label: 'Win rate',
+                        value: (r) => r.rate,
+                        render: (r) => (r.rate < 0 ? 'Pending' : r.rate + '%'),
+                    },
+                    {
+                        key: 'value',
+                        label: 'Accepted',
+                        value: (r) => r.accepted,
+                        render: (r) =>
+                            money(
+                                formatter,
+                                r.accepted,
+                                c.organization.currency,
+                            ),
+                    },
+                ]}
+            />
+        </details>
+    );
+}
+
+export function Directory({ c }: { c: Ctx }) {
+    const formatter = useFormat();
+    const contacts = c.view === 'contacts';
+    const [added, setAdded] = useState<Lead | true | false>(false);
+    const [importing, setImporting] = useState(false);
+    function withDuplicateChecks(open: () => void) {
+        if (!contacts) return open();
+        router.reload({ only: ['duplicateChecks'], onSuccess: open });
+    }
+    const [list, setList] = useSalesToggle(c, 'list');
+    const [find, setFind] = useSalesFilter(c, 'find');
+    const [owner, setOwner] = useSalesFilter(c, 'owner');
+    const [stage, setStage] = useSalesFilter(c, 'stage');
+    const [over, setOver] = useState('');
+    const [due, setDue] = useSalesToggle(c, 'due');
+    const [message, setMessage] = useState('');
+    const visible = c.leads.filter(
+        (l) =>
+            (!owner || String(l.owner) === owner) &&
+            (!stage || stage === l.stage) &&
+            (!due || (isOpen(l) && l.followUp && l.followUp <= today())) &&
+            matched(
+                find,
+                l.name,
+                l.organisation,
+                l.contact,
+                l.objective,
+                serviceNames[l.service],
+                l.source,
+            ),
+    );
+    const {
+        props: { contactPage },
+    } = usePage<DirectoryProps>();
+    const loose: Row[] = c.contacts.map((ct) => ({
+        ...blankLead(),
+        id: 'c' + ct.id,
+        recordId: ct.id,
+        accountId: ct.account_id,
+        contactId: ct.id,
+        name: ct.name,
+        organisation: ct.account_name,
+        preferred: ct.email ? 'email' : 'phone',
+        contact: ct.email || ct.phone || '',
+        source: 'Account contact',
+        contactOnly: true,
+    }));
+    const byId = new Map<string, Row>(
+        [...c.leads, ...loose].map((r) => [r.id, r]),
+    );
+    const records: Row[] = contacts
+        ? contactPage.ids.flatMap((id) => byId.get(id) ?? [])
+        : visible;
+    const cards = useBoardCards(
+        'sales',
+        String(c.currentMemberId),
+        records.filter((l) => l.stage !== 'Lost'),
+    );
+    const active = records.filter(isOpen);
+    const lost = records.filter((l) => l.stage === 'Lost').length;
+    const pipelineValue = active.reduce(
+        (sum, l) => sum + (current(c, l)?.total ?? 0),
+        0,
+    );
+    const dueCount = c.leads.filter(
+        (l) => isOpen(l) && l.followUp && l.followUp <= today(),
+    ).length;
+    const reset = () => {
+        setFind('');
+        setOwner('');
+        setStage('');
+        setDue(false);
+    };
+    function move(leadId: string, target: Stage) {
+        setOver('');
+        const l = c.leads.find((item) => item.id === leadId);
+        if (!l || l.stage === target) return;
+        if (target === 'Won') {
+            setMessage(
+                'Open the enquiry and accept its proposal in the client preview to sign the contract.',
+            );
+            return;
+        }
+        if (l.stage === 'Won') return;
+        setMessage('');
+        c.post('/leads/' + l.id + '/stage', { stage: target }, (ok, err) => {
+            if (!ok) setMessage(err);
+        });
+    }
+    return (
+        <>
+            <div className="sales-head sales-pipeline-head">
+                <div>
+                    <div className="sales-summary" aria-live="polite">
+                        {contacts ? (
+                            <>
+                                <span>
+                                    <UsersRound />{' '}
+                                    <strong>{contactPage.state.total}</strong>{' '}
+                                    contacts
+                                </span>
+                                <span>
+                                    <Building2 />{' '}
+                                    <strong>
+                                        {
+                                            new Set(
+                                                records
+                                                    .map((l) =>
+                                                        l.organisation
+                                                            .trim()
+                                                            .toLowerCase(),
+                                                    )
+                                                    .filter(Boolean),
+                                            ).size
+                                        }
+                                    </strong>{' '}
+                                    organisations on this page
+                                </span>
+                            </>
+                        ) : (
+                            <>
+                                <span>
+                                    <Inbox /> <strong>{active.length}</strong>{' '}
+                                    open
+                                </span>
+                                <span>
+                                    <BadgeDollarSign />{' '}
+                                    <strong>
+                                        {money(
+                                            formatter,
+                                            pipelineValue,
+                                            c.organization.currency,
+                                        )}
+                                    </strong>{' '}
+                                    in proposals
+                                </span>
+                                <span>
+                                    <Handshake />{' '}
+                                    <strong>
+                                        {
+                                            records.filter(
+                                                (l) => l.stage === 'Won',
+                                            ).length
+                                        }
+                                    </strong>{' '}
+                                    won
+                                </span>
+                                <HelpTip label="Sales stages">
+                                    Open an enquiry to edit its stage. When the
+                                    client accepts a shared proposal, the
+                                    enquiry moves to Won and its contract is
+                                    signed.
+                                </HelpTip>
+                            </>
+                        )}
+                    </div>
+                </div>
+                <div className="sales-actions">
+                    {list && !contacts && (find || stage || owner || due) && (
+                        <button className="sales-link" onClick={reset}>
+                            Clear board filters
+                        </button>
+                    )}
+                    {!contacts && (
+                        <div
+                            className="sales-toggle"
+                            role="group"
+                            aria-label="Pipeline view"
+                        >
+                            <button
+                                className="sales-icon"
+                                aria-label="Board view"
+                                aria-pressed={!list}
+                                onClick={() => {
+                                    setList(false);
+                                    if (list) reset();
+                                    else setStage('');
+                                }}
+                            >
+                                <Columns3 />
+                            </button>
+                            <button
+                                className="sales-icon"
+                                aria-label="List view"
+                                aria-pressed={list}
+                                onClick={() => setList(true)}
+                            >
+                                <List />
+                            </button>
+                        </div>
+                    )}
+                    {c.canManage && (
+                        <>
+                            <button
+                                className="sales-btn sales-import-btn"
+                                aria-label="Import prospects"
+                                onClick={() =>
+                                    withDuplicateChecks(() =>
+                                        setImporting(true),
+                                    )
+                                }
+                            >
+                                <Upload />
+                                <span>Import prospects</span>
+                            </button>
+                            <button
+                                className="sales-btn sales-primary"
+                                onClick={() =>
+                                    withDuplicateChecks(() => setAdded(true))
+                                }
+                            >
+                                <Plus />
+                                {contacts ? 'Add contact' : 'New enquiry'}
+                            </button>
+                        </>
+                    )}
+                </div>
+            </div>
+            {!(contacts || list) && (
+                <div className="sales-toolbar">
+                    <label className="sales-search">
+                        <Search />
+                        <input
+                            aria-label="Search enquiries"
+                            placeholder="Search people, clients or briefs"
+                            type="search"
+                            value={find}
+                            onChange={(e) => setFind(e.target.value)}
+                        />
+                    </label>
+                    <select
+                        className="sales-select"
+                        aria-label="Filter by owner"
+                        value={owner}
+                        onChange={(e) => setOwner(e.target.value)}
+                    >
+                        <option value="">All owners</option>
+                        <OwnerOptions members={c.members} />
+                    </select>
+                    <button
+                        className="sales-btn"
+                        aria-pressed={due}
+                        onClick={() => setDue(!due)}
+                    >
+                        <CalendarDays />
+                        Due now · {dueCount}
+                    </button>
+                    {cards.switcher}
+                </div>
+            )}
+            {message && (
+                <p role="status" className="sales-notice">
+                    {message}
+                </p>
+            )}
+            {!contacts && records.length === 0 ? (
+                <div className="sales-empty">
+                    <UsersRound />
+                    <h3>
+                        {c.leads.length ? 'No matches' : 'Start your pipeline'}
+                    </h3>
+                    {c.leads.length ? (
+                        <button className="sales-btn" onClick={reset}>
+                            Clear filters
+                        </button>
+                    ) : (
+                        <p>
+                            Create an enquiry here or complete the project brief
+                            on the site.
+                        </p>
+                    )}
+                </div>
+            ) : contacts || list ? (
+                <PipelineTable
+                    c={c}
+                    records={records}
+                    contacts={contacts}
+                    move={move}
+                    addFor={(row) =>
+                        setAdded({ ...row, objective: '', source: 'Direct' })
+                    }
+                />
+            ) : (
+                <>
+                    <div className="sales-board">
+                        {lanes.map((lane, i) => {
+                            const group = records.filter(
+                                (l) => l.stage === lane,
+                            );
+                            return (
+                                <section
+                                    className="sales-lane"
+                                    data-over={over === lane}
+                                    key={lane}
+                                    onDragOver={(e) => {
+                                        e.preventDefault();
+                                        setOver(lane);
+                                    }}
+                                    onDrop={(e) => {
+                                        e.preventDefault();
+                                        move(
+                                            e.dataTransfer.getData(
+                                                'text/plain',
+                                            ),
+                                            lane,
+                                        );
+                                    }}
+                                >
+                                    <h3 data-lane={lane}>
+                                        {lane}
+                                        <span>{group.length}</span>
+                                    </h3>
+                                    {group.length === 0 && (
+                                        <p className="sales-slot">{help[i]}</p>
+                                    )}
+                                    {group.map((l) => {
+                                        const quote = current(c, l);
+                                        return (
+                                            <article
+                                                key={l.id}
+                                                className="sales-card"
+                                                data-open={cards.isOpen(l.id)}
+                                                draggable={
+                                                    isOpen(l) && c.canManage
+                                                }
+                                                onDragStart={(e) => {
+                                                    e.dataTransfer.setData(
+                                                        'text/plain',
+                                                        l.id,
+                                                    );
+                                                    setMessage('');
+                                                }}
+                                                onDragEnd={() => setOver('')}
+                                            >
+                                                <div className="bc-heading">
+                                                    <button
+                                                        type="button"
+                                                        title={title(l)}
+                                                        onClick={() =>
+                                                            c.go('crm', l.id)
+                                                        }
+                                                    >
+                                                        {title(l)}
+                                                    </button>
+                                                    {cards.toggle(
+                                                        l.id,
+                                                        title(l),
+                                                    )}
+                                                </div>
+                                                {cards.isOpen(l.id) && (
+                                                    <div className="bc-details">
+                                                        <div className="sales-cardtop">
+                                                            <span
+                                                                data-service={
+                                                                    l.service
+                                                                }
+                                                            >
+                                                                {
+                                                                    serviceNames[
+                                                                        l
+                                                                            .service
+                                                                    ]
+                                                                }
+                                                            </span>
+                                                            {isOpen(l) && (
+                                                                <GripVertical aria-hidden="true" />
+                                                            )}
+                                                        </div>
+                                                        <span>
+                                                            {l.name}
+                                                            {l.source
+                                                                ? ' · ' +
+                                                                  l.source
+                                                                : ''}
+                                                        </span>
+                                                        {l.objective && (
+                                                            <p>{l.objective}</p>
+                                                        )}
+                                                        {l.nextAction &&
+                                                            isOpen(l) && (
+                                                                <div className="sales-next">
+                                                                    <strong>
+                                                                        Next
+                                                                        step
+                                                                    </strong>
+                                                                    <p>
+                                                                        {
+                                                                            l.nextAction
+                                                                        }
+                                                                    </p>
+                                                                </div>
+                                                            )}
+                                                        {(quote ||
+                                                            l.budget) && (
+                                                            <b>
+                                                                {quote
+                                                                    ? money(
+                                                                          formatter,
+                                                                          quote.total,
+                                                                          quote.currency,
+                                                                      )
+                                                                    : 'Budget · ' +
+                                                                      l.budget}
+                                                            </b>
+                                                        )}
+                                                        <span>
+                                                            Owner ·{' '}
+                                                            {person(c, l.owner)}
+                                                        </span>
+                                                        <button
+                                                            type="button"
+                                                            className="sales-link"
+                                                            onClick={() =>
+                                                                c.go(
+                                                                    'crm',
+                                                                    l.id,
+                                                                )
+                                                            }
+                                                        >
+                                                            Open enquiry{' '}
+                                                            <ArrowUpRight aria-hidden="true" />
+                                                        </button>
+                                                    </div>
+                                                )}
+                                                <span className="sales-cardbottom">
+                                                    <span
+                                                        className={
+                                                            isOpen(l) &&
+                                                            l.followUp &&
+                                                            l.followUp <=
+                                                                today()
+                                                                ? 'sales-warn'
+                                                                : ''
+                                                        }
+                                                    >
+                                                        {l.stage === 'Won' ? (
+                                                            <>
+                                                                <BadgeCheck />
+                                                                Won
+                                                            </>
+                                                        ) : (
+                                                            <>
+                                                                <CalendarDays />
+                                                                {stamp(
+                                                                    formatter,
+                                                                    l.followUp,
+                                                                )}
+                                                            </>
+                                                        )}
+                                                    </span>
+                                                    <Avatar
+                                                        name={person(
+                                                            c,
+                                                            l.owner,
+                                                        )}
+                                                    />
+                                                </span>
+                                            </article>
+                                        );
+                                    })}
+                                </section>
+                            );
+                        })}
+                    </div>
+                    {lost > 0 && (
+                        <div className="sales-foot">
+                            <button
+                                className="sales-link"
+                                onClick={() => {
+                                    setList(true);
+                                    setStage('Lost');
+                                }}
+                            >
+                                Lost enquiries ({lost})
+                            </button>
+                        </div>
+                    )}
+                </>
+            )}
+            {!contacts && !!c.leads.length && <SourceReport c={c} />}
+            {importing && (
+                <ImportProspects
+                    c={c}
+                    close={() => setImporting(false)}
+                    done={(n) => {
+                        reset();
+                        setList(false);
+                        setImporting(false);
+                        setMessage(
+                            'Added ' +
+                                n +
+                                ' to your pipeline. Open a record to review needs and prepare a proposal.',
+                        );
+                    }}
+                />
+            )}
+            {added && (
+                <EnquiryForm
+                    c={c}
+                    lead={added === true ? undefined : added}
+                    repeat={added !== true}
+                    close={() => setAdded(false)}
+                />
+            )}
+        </>
+    );
+}

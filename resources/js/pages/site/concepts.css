@@ -1,0 +1,256 @@
+@scope (.concepts) {
+    .chapter,
+    .feature {
+        padding-block: var(--space);
+    }
+    .showcase {
+        padding-top: clamp(48px, 5vw, 82px);
+    }
+    .show-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 1rem;
+        flex-wrap: wrap;
+        gap: 1rem;
+    }
+    .show-head h1 {
+        font-size: clamp(2.25rem, 4.6vw, 5rem);
+    }
+    .chapter h1 {
+        max-width: 20ch;
+        margin-top: 1.15rem;
+    }
+    .gallery,
+    .trio,
+    .split,
+    .need-grid {
+        display: grid;
+        margin-top: clamp(32px, 3.2vw, 56px);
+        gap: clamp(24px, 3vw, 56px);
+    }
+    .gallery {
+        grid-template-columns: 1.45fr 1fr;
+        grid-template-rows: repeat(2, 1fr);
+        min-height: clamp(480px, 58vh, 750px);
+        gap: 1.1rem;
+    }
+    .project {
+        position: relative;
+        overflow: hidden;
+        isolation: isolate;
+        display: flex;
+        align-items: flex-end;
+        background: #151a23;
+        color: white;
+    }
+    .project:first-child {
+        grid-row: span 2;
+    }
+    .project img,
+    .project::after {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        inset: 0;
+        object-fit: cover;
+        z-index: -2;
+        transition: transform 0.5s;
+    }
+    .project:hover img {
+        transform: scale(1.04);
+    }
+    .project::after {
+        content: '';
+        z-index: -1;
+        background: linear-gradient(0deg, #090e19ed, transparent 85%);
+    }
+    .caption {
+        padding: clamp(24px, 2.3vw, 45px);
+        width: 100%;
+    }
+    .caption span {
+        font-size: var(--fs-xs);
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: #f3cd88;
+        font-weight: 700;
+    }
+    .caption h2,
+    .choice h2 {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.75rem;
+        font-size: clamp(1.3rem, 1.8vw, 2rem);
+        margin: 0.55rem 0 0;
+    }
+    .project:first-child h2 {
+        font-size: clamp(1.7rem, 2.6vw, 3rem);
+    }
+    .trio {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .choice img {
+        width: 100%;
+        aspect-ratio: 1.38;
+        object-fit: cover;
+        margin-bottom: 1.4rem;
+    }
+    .choice:hover h2,
+    .discipline:hover h3 {
+        color: var(--accent);
+    }
+    .discipline {
+        border-top: 1px solid var(--line);
+        padding-top: 2.1rem;
+        display: flex;
+        flex-direction: column;
+        align-items: start;
+        box-shadow: var(--cut-top);
+    }
+    .discipline:hover {
+        border-color: var(--accent);
+    }
+    .discipline svg {
+        color: var(--accent);
+    }
+    .discipline h3 {
+        margin: 1.5rem 0 0;
+        max-width: 20ch;
+    }
+    .trio p,
+    .split p:not(.eyebrow),
+    .answer {
+        color: var(--muted);
+        margin: 0.95rem 0 1.5rem;
+        line-height: 1.7;
+    }
+    .discipline span {
+        display: flex;
+        align-items: center;
+        gap: 0.8rem;
+        margin-top: auto;
+        font-weight: 700;
+        font-size: var(--fs-md);
+    }
+    .feature,
+    .institution {
+        background: var(--soft);
+    }
+    .split,
+    .need-grid {
+        grid-template-columns: 1fr 1fr;
+        gap: clamp(3rem, 7vw, 9rem);
+        margin: 0 auto;
+        align-items: center;
+    }
+    .split h2,
+    .decision h1 {
+        margin-top: 1.2rem;
+    }
+    .split img,
+    .need-grid img {
+        object-fit: cover;
+        width: 100%;
+        height: 100%;
+        aspect-ratio: 1.24;
+    }
+    .need-grid {
+        padding-block: clamp(56px, 6vw, 112px);
+        gap: clamp(3rem, 5.5vw, 8rem);
+    }
+    .need-grid .need-photo {
+        aspect-ratio: 1;
+        height: 100%;
+        max-height: 700px;
+        object-position: 67% center;
+    }
+    .decision h1 {
+        font-size: clamp(2.3rem, 4.3vw, 5rem);
+        line-height: 1.06;
+    }
+    .switches {
+        display: flex;
+        gap: 0.4rem;
+        padding: 5px;
+        background: var(--paper);
+        width: fit-content;
+        border: 1px solid var(--line);
+        border-radius: var(--r-sm);
+        margin-block: 2rem 1.4rem;
+        box-shadow: var(--cut-frame);
+    }
+    .switches button {
+        padding: 0.8rem 1.2rem;
+        font-size: var(--fs-md);
+        line-height: 1.35;
+        border-radius: var(--r-xs);
+        font-weight: 700;
+    }
+    .switches button[aria-pressed='true'] {
+        background: var(--ink);
+        color: var(--paper);
+    }
+    html:not(.js) .switches {
+        display: none;
+    }
+    .answer {
+        max-width: 48ch;
+        font-size: var(--fs-xl);
+    }
+    @media (max-width: 900px) {
+        .switches button {
+            font-size: var(--fs-sm);
+            padding: 0.75rem;
+        }
+        .decision h1 {
+            font-size: clamp(var(--fs-3xl), 9vw, 2.2rem);
+        }
+        .gallery {
+            grid-template-columns: 1.1fr 1fr;
+        }
+    }
+    @media (max-width: 760px) {
+        .split,
+        .need-grid,
+        .gallery,
+        .trio {
+            grid-template-columns: 1fr;
+            gap: 2.1rem;
+        }
+        .feature img {
+            aspect-ratio: 1.6;
+        }
+        .need-grid .need-photo {
+            aspect-ratio: 1.65;
+        }
+        .gallery {
+            gap: 1rem;
+            grid-template-rows: auto;
+            min-height: 0;
+        }
+        .project,
+        .project:first-child {
+            grid-row: auto;
+            min-height: 255px;
+        }
+        .project:first-child {
+            min-height: 310px;
+        }
+        .show-head {
+            align-items: flex-start;
+            flex-direction: column;
+            gap: 0.6rem;
+        }
+        .decision h1 {
+            font-size: clamp(2.2rem, 9.8vw, 3.2rem);
+        }
+        .answer {
+            font-size: var(--fs-lg);
+        }
+        .discipline h3 {
+            max-width: none;
+        }
+    }
+}

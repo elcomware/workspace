@@ -1,0 +1,47 @@
+:root {
+    /* Primary Brand Palette — Elcomware EW Interlock */
+    --elcomware-silver: #c4cbd4;
+    --elcomware-steel: #8b95a5;
+    --elcomware-gold: #d4a853;
+    --elcomware-bronze: #9e7328;
+
+    /* Semantic Status */
+    --elcomware-success: #10b981;
+    --elcomware-warning: #f59e0b;
+    --elcomware-error: #ef4444;
+    --elcomware-info: #3b82f6;
+
+    /* Typography */
+    --elcomware-font-brand:
+        'Montserrat', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI',
+        sans-serif;
+    --elcomware-font-ui:
+        'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+        sans-serif;
+    --elcomware-font-mono:
+        'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+}
+
+/* Dark Mode (Default) */
+:root,
+[data-theme='dark'] {
+    --elcomware-bg-canvas: #0f131b;
+    --elcomware-bg-surface: #181e2a;
+    --elcomware-bg-elevated: #232b3a;
+    --elcomware-border: #333e52;
+    --elcomware-text-primary: #f8fafc;
+    --elcomware-text-secondary: #94a3b8;
+    --elcomware-text-muted: #647080;
+}
+
+/* Light Mode */
+[data-theme='light'] {
+    /* Warm paper and brass pair with the graphite brand surfaces. */
+    --elcomware-bg-canvas: #ede9e0;
+    --elcomware-bg-surface: #e3ddd1;
+    --elcomware-bg-elevated: #f2eee5;
+    --elcomware-border: #c5bdaf;
+    --elcomware-text-primary: #242623;
+    --elcomware-text-secondary: #545550;
+    --elcomware-text-muted: #606058;
+}

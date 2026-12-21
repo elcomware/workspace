@@ -1,0 +1,338 @@
+.career-page {
+    padding-block-end: clamp(44px, 6vw, 90px);
+}
+.vac-board,
+.career-welcome {
+    --vac-dim: var(--muted, var(--quiet));
+    --vac-rule: var(--line, var(--rule));
+    --vac-panel: var(--elcomware-bg-surface, var(--surface));
+    --vac-field: var(--paper, var(--field));
+    color: var(--ink);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    line-height: 1.6;
+    font-size: var(--fs-lg);
+}
+[data-theme='light'] :is(.vac-board, .career-welcome) {
+    --vac-panel: #f8f6ef;
+    --vac-field: #fffdf8;
+}
+.vac-board {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(14px, 2vw, 24px);
+    container-type: inline-size;
+}
+.vac-board :is(h2, h3, p),
+.career-welcome :is(h2, p) {
+    margin: 0;
+}
+.vac-head,
+.vac-facts,
+.vac-listing,
+.vac-search,
+.career-welcome nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 22px;
+    align-items: center;
+}
+.vac-head {
+    justify-content: space-between;
+}
+.vac-head h2,
+.career-welcome h2 {
+    font-size: clamp(1.6rem, 2.8vw, 2.45rem);
+    line-height: 1.16;
+    letter-spacing: -0.04em;
+    scroll-margin-block-start: 15px;
+}
+.hr-careers .vac-head h2 {
+    scroll-margin-block-start: 88px;
+}
+.vac-board h3 {
+    font-size: clamp(1.26rem, 2vw, 1.63rem);
+    font-weight: 620;
+    line-height: 1.2;
+}
+.vac-board p,
+.career-welcome p {
+    color: var(--vac-dim);
+    max-inline-size: 70ch;
+}
+.vac-head > span,
+.vac-facts > span,
+.vac-board button,
+.career-welcome a,
+.vac-board li,
+.vac-result {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+}
+.vac-board svg,
+.career-welcome svg {
+    flex: none;
+    color: var(--accent);
+}
+.vac-head > span,
+.vac-facts > span {
+    color: var(--vac-dim);
+    font-size: var(--fs-md);
+    font-weight: 510;
+}
+.vac-facts {
+    gap: 7px 20px;
+}
+.vac-facts > span {
+    gap: 6px;
+}
+.vac-facts time {
+    font-variant-numeric: tabular-nums;
+}
+.vac-card {
+    background: var(--vac-panel);
+    border: 1px solid var(--vac-rule);
+    border-radius: var(--r-md);
+    box-shadow:
+        inset 0 1px 0 var(--cut-light),
+        0 1px 1px var(--cut-shade),
+        0 9px 22px #17130809;
+    padding: clamp(18px, 2.8vw, 34px);
+}
+.vac-listing {
+    justify-content: space-between;
+    gap: 20px 32px;
+}
+.vac-listing > div {
+    flex: 1 1 28rem;
+    display: grid;
+    min-width: 0;
+    gap: 12px;
+}
+.vac-listing p {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+}
+.vac-board button,
+.career-welcome a {
+    min-height: 44px;
+    font-size: var(--fs-lg);
+    font-weight: 590;
+    line-height: 1.3;
+    max-inline-size: 100%;
+    cursor: pointer;
+}
+.vac-board button.vac-primary {
+    justify-content: center;
+    background: linear-gradient(#f1cf91, #dfb670);
+    border: 1px solid #a78243;
+    color: #221b11;
+    padding: 13px 20px;
+    border-radius: var(--r-sm);
+    box-shadow:
+        inset 0 1px 0 #fff8,
+        0 2px 0 #775018ad,
+        0 4px 11px #2b1b0b15;
+}
+.vac-board .vac-primary svg {
+    color: inherit;
+}
+.vac-board .vac-primary:enabled:hover {
+    filter: brightness(1.04);
+}
+.vac-board .vac-primary:active {
+    box-shadow:
+        inset 0 2px 3px #5239177a,
+        0 1px 0 var(--cut-light);
+}
+.vac-primary:disabled {
+    opacity: 0.67;
+    cursor: wait;
+}
+.vac-all,
+.career-welcome a {
+    color: var(--accent);
+    justify-self: start;
+}
+.vac-all:hover,
+.career-welcome a:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.22em;
+}
+.vac-board .vac-jump {
+    display: none;
+}
+.vac-detail {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(26px, 5vw, 84px);
+}
+.vac-detail article .vac-facts {
+    padding-block: 15px;
+    border-block: 1px solid var(--vac-rule);
+    box-shadow: var(--cut-block);
+}
+.vac-detail article p {
+    white-space: pre-line;
+    margin-block-start: 1rem;
+}
+.vac-detail article h3 {
+    margin-block: 1.55rem 0.85rem;
+    font-size: var(--fs-xl);
+}
+.vac-board .vac-detail :is(ul, ol) {
+    list-style: none;
+    display: grid;
+    gap: 9px;
+    margin: 0;
+    padding: 0;
+}
+.vac-board .vac-detail li {
+    display: flex;
+    align-items: baseline;
+    gap: 11px;
+    padding: 0;
+}
+.vac-detail li svg {
+    align-self: flex-start;
+    margin-block-start: 0.25em;
+}
+.vac-detail li > span {
+    display: grid;
+    place-items: center;
+    flex: none;
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    height: 1.5rem;
+    width: 1.5rem;
+    border-radius: 50%;
+    color: var(--accent);
+    background: var(--vac-panel);
+    box-shadow: var(--cut-frame);
+}
+.vac-form {
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+}
+.vac-form label {
+    display: grid;
+    gap: 7px;
+    min-inline-size: 0;
+    font-size: var(--fs-lg);
+    font-weight: 560;
+    line-height: 1.4;
+}
+.vac-form p {
+    font-size: var(--fs-md);
+}
+.vac-board :is(input:not([type='checkbox']), textarea) {
+    min-inline-size: 0;
+    inline-size: 100%;
+    max-inline-size: 100%;
+    min-height: 45px;
+    font-size: var(--fs-lg);
+    font-weight: 420;
+    padding: 10px 12px;
+    border: 1px solid var(--vac-rule);
+    border-radius: var(--r-sm);
+    color: var(--ink);
+    background: var(--vac-field);
+    box-shadow: var(--cut-frame);
+    scroll-margin-block-start: calc(2rem + var(--bar, 56px));
+}
+.vac-form textarea {
+    resize: vertical;
+    line-height: 1.5;
+}
+.vac-form label.vac-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    cursor: pointer;
+}
+.vac-form input[type='checkbox'] {
+    appearance: auto;
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--accent);
+}
+.vac-board .vac-search input {
+    max-width: min(26rem, 100%);
+}
+.vac-result {
+    gap: 18px;
+    align-items: start;
+}
+.vac-result p {
+    margin-top: 0.6rem;
+}
+.vac-form p[role='alert'] {
+    color: var(--danger, #fbac9e);
+    font-weight: 560;
+}
+[data-theme='light'] .vac-form p[role='alert'] {
+    color: #933321;
+}
+.career-welcome {
+    display: grid;
+    gap: clamp(18px, 3vw, 48px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.5fr);
+    align-items: center;
+    border-block-start: 1px solid var(--line);
+    box-shadow: var(--cut-top);
+    margin-block-start: clamp(34px, 4vw, 70px);
+    padding-block-start: clamp(26px, 3vw, 48px);
+}
+.career-welcome img {
+    border-radius: var(--r-md);
+    width: 100%;
+    height: 100%;
+    aspect-ratio: 1.6;
+    object-fit: cover;
+    box-shadow: var(--cut-frame);
+    max-height: 265px;
+}
+.career-welcome h2 {
+    font-size: clamp(1.35rem, 2.4vw, 2rem);
+}
+.career-welcome p {
+    margin-block: 12px;
+}
+.career-welcome nav {
+    gap: 2px 25px;
+}
+@container (max-width:800px) {
+    .vac-detail {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .vac-board .vac-jump {
+        display: inline-flex;
+        margin-block-start: 0.65rem;
+    }
+    .vac-listing {
+        align-items: start;
+    }
+    .vac-board .vac-primary {
+        inline-size: 100%;
+    }
+    .vac-listing p {
+        -webkit-line-clamp: 4;
+    }
+}
+@media (max-width: 720px) {
+    .career-welcome {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .career-welcome img {
+        max-height: 175px;
+    }
+}

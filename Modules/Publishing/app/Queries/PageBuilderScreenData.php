@@ -1,0 +1,121 @@
+<?php
+
+namespace Modules\Publishing\Queries;
+
+use App\Models\Membership;
+use App\Models\Organization;
+use Illuminate\Support\Collection;
+use Modules\Publishing\Models\ContentBlock;
+use Modules\Publishing\Models\Page;
+use Modules\Publishing\Models\PageRoute;
+use Modules\Publishing\Models\PageVersion;
+use Modules\Publishing\Models\Site;
+use Modules\Publishing\Support\PageBuilderBlocks;
+
+/**
+ * Inertia props for the page builder (prototype office/Pages.tsx).
+ *
+ * Every page is shown as the prototype's `Layout`: one ordered list of
+ * sections carrying an English and a French copy. A section is one content
+ * block per locale route, matched across locales by `settings.key`. `draft`
+ * is built from the newest revision of each route, `live` from the published
+ * one (null while the English route has nothing published).
+ */
+final class PageBuilderScreenData
+{
+    /** @return array<string, mixed> */
+    public function forOrganization(Organization $organization, Membership $membership): array
+    {
+        $pages = Page::query()
+            ->where('organization_id', $organization->id)
+            ->with(['routes.locale:id,tag', 'routes.versions.blocks'])
+            ->orderBy('id')
+            ->get();
+
+        $publicSiteId = $organization->slug === config('app.public_site_organization', 'elcomware-studio')
+            ? Site::query()->where('organization_id', $organization->id)->orderBy('id')->value('id')
+            : null;
+        $rows = [];
+        foreach ($pages as $page) {
+            $row = $this->pageRow($page);
+            if ($row !== null) {
+                if ($page->site_id === $publicSiteId && $page->template === 'custom') {
+                    $row['publicSlug'] = basename((string) $row['path']);
+                }
+                $rows[] = $row;
+            }
+        }
+
+        return [
+            'pages' => $rows,
+            'publicBase' => '/site/'.$organization->slug,
+        ];
+    }
+
+    /** @return array<string, mixed>|null */
+    private function pageRow(Page $page): ?array
+    {
+        /** @var array<string, PageRoute> $routes */
+        $routes = [];
+        foreach ($page->routes as $route) {
+            $lang = PageBuilderBlocks::language($route->locale->tag ?? '');
+            if ($lang !== null && ! isset($routes[$lang])) {
+                $routes[$lang] = $route;
+            }
+        }
+
+        $en = $routes['en'] ?? null;
+        if ($en === null) {
+            return null;
+        }
+        $fr = $routes['fr'] ?? null;
+
+        $newest = fn (?PageRoute $route): ?PageVersion => $route?->versions->first();
+        $published = fn (?PageRoute $route): ?PageVersion => $route?->versions->firstWhere('status', 'published');
+
+        $draftEn = $newest($en);
+        $liveEn = $published($en);
+        $template = PageBuilderBlocks::templateId($page->template);
+
+        return [
+            'id' => (string) $page->id,
+            'template' => $template,
+            'path' => $en->path,
+            'locales' => [
+                'en' => $en->locale->tag ?? 'en-GB',
+                'fr' => $fr !== null ? ($fr->locale->tag ?? 'fr-TG') : null,
+            ],
+            'updated' => $page->routes
+                ->flatMap(fn (PageRoute $route): Collection => $route->versions)
+                ->max(fn (PageVersion $version): string => $version->updated_at->toISOString() ?? ''),
+            'summary' => [
+                'en' => ['title' => $liveEn->title ?? $draftEn->title ?? '', 'summary' => $liveEn->description ?? $draftEn->description ?? ''],
+                'fr' => ['title' => $published($fr)->title ?? $newest($fr)->title ?? '', 'summary' => $published($fr)->description ?? $newest($fr)->description ?? ''],
+            ],
+            'draft' => $draftEn === null ? null : $this->layout($page, $en->path, $draftEn, $newest($fr)),
+            'live' => $liveEn === null ? null : $this->layout($page, $en->path, $liveEn, $published($fr)),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function layout(Page $page, string $path, PageVersion $en, ?PageVersion $fr): array
+    {
+        $french = [];
+        foreach ($fr !== null ? $fr->blocks : [] as $position => $block) {
+            $french[PageBuilderBlocks::key($block, $position)] = $block;
+        }
+
+        $frTitle = $fr !== null && $fr->title !== $en->title ? $fr->title : '';
+
+        return [
+            'id' => (string) $page->id,
+            'title' => ['en' => $en->title, 'fr' => $frTitle],
+            'slug' => $path,
+            'blocks' => $en->blocks->values()->map(function (ContentBlock $block, int $position) use ($french): array {
+                $key = PageBuilderBlocks::key($block, $position);
+
+                return PageBuilderBlocks::toClient($block, $key, $french[$key] ?? null);
+            })->all(),
+        ];
+    }
+}
