@@ -40,10 +40,11 @@ function initials(name: string): string {
         .toUpperCase();
 }
 
-/** Split an href or page url into its path and its `view` query value. */
+/** Split an href or page url into its path and its navigation selection. */
 function locate(href: string): { path: string; view: string } {
     const [path, query = ''] = href.split('#')[0].split('?');
-    return { path, view: new URLSearchParams(query).get('view') ?? '' };
+    const params = new URLSearchParams(query);
+    return { path, view: params.get('view') ?? params.get('section') ?? '' };
 }
 
 export function WorkspaceShell({

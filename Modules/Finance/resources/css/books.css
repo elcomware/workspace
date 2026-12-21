@@ -389,6 +389,11 @@
     max-height: 92vh;
     overflow: auto;
 }
+/* Keep journal references and currency amounts legible inside the shared table. */
+.fw-journal-value {
+    white-space: nowrap;
+    overflow-wrap: normal;
+}
 .fw-root td[data-align='right'] {
     white-space: nowrap;
 }

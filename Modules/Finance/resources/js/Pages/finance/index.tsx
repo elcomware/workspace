@@ -15,6 +15,7 @@ import {
 import { WorkspaceNav } from '@/components/v11/WorkspaceNav';
 import type { WorkspaceItem } from '@/components/v11/WorkspaceNav';
 import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { AssetsSection } from '../../Components/finance/AssetsSection';
 import { BankingSection } from '../../Components/finance/BankingSection';
 import { ChartSection } from '../../Components/finance/ChartSection';
@@ -37,21 +38,21 @@ import '../../../css/finance.css';
 
 type Props = FinanceShared & { data: Record<string, unknown> };
 
-const TITLES: Record<string, string> = {
-    overview: 'Overview',
-    banking: 'Bank and cash',
-    invoices: 'Invoices',
-    journals: 'Journals',
-    ledger: 'General ledger',
-    'trial-balance': 'Trial balance',
-    chart: 'Chart of accounts',
-    assets: 'Fixed assets',
-    periods: 'Periods',
-    reports: 'Reports',
-};
-
 export default function FinanceIndex(props: Props) {
     const f = useFormat();
+    const { t } = useT();
+    const titles: Record<string, string> = {
+        overview: t('Overview'),
+        banking: t('Bank and cash'),
+        invoices: t('Invoices'),
+        journals: t('Journals'),
+        ledger: t('General ledger'),
+        'trial-balance': t('Trial balance'),
+        chart: t('Chart of accounts'),
+        assets: t('Fixed assets'),
+        periods: t('Periods'),
+        reports: t('Reports'),
+    };
     const { organization, entity, section, data } = props;
     const work = '/work/' + organization.slug;
     const base = work + '/finance';
@@ -62,19 +63,23 @@ export default function FinanceIndex(props: Props) {
         icon: WorkspaceItem['icon'],
     ): WorkspaceItem => ({ label, href: href(s), icon, active: section === s });
     const items: WorkspaceItem[] = [
-        nav('Overview', 'overview', LayoutDashboard),
-        nav('Bank and cash', 'banking', Landmark),
-        nav('Invoices', 'invoices', ReceiptText),
-        nav('Journals', 'journals', BookOpenCheck),
-        nav('General ledger', 'ledger', NotebookTabs),
-        nav('Trial balance', 'trial-balance', Scale),
-        nav('Chart of accounts', 'chart', ListTree),
-        nav('Fixed assets', 'assets', Wrench),
-        nav('Periods', 'periods', CalendarDays),
-        nav('Reports', 'reports', ChartNoAxesCombined),
+        nav(titles['overview'], 'overview', LayoutDashboard),
+        nav(titles['banking'], 'banking', Landmark),
+        nav(titles['invoices'], 'invoices', ReceiptText),
+        nav(titles['journals'], 'journals', BookOpenCheck),
+        nav(titles['ledger'], 'ledger', NotebookTabs),
+        nav(titles['trial-balance'], 'trial-balance', Scale),
+        nav(titles['chart'], 'chart', ListTree),
+        nav(titles['assets'], 'assets', Wrench),
+        nav(titles['periods'], 'periods', CalendarDays),
+        nav(titles['reports'], 'reports', ChartNoAxesCombined),
     ];
     const footer: WorkspaceItem[] = [
-        { label: 'Country rules', href: work + '/jurisdictions', icon: Globe2 },
+        {
+            label: t('Country rules'),
+            href: work + '/jurisdictions',
+            icon: Globe2,
+        },
     ];
     const billing = (data as { billing?: Billing }).billing;
     const ctx: Ctx | null = billing
@@ -91,19 +96,21 @@ export default function FinanceIndex(props: Props) {
 
     return (
         <div className="op fw-root" data-workspace="finance">
-            <Head title={`Finance · ${TITLES[section] ?? 'Overview'}`} />
+            <Head
+                title={`${t('Finance')} · ${titles[section] ?? titles.overview}`}
+            />
             <WorkspaceNav
                 storageKey={`fin-nav:${props.meId}:${organization.id}`}
-                label="Finance navigation"
+                label={t('Finance navigation')}
                 items={items}
                 footer={footer}
                 switcher={
                     props.entities.length > 1
                         ? {
-                              label: 'Switch legal entity',
+                              label: t('Switch legal entity'),
                               current: String(entity.id),
                               all: {
-                                  label: 'Country rules',
+                                  label: t('Country rules'),
                                   href: work + '/jurisdictions',
                               },
                               choices: props.entities.map((e) => ({
@@ -120,7 +127,7 @@ export default function FinanceIndex(props: Props) {
                 <div className="fw-page">
                     <div className="fw-head">
                         <div>
-                            <h1>{TITLES[section] ?? 'Overview'}</h1>
+                            <h1>{titles[section] ?? titles.overview}</h1>
                             <div className="fw-facts">
                                 <span>{entity.name}</span>
                                 <span>·</span>
@@ -139,11 +146,13 @@ export default function FinanceIndex(props: Props) {
                                         }
                                     >
                                         {f.monthYear(period.starts)} ·{' '}
-                                        {period.status}
+                                        {period.status === 'open'
+                                            ? t('Period open')
+                                            : t('Period closed')}
                                     </span>
                                 ) : (
                                     <span className="fw-chip" data-tone="warn">
-                                        No open period today
+                                        {t('No open period today')}
                                     </span>
                                 )}
                             </div>

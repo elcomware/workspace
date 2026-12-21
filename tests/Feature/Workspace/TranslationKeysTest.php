@@ -4,11 +4,12 @@ use App\Support\JurisdictionLabels;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\File;
 
-it('ships English and French for the words on the T15 screens', function () {
+it('ships English and French for the converted screens', function () {
     $root = base_path();
     $paths = [
         $root.'/Modules/Access/resources/js/Pages/access/entities.tsx',
         $root.'/Modules/Access/resources/js/Pages/access/numbering.tsx',
+        $root.'/Modules/Finance/resources/js/Pages/finance/index.tsx',
         $root.'/Modules/Portal/resources/js/Components/ClientShell.tsx',
         $root.'/resources/js/components/workspace/staff-navigation.ts',
         $root.'/resources/js/components/v11/DataTable.tsx',
