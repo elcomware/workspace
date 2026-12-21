@@ -320,6 +320,50 @@
     overflow-x: auto;
     max-width: 100%;
 }
+.fw-trial-mobile {
+    display: none;
+}
+.fw-trial-desktop table {
+    min-width: 46rem;
+}
+@media screen and (max-width: 768px) {
+    .fw-trial-desktop {
+        display: none;
+    }
+    .fw-trial-mobile {
+        display: grid;
+        gap: 0.6rem;
+    }
+    .fw-trial-card {
+        border: 1px solid var(--rule);
+        border-radius: var(--r-md);
+        padding: 0.6rem;
+    }
+    .fw-trial-card[data-kind] {
+        background: var(--canvas);
+    }
+    .fw-trial-card h3 {
+        margin: 0 0 0.4rem;
+        font-size: var(--fs-md);
+        overflow-wrap: anywhere;
+    }
+    .fw-trial-card table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: var(--fs-xs);
+    }
+    .fw-trial-card :is(th, td) {
+        padding: 0.3rem 0.2rem;
+        text-align: end;
+        vertical-align: top;
+    }
+    .fw-trial-card :is(th, td):first-child {
+        text-align: start;
+    }
+    .fw-trial-card tbody tr {
+        border-top: 1px solid var(--rule);
+    }
+}
 .fw-tree-row {
     display: flex;
     align-items: center;
