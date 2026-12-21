@@ -52,6 +52,10 @@ export function WorkspaceShell({
     navigation: model,
 }: Props) {
     const { locale, t } = useT();
+
+    useEffect(() => {
+        document.documentElement.lang = locale;
+    }, [locale]);
     const { url, props } = usePage();
     const { auth } = props;
     const changeLanguage = (value: string) => {

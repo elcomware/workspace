@@ -276,10 +276,10 @@ it('switches language in place without changing other preferences', function () 
         ->assertStatus(303)
         ->assertRedirect($address);
 
-    expect($staff->refresh())
-        ->locale->toBe('fr-TG')
-        ->timezone->toBe('Europe/Paris')
-        ->theme->toBe('dark');
+    $staff->refresh();
+    expect($staff->locale)->toBe('fr-TG')
+        ->and($staff->timezone)->toBe('Europe/Paris')
+        ->and($staff->theme)->toBe('dark');
 
     actingAs($staff)
         ->from($address)
