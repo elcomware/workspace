@@ -1,16 +1,18 @@
+import { type Translate } from '@/lib/i18n';
 import { StatusChip } from '@/components/v11/Controls';
 import type { DataColumn } from '@/components/v11/DataTable';
 import { countryName, legalFormName, ruleLabel } from './entity-helpers';
 import type { CountryChoice, Entity } from './types';
 
 export function buildEntityColumns(
+    t: Translate,
     countries: CountryChoice[],
     selectEntity: (id: number) => void,
 ): DataColumn<Entity>[] {
     return [
         {
             key: 'name',
-            label: 'Name',
+            label: t('Name'),
             value: (r) => r.name,
             render: (r) => (
                 <button
@@ -21,8 +23,8 @@ export function buildEntityColumns(
                     <strong>{r.name}</strong>
                     {r.is_primary && (
                         <StatusChip
-                            label="Entity status"
-                            value="Primary"
+                            label={t('Entity status')}
+                            value={t('Primary')}
                             className="le-chip is-accent"
                         />
                     )}
@@ -31,7 +33,7 @@ export function buildEntityColumns(
         },
         {
             key: 'country',
-            label: 'Country and rules',
+            label: t('Country and rules'),
             value: (r) => countryName(countries, r.country),
             filter: true,
             render: (r) => {
@@ -42,8 +44,8 @@ export function buildEntityColumns(
                     <span className="le-cell-stack">
                         <span>{countryName(countries, r.country)}</span>
                         <StatusChip
-                            label="Rules status"
-                            value={ruleLabel(verified)}
+                            label={t('Rules status')}
+                            value={ruleLabel(t, verified)}
                             className={
                                 'le-chip ' + (verified ? 'is-good' : 'is-warn')
                             }
@@ -54,19 +56,19 @@ export function buildEntityColumns(
         },
         {
             key: 'legal_form',
-            label: 'Legal form',
-            value: (r) => legalFormName(r.legal_form),
+            label: t('Legal form'),
+            value: (r) => legalFormName(t, r.legal_form),
             filter: true,
         },
         {
             key: 'currency',
-            label: 'Currency',
+            label: t('Currency'),
             value: (r) => r.currency,
             hidden: true,
         },
         {
             key: 'tax_id',
-            label: 'Tax ID',
+            label: t('Tax ID'),
             value: (r) => r.tax_id ?? '',
             render: (r) => r.tax_id || '—',
         },

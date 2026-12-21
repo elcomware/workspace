@@ -1,9 +1,11 @@
 <?php
 
+use App\Contracts\Access\LegalEntities;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Access\Actions\BootstrapOrganization;
@@ -12,6 +14,7 @@ use Modules\Finance\Actions\ApplyChartOfAccounts;
 use Modules\Finance\Models\FiscalPeriod;
 use Modules\Finance\Models\JournalEntry;
 use Modules\Finance\Models\LedgerAccount;
+use Modules\Finance\Services\ChartData;
 use Modules\Finance\Services\LedgerChart;
 use Modules\Jurisdictions\Database\Seeders\JurisdictionPackSeeder;
 use Tests\TestCase;
@@ -121,4 +124,36 @@ it('treats a sub-account of an official account as part of the chart', function 
     expect($again['outside'])->toBe([])
         ->and($sub->refresh()->pack_code)->toBe('TG')
         ->and(LedgerChart::keysByAccount($org->id, $entityId)[$sub->id])->toBe('cash');
+});
+
+it('displays the official chart name in the active language without changing the account', function () {
+    [$org, , $entityId] = chartOrg();
+    app(ApplyChartOfAccounts::class)->handle($org, $entityId);
+    $entity = app(LegalEntities::class)->find($org->id, $entityId)
+        ?? throw new RuntimeException('The chart fixture needs a legal entity.');
+
+    $official = function () use ($org, $entity): string {
+        $rows = app(ChartData::class)->accounts($org, $entity, '2026-12-31');
+
+        foreach ($rows as $row) {
+            if ($row['code'] === '101') {
+                return (string) $row['officialName'];
+            }
+        }
+
+        throw new RuntimeException('The chart fixture needs account 101.');
+    };
+
+    $previous = App::currentLocale();
+
+    try {
+        App::setLocale('en');
+        expect($official())->toBe('Share capital');
+        App::setLocale('fr');
+        expect($official())->toBe('Capital social');
+        expect(LedgerAccount::query()->ofEntity($org->id, $entityId)->where('code', '101')->value('name'))
+            ->toBe('Capital social');
+    } finally {
+        App::setLocale($previous);
+    }
 });

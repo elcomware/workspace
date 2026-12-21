@@ -20,7 +20,7 @@ final class ArchiveLegalEntity
 
         if ($entity->is_primary) {
             throw ValidationException::withMessages([
-                'entity' => 'The primary legal entity cannot be archived. Make another entity primary first.',
+                'entity' => __('The primary legal entity cannot be archived. Make another entity primary first.'),
             ]);
         }
 

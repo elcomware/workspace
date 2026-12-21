@@ -1,3 +1,4 @@
+import { useT, type Translate } from '@/lib/i18n';
 import { StatusChip } from '@/components/v11/Controls';
 import type { DataColumn } from '@/components/v11/DataTable';
 import { partsOf, resetName, type Scheme } from './numbering-helpers';
@@ -9,13 +10,14 @@ export function PatternChips({
     pattern: string;
     scopeLabel: string | null;
 }) {
+    const { t } = useT();
     return (
         <span className="nm-pattern" aria-label={pattern}>
-            {partsOf(pattern, scopeLabel).map((part, index) =>
+            {partsOf(t, pattern, scopeLabel).map((part, index) =>
                 part.kind === 'token' ? (
                     <StatusChip
                         key={index}
-                        label="Pattern part"
+                        label={t('Pattern part')}
                         value={part.label}
                         className="nm-chip"
                     />
@@ -30,13 +32,14 @@ export function PatternChips({
 }
 
 export function buildNumberingColumns(
+    t: Translate,
     select: (id: number) => void,
     phone: boolean,
 ): DataColumn<Scheme>[] {
     return [
         {
             key: 'label',
-            label: 'Record type',
+            label: t('Record type'),
             value: (r) => r.label,
             render: (r) => (
                 <button
@@ -52,8 +55,8 @@ export function buildNumberingColumns(
                     )}
                     {!r.is_default && r.legal_entity_id === null && (
                         <StatusChip
-                            label="Pattern status"
-                            value="Changed"
+                            label={t('Pattern status')}
+                            value={t('Changed')}
                             className="nm-chip is-accent"
                         />
                     )}
@@ -62,7 +65,7 @@ export function buildNumberingColumns(
         },
         {
             key: 'pattern',
-            label: 'Pattern',
+            label: t('Pattern'),
             value: (r) => r.pattern,
             sortable: false,
             hidden: phone,
@@ -72,37 +75,37 @@ export function buildNumberingColumns(
         },
         {
             key: 'reset',
-            label: 'Restarts',
-            value: (r) => resetName(r.reset),
+            label: t('Restarts'),
+            value: (r) => t(resetName(r.reset)),
             filter: true,
             hidden: phone,
             render: (r) => (
-                <span className="nm-applies">{resetName(r.reset)}</span>
+                <span className="nm-applies">{t(resetName(r.reset))}</span>
             ),
         },
         {
             key: 'next',
-            label: 'Next number',
+            label: t('Next number'),
             value: (r) => r.next_number,
             render: (r) => (
                 <span className="nm-next">
-                    {r.next_number}
+                    <span className="nm-reference">{r.next_number}</span>
                     {r.scope_label && (
-                        <span className="nm-example"> example</span>
+                        <span className="nm-example">{t('example')}</span>
                     )}
                 </span>
             ),
         },
         {
             key: 'applies',
-            label: 'Applies to',
-            value: (r) => r.legal_entity_name ?? 'Whole organisation',
+            label: t('Applies to'),
+            value: (r) => r.legal_entity_name ?? t('Whole organisation'),
             filter: true,
             // The entity name is already shown under the record type; this column is for filtering.
             hidden: true,
             render: (r) => (
                 <span className="nm-applies">
-                    {r.legal_entity_name ?? 'Whole organisation'}
+                    {r.legal_entity_name ?? t('Whole organisation')}
                 </span>
             ),
         },

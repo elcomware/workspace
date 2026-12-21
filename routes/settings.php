@@ -34,6 +34,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('throttle:6,1')
         ->name('user-password.update');
 
+    Route::patch('settings/language', [PreferencesController::class, 'updateLanguage'])->name('language.update');
+
     Route::get('settings/appearance', [PreferencesController::class, 'edit'])->name('appearance.edit');
     Route::patch('settings/appearance', [PreferencesController::class, 'update'])->name('appearance.update');
 

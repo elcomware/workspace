@@ -9,7 +9,9 @@ use App\Contracts\Support\ServiceDesk;
 use App\Models\Organization;
 use App\Support\PeopleDirectory;
 use App\Support\PublicSiteSlots;
+use App\Support\WorkspaceTranslations;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\App;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -43,6 +45,7 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $user = $request->user();
+        $locale = App::currentLocale();
         $organizations = [];
         $currentOrganization = null;
         $permissions = [];
@@ -90,6 +93,8 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
+            'locale' => $locale,
+            'translations' => fn () => WorkspaceTranslations::forLocale($locale),
             'auth' => [
                 'user' => $user ? [...$user->toArray(), 'avatar' => $user->avatar_path ? route('avatar.show', ['v' => PeopleDirectory::version($user)]) : null] : null,
             ],

@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Access\Actions\BootstrapOrganization;
 use Modules\Access\Actions\MakePrimaryLegalEntity;
 use Modules\Access\Models\LegalEntity;
@@ -243,4 +244,47 @@ it('serves the legal entities page in under 30 queries', function () {
     DB::disableQueryLog();
 
     expect($count)->toBeLessThan(30);
+});
+
+it('shares the matching English and French dictionary on legal entities', function (string $preference, string $locale, string $title) {
+    [$staff, $organization] = legalEntityFixture();
+    $staff->update(['locale' => $preference]);
+
+    actingAs($staff)
+        ->get("/work/{$organization->slug}/access/entities")
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('access/entities')
+            ->where('locale', $locale)
+            ->where('translations', fn ($translations) => $translations['Legal entities'] === $title)
+            ->etc());
+})->with([
+    ['fr-FR', 'fr', 'Entités juridiques'],
+    ['fr-TG', 'fr', 'Entités juridiques'],
+    ['en-GB', 'en', 'Legal entities'],
+    ['pt-PT', 'en', 'Legal entities'],
+]);
+
+it('switches language in place without changing other preferences', function () {
+    [$staff, $organization] = legalEntityFixture();
+    $address = "/work/{$organization->slug}/access/entities";
+    $staff->update(['locale' => 'en-US', 'timezone' => 'Europe/Paris', 'theme' => 'dark']);
+
+    actingAs($staff)
+        ->from($address)
+        ->patch('/settings/language', ['locale' => 'fr'])
+        ->assertStatus(303)
+        ->assertRedirect($address);
+
+    $staff->refresh();
+    expect($staff->locale)->toBe('fr-TG')
+        ->and($staff->timezone)->toBe('Europe/Paris')
+        ->and($staff->theme)->toBe('dark');
+
+    actingAs($staff)
+        ->from($address)
+        ->patch('/settings/language', ['locale' => 'pt'])
+        ->assertSessionHasErrors('locale');
+
+    expect($staff->refresh()->locale)->toBe('fr-TG');
 });

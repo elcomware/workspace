@@ -4,12 +4,16 @@ import {
     DropdownMenuGroup,
     DropdownMenuItem,
     DropdownMenuLabel,
+    DropdownMenuRadioGroup,
+    DropdownMenuRadioItem,
     DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import { UserInfo } from '@/components/user-info';
 import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
+import { useT } from '@/lib/i18n';
 import { logout } from '@/routes';
 import { edit } from '@/routes/profile';
+import { update } from '@/routes/language';
 import type { User } from '@/types';
 
 type Props = {
@@ -18,6 +22,7 @@ type Props = {
 
 export function UserMenuContent({ user }: Props) {
     const cleanup = useMobileNavigation();
+    const { locale, t } = useT();
 
     const handleLogout = () => {
         cleanup();
@@ -32,6 +37,30 @@ export function UserMenuContent({ user }: Props) {
                 </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
+            <DropdownMenuLabel>{t('Language')}</DropdownMenuLabel>
+            <DropdownMenuRadioGroup
+                value={locale}
+                onValueChange={(value) => {
+                    if (value === locale) return;
+                    router.flushAll();
+                    router.patch(
+                        update.url(),
+                        { locale: value },
+                        {
+                            preserveScroll: true,
+                            preserveState: false,
+                        },
+                    );
+                }}
+            >
+                <DropdownMenuRadioItem value="en" lang="en">
+                    {t('English')}
+                </DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="fr" lang="fr">
+                    {t('Français')}
+                </DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+            <DropdownMenuSeparator />
             <DropdownMenuGroup>
                 <DropdownMenuItem asChild>
                     <Link
@@ -41,7 +70,7 @@ export function UserMenuContent({ user }: Props) {
                         onClick={cleanup}
                     >
                         <Settings className="mr-2" />
-                        Settings
+                        {t('Settings')}
                     </Link>
                 </DropdownMenuItem>
             </DropdownMenuGroup>
@@ -55,7 +84,7 @@ export function UserMenuContent({ user }: Props) {
                     data-test="logout-button"
                 >
                     <LogOut className="mr-2" />
-                    Log out
+                    {t('Log out')}
                 </Link>
             </DropdownMenuItem>
         </>

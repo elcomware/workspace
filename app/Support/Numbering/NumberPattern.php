@@ -7,7 +7,7 @@ use Carbon\CarbonImmutable;
 /**
  * A reference pattern such as `INV-{YYYY}-{SEQ:5}`: validates it, turns it into a number,
  * and turns it into a matcher that reads the parts back out of an existing reference.
- * Pure functions, no state, safe for Octane.
+ * Pattern operations are stateless. Validation messages use the current locale.
  */
 final class NumberPattern
 {
@@ -26,10 +26,10 @@ final class NumberPattern
     public static function validate(string $pattern, string $reset): ?string
     {
         if (! in_array($reset, self::RESETS, true)) {
-            return 'Choose when the numbers start again.';
+            return __('Choose when the numbers start again.');
         }
         if ($pattern === '' || strlen($pattern) > self::MAX_PATTERN_LENGTH) {
-            return 'The pattern must be between 1 and '.self::MAX_PATTERN_LENGTH.' characters.';
+            return __('The pattern must be between 1 and :max characters.', ['max' => self::MAX_PATTERN_LENGTH]);
         }
 
         $parts = preg_split(self::SPLIT, $pattern, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY);
@@ -37,37 +37,37 @@ final class NumberPattern
         foreach ($parts === false ? [] : $parts as $part) {
             if (str_starts_with($part, '{')) {
                 if (preg_match(self::TOKEN, $part) !== 1) {
-                    return $part.' is not a known part. Use Number, Year, Month, Fiscal year, Entity code or Client code.';
+                    return __(':part is not a known part.', ['part' => $part]);
                 }
                 $tokens[] = trim($part, '{}');
             } elseif (preg_match('/^[A-Za-z0-9\-\/._]+$/', $part) !== 1) {
-                return 'Use only letters, digits and the signs - / . _ between the parts.';
+                return __('Use only letters, digits and the signs - / . _ between the parts.');
             }
         }
 
         $sequences = array_values(array_filter($tokens, static fn (string $t): bool => str_starts_with($t, 'SEQ:')));
         if (count($sequences) !== 1) {
-            return 'The pattern needs the Number part exactly once.';
+            return __('The pattern needs the Number part exactly once.');
         }
         $digits = (int) substr($sequences[0], 4);
         if ($digits < 1 || $digits > 8) {
-            return 'The number can have between 1 and 8 digits.';
+            return __('The number can have between 1 and 8 digits.');
         }
 
         $hasYear = in_array('YYYY', $tokens, true) || in_array('YY', $tokens, true);
         if ($reset === 'yearly' && ! $hasYear) {
-            return 'Numbers that start again every year must show the year, or two years would share the same number.';
+            return __('Numbers that start again every year must show the year, or two years would share the same number.');
         }
         if ($reset === 'monthly' && ! ($hasYear && in_array('MM', $tokens, true))) {
-            return 'Numbers that start again every month must show the year and the month.';
+            return __('Numbers that start again every month must show the year and the month.');
         }
         if ($reset === 'fiscal_year' && ! in_array('FY', $tokens, true)) {
-            return 'Numbers that start again every fiscal year must show the fiscal year.';
+            return __('Numbers that start again every fiscal year must show the fiscal year.');
         }
 
         $longest = self::expand($pattern, (int) str_repeat('9', $digits), CarbonImmutable::parse('2026-12-31'), 2026, 'ABCDEFGH', 'ABCDEF');
         if (strlen($longest) > self::MAX_LENGTH) {
-            return 'The finished number would be longer than '.self::MAX_LENGTH.' characters.';
+            return __('The finished number would be longer than :max characters.', ['max' => self::MAX_LENGTH]);
         }
 
         return null;

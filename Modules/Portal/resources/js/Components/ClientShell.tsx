@@ -1,3 +1,4 @@
+import { useT, msg } from '@/lib/i18n';
 import { type Formatter } from '@/lib/format';
 import { Head } from '@inertiajs/react';
 import type { ReactNode } from 'react';
@@ -45,11 +46,11 @@ export const initials = (name: string) =>
 
 type ProjectLink = { url: string; name: string };
 const sections = [
-    ['summary', 'Overview', House],
-    ['files', 'Files', FolderOpen],
-    ['messages', 'Messages', MessageSquare],
-    ['support', 'Support', LifeBuoy],
-    ['invoices', 'Invoices', ReceiptText],
+    ['summary', msg('Overview'), House],
+    ['files', msg('Files'), FolderOpen],
+    ['messages', msg('Messages'), MessageSquare],
+    ['support', msg('Support'), LifeBuoy],
+    ['invoices', msg('Invoices'), ReceiptText],
 ] as const;
 const accountViews: readonly string[] = ['support', 'invoices'];
 
@@ -71,15 +72,16 @@ export function ClientShell({
     project?: string;
     counts?: Record<string, number>;
 }) {
+    const { t } = useT();
     const current = projects.find((p) => p.url === project) ?? projects[0];
     const navigation: WorkspaceNavigation = {
         home: '/portal',
-        label: 'Client portal',
-        brand: 'Client portal',
-        role: 'Client',
-        search: 'Search portal',
+        label: t('Client portal'),
+        brand: t('Client portal'),
+        role: t('Client'),
+        search: t('Search portal'),
         preferenceKey: 'ew-client-sidebar',
-        expanded: current?.name ?? 'Project',
+        expanded: current?.name ?? t('Project'),
         sections: [
             {
                 name: '',
@@ -88,7 +90,7 @@ export function ClientShell({
                         key: 'home',
                         exactOnly: true,
                         href: '/portal',
-                        label: 'Dashboard',
+                        label: t('Dashboard'),
                         icon: LayoutDashboard,
                         ownHeading: true,
                     },
@@ -98,14 +100,14 @@ export function ClientShell({
         searchItems: projects.map((p) => ({
             key: p.url,
             label: p.name,
-            group: 'Projects',
+            group: t('Projects'),
             href: p.url,
         })),
     };
     if (current) {
         const link = ([key, label, icon]: (typeof sections)[number]) => ({
             key,
-            label,
+            label: t(label),
             icon,
             href:
                 key === 'summary' ? current.url : current.url + '?view=' + key,
@@ -120,7 +122,7 @@ export function ClientShell({
                     .map(link),
             },
             {
-                name: 'Help & billing',
+                name: t('Help & billing'),
                 links: sections
                     .filter(([key]) => accountViews.includes(key))
                     .map(link),
@@ -128,7 +130,7 @@ export function ClientShell({
         );
         if (projects.length > 1)
             navigation.sections.push({
-                name: 'Your projects',
+                name: t('Your projects'),
                 links: projects.map((p) => ({
                     key: 'project-' + p.url,
                     label: p.name,
@@ -139,13 +141,13 @@ export function ClientShell({
             });
         navigation.alert = {
             href: current.url + '?view=files&filter=pending',
-            label: 'Pending reviews',
-            title: 'Pending reviews',
+            label: t('Pending reviews'),
+            title: t('Pending reviews'),
             active: counts.files > 0,
         };
         if (projects.length > 1)
             navigation.switcher = {
-                label: 'Project',
+                label: t('Project'),
                 value: current.url,
                 options: projects.map((p) => ({
                     value: p.url,

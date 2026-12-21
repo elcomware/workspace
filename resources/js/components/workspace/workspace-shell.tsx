@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { Link, router, usePage } from '@inertiajs/react';
 import {
     Bell,
@@ -16,6 +17,8 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAppearance } from '@/hooks/use-appearance';
+import { Button } from '@/components/v11/Button';
+import { update as updateLanguage } from '@/routes/language';
 import { logout } from '@/routes';
 import type { BreadcrumbItem } from '@/types';
 import type { WorkspaceNavigation } from './navigation';
@@ -48,8 +51,25 @@ export function WorkspaceShell({
     breadcrumbs = [],
     navigation: model,
 }: Props) {
+    const { locale, t } = useT();
+
+    useEffect(() => {
+        document.documentElement.lang = locale;
+    }, [locale]);
     const { url, props } = usePage();
     const { auth } = props;
+    const changeLanguage = (value: string) => {
+        if (value === locale) return;
+        router.flushAll();
+        router.patch(
+            updateLanguage.url(),
+            { locale: value },
+            {
+                preserveScroll: true,
+                preserveState: false,
+            },
+        );
+    };
     const { appearance, updateAppearance } = useAppearance();
 
     const { sections, alert, switcher, preferenceKey } = model;
@@ -176,7 +196,7 @@ export function WorkspaceShell({
         breadcrumbs[breadcrumbs.length - 1]?.title ??
         model.label;
 
-    const userName = auth.user?.name ?? 'User';
+    const userName = auth.user?.name ?? t('User');
     const userRole = model.role;
     const signOut = () => router.post(logout.url());
 
@@ -189,7 +209,7 @@ export function WorkspaceShell({
                     <button
                         type="button"
                         className="ws-scrim"
-                        aria-label="Close navigation"
+                        aria-label={t('Close navigation')}
                         onClick={() => setOpen(false)}
                     />
                 )}
@@ -198,24 +218,22 @@ export function WorkspaceShell({
                     className={`ws-nav${open ? ' ws-open' : ''}`}
                     role={open ? 'dialog' : undefined}
                     aria-modal={open || undefined}
-                    aria-label="Workspace menu"
+                    aria-label={t('Workspace menu')}
                 >
                     <div className="ws-logo">
                         <Link
                             className="ws-brand"
                             href={model.home}
-                            aria-label={
-                                'Elcomware ' +
-                                model.label.toLowerCase() +
-                                ' home'
-                            }
+                            aria-label={t('Elcomware: :area home', {
+                                area: model.label,
+                            })}
                         >
                             <img
                                 src={slotUrl('brand.app_icon') || brandMark()}
                                 alt=""
                             />
                             <span>
-                                Elcomware
+                                {t('Elcomware')}
                                 <small>{model.brand}</small>
                             </span>
                         </Link>
@@ -224,11 +242,13 @@ export function WorkspaceShell({
                             className="ws-collapse"
                             data-tip={
                                 compact
-                                    ? 'Expand sidebar (Ctrl B)'
-                                    : 'Collapse sidebar (Ctrl B)'
+                                    ? t('Expand sidebar (Ctrl B)')
+                                    : t('Collapse sidebar (Ctrl B)')
                             }
                             aria-label={
-                                compact ? 'Expand sidebar' : 'Collapse sidebar'
+                                compact
+                                    ? t('Expand sidebar')
+                                    : t('Collapse sidebar')
                             }
                             aria-keyshortcuts="Control+B Meta+B"
                             aria-pressed={compact}
@@ -244,12 +264,16 @@ export function WorkspaceShell({
                             type="button"
                             className="ws-close"
                             onClick={() => setOpen(false)}
-                            aria-label="Close menu"
+                            aria-label={t('Close menu')}
                         >
                             <X />
                         </button>
                     </div>
-                    <nav aria-label={model.label + ' navigation'}>
+                    <nav
+                        aria-label={t('Navigation: :area', {
+                            area: model.label,
+                        })}
+                    >
                         {sections.map(({ name, links }, index) => {
                             const visible = expanded === name || !name;
                             return (
@@ -324,10 +348,10 @@ export function WorkspaceShell({
                     <a
                         className="ws-site"
                         href="/"
-                        data-tip={compact ? 'View website' : undefined}
+                        data-tip={compact ? t('View website') : undefined}
                     >
                         <Globe size={18} />
-                        <span>View website</span>
+                        <span>{t('View website')}</span>
                     </a>
                 </aside>
 
@@ -336,7 +360,7 @@ export function WorkspaceShell({
                         <button
                             type="button"
                             className="ws-burger"
-                            aria-label="Open navigation"
+                            aria-label={t('Open navigation')}
                             aria-controls="workspace-sidebar"
                             aria-expanded={open}
                             onClick={() => setOpen(true)}
@@ -421,7 +445,7 @@ export function WorkspaceShell({
                             {search.trim() && (
                                 <div id="workspace-results">
                                     {searchMatches.length === 0
-                                        ? 'No results'
+                                        ? t('No results')
                                         : searchMatches.map((item) => (
                                               <button
                                                   key={item.key}
@@ -458,7 +482,9 @@ export function WorkspaceShell({
                                 type="button"
                                 className="ws-person"
                                 aria-expanded={accountOpen}
-                                aria-label={'Account menu for ' + userName}
+                                aria-label={t('Account menu for :name', {
+                                    name: userName,
+                                })}
                                 onClick={() => setAccountOpen(!accountOpen)}
                             >
                                 <span className="ac-avatar">
@@ -518,15 +544,40 @@ export function WorkspaceShell({
                                     </div>
                                 )}
                                 <div
+                                    className="ws-well"
+                                    role="group"
+                                    aria-label={t('Language')}
+                                >
+                                    <span>{t('Language')}</span>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        lang="en"
+                                        aria-pressed={locale === 'en'}
+                                        onClick={() => changeLanguage('en')}
+                                    >
+                                        {t('English')}
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        lang="fr"
+                                        aria-pressed={locale === 'fr'}
+                                        onClick={() => changeLanguage('fr')}
+                                    >
+                                        {t('Français')}
+                                    </Button>
+                                </div>
+                                <div
                                     className="ws-theme-switch"
                                     role="radiogroup"
-                                    aria-label="Theme"
+                                    aria-label={t('Theme')}
                                 >
                                     {(
                                         [
-                                            ['light', 'Light', Sun],
-                                            ['dark', 'Dark', Moon],
-                                            ['system', 'System', Monitor],
+                                            ['light', t('Light'), Sun],
+                                            ['dark', t('Dark'), Moon],
+                                            ['system', t('System'), Monitor],
                                         ] as const
                                     ).map(([mode, label, Icon]) => (
                                         <button
@@ -539,7 +590,7 @@ export function WorkspaceShell({
                                             }
                                         >
                                             <Icon size={15} />
-                                            {label}
+                                            {t(label)}
                                         </button>
                                     ))}
                                 </div>
@@ -548,10 +599,12 @@ export function WorkspaceShell({
                                         <label>
                                             {switcher.label}
                                             <select
-                                                aria-label={
-                                                    'Switch ' +
-                                                    switcher.label.toLowerCase()
-                                                }
+                                                aria-label={t(
+                                                    'Switch :option',
+                                                    {
+                                                        option: switcher.label.toLowerCase(),
+                                                    },
+                                                )}
                                                 value={switcher.value}
                                                 onChange={(e) => {
                                                     const option =
@@ -602,7 +655,7 @@ export function WorkspaceShell({
                                         }}
                                     >
                                         <RefreshCw size={16} />
-                                        Reload data
+                                        {t('Reload data')}
                                     </button>
                                 </div>
                                 <button
@@ -611,7 +664,7 @@ export function WorkspaceShell({
                                     onClick={signOut}
                                 >
                                     <LogOut size={16} />
-                                    Sign out
+                                    {t('Sign out')}
                                 </button>
                             </div>
                         </div>

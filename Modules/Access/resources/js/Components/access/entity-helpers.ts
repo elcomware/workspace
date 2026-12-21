@@ -1,18 +1,19 @@
+import { msg, type Translate } from '@/lib/i18n';
 import type { CountryChoice, Entity } from './types';
 
 export const MONTHS = [
-    'January',
-    'February',
-    'March',
-    'April',
-    'May',
-    'June',
-    'July',
-    'August',
-    'September',
-    'October',
-    'November',
-    'December',
+    msg('January'),
+    msg('February'),
+    msg('March'),
+    msg('April'),
+    msg('May'),
+    msg('June'),
+    msg('July'),
+    msg('August'),
+    msg('September'),
+    msg('October'),
+    msg('November'),
+    msg('December'),
 ];
 
 export const readQuery = () =>
@@ -48,10 +49,10 @@ export function countryName(countries: CountryChoice[], code: string) {
     return countries.find((c) => c.code === code)?.name ?? code;
 }
 
-export function legalFormName(value: string) {
-    return value === 'OTHER' ? 'Other' : value;
+export function legalFormName(t: Translate, value: string) {
+    return value === 'OTHER' ? t('Other') : value;
 }
 
-export function ruleLabel(verified: boolean) {
-    return verified ? 'Checked by an accountant' : 'Not yet checked';
+export function ruleLabel(t: Translate, verified: boolean) {
+    return verified ? t('Checked by an accountant') : t('Not yet checked');
 }

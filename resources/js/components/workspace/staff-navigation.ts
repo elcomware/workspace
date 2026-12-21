@@ -1,3 +1,4 @@
+import { type Translate } from '@/lib/i18n';
 import {
     BookOpen,
     BriefcaseBusiness,
@@ -46,6 +47,7 @@ import type {
     WorkspaceNavigation,
 } from './navigation';
 function buildSections(
+    t: Translate,
     org: string | null,
     unread: number,
     supportUnread: number,
@@ -60,247 +62,247 @@ function buildSections(
                 {
                     key: 'overview',
                     ownHeading: true,
-                    label: 'Dashboard',
+                    label: t('Dashboard'),
                     href: dashboard.url(),
                     icon: LayoutDashboard,
                 },
                 {
                     key: 'ecosystem',
-                    heading: 'Elcomware Workspace',
-                    label: 'Ecosystem',
+                    heading: t('Elcomware Workspace'),
+                    label: t('Ecosystem'),
                     href: work('integrations', 'ecosystem'),
                     icon: Network,
                 },
                 {
                     key: 'mine',
-                    label: 'My work',
+                    label: t('My work'),
                     href: `${dashboard.url()}?view=mine`,
                     icon: ListChecks,
                 },
                 {
                     key: 'inbox',
                     badge: unread,
-                    label: 'Inbox',
+                    label: t('Inbox'),
                     href: work('communications'),
                     icon: Inbox,
                 },
             ],
         },
         {
-            name: 'Direction',
+            name: t('Direction'),
             links: [
                 {
                     key: 'strategy',
-                    label: 'Strategy',
+                    label: t('Strategy'),
                     href: work('strategy'),
                     icon: Target,
                 },
                 {
                     key: 'units',
-                    label: 'Business units',
+                    label: t('Business units'),
                     href: work('strategy', 'units'),
                     icon: Building2,
                 },
                 {
                     key: 'legal-entities',
-                    label: 'Legal entities',
+                    label: t('Legal entities'),
                     href: org ? `/work/${org}/access/entities` : '/work',
                     icon: Landmark,
                 },
                 {
                     key: 'reports',
-                    label: 'Reporting',
+                    label: t('Reporting'),
                     href: work('reporting'),
                     icon: ChartNoAxesCombined,
                 },
             ],
         },
         {
-            name: 'Marketing',
+            name: t('Marketing'),
             links: [
                 {
                     key: 'marketing',
-                    label: 'Marketing',
+                    label: t('Marketing'),
                     href: work('marketing'),
                     icon: Megaphone,
                 },
                 {
                     key: 'cms',
-                    label: 'Website CMS',
+                    label: t('Website CMS'),
                     href: work('publishing'),
                     icon: Newspaper,
                 },
                 {
                     key: 'pages',
-                    label: 'Page builder',
+                    label: t('Page builder'),
                     href: work('publishing', 'pages'),
                     icon: BookOpen,
                 },
                 {
                     key: 'offers',
-                    label: 'Offers & pricing',
+                    label: t('Offers & pricing'),
                     href: work('catalogue'),
                     icon: Tags,
                 },
             ],
         },
         {
-            name: 'Sales',
+            name: t('Sales'),
             links: [
                 {
                     key: 'crm',
-                    label: 'Sales pipeline',
+                    label: t('Sales pipeline'),
                     href: work('sales'),
                     icon: Kanban,
                 },
                 {
                     key: 'contacts',
-                    label: 'Contacts',
+                    label: t('Contacts'),
                     href: work('sales', 'contacts'),
                     icon: ContactRound,
                 },
                 {
                     key: 'proposals',
-                    label: 'Proposals',
+                    label: t('Proposals'),
                     href: work('sales', 'proposals'),
                     icon: FileText,
                 },
             ],
         },
         {
-            name: 'Delivery',
+            name: t('Delivery'),
             links: [
                 {
                     key: 'projects',
-                    label: 'Portfolio',
+                    label: t('Portfolio'),
                     href: work('delivery'),
                     icon: Layers3,
                 },
                 {
                     key: 'portal',
-                    label: 'Client spaces',
+                    label: t('Client spaces'),
                     href: work('portal'),
                     icon: Handshake,
                 },
                 {
                     key: 'support',
                     badge: supportUnread,
-                    label: 'Support',
+                    label: t('Support'),
                     href: work('support'),
                     icon: LifeBuoy,
                 },
             ],
         },
         {
-            name: 'Operations',
+            name: t('Operations'),
             links: [
                 {
                     key: 'procurement',
-                    label: 'Procurement',
+                    label: t('Procurement'),
                     href: work('operations'),
                     icon: ShoppingCart,
                 },
             ],
         },
         {
-            name: 'Finance',
+            name: t('Finance'),
             links: [
                 {
                     key: 'finance',
-                    label: 'Finance',
+                    label: t('Finance'),
                     href: work('finance'),
                     icon: ReceiptText,
                 },
             ],
         },
         {
-            name: 'People',
+            name: t('People'),
             links: [
                 {
                     key: 'people',
-                    label: 'People & hiring',
+                    label: t('People & hiring'),
                     href: work('people'),
                     icon: Contact,
                 },
                 {
                     key: 'team',
-                    label: 'Team',
+                    label: t('Team'),
                     href: work('people', 'team'),
                     icon: UsersRound,
                 },
                 {
                     key: 'payroll',
-                    label: 'Payroll & slips',
+                    label: t('Payroll & slips'),
                     href: work('payroll'),
                     icon: Wallet,
                 },
                 {
                     key: 'reviews',
-                    label: 'Performance',
+                    label: t('Performance'),
                     href: work('performance'),
                     icon: NotebookPen,
                 },
                 {
                     key: 'careers',
-                    label: 'Careers',
+                    label: t('Careers'),
                     href: work('people', 'careers'),
                     icon: BriefcaseBusiness,
                 },
             ],
         },
         {
-            name: 'Publishing',
+            name: t('Publishing'),
             links: [
                 {
                     key: 'studio',
-                    label: 'Document studio',
+                    label: t('Document studio'),
                     href: work('documents'),
                     icon: Captions,
                 },
                 {
                     key: 'media',
-                    label: 'Media library',
+                    label: t('Media library'),
                     href: media.url(),
                     icon: Images,
                 },
                 {
                     key: 'menus',
-                    label: 'Menu builder',
+                    label: t('Menu builder'),
                     href: work('publishing', 'menus'),
                     icon: ListTree,
                 },
                 {
                     key: 'locales',
-                    label: 'Locale builder',
+                    label: t('Locale builder'),
                     href: work('publishing', 'locales'),
                     icon: Languages,
                 },
             ],
         },
         {
-            name: 'Settings & tools',
+            name: t('Settings & tools'),
             links: [
                 {
                     key: 'settings',
-                    label: 'Settings',
+                    label: t('Settings'),
                     href: work('access'),
                     icon: Settings,
                 },
                 {
                     key: 'integrations',
-                    label: 'Integrations',
+                    label: t('Integrations'),
                     href: work('integrations'),
                     icon: Plug,
                 },
                 {
                     key: 'numbering',
-                    label: 'Numbering',
+                    label: t('Numbering'),
                     href: org ? `/work/${org}/access/numbering` : '/work',
                     icon: Hash,
                 },
                 {
                     key: 'country-rules',
-                    label: 'Country rules',
+                    label: t('Country rules'),
                     href: work('jurisdictions'),
                     icon: Scale,
                 },
@@ -310,20 +312,22 @@ function buildSections(
 }
 
 export function staffNavigation(
+    t: Translate,
     workspace: WorkspaceContext,
 ): WorkspaceNavigation {
     const org =
         workspace.currentOrganization ?? workspace.organizations[0] ?? null;
     const tools: NavigationLink[] = [
-        { label: 'All organisations', href: '/work', icon: Building2 },
+        { label: t('All organisations'), href: '/work', icon: Building2 },
     ];
     if (org)
         tools.push({
-            label: 'Help & workspace guide',
+            label: t('Help & workspace guide'),
             href: `/work/${org.slug}/integrations?view=ecosystem`,
             icon: CircleHelp,
         });
     const sections = buildSections(
+        t,
         org?.slug ?? null,
         workspace.unread,
         workspace.supportUnread ?? 0,
@@ -334,38 +338,38 @@ export function staffNavigation(
                 if (link.href === '/work') link.exactOnly = true;
     return {
         home: dashboard.url(),
-        label: 'Workspace',
-        brand: org?.name ?? 'Workspace',
-        role: workspace.role ?? org?.name ?? 'Workspace member',
-        search: 'Search workspace',
+        label: t('Workspace'),
+        brand: org?.name ?? t('Workspace'),
+        role: workspace.role ?? org?.name ?? t('Workspace member'),
+        search: t('Search workspace'),
         preferenceKey: 'ew-sidebar',
         sections,
         alert: org
             ? {
                   href: `/work/${org.slug}/communications`,
-                  label: `Inbox, ${workspace.unread} unread`,
-                  title: 'View inbox',
+                  label: t('Inbox, :count unread', { count: workspace.unread }),
+                  title: t('View inbox'),
                   active: workspace.unread > 0,
               }
             : undefined,
         profile: [
-            { label: 'Profile', href: '/settings/profile', icon: UserRound },
+            { label: t('Profile'), href: '/settings/profile', icon: UserRound },
             {
-                label: 'Preferences',
+                label: t('Preferences'),
                 href: '/settings/appearance',
                 icon: Settings,
             },
             {
-                label: 'Security',
+                label: t('Security'),
                 href: '/settings/security',
                 icon: ShieldCheck,
             },
-            { label: 'Sessions', href: '/settings/sessions', icon: Laptop },
+            { label: t('Sessions'), href: '/settings/sessions', icon: Laptop },
         ],
         switcher:
             org && workspace.organizations.length > 1
                 ? {
-                      label: 'Organisation',
+                      label: t('Organisation'),
                       value: org.slug,
                       options: workspace.organizations.map((o) => ({
                           label: o.name,

@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { router } from '@inertiajs/react';
 import { X } from 'lucide-react';
 import { useState } from 'react';
@@ -13,6 +14,7 @@ export function ArchiveEntityDialog({
     base: string;
     onClose: () => void;
 }) {
+    const { t } = useT();
     const [archiveError, setArchiveError] = useState<string | null>(null);
     const [archiving, setArchiving] = useState(false);
 
@@ -31,7 +33,7 @@ export function ArchiveEntityDialog({
                     setArchiveError(
                         errors.entity ??
                             Object.values(errors)[0] ??
-                            'The entity could not be archived.',
+                            t('The entity could not be archived.'),
                     ),
                 onFinish: () => setArchiving(false),
             },
@@ -43,30 +45,30 @@ export function ArchiveEntityDialog({
             <button
                 type="button"
                 className="le-backdrop"
-                aria-label="Close"
+                aria-label={t('Close')}
                 onClick={onClose}
             />
             <div
                 className="le-dialog"
                 role="dialog"
                 aria-modal="true"
-                aria-label={`Archive ${target.name}`}
+                aria-label={t('Archive :name?', { name: target.name })}
             >
                 <header className="le-dialog-head">
-                    <h2>Archive {target.name}?</h2>
+                    <h2>{t('Archive :name?', { name: target.name })}</h2>
                     <Button
                         variant="icon"
                         size="sm"
-                        aria-label="Close"
+                        aria-label={t('Close')}
                         onClick={onClose}
                     >
                         <X size={15} />
                     </Button>
                 </header>
                 <p className="le-sentence">
-                    This entity will be hidden from the working list. Its
-                    details and history are kept. The primary legal entity
-                    cannot be archived.
+                    {t(
+                        'This entity will be hidden from the working list. Its details and history are kept. The primary legal entity cannot be archived.',
+                    )}
                 </p>
                 {archiveError && (
                     <p className="le-error" role="alert">
@@ -74,13 +76,13 @@ export function ArchiveEntityDialog({
                     </p>
                 )}
                 <footer className="le-dialog-foot">
-                    <Button onClick={onClose}>Keep entity</Button>
+                    <Button onClick={onClose}>{t('Keep entity')}</Button>
                     <Button
                         variant="danger"
                         loading={archiving}
                         onClick={archiveEntity}
                     >
-                        Archive entity
+                        {t('Archive entity')}
                     </Button>
                 </footer>
             </div>

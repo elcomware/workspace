@@ -18,7 +18,7 @@ final class LegalEntityRules
         $pack = $this->packs->find($code);
 
         if (! $pack instanceof PackSummary || $pack->kind !== 'country') {
-            throw ValidationException::withMessages(['country' => 'Choose a country that has a jurisdiction pack.']);
+            throw ValidationException::withMessages(['country' => __('Choose a country that has a jurisdiction pack.')]);
         }
 
         return $pack;
@@ -28,7 +28,7 @@ final class LegalEntityRules
     {
         $form = Str::upper(trim($legalForm));
         if (! in_array($form, LegalEntity::LEGAL_FORMS, true)) {
-            throw ValidationException::withMessages(['legal_form' => 'Choose a valid legal form.']);
+            throw ValidationException::withMessages(['legal_form' => __('Choose a valid legal form.')]);
         }
 
         return $form;
@@ -42,7 +42,7 @@ final class LegalEntityRules
         }
 
         if (preg_match('/^[A-Za-z]{3}$/', $value) !== 1) {
-            throw ValidationException::withMessages(['currency' => 'This country pack has no currency yet. Enter a three-letter currency code.']);
+            throw ValidationException::withMessages(['currency' => __('This country pack has no currency yet. Enter a three-letter currency code.')]);
         }
 
         return Str::upper($value);
@@ -52,7 +52,7 @@ final class LegalEntityRules
     {
         $value = is_numeric($month) ? (int) $month : 1;
         if ($value < 1 || $value > 12) {
-            throw ValidationException::withMessages(['fiscal_year_start_month' => 'The fiscal year must start between month 1 and month 12.']);
+            throw ValidationException::withMessages(['fiscal_year_start_month' => __('The fiscal year must start between month 1 and month 12.')]);
         }
 
         return $value;
@@ -70,7 +70,7 @@ final class LegalEntityRules
         }
 
         if (mb_strlen($text) > $max) {
-            throw ValidationException::withMessages(['value' => 'The value is too long.']);
+            throw ValidationException::withMessages(['value' => __('The value is too long.')]);
         }
 
         return $text;

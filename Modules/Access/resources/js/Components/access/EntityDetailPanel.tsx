@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { Archive, Building2, Check } from 'lucide-react';
 import { Button } from '@/components/v11/Button';
 import { Combobox, InlineText, StatusChip } from '@/components/v11/Controls';
@@ -34,6 +35,7 @@ export function EntityDetailPanel({
     onMakePrimary: (entity: Entity) => void;
     onOpenArchive: (entity: Entity) => void;
 }) {
+    const { t } = useT();
     const selectedRule = countries.find((c) => c.code === selected.pack_code);
     const rulesVerified = selectedRule?.verified ?? false;
 
@@ -55,8 +57,8 @@ export function EntityDetailPanel({
                 <div className="le-chips">
                     {selected.is_primary && (
                         <StatusChip
-                            label="Entity status"
-                            value="Primary"
+                            label={t('Entity status')}
+                            value={t('Primary')}
                             className="le-chip is-accent"
                         />
                     )}
@@ -65,7 +67,8 @@ export function EntityDetailPanel({
                             size="sm"
                             onClick={() => onMakePrimary(selected)}
                         >
-                            <Check size={14} /> Make primary
+                            <Check size={14} />
+                            {t('Make primary')}
                         </Button>
                     )}
                 </div>
@@ -73,16 +76,16 @@ export function EntityDetailPanel({
 
             <div className="le-fields">
                 <div className="le-field">
-                    <span>Name</span>
+                    <span>{t('Name')}</span>
                     <span className="le-inline">
                         <InlineText
-                            label="Name"
+                            label={t('Name')}
                             value={selected.name}
                             required
                             onChange={(next) =>
                                 saveField(
                                     selected,
-                                    'Legal entity name saved',
+                                    t('Legal entity name saved'),
                                     { name: next },
                                     { name: selected.name },
                                 )
@@ -91,9 +94,9 @@ export function EntityDetailPanel({
                     </span>
                 </div>
                 <div className="le-field">
-                    <span>Country</span>
+                    <span>{t('Country')}</span>
                     <Combobox
-                        label="Country"
+                        label={t('Country')}
                         value={selected.country}
                         options={countries.map((c) => ({
                             value: c.code,
@@ -102,7 +105,7 @@ export function EntityDetailPanel({
                         onChange={(next) =>
                             saveField(
                                 selected,
-                                'Legal entity country saved',
+                                t('Legal entity country saved'),
                                 { country: next },
                                 {
                                     country: selected.country,
@@ -113,18 +116,18 @@ export function EntityDetailPanel({
                     />
                 </div>
                 <div className="le-field">
-                    <span>Legal form</span>
+                    <span>{t('Legal form')}</span>
                     <Combobox
-                        label="Legal form"
+                        label={t('Legal form')}
                         value={selected.legal_form}
                         options={legalForms.map((f) => ({
                             value: f,
-                            label: legalFormName(f),
+                            label: legalFormName(t, f),
                         }))}
                         onChange={(next) =>
                             saveField(
                                 selected,
-                                'Legal form saved',
+                                t('Legal form saved'),
                                 { legal_form: next },
                                 { legal_form: selected.legal_form },
                             )
@@ -132,16 +135,16 @@ export function EntityDetailPanel({
                     />
                 </div>
                 <div className="le-field">
-                    <span>Currency</span>
+                    <span>{t('Currency')}</span>
                     <span className="le-inline">
                         <InlineText
-                            label="Currency"
+                            label={t('Currency')}
                             value={selected.currency}
                             required
                             onChange={(next) =>
                                 saveField(
                                     selected,
-                                    'Currency saved',
+                                    t('Currency saved'),
                                     { currency: next.toUpperCase() },
                                     { currency: selected.currency },
                                 )
@@ -150,18 +153,18 @@ export function EntityDetailPanel({
                     </span>
                 </div>
                 <div className="le-field">
-                    <span>Fiscal year starts</span>
+                    <span>{t('Fiscal year starts')}</span>
                     <Combobox
-                        label="Fiscal year start month"
+                        label={t('Fiscal year start month')}
                         value={String(selected.fiscal_year_start_month)}
                         options={MONTHS.map((month, index) => ({
                             value: String(index + 1),
-                            label: month,
+                            label: t(month),
                         }))}
                         onChange={(next) =>
                             saveField(
                                 selected,
-                                'Fiscal year start saved',
+                                t('Fiscal year start saved'),
                                 { fiscal_year_start_month: Number(next) },
                                 {
                                     fiscal_year_start_month:
@@ -172,16 +175,16 @@ export function EntityDetailPanel({
                     />
                 </div>
                 <div className="le-field">
-                    <span>Tax ID (NIF)</span>
+                    <span>{t('Tax ID (NIF)')}</span>
                     <span className="le-inline">
                         <InlineText
-                            label="Tax ID"
+                            label={t('Tax ID')}
                             value={selected.tax_id ?? ''}
-                            placeholder="Add tax ID"
+                            placeholder={t('Add tax ID')}
                             onChange={(next) =>
                                 saveField(
                                     selected,
-                                    'Tax ID saved',
+                                    t('Tax ID saved'),
                                     { tax_id: next || null },
                                     { tax_id: selected.tax_id },
                                 )
@@ -190,16 +193,16 @@ export function EntityDetailPanel({
                     </span>
                 </div>
                 <div className="le-field">
-                    <span>Trade register (RCCM)</span>
+                    <span>{t('Trade register (RCCM)')}</span>
                     <span className="le-inline">
                         <InlineText
-                            label="Trade register"
+                            label={t('Trade register')}
                             value={selected.registration_number ?? ''}
-                            placeholder="Add trade register"
+                            placeholder={t('Add trade register')}
                             onChange={(next) =>
                                 saveField(
                                     selected,
-                                    'Trade register saved',
+                                    t('Trade register saved'),
                                     { registration_number: next || null },
                                     {
                                         registration_number:
@@ -211,15 +214,15 @@ export function EntityDetailPanel({
                     </span>
                 </div>
                 <div className="le-field">
-                    <span>Rules</span>
+                    <span>{t('Rules')}</span>
                     <div className="le-readonly">
                         <span>
                             {countryName(countries, selected.pack_code)} ·{' '}
                             {selected.pack_code}
                         </span>
                         <StatusChip
-                            label="Rules status"
-                            value={ruleLabel(rulesVerified)}
+                            label={t('Rules status')}
+                            value={ruleLabel(t, rulesVerified)}
                             className={
                                 'le-chip ' +
                                 (rulesVerified ? 'is-good' : 'is-warn')
@@ -228,17 +231,17 @@ export function EntityDetailPanel({
                     </div>
                 </div>
                 <div className="le-field le-field-wide">
-                    <span>Address</span>
+                    <span>{t('Address')}</span>
                     <span className="le-inline">
                         <InlineText
-                            label="Address"
+                            label={t('Address')}
                             value={selected.address ?? ''}
                             multiline
-                            placeholder="Add address"
+                            placeholder={t('Add address')}
                             onChange={(next) =>
                                 saveField(
                                     selected,
-                                    'Address saved',
+                                    t('Address saved'),
                                     { address: next || null },
                                     { address: selected.address },
                                 )
@@ -251,8 +254,9 @@ export function EntityDetailPanel({
             <div className="le-actions">
                 {selected.is_primary ? (
                     <p className="le-muted">
-                        The primary legal entity cannot be archived. Make
-                        another entity primary first.
+                        {t(
+                            'The primary legal entity cannot be archived. Make another entity primary first.',
+                        )}
                     </p>
                 ) : (
                     <Button
@@ -260,7 +264,8 @@ export function EntityDetailPanel({
                         size="sm"
                         onClick={() => onOpenArchive(selected)}
                     >
-                        <Archive size={14} /> Archive entity
+                        <Archive size={14} />
+                        {t('Archive entity')}
                     </Button>
                 )}
             </div>

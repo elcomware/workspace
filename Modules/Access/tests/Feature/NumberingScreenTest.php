@@ -118,3 +118,21 @@ it('serves the numbering page in under 30 queries', function () {
 
     expect($count)->toBeLessThan(30);
 });
+
+it('explains an unknown token and a rejected numbering change in French', function () {
+    [$founder, $org] = numberingScreenFixture();
+    $founder->update(['locale' => 'fr-TG']);
+    $endpoint = "/work/{$org->slug}/access/numbering/invoice";
+    $readPattern = fn () => DB::table('numbering_schemes')->where('organization_id', $org->id)
+        ->where('document_type', 'invoice')->value('pattern');
+
+    actingAs($founder)
+        ->put($endpoint, ['pattern' => 'FAC-{BOGUS}-{SEQ:4}', 'reset' => 'never', 'start_at' => 1])
+        ->assertSessionHasErrors(['pattern' => 'Partie inconnue : {BOGUS}.']);
+
+    actingAs($founder)
+        ->put($endpoint, ['pattern' => 'FAC-{SEQ:4}', 'reset' => 'yearly', 'start_at' => 1])
+        ->assertSessionHasErrors(['pattern' => 'Affichez l’année pour éviter les références identiques.']);
+
+    expect($readPattern())->toBe('INV-{YYYY}-{SEQ:5}');
+});

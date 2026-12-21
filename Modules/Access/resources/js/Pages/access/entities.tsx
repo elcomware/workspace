@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { Head, router } from '@inertiajs/react';
 import { Landmark, Plus } from 'lucide-react';
 import { useState } from 'react';
@@ -25,6 +26,7 @@ export default function LegalEntitiesIndex({
     countries,
     legalForms,
 }: Props) {
+    const { t } = useT();
     const base = `/work/${organization.slug}/access`;
     const query = readQuery();
     const [selectedId, setSelectedId] = useState<number | null>(() =>
@@ -69,7 +71,8 @@ export default function LegalEntitiesIndex({
                 onSuccess: () => resolve(true),
                 onError: (errors) =>
                     resolve(
-                        Object.values(errors)[0] ?? 'Change could not be saved',
+                        Object.values(errors)[0] ??
+                            t('Change could not be saved'),
                     ),
             });
         });
@@ -96,11 +99,11 @@ export default function LegalEntitiesIndex({
         );
     }
 
-    const columns = buildEntityColumns(countries, selectEntity);
+    const columns = buildEntityColumns(t, countries, selectEntity);
 
     return (
         <div className="le-root" data-workspace="direction">
-            <Head title="Legal entities" />
+            <Head title={t('Legal entities')} />
 
             <Panel className="le-page-head">
                 <div className="le-head-title">
@@ -108,26 +111,30 @@ export default function LegalEntitiesIndex({
                         <Landmark size={18} />
                     </span>
                     <div>
-                        <h1>Legal entities</h1>
+                        <h1>{t('Legal entities')}</h1>
                         <p>
-                            Organisations that file in this workspace and the
-                            country rules they follow.
+                            {t(
+                                'Organisations that file in this workspace and the country rules they follow.',
+                            )}
                         </p>
                     </div>
                 </div>
                 <Button variant="primary" onClick={openCreate}>
-                    <Plus size={15} /> Add entity
+                    <Plus size={15} />
+                    {t('Add entity')}
                 </Button>
             </Panel>
 
             {entities.length === 0 ? (
                 <Panel className="le-empty">
                     <p className="le-muted">
-                        No legal entities yet. Add the first entity to set its
-                        country, currency and rules pack.
+                        {t(
+                            'No legal entities yet. Add the first entity to set its country, currency and rules pack.',
+                        )}
                     </p>
                     <Button variant="primary" onClick={openCreate}>
-                        <Plus size={15} /> Add entity
+                        <Plus size={15} />
+                        {t('Add entity')}
                     </Button>
                 </Panel>
             ) : (
@@ -137,31 +144,33 @@ export default function LegalEntitiesIndex({
                     min={42}
                     max={72}
                     stackBelow={900}
-                    startLabel="Legal entities"
-                    endLabel="Entity details"
+                    startLabel={t('Legal entities')}
+                    endLabel={t('Entity details')}
                     start={
                         <DataTable<Entity>
                             id="access-legal-entities-table"
-                            title="Legal entities"
-                            heading={<span className="le-total">Total</span>}
+                            title={t('Legal entities')}
+                            heading={
+                                <span className="le-total">{t('Total')}</span>
+                            }
                             rows={entities}
                             columns={columns}
-                            empty="No legal entities yet."
+                            empty={t('No legal entities yet.')}
                             actions={(r) => [
                                 {
-                                    label: 'Open entity',
+                                    label: t('Open entity'),
                                     icon: actionIcons.open,
                                     run: () => selectEntity(r.id),
                                 },
                                 ...(!r.is_primary
                                     ? [
                                           {
-                                              label: 'Make primary',
+                                              label: t('Make primary'),
                                               icon: actionIcons.approve,
                                               run: () => makePrimary(r),
                                           },
                                           {
-                                              label: 'Archive entity',
+                                              label: t('Archive entity'),
                                               icon: actionIcons.archive,
                                               danger: true,
                                               run: () => setArchiveTarget(r),
@@ -185,8 +194,9 @@ export default function LegalEntitiesIndex({
                         ) : (
                             <Panel>
                                 <p className="le-muted">
-                                    Select a legal entity to see and edit its
-                                    details.
+                                    {t(
+                                        'Select a legal entity to see and edit its details.',
+                                    )}
                                 </p>
                             </Panel>
                         )

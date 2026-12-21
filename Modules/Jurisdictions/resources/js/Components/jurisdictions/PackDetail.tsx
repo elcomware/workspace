@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { BookOpen, CircleAlert, Scale, ShieldCheck } from 'lucide-react';
 import { Fragment } from 'react';
 import { Button } from '@/components/v11/Button';
@@ -19,9 +20,10 @@ export function PackDetail({
     canVerify: boolean;
     onVerify: () => void;
 }) {
+    const { t } = useT();
     const f = useFormat();
     const packName = (code: string | null) =>
-        code ? (packs.find((p) => p.code === code)?.name ?? code) : 'None';
+        code ? (packs.find((p) => p.code === code)?.name ?? code) : t('None');
 
     return (
         <Panel className="jpk-stack">
@@ -33,16 +35,17 @@ export function PackDetail({
                     <div>
                         <h2>{selected.summary.name}</h2>
                         <p>
-                            {kindName(selected.summary.kind)} ·{' '}
+                            {kindName(t, selected.summary.kind)} ·{' '}
                             {selected.summary.code}
                         </p>
                     </div>
                 </div>
                 <div className="jpk-chips">
-                    {packChip(selected.summary)}
+                    {packChip(t, selected.summary)}
                     {canVerify && (
                         <Button variant="primary" size="sm" onClick={onVerify}>
-                            <ShieldCheck size={14} /> Mark as checked
+                            <ShieldCheck size={14} />
+                            {t('Mark as checked')}
                         </Button>
                     )}
                 </div>
@@ -52,14 +55,15 @@ export function PackDetail({
                 <div className="jpk-notice" role="note">
                     <CircleAlert size={16} aria-hidden="true" />
                     <span>
-                        These rules have not been checked by an accountant yet.
-                        Check them before using them for real filings.
+                        {t(
+                            'These rules have not been checked by an accountant yet. Check them before using them for real filings.',
+                        )}
                     </span>
                 </div>
             )}
 
             {selected.chain.length > 0 && (
-                <div className="jpk-path" aria-label="Rules path">
+                <div className="jpk-path" aria-label={t('Rules path')}>
                     {[...selected.chain].reverse().map((pack, index) => (
                         <Fragment key={pack.code}>
                             {index > 0 && <span aria-hidden="true">→</span>}
@@ -71,45 +75,51 @@ export function PackDetail({
 
             <dl className="jpk-summary">
                 <div className="jpk-fact">
-                    <dt>Framework</dt>
+                    <dt>{t('Framework')}</dt>
                     <dd>
                         {selected.chain.find((p) => p.kind === 'framework')
                             ?.name ?? selected.summary.framework}
                     </dd>
                 </div>
                 <div className="jpk-fact">
-                    <dt>Parent</dt>
+                    <dt>{t('Parent')}</dt>
                     <dd>{packName(selected.summary.parent_code)}</dd>
                 </div>
                 <div className="jpk-fact">
-                    <dt>Currency</dt>
+                    <dt>{t('Currency')}</dt>
                     <dd>
                         {selected.summary.currency ?? (
-                            <span className="jpk-muted">Needs setup</span>
+                            <span className="jpk-muted">
+                                {t('Needs setup')}
+                            </span>
                         )}
                     </dd>
                 </div>
                 <div className="jpk-fact">
-                    <dt>Source</dt>
+                    <dt>{t('Source')}</dt>
                     <dd>
                         {selected.summary.source ?? (
-                            <span className="jpk-muted">Needs setup</span>
+                            <span className="jpk-muted">
+                                {t('Needs setup')}
+                            </span>
                         )}
                     </dd>
                 </div>
                 <div className="jpk-fact">
-                    <dt>Checked by</dt>
+                    <dt>{t('Checked by')}</dt>
                     <dd>
                         {selected.summary.verified ? (
                             <>
                                 {selected.summary.verified_by ??
-                                    'An accountant'}
+                                    t('An accountant')}
                                 {selected.summary.verified_at
                                     ? ` · ${f.date(selected.summary.verified_at)}`
                                     : ''}
                             </>
                         ) : (
-                            <span className="jpk-muted">Not yet checked</span>
+                            <span className="jpk-muted">
+                                {t('Not yet checked')}
+                            </span>
                         )}
                     </dd>
                 </div>
@@ -126,7 +136,7 @@ export function PackDetail({
                     <span className="v-icon-tile is-sm">
                         <BookOpen size={14} />
                     </span>
-                    <h3>Chart of accounts</h3>
+                    <h3>{t('Chart of accounts')}</h3>
                 </div>
                 <AccountTree
                     key={selected.summary.code}

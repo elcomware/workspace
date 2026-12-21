@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { Head } from '@inertiajs/react';
 import { Hash } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -43,6 +44,7 @@ export default function NumberingIndex({
     schemes,
     entities,
 }: NumberingProps) {
+    const { t } = useT();
     const base = `/work/${organization.slug}/access`;
     const [openKey, setOpenKey] = useState<string | null>(
         () => queryOpen() ?? schemes[0]?.document_type ?? null,
@@ -58,13 +60,17 @@ export default function NumberingIndex({
 
     const phone = useIsMobile();
     const picked = useRef(false);
-    const columns = buildNumberingColumns((id) => {
-        const scheme = schemes.find((s) => s.id === id);
-        if (scheme) {
-            picked.current = true;
-            setOpenKey(keyOf(scheme));
-        }
-    }, phone);
+    const columns = buildNumberingColumns(
+        t,
+        (id) => {
+            const scheme = schemes.find((s) => s.id === id);
+            if (scheme) {
+                picked.current = true;
+                setOpenKey(keyOf(scheme));
+            }
+        },
+        phone,
+    );
 
     // When the layout is stacked the panel sits far below the list: bring it into view.
     useEffect(() => {
@@ -86,7 +92,7 @@ export default function NumberingIndex({
 
     return (
         <div className="nm-root" data-workspace="direction">
-            <Head title="Numbering" />
+            <Head title={t('Numbering')} />
 
             <Panel className="nm-page-head">
                 <div className="nm-head-title">
@@ -94,10 +100,11 @@ export default function NumberingIndex({
                         <Hash size={18} />
                     </span>
                     <div>
-                        <h1>Numbering</h1>
+                        <h1>{t('Numbering')}</h1>
                         <p>
-                            How invoices, projects, employees and other records
-                            get their reference numbers.
+                            {t(
+                                'How invoices, projects, employees and other records get their reference numbers.',
+                            )}
                         </p>
                     </div>
                 </div>
@@ -109,21 +116,23 @@ export default function NumberingIndex({
                 min={42}
                 max={74}
                 stackBelow={900}
-                startLabel="Record types"
-                endLabel="Pattern"
+                startLabel={t('Record types')}
+                endLabel={t('Pattern')}
                 start={
                     <div className="nm-left">
                         <DataTable<Scheme>
                             id="access-numbering-table"
-                            title="Numbering"
-                            heading={<span className="nm-total">Total</span>}
+                            title={t('Numbering')}
+                            heading={
+                                <span className="nm-total">{t('Total')}</span>
+                            }
                             rows={schemes}
                             pageSize={25}
                             columns={columns}
-                            empty="No numbering patterns yet."
+                            empty={t('No numbering patterns yet.')}
                             actions={(r) => [
                                 {
-                                    label: 'Open pattern',
+                                    label: t('Open pattern'),
                                     run: () => {
                                         picked.current = true;
                                         setOpenKey(keyOf(r));
@@ -150,8 +159,9 @@ export default function NumberingIndex({
                         ) : (
                             <Panel>
                                 <p className="nm-muted">
-                                    Select a record type to see and change how
-                                    its numbers look.
+                                    {t(
+                                        'Select a record type to see and change how its numbers look.',
+                                    )}
                                 </p>
                             </Panel>
                         )}
@@ -161,19 +171,17 @@ export default function NumberingIndex({
                             </span>
                             <div>
                                 <strong>
-                                    Client short code{' '}
-                                    <HelpTip label="Client short code">
-                                        It starts every project reference of
-                                        that client, for example LOM-01 and
-                                        LOM-02.
+                                    {t('Client short code')}{' '}
+                                    <HelpTip label={t('Client short code')}>
+                                        {t(
+                                            'It starts every project reference of that client, for example LOM-01 and LOM-02.',
+                                        )}
                                     </HelpTip>
                                 </strong>
                                 <p className="nm-muted">
-                                    3 or 4 capital letters, different for every
-                                    client. It is suggested from the client's
-                                    name when the client is added, and can be
-                                    changed until the client's first project
-                                    exists.
+                                    {t(
+                                        "3 or 4 capital letters, different for every client. It is suggested from the client's name when the client is added, and can be changed until the client's first project exists.",
+                                    )}
                                 </p>
                             </div>
                         </Panel>

@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { useForm } from '@inertiajs/react';
 import { X } from 'lucide-react';
 import type { FormEvent } from 'react';
@@ -19,6 +20,7 @@ export function AddEntityDialog({
     base: string;
     onClose: () => void;
 }) {
+    const { t } = useT();
     const defaultCountry =
         countries.find((c) => c.code === 'TG')?.code ??
         countries[0]?.code ??
@@ -56,21 +58,21 @@ export function AddEntityDialog({
             <button
                 type="button"
                 className="le-backdrop"
-                aria-label="Close"
+                aria-label={t('Close')}
                 onClick={onClose}
             />
             <div
                 className="le-dialog"
                 role="dialog"
                 aria-modal="true"
-                aria-label="Add entity"
+                aria-label={t('Add entity')}
             >
                 <header className="le-dialog-head">
-                    <h2>Add entity</h2>
+                    <h2>{t('Add entity')}</h2>
                     <Button
                         variant="icon"
                         size="sm"
-                        aria-label="Close"
+                        aria-label={t('Close')}
                         onClick={onClose}
                     >
                         <X size={15} />
@@ -78,7 +80,7 @@ export function AddEntityDialog({
                 </header>
                 <form className="le-form" onSubmit={submitCreate}>
                     <label className="le-field">
-                        Legal name
+                        {t('Legal name')}
                         <input
                             className="le-input"
                             required
@@ -96,9 +98,9 @@ export function AddEntityDialog({
                     </label>
                     <div className="le-form-row">
                         <div className="le-field">
-                            <span>Country</span>
+                            <span>{t('Country')}</span>
                             <Combobox
-                                label="Country"
+                                label={t('Country')}
                                 required
                                 name="country"
                                 value={form.data.country}
@@ -126,15 +128,15 @@ export function AddEntityDialog({
                             )}
                         </div>
                         <div className="le-field">
-                            <span>Legal form</span>
+                            <span>{t('Legal form')}</span>
                             <Combobox
-                                label="Legal form"
+                                label={t('Legal form')}
                                 required
                                 name="legal_form"
                                 value={form.data.legal_form}
                                 options={legalForms.map((f) => ({
                                     value: f,
-                                    label: legalFormName(f),
+                                    label: legalFormName(t, f),
                                 }))}
                                 onChange={(next) =>
                                     form.setData('legal_form', next)
@@ -149,7 +151,7 @@ export function AddEntityDialog({
                     </div>
                     <div className="le-form-row">
                         <label className="le-field">
-                            Currency
+                            {t('Currency')}
                             <input
                                 className="le-input"
                                 required
@@ -169,9 +171,9 @@ export function AddEntityDialog({
                             )}
                         </label>
                         <div className="le-field">
-                            <span>Fiscal year starts</span>
+                            <span>{t('Fiscal year starts')}</span>
                             <Combobox
-                                label="Fiscal year start month"
+                                label={t('Fiscal year start month')}
                                 required
                                 name="fiscal_year_start_month"
                                 value={String(
@@ -179,7 +181,7 @@ export function AddEntityDialog({
                                 )}
                                 options={MONTHS.map((month, index) => ({
                                     value: String(index + 1),
-                                    label: month,
+                                    label: t(month),
                                 }))}
                                 onChange={(next) =>
                                     form.setData(
@@ -196,7 +198,7 @@ export function AddEntityDialog({
                         </div>
                     </div>
                     <label className="le-field">
-                        Tax ID (NIF)
+                        {t('Tax ID (NIF)')}
                         <input
                             className="le-input"
                             maxLength={40}
@@ -212,7 +214,7 @@ export function AddEntityDialog({
                         )}
                     </label>
                     <label className="le-field">
-                        Trade register (RCCM)
+                        {t('Trade register (RCCM)')}
                         <input
                             className="le-input"
                             maxLength={60}
@@ -231,7 +233,7 @@ export function AddEntityDialog({
                         )}
                     </label>
                     <label className="le-field">
-                        Address
+                        {t('Address')}
                         <textarea
                             className="le-textarea"
                             rows={2}
@@ -248,13 +250,13 @@ export function AddEntityDialog({
                         )}
                     </label>
                     <footer className="le-dialog-foot">
-                        <Button onClick={onClose}>Cancel</Button>
+                        <Button onClick={onClose}>{t('Cancel')}</Button>
                         <Button
                             type="submit"
                             variant="primary"
                             loading={form.processing}
                         >
-                            Add entity
+                            {t('Add entity')}
                         </Button>
                     </footer>
                 </form>

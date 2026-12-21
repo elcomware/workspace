@@ -1,12 +1,16 @@
+import { type Translate, msg } from '@/lib/i18n';
 import { BookOpen, Globe2, Landmark } from 'lucide-react';
 import { StatusChip } from '@/components/v11/Controls';
 
-export function packChip(pack: { verified: boolean; status: string }) {
+export function packChip(
+    t: Translate,
+    pack: { verified: boolean; status: string },
+) {
     if (pack.verified) {
         return (
             <StatusChip
-                label="Rules status"
-                value="Checked by an accountant"
+                label={t('Rules status')}
+                value={t('Checked by an accountant')}
                 className="jpk-chip is-good"
             />
         );
@@ -14,16 +18,16 @@ export function packChip(pack: { verified: boolean; status: string }) {
     if (pack.status === 'needs_setup') {
         return (
             <StatusChip
-                label="Rules status"
-                value="Needs setup"
+                label={t('Rules status')}
+                value={t('Needs setup')}
                 className="jpk-chip is-neutral"
             />
         );
     }
     return (
         <StatusChip
-            label="Rules status"
-            value="Not yet checked"
+            label={t('Rules status')}
+            value={t('Not yet checked')}
             className="jpk-chip is-warn"
         />
     );
@@ -35,25 +39,25 @@ export function packIcon(kind: string) {
     return <Landmark size={15} />;
 }
 
-export function kindName(kind: string) {
-    if (kind === 'framework') return 'Framework';
-    if (kind === 'zone') return 'Zone';
-    if (kind === 'country') return 'Country';
+export function kindName(t: Translate, kind: string) {
+    if (kind === 'framework') return t('Framework');
+    if (kind === 'zone') return t('Zone');
+    if (kind === 'country') return t('Country');
     return kind;
 }
 
 const TAX_KINDS: Record<string, string> = {
-    vat: 'Value-added tax (TVA)',
-    withholding: 'Withholding tax',
-    income_tax: 'Income tax',
-    other: 'Other tax',
+    vat: msg('Value-added tax (TVA)'),
+    withholding: msg('Withholding tax'),
+    income_tax: msg('Income tax'),
+    other: msg('Other tax'),
 };
 
 const FREQUENCIES: Record<string, string> = {
-    monthly: 'Every month',
-    quarterly: 'Every quarter',
-    yearly: 'Every year',
-    event: 'When an event happens',
+    monthly: msg('Every month'),
+    quarterly: msg('Every quarter'),
+    yearly: msg('Every year'),
+    event: msg('When an event happens'),
 };
 
 /** Plain words for a stored value; unknown values are spelled out, never shown raw. */
@@ -62,10 +66,12 @@ export function sentence(value: string) {
     return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
 }
 
-export function taxKindName(kind: string) {
-    return TAX_KINDS[kind] ?? sentence(kind);
+export function taxKindName(t: Translate, kind: string) {
+    return TAX_KINDS[kind] ? t(TAX_KINDS[kind]) : sentence(kind);
 }
 
-export function frequencyName(frequency: string) {
-    return FREQUENCIES[frequency] ?? sentence(frequency);
+export function frequencyName(t: Translate, frequency: string) {
+    return FREQUENCIES[frequency]
+        ? t(FREQUENCIES[frequency])
+        : sentence(frequency);
 }

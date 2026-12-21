@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { router } from '@inertiajs/react';
 import { Hash, RotateCcw, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -62,6 +63,7 @@ export function NumberingEditPanel({
     base: string;
     onCreated: (documentType: string, legalEntityId: number) => void;
 }) {
+    const { t } = useT();
     const f = useFormat();
     const input = useRef<HTMLInputElement>(null);
     const [pattern, setPattern] = useState(scheme.pattern);
@@ -72,7 +74,7 @@ export function NumberingEditPanel({
     const [serverError, setServerError] = useState<string | null>(null);
 
     const startNumber = Math.max(1, Number(startAt) || 1);
-    const problem = patternProblem(pattern, reset);
+    const problem = patternProblem(t, pattern, reset);
     const changed =
         pattern !== scheme.pattern ||
         reset !== scheme.reset ||
@@ -148,7 +150,7 @@ export function NumberingEditPanel({
                 },
                 onError: (errors) =>
                     setServerError(
-                        Object.values(errors)[0] ?? 'Could not save.',
+                        Object.values(errors)[0] ?? t('Could not save.'),
                     ),
                 onFinish: () => setSaving(false),
             },
@@ -165,7 +167,7 @@ export function NumberingEditPanel({
     }
 
     const isOverride = scheme.legal_entity_id !== null;
-    const appliesTo = scheme.legal_entity_name ?? 'The whole organisation';
+    const appliesTo = scheme.legal_entity_name ?? t('The whole organisation');
 
     return (
         <Panel className="nm-stack">
@@ -179,8 +181,8 @@ export function NumberingEditPanel({
                 </div>
                 {scheme.is_default && !isOverride && (
                     <StatusChip
-                        label="Pattern status"
-                        value="Ready-made"
+                        label={t('Pattern status')}
+                        value={t('Ready-made')}
                         className="nm-chip"
                     />
                 )}
@@ -189,10 +191,11 @@ export function NumberingEditPanel({
             <div className="nm-fields">
                 <div className="nm-field nm-wide">
                     <span>
-                        Pattern (advanced){' '}
-                        <HelpTip label="Pattern">
-                            Letters, digits and the signs - / . _ are copied as
-                            typed. The coloured parts change for every record.
+                        {t('Pattern (advanced)')}{' '}
+                        <HelpTip label={t('Pattern')}>
+                            {t(
+                                'Letters, digits and the signs - / . _ are copied as typed. The coloured parts change for every record.',
+                            )}
                         </HelpTip>
                     </span>
                     {canEdit ? (
@@ -204,7 +207,7 @@ export function NumberingEditPanel({
                             <input
                                 ref={input}
                                 className="nm-input"
-                                aria-label="Pattern (advanced)"
+                                aria-label={t('Pattern (advanced)')}
                                 value={pattern}
                                 maxLength={80}
                                 spellCheck={false}
@@ -213,9 +216,9 @@ export function NumberingEditPanel({
                             <span
                                 className="nm-tokens"
                                 role="group"
-                                aria-label="Add a part"
+                                aria-label={t('Add a part')}
                             >
-                                {insertableTokens(scheme.scope_label).map(
+                                {insertableTokens(t, scheme.scope_label).map(
                                     (t) => (
                                         <Button
                                             key={t.token}
@@ -242,27 +245,30 @@ export function NumberingEditPanel({
                 </div>
 
                 <div className="nm-field">
-                    <span>Numbers start again</span>
+                    <span>{t('Numbers start again')}</span>
                     {canEdit ? (
                         <Combobox
-                            label="Numbers start again"
+                            label={t('Numbers start again')}
                             value={reset}
-                            options={RESETS}
+                            options={RESETS.map((option) => ({
+                                ...option,
+                                label: t(option.label),
+                            }))}
                             onChange={setReset}
                         />
                     ) : (
                         <span className="nm-value">
-                            {resetName(scheme.reset)}
+                            {t(resetName(scheme.reset))}
                         </span>
                     )}
                 </div>
 
                 <div className="nm-field">
-                    <span>First number</span>
+                    <span>{t('First number')}</span>
                     {canEdit ? (
                         <input
                             className="nm-input"
-                            aria-label="First number"
+                            aria-label={t('First number')}
                             type="number"
                             min={1}
                             max={99999999}
@@ -275,7 +281,7 @@ export function NumberingEditPanel({
                     )}
                     {scheme.used && (
                         <span className="nm-muted">
-                            Locked: a number has already been used.
+                            {t('Locked: a number has already been used.')}
                         </span>
                     )}
                 </div>
@@ -283,17 +289,20 @@ export function NumberingEditPanel({
 
             <div className="nm-preview" aria-live="polite">
                 <div>
-                    <span className="nm-muted">Next number today</span>
+                    <span className="nm-muted">{t('Next number today')}</span>
                     <strong>{today}</strong>
                 </div>
                 <div>
-                    <span className="nm-muted">On {f.date(january)}</span>
+                    <span className="nm-muted">
+                        {t('On :date', { date: f.date(january) })}
+                    </span>
                     <strong>{nextYear}</strong>
                 </div>
                 {scheme.scope_label && (
                     <span className="nm-muted nm-wide">
-                        Shown with the example{' '}
-                        {scheme.scope_label.toLowerCase()} ABC.
+                        {t('Example with :scope ABC.', {
+                            scope: scheme.scope_label.toLowerCase(),
+                        })}
                     </span>
                 )}
             </div>
@@ -307,24 +316,26 @@ export function NumberingEditPanel({
                             disabled={!changed || problem !== null}
                             onClick={() => save(scheme.legal_entity_id)}
                         >
-                            Save pattern
+                            {t('Save pattern')}
                         </Button>
                         {isOverride ? (
                             <Button variant="ghost" onClick={restore}>
-                                <Trash2 size={14} /> Use the organisation
-                                pattern
+                                <Trash2 size={14} />
+                                {t('Use the organisation pattern')}
                             </Button>
                         ) : (
                             !scheme.is_default && (
                                 <Button variant="ghost" onClick={restore}>
-                                    <RotateCcw size={14} /> Restore default
+                                    <RotateCcw size={14} />
+                                    {t('Restore default')}
                                 </Button>
                             )
                         )}
                     </div>
                     <p className="nm-muted">
-                        New records will use this pattern. Existing references
-                        stay as they are.
+                        {t(
+                            'New records will use this pattern. Existing references stay as they are.',
+                        )}
                     </p>
                     {serverError && (
                         <p className="nm-error" role="alert">
@@ -334,7 +345,9 @@ export function NumberingEditPanel({
                 </>
             ) : (
                 <p className="nm-muted">
-                    Only people who manage the organisation can change patterns.
+                    {t(
+                        'Only people who manage the organisation can change patterns.',
+                    )}
                 </p>
             )}
 
@@ -344,13 +357,13 @@ export function NumberingEditPanel({
                 freeEntities.length > 0 && (
                     <div className="nm-override">
                         <span className="nm-field-title">
-                            Own pattern for a legal entity
+                            {t('Own pattern for a legal entity')}
                         </span>
                         <div className="nm-override-row">
                             <Combobox
-                                label="Legal entity"
+                                label={t('Legal entity')}
                                 value={entityChoice}
-                                placeholder="Choose an entity"
+                                placeholder={t('Choose an entity')}
                                 options={freeEntities.map((e) => ({
                                     value: String(e.id),
                                     label: `${e.name} (${e.code})`,
@@ -366,12 +379,13 @@ export function NumberingEditPanel({
                                     })
                                 }
                             >
-                                Add entity pattern
+                                {t('Add entity pattern')}
                             </Button>
                         </div>
                         <p className="nm-muted">
-                            The entity starts with the organisation pattern, and
-                            you can then change it. Save any change above first.
+                            {t(
+                                'The entity starts with the organisation pattern, and you can then change it. Save any change above first.',
+                            )}
                         </p>
                     </div>
                 )}

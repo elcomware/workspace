@@ -3,7 +3,9 @@
 namespace Modules\Finance\Services;
 
 use App\Contracts\Access\LegalEntitySummary;
+use App\Contracts\Jurisdictions\JurisdictionPacks;
 use App\Models\Organization;
+use Illuminate\Support\Facades\App;
 use Modules\Finance\Actions\SetAccountActive;
 use Modules\Finance\Models\LedgerAccount;
 
@@ -13,6 +15,7 @@ final class ChartData
     public function __construct(
         private readonly LedgerReports $reports,
         private readonly SetAccountActive $active,
+        private readonly JurisdictionPacks $packs,
     ) {}
 
     /**
@@ -42,14 +45,29 @@ final class ChartData
         }
 
         $rows = [];
+        $official = [];
+        $french = App::isLocale('fr');
         foreach ($accounts as $account) {
             $natural = $account->normal_side === 'credit' ? Money::negate($rolled[$account->id]) : $rolled[$account->id];
+            $pack = $account->pack_code;
+            if ($pack !== null && ! isset($official[$pack])) {
+                $official[$pack] = [];
+                foreach ($this->packs->accounts($pack) as $definition) {
+                    $official[$pack][$definition->code] = $definition;
+                }
+            }
+            $definition = $pack === null ? null : ($official[$pack][$account->code] ?? null);
+            $officialName = $definition === null
+                ? $account->name
+                : ($french ? ($definition->nameFr ?: $definition->nameEn) : ($definition->nameEn ?: $definition->nameFr));
+            $officialName = $officialName ?: $account->name;
+
             $rows[] = [
                 'id' => $account->id,
                 'parentId' => $account->parent_id,
                 'code' => $account->code,
-                'name' => $account->display_name ?? $account->name,
-                'officialName' => $account->name,
+                'name' => $account->display_name ?? $officialName,
+                'officialName' => $officialName,
                 'class' => $account->class ?? (int) substr($account->code, 0, 1),
                 'side' => $account->normal_side,
                 'postable' => $account->postable,
