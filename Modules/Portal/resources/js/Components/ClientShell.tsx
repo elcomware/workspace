@@ -2,6 +2,7 @@ import { type Formatter } from '@/lib/format';
 import { Head } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import {
+    FolderKanban,
     LayoutDashboard,
     House,
     FolderOpen,
@@ -50,6 +51,7 @@ const sections = [
     ['support', 'Support', LifeBuoy],
     ['invoices', 'Invoices', ReceiptText],
 ] as const;
+const accountViews: readonly string[] = ['support', 'invoices'];
 
 export function projectView(url: string) {
     const value = new URL(url, 'http://localhost').searchParams.get('view');
@@ -77,7 +79,7 @@ export function ClientShell({
         role: 'Client',
         search: 'Search portal',
         preferenceKey: 'ew-client-sidebar',
-        expanded: 'Project',
+        expanded: current?.name ?? 'Project',
         sections: [
             {
                 name: '',
@@ -101,20 +103,40 @@ export function ClientShell({
         })),
     };
     if (current) {
-        navigation.sections.push({
-            name: 'Project',
-            links: sections.map(([key, label, icon]) => ({
-                key,
-                label,
-                icon,
-                href:
-                    key === 'summary'
-                        ? current.url
-                        : current.url + '?view=' + key,
-                badge: counts[key],
-                ownHeading: true,
-            })),
+        const link = ([key, label, icon]: (typeof sections)[number]) => ({
+            key,
+            label,
+            icon,
+            href:
+                key === 'summary' ? current.url : current.url + '?view=' + key,
+            badge: counts[key],
+            ownHeading: true,
         });
+        navigation.sections.push(
+            {
+                name: current.name,
+                links: sections
+                    .filter(([key]) => !accountViews.includes(key))
+                    .map(link),
+            },
+            {
+                name: 'Help & billing',
+                links: sections
+                    .filter(([key]) => accountViews.includes(key))
+                    .map(link),
+            },
+        );
+        if (projects.length > 1)
+            navigation.sections.push({
+                name: 'Your projects',
+                links: projects.map((p) => ({
+                    key: 'project-' + p.url,
+                    label: p.name,
+                    href: p.url,
+                    icon: FolderKanban,
+                    exactOnly: true,
+                })),
+            });
         navigation.alert = {
             href: current.url + '?view=files&filter=pending',
             label: 'Pending reviews',

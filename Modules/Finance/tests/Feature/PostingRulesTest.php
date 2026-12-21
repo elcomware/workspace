@@ -17,6 +17,7 @@ use Modules\Finance\Models\JournalEntry;
 use Modules\Finance\Models\LedgerAccount;
 use Modules\Finance\Services\LedgerChart;
 use Modules\Jurisdictions\Database\Seeders\JurisdictionPackSeeder;
+use PHPUnit\Framework\Assert;
 use Tests\TestCase;
 
 use function Pest\Laravel\seed;
@@ -27,7 +28,7 @@ beforeEach(function () {
     seed(JurisdictionPackSeeder::class);
 });
 
-/** @return array{0: Organization, 1: Membership, 2: int, 3: array<string, int>} org, actor, entity id, account ids by code */
+/** @return array{0: Organization, 1: Membership, 2: int, 3: array<int, int>} org, actor, entity id, account ids by code */
 function postingBooks(string $slug = 'posting'): array
 {
     $founder = User::factory()->create();
@@ -40,16 +41,16 @@ function postingBooks(string $slug = 'posting'): array
     return [$org, $actor, $entityId, $ids];
 }
 
-/** @param array<string, int> $ids */
+/** @param array<int, int> $ids */
 function postAccount(array $ids, string $code): int
 {
-    return $ids[$code] ?? throw new RuntimeException('No account '.$code);
+    return $ids[(int) $code] ?? throw new RuntimeException('No account '.$code);
 }
 
 /**
- * @param  array<string, int>  $ids
- * @param  array{transaction_date?: string, currency?: string, journal?: string, status?: string, period_id?: int, lines?: list<array{ledger_account_id: int, debit: string|int, credit: string|int}>}  $over
- * @return array{transaction_date: string, description: string, currency: string, journal: string, lines: list<array{ledger_account_id: int, debit: string|int, credit: string|int}>, status?: string, period_id?: int}
+ * @param  array<int, int>  $ids
+ * @param  array{transaction_date?: string, currency?: string, journal?: string, status?: string, period_id?: int, credit_account?: int, credit?: string, lines?: list<array{ledger_account_id: int, debit: string|int, credit: string|int, memo?: string|null, project_id?: int|null}>}  $over
+ * @return array{transaction_date: string, description: string, currency: string, journal: string, lines: list<array{ledger_account_id: int, debit: string|int, credit: string|int, memo?: string|null, project_id?: int|null}>, status?: string, period_id?: int}
  */
 function postingData(array $ids, array $over = []): array
 {
@@ -57,7 +58,7 @@ function postingData(array $ids, array $over = []): array
         'transaction_date' => $over['transaction_date'] ?? '2026-03-10', 'description' => 'Client payment', 'currency' => $over['currency'] ?? 'XOF', 'journal' => $over['journal'] ?? 'BQ',
         'lines' => $over['lines'] ?? [
             ['ledger_account_id' => postAccount($ids, '521'), 'debit' => '150000', 'credit' => 0],
-            ['ledger_account_id' => postAccount($ids, '411'), 'debit' => 0, 'credit' => '150000'],
+            ['ledger_account_id' => $over['credit_account'] ?? postAccount($ids, '411'), 'debit' => 0, 'credit' => $over['credit'] ?? '150000'],
         ],
     ];
     if (isset($over['status'])) {
@@ -72,12 +73,11 @@ function postingData(array $ids, array $over = []): array
 
 it('refuses a heading account and names a detailed account to use instead', function () {
     [$org, $actor, , $ids] = postingBooks();
-    $data = postingData($ids);
-    $data['lines'][1]['ledger_account_id'] = postAccount($ids, '41');
+    $data = postingData($ids, ['credit_account' => postAccount($ids, '41')]);
 
     try {
         app(PostJournalEntry::class)->handle($org, $actor, $data);
-        fail('A heading must be refused.');
+        Assert::fail('A heading must be refused.');
     } catch (ValidationException $e) {
         expect($e->errors()['lines'][0])->toBe('Choose a detailed account. 41 · Clients et comptes rattachés is a heading; post to 411 or one of its sub-accounts.');
     }
@@ -89,8 +89,7 @@ it('refuses an account of another entity of the same organisation', function () 
     $second = app(CreateLegalEntity::class)->handle($org, $actor, ['name' => 'Posting Benin', 'legal_form' => 'SARL', 'country' => 'BJ']);
     app(ApplyChartOfAccounts::class)->handle($org, $second->id);
     $foreign = LedgerAccount::query()->where('legal_entity_id', $second->id)->where('code', '411')->value('id');
-    $data = postingData($ids);
-    $data['lines'][1]['ledger_account_id'] = $foreign;
+    $data = postingData($ids, ['credit_account' => (int) $foreign]);
 
     expect(fn () => app(PostJournalEntry::class)->handle($org, $actor, $data))->toThrow(ValidationException::class, 'same legal entity');
     expect(JournalEntry::query()->count())->toBe(0);
@@ -98,12 +97,11 @@ it('refuses an account of another entity of the same organisation', function () 
 
 it('refuses an unbalanced entry and gives the difference in the message', function () {
     [$org, $actor, , $ids] = postingBooks();
-    $data = postingData($ids);
-    $data['lines'][1]['credit'] = '145000';
+    $data = postingData($ids, ['credit' => '145000']);
 
     try {
         app(PostJournalEntry::class)->handle($org, $actor, $data);
-        fail('An unbalanced entry must be refused.');
+        Assert::fail('An unbalanced entry must be refused.');
     } catch (ValidationException $e) {
         expect($e->errors()['lines'][0])->toBe('Debits and credits must be equal. The difference is 5 000 F CFA.');
     }
@@ -121,8 +119,12 @@ it('compares amounts as exact decimals, not floats', function () {
 
     expect($entry->status)->toBe('posted')
         ->and((float) DB::table('journal_lines')->where('entry_id', $entry->id)->sum('debit'))->toEqualWithDelta(0.3, 0.00001);
-    $data['lines'][2]['credit'] = '0.3001';
-    expect(fn () => app(PostJournalEntry::class)->handle($org, $actor, $data))->toThrow(ValidationException::class);
+    $off = postingData($ids, ['lines' => [
+        ['ledger_account_id' => postAccount($ids, '521'), 'debit' => '0.1000', 'credit' => 0],
+        ['ledger_account_id' => postAccount($ids, '521'), 'debit' => '0.2000', 'credit' => 0],
+        ['ledger_account_id' => postAccount($ids, '411'), 'debit' => 0, 'credit' => '0.3001'],
+    ]]);
+    expect(fn () => app(PostJournalEntry::class)->handle($org, $actor, $off))->toThrow(ValidationException::class);
 });
 
 it('refuses posting in a closed period', function () {
@@ -155,8 +157,7 @@ it('numbers an entry with the same journal code that is stored on it', function 
 
 it('saves a draft without a number, and gives it one when it is posted', function () {
     [$org, $actor, , $ids] = postingBooks();
-    $data = postingData($ids, ['status' => 'draft']);
-    $data['lines'][1]['credit'] = '100';
+    $data = postingData($ids, ['status' => 'draft', 'credit' => '100']);
 
     $draft = app(PostJournalEntry::class)->handle($org, $actor, $data);
 

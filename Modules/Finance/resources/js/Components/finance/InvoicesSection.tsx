@@ -1,3 +1,4 @@
+import { Combobox } from '@/components/v11/Controls';
 import { InvoiceDialogs } from './InvoiceDialogs';
 import { InvoiceRegister } from './InvoiceRegister';
 import { ProjectBalances } from './ProjectBalances';
@@ -242,21 +243,21 @@ export function InvoicesSection({ ctx }: { ctx: Ctx }) {
                 caption="Bill in stages and reconcile receipts against each invoice. No bills or funds are sent."
             >
                 <div className="op-actions op-account">
-                    <select
-                        aria-label="Project account"
+                    <Combobox
+                        label="Project account"
                         value={scope}
-                        onChange={(e) => {
-                            setScope(e.target.value);
+                        options={[
+                            { value: '', label: 'All project accounts' },
+                            ...projects.map((p) => ({
+                                value: p.id,
+                                label: p.client + ' · ' + p.name,
+                            })),
+                        ]}
+                        onChange={(v) => {
+                            setScope(v);
                             setBucket('');
                         }}
-                    >
-                        <option value="">All project accounts</option>
-                        {projects.map((p) => (
-                            <option key={p.id} value={p.id}>
-                                {p.client} · {p.name}
-                            </option>
-                        ))}
-                    </select>
+                    />
                     {scope && (
                         <button
                             className="op-link"

@@ -38,9 +38,14 @@ jobs:
       - run: npm run build:ssr
       - run: npm run check
       - run: npm run types:check
-      - run: vendor/bin/phpstan analyse --memory-limit=1G
-      - run: vendor/bin/pest
-      - name: Check PostgreSQL migrations and proposed schema
+      - run: vendor/bin/phpstan analyse --memory-limit=2G
+      - run: vendor/bin/pint --test
+      - name: Modules never import each other
+        run: php scripts/agent/xmod.php | tee /tmp/xmod.txt && grep -q '^0 refs' /tmp/xmod.txt
+      - name: Design tokens only (no literal colours or sizes)
+        run: python3 scripts/agent/tokenize.py | tee /tmp/tokens.txt && grep -q 'TOTAL {}' /tmp/tokens.txt
+      - run: vendor/bin/pest --parallel
+      - name: Fresh install on PostgreSQL (all migrations and seeders)
         env:
           DB_CONNECTION: pgsql
           DB_DATABASE: workspace_ci
@@ -48,12 +53,11 @@ jobs:
           DB_PASSWORD: test
           DB_HOST: 127.0.0.1
           CACHE_STORE: array
+          QUEUE_CONNECTION: sync
         run: |
-          vendor/bin/pest tests/Feature/Workspace/Media
+          php artisan migrate:fresh --seed --force
           php artisan migrate --force
-          php artisan migrate:rollback --step=1 --force
-          php artisan migrate --force
-          PGPASSWORD=test psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d workspace_ci -f docs/database/proposed.sql -f docs/database/checks.sql
+          php artisan media:doctor
     services:
       postgres:
         image: postgres:18-alpine

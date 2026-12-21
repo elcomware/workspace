@@ -4,6 +4,7 @@ use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Access\Actions\BootstrapOrganization;
@@ -16,7 +17,6 @@ use Modules\Jurisdictions\Database\Seeders\JurisdictionPackSeeder;
 use Tests\TestCase;
 
 use function Pest\Laravel\actingAs;
-use function Pest\Laravel\artisan;
 use function Pest\Laravel\seed;
 
 uses(TestCase::class, RefreshDatabase::class);
@@ -25,7 +25,7 @@ beforeEach(function () {
     seed(JurisdictionPackSeeder::class);
 });
 
-/** @return array{0: User, 1: Organization, 2: Membership, 3: int, 4: array<string, int>} */
+/** @return array{0: User, 1: Organization, 2: Membership, 3: int, 4: array<int, int>} */
 function pageBooks(string $slug = 'page-studio'): array
 {
     $founder = User::factory()->create();
@@ -89,9 +89,9 @@ it('does not show the books of one organisation in another', function () {
 it('seeds the demo books twice without duplicating anything', function () {
     [, $org] = pageBooks('demo-co');
     DB::table('organizations')->where('id', $org->id)->update(['slug' => 'elcomware-studio', 'name' => 'Elcomware Studio']);
-    artisan('db:seed', ['--class' => FinanceDatabaseSeeder::class])->assertSuccessful();
+    expect(Artisan::call('db:seed', ['--class' => FinanceDatabaseSeeder::class]))->toBe(0);
     $first = [DB::table('journal_entries')->count(), DB::table('invoices')->count(), DB::table('ledger_accounts')->count()];
-    artisan('db:seed', ['--class' => FinanceDatabaseSeeder::class])->assertSuccessful();
+    expect(Artisan::call('db:seed', ['--class' => FinanceDatabaseSeeder::class]))->toBe(0);
     $second = [DB::table('journal_entries')->count(), DB::table('invoices')->count(), DB::table('ledger_accounts')->count()];
 
     expect($second)->toBe($first)->and($first[0])->toBeGreaterThan(5);

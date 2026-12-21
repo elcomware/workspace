@@ -78,7 +78,7 @@ final class FinanceSection
             'chart' => ['accounts' => $this->chart->accounts($organization, $entity, $today), 'asAt' => $today],
             'invoices' => ['billing' => $this->dashboard->billing($organization, $entity, $permissions, false)],
             'reports' => ['billing' => $this->dashboard->billing($organization, $entity, $permissions, true)],
-            'journals' => $this->journalsData($request, $organization, $entity, $permissions) + ['entry' => $entry],
+            'journals' => $this->journalsData($request, $organization, $entity) + ['entry' => $entry],
             'ledger' => $this->ledgerData($request, $organization, $entity, $yearStart, $today) + ['entry' => $entry],
             'trial-balance' => $this->trialData($request, $org, $entity->id, $yearStart, $today),
             default => [],
@@ -86,10 +86,9 @@ final class FinanceSection
     }
 
     /**
-     * @param  list<string>  $permissions
      * @return array<string, mixed>
      */
-    private function journalsData(Request $request, Organization $organization, LegalEntitySummary $entity, array $permissions): array
+    private function journalsData(Request $request, Organization $organization, LegalEntitySummary $entity): array
     {
         $roles = [];
         foreach (LedgerAccount::query()->ofEntity($organization->id, $entity->id)->whereNotNull('role')->get(['id', 'role']) as $account) {
@@ -103,7 +102,7 @@ final class FinanceSection
             'periods' => FiscalPeriod::query()->ofEntity($organization->id, $entity->id)->orderByDesc('starts')->get(['id', 'starts', 'ends', 'status'])
                 ->map(fn (FiscalPeriod $p): array => ['id' => $p->id, 'starts' => $p->starts->toDateString(), 'status' => $p->status])->all(),
             'filters' => ['period' => $request->integer('period') ?: null, 'account' => $request->integer('account') ?: null],
-            'billing' => $this->dashboard->billing($organization, $entity, $permissions, false),
+            'billing' => $this->dashboard->journalChoices($organization),
         ];
     }
 

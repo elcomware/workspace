@@ -82,7 +82,7 @@ final class Money
     public static function words(string $amount, string $currency): string
     {
         $whole = in_array($currency, ['XOF', 'XAF'], true);
-        $rounded = bcadd(self::abs($amount), $whole ? '0.5' : '0.005', self::SCALE);
+        $rounded = bcadd(self::num(self::abs($amount)), $whole ? '0.5' : '0.005', self::SCALE);
         [$units, $cents] = explode('.', $rounded) + [1 => '0000'];
         $units = (string) preg_replace('/\B(?=(\d{3})+(?!\d))/', ' ', ltrim($units, '0') === '' ? '0' : ltrim($units, '0'));
         $text = $whole ? $units : $units.'.'.substr($cents, 0, 2);

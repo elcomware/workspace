@@ -30,10 +30,17 @@ final class FinanceDashboardData
     }
 
     /**
-     * @param  list<string>  $permissions
-     * @return array<string, mixed>
+     * The small set the journal screen needs: projects to tag lines with and the quick entry templates.
+     *
+     * @return array{projects: list<array<string, mixed>>, journalTypes: list<array{0: string, 1: string, 2: string, 3: string}>}
      */
-    public function billing(Organization $organization, LegalEntitySummary $entity, array $permissions, bool $withPostings): array
+    public function journalChoices(Organization $organization): array
+    {
+        return ['projects' => $this->projects($organization), 'journalTypes' => LedgerChart::JOURNAL_TYPES];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function projects(Organization $organization): array
     {
         $accepted = $this->sales->acceptedValueByAccount($organization->id);
         $seen = [];
@@ -49,6 +56,17 @@ final class FinanceDashboardData
             ];
             $seen[$p->accountId] = true;
         }
+
+        return $projects;
+    }
+
+    /**
+     * @param  list<string>  $permissions
+     * @return array<string, mixed>
+     */
+    public function billing(Organization $organization, LegalEntitySummary $entity, array $permissions, bool $withPostings): array
+    {
+        $projects = $this->projects($organization);
         $invoices = $this->book->invoices($organization->id, $entity->id);
         $names = $this->clients->names($organization->id);
         foreach ($invoices as $n => $invoice) {

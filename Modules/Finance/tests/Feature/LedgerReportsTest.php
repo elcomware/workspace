@@ -29,7 +29,7 @@ beforeEach(function () {
     seed(JurisdictionPackSeeder::class);
 });
 
-/** @return array{0: Organization, 1: Membership, 2: int, 3: array<string, int>} */
+/** @return array{0: Organization, 1: Membership, 2: int, 3: array<int, int>} */
 function reportBooks(): array
 {
     $founder = User::factory()->create();
@@ -42,7 +42,7 @@ function reportBooks(): array
     return [$org, $actor, $entityId, $ids];
 }
 
-/** @param array<string, int> $ids */
+/** @param array<int, int> $ids */
 function reportPost(Organization $org, Membership $actor, int $entityId, array $ids, string $date, string $debit, string $credit, string $amount, string $journal = 'OD'): void
 {
     app(PostJournalEntry::class)->handle($org, $actor, [
@@ -133,7 +133,7 @@ it('adds a sub-account with the code of its parent and refuses to deactivate an 
     expect(fn () => app(AddSubAccount::class)->handle($org, $actor, $entityId, ($ids['521'] ?? 0), '5', 'Wrong'))->toThrow(ValidationException::class, 'must start with 521');
     $sub = app(AddSubAccount::class)->handle($org, $actor, $entityId, ($ids['521'] ?? 0), '5211', 'Ecobank');
     expect($sub->category)->toBe('asset')->and($sub->class)->toBe(5)->and($sub->normal_side)->toBe('debit');
-    reportPost($org, $actor, $entityId, ['5211' => $sub->id, '101' => ($ids['101'] ?? 0)], '2026-02-01', '5211', '101', '900');
+    reportPost($org, $actor, $entityId, [5211 => $sub->id, 101 => ($ids['101'] ?? 0)], '2026-02-01', '5211', '101', '900');
 
     expect(fn () => app(SetAccountActive::class)->handle($org, $actor, $entityId, $sub->id, false))->toThrow(ValidationException::class, 'balance is not zero');
     expect(fn () => app(SetAccountActive::class)->handle($org, $actor, $entityId, ($ids['521'] ?? 0), false))->toThrow(ValidationException::class);

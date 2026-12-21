@@ -107,10 +107,45 @@ function buildSections(
                     href: org ? `/work/${org}/access/entities` : '/work',
                     icon: Landmark,
                 },
+                {
+                    key: 'reports',
+                    label: 'Reporting',
+                    href: work('reporting'),
+                    icon: ChartNoAxesCombined,
+                },
             ],
         },
         {
-            name: 'CRM',
+            name: 'Marketing',
+            links: [
+                {
+                    key: 'marketing',
+                    label: 'Marketing',
+                    href: work('marketing'),
+                    icon: Megaphone,
+                },
+                {
+                    key: 'cms',
+                    label: 'Website CMS',
+                    href: work('publishing'),
+                    icon: Newspaper,
+                },
+                {
+                    key: 'pages',
+                    label: 'Page builder',
+                    href: work('publishing', 'pages'),
+                    icon: BookOpen,
+                },
+                {
+                    key: 'offers',
+                    label: 'Offers & pricing',
+                    href: work('catalogue'),
+                    icon: Tags,
+                },
+            ],
+        },
+        {
+            name: 'Sales',
             links: [
                 {
                     key: 'crm',
@@ -142,46 +177,39 @@ function buildSections(
                     icon: Layers3,
                 },
                 {
+                    key: 'portal',
+                    label: 'Client spaces',
+                    href: work('portal'),
+                    icon: Handshake,
+                },
+                {
                     key: 'support',
                     badge: supportUnread,
                     label: 'Support',
                     href: work('support'),
                     icon: LifeBuoy,
                 },
-                {
-                    key: 'portal',
-                    label: 'Client spaces',
-                    href: work('portal'),
-                    icon: Handshake,
-                },
             ],
         },
         {
-            name: 'Business',
+            name: 'Operations',
             links: [
-                {
-                    key: 'finance',
-                    label: 'Finance',
-                    href: work('finance'),
-                    icon: ReceiptText,
-                },
                 {
                     key: 'procurement',
                     label: 'Procurement',
                     href: work('operations'),
                     icon: ShoppingCart,
                 },
+            ],
+        },
+        {
+            name: 'Finance',
+            links: [
                 {
-                    key: 'reports',
-                    label: 'Reporting',
-                    href: work('reporting'),
-                    icon: ChartNoAxesCombined,
-                },
-                {
-                    key: 'marketing',
-                    label: 'Marketing',
-                    href: work('marketing'),
-                    icon: Megaphone,
+                    key: 'finance',
+                    label: 'Finance',
+                    href: work('finance'),
+                    icon: ReceiptText,
                 },
             ],
         },
@@ -230,16 +258,10 @@ function buildSections(
                     icon: Captions,
                 },
                 {
-                    key: 'cms',
-                    label: 'Website CMS',
-                    href: work('publishing'),
-                    icon: Newspaper,
-                },
-                {
-                    key: 'pages',
-                    label: 'Page builder',
-                    href: work('publishing', 'pages'),
-                    icon: BookOpen,
+                    key: 'media',
+                    label: 'Media library',
+                    href: media.url(),
+                    icon: Images,
                 },
                 {
                     key: 'menus',
@@ -253,34 +275,22 @@ function buildSections(
                     href: work('publishing', 'locales'),
                     icon: Languages,
                 },
-                {
-                    key: 'media',
-                    label: 'Media library',
-                    href: media.url(),
-                    icon: Images,
-                },
-                {
-                    key: 'offers',
-                    label: 'Offers & pricing',
-                    href: work('catalogue'),
-                    icon: Tags,
-                },
             ],
         },
         {
             name: 'Settings & tools',
             links: [
                 {
-                    key: 'integrations',
-                    label: 'Integrations',
-                    href: work('integrations'),
-                    icon: Plug,
-                },
-                {
                     key: 'settings',
                     label: 'Settings',
                     href: work('access'),
                     icon: Settings,
+                },
+                {
+                    key: 'integrations',
+                    label: 'Integrations',
+                    href: work('integrations'),
+                    icon: Plug,
                 },
                 {
                     key: 'numbering',

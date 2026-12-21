@@ -38,3 +38,28 @@ should understand every screen without training.
 ## Tone
 
 Calm and direct. No exclamation marks, no jokes, no blame ("You entered it wrong"). Short sentences.
+
+## Two languages: English and French (owner's rule, 21 Dec 2026)
+
+The workspace must work fully in **English and French**, including reports, statements, journal
+narrations and emails. Accounting follows the OHADA system (SYSCOHADA revised 2017), which has an
+official English version: use the English OHADA terms in English and the French terms in French.
+Never invent a translation of an accounting term. If the official term is unknown, mark it
+"to be checked".
+
+- **No hard-coded words on screen.** Every text people read comes from Laravel translations:
+    - `lang/en.json` and `lang/fr.json`, keyed by the English sentence;
+    - `lang/{en,fr}/*.php` for long or grouped texts.
+    - PHP uses `__('…')`.
+    - React uses the shared `t('…')` helper from `resources/js/lib/i18n.ts` (built in task T15).
+      This applies to every new or changed screen from T15 on. Older screens are converted workspace
+      by workspace (T10 slices).
+- **Data with two names** (accounts, pack names, tax names) is stored in both languages
+  (`name_fr`, `name_en`) and shown in the person's language, falling back to the other one.
+- **People's own text is never translated:** names, descriptions and narrations people typed.
+  Generated narrations ("Payment of invoice INV-2026-00004") come from translation keys with
+  placeholders, so they show in the reader's language.
+- **Dates, numbers and money** always go through `useFormat()` (see 03). It already follows the
+  person's locale.
+- **Plurals:** use `trans_choice` in PHP and the helper's plural form in React. Never build sentences
+  by adding words together.

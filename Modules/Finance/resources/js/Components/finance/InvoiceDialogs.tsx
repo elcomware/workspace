@@ -1,3 +1,4 @@
+import { Combobox } from '@/components/v11/Controls';
 import type { BillingState } from './invoice-utils';
 import { Editor, sum } from '@/components/v11/OperationsKit';
 import { brandLogo } from '@/lib/media-slots';
@@ -39,18 +40,17 @@ export function InvoiceDialogs({ b }: { b: BillingState }) {
                 >
                     <label>
                         Project
-                        <select
+                        <Combobox
+                            label="Project"
                             name="projectId"
-                            defaultValue={project}
                             required
-                            onChange={(e) => setProject(e.target.value)}
-                        >
-                            {projects.map((p) => (
-                                <option key={p.id} value={p.id}>
-                                    {p.name} · {p.client}
-                                </option>
-                            ))}
-                        </select>
+                            value={project}
+                            options={projects.map((p) => ({
+                                value: p.id,
+                                label: p.name + ' · ' + p.client,
+                            }))}
+                            onChange={setProject}
+                        />
                     </label>
                     <label>
                         Work billed

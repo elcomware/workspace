@@ -122,7 +122,7 @@ class FinanceDemoSeeder extends Seeder
             $asset = DB::table('fixed_assets')->insertGetId(['organization_id' => $this->org->id, 'legal_entity_id' => $this->entityId, 'tag' => app(ReferenceNumbers::class)->next($this->org->id, 'fixed_asset', '2026-11-05', $this->entityId), 'name' => 'Laptops and screens', 'cost' => '1260000', 'currency' => 'XOF', 'acquired_on' => '2026-11-05', 'useful_months' => 36, 'created_at' => now(), 'updated_at' => now()]);
         }
         $period = FiscalPeriod::query()->ofEntity($this->org->id, $this->entityId)->whereDate('starts', '2026-11-01')->first();
-        if ($asset !== null && $period !== null && ! DB::table('depreciation_entries')->where('organization_id', $this->org->id)->where('asset_id', $asset)->where('period_id', $period->id)->exists()) {
+        if ($period !== null && ! DB::table('depreciation_entries')->where('organization_id', $this->org->id)->where('asset_id', $asset)->where('period_id', $period->id)->exists()) {
             DB::table('depreciation_entries')->insert(['organization_id' => $this->org->id, 'asset_id' => $asset, 'period_id' => $period->id, 'entry_id' => $depreciation, 'amount' => '35000', 'created_at' => now(), 'updated_at' => now()]);
         }
     }
