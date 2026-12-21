@@ -31,8 +31,8 @@ pass, a few screenshots, no polling.
     - Do not rerun the checks GitHub already ran. Run a local check only to confirm a doubt.
 5. **Answer in the pull request**, once:
     - **Fixes needed:**
-      `gh pr review N --request-changes --body "<numbered list: what is wrong, where (file or screen), what good looks like>"`.
-    - **Accepted:** `gh pr review N --approve --body "Accepted: <one line>"`, then
+      `gh pr comment N --body "Changes requested: <numbered list: what is wrong, where (file or screen), what good looks like>"`. (Dot commits with the owner's own GitHub account, and GitHub does not allow approving or requesting changes on your own pull request, so use comments.)
+    - **Accepted:** `gh pr comment N --body "Accepted: <one line>"`, then
       `gh pr merge N --merge`.
 6. **Go back to `main`:** `git checkout main && git pull --ff-only`. If the branch added
    migrations that are already applied, leave them. They are on `main` now.
