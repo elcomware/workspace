@@ -1,4 +1,5 @@
 import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { Link } from '@inertiajs/react';
 import { ChartColumn, ChartSpline } from 'lucide-react';
 import { useState } from 'react';
@@ -75,6 +76,7 @@ function Ratios(panel: Panel) {
 
 function Deadlines(panel: Panel) {
     const formatter = useFormat();
+    const { t } = useT();
     const span = 14;
     const back = 3;
     const dates = Array.from({ length: span }, (_, i) =>
@@ -99,23 +101,27 @@ function Deadlines(panel: Panel) {
     return (
         <>
             <p className="dbx-lede">
-                <b>{upcoming} pts</b> still due in the next {span - back - 1}{' '}
-                days
+                {t(':points points due through :date', {
+                    points: formatter.number(upcoming),
+                    date: formatter.dateShort(dates[span - 1]),
+                })}
             </p>
             <Chart
-                kind="area"
+                kind="bars"
                 height={176}
-                label="Task points due per day"
+                label={t('Task points due per day')}
+                fitLabels
                 categories={dates.map(
                     (d) => formatter.weekday(d) + ', ' + formatter.dateShort(d),
                 )}
                 ticks={dates.map((d) => formatDay(formatter, d))}
                 series={[
-                    { name: 'Open', values: open, tone: 1 },
-                    { name: 'Done', values: done, tone: 2 },
+                    { name: t('Open tasks'), values: open, tone: 1 },
+                    { name: t('Done'), values: done, tone: 2 },
                 ]}
                 marker={back}
-                unit="pts"
+                markerLabel={t('Today')}
+                unit={t('pts')}
             />
         </>
     );
@@ -161,15 +167,17 @@ function Workload(panel: Panel) {
 
 export function OverviewCharts(panel: Panel) {
     const [view, setView] = useState('due');
+    const { t } = useT();
 
     return (
         <section
             className="vz-card dbx-portfolio"
-            aria-label="Portfolio and workload"
+            aria-label={t('Portfolio metrics')}
         >
             <header className="vz-head">
                 <h2 className="dbx-h">
-                    Portfolio metrics
+                    <ChartColumn size={19} aria-hidden="true" />
+                    {t('Portfolio metrics')}
                     <HelpTip label="How portfolio metrics are calculated">
                         Compare wins with all enquiries, started tasks with all
                         tasks, and completed points with total points across
@@ -182,18 +190,18 @@ export function OverviewCharts(panel: Panel) {
             <div className="dbx-well dbx-chart">
                 <div className="vz-head">
                     <Segmented
-                        label="Chart"
+                        label={t('Chart')}
                         value={view}
                         onChange={setView}
                         items={[
                             {
                                 id: 'due',
-                                label: 'Deadlines',
+                                label: t('Deadlines'),
                                 icon: ChartSpline,
                             },
                             {
                                 id: 'team',
-                                label: 'Workload',
+                                label: t('Workload'),
                                 icon: ChartColumn,
                             },
                         ]}

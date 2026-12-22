@@ -1183,3 +1183,116 @@
     --vac-rule: var(--rule);
     --vac-field: var(--field);
 }
+
+/* Directory pilot: same shared table, with a separate non-sensitive summary. */
+.people-desk {
+    container-name: people-directory;
+}
+.people-directory,
+.people-directory-workspace {
+    display: grid;
+    gap: var(--ws-gap, 10px);
+    min-width: 0;
+    align-items: start;
+}
+.people-directory-workspace {
+    grid-template-columns: minmax(0, 1fr);
+}
+.people-directory-table {
+    min-width: 0;
+}
+.people-directory-stats > div {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    align-items: center;
+    gap: 6px 9px;
+    min-width: 0;
+}
+.people-directory-stats svg,
+.people-directory-facts svg {
+    flex: none;
+    color: var(--ws-people);
+}
+.people-directory-stats strong {
+    margin: 0;
+    font-size: var(--fs-xl);
+}
+.people-desk .people-directory-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--ink);
+    text-align: start;
+}
+.people-desk .people-directory-name[aria-pressed='true'] {
+    color: var(--ws-people);
+}
+.people-directory-table
+    .et-card:has(.people-directory-name[aria-pressed='true']),
+.people-directory-table
+    .ew-table.ew-table
+    table
+    tr:has(.people-directory-name[aria-pressed='true'])
+    > td {
+    background: color-mix(in srgb, var(--ws-people) 8%, var(--surface));
+}
+.people-directory-detail {
+    min-width: 0;
+    border-block-start: 2px solid var(--ws-people);
+    scroll-margin-block-start: 4rem;
+}
+.people-directory-detail:focus-visible,
+.people-directory-table:focus-visible,
+.people-desk .people-directory-name:focus-visible {
+    outline: 2px solid var(--ws-people);
+    outline-offset: 2px;
+}
+.people-directory-identity {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+}
+.people-directory-identity h2 {
+    margin: 0;
+    font-size: var(--fs-xl);
+    line-height: 1.2;
+}
+.people-directory-identity p {
+    margin: 4px 0 0;
+    color: var(--quiet);
+}
+.people-directory-facts {
+    display: grid;
+    margin: 0;
+    min-width: 0;
+    border-block-start: 1px solid var(--rule);
+}
+.people-directory-facts > div {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 8px;
+    min-width: 0;
+    align-items: baseline;
+    padding-block: 9px;
+    border-block-end: 1px solid var(--rule);
+}
+.people-directory-facts dt {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--quiet);
+}
+.people-directory-facts dd {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+@container people-directory (min-width: 1040px) {
+    .people-directory-workspace:has(.people-directory-detail) {
+        grid-template-columns: minmax(0, 2.25fr) minmax(17rem, 1fr);
+    }
+    html body .people-directory-detail .people-directory-return {
+        display: none;
+    }
+}

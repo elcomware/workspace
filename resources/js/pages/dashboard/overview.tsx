@@ -1,6 +1,9 @@
 import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
+import { Button } from '@/components/v11/Button';
 import { Link } from '@inertiajs/react';
 import {
+    CalendarDays,
     CalendarRange,
     ChevronRight,
     ClipboardList,
@@ -43,6 +46,7 @@ export function Meter({ value }: { value: number }) {
 }
 
 function Totals(panel: Panel) {
+    const { t } = useT();
     const { pipeline, portfolio, me, organization } = panel;
     const slug = organization.slug;
     const active = portfolio.projects.filter((p) => p.phase !== 'Complete');
@@ -89,11 +93,11 @@ function Totals(panel: Panel) {
             {metrics.map(([name, n, total, kind, Icon, href]) => (
                 <KpiTile
                     key={name}
-                    label={name}
+                    label={t(name)}
                     icon={Icon}
                     value={n}
                     total={total}
-                    noun={kind}
+                    noun={t(kind)}
                     href={href}
                     percent={ratio(n, total)}
                     ringSize={44}
@@ -197,7 +201,9 @@ function Register(panel: Panel) {
 }
 
 export function Overview(panel: Panel) {
-    const { portfolio, organization } = panel;
+    const { portfolio, organization, today } = panel;
+    const formatter = useFormat();
+    const { t } = useT();
     const [showProjects, setShowProjects] = useState(false);
     const id = useId();
     const [projectId, setProjectId] = useState(0);
@@ -210,21 +216,37 @@ export function Overview(panel: Panel) {
     return (
         <div className="db-root">
             <div className="db-row db-title">
-                <h1>Active workflow pipelines</h1>
-                <div className="db-actions">
-                    <Link href="/dashboard?view=mine">
-                        <ListChecks size={16} />
-                        My work
+                <div className="dbx-heading">
+                    <h1>{t('Dashboard')}</h1>
+                    <time className="dpx-date" dateTime={today}>
+                        <CalendarDays size={16} aria-hidden="true" />
+                        {formatter.weekday(today, 'long')},{' '}
+                        {formatter.date(today)}
+                    </time>
+                </div>
+                <div className="dbx-actions">
+                    <Link
+                        className="v-button v-secondary v-size-md"
+                        href="/dashboard?view=mine"
+                    >
+                        <ListChecks size={16} aria-hidden="true" />
+                        {t('My work')}
                     </Link>
                     {project && project.phase !== 'Complete' ? (
-                        <button onClick={() => setModal({ project })}>
-                            <Plus size={17} />
-                            New task
-                        </button>
+                        <Button
+                            variant="primary"
+                            onClick={() => setModal({ project })}
+                        >
+                            <Plus size={17} aria-hidden="true" />
+                            {t('New task')}
+                        </Button>
                     ) : (
-                        <Link href={work(organization.slug, 'delivery')}>
-                            <Plus size={17} />
-                            New project
+                        <Link
+                            className="v-button v-primary v-size-md"
+                            href={work(organization.slug, 'delivery')}
+                        >
+                            <Plus size={17} aria-hidden="true" />
+                            {t('New project')}
                         </Link>
                     )}
                 </div>
@@ -237,7 +259,7 @@ export function Overview(panel: Panel) {
                     <section className="vz-card dbx-delivery">
                         <div className="vz-head">
                             <div className="db-caption">
-                                <h2>Delivery</h2>
+                                <h2>{t('Delivery')}</h2>
                                 <HelpTip label="About delivery">
                                     {showProjects
                                         ? 'Completion is the share of finished tasks in each active project. Open a project to see the full record.'

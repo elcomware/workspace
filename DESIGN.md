@@ -1,0 +1,47 @@
+# Elcomware Workspace — premium interface direction
+
+Approved by the owner on 22 December 2026 after reviewing three raster concepts: Dashboard, Finance overview, and People directory. The images express the intended hierarchy and patterns; their illustrative portraits, chart numbers and sample text are not production data or a requirement to copy pixels. The existing Elcomware identity, business workflows, and `.agent/03-design-system.md` remain canonical.
+
+## Identity and materials
+
+Elcomware is a professional business workspace for people operating finance, delivery, sales, people, publishing and governance. The signature is **quiet chiselled paper with precise gold controls**, functional workspace-specific colour and real human identity. Not a generic SaaS theme.
+
+- Keep the geometric EW interlock and existing Inter UI typography; Montserrat remains the brand face. Use an explicit hierarchy: strong page headline, medium panel title, normal body, quiet metadata. Do not alternate decorative serif/sans headings between screens simply because a concept image did.
+- Official Antique Gold `#D4A853` is the single primary action fill; Burnished Bronze `#9E7328` is a depth/edge accent, not a broad muddy brown panel. Obsidian `#12161F` provides contrasting action text. Titanium Silver and Brushed Steel are supporting brand colours. Use the existing brand variables, not substitute golds.
+- Keep warm paper light mode, with a lighter neutral menu and distinct paper panels; keep the existing dark mode. Colour must carry actual meaning. Workspace-specific tones remain defined in the palette (finance forest green, people raspberry, etc.); use them in icon tiles, charts, local accents and selected contextual controls.
+- The cut is subtle: raised panels and controls, recessed selected controls, fine rules inside tables/forms. Avoid double separator lines between every navigation subsection, heavily shaded rectangles, oversized corner radii, unnecessary gradients, and a sea of identical grey panels.
+- Use Lucide/established app icons at a consistent weight. Use actual media-managed avatars/client logos where available; fall back to initials. Never fabricate photos or identities. Store no generated raster UI as an app asset.
+
+## Shared shell, interaction and hierarchy
+
+1. The global shell owns workspace peers once: Direction through Settings. Expanded groups reveal peers, contextual tools live inside the active workspace, and a user reaches a destination in at most three clicks/taps. Do not reintroduce duplicate local nav or a second workspace sidebar.
+2. Top bar: compact work context, global search, alerts, identity/account. Page title describes the active job, one primary action in each bounded area, metadata beneath or beside it. Use semantic headings, readable long labels and compact help tips instead of paragraphs.
+3. Put the first useful task above decorative summaries. Show relevant counts, status, date, owner, next action and links, not invented metrics. Reduce vertical dead space only by adding useful content, never filler.
+4. Use the same conceptual grammar for all records: search/filter/sort, a visible active selection, useful details when selected, contextual actions, predictable save/cancel/confirmation and empty/loading/error states. Preserve all current access control, finance/publishing states and translations.
+5. Desktop can use a split or details inspector when that aids a task (e.g. People directory); on phone it becomes a stacked or separately opening detail. Keep keyboard access, focus-visible contrast, 200% zoom, reduced motion, EN/FR, light/dark and no viewport overflow.
+
+## Screen archetypes
+
+- **Overview:** one headline and compact KPI band; action queue or decision first, secondary insights beside or below; chart with units and meaningful legend; recent records as structured table. Dashboard, Finance, Strategy, Sales, Operations, Performance, Reporting.
+- **Directory / register:** search, filter, sort, record count; table/list switch only where both views work; initials or real avatars/logos, summary of selected record; no invented rows or repeated labels. People, Contacts, annual leave, payroll, legal entities, media, invoices, journals, reports.
+- **Editor / workbench:** honest canvas/preview, outline and inspector when useful; compact contextual controls and status, persistent workflow actions; preserve draft/publish, locale, permissions and recovery. Publishing, documents, delivery planning, menus, locales.
+- **Inbox / queue:** actionable status and owner, meaningful grouping, selected conversation/detail, explicit waiting vs done, real completion signals. Support, communications, onboarding and client spaces.
+- **Settings:** grouped concise forms with meaningful labels, examples, help tips, safe save/error/disabled states and distinct destructive actions; no duplicate peers or excessive summaries.
+
+## Implementation checklist
+
+- Roll out global shell tokens and panel/controls before screen-local features. Verify first against real dashboard, Finance, People and public site regression at desktop and phone, then sample every peer; preserve dark theme and existing font size controls.
+- Dashboard: action-first priorities, compact strategy progress, clear metadata and meaningful ownership; retain real task editor, chart values, route links and roles.
+- Finance: entity/fiscal context, readable amounts, actionable overdue/inbox panel and structured posted transactions. Never invent ageing totals, financial data or new actions.
+- People: directory with real avatars and selected member detail, concise department/location information derived from current data; preserve role-sensitive access, row actions and phone workflow.
+- Repeat proven archetypes across remaining workspaces; keep per-screen evidence and explicit outstanding limitations. Do not generate a raster for every page as a substitute for actual browser verification.
+
+## Acceptance
+
+Each implementation slice must pass the repository-wide checks and exact hosted CI, independent review, actual fresh synthetic desktop and phone workflows and relevant English/French and contrast/focus checks. Capture before/after screenshots; inspect the result at genuine size. No regression to permissions, saving, numeric formats, responsive layout, route accessibility or existing functionality. No new dependency or backend functionality solely to imitate a picture.
+
+## Colour refinement and Document Studio
+
+Owner follow-up, 22 December: introduce brighter purposeful accent colours where they help scanning and feedback, while keeping the official gold action colour and light/dark contrast. Increase colour in small workspace markers, icon tiles, chart series and meaningful selection/status states rather than broad saturated backgrounds. Validate colour contrast and never make status discernible by colour alone.
+
+Treat Document Studio as both an application workbench and a document design system. Audit every real document family/template, not just the surrounding editor. Preserve actual data bindings, document versions, legal/accounting values, template choice and editable content. Use mature hierarchy, branded letterheads, intentional typography, restrained rules and colour, clean tables, and page-aware print layouts. Verify each supported template in composition, preview, generated print/PDF, EN/FR and long/multi-page data, with explicit limitations recorded. Do not replace editable content with raster images.

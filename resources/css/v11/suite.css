@@ -378,3 +378,31 @@
         min-height: var(--ws-control);
     }
 }
+
+/* Signed-in staff and client workspace material tokens. The public site keeps its own palette. */
+:root[data-theme='light']:has(#workspace) {
+    --canvas: #f0ede6;
+    --surface: #fbf9f4;
+    --field: #fffdf9;
+    --chip: #eee9df;
+    --rule: #c9c4b9;
+    --ew-canvas: var(--canvas);
+    --ew-surface: var(--surface);
+    --ew-field: var(--field);
+    --ew-chip: var(--chip);
+    --ew-rule: var(--rule);
+    --workspace-nav: color-mix(in srgb, var(--surface) 52%, var(--canvas));
+    --workspace-selected: color-mix(
+        in srgb,
+        var(--elcomware-gold) 18%,
+        var(--surface)
+    );
+    --cut-shade: color-mix(
+        in srgb,
+        var(--elcomware-obsidian-ink) 16%,
+        transparent
+    );
+    --cut-light: color-mix(in srgb, var(--field) 96%, transparent);
+    --well: var(--workspace-selected);
+    --well-shadow: var(--cut-well);
+}

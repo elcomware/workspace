@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import {
     ChartNoAxesCombined,
     ClipboardList,
@@ -55,11 +56,12 @@ export function DashboardGrid({
     insight,
 }: {
     panel: Panel;
-    /** Optional block at the top of the main column (e.g. KPI tiles). */
+    /** Optional summary band spanning both desktop columns. */
     lead?: ReactNode;
     work: ReactNode;
     insight: ReactNode;
 }) {
+    const { t } = useT();
     const [insights, setInsights] = useState(false);
     const id = useId();
 
@@ -67,15 +69,15 @@ export function DashboardGrid({
         <div className="db-layout" data-show={insights ? 'insights' : 'work'}>
             <DashboardSwitch
                 mode
-                label="Dashboard view"
+                label={t('Dashboard view')}
                 choices={[
                     {
-                        label: 'Priorities',
+                        label: t('Priorities'),
                         icon: ClipboardList,
                         controls: id + '-work',
                     },
                     {
-                        label: 'Insights',
+                        label: t('Insights'),
                         icon: ChartNoAxesCombined,
                         controls: id + '-insights',
                     },
@@ -83,15 +85,15 @@ export function DashboardGrid({
                 selected={insights}
                 change={setInsights}
             />
+            {lead && <div className="dbx-summary">{lead}</div>}
             <div id={id + '-work'} className="db-main">
-                {lead}
                 <DayPlan {...panel} />
                 {work}
             </div>
             <aside
                 id={id + '-insights'}
                 className="db-aside"
-                aria-label="Business performance"
+                aria-label={t('Business performance')}
             >
                 <StrategyPulse {...panel} />
                 {insight}

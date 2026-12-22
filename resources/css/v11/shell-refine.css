@@ -291,3 +291,59 @@ html:not([data-theme='light']) .ws-logo .ws-brand img {
         padding: 2px;
     }
 }
+
+/* Shared workspace hierarchy: quiet navigation groups, precise selected state,
+   and a clear headline instead of a long horizontal raised divider. */
+@media screen {
+    html .ws-root .ws-group + .ws-group {
+        border-top: 0;
+        box-shadow: none;
+        margin-top: 7px;
+        padding-top: 0;
+    }
+    html .ws-root .ws-group-toggle {
+        font-size: var(--fs-xs);
+        font-weight: 640;
+        letter-spacing: 0.065em;
+        padding-block: 8px;
+    }
+    html .ws-root .ws-group-toggle[data-active] {
+        background: transparent;
+        box-shadow: none;
+        color: var(--accent);
+    }
+    html .ws-root .ws-nav nav a {
+        font-weight: 500;
+    }
+    html .ws-root .ws-nav nav a[aria-current] {
+        font-weight: 640;
+    }
+    html .ws-root .ws-nav nav a[aria-current]::before {
+        content: '';
+        left: auto;
+        inset-inline-start: 0;
+        border-radius: var(--r-xs);
+        background: var(--ws-gold);
+    }
+    html .ws-root .ws-heading {
+        border-bottom: 0;
+        box-shadow: none;
+        padding-bottom: 0;
+    }
+    html .ws-root .ws-heading h1 {
+        font-weight: 670;
+        letter-spacing: -0.025em;
+    }
+    html[data-theme='light'] .ws-root .ws-nav {
+        background: var(--workspace-nav);
+        scrollbar-color: var(--rule) transparent;
+    }
+    html[data-theme='light'] .ws-root :is(.ws-logo, .ws-header, .ws-clientbar) {
+        background: var(--surface);
+    }
+    html[data-theme='light'] .ws-root .ws-nav nav a[aria-current],
+    html[data-theme='light'] .ws-root .ws-nav nav a[aria-current]:hover {
+        background: var(--workspace-selected);
+        box-shadow: var(--cut-well);
+    }
+}

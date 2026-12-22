@@ -1,7 +1,9 @@
-import { useFormat, type Formatter } from '@/lib/format';
+import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
+import { Combobox } from '@/components/v11/Controls';
+import { PersonChip } from '@/components/v11/PersonChip';
 import { Link } from '@inertiajs/react';
 import {
-    CalendarDays,
     ChevronDown,
     ChevronRight,
     ChevronUp,
@@ -18,7 +20,7 @@ import {
     ReceiptText,
     Send,
     ShieldCheck,
-    SlidersHorizontal,
+    ListTodo,
     UserRoundCheck,
     type LucideIcon,
 } from 'lucide-react';
@@ -43,11 +45,17 @@ const icons: Record<string, LucideIcon> = {
     UserRoundCheck,
 };
 
-const dayLabel = (formatter: Formatter, iso: string, heading = false) =>
-    (heading ? formatter.weekday(iso) + ', ' : '') + formatter.dateShort(iso);
-
-export function DayPlan({ priorities: entries, today: day, me }: Panel) {
+export function DayPlan({
+    priorities: entries,
+    today: day,
+    me,
+    members,
+}: Panel) {
     const formatter = useFormat();
+    const { t } = useT();
+    const memberNames = new Map(
+        members.map((member) => [member.id, member.name]),
+    );
     const [filter, setFilter] = useState('All');
     const [source, setSource] = useState('');
     const [expanded, setExpanded] = useState(false);
@@ -82,21 +90,18 @@ export function DayPlan({ priorities: entries, today: day, me }: Panel) {
         <section className="vz-card dpx" aria-labelledby="daily-plan-title">
             <header className="vz-head">
                 <div className="db-caption">
-                    <h2 id="daily-plan-title">Daily priorities</h2>
-                    <HelpTip label="How work is prioritised">
-                        Blocked items come first, then overdue work and items
-                        due today. A blocked item can also be overdue. Mine
-                        shows work assigned to you.
+                    <ListTodo size={19} aria-hidden="true" />
+                    <h2 id="daily-plan-title">{t('Daily priorities')}</h2>
+                    <HelpTip label={t('How work is prioritised')}>
+                        {t(
+                            'Blocked items come first, then overdue work and items due today. A blocked item can also be overdue. Mine shows work assigned to you.',
+                        )}
                     </HelpTip>
                 </div>
-                <time dateTime={day} className="dpx-date">
-                    <CalendarDays size={14} aria-hidden="true" />
-                    {dayLabel(formatter, day, true)}
-                </time>
             </header>
-            <div className="dpx-scroll">
+            <div className="dpx-filters">
                 <Segmented
-                    label="Filter priorities"
+                    label={t('Filter priorities')}
                     value={filter}
                     onChange={(id) => {
                         setFilter(id);
@@ -104,7 +109,7 @@ export function DayPlan({ priorities: entries, today: day, me }: Panel) {
                     }}
                     items={Object.entries(options).map(([label, list]) => ({
                         id: label,
-                        label,
+                        label: label === 'Review' ? t('For review') : t(label),
                         count: list.length,
                         urgent:
                             list.length > 0 &&
@@ -123,6 +128,46 @@ export function DayPlan({ priorities: entries, today: day, me }: Panel) {
                         ? OctagonAlert
                         : (icons[row.icon] ?? CircleDashed);
                     const late = row.date && row.date < day;
+                    const owner =
+                        row.ownerMemberId === null
+                            ? undefined
+                            : memberNames.get(row.ownerMemberId);
+                    const rawParts = row.detail.split(' · ');
+                    if (row.group === 'Tasks' && rawParts.length === 3) {
+                        rawParts[1] =
+                            rawParts[1] === 'Review'
+                                ? t('In review')
+                                : t(rawParts[1]);
+                        rawParts[2] = t(rawParts[2]);
+                    } else if (
+                        row.group === 'Support' &&
+                        rawParts.length >= 2
+                    ) {
+                        rawParts[0] = t('Support');
+                        rawParts[1] =
+                            rawParts[1] === 'Open'
+                                ? t('Open status')
+                                : t(rawParts[1]);
+                    } else if (
+                        row.group === 'Invoices' &&
+                        rawParts.length === 3
+                    ) {
+                        rawParts[1] = t(rawParts[1]);
+                    }
+                    const translatedDetail = rawParts.join(' · ');
+                    const detail = owner
+                        ? translatedDetail
+                              .split(' · ')
+                              .filter(
+                                  (part) =>
+                                      part !== owner &&
+                                      !(
+                                          row.ownerMemberId === me.memberId &&
+                                          part === 'You'
+                                      ),
+                              )
+                              .join(' · ')
+                        : translatedDetail;
 
                     return (
                         <Link
@@ -130,7 +175,7 @@ export function DayPlan({ priorities: entries, today: day, me }: Panel) {
                             href={row.href}
                             className="dpx-item"
                             data-state={state(row)}
-                            title={[row.title, row.detail, row.blocker]
+                            title={[row.title, translatedDetail, row.blocker]
                                 .filter(Boolean)
                                 .join(' · ')}
                         >
@@ -141,23 +186,49 @@ export function DayPlan({ priorities: entries, today: day, me }: Panel) {
                                 <strong>{row.title}</strong>
                                 <small>
                                     {row.blocker
-                                        ? 'Blocked · ' + row.blocker
-                                        : row.detail}
+                                        ? t('Blocked') + ' · ' + row.blocker
+                                        : detail}
                                 </small>
                             </span>
-                            {row.priority === 'High' && (
-                                <span className="dpx-tag">High</span>
-                            )}
-                            {row.date ? (
-                                <time dateTime={row.date} className="dpx-when">
-                                    {late ? 'Overdue · ' : ''}
-                                    {row.date === day
-                                        ? 'Due today'
-                                        : dayLabel(formatter, row.date)}
-                                </time>
-                            ) : (
-                                <small className="dpx-when">{row.group}</small>
-                            )}
+                            <span className="dpx-meta">
+                                {owner && row.ownerMemberId !== null && (
+                                    <PersonChip
+                                        id={row.ownerMemberId}
+                                        name={owner}
+                                        size={23}
+                                        full
+                                    />
+                                )}
+                                <span className="dpx-status">
+                                    {row.priority === 'High' && (
+                                        <span className="dpx-tag">
+                                            {t('High')}
+                                        </span>
+                                    )}
+                                    {row.date ? (
+                                        <time
+                                            dateTime={row.date}
+                                            className="dpx-when"
+                                        >
+                                            {row.date === day
+                                                ? t('Due today')
+                                                : late
+                                                  ? t('Overdue · :date', {
+                                                        date: formatter.dateShort(
+                                                            row.date,
+                                                        ),
+                                                    })
+                                                  : formatter.dateShort(
+                                                        row.date,
+                                                    )}
+                                        </time>
+                                    ) : (
+                                        <small className="dpx-when">
+                                            {t(row.group)}
+                                        </small>
+                                    )}
+                                </span>
+                            </span>
                             <ChevronRight size={15} aria-hidden="true" />
                         </Link>
                     );
@@ -166,8 +237,8 @@ export function DayPlan({ priorities: entries, today: day, me }: Panel) {
                     <p className="dpx-empty">
                         <CircleCheck size={17} aria-hidden="true" />
                         {!entries.length
-                            ? 'You have no open work.'
-                            : 'No work matches this filter.'}
+                            ? t('You have no open work.')
+                            : t('No work matches this filter.')}
                     </p>
                 )}
             </div>
@@ -176,23 +247,22 @@ export function DayPlan({ priorities: entries, today: day, me }: Panel) {
                 (!matches.length && !!entries.length)) && (
                 <footer className="dpx-foot">
                     {groups.length > 1 && (
-                        <label>
-                            <SlidersHorizontal size={14} aria-hidden="true" />
-                            <select
-                                aria-label="Filter by work type"
-                                value={group}
-                                onChange={(e) => {
-                                    setSource(e.target.value);
-                                    setExpanded(false);
-                                    setFilter('All');
-                                }}
-                            >
-                                <option value="">All work types</option>
-                                {groups.map((name) => (
-                                    <option key={name}>{name}</option>
-                                ))}
-                            </select>
-                        </label>
+                        <Combobox
+                            label={t('Filter by work type')}
+                            value={group}
+                            options={[
+                                { value: '', label: t('All work types') },
+                                ...groups.map((name) => ({
+                                    value: name,
+                                    label: t(name),
+                                })),
+                            ]}
+                            onChange={(value) => {
+                                setSource(value);
+                                setExpanded(false);
+                                setFilter('All');
+                            }}
+                        />
                     )}
                     {matches.length > limit && (
                         <button
@@ -203,11 +273,13 @@ export function DayPlan({ priorities: entries, today: day, me }: Panel) {
                         >
                             {expanded ? (
                                 <>
-                                    Show less <ChevronUp size={14} />
+                                    {t('Show less')} <ChevronUp size={14} />
                                 </>
                             ) : (
                                 <>
-                                    Show all {matches.length}{' '}
+                                    {t('Show all :count', {
+                                        count: formatter.number(matches.length),
+                                    })}{' '}
                                     <ChevronDown size={14} />
                                 </>
                             )}
@@ -222,7 +294,7 @@ export function DayPlan({ priorities: entries, today: day, me }: Panel) {
                                 setFilter('All');
                             }}
                         >
-                            Clear filters
+                            {t('Clear filters')}
                         </button>
                     )}
                 </footer>
