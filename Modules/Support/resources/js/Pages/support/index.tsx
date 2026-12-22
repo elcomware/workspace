@@ -16,6 +16,9 @@ type Ticket = Conversation & {
     reference?: string | null;
     summary?: string | null;
     summaryAt?: string | null;
+    lastPublicAt?: string | null;
+    lastPublicFromClient?: boolean | null;
+    olderBefore?: string | null;
     owner: string;
     projectId: string;
     space: string;
@@ -151,7 +154,12 @@ export default function Support({
     const assign = (data: { assigned_to?: string; priority?: number }) =>
         router.post(endpoint + '/assign', data, { preserveScroll: true });
     const last = t?.replies.filter((m) => !m.internal).at(-1);
-    const since = last?.at ?? t?.at;
+    const since = t?.lastPublicAt ?? last?.at ?? t?.at;
+    const waitingOnClient = !(
+        t?.lastPublicFromClient ??
+        last?.fromClient ??
+        true
+    );
     const hours = Math.max(
         0,
         Math.floor((Date.now() - Date.parse(since)) / 3600000),
@@ -299,7 +307,7 @@ export default function Support({
                             t.status === 'Resolved'
                                 ? translate('Resolved')
                                 : translate(
-                                      last && !last.fromClient
+                                      waitingOnClient
                                           ? 'Waiting on client'
                                           : 'Waiting for a reply',
                                   ) +
@@ -378,12 +386,18 @@ export default function Support({
                             />
                         </div>
                         <SupportThread
-                            key={t.id}
+                            key={t.id + (nativeInbox ? '-native' : '-legacy')}
                             staff
                             canReply={canManage}
                             client={project(t)?.client || translate('Client')}
                             ticket={t}
                             endpoint={endpoint + '/replies'}
+                            historyEndpoint={
+                                nativeInbox
+                                    ? endpoint + '/reply-history'
+                                    : undefined
+                            }
+                            olderBefore={t.olderBefore}
                             space={t.space}
                         />
                     </Panel>
