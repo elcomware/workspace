@@ -46,7 +46,7 @@ final class BankingData
 
         $transactions = DB::table('bank_transactions as t')
             ->join('bank_accounts as b', fn ($j) => $j->on('b.id', '=', 't.bank_id')->on('b.organization_id', '=', 't.organization_id'))
-            ->where('t.organization_id', $organizationId)->where('b.legal_entity_id', $entityId)
+            ->where('t.organization_id', $organizationId)->where('b.legal_entity_id', $entityId)->where('t.booked_on', '<=', $asAt)
             ->orderByDesc('t.booked_on')->orderByDesc('t.id')->limit(200)
             ->get(['t.id', 't.booked_on', 't.reference', 't.amount', 't.entry_id', 'b.name as bank'])
             ->map(static fn (object $r): array => [

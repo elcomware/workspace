@@ -17,6 +17,7 @@ use Modules\Finance\Actions\ReopenPeriod;
 use Modules\Finance\Actions\SetAccountActive;
 use Modules\Finance\Models\FiscalPeriod;
 use Modules\Finance\Models\LedgerAccount;
+use Modules\Finance\Services\BankingData;
 use Modules\Finance\Services\LedgerReports;
 use Modules\Jurisdictions\Database\Seeders\JurisdictionPackSeeder;
 use Tests\TestCase;
@@ -139,4 +140,33 @@ it('adds a sub-account with the code of its parent and refuses to deactivate an 
     expect(fn () => app(SetAccountActive::class)->handle($org, $actor, $entityId, ($ids['521'] ?? 0), false))->toThrow(ValidationException::class);
     $unused = app(AddSubAccount::class)->handle($org, $actor, $entityId, ($ids['521'] ?? 0), '5212', 'Unused');
     expect(app(SetAccountActive::class)->handle($org, $actor, $entityId, $unused->id, false)->active)->toBeFalse();
+});
+
+it('excludes later same-month cash postings and bank transactions from the selected as-at date', function () {
+    [$org, $actor, $entity, $ids] = reportBooks();
+    reportPost($org, $actor, $entity, $ids, '2026-01-31', '521', '101', '1000');
+    reportPost($org, $actor, $entity, $ids, '2026-02-12', '521', '706', '250');
+    reportPost($org, $actor, $entity, $ids, '2026-02-15', '638', '521', '50');
+    reportPost($org, $actor, $entity, $ids, '2026-02-16', '521', '706', '900');
+    reportPost($org, $actor, $entity, $ids, '2026-02-28', '638', '521', '700');
+    $bank = DB::table('bank_accounts')->insertGetId([
+        'organization_id' => $org->id, 'legal_entity_id' => $entity, 'ledger_account_id' => $ids['521'],
+        'name' => 'Synthetic statement account', 'currency' => 'XOF', 'masked_number' => '0001',
+    ]);
+    foreach ([['2026-02-12', 'ASAT-IN', '250'], ['2026-02-15', 'ASAT-OUT', '-50'], ['2026-02-16', 'FUTURE-IN', '900'], ['2026-02-28', 'FUTURE-OUT', '-700']] as [$date, $reference, $amount]) {
+        DB::table('bank_transactions')->insert([
+            'organization_id' => $org->id, 'bank_id' => $bank, 'booked_on' => $date, 'reference' => $reference, 'amount' => $amount,
+        ]);
+    }
+    $reports = app(LedgerReports::class);
+    expect($reports->cashByMonth($org->id, $entity, '2026-02-15', 2))->toBe([
+        ['month' => '2026-01', 'in' => '1000.0000', 'out' => '0.0000'],
+        ['month' => '2026-02', 'in' => '250.0000', 'out' => '50.0000'],
+    ]);
+    $banking = app(BankingData::class)->forEntity($org->id, $entity, '2026-02-15');
+    expect($banking['total'])->toBe('1200.0000')
+        ->and(array_column($banking['transactions'], 'reference'))->toBe(['ASAT-OUT', 'ASAT-IN'])
+        ->and(array_column($banking['transactions'], 'amount'))->toBe(['-50.0000', '250.0000']);
+    expect($reports->cashByMonth($org->id, $entity, '2026-02-28', 2)[1])->toBe(['month' => '2026-02', 'in' => '1150.0000', 'out' => '750.0000']);
+    expect(app(BankingData::class)->forEntity($org->id, $entity, '2026-02-28')['total'])->toBe('1400.0000');
 });

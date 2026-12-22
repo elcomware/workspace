@@ -255,7 +255,7 @@ final class LedgerReports
             return array_values($result);
         }
         $rows = $this->lines($organizationId, $entityId)->whereIn('l.ledger_account_id', $cashIds)
-            ->where('e.transaction_date', '>=', $first->toDateString())->where('e.transaction_date', '<', self::next($end->copy()->endOfMonth()->toDateString()))
+            ->where('e.transaction_date', '>=', $first->toDateString())->where('e.transaction_date', '<', self::next(Carbon::parse($asAt)->toDateString()))
             ->groupByRaw('substr(CAST(e.transaction_date AS TEXT), 1, 7)')
             ->selectRaw('substr(CAST(e.transaction_date AS TEXT), 1, 7) as month, SUM(l.debit) as money_in, SUM(l.credit) as money_out')
             ->get();
