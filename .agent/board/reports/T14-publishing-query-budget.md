@@ -8,16 +8,16 @@ Publishing previously queried all four builders and a redundant, full history of
 
 Red regression: the default CMS response unexpectedly included pageBuilder. Green regression asserts the active props, absence of every inactive and redundant prop, common permissions and the fallback route. Four module tests passed, 174 assertions.
 
-| Check | Result |
-| --- | --- |
-| Pest parallel | 274 passed; 3,543 assertions; 1 skipped |
-| TypeScript | Passed |
-| npm check | 535 formatted, 367 linted, zero warnings/errors |
-| PHPStan | Zero errors |
-| Pint | Passed |
-| Module isolation | 0 refs |
-| Token audit | TOTAL {} dry run |
-| Build SSR and client | Passed |
+| Check                | Result                                          |
+| -------------------- | ----------------------------------------------- |
+| Pest parallel        | 274 passed; 3,543 assertions; 1 skipped         |
+| TypeScript           | Passed                                          |
+| npm check            | 535 formatted, 367 linted, zero warnings/errors |
+| PHPStan              | Zero errors                                     |
+| Pint                 | Passed                                          |
+| Module isolation     | 0 refs                                          |
+| Token audit          | TOTAL {} dry run                                |
+| Build SSR and client | Passed                                          |
 
 ## Screenshots and browser
 
@@ -35,12 +35,12 @@ Disposable synthetic account and database only. No real modifications or public 
 
 Measured actual authenticated PostgreSQL HTTP requests on the same seeded scratch data before and after. All HTTP 200.
 
-| Screen | Before | After |
-| --- | ---: | ---: |
-| Website CMS | 64 | 20 |
-| Page builder | 64 | 26 |
-| Menu builder | 64 | 28 |
-| Locale builder | 64 | 27 |
+| Screen         | Before | After |
+| -------------- | -----: | ----: |
+| Website CMS    |     64 |    20 |
+| Page builder   |     64 |    26 |
+| Menu builder   |     64 |    28 |
+| Locale builder |     64 |    27 |
 
 All four now meet the approximately 30-query target for this synthetic data. Counts are not a performance promise under production load.
 
