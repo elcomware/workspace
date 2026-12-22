@@ -9,6 +9,13 @@
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
 }
+.st-history {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+.st-history > small {
+    margin-inline-end: auto;
+}
 .st-feed {
     max-height: 48vh;
     min-height: clamp(170px, 34vh, 440px);

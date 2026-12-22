@@ -14,5 +14,6 @@ Route::middleware(['auth', 'verified', 'org.member'])
         Route::post('/tickets/{ticket}/status', [SupportController::class, 'updateTicketStatus'])->whereNumber('ticket')->name('tickets.status');
         Route::post('/tickets/{ticket}/read', [SupportController::class, 'read'])->whereNumber('ticket')->name('tickets.read');
         Route::post('/tickets/{ticket}/assign', [SupportController::class, 'assignTicket'])->whereNumber('ticket')->name('tickets.assign');
+        Route::get('/tickets/{ticket}/reply-history', [SupportController::class, 'replyHistory'])->whereNumber('ticket')->name('tickets.reply-history');
         Route::post('/tickets/{ticket}/replies', [SupportController::class, 'replyToTicket'])->whereNumber('ticket')->name('tickets.replies.store');
     });
