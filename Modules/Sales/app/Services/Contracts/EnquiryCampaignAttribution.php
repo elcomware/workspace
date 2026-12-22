@@ -65,6 +65,18 @@ final class EnquiryCampaignAttribution implements CampaignAttribution
         return $result;
     }
 
+    public function proposalEnquiriesByCampaign(int $organizationId): array
+    {
+        return DB::table('enquiries as e')
+            ->join('opportunities as o', fn ($j) => $j->on('o.enquiry_id', '=', 'e.id')->on('o.organization_id', '=', 'e.organization_id'))
+            ->where('e.organization_id', $organizationId)
+            ->whereNotNull('e.campaign_id')
+            ->whereExists(fn ($proposal) => $proposal->selectRaw('1')->from('proposals as p')->whereColumn('p.organization_id', 'o.organization_id')->whereColumn('p.opportunity_id', 'o.id'))
+            ->groupBy('e.campaign_id')
+            ->select('e.campaign_id')->selectRaw('COUNT(DISTINCT e.id) AS enquiry_count')
+            ->pluck('enquiry_count', 'campaign_id')->mapWithKeys(fn ($count, $id) => [(int) $id => (int) $count])->all();
+    }
+
     public function totalEnquiries(int $organizationId): int
     {
         return Enquiry::query()->where('organization_id', $organizationId)->count();

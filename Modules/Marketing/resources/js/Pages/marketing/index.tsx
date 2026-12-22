@@ -43,6 +43,7 @@ type Props = {
         id: number;
         enquiries_count: number | null;
         converted_count: number | null;
+        proposal_enquiries_count: number | null;
         signed_results?:
             | { currency: string; contracts: number; value: string | null }[]
             | null;
@@ -262,7 +263,7 @@ export default function MarketingIndex({
                     <small key={row.currency}>
                         {row.value === null
                             ? `${row.currency} · ${t('Value unavailable')}`
-                            : `${formatter.decimal(row.value)} ${row.currency}`}
+                            : `${formatter.decimal(row.value.replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, ''))} ${row.currency}`}
                     </small>
                 ))}
             </div>
@@ -449,7 +450,7 @@ export default function MarketingIndex({
                 help={
                     canSeeSignedResults
                         ? t(
-                              'Enquiries, opportunities and signed proposal values. Signed values exclude tax and are not payments.',
+                              'Enquiries, opportunities, and enquiries with proposals (including drafts). Signed values exclude tax and are not payments.',
                           )
                         : t(
                               'Enquiries attributed to each campaign and the opportunities they became.',
@@ -477,6 +478,12 @@ export default function MarketingIndex({
                                 </span>
                                 {canSeeSignedResults && (
                                     <div className="mk-signed-phone">
+                                        <small>
+                                            {t('Enquiries with proposals')}:{' '}
+                                            {formatter.number(
+                                                c.proposal_enquiries_count,
+                                            )}
+                                        </small>
                                         <small>{t('Signed contracts')}</small>
                                         {signedSummary(c)}
                                     </div>
@@ -537,6 +544,18 @@ export default function MarketingIndex({
                     },
                     ...(canSeeSignedResults
                         ? [
+                              {
+                                  key: 'proposal_enquiries_count',
+                                  label: t('With proposal'),
+                                  value: (c: (typeof shown)[number]) =>
+                                      c.proposal_enquiries_count ?? '',
+                                  render: (c: (typeof shown)[number]) =>
+                                      formatter.number(
+                                          c.proposal_enquiries_count,
+                                      ),
+                                  align: 'right' as const,
+                                  phone: 'hide' as const,
+                              },
                               {
                                   key: 'signed_results',
                                   label: t('Signed contracts'),
