@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\Finance\Http\Controllers\BankReconciliationController;
 use Modules\Finance\Http\Controllers\BankStatementComparisonController;
 use Modules\Finance\Http\Controllers\BankStatementImportController;
 use Modules\Finance\Http\Controllers\BankTransactionMatchController;
@@ -50,6 +51,9 @@ Route::middleware(['auth', 'verified', 'org.member'])
         Route::post('/bank-statements/preview', [BankStatementImportController::class, 'preview'])->name('bank-statements.preview');
         Route::post('/bank-statements/commit', [BankStatementImportController::class, 'commit'])->name('bank-statements.commit');
         Route::post('/bank-statements/comparison', BankStatementComparisonController::class)->name('bank-statements.comparison');
+        Route::post('/bank-reconciliations/preview', [BankReconciliationController::class, 'preview'])->name('bank-reconciliations.preview');
+        Route::post('/bank-reconciliations', [BankReconciliationController::class, 'store'])->name('bank-reconciliations.store');
+        Route::get('/bank-reconciliations', [BankReconciliationController::class, 'history'])->name('bank-reconciliations.history');
         Route::get('/bank-matches/candidates', [BankTransactionMatchController::class, 'candidates'])->name('bank-matches.candidates');
         Route::post('/bank-matches', [BankTransactionMatchController::class, 'store'])->name('bank-matches.store');
         Route::delete('/bank-matches', [BankTransactionMatchController::class, 'destroy'])->name('bank-matches.destroy');

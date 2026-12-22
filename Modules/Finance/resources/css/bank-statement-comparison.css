@@ -61,3 +61,28 @@
     text-align: end;
     font-variant-numeric: tabular-nums;
 }
+
+.bank-compare-reconciliation {
+    border-top: 1px solid var(--rule);
+    padding-top: 12px;
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+}
+.bank-reconcile-confirm {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: var(--fs-sm);
+}
+.bank-reconcile-confirm input {
+    inline-size: 16px;
+    block-size: 16px;
+    flex: none;
+    accent-color: var(--accent);
+}
+.bank-reconcile-history {
+    display: grid;
+    gap: 8px;
+    overflow-wrap: anywhere;
+}

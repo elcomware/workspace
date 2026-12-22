@@ -21,6 +21,7 @@ use Modules\Finance\Models\BankTransaction;
 use Modules\Finance\Models\BankTransactionMatch;
 use Modules\Finance\Models\JournalEntry;
 use Modules\Finance\Models\LedgerAccount;
+use Modules\Finance\Services\BankReconciliation;
 use Modules\Finance\Services\BankStatementComparison;
 use Modules\Finance\Services\BankStatementComparisonUnavailable;
 use Modules\Jurisdictions\Database\Seeders\JurisdictionPackSeeder;
@@ -83,6 +84,48 @@ final class BankStatementComparisonTest extends TestCase
             'openingGap' => '-0.1234', 'closingGap' => '25.8865', 'movementGap' => '25.3202', 'unmatchedLines' => 3,
         ], $report['ledger']);
         $this->assertSame($before, [BankTransaction::count(), BankTransactionMatch::count(), JournalEntry::count(), AuditEvent::count()]);
+    }
+
+    public function test_reconciliation_receipt_requires_complete_matched_evidence_and_preserves_history(): void
+    {
+        $this->requirePostgres();
+        [$org, $owner, $actor, $bank] = $this->fixture('reconciliation');
+        $this->entry($org, $actor, $bank, '2026-02-01', '100.0000');
+        $entry = $this->entry($org, $actor, $bank, '2026-02-04', '20.0001');
+        $transaction = $this->transaction($bank, '20.0001', '2026-02-04');
+        $line = $entry->lines()->where('ledger_account_id', $bank->ledger_account_id)->sole();
+        $service = app(BankReconciliation::class);
+        $args = [$org, $owner, $bank->legal_entity_id, $bank->id, '2026-02-04', '2026-02-04', '100.0000', '120.0001', 'Synthetic bank statement 01'];
+        $pending = $service->prepare(...$args);
+        $this->assertFalse($pending['eligible']);
+        $this->assertNull($pending['receipt']);
+        $match = app(SetBankTransactionMatch::class)->match($org, $owner, $bank->legal_entity_id, $bank->id, $transaction->id, $line->id);
+        $ready = $service->prepare(...$args);
+        $this->assertTrue($ready['eligible']);
+        $this->assertIsString($ready['receipt']);
+        $this->assertArrayNotHasKey('evidence', $ready['report']);
+        app(SetBankTransactionMatch::class)->unmatch($org, $owner, $bank->legal_entity_id, $bank->id, $transaction->id, $match->id);
+        app(SetBankTransactionMatch::class)->match($org, $owner, $bank->legal_entity_id, $bank->id, $transaction->id, $line->id);
+        $this->expectStatus(409, fn () => $service->confirm(...[...$args, $ready['receipt']]));
+        $this->assertDatabaseCount('bank_reconciliation_records', 0);
+        $ready = $service->prepare(...$args);
+        $before = [BankTransaction::count(), BankTransactionMatch::count(), JournalEntry::count()];
+        $saved = $service->confirm(...[...$args, $ready['receipt']]);
+        $this->assertDatabaseHas('bank_reconciliation_records', ['id' => $saved['id'], 'bank_id' => $bank->id, 'closing' => '120.0001']);
+        $this->assertSame($before, [BankTransaction::count(), BankTransactionMatch::count(), JournalEntry::count()]);
+        $this->expectStatus(409, fn () => $service->confirm(...[...$args, $ready['receipt']]));
+        $this->assertDatabaseCount('bank_reconciliation_records', 1);
+        $this->assertSame('overlap', $service->prepare(...$args)['reason']);
+        $this->assertSame(1, AuditEvent::query()->where('action', 'bank.reconciliation_recorded')->count());
+        $url = "/work/{$org->slug}/finance/bank-reconciliations";
+        $payload = ['entity' => $bank->legal_entity_id, 'bank_id' => $bank->id, 'from' => '2026-02-04', 'through' => '2026-02-04', 'opening' => '100.0000', 'closing' => '120.0001', 'source_reference' => 'Synthetic bank statement 01', 'complete_statement' => true];
+        $member = User::factory()->create();
+        app(OrganizationProvisioning::class)->addMember($org, $member, $member->name, 'member', $actor);
+        $this->actingAs($member)->postJson($url.'/preview', $payload)->assertForbidden();
+        $this->actingAs($member)->getJson($url.'?entity='.$bank->legal_entity_id.'&bank_id='.$bank->id)->assertForbidden();
+        $this->actingAs($owner)->getJson($url.'?entity='.$bank->legal_entity_id.'&bank_id='.$bank->id)->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertJsonPath('0.closing', '120.0001')->assertJsonPath('0.sourceReference', 'Synthetic bank statement 01');
+        $this->postJson($url.'/preview', array_diff_key($payload, ['complete_statement' => true]))->assertUnprocessable()->assertJsonValidationErrors('complete_statement');
+        $this->postJson($url.'/preview', $payload)->assertOk()->assertJsonPath('eligible', false)->assertJsonPath('receipt', null);
     }
 
     public function test_unsafe_book_scope_returns_an_explicit_reason_and_never_a_zero_ledger(): void
