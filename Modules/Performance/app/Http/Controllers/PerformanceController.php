@@ -5,12 +5,14 @@ namespace Modules\Performance\Http\Controllers;
 use App\Contracts\Access\AccessControl;
 use App\Models\Membership;
 use App\Models\Organization;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Performance\Actions\CreateReviewCycle;
 use Modules\Performance\Services\PerformanceDashboardData;
+use Modules\Performance\Services\ReviewRoster;
 
 final class PerformanceController
 {
@@ -22,6 +24,30 @@ final class PerformanceController
         $membership = $request->attributes->get('active_membership');
 
         return Inertia::render('performance/index', $data->forOrganization($organization, $membership));
+    }
+
+    public function reviewRoster(Request $request, Organization $organization, PerformanceDashboardData $data, ReviewRoster $roster): JsonResponse
+    {
+        /** @var Membership $membership */
+        $membership = $request->attributes->get('active_membership');
+        abort_unless($data->canManage($membership), 403);
+
+        $valid = $request->validate([
+            'date' => ['required', 'date_format:Y-m-d'],
+            'scope' => ['required', 'in:individual,team,unit,organization'],
+            'subject_id' => ['required_unless:scope,organization', 'prohibited_if:scope,organization', 'nullable', 'integer', 'min:1'],
+            'include_descendants' => ['sometimes', 'boolean'],
+        ]);
+        $preview = $roster->preview(
+            $organization->id,
+            (string) $valid['date'],
+            (string) $valid['scope'],
+            isset($valid['subject_id']) ? (int) $valid['subject_id'] : null,
+            $request->boolean('include_descendants'),
+        );
+        abort_if($preview === null, 404);
+
+        return response()->json($preview)->header('Cache-Control', 'private, no-store');
     }
 
     public function storeCycle(Request $request, Organization $organization, CreateReviewCycle $action): RedirectResponse
