@@ -30,6 +30,7 @@ export function List(p: ViewProps) {
             key: 'priority',
             label: t('Priority'),
             filter: true,
+            facetLabel: (value) => t(value),
             value: (task) => task.priority,
             render: (task) => <TaskPriority p={p} t={task} />,
         },
@@ -87,6 +88,8 @@ export function List(p: ViewProps) {
                         label: t('Status'),
                         phone: 'meta',
                         filter: true,
+                        facetLabel: (value) =>
+                            t(value === 'Review' ? 'In review' : value),
                         value: (task) => task.status,
                         render: (task) => <TaskStatus p={p} t={task} />,
                     },
