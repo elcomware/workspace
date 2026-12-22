@@ -22,9 +22,16 @@
     margin: 0;
 }
 
+.mk-summary {
+    display: grid;
+    align-items: start;
+    gap: 0.65rem;
+    min-inline-size: 0;
+}
+
 .mk-metrics {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.65rem;
 }
 
@@ -32,7 +39,7 @@
     display: flex;
     align-items: flex-start;
     gap: 0.5rem;
-    padding: 0.7rem;
+    padding: 0.5rem 0.55rem;
     min-width: 0;
     background: var(--surface);
     border-radius: var(--r-md);
@@ -88,9 +95,9 @@
     flex-wrap: wrap;
 }
 
-@container (max-width: 710px) {
-    .mk-metrics {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+@container (min-width: 760px) {
+    .mk-summary {
+        grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
     }
 }
 

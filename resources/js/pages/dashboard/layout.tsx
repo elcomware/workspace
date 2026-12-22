@@ -47,8 +47,8 @@ export function DashboardSwitch({
     );
 }
 
-// Both columns remain mounted when switching on phones so that dashboard
-// filters, selected project, and unsaved assignment edits stay intact.
+// The director desk stacks its existing panels on narrow screens. The role
+// desk retains its work/insights switch and keeps both branches mounted.
 export function DashboardGrid({
     panel,
     lead,
@@ -56,7 +56,7 @@ export function DashboardGrid({
     insight,
 }: {
     panel: Panel;
-    /** Optional summary band spanning both desktop columns. */
+    /** Desktop left column opener; first in the narrow reading order. */
     lead?: ReactNode;
     work: ReactNode;
     insight: ReactNode;
@@ -66,25 +66,30 @@ export function DashboardGrid({
     const id = useId();
 
     return (
-        <div className="db-layout" data-show={insights ? 'insights' : 'work'}>
-            <DashboardSwitch
-                mode
-                label={t('Dashboard view')}
-                choices={[
-                    {
-                        label: t('Priorities'),
-                        icon: ClipboardList,
-                        controls: id + '-work',
-                    },
-                    {
-                        label: t('Insights'),
-                        icon: ChartNoAxesCombined,
-                        controls: id + '-insights',
-                    },
-                ]}
-                selected={insights}
-                change={setInsights}
-            />
+        <div
+            className={lead ? 'db-layout db-layout-compact' : 'db-layout'}
+            data-show={lead ? undefined : insights ? 'insights' : 'work'}
+        >
+            {!lead && (
+                <DashboardSwitch
+                    mode
+                    label={t('Dashboard view')}
+                    choices={[
+                        {
+                            label: t('Priorities'),
+                            icon: ClipboardList,
+                            controls: id + '-work',
+                        },
+                        {
+                            label: t('Insights'),
+                            icon: ChartNoAxesCombined,
+                            controls: id + '-insights',
+                        },
+                    ]}
+                    selected={insights}
+                    change={setInsights}
+                />
+            )}
             {lead && <div className="dbx-summary">{lead}</div>}
             <div id={id + '-work'} className="db-main">
                 <DayPlan {...panel} />

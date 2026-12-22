@@ -90,78 +90,88 @@ export function OverviewSection({
 
     return (
         <div className="dir-stack dir-overview" data-workspace="direction">
-            <div className="dir-kpis">
-                <KpiTile
-                    label={t('Objectives on track')}
-                    icon={Target}
-                    value={onTrackObjectives.length}
-                    total={objs.length}
-                    noun={t('objectives')}
-                    href={linkTo('okrs')}
-                    percent={
-                        objs.length
-                            ? Math.round(
-                                  (onTrackObjectives.length / objs.length) *
-                                      100,
-                              )
-                            : 0
-                    }
-                    ringSize={44}
-                />
-                {allKrs.length > 0 && (
-                    <Link href={linkTo('okrs')} className="dir-kpi-period">
-                        <span className="dir-eyebrow">
-                            <Compass size={14} aria-hidden="true" />{' '}
-                            {t('Average key result progress')}
-                        </span>
-                        <strong className="dir-num">
-                            {formatter.percent(avgKrProgress / 100)}
-                        </strong>
-                        <SegmentMeter value={avgKrProgress} color="var(--ws)" />
-                    </Link>
-                )}
-                <KpiTile
-                    label={t('Initiatives needing attention')}
-                    icon={Rocket}
-                    value={atRiskInits}
-                    total={data.initiatives.length}
-                    noun={t('initiatives')}
-                    href={linkTo('initiatives')}
-                    percent={
-                        data.initiatives.length
-                            ? Math.round(
-                                  (atRiskInits / data.initiatives.length) * 100,
-                              )
-                            : 0
-                    }
-                    ringSize={44}
-                />
-                {plan && (
-                    <Link href={linkTo('annual')} className="dir-kpi-period">
-                        <span className="dir-eyebrow">
-                            <Clock size={14} aria-hidden="true" />{' '}
-                            {t('Plan period')}
-                        </span>
-                        <strong className="dir-num">
-                            {t('Year :year of :total', {
-                                year: yearNumber,
-                                total: totalYears,
-                            })}
-                        </strong>
-                        <small className="dir-num">
-                            {t(':progress of the plan period passed', {
-                                progress: formatter.percent(elapsed / 100),
-                            })}
-                        </small>
-                        <SegmentMeter value={elapsed} color="var(--accent)" />
-                    </Link>
-                )}
-            </div>
+            <div className="dir-overview-head">
+                <div className="dir-kpis">
+                    <KpiTile
+                        label={t('Objectives on track')}
+                        icon={Target}
+                        value={onTrackObjectives.length}
+                        total={objs.length}
+                        noun={t('objectives')}
+                        href={linkTo('okrs')}
+                        percent={
+                            objs.length
+                                ? Math.round(
+                                      (onTrackObjectives.length / objs.length) *
+                                          100,
+                                  )
+                                : 0
+                        }
+                        ringSize={36}
+                    />
+                    {allKrs.length > 0 && (
+                        <Link href={linkTo('okrs')} className="dir-kpi-period">
+                            <span className="dir-eyebrow">
+                                <Compass size={14} aria-hidden="true" />{' '}
+                                {t('Average key result progress')}
+                            </span>
+                            <strong className="dir-num">
+                                {formatter.percent(avgKrProgress / 100)}
+                            </strong>
+                            <SegmentMeter
+                                value={avgKrProgress}
+                                color="var(--ws)"
+                            />
+                        </Link>
+                    )}
+                    <KpiTile
+                        label={t('Initiatives needing attention')}
+                        icon={Rocket}
+                        value={atRiskInits}
+                        total={data.initiatives.length}
+                        noun={t('initiatives')}
+                        href={linkTo('initiatives')}
+                        percent={
+                            data.initiatives.length
+                                ? Math.round(
+                                      (atRiskInits / data.initiatives.length) *
+                                          100,
+                                  )
+                                : 0
+                        }
+                        ringSize={36}
+                    />
+                    {plan && (
+                        <Link
+                            href={linkTo('annual')}
+                            className="dir-kpi-period"
+                        >
+                            <span className="dir-eyebrow">
+                                <Clock size={14} aria-hidden="true" />{' '}
+                                {t('Plan period')}
+                            </span>
+                            <strong className="dir-num">
+                                {t('Year :year of :total', {
+                                    year: yearNumber,
+                                    total: totalYears,
+                                })}
+                            </strong>
+                            <small className="dir-num">
+                                {t(':progress of the plan period passed', {
+                                    progress: formatter.percent(elapsed / 100),
+                                })}
+                            </small>
+                            <SegmentMeter
+                                value={elapsed}
+                                color="var(--accent)"
+                            />
+                        </Link>
+                    )}
+                </div>
 
-            <div className="dir-bento">
                 {/* 1. Decisions needed this week */}
                 <Panel
-                    className="dir-span-6"
+                    className="dir-overview-decisions"
                     title={
                         <span className="dir-title-with-tip">
                             <span className="v-icon-tile is-sm tone-warning">
@@ -214,7 +224,9 @@ export function OverviewSection({
                         </div>
                     )}
                 </Panel>
+            </div>
 
+            <div className="dir-bento">
                 {/* 2. Off track & at risk watchlist */}
                 <Panel
                     className="dir-span-6"
@@ -318,7 +330,7 @@ export function OverviewSection({
 
                 {/* 3. Single clear Balanced Scorecard perspective summary (no duplicate bar chart) */}
                 <Panel
-                    className="dir-span-7"
+                    className="dir-span-6"
                     title={
                         <span className="dir-title-with-tip">
                             <span className="v-icon-tile is-sm">
