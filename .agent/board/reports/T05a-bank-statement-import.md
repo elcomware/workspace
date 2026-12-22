@@ -11,3 +11,7 @@ Actual dedicated disposable PostgreSQL 17 tests: four passed, 127 assertions, co
 Actual isolated PostgreSQL/Chromium: downloaded exact header template, invalid header rejected, preview then cancelled with no rows persisted, explicit confirmation inserted precisely two synthetic rows (one exact duplicate), signed fractional amount remained unreconciled, duplicate-only and changed-reference conflict both prevented confirmation. French dark phone at 390/320 had no document overflow or JavaScript errors; visual review prompted compact spacing and localized keyboard-accessible file selection. Final whole workflow rerun passed including keyboard focus, translated label and selected filename. Combined client/SSR build and TypeScript, scoped formatting/lint/token checks passed. No production statement, actual bank transaction, customer data, external upload or email.
 
 Real bank-specific feed formats, authorizing a journal match/unmatch, reconciliation closing, forecast and deployment remain separate.
+
+## Hosted static-test correction
+
+The first hosted PHPStan run rejected dynamic Pest test call types. Converted the four regression cases to explicit typed PHPUnit methods and fixture helpers, preserving assertions and production source. Scoped PHPStan including the test and Pint passed. Both isolated SQLite and a fresh dedicated PostgreSQL 17 ran all four tests with 127 assertions successfully; the PostgreSQL exact large decimal case remained covered. No suppression, workflow or import logic change.
