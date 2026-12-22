@@ -6,6 +6,7 @@ use App\Contracts\Sales\ClientAccounts;
 use App\Models\Membership;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Modules\Support\Models\Ticket;
 use Modules\Support\Models\TicketReply;
@@ -32,7 +33,7 @@ it('keeps selected staff history bounded with exact chronological cursor pages',
     $foreignCursor = TicketReply::create(['organization_id' => $org->id, 'ticket_id' => $other->id, 'author' => 'QA', 'body' => 'other-thread']);
     $make = function (int $i) use ($ticket, $org): void {
         $reply = new TicketReply(['organization_id' => $org->id, 'ticket_id' => $ticket->id, 'author' => 'QA', 'from_client' => $i === 1, 'internal' => $i > 2, 'body' => sprintf('Reply-%04d', $i).' '.str_repeat('x', 300)]);
-        $reply->created_at = $i === 500 ? '2026-01-01 00:00:00' : '2026-02-01 00:00:00';
+        $reply->created_at = Carbon::parse($i === 500 ? '2026-01-01 00:00:00' : '2026-02-01 00:00:00');
         $reply->save();
     };
     foreach (range(1, 25) as $i) {
