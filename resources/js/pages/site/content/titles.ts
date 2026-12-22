@@ -17,7 +17,7 @@ export function pageMeta(lang: Lang, path: string) {
         contact: t('Project brief', 'Demande de projet'),
         privacy: t('Privacy', 'Confidentialité'),
         services: 'Services',
-        work: t('Our work', 'Nos projets'),
+        work: t('Design concepts', 'Concepts de design'),
         insights: t('Studio journal', 'Journal du studio'),
         about: t('About', 'À propos'),
         products: t('Products', 'Produits'),
@@ -34,8 +34,8 @@ export function pageMeta(lang: Lang, path: string) {
     const description =
         path === 'careers'
             ? t(
-                  'Browse open positions at Elcomware, see how we hire and try a sample application.',
-                  'Découvrez les postes ouverts chez Elcomware et notre processus de recrutement. Essayez une candidature de démonstration.',
+                  'Browse open positions at Elcomware and discover our recruitment process.',
+                  'Découvrez nos offres d’emploi et les étapes du recrutement.',
               )
             : (detail?.intro ??
               t(

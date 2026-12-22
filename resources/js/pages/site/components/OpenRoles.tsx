@@ -171,8 +171,8 @@ function Application({
     );
 }
 
-function requestedJob() {
-    return new URLSearchParams(location.search).get('job') || '';
+function requestedJob(url: string) {
+    return new URL(url, 'http://localhost').searchParams.get('job') || '';
 }
 
 export function OpenRoles({
@@ -183,8 +183,11 @@ export function OpenRoles({
     publicPage?: boolean;
 }) {
     const t = careerText(lang);
-    const jobs = usePage<{ vacancies: Posting[] }>().props.vacancies;
-    const [choice, setChoice] = useState(publicPage ? requestedJob : '');
+    const { props, url } = usePage<{ vacancies: Posting[] }>();
+    const jobs = props.vacancies;
+    const [choice, setChoice] = useState(() =>
+        publicPage ? requestedJob(url) : '',
+    );
     const [applied, setApplied] = useState('');
     const [query, setQuery] = useState('');
     const heading = useRef<HTMLHeadingElement>(null);
@@ -194,7 +197,7 @@ export function OpenRoles({
     useEffect(() => {
         if (!publicPage) return;
         const restore = () => {
-            setChoice(requestedJob());
+            setChoice(requestedJob(window.location.href));
             setApplied('');
             shouldFocus.current = true;
         };

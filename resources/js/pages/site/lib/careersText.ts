@@ -26,9 +26,9 @@ const copy: Record<string, [string, string]> = {
         ],
     'Meet the studio': ['Découvrir le studio', 'تعرّفوا على الاستوديو'],
     'Explore our work': ['Nos projets', 'استكشف أعمالنا'],
-    'Enable JavaScript to load positions and try the application form.': [
-        'Activez JavaScript pour afficher les postes et essayer le formulaire de candidature.',
-        'فعّلوا جافاسكريبت لعرض الوظائف وتجربة استمارة التقدّم.',
+    'Enable JavaScript to view open positions and apply.': [
+        'Activez JavaScript pour consulter les postes et postuler.',
+        'فعّلوا جافاسكريبت للاطّلاع على الوظائف المتاحة والتقدّم إليها.',
     ],
     'Open positions': ['Postes ouverts', 'الوظائف المتاحة'],
     'Fictional vacancies for testing': [

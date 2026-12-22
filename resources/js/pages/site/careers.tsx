@@ -30,7 +30,7 @@ export default function CareersPage({ lang, path, contact }: SitePageProps) {
                     <OpenRoles lang={lang} publicPage />
                     <noscript>
                         {t(
-                            'Enable JavaScript to load positions and try the application form.',
+                            'Enable JavaScript to view open positions and apply.',
                         )}
                     </noscript>
                 </div>

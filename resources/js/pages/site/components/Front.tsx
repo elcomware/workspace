@@ -1181,7 +1181,7 @@ function Home({
                                     : opened.kind === 'work'
                                       ? t(
                                             'Illustrative concept',
-                                            'Concept fictif',
+                                            'Concept illustratif',
                                         )
                                       : 'Elcomware'}
                             </p>
