@@ -1,4 +1,10 @@
 import { type Translate, msg } from '@/lib/i18n';
+export type NumberingSample = {
+    date: string;
+    year: number | null;
+    sequence: number | null;
+};
+
 export type Scheme = {
     id: number;
     document_type: string;
@@ -13,6 +19,11 @@ export type Scheme = {
     next_number: string;
     next_sequence: number;
     next_year_number: string;
+    samples: {
+        today: NumberingSample;
+        calendar: NumberingSample;
+        fiscal: NumberingSample | null;
+    };
     used: boolean;
     is_default: boolean;
 };
@@ -21,7 +32,6 @@ export type NumberingEntity = {
     id: number;
     name: string;
     code: string;
-    fiscal_year_start_month: number;
     is_primary: boolean;
 };
 
@@ -106,16 +116,11 @@ export function insertableTokens(t: Translate, scopeLabel: string | null) {
 const pad = (value: number, width: number) =>
     String(value).padStart(width, '0');
 
-export function fiscalYearOf(date: Date, startMonth: number): number {
-    const year = date.getFullYear();
-    return startMonth > 1 && date.getMonth() + 1 < startMonth ? year - 1 : year;
-}
-
 /** The same rules as the server: only used to show a preview while typing. */
 export function expandPattern(
     pattern: string,
     sequence: number,
-    date: Date,
+    date: string,
     fiscalYear: number,
     entityCode: string,
     scope: string,
@@ -128,11 +133,11 @@ export function expandPattern(
             }
             switch (token) {
                 case 'YYYY':
-                    return String(date.getFullYear());
+                    return date.slice(0, 4);
                 case 'YY':
-                    return pad(date.getFullYear() % 100, 2);
+                    return date.slice(2, 4);
                 case 'MM':
-                    return pad(date.getMonth() + 1, 2);
+                    return date.slice(5, 7);
                 case 'FY':
                     return String(fiscalYear);
                 case 'ENTITY':
@@ -194,7 +199,7 @@ export function patternProblem(
     const longest = expandPattern(
         pattern,
         Number('9'.repeat(digits)),
-        new Date(2026, 11, 31),
+        '2026-12-31',
         2026,
         'ABCDEFGH',
         'ABCDEF',

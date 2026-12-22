@@ -102,6 +102,11 @@ final class NumberPattern
         return str_contains($pattern, '{ENTITY}') || str_contains($pattern, '{FY}');
     }
 
+    public static function needsFiscalCalendar(string $pattern, string $reset): bool
+    {
+        return $reset === 'fiscal_year' || str_contains($pattern, '{FY}');
+    }
+
     /** The key a counter is stored under for this date: `all`, `2026`, `2026-12` or `FY2026`. */
     public static function periodKey(string $reset, CarbonImmutable $date, int $fiscalYear): string
     {

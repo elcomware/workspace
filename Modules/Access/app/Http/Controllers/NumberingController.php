@@ -38,6 +38,7 @@ final class NumberingController
             'next_number' => $scheme->nextNumber,
             'next_sequence' => $scheme->nextSequence,
             'next_year_number' => $scheme->nextYearNumber,
+            'samples' => $scheme->samples,
             'used' => $scheme->used,
             'is_default' => $scheme->isDefault,
         ], $numbers->schemes($organization->id));
@@ -46,7 +47,6 @@ final class NumberingController
             'id' => $entity->id,
             'name' => $entity->name,
             'code' => $entity->code ?? '',
-            'fiscal_year_start_month' => $entity->fiscalYearStartMonth,
             'is_primary' => $entity->isPrimary,
         ], $entities->forOrganization($organization->id));
 
