@@ -79,6 +79,34 @@ final class FiscalReferenceCalendarTest extends TestCase
         $this->assertDatabaseCount('numbering_counters', 1);
     }
 
+    public function test_rejected_historical_dates_do_not_materialize_a_missing_default_rule(): void
+    {
+        [$org, $entity] = $this->fixture();
+        $this->window($org, $entity, '2027-01-01', '2027-06-30', 7);
+        config(['numbering.types.invoice.pattern' => 'INV-{FY}-{SEQ:2}', 'numbering.types.invoice.reset' => 'fiscal_year']);
+        $rules = DB::table('numbering_schemes')->where('organization_id', $org->id)->where('document_type', 'invoice');
+        $rules->delete();
+        $numbers = app(ReferenceNumbers::class);
+        foreach (['preview', 'next'] as $method) {
+            // Catch inside the caller transaction to prove no partial settings write even if it commits.
+            DB::transaction(function () use ($numbers, $org, $entity, $method): void {
+                try {
+                    $numbers->{$method}($org->id, 'invoice', '2026-12-31', $entity->id);
+                    self::fail('The historical accounting year has not been recorded.');
+                } catch (ValidationException $e) {
+                    self::assertArrayHasKey('date', $e->errors());
+                }
+            });
+            self::assertFalse($rules->exists());
+            $this->assertDatabaseCount('numbering_counters', 0);
+        }
+
+        self::assertSame('INV-2027-01', $numbers->preview($org->id, 'invoice', '2027-06-01', $entity->id));
+        self::assertTrue($rules->exists());
+        $this->assertDatabaseCount('numbering_counters', 0);
+        self::assertSame('INV-2027-01', DB::transaction(fn () => $numbers->next($org->id, 'invoice', '2027-06-01', $entity->id)));
+    }
+
     /** @return array{Organization,LegalEntity} */
     private function fixture(): array
     {

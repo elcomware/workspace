@@ -189,18 +189,42 @@ final class DatabaseReferenceNumbers implements ReferenceNumbers
     private function context(int $organizationId, string $documentType, string $date, ?int $legalEntityId, string $scope, bool $allocate = true): array
     {
         $definition = $this->schemes->definition($documentType);
-        $this->schemes->ensureType($organizationId, $documentType);
-
-        $scheme = null;
-        if ($legalEntityId !== null && $definition['per_entity']) {
-            $own = $this->schemes->find($organizationId, $documentType, $legalEntityId);
-            $scheme = $own !== null && $own->active ? $own : null;
-        }
-        $scheme ??= $this->schemes->find($organizationId, $documentType, null);
-        if ($scheme === null) {
-            throw new InvalidArgumentException("No numbering rule for {$documentType}.");
+        $own = $legalEntityId !== null && $definition['per_entity']
+            ? $this->schemes->find($organizationId, $documentType, $legalEntityId)
+            : null;
+        if ($own !== null && ! $own->active) {
+            $own = null;
         }
 
+        $default = $this->schemes->find($organizationId, $documentType, null);
+        $scheme = $own ?? $default ?? new NumberingScheme(0, $definition['pattern'], $definition['reset'], 1, null, true);
+        $context = $this->schemeContext($organizationId, $documentType, $date, $legalEntityId, $scope, $allocate, $scheme);
+        if ($default !== null) {
+            return $context;
+        }
+
+        // Lazy bootstrap is allowed only for valid requests. Reread the persisted rule in
+        // case another writer supplied it, and roll back this insert if revalidation fails.
+        return DB::transaction(function () use ($context, $own, $scheme, $organizationId, $documentType, $date, $legalEntityId, $scope, $allocate): array {
+            $this->schemes->ensureType($organizationId, $documentType);
+            if ($own !== null) {
+                return $context;
+            }
+            $stored = $this->schemes->find($organizationId, $documentType, null);
+            if ($stored === null) {
+                throw new InvalidArgumentException("No numbering rule for {$documentType}.");
+            }
+            if ($stored->pattern !== $scheme->pattern || $stored->reset !== $scheme->reset) {
+                return $this->schemeContext($organizationId, $documentType, $date, $legalEntityId, $scope, $allocate, $stored);
+            }
+
+            return [...$context, 'scheme' => $stored];
+        });
+    }
+
+    /** @return array{scheme: NumberingScheme, date: CarbonImmutable, fiscal_year: int, entity_code: string, period: string, scope: string} */
+    private function schemeContext(int $organizationId, string $documentType, string $date, ?int $legalEntityId, string $scope, bool $allocate, NumberingScheme $scheme): array
+    {
         $when = CarbonImmutable::parse($date)->startOfDay();
         $requiresFiscal = NumberPattern::needsFiscalCalendar($scheme->pattern, $scheme->reset);
         $entity = $this->entity($organizationId, $legalEntityId, $requiresFiscal && $allocate);
