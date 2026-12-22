@@ -6,6 +6,7 @@ use App\Contracts\Media\MediaSlots;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use League\Flysystem\UnableToWriteFile;
 use Modules\Media\Models\Asset;
 use Modules\Media\Models\MediaItem;
 use Modules\Media\Models\MediaLibrary;
@@ -13,6 +14,7 @@ use Modules\Media\Models\MediaPublicCopy;
 use Modules\Media\Models\MediaRendition;
 use Modules\Media\Models\MediaVersion;
 use RuntimeException;
+use Throwable;
 
 /**
  * The only writer to the public disk. Published copies of an item's current
@@ -54,9 +56,6 @@ final class PublicCopies
             throw new RuntimeException('The item has no file.');
         }
 
-        // Copies of superseded versions go first.
-        $this->removeWhere(MediaPublicCopy::query()->where('item_id', $item->id)->where('version_id', '!=', $version->id)->get());
-
         $ulid = is_string($asset->ulid) && $asset->ulid !== '' ? $asset->ulid : (string) Str::ulid();
         $sources = ['original' => $asset];
         $isRaster = in_array(strtolower($asset->media_type), ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], true);
@@ -71,40 +70,85 @@ final class PublicCopies
             }
         }
 
-        $written = [];
-        foreach ($sources as $preset => $source) {
-            $disk = Storage::disk($this->storage->normalizeDisk($source->disk));
-            if (! $disk->exists($source->object_key)) {
-                continue;
+        $publicDisk = Storage::disk(MediaStorage::PUBLIC_DISK);
+        $superseded = MediaPublicCopy::query()->where('item_id', $item->id)->where('version_id', '!=', $version->id)->get();
+        $supersededPaths = $superseded->pluck('public_path')->flip();
+        $newPaths = [];
+
+        try {
+            $written = DB::transaction(function () use ($item, $library, $version, $ulid, $sources, $publicDisk, $supersededPaths, &$newPaths): array {
+                $written = [];
+                foreach ($sources as $preset => $source) {
+                    $disk = Storage::disk($this->storage->normalizeDisk($source->disk));
+                    if (! $disk->exists($source->object_key)) {
+                        if ($preset === 'original') {
+                            throw new RuntimeException('The original file is missing from storage.');
+                        }
+
+                        continue;
+                    }
+                    $bytes = $disk->get($source->object_key);
+                    if ($bytes === null || ($bytes === '' && $source->bytes > 0)) {
+                        throw new RuntimeException('A file could not be read from private media storage.');
+                    }
+
+                    $ext = strtolower((string) pathinfo($source->object_key, PATHINFO_EXTENSION));
+                    $path = $this->storage->publicCopyKey($item->organization_id, $library->code, $ulid, $preset, $ext !== '' ? $ext : 'bin');
+                    if ($supersededPaths->has($path)) {
+                        throw new RuntimeException('A replacement cannot overwrite a published file from another version.');
+                    }
+                    $sha = hash('sha256', $bytes);
+                    if ($publicDisk->exists($path)) {
+                        // URLs are immutable once written. Even a same-version
+                        // retry must not attempt an in-place repair.
+                        if ($publicDisk->checksum($path, ['checksum_algo' => 'sha256']) !== $sha) {
+                            throw new RuntimeException('An existing public file could not be verified. Keep the existing copy and publish a new version or have an administrator repair storage.');
+                        }
+                    } else {
+                        // Include this path even when a driver partially writes before failing.
+                        $newPaths[] = $path;
+                        if (! $publicDisk->put($path, $bytes)) {
+                            throw UnableToWriteFile::atLocation($path, 'Public media storage rejected the write');
+                        }
+                    }
+
+                    $width = $preset === 'original' ? $version->width_px : $this->renditionWidth($version->id, $preset);
+                    $height = $preset === 'original' ? $version->height_px : $this->renditionHeight($version->id, $preset);
+                    MediaPublicCopy::query()->updateOrCreate(
+                        ['version_id' => $version->id, 'preset' => $preset],
+                        [
+                            'organization_id' => $item->organization_id,
+                            'library_id' => $library->id,
+                            'item_id' => $item->id,
+                            'public_path' => $path,
+                            'media_type' => $source->media_type,
+                            'bytes' => strlen($bytes),
+                            'width_px' => $width,
+                            'height_px' => $height,
+                            'sha256' => $sha,
+                        ],
+                    );
+                    $written[$preset] = $path;
+                }
+
+                return $written;
+            });
+        } catch (Throwable $error) {
+            // Keep the published version intact. Discard only files created
+            // by this attempt if the replacement couldn't be completed.
+            foreach ($newPaths as $path) {
+                try {
+                    if (! $publicDisk->delete($path)) {
+                        report(new RuntimeException('Could not clean up an incomplete public copy: '.$path));
+                    }
+                } catch (Throwable $cleanupError) {
+                    report($cleanupError);
+                }
             }
-            $ext = strtolower((string) pathinfo($source->object_key, PATHINFO_EXTENSION));
-            $path = $this->storage->publicCopyKey($item->organization_id, $library->code, $ulid, $preset, $ext !== '' ? $ext : 'bin');
-            $bytes = (string) $disk->get($source->object_key);
-            Storage::disk(MediaStorage::PUBLIC_DISK)->put($path, $bytes);
-
-            $width = $preset === 'original' ? $version->width_px : $this->renditionWidth($version->id, $preset);
-            $height = $preset === 'original' ? $version->height_px : $this->renditionHeight($version->id, $preset);
-            MediaPublicCopy::query()->updateOrCreate(
-                ['version_id' => $version->id, 'preset' => $preset],
-                [
-                    'organization_id' => $item->organization_id,
-                    'library_id' => $library->id,
-                    'item_id' => $item->id,
-                    'public_path' => $path,
-                    'media_type' => $source->media_type,
-                    'bytes' => strlen($bytes),
-                    'width_px' => $width,
-                    'height_px' => $height,
-                    'sha256' => hash('sha256', $bytes),
-                ],
-            );
-            $written[$preset] = $path;
+            throw $error;
         }
 
-        if (! isset($written['original'])) {
-            throw new RuntimeException('The original file is missing from storage.');
-        }
-
+        $this->removeWhere($superseded);
         $this->slots->forget($item->organization_id);
 
         return $written;
@@ -146,12 +190,14 @@ final class PublicCopies
     {
         $disk = Storage::disk(MediaStorage::PUBLIC_DISK);
         foreach ($copies as $copy) {
-            if ($disk->exists($copy->public_path)) {
-                $disk->delete($copy->public_path);
+            if ($disk->exists($copy->public_path) && ! $disk->delete($copy->public_path)) {
+                throw new RuntimeException('Public media storage could not remove the published copy.');
             }
             $dir = dirname($copy->public_path);
             if ($disk->exists($dir) && $disk->files($dir) === []) {
-                $disk->deleteDirectory($dir);
+                if (! $disk->deleteDirectory($dir)) {
+                    report(new RuntimeException('Could not remove an empty public media directory: '.$dir));
+                }
             }
             $copy->delete();
         }
