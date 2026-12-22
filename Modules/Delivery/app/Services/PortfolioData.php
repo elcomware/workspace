@@ -25,10 +25,10 @@ final class PortfolioData
         $gates = DB::table('phase_gates')->whereIn('project_id', $ids)->orderByDesc('revision')->get()->unique('phase_id')->keyBy('phase_id');
         $approved = DB::table('change_requests')->where('organization_id', $org->id)->where('decision', 'Approved')->groupBy('project_id')->selectRaw('project_id,sum(cost_delta) as delta,sum(days_delta) as days')->get()->keyBy('project_id');
         $costs = [];
-        foreach (DB::table('time_entries as t')->join('tasks as j', 't.task_id', '=', 'j.id')->where('t.organization_id', $org->id)->select('j.project_id', 't.worked_on', 'j.phase_id', 'j.id', 'j.title', 't.minutes')->get() as $row) {
+        foreach (DB::table('time_entries as t')->join('tasks as j', 't.task_id', '=', 'j.id')->where('t.organization_id', $org->id)->whereIn('j.project_id', $ids)->select('j.project_id', 't.worked_on', 'j.phase_id', 'j.id', 'j.title', 't.minutes')->get() as $row) {
             $costs[$row->project_id][] = [$row->worked_on, 'time', $row->minutes / 60 * ($charters->get($row->project_id)->hourly_rate ?? 0), $row->title.' · '.$row->minutes.' min', $row->phase_id, $row->id];
         }
-        foreach (DB::table('project_delivery_logs')->where('organization_id', $org->id)->get() as $row) {
+        foreach (DB::table('project_delivery_logs')->where('organization_id', $org->id)->whereIn('project_id', $ids)->get() as $row) {
             $costs[$row->project_id][] = [$row->logged_on, 'logs', (float) $row->cost, $row->title, null, null];
         }
         if (app()->bound(ProjectExpenses::class)) {
