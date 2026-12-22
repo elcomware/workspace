@@ -1,5 +1,5 @@
 import { useFormat } from '@/lib/format';
-import { useT } from '@/lib/i18n';
+import { msg, useT } from '@/lib/i18n';
 import { Link } from '@inertiajs/react';
 import { useState } from 'react';
 import {
@@ -20,11 +20,12 @@ import { PersonAvatar } from '@/components/v11/PersonAvatar';
 import { KpiTile, SegmentMeter } from '@/components/v11/charts';
 import { StatusPill } from './StatusPill';
 import {
-    PERSPECTIVE_QUESTIONS,
+    perspectiveLabel,
+    perspectiveQuestion,
     fmtConfidence,
     fmtDate,
     fmtNum,
-    pluralize,
+    type DecisionItem,
     type DirectionData,
     type DirectionSection,
     type PlanInfo,
@@ -42,7 +43,34 @@ export function OverviewSection({
     onOpenRecord: (section: DirectionSection, recordId: number) => void;
 }) {
     const formatter = useFormat();
-    const { t } = useT();
+    const { t, tc } = useT();
+    const decisionKinds: Record<string, string> = {
+        'Objective recovery': msg('Objective recovery'),
+        'Initiative decision': msg('Initiative decision'),
+        'Quarterly review': msg('Quarterly review'),
+    };
+    const decisionPercent = (value: number) =>
+        formatter.percent(value / 100, Number.isInteger(value) ? 0 : 1);
+    const decisionReason = (reason: DecisionItem['reason']) => {
+        switch (reason.type) {
+            case 'objective':
+                return t('Off track at :progress (confidence :confidence).', {
+                    progress: decisionPercent(reason.progress),
+                    confidence: decisionPercent(reason.confidence),
+                });
+            case 'paused':
+                return t('Paused — confirm resume date or reallocate budget.');
+            case 'behind':
+                return t('Behind plan (:progress).', {
+                    progress: decisionPercent(reason.progress),
+                });
+            case 'agenda':
+                return tc(
+                    ':count agenda item ready for review.|:count agenda items ready for review.',
+                    reason.count,
+                );
+        }
+    };
     const [watchExpanded, setWatchExpanded] = useState(false);
     const decisionLabels: Partial<Record<DirectionSection, string>> = {
         okrs: t('Review objective'),
@@ -198,11 +226,13 @@ export function OverviewSection({
                                     <div className="dir-feed-main">
                                         <strong>{d.title}</strong>
                                         <small>
-                                            {d.kind}
+                                            {decisionKinds[d.kind]
+                                                ? t(decisionKinds[d.kind])
+                                                : d.kind}
                                             {d.scheduledOn
                                                 ? ` · ${fmtDate(formatter, d.scheduledOn)}`
                                                 : ''}{' '}
-                                            · {d.reason}
+                                            · {decisionReason(d.reason)}
                                         </small>
                                     </div>
                                     <div className="dir-row-actions">
@@ -266,9 +296,15 @@ export function OverviewSection({
                                         <div className="dir-feed-main">
                                             <strong>{obj.title}</strong>
                                             <small>
-                                                {obj.perspectiveName} ·{' '}
-                                                {obj.unitName} ·{' '}
-                                                {Math.round(obj.progress)}%
+                                                {perspectiveLabel(
+                                                    obj.perspectiveCode,
+                                                    obj.perspectiveName,
+                                                    t,
+                                                )}{' '}
+                                                · {obj.unitName} ·{' '}
+                                                {formatter.percent(
+                                                    obj.progress / 100,
+                                                )}
                                             </small>
                                         </div>
                                         <StatusPill status={obj.status} />
@@ -288,17 +324,20 @@ export function OverviewSection({
                                         <div className="dir-feed-main">
                                             <strong>{kpi.name}</strong>
                                             <small>
-                                                Indicator ·{' '}
-                                                {fmtNum(
-                                                    formatter,
-                                                    kpi.actual,
-                                                    kpi.unit,
-                                                )}{' '}
-                                                of{' '}
-                                                {fmtNum(
-                                                    formatter,
-                                                    kpi.target,
-                                                    kpi.unit,
+                                                {t(
+                                                    'Indicator · :actual of :target',
+                                                    {
+                                                        actual: fmtNum(
+                                                            formatter,
+                                                            kpi.actual,
+                                                            kpi.unit,
+                                                        ),
+                                                        target: fmtNum(
+                                                            formatter,
+                                                            kpi.target,
+                                                            kpi.unit,
+                                                        ),
+                                                    },
                                                 )}
                                             </small>
                                         </div>
@@ -338,11 +377,12 @@ export function OverviewSection({
                                 <CheckCircle2 size={17} aria-hidden="true" />
                             </span>
                             {t('Progress by perspective')}
-                            <HelpTip label="Balanced Scorecard perspectives">
-                                We view the strategy from four connected angles:
-                                Financial (sustainability), Customer (value to
-                                partners), Internal process (speed and quality),
-                                and Learning and growth (team capability).
+                            <HelpTip
+                                label={t('Balanced Scorecard perspectives')}
+                            >
+                                {t(
+                                    'We view the strategy from four connected angles: Financial (sustainability), Customer (value to partners), Internal process (speed and quality), and Learning and growth (team capability).',
+                                )}
                             </HelpTip>
                         </span>
                     }
@@ -354,18 +394,24 @@ export function OverviewSection({
                         {data.perspectives.map((p) => (
                             <div key={p.id} className="dir-persp-row">
                                 <span className="dir-persp-name">
-                                    <strong>{p.name}</strong>
+                                    <strong>
+                                        {perspectiveLabel(p.code, p.name, t)}
+                                    </strong>
                                     <small>
-                                        {PERSPECTIVE_QUESTIONS[p.code] ??
-                                            pluralize(
+                                        {[
+                                            perspectiveQuestion(
+                                                p.code,
+                                                p.name,
+                                                p.description,
+                                                t,
+                                            ),
+                                            tc(
+                                                ':count objective|:count objectives',
                                                 p.objectiveCount,
-                                                'objective',
-                                            )}{' '}
-                                        ·{' '}
-                                        {pluralize(
-                                            p.objectiveCount,
-                                            'objective',
-                                        )}
+                                            ),
+                                        ]
+                                            .filter(Boolean)
+                                            .join(' · ')}
                                     </small>
                                 </span>
                                 <SegmentMeter
@@ -373,7 +419,7 @@ export function OverviewSection({
                                     color={`var(${p.colorToken})`}
                                 />
                                 <b className="dir-num">
-                                    {Math.round(p.averageProgress)}%
+                                    {formatter.percent(p.averageProgress / 100)}
                                 </b>
                             </div>
                         ))}
@@ -382,7 +428,9 @@ export function OverviewSection({
                     {onTrackObjectives.length > 0 && (
                         <>
                             <div className="dir-divider" role="presentation" />
-                            <h3 className="dir-subhead">On track objectives</h3>
+                            <h3 className="dir-subhead">
+                                {t('On track objectives')}
+                            </h3>
                             <div className="dir-feed">
                                 {onTrackObjectives.slice(0, 4).map((obj) => (
                                     <button
@@ -401,8 +449,11 @@ export function OverviewSection({
                                         <div className="dir-feed-main">
                                             <strong>{obj.title}</strong>
                                             <small className="dir-num">
-                                                {Math.round(obj.progress)}%
-                                                complete
+                                                {t(':progress complete', {
+                                                    progress: formatter.percent(
+                                                        obj.progress / 100,
+                                                    ),
+                                                })}
                                             </small>
                                         </div>
                                         <StatusPill status={obj.status} />

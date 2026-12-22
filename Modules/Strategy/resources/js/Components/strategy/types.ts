@@ -1,5 +1,5 @@
 import { type Formatter } from '@/lib/format';
-import { type Translate } from '@/lib/i18n';
+import { msg, type Translate } from '@/lib/i18n';
 export type DirectionSection =
     | 'overview'
     | 'map'
@@ -229,7 +229,11 @@ export type DecisionItem = {
     id: string;
     kind: string;
     title: string;
-    reason: string;
+    reason:
+        | { type: 'objective'; progress: number; confidence: number }
+        | { type: 'paused' }
+        | { type: 'behind'; progress: number }
+        | { type: 'agenda'; count: number };
     scheduledOn?: string | null;
     status: string;
     section: DirectionSection;
@@ -398,8 +402,34 @@ export function pluralize(
 }
 
 export const PERSPECTIVE_QUESTIONS: Record<string, string> = {
-    financial: 'Are we financially sustainable?',
-    customer: 'Are partners and users well served?',
-    process: 'Are our workflows fast and reliable?',
-    learning: 'Are our teams growing and independent?',
+    financial: msg('Are we financially sustainable?'),
+    customer: msg('Are partners and users well served?'),
+    process: msg('Are our workflows fast and reliable?'),
+    learning: msg('Are our teams growing and independent?'),
 };
+
+const STANDARD_PERSPECTIVE_NAMES: Record<string, string> = {
+    financial: msg('Financial'),
+    customer: msg('Customer'),
+    process: msg('Internal Process'),
+    learning: msg('Learning & Growth'),
+};
+
+export function perspectiveLabel(
+    code: string,
+    name: string,
+    t: Translate,
+): string {
+    return STANDARD_PERSPECTIVE_NAMES[code] === name ? t(name) : name;
+}
+export function perspectiveQuestion(
+    code: string,
+    name: string,
+    description: string,
+    t: Translate,
+): string {
+    return STANDARD_PERSPECTIVE_NAMES[code] === name &&
+        PERSPECTIVE_QUESTIONS[code]
+        ? t(PERSPECTIVE_QUESTIONS[code])
+        : description;
+}
