@@ -1,6 +1,5 @@
-import { Head, usePage } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import {
-    Building2,
     CalendarCheck2,
     CalendarRange,
     ChartLine,
@@ -15,6 +14,7 @@ import {
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/v11/Button';
 import { Panel } from '@/components/v11/Panel';
+import { useT } from '@/lib/i18n';
 import {
     WorkspaceNav,
     type WorkspaceItem,
@@ -74,6 +74,7 @@ export default function StrategyIndex({
     choices,
     direction,
 }: Props) {
+    const { t } = useT();
     const base = `/work/${organization.slug}/strategy`;
     const activePlan: PlanInfo | null =
         direction.plans.find((p) => p.id === direction.activePlanId) ??
@@ -210,16 +211,6 @@ export default function StrategyIndex({
         },
     ];
 
-    const navFooter: WorkspaceItem[] = [
-        {
-            label: 'Business units',
-            href: `${base}?view=units`,
-            icon: Building2,
-            count: direction.unitTree.length,
-            active: section === 'units',
-        },
-    ];
-
     const currentYear = direction.activeYear ?? activePlan?.start ?? 2026;
     const totalYears = activePlan
         ? Math.max(1, activePlan.end - activePlan.start + 1)
@@ -228,6 +219,24 @@ export default function StrategyIndex({
         ? Math.min(totalYears, Math.max(1, currentYear - activePlan.start + 1))
         : 1;
 
+    if (section === 'units') {
+        return (
+            <div className="dir-root">
+                <Head title={t('Business units')} />
+                <UnitsSection
+                    data={direction}
+                    orgSlug={organization.slug}
+                    selectedId={openId}
+                    onSelectId={selectRecord}
+                    onOpenObjective={(id) =>
+                        router.get(buildHref('okrs', null, id))
+                    }
+                    onOpenKpi={(id) => router.get(buildHref('kpis', null, id))}
+                />
+            </div>
+        );
+    }
+
     return (
         <div className="dir-root">
             <Head title={`Direction · ${activePlan?.name ?? 'Strategy'}`} />
@@ -235,7 +244,6 @@ export default function StrategyIndex({
                 storageKey={`dir-nav:${direction.me}:${organization.id}`}
                 label="Direction navigation"
                 items={navItems}
-                footer={navFooter}
                 switcher={
                     direction.plans.length > 0 && activePlan
                         ? {
@@ -370,16 +378,6 @@ export default function StrategyIndex({
                             orgSlug={organization.slug}
                             selectedId={openId}
                             onSelectId={selectRecord}
-                        />
-                    )}
-                    {section === 'units' && (
-                        <UnitsSection
-                            data={direction}
-                            orgSlug={organization.slug}
-                            selectedId={openId}
-                            onSelectId={selectRecord}
-                            onOpenObjective={(id) => goSection('okrs', id)}
-                            onOpenKpi={(id) => goSection('kpis', id)}
                         />
                     )}
                 </div>

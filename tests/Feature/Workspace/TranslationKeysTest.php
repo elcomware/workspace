@@ -4,7 +4,7 @@ use App\Support\JurisdictionLabels;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\File;
 
-it('ships English and French for the converted screens', function () {
+it('ships English and French for the words on the converted screens', function () {
     $root = base_path();
     $paths = [
         $root.'/Modules/Access/resources/js/Pages/access/entities.tsx',
@@ -14,6 +14,9 @@ it('ships English and French for the converted screens', function () {
         $root.'/Modules/Finance/resources/js/Components/finance/ChartSection.tsx',
         $root.'/Modules/Portal/resources/js/Components/ClientShell.tsx',
         $root.'/resources/js/components/workspace/staff-navigation.ts',
+        $root.'/Modules/People/resources/js/Pages/people/index.tsx',
+        $root.'/Modules/People/resources/js/Components/people/PeopleDesk.tsx',
+        $root.'/Modules/People/resources/js/Components/people/TeamDesk.tsx',
         $root.'/resources/js/components/v11/DataTable.tsx',
         $root.'/app/Support/JurisdictionLabels.php',
         $root.'/app/Support/Numbering/NumberPattern.php',

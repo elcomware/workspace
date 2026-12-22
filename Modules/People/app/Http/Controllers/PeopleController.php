@@ -33,12 +33,18 @@ final class PeopleController
 {
     public function __construct(private readonly AccessControl $access) {}
 
-    public function index(Request $request, Organization $organization, PeopleDashboardData $data): Response
+    public function index(Request $request, Organization $organization, PeopleDashboardData $data): Response|RedirectResponse
     {
         /** @var Membership $membership */
         $membership = $request->attributes->get('active_membership');
 
-        return Inertia::render('people/index', $data->forOrganization($organization, $membership));
+        $props = $data->forOrganization($organization, $membership);
+        if ($request->query('view') === 'team' && ! $props['canAssignTasks']) {
+            // The former read-only Team view was the same organisation chart.
+            return redirect()->route('people.index', ['organization' => $organization->slug, 'view' => 'organisation']);
+        }
+
+        return Inertia::render('people/index', $props);
     }
 
     public function storePosition(Request $request, Organization $organization, CreatePosition $action): RedirectResponse
