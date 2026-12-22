@@ -12,13 +12,13 @@ Strategy now owns typed, tenant-bound contribution assignments and immutable mea
 
 ## Checks
 
-| Check | Command | Real final output |
-| --- | --- | --- |
-| Focused SQLite | `vendor/bin/pest tests/Feature/Workspace/Strategy/StrategicContributionTest.php` | 1 passed, 32 assertions |
-| Focused PostgreSQL 17 | Same test in isolated `elcomware_freshcheck` | 1 passed, 33 assertions |
-| PHPStan | `vendor/bin/phpstan analyse --no-progress --memory-limit=1G` | `{"tool":"phpstan","result":"passed","errors":0}` |
-| Pint | `vendor/bin/pint --test <changed PHP files>` | `{"tool":"pint","result":"passed"}` |
-| Full repository checks | GitHub Actions exact commit | Pending hosted run; do not merge unless green |
+| Check                  | Command                                                                          | Real final output                                 |
+| ---------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Focused SQLite         | `vendor/bin/pest tests/Feature/Workspace/Strategy/StrategicContributionTest.php` | 1 passed, 32 assertions                           |
+| Focused PostgreSQL 17  | Same test in isolated `elcomware_freshcheck`                                     | 1 passed, 33 assertions                           |
+| PHPStan                | `vendor/bin/phpstan analyse --no-progress --memory-limit=1G`                     | `{"tool":"phpstan","result":"passed","errors":0}` |
+| Pint                   | `vendor/bin/pint --test <changed PHP files>`                                     | `{"tool":"pint","result":"passed"}`               |
+| Full repository checks | GitHub Actions exact commit                                                      | Pending hosted run; do not merge unless green     |
 
 ## Screenshots
 
