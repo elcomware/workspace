@@ -28,7 +28,7 @@ final class SyncNumberingCounters extends Command
         $organizationOption = $this->option('organization');
         // Giving old tickets references is an explicit scoped operation, never a side effect of a routine counter sync.
         if ($onlyType === 'support_ticket' && $organizationOption !== null
-            && (! is_scalar($organizationOption) || ! ctype_digit((string) $organizationOption) || (int) $organizationOption < 1
+            && (! ctype_digit($organizationOption) || (int) $organizationOption < 1
                 || ! DB::table('organizations')->where('id', (int) $organizationOption)->exists())) {
             $this->error('Choose an existing organisation for support reference backfill.');
 
