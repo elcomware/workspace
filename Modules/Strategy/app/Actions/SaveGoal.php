@@ -56,11 +56,21 @@ final class SaveGoal
                 );
                 $objective = $existing->first(fn (Objective $o): bool => (int) $o->getAttribute('plan_year') === $year)
                     ?? new Objective(['organization_id' => $organization->id, 'goal_key' => $key, 'weight' => '0.0000', 'parent_id' => null]);
-                $previousIndicator = $objective->exists
-                    ? Indicator::query()->where('organization_id', $organization->id)->where('objective_id', $objective->id)->orderBy('id')->lockForUpdate()->first()
-                    : null;
+                $previousIndicators = $objective->exists
+                    ? Indicator::query()->where('organization_id', $organization->id)->where('objective_id', $objective->id)->orderBy('id')->lockForUpdate()->get()
+                    : collect();
+                if ($objective->exists) {
+                    $objective->refresh();
+                }
+                $previousIndicator = $previousIndicators->first();
+                $objectiveMoved = $objective->annual_plan_id !== $annualPlan->id || $objective->pillar !== strtolower($data['area']);
+                if ($objectiveMoved) {
+                    foreach ($previousIndicators as $attached) {
+                        $this->guard->ensureUnchanged($attached, [], true);
+                    }
+                }
                 if ($previousIndicator !== null) {
-                    $this->guard->ensureUnchanged($previousIndicator, ['unit' => $data['symbol'], 'direction' => $data['lower'] ? 'decrease' : 'increase', 'method' => $data['method']], $objective->annual_plan_id !== $annualPlan->id || $objective->pillar !== strtolower($data['area']));
+                    $this->guard->ensureUnchanged($previousIndicator, ['unit' => $data['symbol'], 'direction' => $data['lower'] ? 'decrease' : 'increase', 'method' => $data['method']]);
                 }
                 $objective->fill([
                     'annual_plan_id' => $annualPlan->id,

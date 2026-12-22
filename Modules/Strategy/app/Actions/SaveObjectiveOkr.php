@@ -6,11 +6,14 @@ use App\Contracts\Access\AuditTrail;
 use App\Contracts\Access\OrganizationUnits;
 use App\Models\Membership;
 use App\Models\Organization;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Strategy\Models\AnnualPlan;
+use Modules\Strategy\Models\Indicator;
 use Modules\Strategy\Models\Objective;
 use Modules\Strategy\Models\StrategicPlan;
 use Modules\Strategy\Models\StrategyPerspective;
+use Modules\Strategy\Services\IndicatorMetricGuard;
 
 /**
  * Creates or updates a Balanced Scorecard / OKR objective with perspective,
@@ -22,6 +25,7 @@ final class SaveObjectiveOkr
     public function __construct(
         private readonly AuditTrail $audit,
         private readonly OrganizationUnits $units,
+        private readonly IndicatorMetricGuard $guard,
     ) {}
 
     /**
@@ -116,8 +120,25 @@ final class SaveObjectiveOkr
         ];
 
         if ($existing !== null) {
-            $existing->update($payload);
-            $objective = $existing->refresh();
+            $objective = DB::transaction(function () use ($organization, $existing, $payload): Objective {
+                $indicators = Indicator::query()->where('organization_id', $organization->id)->where('objective_id', $existing->id)->orderBy('id')->lockForUpdate()->get();
+                $current = $existing->refresh();
+                $moved = false;
+                foreach (['annual_plan_id', 'pillar', 'parent_id', 'perspective_id', 'period', 'level', 'team_name'] as $attribute) {
+                    if ((string) $current->getAttribute($attribute) !== (string) $payload[$attribute]) {
+                        $moved = true;
+                        break;
+                    }
+                }
+                if ($moved) {
+                    foreach ($indicators as $indicator) {
+                        $this->guard->ensureUnchanged($indicator, [], true);
+                    }
+                }
+                $current->update($payload);
+
+                return $current->refresh();
+            });
             $action = 'strategy.objective.updated';
         } else {
             $objective = Objective::create([

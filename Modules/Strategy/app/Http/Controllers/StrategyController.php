@@ -150,7 +150,7 @@ final class StrategyController
             throw ValidationException::withMessages(['goal' => 'Define the measure for this objective first.']);
         }
 
-        $readings->handle($organization, $actor, $indicator->id, (string) $data['date'], number_format((float) $data['value'], 6, '.', ''), trim((string) $data['note']), true);
+        $readings->handle($organization, $actor, $indicator->id, (string) $data['date'], number_format((float) $data['value'], 6, '.', ''), trim((string) $data['note']), true, 'goal');
         $this->audit->record($organization, $actor, 'strategy.measurement.recorded', 'indicator', $indicator->id, ['date' => $data['date'], 'value' => $data['value']]);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Measurement recorded']);

@@ -1,5 +1,6 @@
 <?php
 
+use App\Contracts\Access\AccessControl;
 use App\Models\Membership;
 use App\Models\User;
 use Illuminate\Validation\ValidationException;
@@ -7,6 +8,8 @@ use Modules\Access\Actions\BootstrapOrganization;
 use Modules\Access\Models\Unit;
 use Modules\Strategy\Actions\ImportKpiMeasurementsCsv;
 use Modules\Strategy\Actions\RecordManualIndicatorReading;
+use Modules\Strategy\Actions\SaveGoal;
+use Modules\Strategy\Actions\SaveObjectiveOkr;
 use Modules\Strategy\Models\AnnualPlan;
 use Modules\Strategy\Models\Indicator;
 use Modules\Strategy\Models\KeyResult;
@@ -14,6 +17,7 @@ use Modules\Strategy\Models\Measurement;
 use Modules\Strategy\Models\Objective;
 use Modules\Strategy\Models\StrategicPlan;
 use Modules\Strategy\Services\IndicatorSourcePolicies;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 it('refuses manual writes through both routes or CSV for a configured source but preserves manual windows', function () {
     $this->travelTo(now()->setDate(2026, 12, 22));
@@ -39,4 +43,42 @@ it('refuses manual writes through both routes or CSV for a configured source but
     expect($writer->handle($org, $founder, $indicator->id, '2026-12-21', '12.345678', 'Correction')->actual)->toBe('12.345678');
     expect(fn () => $source->configure($org, $founder, $indicator->id, ['period_start' => '2026-12-21', 'period_end' => '2026-12-22', 'source' => 'key_result', 'reducer' => 'latest', 'key_result_id' => $kr->id, 'reason' => 'Blocked historical overlap']))->toThrow(ValidationException::class);
     $this->travelBack();
+});
+
+it('protects secondary attached indicators from shared objective scope changes', function () {
+    $user = User::factory()->create();
+    $org = app(BootstrapOrganization::class)->handle($user, 'Scope guards', 'scope-guards', 'XOF');
+    $member = Membership::query()->where('organization_id', $org->id)->firstOrFail();
+    $unit = Unit::create(['organization_id' => $org->id, 'name' => 'Direction', 'code' => 'DIR']);
+    $other = Unit::create(['organization_id' => $org->id, 'name' => 'Operations', 'code' => 'OPS']);
+    $plan = StrategicPlan::create(['organization_id' => $org->id, 'name' => '2026 plan', 'starts' => '2026-01-01', 'ends' => '2026-12-31', 'purpose' => 'Better work', 'status' => 'active', 'owner_id' => $member->id]);
+    $data = ['title' => 'Safe workplace', 'audience' => null, 'area' => 'purpose', 'unit_id' => $unit->id, 'owner_id' => $member->id, 'measure' => 'Compliance', 'symbol' => '%', 'method' => 'latest', 'baseline' => 30.0, 'lower' => false, 'annual' => [2026 => ['target' => 65, 'task' => 'Improve compliance']]];
+    $goals = app(SaveGoal::class);
+    $key = $goals->handle($org, $member, $plan, null, $data);
+    $objective = $goals->thread($org->id, $plan->id, $key)->first();
+    expect($objective)->toBeInstanceOf(Objective::class);
+    $secondary = Indicator::create(['organization_id' => $org->id, 'objective_id' => $objective->id, 'name' => 'Secondary', 'unit' => '%', 'baseline' => '0', 'target' => '100', 'direction' => 'increase', 'cadence' => 'annual']);
+    app(IndicatorSourcePolicies::class)->configure($org, $member, $secondary->id, ['period_start' => '2026-01-01', 'period_end' => '2026-12-31', 'source' => 'manual', 'reducer' => 'latest', 'reason' => 'Historical policy']);
+    expect(fn () => $goals->handle($org, $member, $plan, $key, array_replace($data, ['unit_id' => $other->id])))->toThrow(ValidationException::class);
+    expect(fn () => $goals->handle($org, $member, $plan, $key, array_replace($data, ['area' => 'people'])))->toThrow(ValidationException::class);
+    expect(fn () => app(SaveObjectiveOkr::class)->handle($org, $member, $objective, ['plan_id' => $plan->id, 'title' => 'Moved', 'unit_id' => $other->id, 'owner_id' => $member->id]))->toThrow(ValidationException::class);
+    expect($objective->refresh()->pillar)->toBe('purpose')->and($objective->annualPlan->unit_id)->toBe($unit->id);
+    $goals->handle($org, $member, $plan, $key, array_replace($data, ['title' => 'Renamed']));
+    expect($objective->refresh()->title)->toBe('Renamed');
+});
+
+it('rechecks active membership inside the locked manual writer for every caller', function () {
+    $user = User::factory()->create();
+    $org = app(BootstrapOrganization::class)->handle($user, 'Revoked writer', 'revoked-writer', 'XOF');
+    $member = Membership::query()->where('organization_id', $org->id)->firstOrFail();
+    $unit = Unit::create(['organization_id' => $org->id, 'name' => 'Direction', 'code' => 'DIR']);
+    $plan = StrategicPlan::create(['organization_id' => $org->id, 'name' => '2026 plan', 'starts' => '2026-01-01', 'ends' => '2026-12-31', 'purpose' => 'Better work', 'status' => 'active', 'owner_id' => $member->id]);
+    $annual = AnnualPlan::create(['organization_id' => $org->id, 'plan_id' => $plan->id, 'year' => 2026, 'unit_id' => $unit->id, 'owner_id' => $member->id]);
+    $objective = Objective::create(['organization_id' => $org->id, 'annual_plan_id' => $annual->id, 'pillar' => 'purpose', 'title' => 'Safe workplace', 'owner_id' => $member->id, 'weight' => '100', 'due_on' => '2026-12-31']);
+    $indicator = Indicator::create(['organization_id' => $org->id, 'objective_id' => $objective->id, 'owner_id' => $member->id, 'name' => 'Compliance', 'unit' => '%', 'baseline' => '30', 'target' => '65', 'direction' => 'increase', 'cadence' => 'monthly']);
+    $this->mock(AccessControl::class)->shouldReceive('activeMembership')->times(3)->andReturnNull();
+    foreach (['kpi', 'goal', 'csv'] as $scope) {
+        expect(fn () => app(RecordManualIndicatorReading::class)->handle($org, $member, $indicator->id, '2026-12-01', '42', 'Stale membership', scope: $scope))->toThrow(HttpException::class);
+    }
+    expect(Measurement::query()->where('organization_id', $org->id)->count())->toBe(0);
 });

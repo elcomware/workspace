@@ -90,7 +90,7 @@ final class ImportKpiMeasurementsCsv
             }
 
             try {
-                $this->readings->handle($organization, $actor, $indicator->id, $date, number_format((float) $valRaw, 6, '.', ''), $note !== '' ? mb_substr($note, 0, 1000) : 'CSV import');
+                $this->readings->handle($organization, $actor, $indicator->id, $date, number_format((float) $valRaw, 6, '.', ''), $note !== '' ? mb_substr($note, 0, 1000) : 'CSV import', scope: 'csv');
             } catch (ValidationException $exception) {
                 $skipped++;
                 $errors[] = "Row {$rowNo}: ".$exception->getMessage();
