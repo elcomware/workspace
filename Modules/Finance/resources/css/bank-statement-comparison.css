@@ -86,3 +86,12 @@
     gap: 8px;
     overflow-wrap: anywhere;
 }
+
+.bank-reconcile-recorded-detail {
+    background: var(--surface);
+    box-shadow: var(--cut-well);
+    border-radius: var(--r-sm);
+    padding: 0.65rem;
+    margin-block: 0.35rem;
+    min-inline-size: 0;
+}

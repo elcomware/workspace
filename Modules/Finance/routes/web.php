@@ -12,6 +12,8 @@ use Modules\Finance\Http\Controllers\InvoiceTaxConfigurationReviewController;
 use Modules\Finance\Http\Controllers\ManagementBalanceSheetController;
 use Modules\Finance\Http\Controllers\ManagementProfitAndLossController;
 use Modules\Finance\Http\Controllers\PostedCashMovementsController;
+use Modules\Finance\Http\Controllers\RecordedBankReconciliationEvidenceController;
+use Modules\Finance\Http\Controllers\RecordedBankReconciliationHistoryController;
 use Modules\Finance\Http\Controllers\ReviewedDraftInvoiceTaxEstimateController;
 use Modules\Finance\Http\Middleware\EnsureFinanceRead;
 
@@ -54,6 +56,8 @@ Route::middleware(['auth', 'verified', 'org.member'])
         Route::post('/bank-reconciliations/preview', [BankReconciliationController::class, 'preview'])->name('bank-reconciliations.preview');
         Route::post('/bank-reconciliations', [BankReconciliationController::class, 'store'])->name('bank-reconciliations.store');
         Route::get('/bank-reconciliations', [BankReconciliationController::class, 'history'])->name('bank-reconciliations.history');
+        Route::get('/bank-reconciliations/history', RecordedBankReconciliationHistoryController::class)->middleware(EnsureFinanceRead::class)->name('bank-reconciliations.history-page');
+        Route::get('/bank-reconciliations/{record}/evidence', RecordedBankReconciliationEvidenceController::class)->whereNumber('record')->middleware(EnsureFinanceRead::class)->name('bank-reconciliations.evidence');
         Route::get('/bank-matches/candidates', [BankTransactionMatchController::class, 'candidates'])->name('bank-matches.candidates');
         Route::post('/bank-matches', [BankTransactionMatchController::class, 'store'])->name('bank-matches.store');
         Route::delete('/bank-matches', [BankTransactionMatchController::class, 'destroy'])->name('bank-matches.destroy');
