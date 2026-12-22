@@ -3,6 +3,8 @@
 namespace Tests\Feature\Workspace\Operations;
 
 use App\Contracts\Access\Approvals;
+use App\Contracts\Access\PendingApprovals;
+use App\Contracts\Workspace\PriorityContext;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
@@ -49,6 +51,10 @@ final class ProcurementApprovalWorkflowTest extends TestCase
         $this->assertDatabaseCount('approval_requests', 1);
         $this->assertDatabaseHas('approval_requests', ['id' => $submitted->approval_id, 'organization_id' => $org->id, 'protected_purpose' => 'procurement_order', 'status' => 'pending']);
         $this->assertDatabaseHas('approval_steps', ['request_id' => $submitted->approval_id, 'approver_id' => $reviewer->id, 'decision' => 'pending']);
+        $context = new PriorityContext($org->id, $org->slug, $reviewerUser->id, $reviewer->id, ['approvals.decide', 'operations.manage'], '2026-12-01');
+        $this->assertSame([], app(PendingApprovals::class)->priorities($context));
+        $this->assertSame(1, app(PendingApprovals::class)->awaiting($org->id, $reviewer->id)->count);
+
         try {
             $submit->handle($org, $owner, $draft, $reviewer->id);
             $this->fail('Double submission should be rejected.');

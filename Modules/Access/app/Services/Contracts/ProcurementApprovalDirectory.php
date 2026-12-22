@@ -71,9 +71,13 @@ final class ProcurementApprovalDirectory implements ProcurementApprovals
     public function open(Organization $org, Membership $actor, int $reviewerId, string $binding): int
     {
         return DB::transaction(function () use ($org, $actor, $reviewerId, $binding): int {
-            $requester = $this->current($org, $actor->id);
+            // Reciprocal submissions on different orders must acquire the same member locks in one order.
+            $members = Membership::query()->where('organization_id', $org->id)
+                ->whereIn('id', [$actor->id, $reviewerId])->where('status', 'active')
+                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $requester = $members->get($actor->id);
             abort_unless($requester !== null && $requester->user_id === $actor->user_id && $this->eligible($org, $requester, false), 403);
-            $reviewer = $this->current($org, $reviewerId);
+            $reviewer = $members->get($reviewerId);
             if ($reviewer === null || $reviewer->user_id === $requester->user_id || ! $this->eligible($org, $reviewer, true) || ! preg_match('/^[a-f0-9]{64}$/D', $binding)) {
                 throw ValidationException::withMessages(['reviewer_id' => __('Choose an independent eligible reviewer.')]);
             }

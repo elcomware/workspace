@@ -39,3 +39,14 @@ Scoped lock and bounded reviewer choices. No new cache or queue. Existing Proces
 ## Questions and gaps
 
 No general procurement approver assignment is invented. A missing reviewer leaves drafts available. Supplier payment, inventory receipt and invoice matching are outside this decision flow.
+
+### Independent review corrections
+
+The reciprocal two-order case now locks both active scoped member rows in ascending identity order. Two concurrent synthetic PostgreSQL workers chose each other independently: two distinct approvals and one assigned step per order. A protected procurement review is no longer advertised with a non-actionable generic approval CTA; pending counts remain truthful and the dedicated Procurement register is actionable.
+
+| Check                      | Command                                                                      | Real final output line             |
+| -------------------------- | ---------------------------------------------------------------------------- | ---------------------------------- |
+| SQLite                     | ProcurementApprovalWorkflowTest                                              | 3 passed, 43 assertions            |
+| PostgreSQL                 | ProcurementApprovalWorkflowTest, FinanceAndOperationsTest, ProcessHealthTest | 8 passed, 128 assertions           |
+| PostgreSQL reciprocal race | two distinct orders, reciprocal reviewer assignment                          | orders:2, approvals:2, steps:[1,2] |
+| PHPStan                    | ProcurementApprovalDirectory and ApprovalQueue                               | errors: 0                          |

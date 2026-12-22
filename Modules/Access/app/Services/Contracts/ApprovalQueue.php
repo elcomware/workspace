@@ -37,6 +37,8 @@ final class ApprovalQueue implements PendingApprovals
             ->where('approval_steps.approver_id', $context->memberId)
             ->where('approval_steps.decision', 'pending')
             ->where('approval_requests.status', 'pending')
+            // Protected procurement decisions are only actionable from the Operations register.
+            ->where(fn ($q) => $q->whereNull('approval_requests.protected_purpose')->orWhere('approval_requests.protected_purpose', '!=', 'procurement_order'))
             ->get(['approval_requests.id', 'approval_requests.subject', 'approval_requests.requested_at']);
         foreach ($steps as $s) {
             $rows[] = new PriorityItem(
