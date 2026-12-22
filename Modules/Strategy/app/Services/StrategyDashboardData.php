@@ -16,6 +16,8 @@ use App\Models\Organization;
  * Props for the strategy desk. Strategy managers see everything; reporting
  * leads see their own objectives and the commitments linked to them; offer
  * positioning is shared with sales and finance.
+ *
+ * @phpstan-import-type State from PlanningState
  */
 final class StrategyDashboardData
 {
@@ -31,13 +33,30 @@ final class StrategyDashboardData
     /** @return array<string, mixed> */
     public function forOrganization(Organization $organization, Membership $membership): array
     {
-        $permissions = $this->access->effectivePermissionCodes($membership);
+        return $this->fromSnapshot(
+            $organization,
+            $membership,
+            $this->state->load($organization->id),
+            $this->access->effectivePermissionCodes($membership),
+            $this->units->forOrganization($organization->id),
+        );
+    }
+
+    /**
+     * Reuse the same request's raw planning, permissions and unit snapshot.
+     *
+     * @param  State  $state
+     * @param  array<int, string>  $permissions
+     * @param  list<UnitSummary>  $unitList
+     * @return array<string, mixed>
+     */
+    public function fromSnapshot(Organization $organization, Membership $membership, array $state, array $permissions, array $unitList): array
+    {
         $admin = in_array('strategy.manage', $permissions, true) || in_array('access.manage', $permissions, true);
         $money = $admin || in_array('sales.manage', $permissions, true) || in_array('finance.manage', $permissions, true);
 
-        $state = $this->state->load($organization->id);
         $unitNames = [];
-        foreach ($this->units->forOrganization($organization->id) as $unit) {
+        foreach ($unitList as $unit) {
             $unitNames[$unit->id] = $unit->name;
         }
         foreach ($state['goals'] as $i => $goal) {
@@ -83,7 +102,7 @@ final class StrategyDashboardData
                 'name' => (string) $m->getAttribute('name'),
                 'role' => $this->roles->primaryRoleTitle($m->user_id, $organization->id) ?? 'Member',
             ])->values()->all(),
-            'units' => array_map(static fn (UnitSummary $u): array => ['id' => $u->id, 'name' => $u->name], $this->units->forOrganization($organization->id)),
+            'units' => array_map(static fn (UnitSummary $u): array => ['id' => $u->id, 'name' => $u->name], $unitList),
             'offers' => $money ? array_map(static fn (OfferSummary $o): array => ['id' => $o->id, 'title' => $o->name, 'group' => $o->group], $this->offers->activeOffers($organization->id)) : [],
             'lines' => $lines,
             'choices' => PlanningState::APPROACHES,
