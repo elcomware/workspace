@@ -7,6 +7,7 @@ use Modules\Finance\Http\Controllers\BooksController;
 use Modules\Finance\Http\Controllers\FinanceController;
 use Modules\Finance\Http\Controllers\ManagementBalanceSheetController;
 use Modules\Finance\Http\Controllers\ManagementProfitAndLossController;
+use Modules\Finance\Http\Controllers\PostedCashMovementsController;
 
 Route::middleware(['auth', 'verified', 'org.member'])
     ->prefix('/work/{organization:slug}/finance')
@@ -36,6 +37,8 @@ Route::middleware(['auth', 'verified', 'org.member'])
         Route::delete('/bank-matches', [BankTransactionMatchController::class, 'destroy'])->name('bank-matches.destroy');
         Route::get('/reports/balance-sheet', [ManagementBalanceSheetController::class, 'show'])->name('reports.balance-sheet');
         Route::get('/export/balance-sheet', [ManagementBalanceSheetController::class, 'export'])->name('export.balance-sheet');
+        Route::get('/reports/cash-movements', [PostedCashMovementsController::class, 'show'])->name('reports.cash-movements');
+        Route::get('/export/cash-movements', [PostedCashMovementsController::class, 'export'])->name('export.cash-movements');
         Route::get('/reports/profit-and-loss', [ManagementProfitAndLossController::class, 'show'])->name('reports.profit-and-loss');
         Route::get('/export/profit-and-loss', [ManagementProfitAndLossController::class, 'export'])->name('export.profit-and-loss');
         Route::get('/export/ledger', [BooksController::class, 'exportLedger'])->name('export.ledger');

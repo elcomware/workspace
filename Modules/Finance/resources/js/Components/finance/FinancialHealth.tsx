@@ -1,9 +1,9 @@
-import { History } from './CashHistory';
 import type { FinanceSummary } from '../../lib/finance-summary';
 import { ChevronRight, Landmark, Layers3, Scale, Wallet } from 'lucide-react';
 import { HelpTip } from '@/components/v11/HelpTip';
 import { percent, shortMoney, classes, Statement } from './report-lines';
 import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 
 export function Health({
     s,
@@ -13,6 +13,7 @@ export function Health({
     jump: (key: string) => void;
 }) {
     const formatter = useFormat();
+    const { t } = useT();
     const categories: [string, number][] = [
         ['Service revenue', s.revenue],
         ['Direct costs', s.movement.direct],
@@ -28,9 +29,20 @@ export function Health({
     return (
         <>
             <div className="suite-stats fin-stats">
+                <button
+                    type="button"
+                    className="fin-stat"
+                    onClick={() => jump('Posted cash movements')}
+                >
+                    <span>
+                        <Wallet size={17} aria-hidden="true" />
+                        {t('Posted cash movements')}
+                        <ChevronRight size={15} aria-hidden="true" />
+                    </span>
+                    <small>{t('Open posted report')}</small>
+                </button>
                 {(
                     [
-                        ['Net cash', s.cash, Wallet, 'Cash flow'],
                         ['Working capital', s.working, Scale, 'Balance sheet'],
                         ['Closing equity', s.equity, Landmark, 'Balance sheet'],
                         ['Net profit', s.profit, Layers3, 'Income statement'],
@@ -53,15 +65,16 @@ export function Health({
                     </button>
                 ))}
             </div>
-            {s.cash < 0 && (
-                <p className="suite-card fin-negative">
-                    Cash shortfall of {formatter.money(-s.cash)}. Check opening
-                    funds and outstanding receipts before relying on this
-                    balance.
-                </p>
-            )}
             <div className="suite-grid">
-                <History s={s} />
+                <Statement
+                    title="Near-term position"
+                    items={[
+                        ['Trade receivables', s.receivable],
+                        ['Current assets', s.currentAssets],
+                        ['Current liabilities', s.currentLiabilities],
+                        ['Working capital', s.working, true],
+                    ]}
+                />
                 <section className="suite-card">
                     <div className="suite-head">
                         <h3>Where revenue goes</h3>
@@ -93,16 +106,7 @@ export function Health({
                     ))}
                 </section>
             </div>
-            <div className="suite-grid">
-                <Statement
-                    title="Near-term position"
-                    items={[
-                        ['Trade receivables', s.receivable],
-                        ['Current assets', s.currentAssets],
-                        ['Current liabilities', s.currentLiabilities],
-                        ['Working capital', s.working, true],
-                    ]}
-                />
+            <div>
                 <section className="suite-card">
                     <div className="suite-head">
                         <div className="suite-row">
