@@ -24,8 +24,12 @@ final class RunReport
         Report $report,
         array $parameters = [],
     ): array {
-        if ($report->organization_id !== $organization->id) {
+        if ($report->organization_id !== $organization->id || $actor->organization_id !== $organization->id) {
             throw new InvalidArgumentException('Report does not belong to the active organisation.');
+        }
+
+        if ($report->scope !== 'organization' && ! ($report->scope === 'private' && $report->owner_id === $actor->id)) {
+            throw new InvalidArgumentException('Report scope is not accessible.');
         }
 
         $series = $this->registry->aggregate($organization, $report->source);
