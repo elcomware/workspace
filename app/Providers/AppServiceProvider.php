@@ -6,6 +6,7 @@ use App\Models\Membership;
 use App\Models\User;
 use App\Support\PeopleDirectory;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -28,6 +29,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        Model::preventLazyLoading(! app()->isProduction());
         Membership::saved([PeopleDirectory::class, 'forget']);
         Membership::deleted([PeopleDirectory::class, 'forget']);
         User::updated([PeopleDirectory::class, 'changed']);
