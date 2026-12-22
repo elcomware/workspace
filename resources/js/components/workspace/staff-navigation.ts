@@ -1,6 +1,7 @@
 import { type Translate } from '@/lib/i18n';
 import {
     BookOpen,
+    BookOpenCheck,
     BriefcaseBusiness,
     Building2,
     CalendarDays,
@@ -29,6 +30,7 @@ import {
     Network,
     Newspaper,
     NotebookPen,
+    NotebookTabs,
     Plug,
     ReceiptText,
     Scale,
@@ -40,6 +42,7 @@ import {
     UserRound,
     UsersRound,
     Wallet,
+    Wrench,
 } from 'lucide-react';
 import { dashboard } from '@/routes';
 import { index as media } from '@/routes/media';
@@ -56,9 +59,23 @@ function buildSections(
     supportUnread: number,
     canManagePeople: boolean,
     canAssignTasks: boolean,
+    url: string,
 ): NavSection[] {
     const work = (module: string, view?: string) =>
         org ? `/work/${org}/${module}${view ? `?view=${view}` : ''}` : '/work';
+
+    const financeBase = work('finance');
+    const [path, query = ''] = url.split('#')[0].split('?');
+    const entity =
+        path === financeBase ? new URLSearchParams(query).get('entity') : null;
+    const finance = (section?: string) => {
+        if (!org) return '/work';
+        const params = new URLSearchParams();
+        if (section) params.set('section', section);
+        if (entity && /^[1-9][0-9]*$/.test(entity))
+            params.set('entity', entity);
+        return params.size > 0 ? `${financeBase}?${params}` : financeBase;
+    };
 
     return [
         {
@@ -213,10 +230,64 @@ function buildSections(
             name: t('Finance'),
             links: [
                 {
-                    key: 'finance',
-                    label: t('Finance'),
-                    href: work('finance'),
+                    key: 'finance-overview',
+                    label: t('Finance overview'),
+                    href: finance(),
+                    icon: LayoutDashboard,
+                },
+                {
+                    key: 'finance-invoices',
+                    label: t('Invoices'),
+                    href: finance('invoices'),
                     icon: ReceiptText,
+                },
+                {
+                    key: 'finance-banking',
+                    label: t('Bank and cash'),
+                    href: finance('banking'),
+                    icon: Landmark,
+                },
+                {
+                    key: 'finance-journals',
+                    label: t('Journals'),
+                    href: finance('journals'),
+                    icon: BookOpenCheck,
+                },
+                {
+                    key: 'finance-ledger',
+                    label: t('General ledger'),
+                    href: finance('ledger'),
+                    icon: NotebookTabs,
+                },
+                {
+                    key: 'finance-trial-balance',
+                    label: t('Trial balance'),
+                    href: finance('trial-balance'),
+                    icon: Scale,
+                },
+                {
+                    key: 'finance-chart',
+                    label: t('Chart of accounts'),
+                    href: finance('chart'),
+                    icon: ListTree,
+                },
+                {
+                    key: 'finance-assets',
+                    label: t('Fixed assets'),
+                    href: finance('assets'),
+                    icon: Wrench,
+                },
+                {
+                    key: 'finance-periods',
+                    label: t('Periods'),
+                    href: finance('periods'),
+                    icon: CalendarDays,
+                },
+                {
+                    key: 'finance-reports',
+                    label: t('Reports'),
+                    href: finance('reports'),
+                    icon: ChartNoAxesCombined,
                 },
             ],
         },
@@ -358,6 +429,7 @@ function buildSections(
 export function staffNavigation(
     t: Translate,
     workspace: WorkspaceContext,
+    url: string,
 ): WorkspaceNavigation {
     const org =
         workspace.currentOrganization ?? workspace.organizations[0] ?? null;
@@ -377,6 +449,7 @@ export function staffNavigation(
         workspace.supportUnread ?? 0,
         workspace.navigation?.canManagePeople ?? false,
         workspace.navigation?.canAssignTasks ?? false,
+        url,
     );
     if (!org)
         for (const section of sections)

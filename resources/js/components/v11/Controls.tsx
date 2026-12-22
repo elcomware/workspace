@@ -38,6 +38,31 @@ function tone(value: string) {
     return 'neutral';
 }
 
+/** A compact native checkbox with a clickable, keyboard-accessible label. */
+export function CheckboxField({
+    checked,
+    onChange,
+    label,
+    disabled,
+}: {
+    checked: boolean;
+    onChange: (checked: boolean) => void;
+    label: string;
+    disabled?: boolean;
+}) {
+    return (
+        <label className="vc-check-field">
+            <input
+                type="checkbox"
+                checked={checked}
+                onChange={(event) => onChange(event.target.checked)}
+                disabled={disabled}
+            />
+            <span>{label}</span>
+        </label>
+    );
+}
+
 export function Combobox({
     options,
     label,

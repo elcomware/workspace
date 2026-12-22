@@ -38,6 +38,10 @@
     align-items: center;
     gap: 0.5rem;
 }
+.fw-facts > * {
+    min-width: 0;
+    max-width: 100%;
+}
 .fw-scope small {
     color: var(--quiet);
 }
@@ -320,6 +324,54 @@
     overflow-x: auto;
     max-width: 100%;
 }
+.fw-trial-mobile {
+    display: none;
+}
+@media screen {
+    .fw-trial-desktop table {
+        min-width: 46rem;
+    }
+}
+@media screen and (max-width: 768px) {
+    .fw-trial-desktop {
+        display: none;
+    }
+    .fw-trial-mobile {
+        display: grid;
+        gap: 0.6rem;
+    }
+    .fw-trial-card table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: var(--fs-xs);
+    }
+    .fw-trial-card :is(th, td) {
+        padding: 0.3rem 0.2rem;
+        text-align: end;
+        vertical-align: top;
+    }
+    .fw-trial-card :is(th, td):first-child {
+        text-align: start;
+        overflow-wrap: normal;
+    }
+    .fw-trial-card .fw-num {
+        overflow-wrap: normal;
+    }
+    .fw-trial-card tbody tr {
+        border-top: 1px solid var(--rule);
+    }
+}
+@media screen and (max-width: 360px) {
+    .fw-trial-card table {
+        font-size: var(--fs-2xs);
+    }
+    .fw-trial-card :is(th, td) {
+        padding-inline: 0.1rem;
+    }
+    .fw-trial-card th:first-child {
+        overflow-wrap: anywhere;
+    }
+}
 .fw-tree-row {
     display: flex;
     align-items: center;
@@ -364,6 +416,16 @@
     display: none;
 }
 @media print {
+    /* The comparison table needs the entire printable width, not a scroll pane. */
+    .fw-trial-desktop {
+        overflow: visible;
+    }
+    .fw-trial-desktop table {
+        font-size: var(--fs-xs);
+    }
+    .fw-trial-desktop :is(th, td) {
+        padding-inline: 0.25rem;
+    }
     .fw-print-only {
         display: block;
     }
@@ -388,6 +450,11 @@
     width: min(52rem, 96vw);
     max-height: 92vh;
     overflow: auto;
+}
+/* Keep journal references and currency amounts legible inside the shared table. */
+.fw-journal-value {
+    white-space: nowrap;
+    overflow-wrap: normal;
 }
 .fw-root td[data-align='right'] {
     white-space: nowrap;

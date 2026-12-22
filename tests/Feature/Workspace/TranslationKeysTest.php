@@ -4,11 +4,14 @@ use App\Support\JurisdictionLabels;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\File;
 
-it('ships English and French for the words on the T15 screens', function () {
+it('ships English and French for the words on the converted screens', function () {
     $root = base_path();
     $paths = [
         $root.'/Modules/Access/resources/js/Pages/access/entities.tsx',
         $root.'/Modules/Access/resources/js/Pages/access/numbering.tsx',
+        $root.'/Modules/Finance/resources/js/Pages/finance/index.tsx',
+        $root.'/Modules/Finance/resources/js/Components/finance/TrialBalanceSection.tsx',
+        $root.'/Modules/Finance/resources/js/Components/finance/ChartSection.tsx',
         $root.'/Modules/Portal/resources/js/Components/ClientShell.tsx',
         $root.'/resources/js/components/workspace/staff-navigation.ts',
         $root.'/Modules/People/resources/js/Pages/people/index.tsx',
@@ -67,5 +70,12 @@ it('localizes the shipped reference labels without translating a custom name or 
             ->and(JurisdictionLabels::rule('CUSTOM', 'Déclaration de TVA'))->toBe('Déclaration de TVA');
     } finally {
         App::setLocale($originalLocale);
+    }
+});
+
+it('keeps the trial balance empty-state instruction aligned with the checkbox label', function () {
+    foreach (['en', 'fr'] as $locale) {
+        $catalog = File::json(lang_path($locale.'.json'));
+        expect($catalog['No account has activity yet. Turn off “Hide empty accounts” to see the whole chart.'])->toContain($catalog['Hide empty accounts']);
     }
 });

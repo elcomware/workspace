@@ -3,13 +3,13 @@
     --surface: #19222d;
     --ink: #edf1f5;
     --quiet: #b2bcc9;
-    --accent: #edc781;
+    --accent: var(--brand-accent-text);
     --field: #111922;
     --chip: #242f3e;
     --rule: #384451;
     --danger: #ffaca6;
     --success: #7bd4af;
-    --ws-gold: #e4bd76;
+    --ws-gold: var(--elcomware-gold);
     color-scheme: dark;
 }
 :root[data-theme='light'] {
@@ -17,7 +17,7 @@
     --surface: #f8f6f0;
     --ink: #242925;
     --quiet: #545b57;
-    --accent: #775019;
+    --accent: var(--brand-accent-text);
     --field: #fffdf8;
     --chip: #e8e3d8;
     --rule: #c8c3b8;
@@ -221,7 +221,7 @@
 }
 .suite input:is([type='checkbox'], [type='radio'], [type='range']),
 .ew-table input[type='checkbox'] {
-    accent-color: var(--accent);
+    accent-color: var(--brand-action-fill);
 }
 .suite-tabs {
     gap: 4px;
@@ -267,7 +267,7 @@
 }
 .suite progress {
     max-width: 100%;
-    accent-color: var(--accent);
+    accent-color: var(--brand-action-fill);
 }
 .ws-theme {
     min-width: 35px;

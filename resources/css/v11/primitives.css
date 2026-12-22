@@ -25,8 +25,9 @@ html
         .suite-primary,
         .primary
     ) {
-    background: var(--accent);
-    color: var(--canvas);
+    background: var(--brand-action-fill);
+    color: var(--brand-action-ink);
+    border: 1px solid var(--brand-action-edge);
 }
 html body .v-button:is(.v-icon, .v-ghost) {
     background: transparent;

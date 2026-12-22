@@ -287,7 +287,13 @@
     background: #203532;
     border-color: #426961;
 }
-.op :is(input, select, textarea, .op-search):where(:not(.ew-table *)) {
+.op
+    :is(
+        input:where(:not([type='checkbox'], [type='radio'])),
+        select,
+        textarea,
+        .op-search
+    ):where(:not(.ew-table *)) {
     background-color: #111924;
     color: #e8edf3;
     border: 1px solid #384759;
@@ -451,7 +457,13 @@
     .op .op-roster > button {
         padding: 12px;
     }
-    .op :is(select, input, textarea, .op-btn):where(:not(.ew-table *)) {
+    .op
+        :is(
+            select,
+            input:where(:not([type='checkbox'], [type='radio'])),
+            textarea,
+            .op-btn
+        ):where(:not(.ew-table *)) {
         min-height: 42px;
     }
     .op .op-search input {

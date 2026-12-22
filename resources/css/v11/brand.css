@@ -4,6 +4,14 @@
     --elcomware-steel: #8b95a5;
     --elcomware-gold: #d4a853;
     --elcomware-bronze: #9e7328;
+    --elcomware-obsidian-ink: #12161f;
+
+    /* Action surfaces use the actual brand gold. Text accents are separate
+       so gold is never used as low-contrast small text on a light surface. */
+    --brand-action-fill: var(--elcomware-gold);
+    --brand-action-ink: var(--elcomware-obsidian-ink);
+    --brand-action-edge: var(--elcomware-bronze);
+    --brand-accent-text: var(--elcomware-gold);
 
     /* Semantic Status */
     --elcomware-success: #10b981;
@@ -36,6 +44,11 @@
 
 /* Light Mode */
 [data-theme='light'] {
+    --brand-accent-text: color-mix(
+        in srgb,
+        var(--elcomware-bronze) 78%,
+        var(--elcomware-obsidian-ink)
+    );
     /* Warm paper and brass pair with the graphite brand surfaces. */
     --elcomware-bg-canvas: #ede9e0;
     --elcomware-bg-surface: #e3ddd1;

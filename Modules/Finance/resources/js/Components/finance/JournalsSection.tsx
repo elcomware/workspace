@@ -108,9 +108,13 @@ export function JournalsSection({ shared, base, data }: Props) {
                     label: 'Number',
                     value: (r) => r.reference,
                     render: (r) =>
-                        r.state === 'draft'
-                            ? 'Assigned when posted'
-                            : r.reference,
+                        r.state === 'draft' ? (
+                            'Assigned when posted'
+                        ) : (
+                            <span className="fw-journal-value">
+                                {r.reference}
+                            </span>
+                        ),
                     sortable: true,
                     phone: 'meta',
                 },
@@ -134,7 +138,11 @@ export function JournalsSection({ shared, base, data }: Props) {
                     key: 'amount',
                     label: 'Amount',
                     value: (r) => Number(r.amount),
-                    render: (r) => money(r.amount),
+                    render: (r) => (
+                        <span className="fw-journal-value">
+                            {money(r.amount)}
+                        </span>
+                    ),
                     align: 'right',
                     sortable: true,
                     phone: 'meta',

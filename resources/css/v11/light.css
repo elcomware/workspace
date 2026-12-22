@@ -953,7 +953,12 @@
     }
     html[data-theme='light']
         .op
-        :is(input, select, textarea, .op-search):where(:not(.ew-table *)) {
+        :is(
+            input:where(:not([type='checkbox'], [type='radio'])),
+            select,
+            textarea,
+            .op-search
+        ):where(:not(.ew-table *)) {
         background-color: var(--field);
         color: var(--ink);
         border-color: var(--field-edge);

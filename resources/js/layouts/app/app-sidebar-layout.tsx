@@ -9,11 +9,14 @@ export default function AppSidebarLayout({
     children,
     breadcrumbs = [],
 }: AppLayoutProps) {
-    const { workspace } = usePage().props;
+    const {
+        url,
+        props: { workspace },
+    } = usePage();
     const { t } = useT();
     const navigation = useMemo(
-        () => staffNavigation(t, workspace),
-        [workspace, t],
+        () => staffNavigation(t, workspace, url),
+        [workspace, t, url],
     );
     return (
         <WorkspaceShell navigation={navigation} breadcrumbs={breadcrumbs}>

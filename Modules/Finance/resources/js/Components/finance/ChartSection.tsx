@@ -2,6 +2,8 @@ import { Link } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/v11/Button';
+import { CheckboxField } from '@/components/v11/Controls';
+import { useT } from '@/lib/i18n';
 import {
     Tree,
     TreeRow,
@@ -23,6 +25,7 @@ type Props = {
 
 export function ChartSection({ shared, base, data }: Props) {
     const money = useMoney(shared.entity.currency);
+    const { t } = useT();
     const [term, setTerm] = useState('');
     const [withBalance, setWithBalance] = useState(false);
     const [selectedId, select] = useState<number | null>(null);
@@ -167,14 +170,11 @@ export function ChartSection({ shared, base, data }: Props) {
                         value={term}
                         onChange={(e) => setTerm(e.target.value)}
                     />
-                    <label className="fw-chip">
-                        <input
-                            type="checkbox"
-                            checked={withBalance}
-                            onChange={(e) => setWithBalance(e.target.checked)}
-                        />{' '}
-                        Only accounts with a balance
-                    </label>
+                    <CheckboxField
+                        checked={withBalance}
+                        onChange={setWithBalance}
+                        label={t('Only accounts with a balance')}
+                    />
                     <TreeToolbar state={tree} label="Chart" />
                 </div>
             </Panel>
