@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /** @phpstan-import-type Movement from PostedCashMovements */
 final class PostedCashMovementsController
 {
-    public function __construct(private readonly FinanceEntities $entities, private readonly PostedCashMovements $report) {}
+    public function __construct(private readonly FinanceEntities $entities, private readonly PostedCashMovements $report, private readonly FiscalCalendar $calendar) {}
 
     public function show(Request $request, Organization $organization): JsonResponse
     {
@@ -56,7 +56,7 @@ final class PostedCashMovementsController
         if ($to > $today) {
             throw ValidationException::withMessages(['to' => __('The report end date cannot be in the future.')]);
         }
-        $from = $request->string('from')->toString() ?: FiscalCalendar::yearStart($to, $entity->fiscalYearStartMonth)->toDateString();
+        $from = $request->string('from')->toString() ?: $this->calendar->reportStart($organization->id, $entity->id, $to, $entity->fiscalYearStartMonth);
 
         return $this->report->forEntity($organization->id, $entity->id, $from, $to);
     }

@@ -10,6 +10,8 @@ export function DateField({
     className,
     defaultValue = '',
     label = name || 'Date',
+    emptyLabel = 'Select date',
+    clearLabel,
     disabled,
 }: {
     value?: string;
@@ -19,6 +21,8 @@ export function DateField({
     required?: boolean;
     className?: string;
     label?: string;
+    emptyLabel?: string;
+    clearLabel?: string;
     disabled?: boolean;
 }) {
     const formatter = useFormat();
@@ -36,12 +40,12 @@ export function DateField({
                 className={className}
                 disabled={disabled}
                 aria-label={
-                    label + ' · ' + (day ? formatter.date(day) : 'Select date')
+                    label + ' · ' + (day ? formatter.date(day) : emptyLabel)
                 }
                 onClick={() => picker.current?.showPicker()}
             >
                 <actionIcons.remind size={14} />
-                <span>{day ? formatter.date(day) : 'Select date'}</span>
+                <span>{day ? formatter.date(day) : emptyLabel}</span>
             </button>
             <input
                 ref={picker}
@@ -57,7 +61,7 @@ export function DateField({
             {!required && day && !disabled && (
                 <button
                     type="button"
-                    aria-label={'Clear ' + label}
+                    aria-label={clearLabel ?? 'Clear ' + label}
                     onClick={() => change('')}
                 >
                     <actionIcons.reject size={14} />

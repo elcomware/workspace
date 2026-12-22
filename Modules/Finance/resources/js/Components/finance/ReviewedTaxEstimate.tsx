@@ -22,10 +22,12 @@ type Activation = {
     fiscalYearEndsOn: string;
     revokedAt: string | null;
 };
+type FiscalWindow = { start: string; end: string };
 type PolicyState = {
     canActivate: boolean;
     reason: Reason;
     activation: Activation | null;
+    fiscalYear: FiscalWindow | null;
 };
 type Estimate = {
     id: number;
@@ -106,32 +108,6 @@ export async function taxRequest<T>(
     return (await response.json()) as T;
 }
 
-// String/calendar arithmetic: no timezone-dependent parsing of a fiscal date.
-function fiscalYear(date: string, startMonth: number) {
-    const y = Number(date.slice(0, 4));
-    const month = Number(date.slice(5, 7));
-    const year = month < startMonth ? y - 1 : y;
-    const yr = (n: number) => String(n).padStart(4, '0');
-    const mon = (n: number) => String(n).padStart(2, '0');
-    if (startMonth === 1)
-        return { start: yr(year) + '-01-01', end: yr(year) + '-12-31' };
-    const previousMonth = startMonth - 1;
-    const next = year + 1;
-    const leap = next % 4 === 0 && (next % 100 !== 0 || next % 400 === 0);
-    const last =
-        previousMonth === 2
-            ? leap
-                ? 29
-                : 28
-            : [4, 6, 9, 11].includes(previousMonth)
-              ? 30
-              : 31;
-    return {
-        start: yr(year) + '-' + mon(startMonth) + '-01',
-        end: yr(next) + '-' + mon(previousMonth) + '-' + last,
-    };
-}
-
 export function TaxVersionUse({
     endpoint,
     entity,
@@ -153,27 +129,35 @@ export function TaxVersionUse({
     const [start, setStart] = useState(first);
     const [end, setEnd] = useState('');
     const [state, setState] = useState<PolicyState>();
+    const [loadedDate, setLoadedDate] = useState('');
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
     const [confirm, setConfirm] = useState<'activate' | 'revoke'>();
-    const year = fiscalYear(start || first, entity.fiscalYearStartMonth);
+    const calendarDate = start || first;
+    const year = loadedDate === calendarDate ? state?.fiscalYear : undefined;
     const maxEnd =
-        policy.effectiveTo && policy.effectiveTo < year.end
+        year && policy.effectiveTo && policy.effectiveTo < year.end
             ? policy.effectiveTo
-            : year.end;
+            : year?.end;
     useEffect(() => {
         const cancel = new AbortController();
-        void taxRequest<PolicyState>(entityUrl(endpoint, entity.id), {
-            signal: cancel.signal,
-        })
+        void taxRequest<PolicyState>(
+            entityUrl(endpoint, entity.id, { calendar_date: calendarDate }),
+            {
+                signal: cancel.signal,
+            },
+        )
             .then((data) => {
-                if (!cancel.signal.aborted) setState(data);
+                if (!cancel.signal.aborted) {
+                    setState(data);
+                    setLoadedDate(calendarDate);
+                }
             })
             .catch((e: Error) => {
                 if (!cancel.signal.aborted) setError(e.message);
             });
         return () => cancel.abort();
-    }, [endpoint, entity.id]);
+    }, [endpoint, entity.id, calendarDate]);
     const activation = state?.activation;
     const fiscal = activation
         ? {
@@ -182,7 +166,7 @@ export function TaxVersionUse({
           }
         : year;
     async function save() {
-        if (!confirm || busy) return;
+        if (!confirm || busy || (confirm === 'activate' && !year)) return;
         setBusy(true);
         writing(true);
         setError('');
@@ -239,10 +223,17 @@ export function TaxVersionUse({
             <p>
                 {t('Source')}: {policy.sourceReference}
             </p>
-            <p>
-                {t('Fiscal year')}: {f.date(fiscal.start)} –{' '}
-                {f.date(fiscal.end)}
-            </p>
+            {fiscal && (
+                <p>
+                    {t('Fiscal year')}: {f.date(fiscal.start)} –{' '}
+                    {f.date(fiscal.end)}
+                </p>
+            )}
+            {year === null && !activation && (
+                <p role="status">
+                    {t('No accounting year is recorded for this date.')}
+                </p>
+            )}
             {!state && !error && (
                 <p role="status">{t('Loading tax estimate data…')}</p>
             )}
@@ -294,7 +285,7 @@ export function TaxVersionUse({
                     className="inv-tax-form"
                     onSubmit={(e) => {
                         e.preventDefault();
-                        setConfirm('activate');
+                        if (year) setConfirm('activate');
                     }}
                 >
                     <div className="inv-tax-fields">
@@ -321,7 +312,7 @@ export function TaxVersionUse({
                                 min={start}
                                 max={maxEnd}
                                 value={end}
-                                disabled={busy || !!confirm}
+                                disabled={busy || !!confirm || !year}
                                 onChange={(e) => setEnd(e.target.value)}
                             />
                         </label>
@@ -330,7 +321,7 @@ export function TaxVersionUse({
                         size="sm"
                         type="submit"
                         variant="primary"
-                        disabled={busy || !!confirm}
+                        disabled={busy || !!confirm || !year}
                     >
                         {t('Activate for estimates')}
                     </Button>
@@ -396,7 +387,32 @@ export function ReviewedTaxHistory({
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState(false);
-    const current = fiscalYear(date || today, entity.fiscalYearStartMonth);
+    const [dateWindow, setDateWindow] = useState<{
+        date: string;
+        year: FiscalWindow | null;
+    }>();
+    const calendarDate = date || today;
+    const current =
+        dateWindow?.date === calendarDate ? dateWindow.year : undefined;
+    useEffect(() => {
+        if (!draft || data.reason) return;
+        const cancel = new AbortController();
+        void taxRequest<{ fiscalYear: FiscalWindow | null }>(
+            entityUrl(endpoint, entity.id, { calendar_date: calendarDate }),
+            { signal: cancel.signal },
+        )
+            .then((response) => {
+                if (!cancel.signal.aborted)
+                    setDateWindow({
+                        date: calendarDate,
+                        year: response.fiscalYear,
+                    });
+            })
+            .catch((e: Error) => {
+                if (!cancel.signal.aborted) setError(e.message);
+            });
+        return () => cancel.abort();
+    }, [endpoint, entity.id, calendarDate, draft, data.reason]);
     async function history(filter: string, before?: number) {
         setBusy(true);
         setError('');
@@ -431,7 +447,7 @@ export function ReviewedTaxHistory({
     }
     async function estimate(e: FormEvent) {
         e.preventDefault();
-        if (busy) return;
+        if (busy || !current) return;
         setBusy(true);
         writing(true);
         setError('');
@@ -507,15 +523,23 @@ export function ReviewedTaxHistory({
                             />
                         </label>
                     </div>
-                    <p>
-                        {t('Fiscal year')}: {f.date(current.start)} –{' '}
-                        {f.date(current.end)}
-                    </p>
+                    {current && (
+                        <p>
+                            {t('Fiscal year')}: {f.date(current.start)} –{' '}
+                            {f.date(current.end)}
+                        </p>
+                    )}
+                    {current === null && (
+                        <p role="status">
+                            {t('No accounting year is recorded for this date.')}
+                        </p>
+                    )}
                     <Button
                         type="submit"
                         variant="primary"
                         className="inv-tax-compact-action"
                         loading={busy}
+                        disabled={!current}
                     >
                         {t('Record estimate')}
                     </Button>

@@ -7,6 +7,7 @@ use App\Contracts\Access\LegalEntitySummary;
 use App\Contracts\Jurisdictions\JurisdictionPacks;
 use App\Models\Organization;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Modules\Finance\Actions\ApplyChartOfAccounts;
 use Modules\Finance\Models\LedgerAccount;
 
@@ -35,7 +36,17 @@ final class FinanceEntities
         if (! LedgerAccount::query()->ofEntity($organization->id, $entity->id)->exists() && $this->packs->accounts($entity->packCode) !== []) {
             $this->apply->handle($organization, $entity->id);
         }
-        $this->calendar->ensureYear($organization->id, $entity->id, now()->toDateString(), $entity->fiscalYearStartMonth);
+        DB::transaction(function () use ($organization, $entity): void {
+            $current = $this->entities->lock($organization->id, $entity->id);
+            if ($current === null || $current->status !== 'active') {
+                return;
+            }
+            $today = now()->toDateString();
+            $window = $this->calendar->window($organization->id, $current->id, $today, $current->fiscalYearStartMonth);
+            if ($window !== null) {
+                $this->calendar->ensureWindow($organization->id, $current->id, $window);
+            }
+        });
     }
 
     /** @return list<LegalEntitySummary> */

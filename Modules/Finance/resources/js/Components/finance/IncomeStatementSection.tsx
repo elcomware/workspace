@@ -36,7 +36,7 @@ type Statement = {
     totals: Record<'income' | 'expenses' | 'unclassified' | 'result', Amounts>;
     warnings: { key: 'unclassified_accounts'; count: number }[];
 };
-type Failure = 'access' | 'currency' | 'range' | 'unavailable';
+type Failure = 'access' | 'currency' | 'range' | 'unavailable' | 'calendar';
 type Result = { key: string } & (
     | { statement: Statement; failure?: never }
     | { statement?: never; failure: Failure }
@@ -194,10 +194,16 @@ export function IncomeStatementSection({
                     } else if (response.status === 422) {
                         const validation = (await response.json()) as {
                             errors?: Record<string, unknown>;
+                            reportIssue?: { code?: string; entityId?: number };
                         };
-                        failure = validation.errors?.currency
-                            ? 'currency'
-                            : 'range';
+                        failure =
+                            validation.reportIssue?.code ===
+                                'accounting_year_not_recorded' &&
+                            validation.reportIssue.entityId === entityId
+                                ? 'calendar'
+                                : validation.errors?.currency
+                                  ? 'currency'
+                                  : 'range';
                     }
                     if (!stop.signal.aborted)
                         setResult({ key: requestKey, failure });
@@ -353,6 +359,10 @@ export function IncomeStatementSection({
                             <DateField
                                 name="from"
                                 label={t('Period start')}
+                                emptyLabel={t('Select a date')}
+                                clearLabel={t('Clear date: :label', {
+                                    label: t('Period start'),
+                                })}
                                 defaultValue={currentFrom}
                                 required
                                 disabled={!response}
@@ -363,6 +373,10 @@ export function IncomeStatementSection({
                             <DateField
                                 name="to"
                                 label={t('Period end')}
+                                emptyLabel={t('Select a date')}
+                                clearLabel={t('Clear date: :label', {
+                                    label: t('Period end'),
+                                })}
                                 defaultValue={currentTo}
                                 required
                                 disabled={!response}
@@ -382,6 +396,13 @@ export function IncomeStatementSection({
                     <p role="alert" className="fw-notice" data-tone="bad">
                         {t(
                             'Choose valid dates with the start on or before the end, and no future dates.',
+                        )}
+                    </p>
+                )}
+                {failure === 'calendar' && (
+                    <p role="alert" className="fw-notice" data-tone="bad">
+                        {t(
+                            'No accounting year is recorded for this date. Choose a start date to run the report.',
                         )}
                     </p>
                 )}

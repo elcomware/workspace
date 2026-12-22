@@ -18,6 +18,7 @@ final class ManagementProfitAndLossController
     public function __construct(
         private readonly FinanceEntities $entities,
         private readonly ManagementProfitAndLoss $report,
+        private readonly FiscalCalendar $calendar,
     ) {}
 
     public function show(Request $request, Organization $organization): JsonResponse
@@ -69,7 +70,7 @@ final class ManagementProfitAndLossController
         if ($to > $today) {
             throw ValidationException::withMessages([$asAt !== '' && ! $request->has('to') ? 'as_at' : 'to' => __('The report end date cannot be in the future.')]);
         }
-        $from = $request->string('from')->toString() ?: FiscalCalendar::yearStart($to, $entity->fiscalYearStartMonth)->toDateString();
+        $from = $request->string('from')->toString() ?: $this->calendar->reportStart($organization->id, $entity->id, $to, $entity->fiscalYearStartMonth);
         if ($from > $to || $from < '0002-01-01') {
             throw ValidationException::withMessages(['from' => __('Choose a valid report start date on or before the end date.')]);
         }

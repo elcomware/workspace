@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Button } from '@/components/v11/Button';
 import { Panel } from '@/components/v11/Panel';
 import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { useMoney, useSend } from './books';
 import type { FinanceShared } from './types';
 
@@ -11,6 +12,7 @@ type Period = {
     starts: string;
     ends: string;
     status: string;
+    accountingYear: { start: string; end: string } | null;
     closedBy: number | null;
     closedAt: string | null;
     entries: number;
@@ -35,23 +37,20 @@ type Props = {
 
 export function PeriodsSection({ shared, base, data }: Props) {
     const f = useFormat();
+    const { t } = useT();
     const money = useMoney(shared.entity.currency);
     const { send, busy, error, setError } = useSend(base, shared.entity.id);
     const [active, setActive] = useState<number | null>(null);
     const [reopening, setReopening] = useState<number | null>(null);
     const [reason, setReason] = useState('');
-    const startMonth = shared.entity.fiscalYearStartMonth;
-    const yearOf = (iso: string) => {
-        const y = Number(iso.slice(0, 4));
-        const m = Number(iso.slice(5, 7));
-
-        return m >= startMonth ? y : y - 1;
-    };
-    const years = [...new Set(data.periods.map((p) => yearOf(p.starts)))].sort(
-        (a, b) => b - a,
-    );
-    const label = (y: number) =>
-        startMonth === 1 ? String(y) : `${y} to ${y + 1}`;
+    const grouped = new Map<string, Period[]>();
+    for (const period of data.periods) {
+        const key = period.accountingYear?.start ?? '';
+        const list = grouped.get(key) ?? [];
+        list.push(period);
+        grouped.set(key, list);
+    }
+    const years = [...grouped.entries()].sort(([a], [b]) => b.localeCompare(a));
     const who = (id: number | null) =>
         id === null
             ? 'the system'
@@ -89,11 +88,22 @@ export function PeriodsSection({ shared, base, data }: Props) {
                         {error}
                     </p>
                 )}
-                {years.map((y) => (
-                    <div className="fw-year" key={y}>
-                        <h3>Fiscal year {label(y)}</h3>
-                        {data.periods
-                            .filter((p) => yearOf(p.starts) === y)
+                {years.map(([id, periods]) => (
+                    <div className="fw-year" key={id}>
+                        <h3>
+                            {periods[0]?.accountingYear
+                                ? t('Fiscal year :from to :to', {
+                                      from: f.date(
+                                          periods[0].accountingYear.start,
+                                      ),
+                                      to: f.date(periods[0].accountingYear.end),
+                                  })
+                                : t(
+                                      'Periods without a recorded accounting year',
+                                  )}
+                        </h3>
+                        {periods
+                            .slice()
                             .sort((a, b) => a.starts.localeCompare(b.starts))
                             .map((p) => (
                                 <div key={p.id}>

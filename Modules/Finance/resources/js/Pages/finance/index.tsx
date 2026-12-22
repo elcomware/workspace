@@ -98,6 +98,9 @@ export default function FinanceIndex(props: Props) {
           }
         : null;
     const period = props.period;
+    const showPostingPeriod = !['ledger', 'trial-balance', 'reports'].includes(
+        section,
+    );
 
     return (
         <div className="op fw-root" data-workspace="finance">
@@ -146,25 +149,29 @@ export default function FinanceIndex(props: Props) {
                                 <span>{entity.country}</span>
                                 <span>{entity.currency}</span>
                                 <span>{props.rules.name}</span>
-                                {period ? (
-                                    <span
-                                        className="fw-chip"
-                                        data-tone={
-                                            period.status === 'open'
-                                                ? 'good'
-                                                : 'warn'
-                                        }
-                                    >
-                                        {f.monthYear(period.starts)} ·{' '}
-                                        {period.status === 'open'
-                                            ? t('Period open')
-                                            : t('Period closed')}
-                                    </span>
-                                ) : (
-                                    <span className="fw-chip" data-tone="warn">
-                                        {t('No open period today')}
-                                    </span>
-                                )}
+                                {showPostingPeriod &&
+                                    (period ? (
+                                        <span
+                                            className="fw-chip"
+                                            data-tone={
+                                                period.status === 'open'
+                                                    ? 'good'
+                                                    : 'warn'
+                                            }
+                                        >
+                                            {f.monthYear(period.starts)} ·{' '}
+                                            {period.status === 'open'
+                                                ? t('Period open')
+                                                : t('Period closed')}
+                                        </span>
+                                    ) : (
+                                        <span
+                                            className="fw-chip"
+                                            data-tone="warn"
+                                        >
+                                            {t('No open period today')}
+                                        </span>
+                                    ))}
                             </div>
                         </div>
                     </div>

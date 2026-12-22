@@ -2,6 +2,8 @@
 
 namespace Modules\Finance\Services;
 
+use App\Contracts\Calendar\AccountingYears;
+use App\Contracts\Calendar\AccountingYearWindow;
 use App\Support\FiscalYearBounds;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
@@ -16,29 +18,100 @@ final class FiscalCalendar
         return FiscalYearBounds::start($date, $startMonth);
     }
 
-    /** Creates the twelve month periods of the fiscal year that contains a date, skipping months that already have a period. */
+    public function __construct(private readonly AccountingYears $years) {}
+
+    public function window(int $org, int $entity, string $date, int $existingMonth): ?AccountingYearWindow
+    {
+        $known = $this->years->resolve($org, $entity, $date);
+        if ($known !== null || $this->years->baseline($org, $entity) !== null) {
+            return $known;
+        }
+
+        return self::regularWindow($date, $existingMonth);
+    }
+
+    private static function regularWindow(string $date, int $month): AccountingYearWindow
+    {
+        $start = self::yearStart($date, $month);
+
+        return new AccountingYearWindow($start->toDateString(), $start->copy()->addYear()->subDay()->toDateString(), $month, false);
+    }
+
+    /**
+     * Group a period list without re-reading the entity timeline for each period.
+     *
+     * @param  list<array{starts:string,ends:string}>  $dates
+     * @return list<?AccountingYearWindow>
+     */
+    public function periodWindows(int $org, int $entity, int $existingMonth, array $dates): array
+    {
+        $timeline = $this->years->timeline($org, $entity);
+        $latest = $timeline === [] ? null : $timeline[array_key_last($timeline)];
+        $slices = [];
+        foreach ($dates as $period) {
+            $start = $period['starts'];
+            $end = $period['ends'];
+            $window = null;
+            if ($latest === null || $start > $latest->end) {
+                $window = self::regularWindow($start, $latest->startMonth ?? $existingMonth);
+            } else {
+                foreach ($timeline as $known) {
+                    if ($start < $known->start) {
+                        break;
+                    }
+                    if ($start <= $known->end) {
+                        $window = $known;
+                        break;
+                    }
+                }
+            }
+            $slices[] = $window !== null && $end <= $window->end ? $window : null;
+        }
+
+        return $slices;
+    }
+
+    public function reportStart(int $org, int $entity, string $date, int $existingMonth, ?int $account = null): string
+    {
+        return $this->window($org, $entity, $date, $existingMonth)->start
+            ?? throw new AccountingYearNotRecorded($entity, $date, $account);
+    }
+
+    /** Creates periods only within the selected window. Existing open or closed periods stay intact. */
     public function ensureYear(int $organizationId, int $entityId, string $date, int $startMonth): void
     {
-        $start = self::yearStart($date, $startMonth);
+        $year = $this->window($organizationId, $entityId, $date, $startMonth);
+        if ($year === null) {
+            throw ValidationException::withMessages(['date' => __('No accounting year is recorded for this date.')]);
+        }
+
+        $this->ensureWindow($organizationId, $entityId, $year);
+    }
+
+    /** Populate a window already resolved while its legal entity was locked. */
+    public function ensureWindow(int $organizationId, int $entityId, AccountingYearWindow $year): void
+    {
         $existing = FiscalPeriod::query()->ofEntity($organizationId, $entityId)
-            ->whereDate('ends', '>=', $start->toDateString())
-            ->whereDate('starts', '<=', $start->copy()->addYear()->subDay()->toDateString())
+            ->whereDate('ends', '>=', $year->start)
+            ->whereDate('starts', '<=', $year->end)
             ->get(['starts', 'ends']);
 
-        for ($i = 0; $i < 12; $i++) {
-            $from = $start->copy()->addMonthsNoOverflow($i)->startOfMonth();
-            $to = $from->copy()->endOfMonth()->startOfDay();
-            $overlaps = $existing->contains(fn (FiscalPeriod $p): bool => $p->starts->lte($to) && $p->ends->gte($from));
+        $cursor = Carbon::parse($year->start)->startOfDay();
+        while ($cursor->toDateString() <= $year->end) {
+            $from = $cursor->toDateString();
+            $to = min($cursor->copy()->endOfMonth()->toDateString(), $year->end);
+            $overlaps = $existing->contains(static fn (FiscalPeriod $p): bool => $p->starts->toDateString() <= $to && $p->ends->toDateString() >= $from);
             if (! $overlaps) {
                 FiscalPeriod::create([
                     'organization_id' => $organizationId,
                     'legal_entity_id' => $entityId,
-                    'starts' => $from->toDateString(),
-                    'ends' => $to->toDateString(),
+                    'starts' => $from,
+                    'ends' => $to,
                     'status' => 'open',
                     'closed_by' => null,
                 ]);
             }
+            $cursor->addMonthNoOverflow()->startOfMonth();
         }
     }
 

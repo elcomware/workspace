@@ -8,8 +8,10 @@ use Modules\Finance\Models\FiscalPeriod;
 /** Fiscal periods of an entity with what was posted in each, and the history of closing and reopening. */
 final class PeriodsData
 {
+    public function __construct(private readonly FiscalCalendar $calendar) {}
+
     /** @return array{periods: list<array<string, mixed>>, history: array<int, array<string, mixed>>} */
-    public function forEntity(int $organizationId, int $entityId): array
+    public function forEntity(int $organizationId, int $entityId, int $existingMonth): array
     {
         $periods = FiscalPeriod::query()->ofEntity($organizationId, $entityId)->orderByDesc('starts')->get();
         $posted = DB::table('journal_entries as e')
@@ -19,13 +21,16 @@ final class PeriodsData
         $drafts = DB::table('journal_entries')->where('organization_id', $organizationId)->where('legal_entity_id', $entityId)->where('status', 'draft')
             ->groupBy('period_id')->selectRaw('period_id, COUNT(*) as drafts')->pluck('drafts', 'period_id');
 
+        $years = $this->calendar->periodWindows($organizationId, $entityId, $existingMonth, array_values($periods
+            ->map(fn (FiscalPeriod $period): array => ['starts' => $period->starts->toDateString(), 'ends' => $period->ends->toDateString()])->all()));
         $rows = [];
-        foreach ($periods as $period) {
+        foreach ($periods as $index => $period) {
             $rows[] = [
                 'id' => $period->id,
                 'starts' => $period->starts->toDateString(),
                 'ends' => $period->ends->toDateString(),
                 'status' => $period->status,
+                'accountingYear' => $years[$index],
                 'closedBy' => $period->closed_by,
                 'closedAt' => $period->closed_at?->toIso8601String(),
                 'entries' => (int) ($posted->get($period->id)->entries ?? 0),
