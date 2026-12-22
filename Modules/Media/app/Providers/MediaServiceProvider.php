@@ -6,6 +6,7 @@ use App\Contracts\Media\MediaAssets;
 use App\Contracts\Media\MediaSelections;
 use App\Contracts\Media\MediaSlots;
 use App\Contracts\Media\MediaSpaces;
+use App\Contracts\Media\ProjectBrandImages;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Modules\Media\Console\CreateDemoLibrary;
@@ -15,6 +16,7 @@ use Modules\Media\Policies\MediaLibraryPolicy;
 use Modules\Media\Services\Contracts\AssetDirectory;
 use Modules\Media\Services\Contracts\CoreMediaSpaces;
 use Modules\Media\Services\Contracts\LibrarySelections;
+use Modules\Media\Services\Contracts\ProjectBrandImageDirectory;
 use Modules\Media\Services\Contracts\SlotDirectory;
 use Modules\Media\Services\Contracts\WorkspaceMediaSpaces;
 
@@ -28,6 +30,7 @@ final class MediaServiceProvider extends ServiceProvider
     public array $bindings = [
         MediaSelections::class => LibrarySelections::class,
         MediaAssets::class => AssetDirectory::class,
+        ProjectBrandImages::class => ProjectBrandImageDirectory::class,
         MediaSpaces::class => WorkspaceMediaSpaces::class,
         MediaSlots::class => SlotDirectory::class,
     ];

@@ -10,6 +10,9 @@ Route::middleware(['auth', 'verified', 'org.member'])
     ->name('portal.staff.')
     ->group(function (): void {
         Route::get('/', [PortalController::class, 'index'])->name('index');
+        Route::get('/branding/{project}', [PortalController::class, 'brandingSettings'])->whereNumber('project')->name('branding.settings');
+        Route::put('/branding/{project}', [PortalController::class, 'updateBranding'])->whereNumber('project')->name('branding.update');
+        Route::get('/preview/{project}/branding/{slot}', [PortalController::class, 'previewBrandImage'])->whereNumber('project')->whereIn('slot', ['logo', 'cover'])->name('branding.preview-image');
         Route::get('/preview/{project}', [PortalController::class, 'preview'])->whereNumber('project')->name('preview');
         Route::get('/grants/{portalAccess}/avatar/{version}', [PortalController::class, 'avatar'])->whereNumber('portalAccess')->name('avatar');
         Route::post('/grants/{portalAccess}', [PortalController::class, 'manage'])->name('manage');
@@ -35,6 +38,7 @@ Route::middleware(['auth', 'verified'])
     ->name('portal.client.')
     ->group(function (): void {
         Route::get('/', [PortalController::class, 'showProject'])->name('show');
+        Route::get('/branding/{slot}', [PortalController::class, 'clientBrandImage'])->whereIn('slot', ['logo', 'cover'])->name('branding.image');
         Route::post('/updates/{kind}/{id}', [PortalController::class, 'decideUpdate'])->whereIn('kind', ['gate', 'change'])->whereNumber('id')->name('updates');
         Route::get('/versions/{id}/asset', [PortalController::class, 'asset'])->whereNumber('id')->name('asset');
         Route::post('/versions/{deliverableVersion}/decide', [PortalController::class, 'decide'])->whereNumber('deliverableVersion')->name('decide');

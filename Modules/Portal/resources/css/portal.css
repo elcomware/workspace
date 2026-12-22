@@ -1091,3 +1091,30 @@
         margin-top: -0.3rem;
     }
 }
+
+.client-brand-title {
+    display: flex;
+    gap: 0.65rem;
+    align-items: center;
+    min-width: 0;
+}
+.client-brand-title h1 {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.client-brand-logo {
+    width: clamp(2.35rem, 7vw, 3.25rem);
+    height: clamp(2.35rem, 7vw, 3.25rem);
+    flex: none;
+    object-fit: contain;
+    border-radius: var(--r-sm);
+}
+.client-brand-cover {
+    display: block;
+    width: 100%;
+    height: clamp(5.75rem, 16vw, 9.25rem);
+    object-fit: cover;
+    object-position: center;
+    border-radius: var(--r-md);
+    margin: 0 0 var(--db-gap);
+}

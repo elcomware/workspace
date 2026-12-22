@@ -12,6 +12,7 @@ use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\PeopleDirectory;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -22,6 +23,8 @@ use Modules\Portal\Actions\RevokePortalAccess;
 use Modules\Portal\Models\PortalAccess;
 use Modules\Portal\Notifications\SpaceInvitation;
 use Modules\Portal\Services\PortalProjectData;
+use Modules\Portal\Services\ProjectBranding;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class PortalController
@@ -83,7 +86,7 @@ final class PortalController
         return back();
     }
 
-    public function preview(Request $request, Organization $organization, int $project, PortalProjectData $data): Response
+    public function preview(Request $request, Organization $organization, int $project, PortalProjectData $data, ProjectBranding $branding): Response
     {
         $canManagePortal = $this->access->hasPermission($request->user(), $organization, 'portal.manage');
         abort_unless($canManagePortal || $this->access->hasPermission($request->user(), $organization, 'delivery.manage'), 403);
@@ -98,6 +101,12 @@ final class PortalController
 
         return Inertia::render('portal/project', $props + [
             'readOnly' => true,
+            'branding' => $branding->urls(
+                $organization->id,
+                $project,
+                fn (string $slot): string => route('portal.staff.branding.preview-image', ['organization' => $organization, 'project' => $project, 'slot' => $slot, 'grant' => $grant->id], false),
+                $this->membership($request),
+            ),
             'staffPreview' => [
                 'url' => route('portal.staff.preview', [$organization, $project], false),
                 'back' => $canManagePortal
@@ -109,7 +118,7 @@ final class PortalController
         ]);
     }
 
-    public function showProject(Request $request, Organization $organization, int $project, PortalProjectData $data): Response
+    public function showProject(Request $request, Organization $organization, int $project, PortalProjectData $data, ProjectBranding $branding): Response
     {
         /** @var User $user */
         $user = $request->user();
@@ -120,7 +129,68 @@ final class PortalController
             $this->projects->markUpdatesSeen($organization->id, $project);
         }
 
-        return Inertia::render('portal/project', $data->clientProjection($organization, $found, $grant, $user));
+        return Inertia::render('portal/project', $data->clientProjection($organization, $found, $grant, $user) + [
+            'branding' => $branding->urls($organization->id, $project, fn (string $slot): string => route('portal.client.branding.image', [$organization, $project, $slot], false)),
+        ]);
+    }
+
+    public function brandingSettings(Request $request, Organization $organization, int $project, ProjectBranding $branding): JsonResponse
+    {
+        $actor = $this->brandingManager($request, $organization, $project);
+
+        return response()->json($branding->settings($organization->id, $project) + [
+            'choices' => $branding->choices($actor, $project),
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function updateBranding(Request $request, Organization $organization, int $project, ProjectBranding $branding): JsonResponse
+    {
+        $actor = $this->brandingManager($request, $organization, $project);
+        $request->validate([
+            'revision' => ['required', 'integer', 'min:0'],
+            'logo_version_id' => ['present', 'nullable', 'integer', 'min:1'],
+            'cover_version_id' => ['present', 'nullable', 'integer', 'min:1'],
+        ]);
+        $branding->save($organization, $actor, $project, [
+            'logo' => $request->filled('logo_version_id') ? $request->integer('logo_version_id') : null,
+            'cover' => $request->filled('cover_version_id') ? $request->integer('cover_version_id') : null,
+        ], $request->integer('revision'));
+
+        return $this->brandingSettings($request, $organization, $project, $branding);
+    }
+
+    public function clientBrandImage(Request $request, Organization $organization, int $project, string $slot, ProjectBranding $branding): HttpResponse
+    {
+        $this->resolve($organization, $project, $request->user());
+
+        return $branding->image($organization->id, $project, $slot);
+    }
+
+    public function previewBrandImage(Request $request, Organization $organization, int $project, string $slot, ProjectBranding $branding): HttpResponse
+    {
+        $user = $request->user();
+        abort_unless($this->access->hasPermission($user, $organization, 'portal.manage') || $this->access->hasPermission($user, $organization, 'delivery.manage'), 403);
+        abort_unless($this->projects->find($organization->id, $project)?->clientAccess, 404);
+        $grant = PortalAccess::query()->where('organization_id', $organization->id)->where('project_id', $project)->find($request->integer('grant'));
+        abort_unless($grant instanceof PortalAccess && $grant->isActive(), 404);
+
+        return $branding->image($organization->id, $project, $slot, $this->membership($request));
+    }
+
+    private function brandingManager(Request $request, Organization $organization, int $project): Membership
+    {
+        abort_unless($this->access->hasPermission($request->user(), $organization, 'portal.manage'), 403);
+        abort_unless($this->projects->find($organization->id, $project) instanceof ClientProject, 404);
+
+        return $this->membership($request);
+    }
+
+    private function membership(Request $request): Membership
+    {
+        $actor = $request->attributes->get('active_membership');
+        abort_unless($actor instanceof Membership, 404);
+
+        return $actor;
     }
 
     public function decide(Request $request, Organization $organization, int $project, int $deliverableVersion, RecordClientDecision $action): RedirectResponse
@@ -177,7 +247,7 @@ final class PortalController
         return redirect('/portal/'.$organization->slug.'/projects/'.$found->id.'?view=support&open='.$id)->with('ticket', $id);
     }
 
-    public function ticketAsset(Request $request, Organization $organization, int $project, int $ticket, int $asset, MediaAssets $assets): \Symfony\Component\HttpFoundation\Response
+    public function ticketAsset(Request $request, Organization $organization, int $project, int $ticket, int $asset, MediaAssets $assets): HttpResponse
     {
         [, $grant] = $this->resolve($organization, $project, $request->user());
         foreach ($this->support->requests($organization->id, $project, $grant->id) as $t) {
@@ -251,7 +321,7 @@ final class PortalController
         return back();
     }
 
-    public function asset(Request $request, Organization $organization, int $project, int $id, MediaAssets $assets): \Symfony\Component\HttpFoundation\Response
+    public function asset(Request $request, Organization $organization, int $project, int $id, MediaAssets $assets): HttpResponse
     {
         $this->resolve($organization, $project, $request->user());
         $asset = $this->projects->sharedAsset($organization->id, $project, $id);

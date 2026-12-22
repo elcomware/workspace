@@ -8,6 +8,7 @@ import { PersonAvatar } from '@/components/v11/PersonAvatar';
 import { Combobox, StatusChip } from '@/components/v11/Controls';
 import { DateField } from '@/components/v11/DateField';
 import { Editor } from '@/components/v11/OperationsKit';
+import { ProjectBrandingEditor } from '../../Components/ProjectBrandingEditor';
 import './spaces.css';
 function field(data: FormData, key: string) {
     const v = data.get(key);
@@ -63,6 +64,8 @@ export default function Spaces({
     const [selected, choose] = useState('');
     const [contact, setContact] = useState('');
     const [preview, setPreview] = useState<Grant>();
+    const [branding, setBranding] = useState<Item>();
+    const [brandingStatus, setBrandingStatus] = useState('');
     const project = projects.find((p) => p.id === selected);
     const eligible = contacts.filter(
         (c) => c.accountId === project?.accountId && !!c.email?.trim(),
@@ -94,6 +97,7 @@ export default function Spaces({
                     project.
                 </span>
             </header>
+            {brandingStatus && <p role="status">{brandingStatus}</p>}
             {!clients.size && (
                 <Panel
                     title="No client projects yet"
@@ -141,13 +145,27 @@ export default function Spaces({
                                                 </Link>
                                             </span>
                                         </div>
-                                        {canManage && p.clientAccess && (
-                                            <Button
-                                                variant="primary"
-                                                onClick={() => invite(p.id)}
-                                            >
-                                                {t('Invite contact')}
-                                            </Button>
+                                        {canManage && (
+                                            <div className="cs-brand-actions">
+                                                <Button
+                                                    onClick={() => {
+                                                        setBrandingStatus('');
+                                                        setBranding(p);
+                                                    }}
+                                                >
+                                                    {t('Project branding')}
+                                                </Button>
+                                                {p.clientAccess && (
+                                                    <Button
+                                                        variant="primary"
+                                                        onClick={() =>
+                                                            invite(p.id)
+                                                        }
+                                                    >
+                                                        {t('Invite contact')}
+                                                    </Button>
+                                                )}
+                                            </div>
                                         )}
                                     </div>
                                     {waiting.length > 0 && (
@@ -513,6 +531,17 @@ export default function Spaces({
                         <DateField name="expires_at" />
                     </label>
                 </Editor>
+            )}
+            {branding && (
+                <ProjectBrandingEditor
+                    key={branding.id}
+                    endpoint={base + '/portal/branding/' + branding.id}
+                    project={branding.name}
+                    close={() => setBranding(undefined)}
+                    saved={() =>
+                        setBrandingStatus(t('Project branding saved.'))
+                    }
+                />
             )}
             {preview && (
                 <dialog
