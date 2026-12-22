@@ -557,7 +557,7 @@ function Permissions({
     memberRoles,
     myMembershipId,
 }: Props & { base: string }) {
-    const { t } = useT();
+    const { t, tc } = useT();
     const [search, setSearch] = useState('');
     const [selected, select] = useState(roles[0]?.id);
     const role = roles.find((r) => r.id === selected);
@@ -597,15 +597,17 @@ function Permissions({
                 <div>
                     <h2>{t('Permissions')}</h2>
                     <p>
-                        Select a role to review its permissions across the
-                        workspace.
+                        {' '}
+                        {t(
+                            'Select a role to review its permissions across the workspace.',
+                        )}
                     </p>
                 </div>
-                <strong>{roles.length} roles</strong>
+                <strong>{tc(':count role|:count roles', roles.length)}</strong>
             </div>
             {capabilities.manageRoles && (
                 <details className="org-pending">
-                    <summary>Create a role</summary>
+                    <summary> {t('Create a role')}</summary>
                     <form
                         className="org-invite"
                         onSubmit={(e) => {
@@ -645,14 +647,14 @@ function Permissions({
                         }}
                     >
                         <input
-                            aria-label="Role title"
+                            aria-label={t('Role title')}
                             name="title"
                             required
-                            placeholder="Role title"
+                            placeholder={t('Role title')}
                             maxLength={120}
                         />
                         <input
-                            aria-label="Role code"
+                            aria-label={t('Role code')}
                             name="code"
                             required
                             pattern="[a-z0-9_]+"
@@ -660,7 +662,8 @@ function Permissions({
                             maxLength={60}
                         />
                         <button disabled={dirty || busy} className="ws-action">
-                            Create role
+                            {' '}
+                            {t('Create role')}
                         </button>
                     </form>
                 </details>
@@ -690,20 +693,28 @@ function Permissions({
                         <div className="org-heading">
                             <h3>{role.title}</h3>
                             <strong>
-                                {ids.length} of {permissions.length} granted
+                                {tc(
+                                    ':count of :total granted|:count of :total granted',
+                                    ids.length,
+                                    {
+                                        total: permissions.length,
+                                    },
+                                )}
                             </strong>
                         </div>
                         {own && (
                             <p>
-                                Ask another administrator to change your own
-                                role.
+                                {' '}
+                                {t(
+                                    'Ask another administrator to change your own role.',
+                                )}
                             </p>
                         )}
                         <div className="org-tools">
                             <input
                                 type="search"
-                                aria-label="Find permission"
-                                placeholder="Find a permission"
+                                aria-label={t('Find permission')}
+                                placeholder={t('Find a permission')}
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
                             />
@@ -711,7 +722,8 @@ function Permissions({
                                 aria-pressed={heldOnly}
                                 onClick={() => limit(!heldOnly)}
                             >
-                                Granted only
+                                {' '}
+                                {t('Granted only')}
                             </button>
                         </div>
                         {dirty && (
@@ -720,7 +732,8 @@ function Permissions({
                                     disabled={busy}
                                     onClick={() => edit(undefined)}
                                 >
-                                    Discard changes
+                                    {' '}
+                                    {t('Discard changes')}
                                 </button>
                                 <button
                                     className="ws-action"
@@ -736,11 +749,14 @@ function Permissions({
                                         )
                                     }
                                 >
-                                    Save permissions
+                                    {' '}
+                                    {t('Save permissions')}
                                 </button>
                             </div>
                         )}
-                        {!visible.length && <p>No matching permissions.</p>}
+                        {!visible.length && (
+                            <p> {t('No matching permissions.')}</p>
+                        )}
                         <div className="org-perms">
                             {visible.map((p) => (
                                 <label key={p.id}>

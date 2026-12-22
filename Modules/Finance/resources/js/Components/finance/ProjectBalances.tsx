@@ -26,17 +26,17 @@ export function ProjectBalances({ b }: { b: BillingState }) {
     return (
         <>
             <p>
-                Compare accepted proposals with all invoices, including drafts.
-                A negative amount remaining indicates a billing difference to
-                review.
+                {t(
+                    'Compare accepted proposals with all invoices, including drafts. A negative amount remaining indicates a billing difference to review.',
+                )}
             </p>
             <DataTable
-                title="Project balances"
+                title={t('Project balances')}
                 rows={accounts}
                 columns={[
                     {
                         key: 'name',
-                        label: 'Project',
+                        label: t('Project'),
                         value: (p) => p.name,
                         render: (p) => (
                             <button
@@ -49,23 +49,23 @@ export function ProjectBalances({ b }: { b: BillingState }) {
                     },
                     {
                         key: 'client',
-                        label: 'Client',
+                        label: t('Client'),
                         value: (p) => p.client,
                         filter: true,
                     },
                     {
                         key: 'contract',
-                        label: 'Accepted',
+                        label: t('Accepted'),
                         value: (p) => p.contract,
                         render: (p) =>
                             p.agreed
                                 ? formatter.money(p.contract)
-                                : 'No proposal',
+                                : t('No proposal'),
                     },
                     {
                         key: 'billed',
                         phone: hasReviewed ? ('meta' as const) : undefined,
-                        label: 'Invoiced',
+                        label: t('Invoiced'),
                         value: (p) =>
                             p.readTotals
                                 ? billingReadCell(p.readTotals.billed)
@@ -82,7 +82,7 @@ export function ProjectBalances({ b }: { b: BillingState }) {
                     },
                     {
                         key: 'gap',
-                        label: 'Remaining',
+                        label: t('Remaining'),
                         value: (p) => (p.readTotals ? '' : p.remaining),
                         sortable: !hasReviewed,
                         render: (p) =>
@@ -103,7 +103,7 @@ export function ProjectBalances({ b }: { b: BillingState }) {
                     {
                         key: 'open',
                         phone: hasReviewed ? ('meta' as const) : undefined,
-                        label: 'Outstanding',
+                        label: t('Outstanding'),
                         value: (p) =>
                             p.readTotals
                                 ? billingReadCell(p.readTotals.open)
@@ -121,7 +121,7 @@ export function ProjectBalances({ b }: { b: BillingState }) {
                     {
                         key: 'paid',
                         phone: hasReviewed ? ('meta' as const) : undefined,
-                        label: 'Received',
+                        label: t('Received'),
                         value: (p) =>
                             p.readTotals
                                 ? billingReadCell(p.readTotals.paid)
@@ -142,14 +142,14 @@ export function ProjectBalances({ b }: { b: BillingState }) {
                         ? [
                               {
                                   icon: actionIcons.draft,
-                                  label: 'Draft project invoice',
+                                  label: t('Draft project invoice'),
                                   run: () => open(undefined, p.id),
                               },
                           ]
                         : []),
                     {
                         icon: actionIcons.invoice,
-                        label: 'Review invoices',
+                        label: t('Review invoices'),
                         run: () => {
                             setScope(p.id);
                             setBucket('');
@@ -160,7 +160,7 @@ export function ProjectBalances({ b }: { b: BillingState }) {
                         ? [
                               {
                                   icon: actionIcons.proposal,
-                                  label: 'Accepted proposal',
+                                  label: t('Accepted proposal'),
                                   run: () =>
                                       router.visit(
                                           work + '/sales?view=proposals',
@@ -170,7 +170,7 @@ export function ProjectBalances({ b }: { b: BillingState }) {
                         : []),
                     {
                         icon: actionIcons.proposal,
-                        label: 'View client brief',
+                        label: t('View client brief'),
                         run: () => router.visit(work + '/sales'),
                     },
                 ]}

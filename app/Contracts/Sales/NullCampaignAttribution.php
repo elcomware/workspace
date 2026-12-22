@@ -2,6 +2,8 @@
 
 namespace App\Contracts\Sales;
 
+use Illuminate\Database\Query\Builder;
+
 final class NullCampaignAttribution implements CampaignAttribution
 {
     public function isAvailable(): bool
@@ -22,6 +24,11 @@ final class NullCampaignAttribution implements CampaignAttribution
     public function proposalEnquiriesByCampaign(int $organizationId): array
     {
         return [];
+    }
+
+    public function signedCampaignContracts(int $organizationId): ?Builder
+    {
+        return null;
     }
 
     public function totalEnquiries(int $organizationId): int

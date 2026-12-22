@@ -1,4 +1,5 @@
 import { HelpTip } from '@/components/v11/HelpTip';
+import { useT } from '@/lib/i18n';
 import { useRef, useState } from 'react';
 import {
     ArrowUpRight,
@@ -44,6 +45,7 @@ export function Monogram({ name }: { name: string }) {
 
 export function OrgChart({ c, select, initial = null, onFocus }: Props) {
     const { staff } = c;
+    const { t, tc } = useT();
     const map = useRef<HTMLDivElement>(null);
     // Keep keyboard focus in the branch when the control that opened it is replaced.
     function revealBranch() {
@@ -142,25 +144,27 @@ export function OrgChart({ c, select, initial = null, onFocus }: Props) {
     }
     const topLevel = roots.length === 1 ? roots[0].id : null;
     const caption = keyword
-        ? 'Search results'
+        ? t('Search results')
         : showGroups
-          ? 'Groups'
+          ? t('Groups')
           : direct
             ? leader
-                ? 'Direct reports'
-                : 'Top level'
-            : 'People';
+                ? t('Direct reports')
+                : t('Top level')
+            : t('People');
     const outside = keyword || !direct;
     return (
-        <section className="org-chart" aria-label="Organisation chart">
+        <section className="org-chart" aria-label={t('Organisation chart')}>
             <div className="suite-head org-heading">
                 <div className="suite-row">
-                    <h2>Organisation chart</h2>
-                    <HelpTip label="Organisation chart">
-                        Select a colleague to follow their reporting line. The
-                        number beside a manager shows direct reports. Switch the
-                        grouping to explore teams, departments, locations or
-                        branches.
+                    <h2>{t('Organisation chart')}</h2>
+                    <HelpTip
+                        label={t('Organisation chart')}
+                        ariaLabel={t('Help with Organisation chart')}
+                    >
+                        {t(
+                            'Select a colleague to follow their reporting line. The number beside a manager shows direct reports. Switch the grouping to explore teams, departments, locations or branches.',
+                        )}
                     </HelpTip>
                 </div>
                 <div className="suite-row org-tools">
@@ -168,8 +172,8 @@ export function OrgChart({ c, select, initial = null, onFocus }: Props) {
                         <Search size={15} aria-hidden="true" />
                         <input
                             type="search"
-                            aria-label="Find a colleague"
-                            placeholder="Find a colleague or team"
+                            aria-label={t('Find a colleague')}
+                            placeholder={t('Find a colleague or team')}
                             value={query}
                             onChange={(e) => {
                                 setQuery(e.target.value);
@@ -178,7 +182,7 @@ export function OrgChart({ c, select, initial = null, onFocus }: Props) {
                         />
                     </label>
                     <select
-                        aria-label="Group by"
+                        aria-label={t('Group by')}
                         value={mode}
                         onChange={(e) => {
                             setMode(e.target.value as Mode);
@@ -187,7 +191,7 @@ export function OrgChart({ c, select, initial = null, onFocus }: Props) {
                     >
                         {Object.entries(groups).map(([id, name]) => (
                             <option key={id} value={id}>
-                                {name}
+                                {t(name)}
                             </option>
                         ))}
                     </select>
@@ -197,13 +201,13 @@ export function OrgChart({ c, select, initial = null, onFocus }: Props) {
                         onClick={() => view(c.currentEmployeeId)}
                     >
                         <Network size={15} />
-                        My reporting line
+                        {t('My reporting line')}
                     </button>
                 </div>
             </div>
             <div className="org-map" ref={map}>
                 <div className="org-path">
-                    <nav aria-label="Organisation path">
+                    <nav aria-label={t('Organisation path')}>
                         <button onClick={() => view(null)}>
                             <Building2 size={15} />
                             {c.organization.name}
@@ -211,7 +215,7 @@ export function OrgChart({ c, select, initial = null, onFocus }: Props) {
                         {keyword ? (
                             <>
                                 <ChevronRight size={14} />
-                                <span>Search</span>
+                                <span>{t('Search')}</span>
                             </>
                         ) : direct ? (
                             [...ancestors, ...(leader ? [leader] : [])].map(
@@ -233,10 +237,10 @@ export function OrgChart({ c, select, initial = null, onFocus }: Props) {
                                 <ChevronRight size={14} />
                                 {key && units.length > 1 ? (
                                     <button onClick={() => unitView('')}>
-                                        {groups[mode]}
+                                        {t(groups[mode])}
                                     </button>
                                 ) : (
-                                    <span>{groups[mode]}</span>
+                                    <span>{t(groups[mode])}</span>
                                 )}
                                 {key && (
                                     <span>
@@ -272,14 +276,14 @@ export function OrgChart({ c, select, initial = null, onFocus }: Props) {
                                         onClick={() => view(parent?.id ?? null)}
                                     >
                                         <ArrowUp size={14} />
-                                        {parent ? 'Manager' : 'Top level'}
+                                        {parent ? t('Manager') : t('Top level')}
                                     </button>
                                 )}
                                 <button
                                     className="org-inline"
                                     onClick={() => select(leader.id)}
                                 >
-                                    Profile <ArrowUpRight size={14} />
+                                    {t('Profile')} <ArrowUpRight size={14} />
                                 </button>
                             </div>
                         </article>
@@ -305,8 +309,10 @@ export function OrgChart({ c, select, initial = null, onFocus }: Props) {
                                                 <small>
                                                     {grouped.length === 1
                                                         ? grouped[0].name
-                                                        : grouped.length +
-                                                          ' people'}
+                                                        : tc(
+                                                              ':count person|:count people',
+                                                              grouped.length,
+                                                          )}
                                                 </small>
                                             </span>
                                             <ChevronRight size={16} />
@@ -335,7 +341,9 @@ export function OrgChart({ c, select, initial = null, onFocus }: Props) {
                                             type="button"
                                             className="org-node"
                                             onClick={() => view(e.id)}
-                                            aria-label={'Focus on ' + e.name}
+                                            aria-label={t('Focus on :name', {
+                                                name: e.name,
+                                            })}
                                             aria-describedby={
                                                 'position-' + e.id
                                             }
@@ -350,8 +358,12 @@ export function OrgChart({ c, select, initial = null, onFocus }: Props) {
                                                 {outside && (
                                                     <small>
                                                         {mgr
-                                                            ? 'Reports to ' +
-                                                              mgr.name
+                                                            ? t(
+                                                                  'Reports to :name',
+                                                                  {
+                                                                      name: mgr.name,
+                                                                  },
+                                                              )
                                                             : e.branch}
                                                     </small>
                                                 )}
@@ -359,10 +371,10 @@ export function OrgChart({ c, select, initial = null, onFocus }: Props) {
                                             {reports > 0 ? (
                                                 <span
                                                     className="org-count"
-                                                    title={
-                                                        reports +
-                                                        ' direct reports'
-                                                    }
+                                                    title={tc(
+                                                        ':count direct report|:count direct reports',
+                                                        reports,
+                                                    )}
                                                 >
                                                     <Network size={14} />
                                                     {reports}
@@ -378,10 +390,10 @@ export function OrgChart({ c, select, initial = null, onFocus }: Props) {
                     ) : (
                         <div className="org-empty">
                             {keyword
-                                ? 'No colleagues match this search.'
+                                ? t('No colleagues match this search.')
                                 : leader
-                                  ? 'No direct reports.'
-                                  : 'No reporting lines found.'}
+                                  ? t('No direct reports.')
+                                  : t('No reporting lines found.')}
                             {keyword && (
                                 <button
                                     onClick={() => {
@@ -390,7 +402,7 @@ export function OrgChart({ c, select, initial = null, onFocus }: Props) {
                                     }}
                                     className="org-inline"
                                 >
-                                    Clear search
+                                    {t('Clear search')}
                                 </button>
                             )}
                         </div>
@@ -399,11 +411,14 @@ export function OrgChart({ c, select, initial = null, onFocus }: Props) {
                 {count > limit && (
                     <div className="org-page">
                         <small>
-                            {pageStart + 1}–{Math.min(count, pageEnd)} of{' '}
-                            {count}
+                            {t(':from–:to of :total', {
+                                from: pageStart + 1,
+                                to: Math.min(count, pageEnd),
+                                total: count,
+                            })}
                         </small>
                         <button
-                            aria-label="Show previous group"
+                            aria-label={t('Show previous group')}
                             className="suite-btn"
                             disabled={!pageStart}
                             onClick={() => page(pageStart - limit)}
@@ -411,7 +426,7 @@ export function OrgChart({ c, select, initial = null, onFocus }: Props) {
                             <ChevronLeft size={15} />
                         </button>
                         <button
-                            aria-label="Show next group"
+                            aria-label={t('Show next group')}
                             className="suite-btn"
                             disabled={pageEnd >= count}
                             onClick={() => page(pageEnd)}

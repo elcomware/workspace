@@ -4,6 +4,7 @@ namespace Modules\Sales\Services\Contracts;
 
 use App\Contracts\Sales\CampaignAttribution;
 use App\Contracts\Sales\CampaignResult;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Modules\Sales\Models\Enquiry;
 
@@ -75,6 +76,18 @@ final class EnquiryCampaignAttribution implements CampaignAttribution
             ->groupBy('e.campaign_id')
             ->select('e.campaign_id')->selectRaw('COUNT(DISTINCT e.id) AS enquiry_count')
             ->pluck('enquiry_count', 'campaign_id')->mapWithKeys(fn ($count, $id) => [(int) $id => (int) $count])->all();
+    }
+
+    public function signedCampaignContracts(int $organizationId): Builder
+    {
+        return DB::table('contracts as c')
+            ->join('proposals as p', fn ($j) => $j->on('p.organization_id', '=', 'c.organization_id')->on('p.id', '=', 'c.proposal_id'))
+            ->join('opportunities as o', fn ($j) => $j->on('o.organization_id', '=', 'p.organization_id')
+                ->on('o.id', '=', 'p.opportunity_id')->on('o.account_id', '=', 'c.account_id'))
+            ->join('enquiries as e', fn ($j) => $j->on('e.organization_id', '=', 'o.organization_id')->on('e.id', '=', 'o.enquiry_id'))
+            ->where('c.organization_id', $organizationId)->whereNotNull('c.signed_at')->where('c.signed_at', '<=', now())
+            ->whereNotNull('e.campaign_id')
+            ->select('c.organization_id', 'c.account_id', 'c.id as contract_id', 'e.campaign_id');
     }
 
     public function totalEnquiries(int $organizationId): int

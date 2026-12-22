@@ -303,15 +303,17 @@ export function InvoicesSection({
             }
         >
             <Strip
-                title="Sales invoices"
-                caption="Bill in stages and reconcile receipts against each invoice. No bills or funds are sent."
+                title={t('Sales invoices')}
+                caption={t(
+                    'Bill in stages and reconcile receipts against each invoice. No bills or funds are sent.',
+                )}
             >
                 <div className="op-actions op-account">
                     <Combobox
-                        label="Project account"
+                        label={t('Project account')}
                         value={scope}
                         options={[
-                            { value: '', label: 'All project accounts' },
+                            { value: '', label: t('All project accounts') },
                             ...projects.map((p) => ({
                                 value: p.id,
                                 label: p.client + ' · ' + p.name,
@@ -327,7 +329,7 @@ export function InvoicesSection({
                             className="op-link"
                             onClick={() => goProject(scope)}
                         >
-                            Open project
+                            {t('Open project')}
                         </button>
                     )}
                 </div>
@@ -337,7 +339,11 @@ export function InvoicesSection({
                             className="op-btn"
                             onClick={() => router.visit(work + '/payroll')}
                         >
-                            Payroll approvals · {billing.payrollAwaiting}
+                            {t('Payroll approvals · :count', {
+                                count: formatter.number(
+                                    billing.payrollAwaiting,
+                                ),
+                            })}
                         </button>
                     )}
                     {ctx.canManage && (
@@ -352,14 +358,14 @@ export function InvoicesSection({
                     {ctx.canManage &&
                         (projects.length ? (
                             <Action icon={Plus} onClick={() => open()}>
-                                New invoice
+                                {t('New invoice')}
                             </Action>
                         ) : (
                             <Action
                                 icon={Plus}
                                 onClick={() => router.visit(work + '/delivery')}
                             >
-                                View projects
+                                {t('View projects')}
                             </Action>
                         ))}
                 </div>
@@ -367,7 +373,7 @@ export function InvoicesSection({
             <Metrics
                 items={[
                     [
-                        'Drafts',
+                        t('Drafts'),
                         billingReadLabel(
                             formatter,
                             billingReadTotal(
@@ -386,12 +392,12 @@ export function InvoicesSection({
                         NotebookPen,
                     ],
                     [
-                        'Outstanding',
+                        t('Outstanding'),
                         billingReadLabel(formatter, readOutstanding(scoped), t),
                         CircleDollarSign,
                     ],
                     [
-                        'Received',
+                        t('Received'),
                         billingReadLabel(
                             formatter,
                             billingReadTotal(
@@ -407,7 +413,7 @@ export function InvoicesSection({
                 ]}
             />
             <nav
-                aria-label="Financial records"
+                aria-label={t('Financial records')}
                 className="suite-tabs op-actions ws-view-strip"
             >
                 {['Invoices', 'Project balances', 'Receipts'].map((v) => (
@@ -416,7 +422,7 @@ export function InvoicesSection({
                         key={v}
                         onClick={() => setPage(v)}
                     >
-                        {v}
+                        {t(v)}
                     </button>
                 ))}
             </nav>

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { HelpTip } from '@/components/v11/HelpTip';
+import { useT } from '@/lib/i18n';
 import type { Props } from '../../types';
 import {
     listIssue,
@@ -62,7 +63,7 @@ const decimalSeparators = [
     ['.', 'Dot (.)'],
     [',', 'Comma (,)'],
     ['٫', 'Arabic decimal (٫)'],
-];
+] as const;
 
 const groupSeparators = [
     ...decimalSeparators.slice(0, 3),
@@ -70,7 +71,7 @@ const groupSeparators = [
     ['\u202f', 'Narrow space'],
     ['’', 'Apostrophe (’)'],
     ['٬', 'Arabic grouping (٬)'],
-];
+] as const;
 
 const numeralLabels: Record<string, string> = {
     latn: 'Western',
@@ -81,19 +82,12 @@ const numeralLabels: Record<string, string> = {
     thai: 'Thai',
 };
 
-const currencyNames = new Intl.DisplayNames(['en'], { type: 'currency' });
-const calendarNames = new Intl.DisplayNames(['en'], { type: 'calendar' });
 const currencies = Intl.supportedValuesOf('currency');
 const zones = [
     ...new Set(['UTC', 'Africa/Lome', ...Intl.supportedValuesOf('timeZone')]),
 ];
 const calendars = Intl.supportedValuesOf('calendar');
-const numerals = Intl.supportedValuesOf('numberingSystem').map((n) => [
-    n,
-    (numeralLabels[n] || n) +
-        ' · ' +
-        new Intl.NumberFormat('en', { numberingSystem: n }).format(123),
-]);
+const numerals = Intl.supportedValuesOf('numberingSystem');
 const same = (a: unknown, b: unknown) =>
     JSON.stringify(a) === JSON.stringify(b);
 const names = (v: string[]) => v.map((x) => [x, x]);
@@ -186,6 +180,7 @@ function Translations({
     c: LocaleConfig;
     patch: Change;
 }) {
+    const { t, tc } = useT();
     const [q, query] = useState('');
     const [page, move] = useState(0);
     const [source, setSource] = useState('');
@@ -222,10 +217,10 @@ function Translations({
         <div className="lc-trans">
             <details className="lc-new-phrase">
                 <summary>
-                    <Plus size={16} /> Add a phrase
+                    <Plus size={16} /> {t('Add a phrase')}
                 </summary>
                 <form onSubmit={add} className="lc-form">
-                    <Field label="Original phrase">
+                    <Field label={t('Original phrase')}>
                         <textarea
                             value={source}
                             onChange={(e) => setSource(e.target.value)}
@@ -233,7 +228,7 @@ function Translations({
                             maxLength={6000}
                         />
                     </Field>
-                    <Field label="Local wording">
+                    <Field label={t('Local wording')}>
                         <textarea
                             dir={c.dir}
                             value={value}
@@ -247,16 +242,17 @@ function Translations({
                         className="lc-outline"
                         disabled={!source.trim() || !value.trim()}
                     >
-                        Apply phrase
+                        {' '}
+                        {t('Apply phrase')}
                     </button>
                 </form>
             </details>
             <div className="lc-search">
                 <Search size={16} />
                 <input
-                    aria-label="Search phrases"
+                    aria-label={t('Search phrases')}
                     type="search"
-                    placeholder="Search site phrases"
+                    placeholder={t('Search site phrases')}
                     value={q}
                     onChange={(e) => {
                         query(e.target.value);
@@ -265,9 +261,14 @@ function Translations({
                 />
             </div>
             <div className="lc-listmeta">
-                <span>{matches.length} phrases</span>
                 <span>
-                    {Object.keys(c.dictionary).length} custom translations
+                    {tc(':count phrase|:count phrases', matches.length)}
+                </span>
+                <span>
+                    {tc(
+                        ':count custom translation|:count custom translations',
+                        Object.keys(c.dictionary).length,
+                    )}
                 </span>
             </div>
             {matches.slice(index * size, index * size + size).map((key) => (
@@ -285,14 +286,17 @@ function Translations({
                     </label>
                     {Object.hasOwn(c.dictionary, key) && (
                         <button type="button" onClick={() => set(key, '')}>
-                            <Undo2 size={14} /> Restore original
+                            <Undo2 size={14} /> {t('Restore original')}
                         </button>
                     )}
                 </div>
             ))}
             {!matches.length && (
                 <p>
-                    No phrases found. Use Add a phrase to supply the exact text.
+                    {' '}
+                    {t(
+                        'No phrases found. Use Add a phrase to supply the exact text.',
+                    )}
                 </p>
             )}
             {matches.length > size && (
@@ -303,10 +307,14 @@ function Translations({
                         disabled={index === 0}
                         onClick={() => move(index - 1)}
                     >
-                        Previous
+                        {' '}
+                        {t('Previous')}
                     </button>
                     <span>
-                        {index + 1} / {Math.ceil(matches.length / size)}
+                        {t(':page / :total', {
+                            page: index + 1,
+                            total: Math.ceil(matches.length / size),
+                        })}
                     </span>
                     <button
                         type="button"
@@ -314,7 +322,8 @@ function Translations({
                         disabled={(index + 1) * size >= matches.length}
                         onClick={() => move(index + 1)}
                     >
-                        Next
+                        {' '}
+                        {t('Next')}
                     </button>
                 </div>
             )}
@@ -331,6 +340,7 @@ function Preview({
     published?: LocaleConfig;
     publicBase: string;
 }) {
+    const { t } = useT();
     const error = localeIssue(c);
     const sample = !error ? localeFormats(c) : null;
     const today = '2026-12-16T13:30:00Z';
@@ -339,32 +349,32 @@ function Preview({
             <div className="lc-card">
                 <div className="lc-cardtop">
                     <h2>
-                        <Text size={17} /> Live preview
+                        <Text size={17} /> {t('Live preview')}
                     </h2>
                     <span>{c.dir.toUpperCase()}</span>
                 </div>
                 {sample ? (
                     <div className="lc-sample">
-                        <p>Example estimate</p>
+                        <p> {t('Example estimate')}</p>
                         <strong dir={c.dir} lang={c.tag}>
                             {sample.money(850000)}
                         </strong>
                         <dl>
                             {[
-                                ['Number', sample.number(1234567.891)],
+                                ['Sample number', sample.number(1234567.891)],
                                 ['Percentage', sample.percent(0.37256)],
                                 ['Date', sample.date(today)],
                                 ['Time', sample.time(today)],
                             ].map(([name, value]) => (
                                 <div key={name}>
-                                    <dt>{name}</dt>
+                                    <dt>{t(name)}</dt>
                                     <dd dir={c.dir} lang={c.tag}>
                                         {value}
                                     </dd>
                                 </div>
                             ))}
                         </dl>
-                        <p>Week order</p>
+                        <p> {t('Week order')}</p>
                         <div className="lc-week" dir={c.dir} lang={c.tag}>
                             {sample.week.map((d, i) => (
                                 <span key={i}>{d}</span>
@@ -377,7 +387,7 @@ function Preview({
                 ) : (
                     <p className="lc-problem">
                         <CircleAlert size={16} />
-                        {error}
+                        {t(error)}
                     </p>
                 )}
             </div>
@@ -388,12 +398,15 @@ function Preview({
                     target="_blank"
                     rel="noreferrer"
                 >
-                    View published site <ArrowUpRight size={16} />
+                    {' '}
+                    {t('View published site')} <ArrowUpRight size={16} />
                 </a>
             ) : (
                 <p>
-                    The language link appears once this locale is enabled and
-                    published.
+                    {' '}
+                    {t(
+                        'The language link appears once this locale is enabled and published.',
+                    )}
                 </p>
             )}
         </aside>
@@ -415,6 +428,11 @@ function Settings({
     patch: Change;
     tab: number;
 }) {
+    const { t, locale } = useT();
+    const currencyNames = new Intl.DisplayNames([locale], { type: 'currency' });
+    const calendarNames = new Intl.DisplayNames([locale], { type: 'calendar' });
+    const localizeOptions = (options: readonly (readonly [string, string])[]) =>
+        options.map(([code, label]) => [code, t(label)]);
     if (tab === 4)
         return (
             <Translations key={c.id} phrases={phrases} c={c} patch={patch} />
@@ -423,7 +441,7 @@ function Settings({
         return (
             <div className="lc-form">
                 <Choice
-                    label="Calendar system"
+                    label={t('Calendar system')}
                     options={calendars.map((key) => [
                         key,
                         calendarNames.of(key) ?? key,
@@ -432,8 +450,13 @@ function Settings({
                     onSelect={(calendar) => patch({ calendar })}
                 />
                 <Choice
-                    label="Date format"
-                    options={names(['short', 'medium', 'long', 'full'])}
+                    label={t('Date format')}
+                    options={localizeOptions([
+                        ['short', 'Short'],
+                        ['medium', 'Medium'],
+                        ['long', 'Long'],
+                        ['full', 'Full'],
+                    ])}
                     value={c.dateStyle}
                     onSelect={(dateStyle) =>
                         patch({
@@ -442,17 +465,17 @@ function Settings({
                     }
                 />
                 <Choice
-                    label="First day of week"
-                    options={days.map((d, i) => [String(i + 1), d])}
+                    label={t('First day of week')}
+                    options={days.map((d, i) => [String(i + 1), t(d)])}
                     value={String(c.firstDay)}
                     onSelect={(v) => patch({ firstDay: +v })}
                 />
                 <Choice
-                    label="Time format"
-                    options={[
+                    label={t('Time format')}
+                    options={localizeOptions([
                         ['h12', '12 hours'],
                         ['h23', '24 hours'],
-                    ]}
+                    ])}
                     value={c.hourCycle}
                     onSelect={(hourCycle) =>
                         patch({
@@ -461,7 +484,7 @@ function Settings({
                     }
                 />
                 <Choice
-                    label="Time zone"
+                    label={t('Time zone')}
                     options={names(zones)}
                     value={c.zone}
                     onSelect={(zone) => patch({ zone })}
@@ -473,7 +496,7 @@ function Settings({
         return (
             <div className="lc-form">
                 <Choice
-                    label="Display currency"
+                    label={t('Display currency')}
                     wide
                     options={currencies.map((key) => [
                         key,
@@ -493,14 +516,14 @@ function Settings({
                     }
                 />
                 <Choice
-                    label="Currency label"
+                    label={t('Currency label')}
                     value={c.currencyDisplay}
-                    options={[
+                    options={localizeOptions([
                         ['symbol', 'Symbol'],
                         ['narrowSymbol', 'Short symbol'],
                         ['code', 'Currency code'],
                         ['name', 'Full name'],
-                    ]}
+                    ])}
                     onSelect={(value) =>
                         patch({
                             currencyDisplay:
@@ -509,11 +532,14 @@ function Settings({
                     }
                 />
                 <Digits
-                    label="Currency decimals"
+                    label={t('Currency decimals')}
                     value={c.currencyDigits}
                     change={(currencyDigits) => patch({ currencyDigits })}
                 />
-                <Field wide label={c.currency + ' per 1 XOF'}>
+                <Field
+                    wide
+                    label={t(':currency per 1 XOF', { currency: c.currency })}
+                >
                     <input
                         key={c.currency}
                         type="number"
@@ -521,14 +547,15 @@ function Settings({
                         min="0"
                         disabled={c.currency === 'XOF'}
                         defaultValue={c.rate || ''}
-                        placeholder="Enter a rate"
+                        placeholder={t('Enter a rate')}
                         onChange={(e) =>
                             patch({ rate: Number(e.target.value) })
                         }
                     />
                 </Field>
                 <p className="lc-wide">
-                    Check the exchange rate manually before publishing.
+                    {' '}
+                    {t('Check the exchange rate manually before publishing.')}
                 </p>
             </div>
         );
@@ -536,44 +563,51 @@ function Settings({
         return (
             <div className="lc-form">
                 <Choice
-                    label="Numerals"
-                    options={numerals}
+                    label={t('Numerals')}
+                    options={numerals.map((code) => [
+                        code,
+                        (numeralLabels[code] ? t(numeralLabels[code]) : code) +
+                            ' · ' +
+                            new Intl.NumberFormat('en', {
+                                numberingSystem: code,
+                            }).format(123),
+                    ])}
                     value={c.numbering}
                     onSelect={(numbering) => patch({ numbering })}
                 />
                 <Choice
-                    label="Digit grouping"
-                    options={[
-                        ['yes', 'On'],
-                        ['no', 'Off'],
-                    ]}
+                    label={t('Digit grouping')}
+                    options={localizeOptions([
+                        ['yes', 'Grouping enabled'],
+                        ['no', 'Grouping disabled'],
+                    ])}
                     value={c.grouping ? 'yes' : 'no'}
                     onSelect={(v) => patch({ grouping: v === 'yes' })}
                 />
                 <Choice
-                    label="Decimal separator"
-                    options={decimalSeparators}
+                    label={t('Decimal separator')}
+                    options={localizeOptions(decimalSeparators)}
                     value={c.decimal}
                     onSelect={(decimal) => patch({ decimal })}
                 />
                 <Choice
-                    label="Grouping separator"
-                    options={groupSeparators}
+                    label={t('Grouping separator')}
+                    options={localizeOptions(groupSeparators)}
                     value={c.group}
                     onSelect={(group) => patch({ group })}
                 />
                 <Digits
-                    label="Minimum fraction digits"
+                    label={t('Minimum fraction digits')}
                     value={c.minimum}
                     change={(minimum) => patch({ minimum })}
                 />
                 <Digits
-                    label="Maximum fraction digits"
+                    label={t('Maximum fraction digits')}
                     value={c.maximum}
                     change={(maximum) => patch({ maximum })}
                 />
                 <Digits
-                    label="Percentage decimals"
+                    label={t('Percentage decimals')}
                     value={c.percent}
                     change={(percent) => patch({ percent })}
                 />
@@ -584,7 +618,7 @@ function Settings({
     const shortSlug = c.tag.split('-')[0].toLowerCase();
     return (
         <div className="lc-form">
-            <Field label="Display name">
+            <Field label={t('Display name')}>
                 <input
                     value={c.label}
                     dir="auto"
@@ -592,7 +626,7 @@ function Settings({
                     onChange={(e) => patch({ label: e.target.value })}
                 />
             </Field>
-            <Field label="Language tag">
+            <Field label={t('Language tag')}>
                 <input
                     value={c.tag}
                     maxLength={50}
@@ -601,17 +635,17 @@ function Settings({
                 />
             </Field>
             <Choice
-                label="Text direction"
-                options={[
+                label={t('Text direction')}
+                options={localizeOptions([
                     ['ltr', 'Left to right'],
                     ['rtl', 'Right to left'],
-                ]}
+                ])}
                 value={c.dir}
                 onSelect={(dir) =>
                     patch({ dir: dir === 'rtl' ? 'rtl' : 'ltr' })
                 }
             />
-            <Field label="Content fallback">
+            <Field label={t('Content fallback')}>
                 <select
                     disabled={isDefault}
                     value={c.fallback}
@@ -633,7 +667,7 @@ function Settings({
                     checked={c.enabled}
                     onChange={(e) => patch({ enabled: e.target.checked })}
                 />
-                <span>Show in language menu</span>
+                <span> {t('Show in language menu')}</span>
             </label>
             <code className="lc-wide">/{shortSlug}/</code>
         </div>
@@ -642,6 +676,7 @@ function Settings({
 
 /** Port of prototype office/Locales.tsx wired to LocaleBuilderController. */
 export function LocalesScreen({ organization }: Props) {
+    const { t } = useT();
     const page = usePage<{ localeBuilder: LocaleBuilderProp }>();
     const data = page.props.localeBuilder;
 
@@ -649,7 +684,7 @@ export function LocalesScreen({ organization }: Props) {
         return (
             <div className="lc">
                 <section className="lc-card">
-                    <p>No locales configured for this site yet.</p>
+                    <p> {t('No locales configured for this site yet.')}</p>
                 </section>
             </div>
         );
@@ -680,6 +715,7 @@ function LocaleEditor({
     saved: LocaleConfig[];
     published: LocaleConfig[];
 }) {
+    const { t, tc } = useT();
     const [version, setVersion] = useState(saved);
     const [list, setList] = useState(saved);
     const [current, select] = useState(list[0].id);
@@ -693,7 +729,7 @@ function LocaleEditor({
     const changed = !same(list, saved);
     const live = same(list, published);
     const stale = !same(saved, version);
-    const issue = listIssue(list, data.defaultLocaleId);
+    const issue = listIssue(list, data.defaultLocaleId, t);
     const invalid = list.find((l) => localeIssue(l));
     const patch: Change = (edit) =>
         setList(list.map((l) => (l.id === c.id ? { ...l, ...edit } : l)));
@@ -745,7 +781,9 @@ function LocaleEditor({
                     setBusy(false);
                     warn(
                         Object.values(errors)[0] ??
-                            'Could not save locales. Please check your entries.',
+                            t(
+                                'Could not save locales. Please check your entries.',
+                            ),
                     );
                 },
             },
@@ -764,13 +802,15 @@ function LocaleEditor({
                 )
             ) {
                 warn(
-                    'This language is already listed. Add a region for another variant.',
+                    t(
+                        'This language is already listed. Add a region for another variant.',
+                    ),
                 );
                 return;
             }
             const problem = localeIssue(next);
             if (problem) {
-                warn(problem);
+                warn(t(problem));
                 return;
             }
             setList([...list, next]);
@@ -780,7 +820,7 @@ function LocaleEditor({
             setCode('');
             warn('');
         } catch {
-            warn('Use a valid language tag such as pt-BR or es-MX.');
+            warn(t('Use a valid language tag such as pt-BR or es-MX.'));
         }
     }
 
@@ -789,14 +829,17 @@ function LocaleEditor({
             <div className="lc-tools">
                 <div>
                     <span className="lc-state">
-                        {published.filter((l) => l.enabled).length} live
+                        {tc(
+                            ':count live language|:count live languages',
+                            published.filter((l) => l.enabled).length,
+                        )}
                     </span>
                     <span>
                         {changed
-                            ? 'Unsaved changes'
+                            ? t('Unsaved changes')
                             : live
-                              ? 'Published'
-                              : 'Draft saved'}
+                              ? t('Published')
+                              : t('Draft saved')}
                     </span>
                 </div>
                 <div>
@@ -809,7 +852,7 @@ function LocaleEditor({
                             warn('');
                         }}
                     >
-                        <Plus size={16} /> Add locale
+                        <Plus size={16} /> {t('Add locale')}
                     </button>
                     <button
                         type="button"
@@ -817,7 +860,7 @@ function LocaleEditor({
                         disabled={!changed || !!issue || busy || stale}
                         onClick={() => save(false)}
                     >
-                        <Save size={16} /> Save draft
+                        <Save size={16} /> {t('Save draft')}
                     </button>
                     <button
                         type="button"
@@ -831,13 +874,13 @@ function LocaleEditor({
                         }
                         onClick={() => save(true)}
                     >
-                        <Upload size={16} /> Publish locales
+                        <Upload size={16} /> {t('Publish locales')}
                     </button>
                 </div>
             </div>
             {adding && (
                 <form className="lc-add" onSubmit={add}>
-                    <Field label="New language tag">
+                    <Field label={t('New language tag')}>
                         <input
                             autoFocus
                             value={code}
@@ -851,17 +894,19 @@ function LocaleEditor({
                         />
                     </Field>
                     <p>
-                        Use a language and optional region, such as es-MX, pt-BR
-                        or en-US. You can customise the defaults before
-                        publishing.
+                        {' '}
+                        {t(
+                            'Use a language and optional region, such as es-MX, pt-BR or en-US. You can customise the defaults before publishing.',
+                        )}
                     </p>
                     <button type="submit" className="ws-action">
-                        Create locale
+                        {' '}
+                        {t('Create locale')}
                     </button>
                     <button
                         className="lc-outline"
                         type="button"
-                        aria-label="Cancel new locale"
+                        aria-label={t('Cancel new locale')}
                         onClick={() => show(false)}
                     >
                         <X size={16} />
@@ -875,7 +920,7 @@ function LocaleEditor({
             )}
             {stale && (
                 <p className="lc-problem" role="alert">
-                    Another session saved a locale draft.{' '}
+                    {t('Another session saved a locale draft.')}{' '}
                     <button
                         type="button"
                         onClick={() => {
@@ -884,7 +929,8 @@ function LocaleEditor({
                             select(saved[0].id);
                         }}
                     >
-                        Load saved languages and discard local edits
+                        {' '}
+                        {t('Load saved languages and discard local edits')}
                     </button>
                 </p>
             )}
@@ -903,13 +949,13 @@ function LocaleEditor({
             <div className="lc-grid">
                 <aside className="lc-langs lc-card">
                     <div className="lc-cardtop">
-                        <h2>Languages</h2>
+                        <h2> {t('Languages')}</h2>
                         <span>{list.length}</span>
                     </div>
                     <div
                         className="lc-rows"
                         role="group"
-                        aria-label="Languages"
+                        aria-label={t('Languages')}
                     >
                         {list.map((l) => (
                             <button
@@ -928,10 +974,10 @@ function LocaleEditor({
                                     <small>
                                         {l.tag} ·{' '}
                                         {!l.enabled
-                                            ? 'Hidden'
+                                            ? t('Hidden')
                                             : published.some((p) => same(p, l))
-                                              ? 'Live'
-                                              : 'Draft'}
+                                              ? t('Live')
+                                              : t('Draft')}
                                     </small>
                                 </span>
                                 {l.id === c.id ? (
@@ -952,23 +998,31 @@ function LocaleEditor({
                             </h2>
                             <span>
                                 {c.tag}{' '}
-                                <HelpTip label={tabs[tab][0] + ' settings'}>
-                                    {
+                                <HelpTip
+                                    label={t(':setting settings', {
+                                        setting: t(tabs[tab][0]),
+                                    })}
+                                    ariaLabel={t(
+                                        'Help with :setting settings',
+                                        { setting: t(tabs[tab][0]) },
+                                    )}
+                                >
+                                    {t(
                                         [
                                             'The language tag sets regional formatting. Use Translations to customise wording. Your link stays the same when you update regional preferences.',
                                             'Separators apply to numbers, percentages and currency. Set the number of decimal places for each format independently.',
                                             'Calculations use West African CFA francs (XOF). Other currencies show an estimate alongside the original amount.',
                                             'Changing the time zone affects timestamps. Delivery dates stay on the same calendar day.',
                                             'Use the exact wording from the website. Changes apply wherever that phrase occurs. Untranslated text uses the fallback language.',
-                                        ][tab]
-                                    }
+                                        ][tab],
+                                    )}
                                 </HelpTip>
                             </span>
                         </div>
                         <div
                             className="lc-tabs"
                             role="group"
-                            aria-label="Locale settings"
+                            aria-label={t('Locale settings')}
                         >
                             {tabs.map(([name, Icon], i) => (
                                 <button
@@ -978,7 +1032,7 @@ function LocaleEditor({
                                     onClick={() => switchTab(i)}
                                 >
                                     <Icon size={15} />
-                                    {name}
+                                    {t(name)}
                                 </button>
                             ))}
                         </div>
