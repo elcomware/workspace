@@ -92,6 +92,10 @@ final class ReviewedDraftPayrollEstimateTest extends TestCase
                 ->assertJsonPath('activation.fiscalYearStartsOn', '2025-07-01');
         }
 
+        $discovery = "/work/{$org->slug}/payroll/reviewed-estimates/discovery?entity={$entity->id}&assessment_date=2026-06-10&contract_id={$term->id}";
+        $this->getJson($discovery)->assertOk()->assertJsonPath('contracts.0.state', 'candidate')
+            ->assertJsonPath('parameters.0.state', 'candidate')->assertJsonPath('employerVersions.0.id', $employer->id)
+            ->assertJsonPath('fiscalYearStartsOn', '2025-07-01')->assertDontSee('100.1234')->assertDontSee('Restricted fictional source');
         $created = $this->postJson($estimate, $inputs)->assertCreated()->assertJsonPath('estimate.base', '100.1234')
             ->assertJsonPath('estimate.amount', '12.3608')->assertJsonPath('estimate.frequency', 'monthly');
         $this->assertStringContainsString('no-store', (string) $created->headers->get('Cache-Control'));
@@ -136,6 +140,8 @@ final class ReviewedDraftPayrollEstimateTest extends TestCase
         $this->postJson($estimate, $inputs)->assertConflict()->assertJsonPath('reason', 'disabled');
         config(['payroll-estimates.reviewed_draft_estimates' => true]);
         $this->postJson($estimate, $inputs)->assertUnprocessable()->assertJsonValidationErrors('contract_id');
+        $this->getJson($discovery)->assertOk()->assertJsonPath('contracts.0.state', 'history_only')
+            ->assertJsonPath('contracts.0.hasHistory', true);
         $this->getJson($estimate.'?entity='.$entity->id.'&fiscal_year_starts_on=2025-07-01')->assertOk()
             ->assertJsonCount(2, 'estimates')->assertJsonPath('estimates.1.amount', '12.3608')->assertDontSee('PRIVATE-STAFF');
         $this->actingAs($owner)->post("/work/{$org->slug}/access/entities/{$sibling->id}/primary")->assertRedirect();
