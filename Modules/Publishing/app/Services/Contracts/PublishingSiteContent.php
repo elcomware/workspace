@@ -58,7 +58,7 @@ final class PublishingSiteContent implements SiteContent
                 'page_versions.fields',
                 'page_versions.status',
                 'page_versions.updated_at',
-            ]);
+            ])->groupBy('page_id');
 
         $items = [];
         foreach ($pages as $page) {
@@ -80,10 +80,7 @@ final class PublishingSiteContent implements SiteContent
             /** @var array<string, string> $liveBodies */
             $liveBodies = [];
 
-            foreach ($versions as $v) {
-                if ((int) $v->page_id !== $page->id) {
-                    continue;
-                }
+            foreach ($versions->get($page->id, []) as $v) {
                 $vTitle = (string) $v->title;
                 if ($vTitle === CmsEntries::UNTITLED) {
                     $vTitle = '';
