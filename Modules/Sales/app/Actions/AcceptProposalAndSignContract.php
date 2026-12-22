@@ -10,6 +10,7 @@ use App\Contracts\Media\MediaAssets;
 use App\Contracts\Numbering\ReferenceNumbers;
 use App\Models\Membership;
 use App\Models\Organization;
+use App\Support\Numbering\ProjectAllocationLock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -45,6 +46,9 @@ final class AcceptProposalAndSignContract
     public function handle(Organization $organization, Membership $actor, Proposal $proposal, array $data): Contract
     {
         return DB::transaction(function () use ($organization, $actor, $proposal, $data): Contract {
+            // Acquire before the Contract account foreign key: the later project intake
+            // and the client code edit must share the same lock order.
+            ProjectAllocationLock::acquire($organization->id);
             $locked = Proposal::query()
                 ->where('organization_id', $organization->id)
                 ->whereKey($proposal->id)

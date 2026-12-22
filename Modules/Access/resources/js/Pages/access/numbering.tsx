@@ -10,6 +10,7 @@ import { SplitPane } from '@/components/v11/SplitPane';
 import '../../../css/numbering.css';
 import { buildNumberingColumns } from '../../Components/access/NumberingColumns';
 import { NumberingEditPanel } from '../../Components/access/NumberingEditPanel';
+import { ClientCodeEditor } from '../../Components/access/ClientCodeEditor';
 import {
     type NumberingProps,
     type Scheme,
@@ -41,6 +42,7 @@ const keyOf = (s: Scheme) =>
 export default function NumberingIndex({
     organization,
     canEdit,
+    canManageClientCodes,
     schemes,
     entities,
 }: NumberingProps) {
@@ -180,9 +182,14 @@ export default function NumberingIndex({
                                 </strong>
                                 <p className="nm-muted">
                                     {t(
-                                        "3 or 4 capital letters, different for every client. It is suggested from the client's name when the client is added, and can be changed until the client's first project exists.",
+                                        '3 or 4 unique capital letters. Editable until the first project.',
                                     )}
                                 </p>
+                                {canManageClientCodes && (
+                                    <ClientCodeEditor
+                                        organizationSlug={organization.slug}
+                                    />
+                                )}
                             </div>
                         </Panel>
                     </div>

@@ -38,6 +38,7 @@ export type NumberingEntity = {
 export type NumberingProps = {
     organization: { id: number; name: string; slug: string };
     canEdit: boolean;
+    canManageClientCodes: boolean;
     schemes: Scheme[];
     entities: NumberingEntity[];
 };

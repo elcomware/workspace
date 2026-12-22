@@ -2,12 +2,14 @@
 
 namespace Modules\Access\Http\Controllers;
 
+use App\Contracts\Access\AccessControl;
 use App\Contracts\Access\LegalEntities;
 use App\Contracts\Access\LegalEntitySummary;
 use App\Contracts\Numbering\ReferenceNumbers;
 use App\Contracts\Numbering\SchemeSummary;
 use App\Models\Membership;
 use App\Models\Organization;
+use App\Models\User;
 use App\Support\Numbering\NumberPattern;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,7 +22,7 @@ use Modules\Access\Actions\SaveNumberingScheme;
 
 final class NumberingController
 {
-    public function index(Organization $organization, ReferenceNumbers $numbers, LegalEntities $entities): Response
+    public function index(Request $request, Organization $organization, ReferenceNumbers $numbers, LegalEntities $entities, AccessControl $access): Response
     {
         Gate::authorize('view', $organization);
 
@@ -57,6 +59,7 @@ final class NumberingController
                 'slug' => $organization->slug,
             ],
             'canEdit' => Gate::allows('manageOrganisation', $organization),
+            'canManageClientCodes' => $request->user() instanceof User && $access->hasPermission($request->user(), $organization, 'sales.manage'),
             'schemes' => $rows,
             'entities' => $entityRows,
         ]);

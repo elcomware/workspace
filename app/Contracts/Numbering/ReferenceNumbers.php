@@ -28,6 +28,14 @@ interface ReferenceNumbers
      */
     public function preview(int $organizationId, string $documentType, string $date, ?int $legalEntityId = null, string $scope = ''): string;
 
+    /**
+     * Historical, nonempty project scopes with allocated counters.
+     *
+     * @param  list<string>  $scopes
+     * @return list<string>
+     */
+    public function usedProjectScopes(int $organizationId, array $scopes): array;
+
     /** @return list<SchemeSummary> */
     public function schemes(int $organizationId): array;
 }
