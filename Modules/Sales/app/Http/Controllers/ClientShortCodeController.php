@@ -10,6 +10,7 @@ use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\Numbering\ClientShortCode;
+use App\Support\Numbering\ProjectAllocationLock;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -58,14 +59,9 @@ final class ClientShortCodeController
         }
         try {
             $result = DB::transaction(function () use ($request, $organization, $account, $code): array {
-                $lock = Organization::query()->whereKey($organization->id);
-                if (DB::connection()->getDriverName() === 'pgsql') {
-                    $lock->lock('for no key update')->firstOrFail();
-                } else {
-                    $lock->lockForUpdate()->firstOrFail();
-                }
-                $actor = $this->manager($request, $organization);
+                ProjectAllocationLock::acquire($organization->id);
                 $record = Account::query()->where('organization_id', $organization->id)->whereKey($account)->lockForUpdate()->firstOrFail();
+                $actor = $this->manager($request, $organization);
                 $old = $record->short_code;
                 $scopes = $this->numbers->usedProjectScopes($organization->id, $old === null ? [$code] : [$old, $code]);
                 $locked = $this->projects->accountsWithProjects($organization->id, [$record->id]) !== [] || in_array($old, $scopes, true);
