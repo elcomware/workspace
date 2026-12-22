@@ -118,6 +118,14 @@ class HandleInertiaRequests extends Middleware
             if ($roleOrgId !== null) {
                 $role = app(MembershipRoles::class)->primaryRoleTitle($user->id, $roleOrgId);
                 $unread = app(InboxSummary::class)->unreadCount($user->id, $roleOrgId);
+                // Presentation only: allow the same request's dashboard to
+                // reuse these two display values, never permission decisions.
+                $request->attributes->set('workspace.display_summary', [
+                    'user_id' => $user->id,
+                    'organization_id' => $roleOrgId,
+                    'role' => $role,
+                    'unread' => $unread,
+                ]);
             }
         }
 
