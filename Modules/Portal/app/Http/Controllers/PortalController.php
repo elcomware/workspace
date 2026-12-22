@@ -17,7 +17,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
-use Modules\Portal\Actions\GrantPortalAccess;
 use Modules\Portal\Actions\RecordClientDecision;
 use Modules\Portal\Actions\RevokePortalAccess;
 use Modules\Portal\Models\PortalAccess;
@@ -39,36 +38,6 @@ final class PortalController
         $membership = $request->attributes->get('active_membership');
 
         return Inertia::render('portal/index', $data->staffOverview($organization, $membership));
-    }
-
-    public function storeGrant(Request $request, Organization $organization, GrantPortalAccess $action): RedirectResponse
-    {
-        abort_unless($this->access->hasPermission($request->user(), $organization, 'portal.manage'), 403);
-
-        $request->validate([
-            'project_id' => ['required', 'integer', 'min:1'],
-            'contact_id' => ['required', 'integer', 'min:1'],
-            'user_id' => ['required', 'integer', 'min:1'],
-            'can_approve' => ['sometimes', 'boolean'],
-            'expires_at' => ['nullable', 'date'],
-        ]);
-
-        /** @var Membership $actor */
-        $actor = $request->attributes->get('active_membership');
-        $grant = $action->handle($organization, $actor, [
-            'project_id' => $request->integer('project_id'),
-            'contact_id' => $request->integer('contact_id'),
-            'user_id' => $request->integer('user_id'),
-            'can_approve' => $request->boolean('can_approve'),
-            'expires_at' => $request->filled('expires_at') ? $request->string('expires_at')->toString() : null,
-        ]);
-
-        if ($request->boolean('invite')) {
-            $grant->user->notify(new SpaceInvitation($grant->id, $organization->id, $organization->name));
-        }
-        Inertia::flash('toast', ['type' => 'success', 'message' => $request->boolean('invite') ? __('Invitation queued.') : 'Portal access granted.']);
-
-        return back();
     }
 
     public function avatar(Organization $organization, PortalAccess $portalAccess, string $version): StreamedResponse

@@ -51,6 +51,7 @@ final class GrantPortalAccess
             : null;
 
         return DB::transaction(function () use ($organization, $actor, $data, $expiresAt): PortalAccess {
+            User::query()->lockForUpdate()->findOrFail($data['user_id']);
             $access = PortalAccess::query()->updateOrCreate(
                 [
                     'organization_id' => $organization->id,
