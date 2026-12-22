@@ -15,6 +15,14 @@ type RecordRow = {
     recordedAt: string;
     evidenceAt: string;
 };
+type Evidence = Omit<RecordRow, 'closing'> & {
+    statement: Preview['statement'];
+    matches: Preview['matches'];
+    ledger: Omit<
+        Extract<Preview['ledger'], { state: 'available' }>,
+        'accountId' | 'state'
+    >;
+};
 type Result = {
     eligible: boolean;
     reason: string | null;
@@ -45,7 +53,12 @@ export function BankReconciliationPanel({
         [receipt, setReceipt] = useState<string>(),
         [notice, setNotice] = useState<string>(),
         [busy, setBusy] = useState(false),
-        [history, setHistory] = useState<RecordRow[]>();
+        [history, setHistory] = useState<{
+            rows: RecordRow[];
+            olderBefore: string | null;
+        }>(),
+        [readingOlder, setReadingOlder] = useState(false),
+        [evidence, setEvidence] = useState<Evidence>();
     const body = {
         entity: report.entityId,
         bank_id: report.bank.id,
@@ -60,25 +73,55 @@ export function BankReconciliationPanel({
         setReceipt(undefined);
         setNotice(undefined);
     };
-    const loadHistory = async () => {
+    const loadHistory = async (before?: string) => {
+        setEvidence(undefined);
         setBusy(true);
         try {
             const q = new URLSearchParams({
                 entity: String(report.entityId),
                 bank_id: String(report.bank.id),
             });
+            if (before) q.set('before', before);
             const res = await fetch(
-                base + '/bank-reconciliations?' + q.toString(),
+                base + '/bank-reconciliations/history?' + q.toString(),
                 { headers: { Accept: 'application/json' }, cache: 'no-store' },
             );
             if (!res.ok) throw new Error();
             setHistory(await res.json());
+            setReadingOlder(Boolean(before));
         } catch {
             setNotice(t('Reconciliation history could not load.'));
         } finally {
             setBusy(false);
         }
     };
+    async function loadEvidence(row: RecordRow) {
+        if (evidence?.id === row.id) {
+            setEvidence(undefined);
+            return;
+        }
+        setBusy(true);
+        setNotice(undefined);
+        setEvidence(undefined);
+        try {
+            const q = new URLSearchParams({
+                entity: String(report.entityId),
+                bank_id: String(report.bank.id),
+            });
+            const res = await fetch(
+                base + '/bank-reconciliations/' + row.id + '/evidence?' + q,
+                { headers: { Accept: 'application/json' }, cache: 'no-store' },
+            );
+            if (!res.ok) throw new Error();
+            const result: Evidence = await res.json();
+            if (result.id !== row.id) throw new Error();
+            setEvidence(result);
+        } catch {
+            setNotice(t('Recorded evidence could not load.'));
+        } finally {
+            setBusy(false);
+        }
+    }
     const send = async (confirm: boolean) => {
         if (busy || !complete || !source.trim()) return;
         setBusy(true);
@@ -226,28 +269,189 @@ export function BankReconciliationPanel({
             )}
             {history && (
                 <div className="bank-reconcile-history">
-                    <h4>{t('Latest 20 recorded reconciliations')}</h4>
-                    {history.length ? (
-                        history.map((row) => (
-                            <dl key={row.id} className="bank-compare-facts">
-                                <div>
-                                    <dt>
-                                        {t(':from to :to', {
-                                            from: f.date(row.from),
-                                            to: f.date(row.through),
-                                        })}
-                                    </dt>
-                                    <dd>
-                                        {f.decimal(row.closing)} {row.currency}
-                                    </dd>
-                                </div>
-                                <div>
-                                    <dt>{row.sourceReference}</dt>
-                                    <dd>
-                                        {f.date(row.recordedAt.slice(0, 10))}
-                                    </dd>
-                                </div>
-                            </dl>
+                    <h4>
+                        {t(
+                            readingOlder
+                                ? 'Older recorded reconciliations'
+                                : 'Latest 20 recorded reconciliations',
+                        )}
+                    </h4>
+                    {(readingOlder || history.olderBefore) && (
+                        <div className="bank-compare-controls">
+                            {history.olderBefore && (
+                                <Button
+                                    size="sm"
+                                    disabled={busy}
+                                    onClick={() =>
+                                        void loadHistory(
+                                            history.olderBefore ?? undefined,
+                                        )
+                                    }
+                                >
+                                    {t('Older records')}
+                                </Button>
+                            )}
+                            {readingOlder && (
+                                <Button
+                                    size="sm"
+                                    disabled={busy}
+                                    onClick={() => void loadHistory()}
+                                >
+                                    {t('Latest records')}
+                                </Button>
+                            )}
+                        </div>
+                    )}
+                    {history.rows.length ? (
+                        history.rows.map((row) => (
+                            <div key={row.id}>
+                                <dl className="bank-compare-facts">
+                                    <div>
+                                        <dt>
+                                            {t(':from to :to', {
+                                                from: f.date(row.from),
+                                                to: f.date(row.through),
+                                            })}
+                                        </dt>
+                                        <dd>
+                                            {f.decimal(row.closing)}{' '}
+                                            {row.currency}
+                                        </dd>
+                                    </div>
+                                    <div>
+                                        <dt>{row.sourceReference}</dt>
+                                        <dd>
+                                            {f.date(
+                                                row.recordedAt.slice(0, 10),
+                                            )}
+                                        </dd>
+                                    </div>
+                                    <div>
+                                        <dt>{t('Recorded evidence')}</dt>
+                                        <dd>
+                                            <Button
+                                                size="sm"
+                                                disabled={busy}
+                                                aria-expanded={
+                                                    evidence?.id === row.id
+                                                }
+                                                aria-label={t(
+                                                    evidence?.id === row.id
+                                                        ? 'Hide evidence for :reference'
+                                                        : 'View evidence for :reference',
+                                                    {
+                                                        reference:
+                                                            row.sourceReference,
+                                                    },
+                                                )}
+                                                onClick={() =>
+                                                    void loadEvidence(row)
+                                                }
+                                            >
+                                                {t(
+                                                    evidence?.id === row.id
+                                                        ? 'Hide evidence'
+                                                        : 'View evidence',
+                                                )}
+                                            </Button>
+                                        </dd>
+                                    </div>
+                                </dl>
+                                {evidence?.id === row.id && (
+                                    <section className="bank-reconcile-recorded-detail">
+                                        <h4>
+                                            {t('Captured on :date', {
+                                                date: f.dateTime(
+                                                    evidence.evidenceAt,
+                                                ),
+                                            })}
+                                        </h4>
+                                        <p className="bank-compare-hint">
+                                            {t(
+                                                'Recorded values, not recalculated.',
+                                            )}
+                                        </p>
+                                        <dl className="bank-compare-facts">
+                                            {[
+                                                [
+                                                    'Statement opening balance',
+                                                    evidence.statement.opening,
+                                                ],
+                                                [
+                                                    'Statement closing balance',
+                                                    evidence.statement.closing,
+                                                ],
+                                                [
+                                                    'Statement inflows',
+                                                    evidence.statement.inflow,
+                                                ],
+                                                [
+                                                    'Statement outflows',
+                                                    evidence.statement.outflow,
+                                                ],
+                                                [
+                                                    'Ledger opening balance',
+                                                    evidence.ledger.opening,
+                                                ],
+                                                [
+                                                    'Ledger closing balance',
+                                                    evidence.ledger.closing,
+                                                ],
+                                                [
+                                                    'Opening gap',
+                                                    evidence.ledger.openingGap,
+                                                ],
+                                                [
+                                                    'Closing gap',
+                                                    evidence.ledger.closingGap,
+                                                ],
+                                                [
+                                                    'Movement gap',
+                                                    evidence.ledger.movementGap,
+                                                ],
+                                            ].map(([label, value]) => (
+                                                <div key={label}>
+                                                    <dt>{t(label)}</dt>
+                                                    <dd>
+                                                        {f.decimal(value)}{' '}
+                                                        {evidence.currency}
+                                                    </dd>
+                                                </div>
+                                            ))}
+                                            <div>
+                                                <dt>{t('Statement rows')}</dt>
+                                                <dd>
+                                                    {f.number(
+                                                        evidence.statement.rows,
+                                                    )}
+                                                </dd>
+                                            </div>
+                                            <div>
+                                                <dt>{t('Matched')}</dt>
+                                                <dd>
+                                                    {f.number(
+                                                        evidence.matches.matched
+                                                            .rows,
+                                                    )}
+                                                </dd>
+                                            </div>
+                                            <div>
+                                                <dt>
+                                                    {t(
+                                                        'Unmatched ledger lines',
+                                                    )}
+                                                </dt>
+                                                <dd>
+                                                    {f.number(
+                                                        evidence.ledger
+                                                            .unmatchedLines,
+                                                    )}
+                                                </dd>
+                                            </div>
+                                        </dl>
+                                    </section>
+                                )}
+                            </div>
                         ))
                     ) : (
                         <p className="bank-compare-hint">

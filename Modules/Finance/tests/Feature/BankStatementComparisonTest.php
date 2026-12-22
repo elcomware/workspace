@@ -124,8 +124,44 @@ final class BankStatementComparisonTest extends TestCase
         $this->actingAs($member)->postJson($url.'/preview', $payload)->assertForbidden();
         $this->actingAs($member)->getJson($url.'?entity='.$bank->legal_entity_id.'&bank_id='.$bank->id)->assertForbidden();
         $this->actingAs($owner)->getJson($url.'?entity='.$bank->legal_entity_id.'&bank_id='.$bank->id)->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertJsonPath('0.closing', '120.0001')->assertJsonPath('0.sourceReference', 'Synthetic bank statement 01');
+        $this->actingAs($member)->getJson($url.'/'.$saved['id'].'/evidence?entity='.$bank->legal_entity_id.'&bank_id='.$bank->id)->assertForbidden();
+        $evidenceUrl = $url.'/'.$saved['id'].'/evidence?entity='.$bank->legal_entity_id.'&bank_id='.$bank->id;
+        $frozen = $this->actingAs($owner)->getJson($evidenceUrl)->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+            ->assertJsonPath('statement.opening', '100.0000')->assertJsonPath('statement.closing', '120.0001')
+            ->assertJsonPath('statement.rows', 1)->assertJsonPath('ledger.closing', '120.0001')
+            ->assertJsonPath('matches.matched.rows', 1)->assertJsonMissingPath('fingerprint')
+            ->assertJsonMissingPath('recorded_by')->assertJsonMissingPath('ledger.accountId')->getContent();
+        $this->getJson($url.'/'.$saved['id'].'/evidence?entity='.$bank->legal_entity_id.'&bank_id=9223372036854775808')->assertUnprocessable();
+        $this->getJson($url.'/9223372036854775808/evidence?entity='.$bank->legal_entity_id.'&bank_id='.$bank->id)->assertNotFound();
+        $this->getJson($url.'/'.$saved['id'].'/evidence?entity='.$bank->legal_entity_id.'&bank_id='.($bank->id + 1))->assertNotFound();
+        $this->entry($org, $actor, $bank, '2026-02-08', '4.0000');
+        $beforeRead = [BankTransaction::count(), BankTransactionMatch::count(), JournalEntry::count(), AuditEvent::count()];
+        $this->assertSame($frozen, $this->getJson($evidenceUrl)->assertOk()->getContent());
+        $this->assertSame($beforeRead, [BankTransaction::count(), BankTransactionMatch::count(), JournalEntry::count(), AuditEvent::count()]);
         $this->postJson($url.'/preview', array_diff_key($payload, ['complete_statement' => true]))->assertUnprocessable()->assertJsonValidationErrors('complete_statement');
         $this->postJson($url.'/preview', $payload)->assertOk()->assertJsonPath('eligible', false)->assertJsonPath('receipt', null);
+        $snapshot = (array) DB::table('bank_reconciliation_records')->where('id', $saved['id'])->first();
+        unset($snapshot['id']);
+        foreach (range(1, 24) as $offset) {
+            $date = (new \DateTimeImmutable('2026-02-04'))->modify('-'.$offset.' days')->format('Y-m-d');
+            $record = $snapshot;
+            $record['from'] = $date;
+            $record['through'] = $date;
+            $record['source_reference'] = 'Synthetic history '.$offset;
+            $content = json_decode($record['evidence'], true, flags: JSON_THROW_ON_ERROR);
+            $content['from'] = $date;
+            $content['through'] = $date;
+            $record['evidence'] = json_encode($content, JSON_THROW_ON_ERROR);
+            DB::table('bank_reconciliation_records')->insert($record);
+        }
+        $historyUrl = $url.'/history?entity='.$bank->legal_entity_id.'&bank_id='.$bank->id;
+        $this->actingAs($member)->getJson($historyUrl)->assertForbidden();
+        $first = $this->actingAs($owner)->getJson($historyUrl)->assertOk()->assertJsonCount(20, 'rows')->assertJsonPath('rows.0.id', $saved['id']);
+        $cursor = $first->json('olderBefore');
+        $second = $this->getJson($historyUrl.'&before='.$cursor)->assertOk()->assertJsonCount(5, 'rows')->assertJsonPath('olderBefore', null);
+        $this->assertCount(25, array_unique([...array_column($first->json('rows'), 'id'), ...array_column($second->json('rows'), 'id')]));
+        $this->getJson($historyUrl.'&before=9223372036854775808')->assertUnprocessable();
+        $this->getJson($historyUrl.'&before=9999999')->assertNotFound();
     }
 
     public function test_unsafe_book_scope_returns_an_explicit_reason_and_never_a_zero_ledger(): void
