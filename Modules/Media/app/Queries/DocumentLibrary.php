@@ -166,10 +166,7 @@ final class DocumentLibrary
         $libraries = $libQuery->get(['id', 'organization_id', 'title']);
         $ids = $libraries->pluck('id')->all();
         $titles = $libraries->pluck('title', 'id')->all();
-        $orgs = Organization::query()
-            ->whereIn('id', $libraries->pluck('organization_id')->unique()->all())
-            ->get()
-            ->keyBy('id');
+        $organizationIds = $libraries->pluck('organization_id', 'id');
 
         if ($ids === []) {
             return [
@@ -352,11 +349,18 @@ final class DocumentLibrary
             ->map(static fn ($id): int => (int) $id)
             ->all();
 
+        $itemIdsByOrganization = [];
+        foreach ($items as $item) {
+            if ((int) $organizationIds->get($item->library_id) === $item->organization_id) {
+                $itemIdsByOrganization[$item->organization_id][] = $item->id;
+            }
+        }
+        $usageByItem = $this->usage->forPage($itemIdsByOrganization);
+
         $rows = [];
         foreach ($items as $item) {
             $folder = $byId->get($item->folder_id);
-            $org = $orgs->get($item->organization_id);
-            $usages = $org instanceof Organization ? $this->usage->forItem($org, $item->id) : [];
+            $usages = $usageByItem[$item->organization_id][$item->id] ?? [];
             $mediaType = (string) ($item->getAttribute('asset_type') ?? 'application/octet-stream');
             $isImage = str_starts_with($mediaType, 'image/') && $mediaType !== 'image/svg+xml';
             $isPdf = $mediaType === 'application/pdf';
