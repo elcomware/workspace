@@ -236,3 +236,8 @@
     word-break: normal;
     font-size: var(--fs-sm);
 }
+
+/* Preserve a readable campaign name even when optional results columns scroll. */
+.mk-overview .ew-table :is(th, td)[data-column='name'] {
+    min-inline-size: 10rem;
+}
