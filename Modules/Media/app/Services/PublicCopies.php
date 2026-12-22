@@ -88,8 +88,12 @@ final class PublicCopies
                         continue;
                     }
                     $bytes = $disk->get($source->object_key);
-                    if ($bytes === null || ($bytes === '' && $source->bytes > 0)) {
+                    if ($bytes === null) {
                         throw new RuntimeException('A file could not be read from private media storage.');
+                    }
+                    $sha = hash('sha256', $bytes);
+                    if (strlen($bytes) !== $source->bytes || ! hash_equals(strtolower((string) $source->sha256), $sha)) {
+                        throw new RuntimeException('A private media file does not match its recorded size or checksum. Have an administrator repair storage before publishing.');
                     }
 
                     $ext = strtolower((string) pathinfo($source->object_key, PATHINFO_EXTENSION));
@@ -97,7 +101,6 @@ final class PublicCopies
                     if ($supersededPaths->has($path)) {
                         throw new RuntimeException('A replacement cannot overwrite a published file from another version.');
                     }
-                    $sha = hash('sha256', $bytes);
                     if ($publicDisk->exists($path)) {
                         // URLs are immutable once written. Even a same-version
                         // retry must not attempt an in-place repair.
@@ -156,22 +159,22 @@ final class PublicCopies
     }
 
     /** Removes every public copy of the item. Returns how many were removed. */
-    public function withdraw(MediaItem $item): int
+    public function withdraw(MediaItem $item, bool $recoverOnRollback = false): int
     {
         $copies = MediaPublicCopy::query()->where('item_id', $item->id)->orderBy('id')->get();
-        $this->removeWhere($copies);
+        $this->removeWhere($copies, $recoverOnRollback);
 
         return $copies->count();
     }
 
     /** @param  list<int>  $itemIds */
-    public function withdrawByItemIds(array $itemIds): void
+    public function withdrawByItemIds(array $itemIds, bool $recoverOnRollback = false): void
     {
         if ($itemIds === []) {
             return;
         }
         $copies = MediaPublicCopy::query()->whereIn('item_id', $itemIds)->orderBy('id')->get();
-        $this->removeWhere($copies);
+        $this->removeWhere($copies, $recoverOnRollback);
     }
 
     public function isPublished(MediaItem $item): bool
@@ -181,15 +184,20 @@ final class PublicCopies
     }
 
     /** @param  iterable<MediaPublicCopy>  $copies */
-    public function removeWhere(iterable $copies): void
+    public function removeWhere(iterable $copies, bool $recoverOnRollback = false): void
     {
         $disk = Storage::disk(MediaStorage::PUBLIC_DISK);
         $attempted = [];
         try {
             foreach ($copies as $copy) {
                 $attempted[$copy->organization_id] = true;
-                if ($disk->exists($copy->public_path) && ! $disk->delete($copy->public_path)) {
-                    throw new RuntimeException('Public media storage could not remove the published copy.');
+                if ($disk->exists($copy->public_path)) {
+                    if ($recoverOnRollback) {
+                        app(PublicCopyRollback::class)->protect($copy, $disk);
+                    }
+                    if (! $disk->delete($copy->public_path)) {
+                        throw new RuntimeException('Public media storage could not remove the published copy.');
+                    }
                 }
                 $dir = dirname($copy->public_path);
                 if ($disk->exists($dir) && $disk->files($dir) === []) {

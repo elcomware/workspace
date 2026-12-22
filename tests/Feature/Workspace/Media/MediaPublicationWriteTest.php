@@ -21,6 +21,7 @@ use Modules\Media\Models\Asset;
 use Modules\Media\Models\MediaItem;
 use Modules\Media\Models\MediaLibrary;
 use Modules\Media\Models\MediaPublicCopy;
+use Modules\Media\Models\MediaRendition;
 use Modules\Media\Models\MediaVersion;
 use Modules\Media\Services\LibraryIngest;
 use Modules\Media\Services\MediaStorage;
@@ -126,7 +127,7 @@ it('never overwrites an existing same-version public URL when its source bytes d
 
         // Simulate an out-of-band storage repair/change keeping the same version.
         $private->put($version->asset->object_key, 'Unexpected source bytes');
-        expect(fn () => $copies->publish($item))->toThrow(RuntimeException::class, 'An existing public file could not be verified.');
+        expect(fn () => $copies->publish($item))->toThrow(RuntimeException::class, 'A private media file does not match its recorded size or checksum.');
         expect($adapter->failedWrites)->toBe(0)
             ->and($public->get($paths['original']))->toBe('Original public bytes')
             ->and($prior->refresh()->sha256)->toBe(hash('sha256', 'Original public bytes'))
@@ -137,6 +138,38 @@ it('never overwrites an existing same-version public URL when its source bytes d
         (new LocalCleanup)->deleteDirectory($publicRoot);
     }
 })->with(['returns false' => false, 'throws' => true]);
+
+it('cannot republish a missing public rendition from private bytes with a different recorded hash', function () {
+    [$privateRoot, $private] = mediaPublicationTestDisk(MediaStorage::PRIVATE_DISK, true);
+    [$publicRoot, $public, $adapter] = mediaPublicationTestDisk(MediaStorage::PUBLIC_DISK, false);
+    try {
+        [$org, $library, $member] = mediaPublicationTestLibrary();
+        $copies = app(PublicCopies::class);
+        $item = app(LibraryIngest::class)->file($org, $library, 'Photos', $member, 'Photo', 'photo.png', UploadedFile::fake()->image('photo.png', 800, 500)->getContent())['item'];
+        $paths = $copies->publish($item);
+        $publicRow = MediaPublicCopy::where('item_id', $item->id)->where('preset', 'thumb_640')->sole();
+        $source = MediaRendition::where('version_id', $item->current_version_id)->where('preset', 'thumb_640')->with('asset')->firstOrFail()->asset;
+        $originalBytes = $private->get($source->object_key);
+        $public->delete($paths['thumb_640']);
+        $private->put($source->object_key, str_repeat('x', strlen($originalBytes)));
+        $adapter->failSuffix = '/thumb_640.webp';
+
+        expect(fn () => $copies->publish($item))->toThrow(RuntimeException::class, 'A private media file does not match its recorded size or checksum.');
+        $public->assertMissing($paths['thumb_640']);
+        $public->assertExists($paths['original']);
+        expect($adapter->failedWrites)->toBe(0)
+            ->and($publicRow->refresh()->sha256)->toBe($source->sha256);
+
+        $private->put($source->object_key, $originalBytes);
+        $adapter->failSuffix = null;
+        expect($copies->publish($item))->toBe($paths)
+            ->and($public->get($paths['thumb_640']))->toBe($originalBytes)
+            ->and($publicRow->refresh()->sha256)->toBe(hash('sha256', $originalBytes));
+    } finally {
+        (new LocalCleanup)->deleteDirectory($privateRoot);
+        (new LocalCleanup)->deleteDirectory($publicRoot);
+    }
+});
 
 it('does not forget published metadata when a non-throwing disk rejects withdrawal', function () {
     [$privateRoot] = mediaPublicationTestDisk(MediaStorage::PRIVATE_DISK, true);
