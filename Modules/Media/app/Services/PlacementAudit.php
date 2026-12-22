@@ -6,9 +6,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use League\Flysystem\FilesystemException;
 use Modules\Media\Models\MediaItem;
 use Modules\Media\Models\MediaLibrary;
 use Modules\Media\Models\MediaPublicCopy;
+use RuntimeException;
 
 /**
  * Checks that every file sits where it belongs: originals private and in the
@@ -68,7 +70,12 @@ final class PlacementAudit
 
             if (MediaLibrary::query()->where('organization_id', $orgId)->where('code', 'website')->exists()) {
                 if ($fix) {
-                    $assigned = $this->slotDefaults->assign($orgId);
+                    try {
+                        $assigned = $this->slotDefaults->assign($orgId);
+                    } catch (FilesystemException $error) {
+                        report($error);
+                        $assigned = [];
+                    }
                     foreach ($assigned as $key) {
                         $fixed[] = "Assigned default slot {$key}.";
                     }
@@ -122,12 +129,17 @@ final class PlacementAudit
 
             if ($reason !== null) {
                 if ($fix) {
-                    $this->copies->removeWhere([$copy]);
-                    $fixed[] = "Removed public copy {$copy->public_path} ({$reason}).";
-                } else {
-                    $entry = ['path' => $copy->public_path, 'reason' => $reason];
-                    $leak ? $leaks[] = $entry : $stale[] = $entry;
+                    try {
+                        $this->copies->removeWhere([$copy]);
+                        $fixed[] = "Removed public copy {$copy->public_path} ({$reason}).";
+
+                        continue;
+                    } catch (RuntimeException $error) {
+                        report($error);
+                    }
                 }
+                $entry = ['path' => $copy->public_path, 'reason' => $reason];
+                $leak ? $leaks[] = $entry : $stale[] = $entry;
 
                 continue;
             }
@@ -136,7 +148,11 @@ final class PlacementAudit
                 if ($fix) {
                     try {
                         $this->copies->publish($item);
-                        $fixed[] = "Re-published {$copy->public_path}.";
+                        if ($disk->exists($copy->public_path)) {
+                            $fixed[] = "Re-published {$copy->public_path}.";
+                        } else {
+                            $stale[] = ['path' => $copy->public_path, 'reason' => 'file remains missing after re-publication'];
+                        }
                     } catch (\Throwable) {
                         $stale[] = ['path' => $copy->public_path, 'reason' => 'file missing and cannot be re-published'];
                     }
@@ -153,11 +169,18 @@ final class PlacementAudit
             if ($disk->exists($dir)) {
                 foreach ($disk->allFiles($dir) as $file) {
                     if ($fix) {
-                        $disk->delete($file);
-                        $fixed[] = "Deleted public file {$file} from a private space.";
-                    } else {
-                        $leaks[] = ['path' => $file, 'reason' => 'public file in a private space'];
+                        try {
+                            // The orphan pass can already have removed an untracked leak.
+                            if (! $disk->exists($file) || ($disk->delete($file) && ! $disk->exists($file))) {
+                                $fixed[] = "Deleted public file {$file} from a private space.";
+
+                                continue;
+                            }
+                        } catch (FilesystemException $error) {
+                            report($error);
+                        }
                     }
+                    $leaks[] = ['path' => $file, 'reason' => 'public file in a private space'];
                 }
             }
         }
@@ -197,11 +220,16 @@ final class PlacementAudit
             $created = $row->created_at !== null ? new \DateTimeImmutable((string) $row->created_at) : new \DateTimeImmutable;
             $expected = $this->storage->originalKey($orgId, (string) $row->code, $ulid, (int) $row->revision, (string) $row->original_name, $created->format('Y'), $created->format('m'));
             if ($fix && $disk->exists((string) $row->object_key) && ! $disk->exists($expected)) {
-                $disk->move((string) $row->object_key, $expected);
-                DB::table('assets')->where('id', $row->id)->update(['disk' => MediaStorage::PRIVATE_DISK, 'object_key' => $expected, 'ulid' => $ulid]);
-                $fixed[] = "Moved original {$row->object_key} to {$expected}.";
+                try {
+                    if ($disk->move((string) $row->object_key, $expected) && $disk->exists($expected)) {
+                        DB::table('assets')->where('id', $row->id)->update(['disk' => MediaStorage::PRIVATE_DISK, 'object_key' => $expected, 'ulid' => $ulid]);
+                        $fixed[] = "Moved original {$row->object_key} to {$expected}.";
 
-                continue;
+                        continue;
+                    }
+                } catch (FilesystemException $error) {
+                    report($error);
+                }
             }
             $bad[] = ['asset_id' => (int) $row->id, 'object_key' => (string) $row->object_key, 'expected' => $expected];
         }

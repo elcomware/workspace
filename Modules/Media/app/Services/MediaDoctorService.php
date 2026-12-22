@@ -2,9 +2,11 @@
 
 namespace Modules\Media\Services;
 
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use League\Flysystem\FilesystemException;
 use Modules\Media\Jobs\GenerateMediaRenditions;
 use Modules\Media\Models\Asset;
 use Modules\Media\Models\MediaFolder;
@@ -90,12 +92,14 @@ final class MediaDoctorService
         }
         $assets = $assetQuery->get();
         $knownPrivateKeys = [];
+        $missingAssetIds = [];
         foreach ($assets as $asset) {
             $diskName = $this->storage->normalizeDisk($asset->disk);
             if ($diskName === MediaStorage::PRIVATE_DISK) {
                 $knownPrivateKeys[$asset->object_key] = true;
             }
             if (! Storage::disk($diskName)->exists($asset->object_key)) {
+                $missingAssetIds[$asset->id] = true;
                 $missingFiles[] = [
                     'asset_id' => $asset->id,
                     'object_key' => $asset->object_key,
@@ -117,29 +121,43 @@ final class MediaDoctorService
         $existingRenditions = DB::table('media_renditions')
             ->whereIn('version_id', $versions->pluck('id')->all() ?: [-1])
             ->where('job_status', 'ready')
-            ->get(['version_id', 'preset'])
+            ->get(['version_id', 'preset', 'asset_id'])
+            ->reject(static fn (object $row): bool => $row->asset_id === null || isset($missingAssetIds[$row->asset_id]))
             ->groupBy('version_id');
 
-        $expectedPresets = array_keys(GenerateMediaRenditions::PRESETS);
         foreach ($versions as $version) {
             $have = $existingRenditions->get($version->id)?->pluck('preset')->all() ?? [];
-            $missing = array_diff($expectedPresets, $have);
-            // GenerateMediaRenditions uses the original at this size for smaller images.
-            if ($version->width_px !== null && $version->width_px <= 1024) {
-                $missing = array_diff($missing, ['web_1024']);
+            if (array_diff($this->expectedPresets($version), $have) === []) {
+                continue;
             }
-            if ($missing !== []) {
-                if ($fix && $version->asset !== null && Storage::disk($this->storage->normalizeDisk($version->asset->disk))->exists($version->asset->object_key)) {
+
+            if ($fix && $version->asset !== null && ! isset($missingAssetIds[$version->asset->id])) {
+                try {
                     GenerateMediaRenditions::dispatchSync($version->id);
+                } catch (FilesystemException $error) {
+                    report($error);
+                }
+
+                // A successful dispatch can still be a no-op (e.g. an unreadable
+                // image). Verify actual files and use dimensions found by GD.
+                $have = MediaRendition::query()->where('version_id', $version->id)
+                    ->where('job_status', 'ready')->with('asset')->get()
+                    ->filter(fn (MediaRendition $rendition): bool => $rendition->asset !== null
+                        && Storage::disk($this->storage->normalizeDisk($rendition->asset->disk))->exists($rendition->asset->object_key))
+                    ->pluck('preset')->all();
+                if (array_diff($this->expectedPresets($version->refresh()), $have) === []) {
                     $fixed[] = "Generated missing renditions for version #{$version->id}.";
-                } else {
-                    $missingRenditions[] = ['version_id' => $version->id, 'item_id' => $version->item_id];
+
+                    continue;
                 }
             }
+
+            $missingRenditions[] = ['version_id' => $version->id, 'item_id' => $version->item_id];
         }
 
         // Re-collect known private keys after any rendition fixes.
         if ($fix) {
+            $missingFiles = array_values(array_filter($missingFiles, static fn (array $file): bool => ! Storage::disk($file['disk'])->exists($file['object_key'])));
             $knownPrivateKeys = [];
             $allPrivate = Asset::query()->get(['disk', 'object_key']);
             foreach ($allPrivate as $a) {
@@ -170,8 +188,7 @@ final class MediaDoctorService
                 $repaired = false;
                 if ($fix) {
                     $rendition = MediaRendition::query()->with('asset')->find($pub->rendition_id);
-                    if ($rendition?->asset !== null && $privateDisk->exists($rendition->asset->object_key)) {
-                        $publicDisk->put($pub->public_path, (string) $privateDisk->get($rendition->asset->object_key));
+                    if ($rendition?->asset !== null && $this->repairPublicLink($rendition->asset, $publicDisk, $pub->public_path)) {
                         $fixed[] = "Repaired public link {$pub->public_path}.";
                         $repaired = true;
                     }
@@ -194,14 +211,13 @@ final class MediaDoctorService
             }
             foreach ($privateDisk->allFiles($dir) as $file) {
                 if (! isset($knownPrivateKeys[$file])) {
-                    if ($fix) {
-                        $privateDisk->delete($file);
+                    if ($fix && $this->deleteOrphan($privateDisk, $file)) {
                         $fixed[] = "Deleted orphan private file {$file}.";
                     } else {
                         $orphanFiles[] = [
                             'disk' => MediaStorage::PRIVATE_DISK,
                             'path' => $file,
-                            'bytes' => (int) $privateDisk->size($file),
+                            'bytes' => $privateDisk->exists($file) ? (int) $privateDisk->size($file) : 0,
                         ];
                     }
                 }
@@ -216,14 +232,13 @@ final class MediaDoctorService
                     continue;
                 }
                 if (! isset($knownPublicKeys[$file])) {
-                    if ($fix) {
-                        $publicDisk->delete($file);
+                    if ($fix && $this->deleteOrphan($publicDisk, $file)) {
                         $fixed[] = "Deleted orphan public file {$file}.";
                     } else {
                         $orphanFiles[] = [
                             'disk' => MediaStorage::PUBLIC_DISK,
                             'path' => $file,
-                            'bytes' => (int) $publicDisk->size($file),
+                            'bytes' => $publicDisk->exists($file) ? (int) $publicDisk->size($file) : 0,
                         ];
                     }
                 }
@@ -324,5 +339,57 @@ final class MediaDoctorService
             'placement' => $placement,
             'fixed' => $fixed,
         ];
+    }
+
+    /** @return list<string> */
+    private function expectedPresets(MediaVersion $version): array
+    {
+        $presets = array_keys(GenerateMediaRenditions::PRESETS);
+
+        // Smaller images are served as the original at 1024.
+        return $version->width_px !== null && $version->width_px <= 1024
+            ? array_values(array_diff($presets, ['web_1024']))
+            : $presets;
+    }
+
+    private function repairPublicLink(Asset $asset, FilesystemAdapter $publicDisk, string $path): bool
+    {
+        $attempted = false;
+        try {
+            $source = Storage::disk($this->storage->normalizeDisk($asset->disk));
+            if (! $source->exists($asset->object_key)) {
+                return false;
+            }
+            $bytes = $source->get($asset->object_key);
+            if ($bytes === null || $bytes === '') {
+                return false;
+            }
+            $attempted = true;
+            if ($publicDisk->put($path, $bytes)
+                && $publicDisk->exists($path)
+                && $publicDisk->checksum($path, ['checksum_algo' => 'sha256']) === hash('sha256', $bytes)) {
+                return true;
+            }
+        } catch (FilesystemException $error) {
+            report($error);
+        }
+
+        // Some adapters leave partial bytes behind after a failed write.
+        if ($attempted && $publicDisk->exists($path) && ! $this->deleteOrphan($publicDisk, $path)) {
+            report(new \RuntimeException('Could not clean up an incomplete public link: '.$path));
+        }
+
+        return false;
+    }
+
+    private function deleteOrphan(FilesystemAdapter $disk, string $path): bool
+    {
+        try {
+            return $disk->delete($path) && ! $disk->exists($path);
+        } catch (FilesystemException $error) {
+            report($error);
+
+            return false;
+        }
     }
 }
