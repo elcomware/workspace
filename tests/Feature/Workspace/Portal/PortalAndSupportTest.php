@@ -167,14 +167,9 @@ it('isolates external client portal access, enforces approval permissions, and h
     $this->actingAs($founder)->post("/work/{$org->slug}/portal/grants", [
         'project_id' => $project->id, 'contact_id' => $contact->id, 'user_id' => $clientUser->id,
         'can_approve' => true, 'expires_at' => now()->addMonth()->toDateTimeString(), 'invite' => true,
-    ])->assertRedirect();
-    Notification::assertSentTo($clientUser, SpaceInvitation::class);
-    $queuedGrant = Notification::sent($clientUser, SpaceInvitation::class)->sole();
-    expect($queuedGrant->queue)->toBe('mail')
-        ->and($queuedGrant->afterCommit)->toBeTrue()
-        ->and($queuedGrant->shouldSend($clientUser, 'mail'))->toBeTrue();
+    ])->assertNotFound();
+    Notification::assertNothingSent();
 
-    Notification::fake();
     $endpoint = "/work/{$org->slug}/portal/grants/{$grant->id}";
     $this->actingAs($founder)->post($endpoint, ['action' => 'resend'])->assertRedirect();
     Notification::assertSentTo($clientUser, SpaceInvitation::class);

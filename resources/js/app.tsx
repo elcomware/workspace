@@ -39,6 +39,7 @@ void createInertiaApp({
                 name === 'auth/login' ||
                 name.startsWith('site/') ||
                 name === 'portal/home' ||
+                name === 'portal/invitation' ||
                 name === 'portal/project':
                 return null;
             case name.startsWith('auth/'):

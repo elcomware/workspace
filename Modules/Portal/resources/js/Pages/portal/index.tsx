@@ -1,4 +1,5 @@
 import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { Head, router, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import { Button } from '@/components/v11/Button';
@@ -32,8 +33,14 @@ type Props = {
         client: string;
         clientAccess: boolean;
     })[];
-    contacts: (Item & { accountId: string; email: string })[];
-    users: (Item & { email: string })[];
+    contacts: (Item & { accountId: string; email: string | null })[];
+    pendingInvitations: {
+        id: number;
+        projectId: string;
+        contact: string;
+        email: string;
+        expiresAt: string;
+    }[];
     grants: Grant[];
     canManage: boolean;
     decisions: Record<string, { title: string; url: string }[]>;
@@ -43,25 +50,35 @@ export default function Spaces({
     organization,
     projects,
     contacts,
-    users,
+    pendingInvitations,
     grants,
     canManage,
     decisions,
     open,
 }: Props) {
     const formatter = useFormat();
+    const { t } = useT();
     const base = '/work/' + organization.slug;
     const path = base + '/portal/grants';
     const [selected, choose] = useState('');
     const [contact, setContact] = useState('');
     const [preview, setPreview] = useState<Grant>();
     const project = projects.find((p) => p.id === selected);
-    const eligible = contacts.filter((c) => c.accountId === project?.accountId);
-    const matched = users.find(
-        (u) =>
-            u.email.toLowerCase() ===
-            eligible.find((c) => c.id === contact)?.email?.toLowerCase(),
+    const eligible = contacts.filter(
+        (c) => c.accountId === project?.accountId && !!c.email?.trim(),
     );
+    const selectedContact = eligible.find(
+        (candidate) => candidate.id === contact,
+    );
+    const currentGrant = selectedContact?.email
+        ? grants.find(
+              (grant) =>
+                  grant.active &&
+                  grant.projectId === selected &&
+                  grant.email.trim().toLowerCase() ===
+                      selectedContact.email?.trim().toLowerCase(),
+          )
+        : undefined;
     const clients = new Map(projects.map((p) => [p.accountId, p.client]));
     function invite(id: string) {
         choose(id);
@@ -129,7 +146,7 @@ export default function Spaces({
                                                 variant="primary"
                                                 onClick={() => invite(p.id)}
                                             >
-                                                Invite contact
+                                                {t('Invite contact')}
                                             </Button>
                                         )}
                                     </div>
@@ -177,10 +194,71 @@ export default function Spaces({
                                             </p>
                                         )
                                     )}
+                                    {canManage &&
+                                        pendingInvitations
+                                            .filter(
+                                                (pending) =>
+                                                    pending.projectId === p.id,
+                                            )
+                                            .map((pending) => (
+                                                <div
+                                                    className="cs-row cs-contact"
+                                                    key={pending.id}
+                                                >
+                                                    <div className="cs-identity">
+                                                        <div>
+                                                            <strong>
+                                                                {
+                                                                    pending.contact
+                                                                }
+                                                            </strong>
+                                                            <span>
+                                                                {pending.email}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                    <div>
+                                                        <strong>
+                                                            {t(
+                                                                'Pending invitation',
+                                                            )}
+                                                        </strong>
+                                                        <span>
+                                                            {t(
+                                                                'Link expires :date',
+                                                                {
+                                                                    date: formatter.dateTime(
+                                                                        pending.expiresAt,
+                                                                    ),
+                                                                },
+                                                            )}
+                                                        </span>
+                                                    </div>
+                                                    <Button
+                                                        size="sm"
+                                                        variant="secondary"
+                                                        onClick={() =>
+                                                            router.post(
+                                                                base +
+                                                                    '/portal/invitations/' +
+                                                                    pending.id +
+                                                                    '/revoke',
+                                                                {},
+                                                                {
+                                                                    preserveScroll: true,
+                                                                },
+                                                            )
+                                                        }
+                                                    >
+                                                        {t('Cancel invitation')}
+                                                    </Button>
+                                                </div>
+                                            ))}
                                     {people.map((g) => (
                                         <div
                                             key={g.id}
                                             className="cs-row cs-contact"
+                                            id={'portal-grant-' + g.id}
                                         >
                                             <div className="cs-identity">
                                                 <PersonAvatar
@@ -341,76 +419,97 @@ export default function Spaces({
             ))}
             {project && (
                 <Editor
-                    title={'Invite to ' + project.name}
-                    button="Send invitation"
+                    title={t('Invite to :project', { project: project.name })}
+                    button={t('Send invitation')}
                     close={() => invite('')}
                     save={(f) =>
-                        new Promise((resolve, reject) =>
-                            router.post(
-                                path,
-                                {
-                                    project_id: selected,
-                                    contact_id: contact,
-                                    user_id: field(f, 'user_id'),
-                                    can_approve: f.has('approve'),
-                                    expires_at: field(f, 'expires_at'),
-                                    invite: true,
-                                },
-                                {
-                                    preserveScroll: true,
-                                    onSuccess: () => resolve(true),
-                                    onError: (e) =>
-                                        reject(
-                                            new Error(
-                                                Object.values(e).join(' '),
-                                            ),
+                        currentGrant
+                            ? Promise.reject(
+                                  new Error(
+                                      t(
+                                          'This contact already has project access. Manage the existing grant in Client spaces.',
+                                      ),
+                                  ),
+                              )
+                            : !selectedContact
+                              ? Promise.reject(
+                                    new Error(
+                                        t(
+                                            'Choose a contact with an email address on this shared project.',
                                         ),
-                                    onCancel: () => resolve(false),
-                                },
-                            ),
-                        )
+                                    ),
+                                )
+                              : new Promise((resolve, reject) =>
+                                    router.post(
+                                        base + '/portal/invitations',
+                                        {
+                                            project_id: selected,
+                                            contact_id: contact,
+                                            can_approve: f.has('approve'),
+                                            expires_at: field(f, 'expires_at'),
+                                        },
+                                        {
+                                            preserveScroll: true,
+                                            onSuccess: () => resolve(true),
+                                            onError: (e) =>
+                                                reject(
+                                                    new Error(
+                                                        Object.values(e).join(
+                                                            ' ',
+                                                        ),
+                                                    ),
+                                                ),
+                                            onCancel: () => resolve(false),
+                                        },
+                                    ),
+                                )
                     }
                 >
                     <p>
-                        Choose a contact at {project.client}, then confirm the
-                        account that will receive the invitation.
+                        {t(
+                            'The invitation goes to the contact’s saved email address.',
+                        )}
                     </p>
                     <label>
-                        Contact
+                        {t('Contact')}
                         <Combobox
-                            label="Contact"
+                            label={t('Contact')}
                             options={eligible.map((c) => ({
                                 value: c.id,
-                                label: c.name,
+                                label: c.name + ' · ' + c.email,
                             }))}
                             value={contact}
                             onChange={setContact}
                             required
                         />
                     </label>
+                    {currentGrant && (
+                        <p role="status">
+                            <Link
+                                href={
+                                    base +
+                                    '/portal#portal-grant-' +
+                                    currentGrant.id
+                                }
+                                onClick={() => invite('')}
+                            >
+                                {t('Manage existing access')}
+                            </Link>
+                        </p>
+                    )}
                     {!eligible.length && (
-                        <p>Add a contact to this client in Sales first.</p>
+                        <p>
+                            {t(
+                                'Add a client contact with an email address in Sales first.',
+                            )}
+                        </p>
                     )}
                     <label>
-                        Sign-in account
-                        <Combobox
-                            key={contact}
-                            label="Sign-in account"
-                            name="user_id"
-                            defaultValue={matched?.id ?? ''}
-                            options={users.map((u) => ({
-                                value: u.id,
-                                label: u.name + ' · ' + u.email,
-                            }))}
-                            required
-                        />
+                        <input type="checkbox" name="approve" />{' '}
+                        {t('Allow this contact to approve work')}
                     </label>
                     <label>
-                        <input type="checkbox" name="approve" /> Allow this
-                        person to approve work as well as read updates
-                    </label>
-                    <label>
-                        Access ends (optional)
+                        {t('Access ends (optional)')}
                         <DateField name="expires_at" />
                     </label>
                 </Editor>
