@@ -114,6 +114,9 @@ final class NumberingSchemes
         if ($problem !== null) {
             throw ValidationException::withMessages(['pattern' => $problem]);
         }
+        if ($documentType === 'support_ticket' && NumberPattern::usesScope($pattern)) {
+            throw ValidationException::withMessages(['pattern' => __('Choose a support numbering pattern without a scope.')]);
+        }
         if ($startAt < 1 || $startAt > 99999999) {
             throw ValidationException::withMessages(['start_at' => __('Enter a starting number of 1 or more.')]);
         }

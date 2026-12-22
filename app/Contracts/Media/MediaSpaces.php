@@ -14,7 +14,7 @@ use Illuminate\Container\Attributes\Bind;
 interface MediaSpaces
 {
     /** Idempotently creates or updates the space and its default folders; returns library id. */
-    public function ensureSpace(int $organizationId, int $ownerMemberId, MediaSpaceDefinition $definition): int;
+    public function ensureSpace(int $organizationId, int $ownerMemberId, MediaSpaceDefinition $definition, bool $requireNew = false): int;
 
     /**
      * Ensures every space declared by tagged MediaSpaceProvider implementations exists.

@@ -142,6 +142,7 @@ final class PortalProjectData
             $tickets[] = [
                 'id' => (string) $request->id,
                 'title' => $request->title,
+                'reference' => $request->reference,
                 'body' => $request->body,
                 'status' => $request->status,
                 'at' => $request->at,

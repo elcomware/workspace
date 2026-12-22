@@ -12,7 +12,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -54,18 +53,13 @@ final class DeliveryBoardController
         ]);
 
         $name = $request->string('name')->toString();
-        $code = Str::upper(Str::limit((string) preg_replace('/[^A-Za-z0-9]/', '', Str::ascii($name)), 3, '')).'-'.str_pad((string) (Project::query()->where('organization_id', $organization->id)->count() + 1), 2, '0', STR_PAD_LEFT);
-        while (Project::query()->where('organization_id', $organization->id)->where('code', $code)->exists()) {
-            $code .= 'X';
-        }
         $stage = $request->string('stage')->toString();
 
         $request->validate(['phases' => 'sometimes|array|min:1|max:50', 'phases.*' => 'required|string|max:96|distinct:ignore_case', 'template' => 'nullable|integer', 'start' => 'sometimes|date_format:Y-m-d', 'approve' => 'sometimes|boolean']);
-        $project = DB::transaction(function () use ($request, $organization, $actor, $action, $code, $name, $stage) {
+        $project = DB::transaction(function () use ($request, $organization, $actor, $action, $name, $stage) {
             $project = $action->handle($organization, $actor, [
                 'account_id' => $request->integer('account_id'),
                 'contract_id' => null,
-                'code' => $code,
                 'name' => $name,
                 'manager_id' => $request->integer('manager_id'),
                 'status' => $stage === 'Discover' ? 'planning' : 'active',

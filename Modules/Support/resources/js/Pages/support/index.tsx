@@ -12,6 +12,7 @@ import {
 import { MemberPicker, StatusChip } from '@/components/v11/Controls';
 import { Segmented } from '@/components/v11/charts';
 type Ticket = Conversation & {
+    reference?: string | null;
     owner: string;
     projectId: string;
     space: string;
@@ -58,6 +59,7 @@ export default function Support({
     const filtered = tickets.filter(
         (t) =>
             [
+                t.reference,
                 t.title,
                 t.body,
                 project(t)?.client,
@@ -141,6 +143,9 @@ export default function Support({
                                         {r.unread && (
                                             <i aria-label="Unread">● </i>
                                         )}
+                                        {r.reference && (
+                                            <small>{r.reference} · </small>
+                                        )}
                                         {r.title}
                                     </b>
                                     <small>
@@ -169,7 +174,12 @@ export default function Support({
                 </Panel>
                 {t ? (
                     <Panel
-                        title={t.title}
+                        title={
+                            <span>
+                                {t.reference && <small>{t.reference} · </small>}
+                                {t.title}
+                            </span>
+                        }
                         description={
                             t.status === 'Resolved'
                                 ? 'Resolved'
