@@ -36,6 +36,7 @@ export default function AccessIndex(props: AccessPageProps) {
                     active={active}
                     organization={props.organization}
                     invitations={props.invitations}
+                    invitableRoleIds={props.invitableRoleIds}
                     contact={props.contact}
                     members={props.members}
                     roles={props.roles}

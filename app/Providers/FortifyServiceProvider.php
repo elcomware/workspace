@@ -8,6 +8,8 @@ use App\Actions\Fortify\CreateNewUser;
 /* @end-chisel-registration */
 use App\Actions\Fortify\ResetUserPassword;
 use App\Http\Controllers\WebsiteController;
+use App\Http\Responses\PrivatePasswordResetFailure;
+use App\Http\Responses\PrivatePasswordResetLinkResponse;
 use App\Http\Responses\WorkspaceLoginResponse;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -16,7 +18,10 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
+use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
+use Laravel\Fortify\Contracts\FailedPasswordResetResponse;
 use Laravel\Fortify\Contracts\LoginResponse;
+use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Fortify;
 
 class FortifyServiceProvider extends ServiceProvider
@@ -27,6 +32,9 @@ class FortifyServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(LoginResponse::class, WorkspaceLoginResponse::class);
+        $this->app->singleton(SuccessfulPasswordResetLinkRequestResponse::class, PrivatePasswordResetLinkResponse::class);
+        $this->app->singleton(FailedPasswordResetLinkRequestResponse::class, PrivatePasswordResetLinkResponse::class);
+        $this->app->singleton(FailedPasswordResetResponse::class, PrivatePasswordResetFailure::class);
     }
 
     /**
@@ -102,6 +110,18 @@ class FortifyServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by($request->session()->get('login.id'));
         });
         /* @end-chisel-2fa */
+
+        RateLimiter::for('password-recovery', static function (Request $request): array {
+            $email = $request->input(Fortify::email());
+            $identity = is_string($email) ? Str::lower(trim($email)) : '';
+            $ip = (string) $request->ip();
+            $action = $request->routeIs('password.email') ? 'link' : 'reset';
+
+            return [
+                Limit::perMinute(20)->by('ip:'.$ip),
+                Limit::perMinute(5)->by($action.':'.hash('sha256', $identity.'|'.$ip)),
+            ];
+        });
 
         RateLimiter::for('login', function (Request $request) {
             $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());

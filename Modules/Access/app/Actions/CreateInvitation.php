@@ -4,15 +4,16 @@ namespace Modules\Access\Actions;
 
 use App\Models\Membership;
 use App\Models\Organization;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Access\Models\Invitation;
-use Modules\Access\Models\Role;
 use Modules\Access\Services\AuditLogger;
+use Modules\Access\Services\InvitationAuthority;
 
 final class CreateInvitation
 {
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(private readonly AuditLogger $audit, private readonly InvitationAuthority $authority) {}
 
     /**
      * @param  array{email: string, role_id: int, expires_days?: int}  $data
@@ -20,33 +21,37 @@ final class CreateInvitation
      */
     public function handle(Organization $organization, Membership $actor, array $data): array
     {
-        if (! Role::query()->where('organization_id', $organization->id)->whereKey($data['role_id'])->exists()) {
-            throw ValidationException::withMessages(['role_id' => 'Role must belong to this organisation.']);
-        }
+        return DB::transaction(function () use ($organization, $actor, $data): array {
+            Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail();
 
-        $plainToken = bin2hex(random_bytes(32));
-        $tokenHash = hash('sha256', $plainToken);
-        $expiresDays = max(1, min(30, $data['expires_days'] ?? 7));
+            if (! $this->authority->permits($actor, $organization->id, $data['role_id'])) {
+                throw ValidationException::withMessages(['role_id' => __('You cannot invite someone to this role.')]);
+            }
 
-        $invitation = Invitation::create([
-            'organization_id' => $organization->id,
-            'email' => Str::lower(trim($data['email'])),
-            'role_id' => $data['role_id'],
-            'token_hash' => $tokenHash,
-            'expires_at' => now()->addDays($expiresDays),
-            'accepted_at' => null,
-            'invited_by' => $actor->id,
-        ]);
+            $email = Str::lower(trim($data['email']));
+            Invitation::query()->where('organization_id', $organization->id)->where('email', $email)
+                ->whereNull('accepted_at')->where('expires_at', '>', now())->update(['expires_at' => now()->subSecond()]);
 
-        $this->audit->record($organization, $actor, 'invitation.created', 'invitation', $invitation->id, [
-            'email' => $invitation->email,
-            'role_id' => $invitation->role_id,
-            'expires_at' => $invitation->expires_at->toISOString(),
-        ]);
+            $plainToken = bin2hex(random_bytes(32));
+            $expiresDays = max(1, min(30, $data['expires_days'] ?? 7));
 
-        return [
-            'invitation' => $invitation,
-            'plainToken' => $plainToken,
-        ];
+            $invitation = Invitation::create([
+                'organization_id' => $organization->id,
+                'email' => $email,
+                'role_id' => $data['role_id'],
+                'token_hash' => hash('sha256', $plainToken),
+                'expires_at' => now()->addDays($expiresDays),
+                'accepted_at' => null,
+                'invited_by' => $actor->id,
+            ]);
+
+            $this->audit->record($organization, $actor, 'invitation.created', 'invitation', $invitation->id, [
+                'email' => $invitation->email,
+                'role_id' => $invitation->role_id,
+                'expires_at' => $invitation->expires_at->toISOString(),
+            ]);
+
+            return ['invitation' => $invitation, 'plainToken' => $plainToken];
+        });
     }
 }

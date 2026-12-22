@@ -93,6 +93,15 @@ final class AccessDashboardData
             ])
             ->all();
 
+        $invitePermissionIds = array_map(
+            static fn (Permission $permission): int => $permission->id,
+            array_filter($permissions, static fn (Permission $permission): bool => in_array($permission->code, $codes, true)),
+        );
+        $invitableRoleIds = $can('invitations.manage') ? array_column(array_filter(
+            $roles,
+            static fn (array $role): bool => in_array('access.manage', $codes, true) || array_diff($role['permission_ids'], $invitePermissionIds) === [],
+        ), 'id') : [];
+
         $assignments = RoleAssignment::query()
             ->where('organization_id', $organization->id)
             ->with(['role:id,code,title', 'unit:id,code,name'])
@@ -219,6 +228,7 @@ final class AccessDashboardData
             'teams' => $teams,
             'permissions' => $permissions,
             'roles' => $roles,
+            'invitableRoleIds' => $invitableRoleIds,
             'assignments' => $assignments,
             'members' => $members,
             'invitations' => $invitations,

@@ -37,6 +37,7 @@ type Props = Pick<
     | 'contact'
     | 'members'
     | 'invitations'
+    | 'invitableRoleIds'
     | 'roles'
     | 'permissions'
     | 'memberRoles'
@@ -335,6 +336,7 @@ function TeamAccess({
     organization,
     members,
     invitations,
+    invitableRoleIds,
     roles,
     memberRoles,
     capabilities,
@@ -343,6 +345,9 @@ function TeamAccess({
     const { t } = useT();
     const [busy, setBusy] = useState(false);
     const pending = invitations.filter((i) => !i.accepted_at && !i.expired);
+    const inviteRoles = roles.filter((role) =>
+        invitableRoleIds.includes(role.id),
+    );
     const [error, setError] = useState('');
     const roleOf = (id: number) => memberRoles[id];
 
@@ -375,7 +380,7 @@ function TeamAccess({
 
         router.post(
             `${base}/invitations`,
-            { email: email.trim(), role_id: +role },
+            { email: email.trim(), role_id: +role, send: true },
             {
                 onStart: () => setBusy(true),
                 onFinish: () => setBusy(false),
@@ -406,26 +411,26 @@ function TeamAccess({
                 </strong>
             </div>
             {error && <p role="alert">{error}</p>}
-            {capabilities.manageInvitations && (
+            {capabilities.manageInvitations && inviteRoles.length > 0 && (
                 <form className="org-invite" onSubmit={add}>
                     <input
                         disabled={busy}
-                        aria-label="Member email"
+                        aria-label={t('Member email')}
                         name="email"
                         type="email"
                         required
                         maxLength={254}
-                        placeholder="Member email"
+                        placeholder={t('Member email')}
                     />
-                    <select aria-label="Role" name="role" required>
-                        {roles.map((r) => (
+                    <select aria-label={t('Role')} name="role" required>
+                        {inviteRoles.map((r) => (
                             <option key={r.id} value={r.id}>
                                 {r.title}
                             </option>
                         ))}
                     </select>
                     <button disabled={busy} className="ws-action">
-                        Invite member
+                        {t('Send staff invitation')}
                     </button>
                 </form>
             )}

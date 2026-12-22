@@ -59,7 +59,7 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
             Route::post('/role-assignments', [RoleController::class, 'assign'])->name('assignments.store');
             Route::delete('/role-assignments/{assignment}', [RoleController::class, 'revoke'])->whereNumber('assignment')->name('assignments.destroy');
 
-            Route::post('/invitations', [InvitationController::class, 'store'])->name('invitations.store');
+            Route::post('/invitations', [InvitationController::class, 'store'])->middleware('throttle:10,1')->name('invitations.store');
 
             Route::patch('/members/{membership}/status', [MemberController::class, 'updateStatus'])->whereNumber('membership')->name('members.status.update');
             Route::put('/members/{membership}/role', [MemberController::class, 'updateRole'])->whereNumber('membership')->name('members.role.update');
