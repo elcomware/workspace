@@ -83,6 +83,32 @@ final class TerminalApprovalTest extends TestCase
         $this->assertSame(2, AuditEvent::query()->where('action', 'approval.step_decided')->count());
     }
 
+    public function test_stale_assigned_approver_cannot_decide_after_suspension_or_loss_of_verification(): void
+    {
+        $action = app(DecideApprovalStep::class);
+        foreach (['suspended', 'unverified'] as $status) {
+            [$org, $requester, $actors] = $this->fixture('approval-'.$status, 1);
+            $actor = $actors[0];
+            $request = $this->request($org, $requester, $actors);
+            $step = $request->steps()->sole();
+            if ($status === 'suspended') {
+                Membership::query()->whereKey($actor->id)->update(['status' => 'suspended']);
+            } else {
+                User::query()->whereKey($actor->user_id)->update(['email_verified_at' => null]);
+            }
+
+            try {
+                $action->handle($org, $actor, $request, $step, 'approved');
+                $this->fail('A stale actor who lost access must not decide an approval.');
+            } catch (ValidationException $error) {
+                $this->assertArrayHasKey('decision', $error->errors(), $status);
+            }
+            $this->assertSame('pending', $step->refresh()->decision);
+            $this->assertSame('pending', $request->refresh()->status);
+        }
+        $this->assertSame(0, AuditEvent::query()->where('action', 'approval.step_decided')->count());
+    }
+
     /** @return array{Organization, Membership, list<Membership>} */
     private function fixture(string $slug, int $approvers): array
     {
