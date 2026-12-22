@@ -99,3 +99,34 @@ it('seeds the demo books twice without duplicating anything', function () {
 
     expect($second)->toBe($first)->and($first[0])->toBeGreaterThan(5);
 });
+
+it('loads the legacy billing book only on the four legacy report views', function () {
+    [$founder, $org, , $entity] = pageBooks();
+    $base = "/work/{$org->slug}/finance?section=reports&entity={$entity}&from=2026-01-01&to=2026-01-31&as_at=2026-01-31";
+    actingAs($founder)->get($base)->assertOk();
+    foreach (['', 'income', 'balance', 'cash-flow', 'bogus'] as $view) {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        try {
+            actingAs($founder)->get($view === '' ? $base : $base.'&view='.$view)
+                ->assertOk()
+                ->assertInertia(fn (Assert $page) => $page->component('finance/index')->where('section', 'reports')
+                    ->where('entity.id', $entity)->where('today', now()->toDateString())
+                    ->where('data.reportView', in_array($view, ['balance', 'cash-flow'], true) ? $view : 'income')->missing('data.billing'));
+            foreach (DB::getQueryLog() as $query) {
+                expect($query['query'])->not->toContain('"invoices"', '"journal_lines"');
+            }
+        } finally {
+            DB::disableQueryLog();
+        }
+    }
+    foreach (['health', 'projects', 'ratios', 'postings'] as $view) {
+        actingAs($founder)->get($base.'&view='.$view)->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('finance/index')->where('entity.id', $entity)
+                ->where('data.reportView', $view)->has('data.billing.projects')->where('data.billing.postings.0.memo', 'Opening deposit'));
+    }
+    foreach (['&view=health&view=income', '&view=health&view[]=income'] as $suffix) {
+        actingAs($founder)->get($base.$suffix)->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('finance/index')->where('data.reportView', 'income')->missing('data.billing'));
+    }
+});

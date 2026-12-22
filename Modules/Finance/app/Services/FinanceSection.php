@@ -87,6 +87,8 @@ final class FinanceSection
     {
         $org = $organization->id;
         $yearStart = FiscalCalendar::yearStart($today, $entity->fiscalYearStartMonth)->toDateString();
+        $requestedView = $request->input('view');
+        $reportView = is_string($requestedView) && in_array($requestedView, ['income', 'balance', 'cash-flow', 'health', 'projects', 'ratios', 'postings'], true) ? $requestedView : 'income';
 
         return match ($section) {
             'overview' => $this->overview->forEntity($org, $entity->id, $today, $entity->fiscalYearStartMonth, $entity->currency),
@@ -99,7 +101,9 @@ final class FinanceSection
             'periods' => $this->periods->forEntity($org, $entity->id) + ['today' => $today],
             'chart' => ['accounts' => $this->chart->accounts($organization, $entity, $today), 'asAt' => $today],
             'invoices' => ['billing' => $this->dashboard->billing($organization, $entity, $permissions, false)],
-            'reports' => ['billing' => $this->dashboard->billing($organization, $entity, $permissions, true)],
+            'reports' => ['reportView' => $reportView] + (in_array($reportView, ['health', 'projects', 'ratios', 'postings'], true)
+                ? ['billing' => $this->dashboard->billing($organization, $entity, $permissions, true)]
+                : []),
             'journals' => $this->journalsData($request, $organization, $entity) + ['entry' => $entry],
             'ledger' => $this->ledgerData($request, $organization, $entity, $yearStart, $today) + ['entry' => $entry],
             'trial-balance' => $this->trialData($request, $org, $entity->id, $yearStart, $today, $entity->currency),
