@@ -5,7 +5,9 @@ namespace Modules\Finance\Services;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\LazyCollection;
 use Modules\Finance\Models\LedgerAccount;
+use stdClass;
 
 /**
  * Balances, the general ledger and the trial balance of one legal entity.
@@ -124,32 +126,18 @@ final class LedgerReports
     public function ledger(int $organizationId, int $entityId, int $accountId, string $from, string $to, int $page = 1, int $perPage = 100): array
     {
         $after = self::next($to);
-        $openingRow = $this->lines($organizationId, $entityId)->where('l.ledger_account_id', $accountId)->where('e.transaction_date', '<', $from)
-            ->selectRaw('COALESCE(SUM(l.debit), 0) as d, COALESCE(SUM(l.credit), 0) as c')->first();
+        $openingRow = $this->ledgerOpening($organizationId, $entityId, $accountId, $from)->first();
         $opening = Money::sub(Money::of($openingRow->d ?? 0), Money::of($openingRow->c ?? 0));
 
-        $window = $this->lines($organizationId, $entityId)->where('l.ledger_account_id', $accountId)
-            ->where('e.transaction_date', '>=', $from)->where('e.transaction_date', '<', $after)
-            ->selectRaw('l.id as line_id, e.id as entry_id, e.transaction_date, e.journal_code, e.reference, e.description, l.memo, l.debit, l.credit,'
-                .' SUM(l.debit - l.credit) OVER (ORDER BY e.transaction_date, e.id, l.id) as running');
-        $total = DB::query()->fromSub(clone $window, 'w')->count();
+        $ordered = $this->orderedLedger($organizationId, $entityId, $accountId, $from, $after);
+        $total = (clone $ordered)->reorder()->count();
         $perPage = max(1, min(500, $perPage));
         $page = max(1, min($page, max(1, (int) ceil($total / $perPage))));
-        $found = DB::query()->fromSub($window, 'w')->orderBy('transaction_date')->orderBy('entry_id')->orderBy('line_id')->forPage($page, $perPage)->get();
+        $found = $ordered->forPage($page, $perPage)->get();
 
         $rows = [];
         foreach ($found as $row) {
-            $rows[] = [
-                'id' => (int) $row->line_id,
-                'entry_id' => (int) $row->entry_id,
-                'date' => substr((string) $row->transaction_date, 0, 10),
-                'journal' => $row->journal_code,
-                'reference' => $row->reference,
-                'description' => $row->memo !== null && $row->memo !== '' ? $row->memo : $row->description,
-                'debit' => Money::of($row->debit),
-                'credit' => Money::of($row->credit),
-                'balance' => Money::add($opening, Money::of($row->running)),
-            ];
+            $rows[] = self::ledgerRow($row, $opening);
         }
         $closingRow = $this->lines($organizationId, $entityId)->where('l.ledger_account_id', $accountId)->where('e.transaction_date', '<', $after)
             ->selectRaw('COALESCE(SUM(l.debit), 0) as d, COALESCE(SUM(l.credit), 0) as c')->first();
@@ -161,6 +149,56 @@ final class LedgerReports
             'page' => $page,
             'perPage' => $perPage,
             'rows' => $rows,
+        ];
+    }
+
+    /**
+     * Unpaginated, ordered rows for immediate CSV delivery. The opening sum and
+     * all movements are read by the same SQL statement.
+     *
+     * @return LazyCollection<int, array{id: int, entry_id: int, date: string, journal: string, reference: string, description: string, debit: string, credit: string, balance: string}>
+     */
+    public function ledgerExportRows(int $organizationId, int $entityId, int $accountId, string $from, string $to): LazyCollection
+    {
+        return $this->orderedLedger($organizationId, $entityId, $accountId, $from, self::next($to))
+            ->crossJoinSub($this->ledgerOpening($organizationId, $entityId, $accountId, $from), 'opening_balance')
+            ->select('w.*', 'opening_balance.d as opening_debit', 'opening_balance.c as opening_credit')
+            ->cursor()
+            ->map(static fn (stdClass $row): array => self::ledgerRow(
+                $row,
+                Money::sub(Money::of($row->opening_debit), Money::of($row->opening_credit)),
+            ));
+    }
+
+    private function ledgerOpening(int $organizationId, int $entityId, int $accountId, string $from): Builder
+    {
+        return $this->lines($organizationId, $entityId)->where('l.ledger_account_id', $accountId)->where('e.transaction_date', '<', $from)
+            ->selectRaw('COALESCE(SUM(l.debit), 0) as d, COALESCE(SUM(l.credit), 0) as c');
+    }
+
+    private function orderedLedger(int $organizationId, int $entityId, int $accountId, string $from, string $after): Builder
+    {
+        $window = $this->lines($organizationId, $entityId)->where('l.ledger_account_id', $accountId)
+            ->where('e.transaction_date', '>=', $from)->where('e.transaction_date', '<', $after)
+            ->selectRaw('l.id as line_id, e.id as entry_id, e.transaction_date, e.journal_code, e.reference, e.description, l.memo, l.debit, l.credit,'
+                .' SUM(l.debit - l.credit) OVER (ORDER BY e.transaction_date, e.id, l.id) as running');
+
+        return DB::query()->fromSub($window, 'w')->orderBy('w.transaction_date')->orderBy('w.entry_id')->orderBy('w.line_id');
+    }
+
+    /** @return array{id: int, entry_id: int, date: string, journal: string, reference: string, description: string, debit: string, credit: string, balance: string} */
+    private static function ledgerRow(stdClass $row, string $opening): array
+    {
+        return [
+            'id' => (int) $row->line_id,
+            'entry_id' => (int) $row->entry_id,
+            'date' => substr((string) $row->transaction_date, 0, 10),
+            'journal' => $row->journal_code,
+            'reference' => $row->reference,
+            'description' => $row->memo !== null && $row->memo !== '' ? $row->memo : $row->description,
+            'debit' => Money::of($row->debit),
+            'credit' => Money::of($row->credit),
+            'balance' => Money::add($opening, Money::of($row->running)),
         ];
     }
 
