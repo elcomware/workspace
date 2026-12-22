@@ -57,8 +57,12 @@ export function TrialBalanceSection({ shared, base, data }: Props) {
         values: Record<string, string | number>,
         kind?: 'total' | 'class',
     ) => (
-        <article className="fw-trial-card" key={key} data-kind={kind}>
-            <h3>{label}</h3>
+        <Panel
+            className="fw-trial-card"
+            key={key}
+            data-kind={kind}
+            title={label}
+        >
             <table>
                 <thead>
                     <tr>
@@ -71,17 +75,17 @@ export function TrialBalanceSection({ shared, base, data }: Props) {
                     {cols.map(([period, name]) => (
                         <tr key={period}>
                             <th scope="row">{name}</th>
-                            <td>
+                            <td className="fw-num">
                                 {cell(values, period + '_debit') || money('0')}
                             </td>
-                            <td>
+                            <td className="fw-num">
                                 {cell(values, period + '_credit') || money('0')}
                             </td>
                         </tr>
                     ))}
                 </tbody>
             </table>
-        </article>
+        </Panel>
     );
     const classTotal = (cls: number) => t('Class :class total', { class: cls });
     const csv = `${base}/export/trial-balance?entity=${shared.entity.id}&as_at=${data.asAt}&from=${data.yearStart}`;
