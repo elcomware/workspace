@@ -78,7 +78,7 @@ the required configuration contract; credentials, host and origin are intentiona
 | BROADCAST_CONNECTION                                        | null                                                                            |
 | INERTIA_SSR_ENABLED                                         | false (see SSR gate below)                                                      |
 | FILESYSTEM_DISK                                             | local                                                                           |
-| LOG_CHANNEL                                                 | null until a safe redacted application logging channel is approved              |
+| LOG_CHANNEL                                                 | staging-discard until a safe redacted application logging channel is approved   |
 
 The included guard refuses unexpected database, runtime, cache, transport and queue
 configuration, then calls the application's production preflight. The guard cannot
@@ -178,6 +178,21 @@ provisioned persistent shared/private and shared/public directories, respectivel
 create public/storage pointing only to storage/app/public. Verify path permissions
 and symlinks with the real service identities before opening ingress.
 
+The archive intentionally has restrictive owner-only modes. As part of provisioning a
+new release, grant root-owned code group-read/traverse only to a dedicated
+`workspace-code` group (app service user, **not** nginx); e.g. set group ownership to
+root:workspace-code and `chmod -R g+rX,g-w,o-rwx` on the new release. The supplied
+systemd units include that supplementary group. The socket group workspace-access is
+separate from source access. Grant the nginx user explicit traverse-only ACLs on
+release ancestors and read/traverse ACLs only on the new release's public tree and
+the public media path. Never grant nginx the code group or private storage access.
+Confirm with the actual service identities before activation: app can read artisan,
+vendor/autoload.php and the manifest; nginx can read public assets but cannot read
+artisan, vendor, .env or private media; neither can write immutable code. Provision
+the new writable storage/cache paths with their respective least-privilege ownership
+after applying read-only code modes. Do not run these ownership changes on existing
+data or an unrelated host.
+
 Install verified PHP-FPM/CLI, nginx, PostgreSQL/Redis clients and PHP extensions with
 the same lock/platform requirements. Review OS-specific executable paths in the unit
 templates (FPM and PHP CLI may have versioned names); configure the private
@@ -226,7 +241,7 @@ owner is assigned. Review native service paths/ownership and actual limits first
    and reconcile writes instead of blindly rolling back code. Repeat smoke tests.
    Capture exact output, screenshots, revision and approval record.
 
-No host or certificate was selected, no image digest assumed, no package build or
+No host or certificate was selected, no image digest assumed, no image build or
 deployment attempted in this preparation. Static syntax checks do not prove a
 running stack. M5 acceptance requires actual successful isolated rehearsals in both
 modes and the outstanding SSR/realtime/logging/host gates handled explicitly.

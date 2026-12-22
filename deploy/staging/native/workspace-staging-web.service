@@ -7,6 +7,7 @@ Wants=network-online.target
 Type=simple
 User=workspace-staging
 Group=workspace-access
+SupplementaryGroups=workspace-code
 WorkingDirectory=/srv/workspace-staging/current
 EnvironmentFile=/etc/workspace-staging/runtime.env
 RuntimeDirectory=workspace-staging

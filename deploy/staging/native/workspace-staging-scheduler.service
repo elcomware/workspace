@@ -6,6 +6,7 @@ After=network-online.target
 Type=oneshot
 User=workspace-staging
 Group=workspace-access
+SupplementaryGroups=workspace-code
 WorkingDirectory=/srv/workspace-staging/current
 EnvironmentFile=/etc/workspace-staging/runtime.env
 UMask=0077

@@ -8,6 +8,7 @@ USER root
 WORKDIR /app
 COPY release.tar.gz /tmp/release.tar.gz
 RUN tar -xzf /tmp/release.tar.gz -C /app && rm /tmp/release.tar.gz \
+    && chown -R 0:10001 /app && chmod -R g+rX,g-w,o-rwx /app \
     && mkdir -p storage/app/private storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
     && chown -R 10001:10001 storage bootstrap/cache \
     && ln -s ../storage/app/public public/storage \

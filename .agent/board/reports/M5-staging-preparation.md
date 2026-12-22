@@ -70,3 +70,13 @@ The exact clean tracked source input was 9563015e2475a133ce1e4ae5ac7c790c1b8cca5
 Final actual archive build succeeded with PHP 8.4.28, locked production Composer/npm dependencies, production frontend and SSR bundle. Both lock hashes were unchanged. SHA256SUMS verified both release archive and manifest. The archive was about 94 MiB; SHA256 b350f598d22aa73b90679febe163f4c9d22483eaf765ee94ee32a618c5edefc0. No .env, auth.json, .npmrc, local SQLite DB, runtime storage or generated config cache was included. The archive excludes application test/agent files; dependencies may contain their own packaged tests.
 
 Extracted into a separate temporary clean directory. Recreated isolated storage, used a new synthetic SQLite database and key with array mail and no external provider or SSR, migrated and route-cached. Laravel Framework 13.48.0; /up, /en/, /fr/, /login, /portal and /build/manifest.json each returned HTTP 200 using a loopback PHP test server. This proves that the archive can unpack and boot for a bounded test; it does NOT prove Nginx/FPM, Docker, actual private Redis/PostgreSQL TLS, queues, load, ingress, native systemd or rollback on a staging host. The candidate is not the final release revision; rebuild the final exact green SHA.
+
+## Independent review corrections
+
+The archive has intentionally owner-only modes (root numeric owner in the tar). The original image templates would have left nonroot users unable to read code/assets. Runtime extraction now grants root-owned code read/traverse to its application group with no group write or other access, and writable data directories are app-owned separately. Native units use a dedicated code group distinct from the nginx socket group; the runbook requires explicit public-only ACLs and effective identity checks. The edge image now extracts public assets in a separate build stage; the final edge image does not receive the full archive in a lower layer. Actual image inspection and effective service-user read/write checks remain required on approved infrastructure.
+
+A third review correction avoids Laravel's special handling of the literal env
+value "null" (which becomes PHP null). The explicit staging-discard channel uses
+NullHandler and the runtime guard verifies the effective config, not only the
+raw environment. This intentionally applies only to isolated staging until a
+safe operational log channel is implemented.

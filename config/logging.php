@@ -131,6 +131,12 @@ return [
             'handler' => NullHandler::class,
         ],
 
+        // Isolated staging only; avoid interpreting the literal env value 'null' as PHP null.
+        'staging-discard' => [
+            'driver' => 'monolog',
+            'handler' => NullHandler::class,
+        ],
+
         'emergency' => [
             'path' => storage_path('logs/laravel.log'),
         ],

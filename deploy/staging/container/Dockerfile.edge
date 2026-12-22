@@ -1,13 +1,21 @@
 # Exact same checked release archive as runtime. Nginx base must be approved and digest-pinned.
 ARG NGINX_RUNTIME_IMAGE
+FROM ${NGINX_RUNTIME_IMAGE} AS extract
+USER root
+WORKDIR /extract
+COPY release.tar.gz /tmp/release.tar.gz
+RUN tar -xzf /tmp/release.tar.gz -C /extract ./public
+
+# The final image never receives the full private archive in any image layer.
 FROM ${NGINX_RUNTIME_IMAGE}
 ARG SOURCE_SHA
 LABEL org.opencontainers.image.revision=$SOURCE_SHA
 USER root
 WORKDIR /app
-COPY release.tar.gz /tmp/release.tar.gz
-RUN tar -xzf /tmp/release.tar.gz -C /app ./public \
-    && rm /tmp/release.tar.gz \
+COPY --from=extract --chown=0:10002 /extract/public /app/public
+RUN chown 0:10002 /app \
+    && chmod 0750 /app \
+    && chmod -R g+rX,g-w,o-rwx /app/public \
     && mkdir -p storage/app/public && ln -s ../storage/app/public public/storage
 USER 10002:10002
 ENTRYPOINT ["nginx"]
