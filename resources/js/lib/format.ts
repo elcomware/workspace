@@ -45,6 +45,9 @@ export function makeFormatter(
     const blank = (value: unknown) =>
         value === null || value === undefined || value === '';
 
+    const decimalFormats = new Map<string, Intl.NumberFormat>();
+    let decimalDigits: string[] | undefined;
+
     return {
         locale,
         timeZone,
@@ -118,6 +121,57 @@ export function makeFormatter(
                 maximumFractionDigits: digits,
                 minimumFractionDigits: digits,
             }).format(value);
+        },
+        /** Formats a server decimal without converting its value to a float. */
+        decimal(value: string, showPlus = false): string {
+            const match = /^(-?)(\d+)(?:\.(\d{1,20}))?$/.exec(value);
+            if (!match) return '—';
+            const [, minus, whole, fraction = ''] = match;
+            const integer = BigInt(whole);
+            const nonzero = integer !== 0n || /[1-9]/.test(fraction);
+            const negative = !!minus && nonzero;
+            const positiveFraction =
+                showPlus && !negative && nonzero && integer === 0n;
+            const signDisplay = showPlus && !negative ? 'exceptZero' : 'auto';
+            const formatKey = fraction.length + ':' + signDisplay;
+            let signed = decimalFormats.get(formatKey);
+            if (!signed) {
+                signed = new Intl.NumberFormat(locale, {
+                    signDisplay,
+                    minimumFractionDigits: fraction.length,
+                    maximumFractionDigits: fraction.length,
+                });
+                decimalFormats.set(formatKey, signed);
+            }
+            if (!decimalDigits) {
+                const numerals = new Intl.NumberFormat(locale, {
+                    useGrouping: false,
+                });
+                decimalDigits = Array.from({ length: 10 }, (_, digit) =>
+                    numerals.format(digit),
+                );
+            }
+            const digits = decimalDigits;
+            const wholeForFormat = negative
+                ? integer === 0n
+                    ? -0
+                    : -integer
+                : positiveFraction
+                  ? 1n
+                  : integer;
+            return signed
+                .formatToParts(wholeForFormat)
+                .map((part) => {
+                    if (positiveFraction && part.type === 'integer')
+                        return digits[0];
+                    if (part.type === 'fraction')
+                        return Array.from(
+                            fraction,
+                            (digit) => digits[Number(digit)],
+                        ).join('');
+                    return part.value;
+                })
+                .join('');
         },
         /** value is a ratio: 0.14 -> "14%" */
         percent(value: number | null | undefined, digits = 0): string {

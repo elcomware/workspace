@@ -75,12 +75,12 @@ export function Notebook({
                     {notesPerDay.some((count) => count > 0) ? (
                         <Chart
                             kind="bars"
-                            label={t('Private notes saved each day')}
+                            label={t('Notes saved each day')}
                             categories={days}
                             ticks={days}
                             series={[
                                 {
-                                    name: t('Private notes'),
+                                    name: t('Notes'),
                                     values: notesPerDay,
                                     tone: 1,
                                 },
