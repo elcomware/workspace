@@ -2,7 +2,7 @@
 
 Replaced a tenant action that globally marked country rules verified with an append-only, entity-scoped record of an internal review. This is recorded evidence, not a legal opinion, authorization to issue invoices, or statutory approval.
 
-- `Modules/Jurisdictions/app/Http/Controllers/JurisdictionController.php` and `app/Actions/RecordJurisdictionReview.php`: require the actual active authenticated access manager, matching current entity/country pack, documented source reference and ordered interval. Store the evidence and minimal audit in a transaction. Reject foreign IDs and frameworks, and do not update the global registry.
+- `Modules/Jurisdictions/app/Http/Controllers/JurisdictionController.php` and `app/Actions/RecordJurisdictionReview.php`: require the actual active authenticated access manager, matching current entity/country pack, documented source reference and ordered interval. Re-authorize the fresh account and locked active membership after taking the entity lock. Store the evidence and minimal audit in a transaction. Reject foreign IDs and frameworks, and do not update the global registry.
 - `Modules/Jurisdictions/app/Models/JurisdictionReview.php` and its additive migration: tenant-scoped review, composite entity/actor foreign keys, effective interval and immutable observation fields. No mutation or deletion route.
 - `Modules/Jurisdictions/app/Services/JurisdictionReferenceVersion.php`: app reference identifier computed from observed inherited reference contents, not an official edition or authenticity check.
 - `Modules/Jurisdictions/app/Services/Contracts/DatabaseJurisdictionPacks.php` and `app/Models/JurisdictionPack.php`: old globally verified flags and cached flags no longer confer readiness or display a verifier. Old registry/audit rows remain intact.
@@ -13,8 +13,8 @@ Replaced a tenant action that globally marked country rules verified with an app
 
 | Check                                                | Command                                                                 | Real final output line                                                                         |
 | ---------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| SQLite jurisdiction and controls suites              | `bash /workspace/shared/jurisdiction-review-proof/run.sh`, SQLite stage | `{"tool":"pest","result":"passed","tests":14,"passed":14,"assertions":307,"duration_ms":9789}` |
-| PostgreSQL 17 typed jurisdiction and controls suites | Same script, PostgreSQL stage                                           | `{"tool":"pest","result":"passed","tests":5,"passed":5,"assertions":209,"duration_ms":4326}`   |
+| SQLite jurisdiction and controls suites              | `bash /workspace/shared/jurisdiction-review-proof/run.sh`, SQLite stage | `{"tool":"pest","result":"passed","tests":15,"passed":15,"assertions":315,"duration_ms":8518}` |
+| PostgreSQL 17 typed jurisdiction and controls suites | Same script, PostgreSQL stage                                           | `{"tool":"pest","result":"passed","tests":6,"passed":6,"assertions":217,"duration_ms":3865}`   |
 | Scratch foreign-key index audit                      | `php artisan db:index-audit`, same PostgreSQL database                  | `Missing foreign-key indexes: 0`                                                               |
 | PHPStan (all scoped paths including tests/migration) | `vendor/bin/phpstan analyse --no-progress <scoped paths>`               | `{"tool":"phpstan","result":"passed","errors":0}`                                              |
 | Pint (all scoped paths)                              | `vendor/bin/pint --test <scoped paths>`                                 | `{"tool":"pint","result":"passed"}`                                                            |
