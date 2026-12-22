@@ -2,21 +2,56 @@
 
 namespace Tests\Feature\Workspace\Access;
 
+use App\Contracts\Access\AccessControl;
+use App\Contracts\Access\AuditTrail;
+use App\Contracts\Access\LegalEntities;
 use App\Models\Membership;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
+use Mockery\MockInterface;
 use Modules\Access\Actions\BootstrapOrganization;
 use Modules\Access\Actions\CreateLegalEntity;
+use Modules\Access\Actions\ManageGovernanceReview;
 use Modules\Access\Models\LegalEntity;
 use Modules\Jurisdictions\Database\Seeders\JurisdictionPackSeeder;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Tests\TestCase;
 
 final class GovernanceReviewCalendarTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_rechecks_current_permission_after_the_legal_entity_lock(): void
+    {
+        $this->seed(JurisdictionPackSeeder::class);
+        $user = User::factory()->create();
+        $org = app(BootstrapOrganization::class)->handle($user, 'Review QA', 'review-authority-qa', 'XOF');
+        $actor = $org->memberships()->firstOrFail();
+        $entity = app(LegalEntities::class)->primary($org->id);
+        self::assertNotNull($entity);
+        $directory = $this->mock(LegalEntities::class, function (MockInterface $mock) use ($org, $actor, $entity): void {
+            $mock->shouldReceive('lock')->once()->with($org->id, $entity->id)->andReturnUsing(function () use ($actor, $entity) {
+                // Model authority being lost during the lock wait. An external PostgreSQL race verifies real visibility.
+                Membership::query()->whereKey($actor->id)->update(['status' => 'suspended']);
+
+                return $entity;
+            });
+        });
+
+        try {
+            (new ManageGovernanceReview($directory, app(AccessControl::class), app(AuditTrail::class)))
+                ->create($org, $actor, $entity->id, 'Review after revocation', today()->toDateString(), today()->toDateString(), null);
+            self::fail('A stale manager committed a review after losing approval authority.');
+        } catch (HttpExceptionInterface $e) {
+            self::assertSame(403, $e->getStatusCode());
+        }
+        $this->assertDatabaseCount('governance_review_items', 0);
+        $this->assertDatabaseCount('governance_review_revisions', 0);
+        $this->assertDatabaseMissing('audit_events', ['organization_id' => $org->id, 'action' => 'governance.review.created']);
+    }
 
     public function test_withdraws_only_the_exact_pending_revision_and_accepts_reviewed_replacement_on_same_date(): void
     {

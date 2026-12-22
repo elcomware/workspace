@@ -4,8 +4,9 @@ Added an explicit way to withdraw the exact pending governance review revision, 
 
 ## Checks
 
-- Test-first failure: the requested withdrawal did not exist (405). PostgreSQL and SQLite now both pass the original and withdrawal flows (2 tests, 121 assertions).
+- Test-first failure: the requested withdrawal did not exist (405). PostgreSQL and SQLite now both pass the original, withdrawal and post-lock authority flows (3 tests, 127 assertions).
 - An actual two-worker PostgreSQL retry returned one withdrawal and one rejection: one original revision, one withdrawal and one audit event.
+- Four actual PostgreSQL lock-wait races first committed incorrectly, then each returned 403 after the fix. Creation waited on the entity lock; reschedule, withdraw and complete waited on the item lock. The other connection suspended membership, removed the organization-wide role or unverified the user before releasing the lock. Each corrected transaction left item, revision, withdrawal, completion and audit counts unchanged.
 - Scoped PHPStan (zero errors), Pint, configured frontend formatting and diff check passed.
 
 ## Screenshots
@@ -18,7 +19,7 @@ Exact Chromium build review-calendar-DZgudB3r.js passed on isolated PostgreSQL i
 
 ## Self-review against the guide
 
-The existing access.manage route gate and the tenant/entity/item scope are retained. The action rechecks the exact still-pending revision under the entity and item locks; already-effective, completed, stale, unowned and repeated requests fail. An editor opened before withdrawal cannot reschedule as if it had seen the withdrawal. Completion ignores withdrawn revisions.
+The existing access.manage route gate and the tenant/entity/item scope are retained. Each write rereads the exact active membership, verified user and organization-wide permission after acquiring its locks. The action rechecks the exact still-pending revision under the entity and item locks; already-effective, completed, stale, unowned and repeated requests fail. An editor opened before withdrawal cannot reschedule as if it had seen the withdrawal. Completion ignores withdrawn revisions.
 
 ## Data
 

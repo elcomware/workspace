@@ -22,6 +22,7 @@ final class ManageGovernanceReview
         return DB::transaction(function () use ($org, $actor, $entity, $title, $effective, $due, $source): int {
             $this->authorizeAndLock($org, $actor, $entity);
             $this->dates($effective, $due);
+            $this->authorizeCurrent($org, $actor);
             $id = (int) DB::table('governance_review_items')->insertGetId(['organization_id' => $org->id, 'legal_entity_id' => $entity, 'title' => trim($title), 'created_by' => $actor->id, 'created_at' => now()]);
             $this->append($org, $actor, $entity, $id, 1, $effective, $due, $source);
             $this->audit->record($org, $actor, 'governance.review.created', 'governance_review_item', $id, ['entity_id' => $entity, 'due_on' => $due]);
@@ -45,6 +46,7 @@ final class ManageGovernanceReview
             if ($live !== null && ($live->effective_on > today()->toDateString() || $effective <= $live->effective_on)) {
                 throw ValidationException::withMessages(['effective_on' => __('Choose a later effective date; resolve the scheduled revision first.')]);
             }
+            $this->authorizeCurrent($org, $actor);
             $this->append($org, $actor, $entity, $itemId, (int) $latest->version + 1, $effective, $due, $source);
             $this->audit->record($org, $actor, 'governance.review.rescheduled', 'governance_review_item', $itemId, ['entity_id' => $entity, 'due_on' => $due]);
         });
@@ -60,6 +62,7 @@ final class ManageGovernanceReview
                 || $this->completed($org, $entity, $itemId)) {
                 throw ValidationException::withMessages(['revision_id' => __('The scheduled revision changed or can no longer be withdrawn.')]);
             }
+            $this->authorizeCurrent($org, $actor);
             $this->withdrawals($org, $entity, $itemId)->insert([
                 'organization_id' => $org->id, 'legal_entity_id' => $entity, 'item_id' => $itemId, 'revision_id' => $revisionId,
                 'withdrawn_by' => $actor->id, 'withdrawn_at' => now(),
@@ -77,6 +80,7 @@ final class ManageGovernanceReview
             if ($effective === null || (int) $effective->id !== $revisionId || $this->completed($org, $entity, $itemId)) {
                 throw ValidationException::withMessages(['revision_id' => __('The effective review changed or is already complete.')]);
             }
+            $this->authorizeCurrent($org, $actor);
             DB::table('governance_review_completions')->insert(['organization_id' => $org->id, 'legal_entity_id' => $entity, 'item_id' => $itemId, 'revision_id' => $revisionId, 'completed_by' => $actor->id, 'completed_at' => now()]);
             $this->audit->record($org, $actor, 'governance.review.completed', 'governance_review_item', $itemId, ['entity_id' => $entity, 'revision_id' => $revisionId]);
         });
@@ -84,13 +88,22 @@ final class ManageGovernanceReview
 
     private function authorizeAndLock(Organization $org, Membership $actor, int $entity): void
     {
-        $user = User::findOrFail($actor->user_id);
-        abort_unless($actor->organization_id === $org->id && $user->hasVerifiedEmail() && $this->access->hasPermission($user, $org, 'access.manage'), 403);
+        $this->authorizeCurrent($org, $actor);
         $row = $this->entities->lock($org->id, $entity);
         abort_unless($row !== null && $row->id === $entity, 404);
         if ($row->status !== 'active') {
             throw ValidationException::withMessages(['entity' => __('Choose an active legal entity.')]);
         }
+    }
+
+    private function authorizeCurrent(Organization $org, Membership $actor): void
+    {
+        abort_unless($actor->organization_id === $org->id, 403);
+        $member = Membership::query()->where('organization_id', $org->id)->whereKey($actor->id)
+            ->where('user_id', $actor->user_id)->where('status', 'active')->first();
+        $user = $member === null ? null : User::query()->find($member->user_id);
+        abort_unless($member !== null && $user !== null && $user->hasVerifiedEmail()
+            && in_array('access.manage', $this->access->effectivePermissionCodes($member), true), 403);
     }
 
     private function lockItem(Organization $org, int $entity, int $item): void
