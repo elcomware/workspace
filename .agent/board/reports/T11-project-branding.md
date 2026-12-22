@@ -24,6 +24,14 @@ overwriting a newer revision.
   `a8cc0ce6b95c0a0040037e7422ef68faf41d5ea71f2db5ac10daf29407dc6984`). Browser assertions and
   visual inspection confirmed distinct labels for Client logo and Project cover, with the HelpTip
   centered beside the project name rather than taking up a separate row.
+- A separate real PostgreSQL wait verification found that a preloaded User could retain its old
+  verified state while waiting to save. The write now reloads current user identity after the
+  branding lock, before checking permissions. In both observed interleavings (membership suspended
+  or email verification withdrawn before releasing the lock), the corrected contender returned
+  403, selected logo and revision stayed unchanged, and no additional audit record was created.
+  The regression failed before the correction and passed after it. The full Portal scope passed
+  7 tests / 604 assertions on each SQLite and PostgreSQL, scoped PHPStan reported zero errors, and
+  Chromium repeated the full 1440/390 workflow with unchanged verified build 66342 assets.
 
 ## Screenshots
 
