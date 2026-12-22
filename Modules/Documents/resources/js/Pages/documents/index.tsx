@@ -37,6 +37,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { DataTable } from '@/components/v11/DataTable';
+import { DateField } from '@/components/v11/DateField';
 import { EditorTabs } from '@/components/v11/EditorTabs';
 import { HelpTip } from '@/components/v11/HelpTip';
 import { PreviewFrame } from '@/components/v11/PreviewFrame';
@@ -1736,12 +1737,12 @@ export default function DocumentsIndex(props: Props) {
                                 </label>
                                 <label>
                                     {t('Issue date')}
-                                    <input
-                                        type="date"
+                                    <DateField
+                                        label={t('Issue date')}
+                                        emptyLabel={t('Select a date')}
+                                        required
                                         value={draft.date}
-                                        onChange={(e) =>
-                                            pick({ date: e.target.value })
-                                        }
+                                        onChange={(date) => pick({ date })}
                                     />
                                 </label>
                                 <MediaField
