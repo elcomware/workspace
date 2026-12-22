@@ -21,9 +21,9 @@ final class InvitationRedemptionController
 
         $user = $request->user();
 
-        if (! $invitation) {
+        if (! $invitation || Str::lower($user->email) !== Str::lower($invitation->email)) {
             return Inertia::render('access/invitation', [
-                'token' => $token,
+                'token' => '',
                 'status' => 'invalid',
                 'invitation' => null,
                 'emailMatches' => false,
@@ -45,7 +45,7 @@ final class InvitationRedemptionController
                 'email' => $invitation->email,
                 'expires_at' => $invitation->expires_at->toISOString(),
             ],
-            'emailMatches' => Str::lower($user->email) === Str::lower($invitation->email),
+            'emailMatches' => true,
         ]);
     }
 
@@ -53,7 +53,7 @@ final class InvitationRedemptionController
     {
         $organization = $action->handle($request->user(), $token);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Invitation accepted. Welcome to '.$organization->name.'.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Invitation accepted. Welcome to :organisation.', ['organisation' => $organization->name])]);
 
         return to_route('access.index', ['organization' => $organization]);
     }

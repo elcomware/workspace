@@ -14,13 +14,9 @@ use Modules\Access\Http\Controllers\RoleController;
 use Modules\Access\Http\Controllers\TeamController;
 use Modules\Access\Http\Controllers\UnitActionController;
 use Modules\Access\Http\Controllers\UnitController;
+use Modules\Access\Http\Middleware\PrivateInvitationResponse;
 
-Route::middleware(['auth', 'verified'])->group(function (): void {
-    Route::get('/work', [OrganizationController::class, 'index'])->name('access.organizations.index');
-    Route::post('/work/organizations', [OrganizationController::class, 'store'])
-        ->middleware('throttle:20,1')
-        ->name('access.organizations.store');
-
+Route::middleware([PrivateInvitationResponse::class, 'auth', 'verified'])->group(function (): void {
     Route::get('/invitations/{token}', [InvitationRedemptionController::class, 'show'])
         ->where('token', '[A-Za-z0-9]+')
         ->name('access.invitations.show');
@@ -28,6 +24,13 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
         ->where('token', '[A-Za-z0-9]+')
         ->middleware('throttle:20,1')
         ->name('access.invitations.accept');
+});
+
+Route::middleware(['auth', 'verified'])->group(function (): void {
+    Route::get('/work', [OrganizationController::class, 'index'])->name('access.organizations.index');
+    Route::post('/work/organizations', [OrganizationController::class, 'store'])
+        ->middleware('throttle:20,1')
+        ->name('access.organizations.store');
 
     Route::middleware(['org.member'])
         ->prefix('/work/{organization:slug}/access')
@@ -59,7 +62,7 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
             Route::post('/role-assignments', [RoleController::class, 'assign'])->name('assignments.store');
             Route::delete('/role-assignments/{assignment}', [RoleController::class, 'revoke'])->whereNumber('assignment')->name('assignments.destroy');
 
-            Route::post('/invitations', [InvitationController::class, 'store'])->name('invitations.store');
+            Route::post('/invitations', [InvitationController::class, 'store'])->middleware('throttle:10,1')->name('invitations.store');
 
             Route::patch('/members/{membership}/status', [MemberController::class, 'updateStatus'])->whereNumber('membership')->name('members.status.update');
             Route::put('/members/{membership}/role', [MemberController::class, 'updateRole'])->whereNumber('membership')->name('members.role.update');

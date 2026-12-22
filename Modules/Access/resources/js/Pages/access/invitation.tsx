@@ -1,6 +1,7 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import { MailCheck, ShieldAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useT } from '@/lib/i18n';
 
 type Props = {
     token: string;
@@ -21,10 +22,11 @@ export default function Invitation({
     emailMatches,
 }: Props) {
     const form = useForm({});
+    const { t } = useT();
 
     return (
         <>
-            <Head title="Organisation invitation" />
+            <Head title={t('Organisation invitation')} />
             <main className="mx-auto grid w-full max-w-xl gap-5 p-6 md:p-10">
                 <section className="ew-card grid gap-4">
                     {status === 'valid' && invitation ? (
@@ -36,18 +38,21 @@ export default function Invitation({
                                 />
                                 <div>
                                     <h1 className="text-xl font-semibold">
-                                        Invitation to{' '}
-                                        {invitation.organization_name}
+                                        {t('Invitation to :organisation', {
+                                            organisation:
+                                                invitation.organization_name,
+                                        })}
                                     </h1>
                                     <p className="text-sm text-muted-foreground">
-                                        Role:{' '}
+                                        {t('Role')}:{' '}
                                         <strong>{invitation.role_title}</strong>
                                     </p>
                                 </div>
                             </header>
                             <p className="text-sm text-muted-foreground">
-                                This invitation is reserved for{' '}
-                                <strong>{invitation.email}</strong>.
+                                {t('This invitation is reserved for :email.', {
+                                    email: invitation.email,
+                                })}
                             </p>
                             {emailMatches ? (
                                 <Button
@@ -60,13 +65,14 @@ export default function Invitation({
                                     }
                                 >
                                     {form.processing
-                                        ? 'Accepting…'
-                                        : 'Accept invitation'}
+                                        ? t('Accepting…')
+                                        : t('Accept invitation')}
                                 </Button>
                             ) : (
                                 <p className="rounded-md bg-[var(--ew-danger-tint)] px-3 py-2 text-xs text-[var(--ew-danger)]">
-                                    Sign in with {invitation.email} to redeem
-                                    this invitation.
+                                    {t(
+                                        'Sign in with the invited email address to accept this invitation.',
+                                    )}
                                 </p>
                             )}
                             {Object.values(form.errors).length > 0 && (
@@ -80,15 +86,20 @@ export default function Invitation({
                             <div className="flex items-center gap-2.5 text-[var(--ew-danger)]">
                                 <ShieldAlert aria-hidden className="size-6" />
                                 <h1 className="text-lg font-semibold">
-                                    Invitation {status}
+                                    {status === 'expired'
+                                        ? t('Invitation expired')
+                                        : status === 'accepted'
+                                          ? t('Invitation already accepted')
+                                          : t('Invalid invitation')}
                                 </h1>
                             </div>
                             <p className="text-sm text-muted-foreground">
-                                This invitation link cannot be redeemed. Ask an
-                                organisation administrator for a fresh link.
+                                {t(
+                                    'This invitation cannot be accepted. Ask an organisation administrator for a fresh link.',
+                                )}
                             </p>
                             <Link href="/work" className="text-sm underline">
-                                Back to organisations
+                                {t('Back to organisations')}
                             </Link>
                         </div>
                     )}

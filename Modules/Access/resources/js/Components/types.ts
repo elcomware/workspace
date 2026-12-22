@@ -204,6 +204,7 @@ export type AccessPageProps = {
     teams: AccessTeam[];
     permissions: AccessPermission[];
     roles: AccessRole[];
+    invitableRoleIds: number[];
     assignments: AccessAssignment[];
     members: AccessMember[];
     invitations: AccessInvitation[];

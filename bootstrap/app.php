@@ -4,12 +4,15 @@ use App\Http\Controllers\WebsiteController;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SetWorkspaceLocale;
+use App\Http\Middleware\ThrottlePasswordRecovery;
+use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use Modules\Access\Http\Middleware\PrivateInvitationResponse;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 $app = Application::configure(basePath: dirname(__DIR__))
@@ -21,12 +24,15 @@ $app = Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
+        // Staff invitation responses carry a bearer token in the route, even on redirects.
+        $middleware->prependToPriorityList(EncryptCookies::class, PrivateInvitationResponse::class);
 
         $middleware->web(append: [
             SetWorkspaceLocale::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
+            ThrottlePasswordRecovery::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

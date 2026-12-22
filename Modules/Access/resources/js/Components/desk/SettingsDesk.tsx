@@ -2,6 +2,7 @@ import './settings.css';
 import { DataTable } from '@/components/v11/DataTable';
 import { router } from '@inertiajs/react';
 import { useT } from '@/lib/i18n';
+import { useFormat } from '@/lib/format';
 import {
     Building2,
     Plus,
@@ -37,6 +38,7 @@ type Props = Pick<
     | 'contact'
     | 'members'
     | 'invitations'
+    | 'invitableRoleIds'
     | 'roles'
     | 'permissions'
     | 'memberRoles'
@@ -335,14 +337,19 @@ function TeamAccess({
     organization,
     members,
     invitations,
+    invitableRoleIds,
     roles,
     memberRoles,
     capabilities,
     myMembershipId,
 }: Props & { base: string }) {
     const { t } = useT();
+    const formatter = useFormat();
     const [busy, setBusy] = useState(false);
     const pending = invitations.filter((i) => !i.accepted_at && !i.expired);
+    const inviteRoles = roles.filter((role) =>
+        invitableRoleIds.includes(role.id),
+    );
     const [error, setError] = useState('');
     const roleOf = (id: number) => memberRoles[id];
 
@@ -357,7 +364,7 @@ function TeamAccess({
                 preserveState: true,
                 onSuccess: () => setError(''),
                 onError: (errors) =>
-                    setError(Object.values(errors)[0] ?? 'Not saved.'),
+                    setError(Object.values(errors)[0] ?? t('Not saved.')),
             },
         );
     }
@@ -375,7 +382,7 @@ function TeamAccess({
 
         router.post(
             `${base}/invitations`,
-            { email: email.trim(), role_id: +role },
+            { email: email.trim(), role_id: +role, send: true },
             {
                 onStart: () => setBusy(true),
                 onFinish: () => setBusy(false),
@@ -386,7 +393,7 @@ function TeamAccess({
                     setError('');
                 },
                 onError: (errors) =>
-                    setError(Object.values(errors)[0] ?? 'Not saved.'),
+                    setError(Object.values(errors)[0] ?? t('Not saved.')),
             },
         );
     }
@@ -397,81 +404,91 @@ function TeamAccess({
                 <div>
                     <h2>{t('Team access')}</h2>
                     <p>
-                        Manage organisation roles. Changes take effect
-                        immediately.
+                        {t(
+                            'Manage organisation roles. Changes take effect immediately.',
+                        )}
                     </p>
                 </div>
                 <strong>
-                    {members.filter((m) => m.status === 'active').length} active
+                    {t(':count active', {
+                        count: formatter.number(
+                            members.filter((m) => m.status === 'active').length,
+                        ),
+                    })}
                 </strong>
             </div>
             {error && <p role="alert">{error}</p>}
-            {capabilities.manageInvitations && (
+            {capabilities.manageInvitations && inviteRoles.length > 0 && (
                 <form className="org-invite" onSubmit={add}>
                     <input
                         disabled={busy}
-                        aria-label="Member email"
+                        aria-label={t('Member email')}
                         name="email"
                         type="email"
                         required
                         maxLength={254}
-                        placeholder="Member email"
+                        placeholder={t('Member email')}
                     />
-                    <select aria-label="Role" name="role" required>
-                        {roles.map((r) => (
+                    <select aria-label={t('Role')} name="role" required>
+                        {inviteRoles.map((r) => (
                             <option key={r.id} value={r.id}>
                                 {r.title}
                             </option>
                         ))}
                     </select>
                     <button disabled={busy} className="ws-action">
-                        Invite member
+                        {t('Send staff invitation')}
                     </button>
                 </form>
             )}
             {pending.length > 0 && (
                 <details className="org-pending">
-                    <summary>Pending invitations · {pending.length}</summary>
+                    <summary>
+                        {t('Pending invitations')} ·{' '}
+                        {formatter.number(pending.length)}
+                    </summary>
                     {pending.map((i) => (
                         <p key={i.id}>
-                            {i.email} · {i.role_title} · Expires{' '}
-                            {new Date(i.expires_at).toLocaleDateString()}
+                            {i.email} · {i.role_title} ·{' '}
+                            {t('Expires :date', {
+                                date: formatter.date(i.expires_at),
+                            })}
                         </p>
                     ))}
                 </details>
             )}
             <DataTable
                 id={'team-access-' + organization.slug}
-                title="Members"
+                title={t('Members')}
                 rows={members.map((m) => ({
                     ...m,
                     id: String(m.id),
-                    role: roleOf(m.id)?.role_title ?? 'No role',
+                    role: roleOf(m.id)?.role_title ?? t('No role'),
                 }))}
                 columns={[
                     {
                         key: 'name',
-                        label: 'Team member',
+                        label: t('Team member'),
                         value: (m) => m.name,
                         render: (m) => (
                             <strong>
                                 {m.name}
                                 {Number(m.id) === myMembershipId
-                                    ? ' (you)'
+                                    ? ' (' + t('you') + ')'
                                     : ''}
                             </strong>
                         ),
                     },
-                    { key: 'email', label: 'Email', value: (m) => m.email },
+                    { key: 'email', label: t('Email'), value: (m) => m.email },
                     {
                         key: 'status',
-                        label: 'Status',
-                        value: (m) => m.status,
+                        label: t('Status'),
+                        value: (m) => t(m.status),
                         filter: true,
                     },
                     {
                         key: 'role',
-                        label: 'Organisation role',
+                        label: t('Organisation role'),
                         value: (m) => m.role,
                         filter: true,
                         render: (m) =>
@@ -480,7 +497,9 @@ function TeamAccess({
                                 m.role
                             ) : (
                                 <select
-                                    aria-label={'Role for ' + m.name}
+                                    aria-label={t('Role for :name', {
+                                        name: m.name,
+                                    })}
                                     disabled={busy}
                                     value={roleOf(Number(m.id))?.role_id ?? ''}
                                     onChange={(e) =>
@@ -492,7 +511,7 @@ function TeamAccess({
                                 >
                                     {!roleOf(Number(m.id)) && (
                                         <option value="" disabled>
-                                            No role
+                                            {t('No role')}
                                         </option>
                                     )}
                                     {roles.map((r) => (
