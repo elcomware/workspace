@@ -122,8 +122,7 @@ final class BankStatementComparisonTest extends TestCase
             ->missing('data.comparisonAccounts.0.maskedNumber')->missing('data.total')->missing('data.accounts')->missing('data.transactions'));
         $reader = User::factory()->create();
         app(OrganizationProvisioning::class)->addMember($org, $reader, $reader->name, 'member', $actor);
-        $this->actingAs($reader)->get($page)->assertInertia(fn (AssertableInertia $props) => $props
-            ->where('reportIssue.code', 'posted_currency_mismatch')->missing('data.comparisonAccounts')->missing('data.total'));
+        $this->actingAs($reader)->get($page)->assertForbidden();
 
         $copy = BankAccount::create([
             'organization_id' => $org->id, 'legal_entity_id' => $bank->legal_entity_id, 'ledger_account_id' => $bank->ledger_account_id,

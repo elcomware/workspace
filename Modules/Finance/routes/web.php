@@ -12,12 +12,13 @@ use Modules\Finance\Http\Controllers\ManagementBalanceSheetController;
 use Modules\Finance\Http\Controllers\ManagementProfitAndLossController;
 use Modules\Finance\Http\Controllers\PostedCashMovementsController;
 use Modules\Finance\Http\Controllers\ReviewedDraftInvoiceTaxEstimateController;
+use Modules\Finance\Http\Middleware\EnsureFinanceRead;
 
 Route::middleware(['auth', 'verified', 'org.member'])
     ->prefix('/work/{organization:slug}/finance')
     ->name('finance.')
     ->group(function (): void {
-        Route::get('/', [FinanceController::class, 'index'])->name('index');
+        Route::get('/', [FinanceController::class, 'index'])->middleware(EnsureFinanceRead::class)->name('index');
         Route::post('/invoices', [FinanceController::class, 'storeInvoice'])->name('invoices.store');
         Route::post('/invoices/issue', [FinanceController::class, 'issueInvoices'])->name('invoices.issue');
         Route::put('/invoices/{invoice}', [FinanceController::class, 'updateInvoice'])->whereNumber('invoice')->name('invoices.update');
@@ -52,12 +53,12 @@ Route::middleware(['auth', 'verified', 'org.member'])
         Route::get('/bank-matches/candidates', [BankTransactionMatchController::class, 'candidates'])->name('bank-matches.candidates');
         Route::post('/bank-matches', [BankTransactionMatchController::class, 'store'])->name('bank-matches.store');
         Route::delete('/bank-matches', [BankTransactionMatchController::class, 'destroy'])->name('bank-matches.destroy');
-        Route::get('/reports/balance-sheet', [ManagementBalanceSheetController::class, 'show'])->name('reports.balance-sheet');
-        Route::get('/export/balance-sheet', [ManagementBalanceSheetController::class, 'export'])->name('export.balance-sheet');
-        Route::get('/reports/cash-movements', [PostedCashMovementsController::class, 'show'])->name('reports.cash-movements');
-        Route::get('/export/cash-movements', [PostedCashMovementsController::class, 'export'])->name('export.cash-movements');
-        Route::get('/reports/profit-and-loss', [ManagementProfitAndLossController::class, 'show'])->name('reports.profit-and-loss');
-        Route::get('/export/profit-and-loss', [ManagementProfitAndLossController::class, 'export'])->name('export.profit-and-loss');
-        Route::get('/export/ledger', [BooksController::class, 'exportLedger'])->name('export.ledger');
-        Route::get('/export/trial-balance', [BooksController::class, 'exportTrialBalance'])->name('export.trial-balance');
+        Route::get('/reports/balance-sheet', [ManagementBalanceSheetController::class, 'show'])->middleware(EnsureFinanceRead::class)->name('reports.balance-sheet');
+        Route::get('/export/balance-sheet', [ManagementBalanceSheetController::class, 'export'])->middleware(EnsureFinanceRead::class)->name('export.balance-sheet');
+        Route::get('/reports/cash-movements', [PostedCashMovementsController::class, 'show'])->middleware(EnsureFinanceRead::class)->name('reports.cash-movements');
+        Route::get('/export/cash-movements', [PostedCashMovementsController::class, 'export'])->middleware(EnsureFinanceRead::class)->name('export.cash-movements');
+        Route::get('/reports/profit-and-loss', [ManagementProfitAndLossController::class, 'show'])->middleware(EnsureFinanceRead::class)->name('reports.profit-and-loss');
+        Route::get('/export/profit-and-loss', [ManagementProfitAndLossController::class, 'export'])->middleware(EnsureFinanceRead::class)->name('export.profit-and-loss');
+        Route::get('/export/ledger', [BooksController::class, 'exportLedger'])->middleware(EnsureFinanceRead::class)->name('export.ledger');
+        Route::get('/export/trial-balance', [BooksController::class, 'exportTrialBalance'])->middleware(EnsureFinanceRead::class)->name('export.trial-balance');
     });

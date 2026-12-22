@@ -110,7 +110,7 @@ final class BankStatementImportTest extends TestCase
 
         $this->actingAs($reader)->post($base.'/bank-statements/preview', $this->bankImportInput($entity, $bank->id, $csv), ['Accept' => 'application/json'])
             ->assertForbidden();
-        $this->get($base.'?section=banking&entity='.$entity)->assertInertia(fn (AssertableInertia $page) => $page->where('data.importAccounts', []));
+        $this->get($base.'?section=banking&entity='.$entity)->assertForbidden();
         $this->actingAs($owner)->get($base.'?section=banking&entity='.$entity)->assertInertia(fn (AssertableInertia $page) => $page->where('data.importAccounts.0.id', $bank->id));
         $this->post($base.'/bank-statements/preview', $this->bankImportInput($second->id, $bank->id, $csv), ['Accept' => 'application/json'])->assertNotFound();
         $forbiddenRows = [

@@ -22,9 +22,9 @@ final class PortfolioOverview
     ) {}
 
     /** @return array<string, mixed> */
-    public function forOrganization(int $organizationId): array
+    public function forOrganization(int $organizationId, bool $canReadFinance): array
     {
-        $movements = $this->billing->movements($organizationId);
+        $movements = $canReadFinance ? $this->billing->movements($organizationId) : [];
         $received = [];
         foreach ($movements as $m) {
             if ($m->kind === 'receipt' && $m->projectId !== null) {
@@ -45,7 +45,7 @@ final class PortfolioOverview
                 'all' => $p->tasksTotal,
                 'done' => $p->tasksDone,
                 'tickets' => $open[$p->id] ?? 0,
-                'paid' => round($received[$p->id] ?? 0, 2),
+                'paid' => $canReadFinance ? round($received[$p->id] ?? 0, 2) : null,
             ];
         }
 
@@ -53,7 +53,7 @@ final class PortfolioOverview
             'won' => $won->count,
             'leads' => $won->total,
             'accepted' => round(array_sum($this->sales->acceptedValueByAccount($organizationId)), 2),
-            'received' => round(array_sum(array_map(static fn ($m): float => $m->kind === 'receipt' ? $m->amount : 0.0, $movements)), 2),
+            'received' => $canReadFinance ? round(array_sum(array_map(static fn ($m): float => $m->kind === 'receipt' ? $m->amount : 0.0, $movements)), 2) : null,
             'movements' => array_map(static fn ($m): array => [
                 'date' => $m->date,
                 'kind' => $m->kind,

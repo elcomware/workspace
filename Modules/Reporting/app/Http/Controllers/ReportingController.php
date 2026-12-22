@@ -30,10 +30,17 @@ final class ReportingController extends Controller
         $user = $request->user();
         abort_unless($user instanceof User, 403);
         $canManage = $access->hasPermission($user, $organization, 'reporting.manage');
+        $canReadFinance = $access->hasPermission($user, $organization, 'finance.manage');
         $can = static fn (string ...$codes): bool => array_reduce($codes, static fn (bool $carry, string $code): bool => $carry || $access->hasPermission($user, $organization, $code), false);
+
+        $sources = ReportSourceRegistry::SOURCES;
+        if (! $canReadFinance) {
+            unset($sources['finance_ledger']);
+        }
 
         $reports = Report::query()
             ->where('organization_id', $organization->id)
+            ->when(! $canReadFinance, fn ($query) => $query->where('source', '<>', 'finance_ledger'))
             ->orderBy('name')
             ->get()
             ->map(static fn (Report $r): array => [
@@ -46,6 +53,7 @@ final class ReportingController extends Controller
 
         $runs = ReportRun::query()
             ->where('organization_id', $organization->id)
+            ->when(! $canReadFinance, fn ($query) => $query->whereHas('report', fn ($report) => $report->where('source', '<>', 'finance_ledger')))
             ->with('report:id,name,source')
             ->latest('id')
             ->limit(100)
@@ -58,32 +66,30 @@ final class ReportingController extends Controller
                 'generated_at' => $run->generated_at->toDateTimeString(),
             ])->all();
 
-        $previews = [
-            'sales_pipeline' => $registry->aggregate($organization, 'sales_pipeline'),
-            'delivery_tasks' => $registry->aggregate($organization, 'delivery_tasks'),
-            'finance_ledger' => $registry->aggregate($organization, 'finance_ledger'),
-            'people_headcount' => $registry->aggregate($organization, 'people_headcount'),
-        ];
+        $previews = [];
+        foreach (array_keys($sources) as $source) {
+            $previews[$source] = $registry->aggregate($organization, $source);
+        }
 
         return Inertia::render('reporting/index', [
             'organization' => ['id' => $organization->id, 'name' => $organization->name, 'slug' => $organization->slug],
             'canManage' => $canManage,
-            'sources' => ReportSourceRegistry::SOURCES,
+            'sources' => $sources,
             'chartTypes' => ReportSourceRegistry::CHART_TYPES,
             'reports' => $reports,
             'runs' => $runs,
             'previews' => $previews,
-            'overview' => $overview->forOrganization($organization->id),
+            'overview' => $overview->forOrganization($organization->id, $canReadFinance),
             'links' => [
                 'board' => $can('delivery.manage', 'delivery.view'),
-                'finance' => $can('finance.manage', 'finance.view'),
+                'finance' => $canReadFinance,
                 'documents' => $can('documents.manage', 'documents.view'),
             ],
             'today' => now()->toDateString(),
             'stats' => [
                 'reports' => count($reports),
                 'runs' => count($runs),
-                'sources' => count(ReportSourceRegistry::SOURCES),
+                'sources' => count($sources),
             ],
         ]);
     }
@@ -104,6 +110,8 @@ final class ReportingController extends Controller
             'chart_type' => ['required', 'string', 'in:bar,ring,line,table'],
             'scope' => ['required', 'string', 'in:organization,unit,private'],
         ]);
+
+        abort_if($request->input('source') === 'finance_ledger' && ! $access->hasPermission($user, $organization, 'finance.manage'), 403);
 
         try {
             $registry->assertValidSource($request->string('source')->toString());
@@ -135,6 +143,7 @@ final class ReportingController extends Controller
         $user = $request->user();
         abort_unless($user instanceof User && $access->hasPermission($user, $organization, 'reporting.manage'), 403);
         abort_unless($report->organization_id === $organization->id, 404);
+        abort_if($report->source === 'finance_ledger' && ! $access->hasPermission($user, $organization, 'finance.manage'), 404);
 
         $action->handle($organization, $membership, $report);
 

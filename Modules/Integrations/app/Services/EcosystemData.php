@@ -32,7 +32,7 @@ final class EcosystemData
     ) {}
 
     /** @return array<string, mixed> */
-    public function forOrganization(Organization $organization): array
+    public function forOrganization(Organization $organization, bool $canReadFinance): array
     {
         $org = $organization->id;
         $published = 0;
@@ -46,7 +46,8 @@ final class EcosystemData
         return [
             'published' => $published,
             'sharedProjects' => count($active),
-            'journeys' => $this->journeys($org, $projects),
+            'canReadFinance' => $canReadFinance,
+            'journeys' => $this->journeys($org, $projects, $canReadFinance),
         ];
     }
 
@@ -54,7 +55,7 @@ final class EcosystemData
      * @param  list<ProjectSummary>  $projects
      * @return list<array<string, mixed>>
      */
-    private function journeys(int $org, array $projects): array
+    private function journeys(int $org, array $projects, bool $canReadFinance): array
     {
         $names = $this->members->displayNames($org);
         $byAccount = [];
@@ -73,7 +74,7 @@ final class EcosystemData
         }
 
         $billed = [];
-        foreach ($this->billing->movements($org) as $m) {
+        foreach ($canReadFinance ? $this->billing->movements($org) : [] as $m) {
             if ($m->projectId === null) {
                 continue;
             }
@@ -119,8 +120,8 @@ final class EcosystemData
                     'lead' => $more?->leadName,
                     'tasksDone' => $project->tasksDone,
                     'tasksTotal' => $project->tasksTotal,
-                    'invoiced' => $money['invoiced'] ?? 0.0,
-                    'received' => $money['received'] ?? 0.0,
+                    'invoiced' => $canReadFinance ? ($money['invoiced'] ?? 0.0) : null,
+                    'received' => $canReadFinance ? ($money['received'] ?? 0.0) : null,
                     'openTickets' => $openTickets[$project->id] ?? 0,
                 ],
             ];

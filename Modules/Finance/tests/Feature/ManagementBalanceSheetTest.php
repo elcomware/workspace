@@ -199,6 +199,8 @@ final class ManagementBalanceSheetTest extends TestCase
 
         $this->getJson($json.$link)->assertUnauthorized();
         $this->actingAs($reader)->getJson("/work/{$otherOrg->slug}/finance/reports/balance-sheet")->assertNotFound();
+        $this->getJson($json.$link)->assertForbidden();
+        $this->actingAs(User::query()->findOrFail($actor->user_id));
         $this->getJson($json.'?'.http_build_query(['entity' => $otherEntity->id]))->assertNotFound();
         $this->getJson($csv.'?'.http_build_query(['entity' => $otherEntity->id]))->assertNotFound()->assertHeaderMissing('Content-Disposition');
         $this->get($base.'?'.http_build_query(['section' => 'reports', 'view' => 'balance', 'entity' => $entity->id]))->assertInertia(
