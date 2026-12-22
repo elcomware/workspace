@@ -88,7 +88,6 @@ final class DeliveryController
         $request->validate([
             'account_id' => ['required', 'integer', 'min:1'],
             'contract_id' => ['nullable', 'integer', 'min:1'],
-            'code' => ['required', 'string', 'max:40'],
             'name' => ['required', 'string', 'max:180'],
             'manager_id' => ['required', 'integer', 'min:1'],
             'status' => ['required', 'string', 'max:24'],
@@ -102,7 +101,6 @@ final class DeliveryController
         $action->handle($organization, $actor, [
             'account_id' => $request->integer('account_id'),
             'contract_id' => $request->filled('contract_id') ? $request->integer('contract_id') : null,
-            'code' => $request->string('code')->toString(),
             'name' => $request->string('name')->toString(),
             'manager_id' => $request->integer('manager_id'),
             'status' => $request->string('status')->toString(),
