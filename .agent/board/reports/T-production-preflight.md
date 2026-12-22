@@ -14,17 +14,17 @@ calls, prints no configuration values, and does not approve or perform a deploym
 
 ## Checks
 
-| Check | Command | Real final output line |
-| --- | --- | --- |
-| Focused Pest | `php artisan test --compact tests/Feature/Workspace/ProductionPreflightTest.php` | `{"tool":"pest","result":"passed","tests":2,"passed":2,"assertions":28,"duration_ms":196}` |
-| Scoped PHPStan | `vendor/bin/phpstan analyse --no-progress --memory-limit=512M --error-format=raw app/Console/Commands/ProductionPreflight.php tests/Feature/Workspace/ProductionPreflightTest.php` | `{"tool":"phpstan","result":"passed","errors":0}` |
-| Scoped Pint | `vendor/bin/pint --test app/Console/Commands/ProductionPreflight.php tests/Feature/Workspace/ProductionPreflightTest.php` | `{"tool":"pint","result":"passed"}` |
-| Scoped PHP syntax | `php -l` on each changed PHP file | `No syntax errors detected in tests/Feature/Workspace/ProductionPreflightTest.php` |
-| Isolated Redis cache and dispatch | Local loopback Redis and synthetic Predis probe | `Predis cache round trip + Redis dispatch: pass` |
-| Isolated Redis worker | `php artisan queue:work redis --queue=ops_smoke --once --sleep=0 --tries=1 --timeout=15 --no-interaction` | `isolated worker completed` |
-| Isolated scheduler | `php artisan schedule:list`; `php artisan schedule:run` | `No scheduled tasks have been defined.`; `No scheduled commands are ready to run.` |
-| Full repository and database gates | Parallel Pest, TSC, full PHPStan/Pint, module boundary audit, media doctor, fresh install, migration and index audit | Not run for this slice; no database/code migration changes. |
-| Frontend consistency | VP/token checks | Not applicable: no frontend files. |
+| Check                              | Command                                                                                                                                                                            | Real final output line                                                                     |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Focused Pest                       | `php artisan test --compact tests/Feature/Workspace/ProductionPreflightTest.php`                                                                                                   | `{"tool":"pest","result":"passed","tests":2,"passed":2,"assertions":28,"duration_ms":196}` |
+| Scoped PHPStan                     | `vendor/bin/phpstan analyse --no-progress --memory-limit=512M --error-format=raw app/Console/Commands/ProductionPreflight.php tests/Feature/Workspace/ProductionPreflightTest.php` | `{"tool":"phpstan","result":"passed","errors":0}`                                          |
+| Scoped Pint                        | `vendor/bin/pint --test app/Console/Commands/ProductionPreflight.php tests/Feature/Workspace/ProductionPreflightTest.php`                                                          | `{"tool":"pint","result":"passed"}`                                                        |
+| Scoped PHP syntax                  | `php -l` on each changed PHP file                                                                                                                                                  | `No syntax errors detected in tests/Feature/Workspace/ProductionPreflightTest.php`         |
+| Isolated Redis cache and dispatch  | Local loopback Redis and synthetic Predis probe                                                                                                                                    | `Predis cache round trip + Redis dispatch: pass`                                           |
+| Isolated Redis worker              | `php artisan queue:work redis --queue=ops_smoke --once --sleep=0 --tries=1 --timeout=15 --no-interaction`                                                                          | `isolated worker completed`                                                                |
+| Isolated scheduler                 | `php artisan schedule:list`; `php artisan schedule:run`                                                                                                                            | `No scheduled tasks have been defined.`; `No scheduled commands are ready to run.`         |
+| Full repository and database gates | Parallel Pest, TSC, full PHPStan/Pint, module boundary audit, media doctor, fresh install, migration and index audit                                                               | Not run for this slice; no database/code migration changes.                                |
+| Frontend consistency               | VP/token checks                                                                                                                                                                    | Not applicable: no frontend files.                                                         |
 
 ## Screenshots
 

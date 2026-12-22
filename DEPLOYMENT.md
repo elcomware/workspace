@@ -83,13 +83,13 @@ URI/query/body/header capture (including Cookie, Authorization and forwarding of
 these routes at the edge, load balancer, reverse proxy, origin, application logs and APM/analytics.
 Log method, fixed route template, status, opaque request ID and duration only:
 
-| Sensitive route | Safe log route label |
-|---|---|
-| `GET /invitations/{token}` | `/invitations/{token}` |
-| `POST /invitations/{token}/accept` | `/invitations/{token}/accept` |
-| `GET /portal/invitations/{token}` | `/portal/invitations/{token}` |
-| `GET /reset-password/{token}`, `POST /reset-password`, `POST /forgot-password` | Matched route template only |
-| `GET /email/verify/{id}/{hash}` (query contains signature) | `/email/verify/{id}/{hash}` |
+| Sensitive route                                                                | Safe log route label          |
+| ------------------------------------------------------------------------------ | ----------------------------- |
+| `GET /invitations/{token}`                                                     | `/invitations/{token}`        |
+| `POST /invitations/{token}/accept`                                             | `/invitations/{token}/accept` |
+| `GET /portal/invitations/{token}`                                              | `/portal/invitations/{token}` |
+| `GET /reset-password/{token}`, `POST /reset-password`, `POST /forgot-password` | Matched route template only   |
+| `GET /email/verify/{id}/{hash}` (query contains signature)                     | `/email/verify/{id}/{hash}`   |
 
 Use an unmistakable synthetic sentinel and confirm it is absent from all request/error traces,
 including rejected/malformed paths; test redirects and failures too. Do not capture request bodies on the token-free `GET/POST /portal/invitation`, or the linked sign-in
