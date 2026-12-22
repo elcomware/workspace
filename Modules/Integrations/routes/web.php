@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\Integrations\Http\Controllers\GitHubCiController;
 use Modules\Integrations\Http\Controllers\IntegrationsController;
 use Modules\Integrations\Http\Controllers\SlackIntegrationController;
 
@@ -8,6 +9,8 @@ Route::middleware(['auth', 'verified', 'org.member'])
     ->prefix('/work/{organization:slug}/integrations')
     ->name('integrations.')
     ->group(function (): void {
+        Route::get('/github/ci', [GitHubCiController::class, 'status'])->name('github.ci.status');
+        Route::post('/github/ci', [GitHubCiController::class, 'inspect'])->middleware('throttle:8,1')->name('github.ci.inspect');
         Route::get('/slack/configuration', [SlackIntegrationController::class, 'status'])->name('slack.status');
         Route::put('/slack/configuration', [SlackIntegrationController::class, 'configure'])->name('slack.configure');
         Route::delete('/slack/configuration', [SlackIntegrationController::class, 'disconnect'])->name('slack.disconnect');
