@@ -29,6 +29,8 @@ const BOOK_ISSUES = {
     mixed_ledger_currency:
         'The linked ledger contains posted amounts in another currency.',
 } as const;
+export type ComparisonAvailability = 'available' | 'requires_postgresql';
+
 export type ComparisonBank = { id: number; name: string; currency: string };
 
 type Preview = {
@@ -102,7 +104,9 @@ export function BankStatementComparison({
     const [bankId, setBankId] = useState('');
     const [pending, setPending] = useState(false);
     const [report, setReport] = useState<Preview>();
-    const [issue, setIssue] = useState<'input' | 'access' | 'load'>();
+    const [issue, setIssue] = useState<
+        'input' | 'access' | 'load' | 'precision'
+    >();
     const selected = banks.find((bank) => String(bank.id) === bankId);
     const reset = () => {
         setReport(undefined);
@@ -164,6 +168,16 @@ export function BankStatementComparison({
                 }),
             });
             if (request.signal.aborted) return;
+            if (reply.status === 409) {
+                const unavailable: { reason?: string } = await reply.json();
+                if (!request.signal.aborted)
+                    setIssue(
+                        unavailable.reason === 'requires_postgresql'
+                            ? 'precision'
+                            : 'load',
+                    );
+                return;
+            }
             if (!reply.ok) {
                 setIssue(
                     reply.status === 422
@@ -303,7 +317,9 @@ export function BankStatementComparison({
                             ? 'Check the statement dates and both signed balances.'
                             : issue === 'access'
                               ? 'You cannot compare this bank account.'
-                              : 'The statement comparison could not load. Try again.',
+                              : issue === 'precision'
+                                ? 'Exact statement comparison requires PostgreSQL.'
+                                : 'The statement comparison could not load. Try again.',
                     )}
                 </p>
             )}
@@ -448,14 +464,26 @@ export function BankComparisonOnly({
     base,
     entity,
     banks,
+    availability,
 }: {
     base: string;
     entity: number;
     banks: ComparisonBank[];
+    availability: ComparisonAvailability;
 }) {
     const { t } = useT();
     const [open, setOpen] = useState(false);
     const action = useRef<HTMLButtonElement>(null);
+    if (availability !== 'available') {
+        return (
+            <Panel
+                title={t('Statement comparison')}
+                description={t(
+                    'Exact statement comparison requires PostgreSQL.',
+                )}
+            />
+        );
+    }
     if (!banks.length) return null;
     return open ? (
         <BankStatementComparison

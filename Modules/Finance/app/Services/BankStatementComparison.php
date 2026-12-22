@@ -20,6 +20,13 @@ final class BankStatementComparison
 {
     public function __construct(private readonly AccessControl $access, private readonly LegalEntities $entities) {}
 
+    /** @return 'available'|'requires_postgresql' */
+    public function availability(): string
+    {
+        // SQLite's NUMERIC affinity may already have lost digits at storage time.
+        return DB::getDriverName() === 'pgsql' ? 'available' : BankStatementComparisonUnavailable::REQUIRES_POSTGRESQL;
+    }
+
     /** @return Preview */
     public function preview(Organization $organization, User $user, int $entityId, int $bankId, string $from, string $through, string $opening, string $closing): array
     {
@@ -27,6 +34,9 @@ final class BankStatementComparison
             && $this->access->hasPermission($user, $organization, 'finance.manage'), 403);
         $entity = $this->entities->find($organization->id, $entityId);
         abort_if($entity === null, 404);
+        if ($this->availability() !== 'available') {
+            throw new BankStatementComparisonUnavailable;
+        }
         InvalidLedgerRange::check($entityId, null, $from, $through);
         if ($through > now()->toDateString()) {
             throw ValidationException::withMessages(['through' => __('The statement end date cannot be in the future.')]);
@@ -34,9 +44,8 @@ final class BankStatementComparison
         $opening = $this->balance($opening, 'opening');
         $closing = $this->balance($closing, 'closing');
 
-        // PostgreSQL stores DATE; the explicit end-of-day also covers SQLite's model-written timestamps.
-        // All bank facts, statement states and selected-account history come from one SQL snapshot.
-        $end = $through.' 23:59:59';
+        // PostgreSQL DATE bounds are inclusive; all totals come from one statement snapshot.
+        $end = $through;
         $snapshot = DB::select(self::SNAPSHOT, [$organization->id, $entityId, $bankId, $from, $end, $from, $from, $from, $end]);
         abort_if($snapshot === [], 404);
         $bank = $snapshot[0];

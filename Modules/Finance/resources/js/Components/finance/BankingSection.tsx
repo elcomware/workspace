@@ -9,6 +9,7 @@ import { useT } from '@/lib/i18n';
 import {
     BankStatementComparison,
     type ComparisonBank,
+    type ComparisonAvailability,
 } from './BankStatementComparison';
 import { BankStatementImport, type ImportBank } from './BankStatementImport';
 import {
@@ -33,6 +34,7 @@ type Props = {
         }[];
         importAccounts: ImportBank[];
         comparisonAccounts: ComparisonBank[];
+        comparisonAvailability: ComparisonAvailability;
         transactions: BankMatchRow[];
         total: string;
     };
@@ -64,7 +66,12 @@ function BankingWorkspace({ shared, base, data }: Props) {
     const [comparing, setComparing] = useState(false);
     const compareAction = useRef<HTMLButtonElement>(null);
     const comparisonAccounts = data.comparisonAccounts ?? [];
-    const canCompare = shared.canManage && comparisonAccounts.length > 0;
+    const comparisonUnavailable =
+        shared.canManage && data.comparisonAvailability !== 'available';
+    const canCompare =
+        shared.canManage &&
+        !comparisonUnavailable &&
+        comparisonAccounts.length > 0;
     const closeComparison = () => {
         setComparing(false);
         requestAnimationFrame(() => compareAction.current?.focus());
@@ -156,6 +163,11 @@ function BankingWorkspace({ shared, base, data }: Props) {
                             </li>
                         ))}
                     </ul>
+                )}
+                {comparisonUnavailable && (
+                    <p className="fw-empty">
+                        {t('Exact statement comparison requires PostgreSQL.')}
+                    </p>
                 )}
                 {shared.canManage && !allowed && (
                     <p className="fw-empty">

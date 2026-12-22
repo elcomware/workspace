@@ -1,0 +1,48 @@
+.official-payroll-summary {
+    display: grid;
+    gap: 0.55rem;
+    align-items: start;
+    min-inline-size: 0;
+}
+
+.official-payroll-metrics {
+    inline-size: min(100%, 26rem);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.35rem;
+}
+
+.official-payroll-metrics > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.45rem;
+    padding: 0.4rem 0.55rem;
+}
+
+.official-payroll-metrics > div strong {
+    margin: 0;
+    font-size: var(--fs-md);
+    overflow-wrap: normal;
+    word-break: normal;
+}
+
+@media (min-width: 481px) {
+    .official-payroll-metrics > .official-payroll-money {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
+
+@media (min-width: 1050px) {
+    .official-payroll-summary.has-preparation {
+        grid-template-columns: minmax(0, min(26rem, 44%)) minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 480px) {
+    .official-payroll-metrics {
+        inline-size: 100%;
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

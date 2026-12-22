@@ -10,6 +10,7 @@ import { HelpTip } from '@/components/v11/HelpTip';
 import { field, submit } from '@/components/v11/OperationsKit';
 import { actionIcons } from '@/components/v11/actionIcons';
 import { EstimateDesk } from '../../Components/payroll/EstimateDesk';
+import '../../../css/official-payroll.css';
 
 type TrailRow = {
     by: string;
@@ -18,7 +19,13 @@ type TrailRow = {
     note: string;
 };
 
-type PayLine = [string, number, string];
+type PayrollLineKey =
+    | 'monthly_base'
+    | 'bonus'
+    | 'gross_cash'
+    | 'net_pay'
+    | 'employer_cost';
+type PayLine = [string, number, string, PayrollLineKey?];
 
 type Voucher = {
     id: string;
@@ -81,13 +88,21 @@ function inPeriod(c: ContractRow, period: string): boolean {
 
 function PayLines({ lines, full }: { lines: PayLine[]; full: boolean }) {
     const formatter = useFormat();
+    const { t } = useT();
+    const lineLabels: Record<PayrollLineKey, string> = {
+        monthly_base: t('Monthly base'),
+        bonus: t('Bonus'),
+        gross_cash: t('Gross cash'),
+        net_pay: t('Net pay'),
+        employer_cost: t('Employer cost'),
+    };
     const shown = full ? lines : lines.filter(([, , kind]) => kind === 'cash');
 
     return (
         <dl className="hr-breakdown">
-            {shown.map(([name, n]) => (
-                <div key={name}>
-                    <dt>{name}</dt>
+            {shown.map(([name, n, , lineKey], index) => (
+                <div key={lineKey ?? index}>
+                    <dt>{lineKey ? lineLabels[lineKey] : name}</dt>
                     <dd>{formatter.money(n)}</dd>
                 </div>
             ))}
@@ -113,6 +128,7 @@ function PayEditor({
     onDone: () => void;
 }) {
     const formatter = useFormat();
+    const { t } = useT();
     const [bonus, setBonus] = useState(initialBonus);
     const [notes, setNotes] = useState(initialNotes);
     const [error, setError] = useState('');
@@ -126,21 +142,21 @@ function PayEditor({
         net < 0 || !Number.isSafeInteger(bonus) || bonus < 0 || bonus > 1e10;
 
     const previewLines: PayLine[] = [
-        ['Monthly base', contract.base, 'cash'],
-        ['Bonus', bonus, 'cash'],
-        ['Gross cash', gross, 'cash'],
+        ['Monthly base', contract.base, 'cash', 'monthly_base'],
+        ['Bonus', bonus, 'cash', 'bonus'],
+        ['Gross cash', gross, 'cash', 'gross_cash'],
         ...contract.preview.deductions.map(([label, amount]): PayLine => [
             label,
             -amount,
             'cash',
         ]),
-        ['Net pay', net, 'cash'],
+        ['Net pay', net, 'cash', 'net_pay'],
         ...contract.preview.employer.map(([label, amount]): PayLine => [
             label,
             amount,
             'employer',
         ]),
-        ['Employer cost', cost, 'employer'],
+        ['Employer cost', cost, 'employer', 'employer_cost'],
     ];
 
     async function send(submitToFinance: boolean) {
@@ -162,7 +178,7 @@ function PayEditor({
             }
         } catch (err) {
             setError(
-                err instanceof Error ? err.message : 'Check your entries.',
+                err instanceof Error ? err.message : t('Check your entries.'),
             );
         } finally {
             setPending(false);
@@ -173,20 +189,20 @@ function PayEditor({
         <div className="suite-grid">
             <section className="suite-card">
                 <div className="suite-row">
-                    <h3>Contract and adjustments</h3>
-                    <HelpTip label="Contract and adjustments">
-                        Employee and employer contributions are computed from
-                        the active pay rules for this organisation. Values must
-                        be whole currency units and net pay cannot be negative.
+                    <h3>{t('Contract and adjustments')}</h3>
+                    <HelpTip label={t('Contract and adjustments')}>
+                        {t(
+                            'Employee and employer contributions are computed from the active pay rules for this organisation. Values must be whole currency units and net pay cannot be negative.',
+                        )}
                     </HelpTip>
                 </div>
                 <p>
-                    {formatter.money(contract.base)} monthly base ·{' '}
+                    {formatter.money(contract.base)} {t('Monthly base') + ' · '}{' '}
                     {contract.category}
                 </p>
 
                 <label>
-                    One-time bonus in FCFA
+                    {t('One-time bonus in FCFA')}
                     <input
                         type="number"
                         min={0}
@@ -198,14 +214,19 @@ function PayEditor({
                 </label>
 
                 <label>
-                    Notes for Finance
+                    {t('Notes for Finance')}
                     <textarea
                         rows={3}
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
                     />
                 </label>
-                {comment && <p>Finance feedback · {comment}</p>}
+                {comment && (
+                    <p>
+                        {t('Finance feedback') + ' · '}
+                        {comment}
+                    </p>
+                )}
                 {error && <p role="alert">{error}</p>}
                 <div className="suite-row">
                     <button
@@ -214,7 +235,7 @@ function PayEditor({
                         disabled={warnings || pending}
                         onClick={() => void send(false)}
                     >
-                        Save voucher
+                        {t('Save voucher')}
                     </button>
                     <button
                         type="button"
@@ -222,18 +243,19 @@ function PayEditor({
                         disabled={warnings || pending}
                         onClick={() => void send(true)}
                     >
-                        Submit to Finance
+                        {t('Submit to Finance')}
                     </button>
                 </div>
                 {warnings && (
                     <p role="alert">
-                        Review the bonus and deductions. Values must be whole
-                        FCFA and net pay cannot be negative.
+                        {t(
+                            'Review the bonus and deductions. Values must be whole FCFA and net pay cannot be negative.',
+                        )}
                     </p>
                 )}
             </section>
             <section className="suite-card">
-                <h3>Live calculation</h3>
+                <h3>{t('Live calculation')}</h3>
                 <PayLines lines={previewLines} full />
             </section>
         </div>
@@ -254,6 +276,22 @@ export default function PayrollIndex({
     const base = `${work}/payroll`;
     const currentMonth = today.slice(0, 7);
     const { t } = useT();
+    const statusLabel = (status: string): string => {
+        switch (status) {
+            case 'Draft':
+                return t('Draft');
+            case 'Submitted':
+                return t('Submitted');
+            case 'Returned':
+                return t('Returned');
+            case 'Approved':
+                return t('Approved');
+            case 'Paid':
+                return t('Paid');
+            default:
+                return status;
+        }
+    };
     const [view, setView] = useView(
         ['vouchers', 'estimates'] as const,
         'vouchers',
@@ -341,7 +379,7 @@ export default function PayrollIndex({
 
         return (
             <>
-                <Head title={`Payroll — ${organization.name}`} />
+                <Head title={t('Payroll') + ' · ' + organization.name} />
                 <div className="suite people-desk hr-pay">
                     <div className="suite-head">
                         <div>
@@ -356,19 +394,24 @@ export default function PayrollIndex({
                             className="suite-btn"
                             onClick={() => open()}
                         >
-                            All vouchers
+                            {t('All vouchers')}
                         </button>
                     </div>
                     <div className="suite-row">
-                        <span className="suite-pill">{headerStatus}</span>
-                        <span>Contract · {headerCategory}</span>
+                        <span className="suite-pill">
+                            {statusLabel(headerStatus)}
+                        </span>
+                        <span>
+                            {t('Contract') + ' · '}
+                            {headerCategory}
+                        </span>
                         {current && (hr || finance) && (
                             <button
                                 type="button"
                                 className="suite-btn"
                                 onClick={() => openBranded(current, false)}
                             >
-                                Open branded voucher
+                                {t('Open branded voucher')}
                             </button>
                         )}
                         {current &&
@@ -378,7 +421,7 @@ export default function PayrollIndex({
                                     className="suite-btn primary"
                                     onClick={() => openBranded(current, true)}
                                 >
-                                    Open payslip
+                                    {t('Open payslip')}
                                 </button>
                             )}
                     </div>
@@ -399,7 +442,7 @@ export default function PayrollIndex({
                         current && (
                             <>
                                 <section className="suite-card">
-                                    <h3>Pay breakdown</h3>
+                                    <h3>{t('Pay breakdown')}</h3>
                                     <PayLines
                                         lines={current.lines}
                                         full={hr || finance}
@@ -411,22 +454,22 @@ export default function PayrollIndex({
                                         current.status,
                                     ) && (
                                         <p className="suite-card">
-                                            Another authorised reviewer must
-                                            handle this voucher. Switch to an
-                                            independent Finance Officer or
-                                            Executive Director.
+                                            {t(
+                                                'Another authorised reviewer must handle this voucher. Switch to an independent Finance Officer or Executive Director.',
+                                            )}
                                         </p>
                                     )}
                                 {canDecide &&
                                     current.status === 'Submitted' && (
                                         <section className="suite-card">
-                                            <h3>Finance review</h3>
+                                            <h3>{t('Finance review')}</h3>
                                             <p>
-                                                Submitted by{' '}
-                                                {current.createdByName || 'HR'}{' '}
+                                                {t('Submitted by')}{' '}
+                                                {current.createdByName ||
+                                                    t('HR')}{' '}
                                                 ·{' '}
                                                 {current.notes ||
-                                                    'No additional comments'}
+                                                    t('No additional comments')}
                                             </p>
                                             <form
                                                 className="suite-form"
@@ -464,7 +507,9 @@ export default function PayrollIndex({
                                                                 err instanceof
                                                                     Error
                                                                     ? err.message
-                                                                    : 'Check your entries.',
+                                                                    : t(
+                                                                          'Check your entries.',
+                                                                      ),
                                                             ),
                                                         )
                                                         .finally(() =>
@@ -473,25 +518,31 @@ export default function PayrollIndex({
                                                 }}
                                             >
                                                 <label>
-                                                    Decision
+                                                    {t('Decision')}
                                                     <select
                                                         name="action"
                                                         required
                                                         defaultValue=""
                                                     >
                                                         <option value="">
-                                                            Choose a decision
+                                                            {t(
+                                                                'Choose a decision',
+                                                            )}
                                                         </option>
                                                         <option value="approve">
-                                                            Approve payment
+                                                            {t(
+                                                                'Approve payment',
+                                                            )}
                                                         </option>
                                                         <option value="return">
-                                                            Return for revision
+                                                            {t(
+                                                                'Return for revision',
+                                                            )}
                                                         </option>
                                                     </select>
                                                 </label>
                                                 <label>
-                                                    Finance note
+                                                    {t('Finance note')}
                                                     <input
                                                         required
                                                         name="comment"
@@ -504,7 +555,7 @@ export default function PayrollIndex({
                                                         disabled={busy}
                                                         className="suite-btn primary"
                                                     >
-                                                        Confirm decision
+                                                        {t('Confirm decision')}
                                                     </button>
                                                 </div>
                                             </form>
@@ -512,10 +563,11 @@ export default function PayrollIndex({
                                     )}
                                 {canDecide && current.status === 'Approved' && (
                                     <section className="suite-card">
-                                        <h3>Payment record</h3>
+                                        <h3>{t('Payment record')}</h3>
                                         <p>
-                                            Record the payment reference to
-                                            settle this voucher.
+                                            {t(
+                                                'Record the payment reference to settle this voucher.',
+                                            )}
                                         </p>
                                         <form
                                             className="suite-form"
@@ -552,7 +604,9 @@ export default function PayrollIndex({
                                                         setError(
                                                             err instanceof Error
                                                                 ? err.message
-                                                                : 'Check your entries.',
+                                                                : t(
+                                                                      'Check your entries.',
+                                                                  ),
                                                         ),
                                                     )
                                                     .finally(() =>
@@ -561,7 +615,7 @@ export default function PayrollIndex({
                                             }}
                                         >
                                             <label>
-                                                Payment date
+                                                {t('Payment date')}
                                                 <input
                                                     type="date"
                                                     name="paidOn"
@@ -571,7 +625,7 @@ export default function PayrollIndex({
                                                 />
                                             </label>
                                             <label>
-                                                Payment reference
+                                                {t('Payment reference')}
                                                 <input
                                                     name="reference"
                                                     required
@@ -583,7 +637,7 @@ export default function PayrollIndex({
                                                     disabled={busy}
                                                     className="suite-btn primary"
                                                 >
-                                                    Mark paid
+                                                    {t('Mark paid')}
                                                 </button>
                                             </div>
                                         </form>
@@ -595,13 +649,14 @@ export default function PayrollIndex({
 
                     {current && (hr || finance) && current.trail.length > 0 && (
                         <section className="suite-card">
-                            <h3>Approval history</h3>
+                            <h3>{t('Approval history')}</h3>
                             {current.trail
                                 .slice()
                                 .reverse()
                                 .map((a, i) => (
                                     <div className="hr-rule" key={i}>
-                                        <strong>{a.status}</strong> · {a.by} ·{' '}
+                                        <strong>{statusLabel(a.status)}</strong>{' '}
+                                        · {a.by} ·{' '}
                                         {formatter.date(a.at.slice(0, 10))}
                                         <p>{a.note}</p>
                                     </div>
@@ -613,29 +668,37 @@ export default function PayrollIndex({
         );
     }
 
+    const showsPreparation = hr && period !== '';
+
     return (
         <>
-            <Head title={`Payroll — ${organization.name}`} />
+            <Head title={t('Payroll') + ' · ' + organization.name} />
             <div className="suite people-desk hr-pay">
                 <div className="suite-head">
                     <div>
                         <div className="suite-row">
                             <h2>
                                 {hr || finance
-                                    ? 'Payroll and approvals'
-                                    : 'My payslips'}
+                                    ? t('Payroll and approvals')
+                                    : t('My payslips')}
                             </h2>
-                            <HelpTip label="Pay period">
+                            <HelpTip label={t('Pay period')}>
                                 {hr
-                                    ? 'Prepare one voucher per signed contract each month.'
+                                    ? t(
+                                          'Prepare one voucher per signed contract each month.',
+                                      )
                                     : finance
-                                      ? 'Review submitted vouchers before recording a payment.'
-                                      : 'Your payslips are available after approval.'}
+                                      ? t(
+                                            'Review submitted vouchers before recording a payment.',
+                                        )
+                                      : t(
+                                            'Your payslips are available after approval.',
+                                        )}
                             </HelpTip>
                         </div>
                     </div>
                     <label>
-                        Pay period
+                        {t('Pay period')}
                         <input
                             type="month"
                             value={period}
@@ -659,7 +722,7 @@ export default function PayrollIndex({
                         aria-pressed={period === ''}
                         onClick={() => setPeriod('')}
                     >
-                        All periods
+                        {t('All periods')}
                     </button>
                     <button
                         type="button"
@@ -667,7 +730,7 @@ export default function PayrollIndex({
                         aria-pressed={period === currentMonth}
                         onClick={() => setPeriod(currentMonth)}
                     >
-                        Current month
+                        {t('Current month')}
                     </button>
                     {hr && (
                         <button
@@ -675,7 +738,7 @@ export default function PayrollIndex({
                             className="suite-btn"
                             onClick={() => router.visit(`${work}/people`)}
                         >
-                            Manage contracts
+                            {t('Manage contracts')}
                         </button>
                     )}
                     {finance && (
@@ -684,94 +747,107 @@ export default function PayrollIndex({
                             className="suite-btn"
                             onClick={() => router.visit(`${work}/finance`)}
                         >
-                            Finance
+                            {t('Finance')}
                         </button>
                     )}
                 </div>
-                <div className="suite-stats">
-                    <div>
-                        <small>Vouchers</small>
-                        <strong>{filtered.length}</strong>
-                    </div>
-                    {(hr || finance) && (
-                        <>
-                            <div>
-                                <small>Awaiting approval</small>
-                                <strong>
-                                    {
-                                        filtered.filter(
-                                            (v) => v.status === 'Submitted',
-                                        ).length
-                                    }
-                                </strong>
-                            </div>
-                            <div>
-                                <small>Employer cost</small>
-                                <strong>
-                                    {formatter.money(
-                                        filtered.reduce(
-                                            (n, v) => n + v.cost,
-                                            0,
-                                        ),
-                                    )}
-                                </strong>
-                            </div>
-                        </>
-                    )}
-                    <div>
-                        <small>Net pay</small>
-                        <strong>
-                            {formatter.money(
-                                filtered.reduce((n, v) => n + v.net, 0),
-                            )}
-                        </strong>
-                    </div>
-                </div>
-                {hr && period && (
-                    <section className="suite-card">
-                        <h3>
-                            Prepare payroll ·{' '}
-                            {formatter.monthYear(period + '-01')}
-                        </h3>
-                        {signed.length === 0 ? (
-                            <p>
-                                Add a signed employment contract covering this
-                                month in the People directory.
-                            </p>
-                        ) : (
-                            <div className="suite-row">
-                                {signed.map((c) => {
-                                    const existing = filtered.find(
-                                        (v) => v.contract === c.id,
-                                    );
-
-                                    return (
-                                        <button
-                                            type="button"
-                                            className="suite-btn"
-                                            key={c.id}
-                                            onClick={() =>
-                                                existing
-                                                    ? open(existing.id)
-                                                    : setNewContractId(c.id)
-                                            }
-                                        >
-                                            {c.name} ·{' '}
-                                            {existing?.status ?? 'Prepare'}
-                                        </button>
-                                    );
-                                })}
-                            </div>
+                <div
+                    className={
+                        showsPreparation
+                            ? 'official-payroll-summary has-preparation'
+                            : 'official-payroll-summary'
+                    }
+                >
+                    <div className="suite-stats official-payroll-metrics">
+                        <div>
+                            <small>{t('Vouchers')}</small>
+                            <strong>{formatter.number(filtered.length)}</strong>
+                        </div>
+                        {(hr || finance) && (
+                            <>
+                                <div>
+                                    <small>{t('Awaiting approval')}</small>
+                                    <strong>
+                                        {formatter.number(
+                                            filtered.filter(
+                                                (v) => v.status === 'Submitted',
+                                            ).length,
+                                        )}
+                                    </strong>
+                                </div>
+                                <div className="official-payroll-money">
+                                    <small>{t('Employer cost')}</small>
+                                    <strong>
+                                        {formatter.money(
+                                            filtered.reduce(
+                                                (n, v) => n + v.cost,
+                                                0,
+                                            ),
+                                        )}
+                                    </strong>
+                                </div>
+                            </>
                         )}
-                    </section>
-                )}
+                        <div className="official-payroll-money">
+                            <small>{t('Net pay')}</small>
+                            <strong>
+                                {formatter.money(
+                                    filtered.reduce((n, v) => n + v.net, 0),
+                                )}
+                            </strong>
+                        </div>
+                    </div>
+                    {showsPreparation && (
+                        <section className="suite-card">
+                            <h3>
+                                {t('Prepare payroll') + ' · '}{' '}
+                                {formatter.monthYear(period + '-01')}
+                            </h3>
+                            {signed.length === 0 ? (
+                                <p>
+                                    {t(
+                                        'Add a signed employment contract covering this month in the People directory.',
+                                    )}
+                                </p>
+                            ) : (
+                                <div className="suite-row">
+                                    {signed.map((c) => {
+                                        const existing = filtered.find(
+                                            (v) => v.contract === c.id,
+                                        );
+
+                                        return (
+                                            <button
+                                                type="button"
+                                                className="suite-btn"
+                                                key={c.id}
+                                                onClick={() =>
+                                                    existing
+                                                        ? open(existing.id)
+                                                        : setNewContractId(c.id)
+                                                }
+                                            >
+                                                {c.name} ·{' '}
+                                                {existing
+                                                    ? statusLabel(
+                                                          existing.status,
+                                                      )
+                                                    : t('Prepare')}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </section>
+                    )}
+                </div>
                 <DataTable
-                    title="Payment register"
+                    title={t('Payment register')}
                     rows={filtered}
                     columns={[
                         {
                             key: 'name',
-                            label: 'Employee',
+                            label: t('Employee'),
                             value: (v) => v.name,
                             render: (v) => (
                                 <button
@@ -785,7 +861,7 @@ export default function PayrollIndex({
                         },
                         {
                             key: 'period',
-                            label: 'Period',
+                            label: t('Period'),
                             value: (v) => v.period,
                             render: (v) =>
                                 formatter.monthYear(v.period + '-01'),
@@ -793,19 +869,21 @@ export default function PayrollIndex({
                         },
                         {
                             key: 'net',
-                            label: 'Net',
+                            label: t('Net pay'),
                             value: (v) => v.net,
                             render: (v) => formatter.money(v.net),
                         },
                         {
                             key: 'status',
-                            label: 'Status',
+                            label: t('Status'),
                             value: (v) => v.status,
+                            render: (v) => statusLabel(v.status),
+                            facetLabel: (value) => statusLabel(value),
                             filter: true,
                         },
                         {
                             key: 'paid',
-                            label: 'Payment',
+                            label: t('Payment'),
                             value: (v) => v.paidOn || '—',
                             render: (v) => formatter.date(v.paidOn),
                         },
@@ -818,21 +896,23 @@ export default function PayrollIndex({
                                 v.createdBy !== me &&
                                 v.employeeMember !== me &&
                                 v.status === 'Submitted'
-                                    ? 'Review voucher'
-                                    : 'Open voucher',
+                                    ? t('Review voucher')
+                                    : t('Open voucher'),
                             run: () => open(v.id),
                         },
                         ...(['Approved', 'Paid'].includes(v.status)
                             ? [
                                   {
                                       icon: actionIcons.payslip,
-                                      label: 'Prepare payslip',
+                                      label: t('Prepare payslip'),
                                       run: () => openBranded(v, true),
                                   },
                               ]
                             : []),
                     ]}
-                    empty="No vouchers in this period. Switch to all periods to see earlier records."
+                    empty={t(
+                        'No vouchers in this period. Switch to all periods to see earlier records.',
+                    )}
                 />
             </div>
         </>

@@ -21,16 +21,22 @@ The application does not post, store, approve or mark a reconciliation complete.
 
 ## Checks
 
-| Check | Command or evidence | Real final output |
-| --- | --- | --- |
-| Focused SQLite + bank/currency regressions | `php artisan test --compact Modules/Finance/tests/Feature/{BankStatementComparisonTest,ReportCurrencyIntegrityTest,BankStatementImportTest}.php` | `{"tool":"pest","result":"passed","tests":9,"passed":9,"assertions":388,"duration_ms":4384}` |
-| Focused actual PostgreSQL 17 | Same nine tests against `bank_comparison_synthetic` | `{"tool":"pest","result":"passed","tests":9,"passed":9,"assertions":388,"duration_ms":6942}` |
-| PostgreSQL indexes | `php artisan db:index-audit` | `Missing foreign-key indexes: 0` |
-| Scoped backend | Pint test + PHPStan on comparison PHP paths | `{"tool":"pint","result":"passed"}`; `{"tool":"phpstan","result":"passed","errors":0}` |
-| TSX/CSS and TypeScript | VP on three files; CSS token audit; `tsc --noEmit --incremental false` | `pass: Found no warnings or lint errors in 2 files`; `TOTAL {} dry run`; TypeScript exit 0 |
-| Exact rebuilt Chromium | `finance-BsZaXg7q.js`; isolated PostgreSQL, EN 1440, FR dark 390 | Both previews included 208 selected importer-created rows, exact signed equation, current reversal, private/no-store POST and unchanged Banking URL |
-| Actual unsafe ledger | EN 1440, after synthetic historical currency mismatch | Aggregate banking balances stayed suppressed; signed comparison returned the same statement arithmetic plus typed ledger unavailability |
-| Broad checks | Hosted whole-repository and owner DB release gates | Not run by this lane |
+| Check                                      | Command or evidence                                                                                                                              | Real final output                                                                                                                                   |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Focused SQLite + bank/currency regressions | `php artisan test --compact Modules/Finance/tests/Feature/{BankStatementComparisonTest,ReportCurrencyIntegrityTest,BankStatementImportTest}.php` | `{"tool":"pest","result":"passed","tests":11,"passed":7,"assertions":343,"duration_ms":4684,"skipped":4}`                                           |
+| Focused actual PostgreSQL 17               | Same suite against `bank_comparison_synthetic`                                                                                                   | `{"tool":"pest","result":"passed","tests":11,"passed":10,"assertions":396,"duration_ms":9163,"skipped":1}`                                          |
+| PostgreSQL indexes                         | `php artisan db:index-audit`                                                                                                                     | `Missing foreign-key indexes: 0`                                                                                                                    |
+| Scoped backend                             | Pint test + PHPStan on comparison PHP paths                                                                                                      | `{"tool":"pint","result":"passed"}`; `{"tool":"phpstan","result":"passed","errors":0}`                                                              |
+| TSX/CSS and TypeScript                     | VP on three files; CSS token audit; `tsc --noEmit --incremental false`                                                                           | `pass: Found no warnings or lint errors in 2 files`; `TOTAL {} dry run`; TypeScript exit 0                                                          |
+| Exact rebuilt Chromium                     | `finance-CwhdUFUf.js`; isolated PostgreSQL, EN 1440, FR dark 390                                                                                 | Both previews included 208 selected importer-created rows, exact signed equation, current reversal, private/no-store POST and unchanged Banking URL |
+| Actual unsafe ledger                       | EN 1440, after synthetic historical currency mismatch                                                                                            | Aggregate banking balances stayed suppressed; signed comparison returned the same statement arithmetic plus typed ledger unavailability             |
+| Broad checks                               | Hosted whole-repository and owner DB release gates                                                                                               | Not run by this lane                                                                                                                                |
+
+Precision checks use a real PostgreSQL DECIMAL(20,4) near the storage limit:
+`9999999999999999.9999` inflow less `0.0002` outflow gives `9999999999999999.9997` net
+and an exact `0.0002` difference. SQLite does not advertise calculation and cannot return
+statement or ledger results even for an authorized manager. The database-specific skips
+are intentional.
 
 The sample net movement was `31.5105` XOF from 208 selected rows, computed closing
 `131.5105`, and unexplained statement difference `0.4895`. The safe closing gap was
@@ -41,7 +47,8 @@ negative values, date cutoff and no flash/write behavior.
 ## Screenshots
 
 Visually inspected synthetic captures `comparison-1440-en.png`,
-`comparison-390-fr-dark.png` and `comparison-blocked-ledger-1440-en.png` in the statement
+`comparison-390-fr-dark.png`, `comparison-blocked-ledger-1440-en.png` and
+`comparison-sqlite-unavailable-390-fr.png` in the statement
 comparison evidence folder. The phone uses localized decimal commas and is scrolled to the
 result after submission; no horizontal overflow or renderer errors.
 
@@ -53,8 +60,9 @@ ledger comparisons have an explanation instead of a false zero or mixed currency
 
 ## Data
 
-No migration, seeder, owner database, posting, saved comparison or approval added. Only synthetic
-imports and journal fixtures in isolated PostgreSQL and in-memory SQLite were used. The preview
+No migration, seeder, owner database, posting, saved comparison or approval added. Synthetic
+imports and journal fixtures used isolated PostgreSQL. SQLite tested explicit HTTP and browser
+refusal while preserving existing import. The preview
 does not write raw balance values or a reconciliation state.
 
 ## Speed
