@@ -5,8 +5,6 @@ import {
     ClipboardCheck,
     FolderKanban,
     Network,
-    ReceiptText,
-    UsersRound,
 } from 'lucide-react';
 import { useState } from 'react';
 import { DataTable } from '@/components/v11/DataTable';
@@ -25,7 +23,6 @@ import {
 import { actionIcons } from '@/components/v11/actionIcons';
 
 const tabs = [
-    ['Directory', UsersRound, 'people'],
     ['Organisation', Network, 'organisation'],
     ['Hiring', FolderKanban, 'hiring'],
     ['Open roles', BriefcaseBusiness, 'roles'],
@@ -61,10 +58,6 @@ export function PeopleDesk({ c, view }: { c: Ctx; view: string }) {
                         </button>
                     ))}
                 </nav>
-                <button className="suite-btn" onClick={() => c.go('payroll')}>
-                    <ReceiptText size={16} />
-                    {c.hr ? 'Payroll' : 'My payslips'}
-                </button>
             </div>
             {tab === 'Hiring' || tab === 'Open roles' ? (
                 <Hiring key={tab} c={c} board={tab === 'Open roles'} />
