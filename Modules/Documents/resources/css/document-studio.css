@@ -478,8 +478,8 @@ html .ws-root .ds-nav .suite-tabs button,
         normal 0.87em/1.56 Arial,
         sans-serif;
 }
-.ds-paper footer {
-    margin-top: auto;
+.ds-footer {
+    color: var(--d-ink);
     padding-top: 1.1em;
     border-top: 1px solid var(--d-accent);
     display: grid;
@@ -488,9 +488,28 @@ html .ws-root .ds-nav .suite-tabs button,
         normal 0.78em/1.5 Arial,
         sans-serif;
     break-inside: avoid;
+    overflow-wrap: anywhere;
 }
-.ds-print {
-    display: none;
+.ds-paper .ds-footer {
+    margin-top: auto;
+}
+.ds-print-footer {
+    box-sizing: border-box;
+    inline-size: 174mm; /* A4 minus the two 18mm side margins. */
+    font-size: 8.58pt; /* Matches the preview footer’s .78em x 11pt. */
+    line-height: 1.5;
+}
+@media screen {
+    .ds-print {
+        position: fixed;
+        inset-inline-start: -10000px;
+        inset-block-start: 0;
+        visibility: hidden;
+        pointer-events: none;
+    }
+    .ds-print .ds-sheets {
+        display: none;
+    }
 }
 @container studio (max-width:900px) {
     .ds-studio .ds-split,
@@ -1048,7 +1067,7 @@ html .ws-root .ds-nav .suite-tabs button[aria-pressed='true'] {
     margin: 1.7em 0 1.9em;
     gap: 0.15em;
 }
-.ds-paper footer {
+.ds-footer {
     row-gap: 0.18em;
 }
 
@@ -1065,8 +1084,10 @@ html .ws-root .ds-nav .suite-tabs button[aria-pressed='true'] {
         padding: 1.15em 1.4em;
         margin-block-end: 1.8em;
     }
-    .ds-print .ds-paper footer {
-        margin-block-start: 1.35em;
+    /* The visible footer is the native page-margin box; this DOM box is
+       only used to measure its height before print. */
+    .ds-print .ds-print-footer {
+        display: none;
     }
 }
 

@@ -247,6 +247,109 @@ function Sheet({
     );
 }
 
+function StudioFooter({
+    brand,
+    className = '',
+    measure,
+}: {
+    brand: Brand;
+    className?: string;
+    measure?: (node: HTMLElement | null) => void;
+}) {
+    if (!brand.footer && !brand.contact) return null;
+
+    return (
+        <footer className={`ds-footer ${className}`} ref={measure}>
+            {brand.footer && <b dir="auto">{brand.footer}</b>}
+            {brand.contact && <span dir="auto">{brand.contact}</span>}
+        </footer>
+    );
+}
+
+// Encode custom stationery text as a CSS string, never as raw stylesheet source.
+const printFooterText = (value: string) =>
+    '"' +
+    Array.from(
+        value,
+        (character) => '\\' + character.codePointAt(0)?.toString(16) + ' ',
+    ).join('') +
+    '"';
+const printColour = (value: string, fallback: string) =>
+    /^#[a-f0-9]{6}$/i.test(value) ? value : fallback;
+
+// Chrome's generated margin content doesn't honor overflow-wrap on every
+// long token. Add invisible break opportunities without truncating the text.
+const printableFooterLine = (value: string) =>
+    value
+        .replace(/\s+/gu, ' ')
+        .trim()
+        .replace(/\S{36}(?=\S)/gu, '$&\u200b');
+
+function PrintedStudioPaper({ draft }: { draft: Draft }) {
+    const { brand } = draft;
+    const footerText = printableFooterLine(brand.footer);
+    const contactText = printableFooterLine(brand.contact);
+    const footer = useRef<HTMLElement | null>(null);
+    const [footerHeight, setFooterHeight] = useState(0);
+    const hasFooter = !!(footerText || contactText);
+
+    useLayoutEffect(() => {
+        const node = footer.current;
+        if (!hasFooter || !node) return;
+
+        const measure = () => {
+            // Rounded up so fractional line boxes are fully reserved in print.
+            const height = Math.ceil(node.getBoundingClientRect().height);
+            if (height > 0) setFooterHeight(height);
+        };
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(node);
+        return () => observer.disconnect();
+    }, [hasFooter, footerText, contactText]);
+
+    const reserved = hasFooter ? footerHeight : 0;
+    const text = [footerText, contactText].filter(Boolean).join('\n');
+    const ink = printColour(brand.ink, '#202932');
+    const accent = printColour(brand.accent, '#D4A853');
+    // Native page-margin boxes are positioned independently of body flow and
+    // repeat on physical pages, including pages added by a manual break.
+    const footerRule = text
+        ? `@bottom-center {
+            content: ${printFooterText(text)};
+            width: 174mm;
+            min-width: 174mm;
+            padding: 0 0 11mm;
+            vertical-align: bottom;
+            text-align: start;
+            white-space: pre-line;
+            overflow-wrap: anywhere;
+            font: 8.58pt/1.5 Arial, sans-serif;
+            color: ${ink};
+            border-top: 1px solid ${accent};
+        }`
+        : '';
+    return (
+        <div
+            className="ds-print"
+            style={{ '--d-ink': ink, '--d-accent': accent } as CSSProperties}
+        >
+            <style>{`@media print { @page studio {
+                margin-bottom: calc(17mm + ${reserved}px);
+                ${footerRule}
+            } }`}</style>
+            <StudioPaper d={draft} />
+            <StudioFooter
+                brand={{ ...brand, footer: footerText, contact: contactText }}
+                className="ds-print-footer"
+                measure={(node) => {
+                    footer.current = node;
+                }}
+            />
+        </div>
+    );
+}
+
 function StudioPaper({
     d,
     guides = false,
@@ -350,12 +453,7 @@ function StudioPaper({
                                 {d.role && <span dir="auto">{d.role}</span>}
                             </div>
                         )}
-                    {(b.footer || b.contact) && (
-                        <footer>
-                            {b.footer && <b dir="auto">{b.footer}</b>}
-                            {b.contact && <span dir="auto">{b.contact}</span>}
-                        </footer>
-                    )}
+                    {guides && <StudioFooter brand={b} />}
                 </Sheet>
             ))}
         </div>
@@ -399,10 +497,10 @@ function Paper({
                                     })}
                                 </span>
                                 <HelpTip label={t('About the document proof')}>
-                                    The preview uses your letterhead and shows
-                                    manual page breaks. Long text flows onto
-                                    additional sheets when printed. Check the
-                                    final page breaks in Print / PDF.
+                                    The preview shows manual breaks and
+                                    estimates overflow pages. Print / PDF places
+                                    your letterhead footer at the bottom of each
+                                    printed page.
                                 </HelpTip>
                             </div>
                             {tools}
@@ -414,12 +512,7 @@ function Paper({
             )}
             {active &&
                 typeof document !== 'undefined' &&
-                createPortal(
-                    <div className="ds-print">
-                        <StudioPaper d={d} />
-                    </div>,
-                    document.body,
-                )}
+                createPortal(<PrintedStudioPaper draft={d} />, document.body)}
         </div>
     );
 }
