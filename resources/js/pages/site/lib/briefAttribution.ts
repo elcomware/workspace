@@ -1,0 +1,81 @@
+// Small allowlist matching WebsiteController's known brief sources. Never
+// forward a raw URL, custom query field, workspace route or visitor history.
+const knownSourcePaths = new Set([
+    'home',
+    'services',
+    'services/identity',
+    'services/technology',
+    'services/environment',
+    'work',
+    'work/school',
+    'work/library',
+    'work/ngo',
+    'work/reception',
+    'insights',
+    'insights/brand-guide',
+    'insights/handoffs',
+    'insights/shared-desk',
+    'about',
+    'products',
+    'sectors',
+    'privacy',
+    'concepts',
+    'concepts/studio',
+    'concepts/work',
+    'concepts/institution',
+    'pricing',
+    'resources',
+    'discover',
+    'develop',
+    'deploy',
+    'letterhead',
+    'contact',
+    'careers',
+]);
+const uuid =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const token = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
+
+export function briefAttribution(
+    search: URLSearchParams,
+    referrer: string,
+    siteOrigin: string,
+) {
+    const tracking: Record<string, string> = {};
+    const campaign = search.get('campaign');
+    if (campaign && uuid.test(campaign))
+        tracking.campaignCode = campaign.toLowerCase();
+
+    for (const [query, key] of [
+        ['utm_source', 'utmSource'],
+        ['utm_medium', 'utmMedium'],
+        ['utm_campaign', 'utmCampaign'],
+    ]) {
+        const value = search.get(query);
+        if (value && token.test(value)) tracking[key] = value.toLowerCase();
+    }
+
+    try {
+        const source = new URL(referrer);
+        if (source.origin === siteOrigin) {
+            const match = /^\/(?:en|fr)(?:\/([^?#]*?))?\/?$/.exec(
+                source.pathname,
+            );
+            if (match) {
+                const page = match[1] || 'home';
+                if (knownSourcePaths.has(page)) tracking.sourcePage = page;
+            }
+        } else if (
+            ['https:', 'http:'].includes(source.protocol) &&
+            !source.username &&
+            !source.password &&
+            source.hostname.includes('.') &&
+            !/^[0-9.]+$/.test(source.hostname)
+        ) {
+            tracking.referrerOrigin = source.origin;
+        }
+    } catch {
+        // Privacy settings may leave the referrer blank.
+    }
+    return tracking;
+}

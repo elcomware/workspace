@@ -37,6 +37,11 @@ final class MarketingDashboardData
             $members[] = ['id' => $id, 'name' => $name];
         }
 
+        $permissions = $this->access->effectivePermissionCodes($membership);
+        $canManage = in_array('marketing.manage', $permissions, true) || in_array('access.manage', $permissions, true);
+
+        $publicOrganization = config('app.public_site_organization', 'elcomware-studio');
+        $canSharePublicLinks = $canManage && $organization->slug === $publicOrganization;
         $today = now()->toDateString();
         $activeCount = 0;
         $totalBudget = 0.0;
@@ -76,13 +81,11 @@ final class MarketingDashboardData
                 'starts' => $starts,
                 'ends' => $ends,
                 'active' => $isActive,
+                'canShareEnquiryLink' => $canSharePublicLinks && $campaign->acceptsPublicEnquiries($today),
                 'enquiries_count' => $attributed,
                 'converted_count' => $converted,
             ];
         }
-
-        $permissions = $this->access->effectivePermissionCodes($membership);
-        $canManage = in_array('marketing.manage', $permissions, true) || in_array('access.manage', $permissions, true);
 
         return [
             'organization' => [

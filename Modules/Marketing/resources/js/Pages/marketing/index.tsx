@@ -1,3 +1,4 @@
+import { EnquiryLinkDialog } from './EnquiryLinkDialog';
 import { useFormat, type Formatter } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { Head, router, useForm } from '@inertiajs/react';
@@ -34,6 +35,7 @@ type Campaign = {
     article_id: number | null;
     version?: string;
     status: 'Planned' | 'Ready' | 'Complete';
+    canShareEnquiryLink?: boolean;
 };
 type Props = {
     organization: { slug: string; name: string };
@@ -217,6 +219,7 @@ export default function MarketingIndex({
     const root = '/work/' + organization.slug;
     const base = root + '/marketing/campaigns';
     const [edit, setEdit] = useState<Campaign>();
+    const [sharing, setSharing] = useState<Campaign>();
     const [error, setError] = useState('');
     const today = new Date().toISOString().slice(0, 10);
     const choices = Array.from(
@@ -436,6 +439,15 @@ export default function MarketingIndex({
                                             },
                                         ]
                                       : []),
+                                  ...(c.canShareEnquiryLink
+                                      ? [
+                                            {
+                                                icon: actionIcons.duplicate,
+                                                label: t('Public enquiry link'),
+                                                run: () => setSharing(c),
+                                            },
+                                        ]
+                                      : []),
                                   ...(a?.published
                                       ? [
                                             {
@@ -567,6 +579,13 @@ export default function MarketingIndex({
                     </p>
                 )}
             </Panel>
+            {sharing && (
+                <EnquiryLinkDialog
+                    endpoint={base + '/' + sharing.id + '/enquiry-link'}
+                    name={sharing.name}
+                    onClose={() => setSharing(undefined)}
+                />
+            )}
             {edit && (
                 <Editor
                     current={edit}

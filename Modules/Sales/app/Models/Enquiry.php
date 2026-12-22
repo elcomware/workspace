@@ -24,6 +24,9 @@ use Illuminate\Support\Carbon;
  * @property int|null $owner_id
  * @property string|null $next_action
  * @property Carbon|null $follow_up_on
+ * @property array<string, mixed>|null $attribution
+ * @property string|null $public_request_id
+ * @property string|null $public_request_digest
  * @property array<string, mixed>|null $brief
  * @property string $needs
  * @property Carbon $received_at
@@ -48,9 +51,14 @@ use Illuminate\Support\Carbon;
     'next_action',
     'follow_up_on',
     'brief',
+    'attribution',
+    'public_request_id',
+    'public_request_digest',
 ])]
 class Enquiry extends Model
 {
+    protected $hidden = ['public_request_id', 'public_request_digest'];
+
     /** @return array<string, string> */
     protected function casts(): array
     {
@@ -58,6 +66,7 @@ class Enquiry extends Model
             'received_at' => 'datetime',
             'follow_up_on' => 'date',
             'brief' => 'array',
+            'attribution' => 'array',
         ];
     }
 

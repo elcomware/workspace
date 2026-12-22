@@ -16,6 +16,9 @@ Route::middleware(['auth', 'verified', 'org.member'])
         Route::post('/campaigns/{campaign}/draft', [MarketingController::class, 'draft'])
             ->whereNumber('campaign')
             ->name('campaigns.draft');
+        Route::post('/campaigns/{campaign}/enquiry-link', [MarketingController::class, 'enquiryLink'])
+            ->whereNumber('campaign')
+            ->name('campaigns.enquiry-link');
         Route::post('/campaigns/{campaign}/status', [MarketingController::class, 'campaignStatus'])
             ->whereNumber('campaign')
             ->name('campaigns.status');

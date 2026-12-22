@@ -2,19 +2,20 @@
 
 namespace Modules\Sales\Http\Controllers;
 
+use App\Contracts\Marketing\CampaignDirectory;
 use App\Models\Organization;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Modules\Sales\Actions\CaptureEnquiry;
 
 final class PublicEnquiryController
 {
-    public function store(Request $request, Organization $organization, CaptureEnquiry $action): JsonResponse|RedirectResponse
+    public function store(Request $request, Organization $organization, CaptureEnquiry $action, CampaignDirectory $campaigns): JsonResponse|RedirectResponse
     {
         $request->validate([
             'site_id' => ['nullable', 'integer', 'min:1'],
-            'campaign_id' => ['nullable', 'integer', 'min:1'],
             'sender' => ['required', 'string', 'max:160'],
             'email' => ['required', 'email', 'max:254'],
             'needs' => ['required', 'string', 'max:10000'],
@@ -38,10 +39,15 @@ final class PublicEnquiryController
             }
         }
 
-        $enquiry = $action->handle($organization, null, [
+        $code = $request->input('campaignCode');
+        $campaignId = is_string($code) && strlen($code) === 36 && Str::isUuid($code, 4)
+            ? $campaigns->resolvePublicCode($organization->id, $code)
+            : null;
+
+        $action->handle($organization, null, [
             'site_id' => $request->filled('site_id') ? $request->integer('site_id') : null,
             'contact_id' => null,
-            'campaign_id' => $request->filled('campaign_id') ? $request->integer('campaign_id') : null,
+            'campaign_id' => $campaignId,
             'sender' => $request->string('sender')->toString(),
             'email' => $request->string('email')->toString(),
             'needs' => $request->string('needs')->toString(),
@@ -49,10 +55,7 @@ final class PublicEnquiryController
         ]);
 
         if ($request->expectsJson()) {
-            return response()->json([
-                'id' => $enquiry->id,
-                'status' => $enquiry->status,
-            ], 201);
+            return response()->json(['received' => true], 201)->header('Cache-Control', 'no-store');
         }
 
         return back()->with('status', 'Your brief has been received.');

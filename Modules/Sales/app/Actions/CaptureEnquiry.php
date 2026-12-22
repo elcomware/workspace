@@ -8,6 +8,7 @@ use App\Contracts\Marketing\CampaignSummary;
 use App\Contracts\Publishing\BriefQuestion;
 use App\Contracts\Publishing\SiteContent;
 use App\Contracts\Publishing\SiteSummary;
+use App\Contracts\Sales\EnquirySubmissionConflict;
 use App\Models\Membership;
 use App\Models\Organization;
 use Illuminate\Support\Facades\DB;
@@ -40,6 +41,8 @@ final class CaptureEnquiry
      *     next_action?: string|null,
      *     follow_up_on?: string|null,
      *     brief?: array<string, mixed>|null,
+     *     attribution?: array<string, mixed>|null,
+     *     public_submission?: array{id: string, digest: string},
      * }  $data
      */
     public function handle(Organization $organization, ?Membership $actor, array $data): Enquiry
@@ -86,7 +89,7 @@ final class CaptureEnquiry
         }
 
         return DB::transaction(function () use ($organization, $actor, $data, $ownerId): Enquiry {
-            $enquiry = Enquiry::create([
+            $attributes = [
                 'organization_id' => $organization->id,
                 'site_id' => $data['site_id'],
                 'contact_id' => $data['contact_id'],
@@ -103,7 +106,27 @@ final class CaptureEnquiry
                 'next_action' => $data['next_action'] ?? null,
                 'follow_up_on' => $data['follow_up_on'] ?? null,
                 'brief' => $data['brief'] ?? null,
-            ]);
+                'attribution' => $data['attribution'] ?? null,
+            ];
+
+            $submission = $actor === null ? ($data['public_submission'] ?? null) : null;
+            if ($submission === null) {
+                $enquiry = Enquiry::create($attributes);
+            } else {
+                // Unique tuple is the concurrent arbiter. Laravel's savepoint-aware firstOrCreate
+                // recovers only when that tuple exists; unrelated integrity failures still bubble.
+                $enquiry = Enquiry::query()->firstOrCreate(
+                    ['organization_id' => $organization->id, 'public_request_id' => $submission['id']],
+                    $attributes + ['public_request_digest' => $submission['digest']],
+                );
+                if (! $enquiry->wasRecentlyCreated) {
+                    if ($enquiry->public_request_digest === null || ! hash_equals($enquiry->public_request_digest, $submission['digest'])) {
+                        throw new EnquirySubmissionConflict;
+                    }
+
+                    return $enquiry;
+                }
+            }
 
             foreach ($data['answers'] as $answer) {
                 Answer::query()->updateOrCreate(

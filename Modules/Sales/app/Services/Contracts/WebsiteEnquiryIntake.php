@@ -2,18 +2,29 @@
 
 namespace Modules\Sales\Services\Contracts;
 
+use App\Contracts\Catalogue\OfferCatalogue;
+use App\Contracts\Marketing\CampaignDirectory;
+use App\Contracts\Publishing\PublishedOffers;
+use App\Contracts\Publishing\SiteContent;
+use App\Contracts\Publishing\SiteSummary;
 use App\Contracts\Sales\EnquiryIntake;
 use App\Contracts\Sales\PublicEnquiry;
 use App\Contracts\Sales\ReceivedEnquiry;
 use App\Models\Organization;
+use Illuminate\Encryption\Encrypter;
 use Modules\Sales\Actions\CaptureEnquiry;
 
-/**
- * Records project briefs from the public website as new sales enquiries.
- */
+/** Records submissions from the public website as sales enquiries. */
 final class WebsiteEnquiryIntake implements EnquiryIntake
 {
-    public function __construct(private readonly CaptureEnquiry $capture) {}
+    public function __construct(
+        private readonly CaptureEnquiry $capture,
+        private readonly SiteContent $sites,
+        private readonly CampaignDirectory $campaigns,
+        private readonly OfferCatalogue $catalogue,
+        private readonly PublishedOffers $publishedOffers,
+        private readonly Encrypter $encryption,
+    ) {}
 
     public function receive(string $organizationSlug, PublicEnquiry $enquiry): ?ReceivedEnquiry
     {
@@ -23,30 +34,80 @@ final class WebsiteEnquiryIntake implements EnquiryIntake
             return null;
         }
 
-        $details = [];
+        $tracking = $enquiry->attribution;
+        $attribution = $tracking === null ? null : array_filter([
+            'language' => $tracking->language,
+            'page' => $tracking->page,
+            'source_page' => $tracking->sourcePage,
+            'utm_source' => $tracking->utmSource,
+            'utm_medium' => $tracking->utmMedium,
+            'utm_campaign' => $tracking->utmCampaign,
+            'referrer_origin' => $tracking->referrerOrigin,
+        ], static fn (?string $value): bool => $value !== null && $value !== '');
+        // LiveWebsite selects the first site by ID, independent of its editable display name.
+        $sites = array_map(static fn (SiteSummary $site): int => $site->id, $this->sites->sites($organization->id));
+        $campaign = $tracking?->campaignCode;
+        $requested = array_values(array_unique($enquiry->offerIds));
+        sort($requested, SORT_STRING);
+        $resolvedOffers = $this->verifiedOfferIds($organization->id, $requested);
 
-        foreach ($enquiry->details as $label => $value) {
-            if (trim($value) !== '') {
-                $details[] = $label.': '.trim($value);
+        $brief = array_intersect_key($enquiry->details, array_flip(['service', 'goal', 'timeframe', 'budget']));
+        $brief['source'] = 'Website';
+        $data = [
+            'site_id' => $sites === [] ? null : min($sites),
+            'contact_id' => null,
+            'campaign_id' => $campaign === null ? null : $this->campaigns->resolvePublicCode($organization->id, $campaign),
+            'sender' => trim($enquiry->sender),
+            'email' => strtolower(trim($enquiry->email)),
+            'phone' => $enquiry->phone,
+            'organisation' => $enquiry->organisation,
+            'channel' => $enquiry->channel,
+            'needs' => trim($enquiry->needs),
+            'brief' => $brief + ['offers' => $resolvedOffers],
+            'attribution' => $attribution,
+            'answers' => [],
+        ];
+
+        if ($enquiry->requestId !== null) {
+            // Fingerprint the submitted payload, not mutable campaign/catalogue lookups.
+            // The HMAC is kept server-side; it does not expose raw contact details or become a token.
+            $canonical = [
+                $organization->id, $data['sender'], $data['email'], $data['phone'], $data['organisation'],
+                $data['channel'], $data['needs'], $brief, $requested, $attribution, $campaign,
+            ];
+            $data['public_submission'] = [
+                'id' => $enquiry->requestId,
+                'digest' => hash_hmac('sha256', json_encode($canonical, JSON_THROW_ON_ERROR), $this->encryption->getKey()),
+            ];
+        }
+
+        $record = $this->capture->handle($organization, null, $data);
+
+        return new ReceivedEnquiry($record->id, $record->status);
+    }
+
+    /** @param list<string> $requested
+     * @return list<int>
+     */
+    private function verifiedOfferIds(int $organizationId, array $requested): array
+    {
+        if ($requested === []) {
+            return [];
+        }
+        $published = [];
+        foreach ($this->publishedOffers->entries($organizationId) as $offer) {
+            if ($offer->kind === 'offer') {
+                $published[$offer->id] = true;
+            }
+        }
+        $ids = [];
+        foreach ($this->catalogue->activeOffers($organizationId) as $offer) {
+            $code = str_replace('_', '-', $offer->code);
+            if (isset($published[$code]) && in_array($code, $requested, true)) {
+                $ids[] = $offer->id;
             }
         }
 
-        $needs = trim($enquiry->needs);
-
-        if ($details !== []) {
-            $needs .= "\n\n".implode("\n", $details);
-        }
-
-        $record = $this->capture->handle($organization, null, [
-            'site_id' => null,
-            'contact_id' => null,
-            'campaign_id' => null,
-            'sender' => $enquiry->sender,
-            'email' => $enquiry->email,
-            'needs' => mb_substr($needs, 0, 10000),
-            'answers' => [],
-        ]);
-
-        return new ReceivedEnquiry($record->id, $record->status);
+        return $ids;
     }
 }
