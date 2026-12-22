@@ -38,11 +38,12 @@ final class RequestLeave
         }
 
         $span = Carbon::parse($starts)->diffInDays(Carbon::parse($ends)) + 1;
-        if ((float) $data['days'] <= 0 || (float) $data['days'] > $span) {
+        $days = number_format((float) $data['days'], 6, '.', '');
+        if ((float) $days <= 0 || (float) $days > $span) {
             throw ValidationException::withMessages(['days' => 'Check the number of days between these dates.']);
         }
 
-        return DB::transaction(function () use ($organization, $actor, $employee, $data, $starts, $ends): LeaveRequest {
+        return DB::transaction(function () use ($organization, $actor, $employee, $data, $starts, $ends, $days): LeaveRequest {
             // Serialize overlapping requests for the same employee.
             Employee::query()->where('organization_id', $organization->id)->whereKey($employee->id)->lockForUpdate()->firstOrFail();
             $overlaps = LeaveRequest::query()->where('organization_id', $organization->id)
@@ -60,7 +61,7 @@ final class RequestLeave
                 'leave_type_id' => $data['leave_type_id'],
                 'starts' => $starts,
                 'ends' => $ends,
-                'days' => number_format((float) $data['days'], 6, '.', ''),
+                'days' => $days,
                 'approval_id' => $approvalId,
                 'letter_id' => null,
             ]);
