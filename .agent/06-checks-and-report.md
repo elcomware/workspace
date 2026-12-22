@@ -16,6 +16,7 @@ Run from the repository root. A task is not done while any of these fails becaus
 | 8   | `php artisan media:doctor`                                                     | `Media storage is healthy.`                                                   |
 | 9   | Fresh install, **only** in the scratch database (see the safe procedure below) | completes without errors                                                      |
 | 10  | `php artisan migrate` (on `elcomware`)                                         | your new migrations run; nothing else is reset                                |
+| 11  | `php artisan db:index-audit` (PostgreSQL scratch schema after migrate)         | `Missing foreign-key indexes: 0`; exit 0                                      |
 
 ### Safe fresh-install procedure (check 9)
 
@@ -33,6 +34,8 @@ unset DB_DATABASE LARAVEL_STORAGE_PATH
 
 Never run `migrate:fresh` when the `db:show` line did not show `elcomware_freshcheck`. The storage
 path keeps the files a fresh install creates out of the development storage folder.
+
+The index audit is a read-only PostgreSQL catalog check of the active schema. A non-PostgreSQL database is not a pass. Do not run migrations against the owner's development database from Dot's scratch computer.
 
 Never run a check on only some folders and call it a pass. If a failure is clearly in an area another
 agent is working on (the task file says which areas), report it with the file name and leave it.
