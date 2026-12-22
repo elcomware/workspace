@@ -1388,3 +1388,25 @@ a.go:hover,
         margin-bottom: 1rem;
     }
 }
+
+/* Dedicated offer detail: give the existing three scope columns the full row. */
+.offer-detail {
+    --pad: clamp(1rem, 2vw, 1.6rem);
+    padding-block-end: clamp(2rem, 4vw, 4rem);
+}
+.offer-detail .row {
+    padding-block: clamp(1.4rem, 2.5vw, 2.75rem);
+}
+.offer-detail .offer-detail-scope {
+    display: block;
+}
+.offer-detail .offer-scope {
+    margin: 0;
+    padding: 0;
+}
+.offer-detail .offer-scope dt {
+    margin-block-start: 0;
+}
+.offer-detail .offer-next .btn {
+    margin: 0;
+}

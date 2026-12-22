@@ -2,7 +2,12 @@ import { bodyHTML, hasRichMarkup } from '@/components/v11/documentMarkup';
 import { icons } from './icons';
 import type { PublicEntry } from './model';
 import type { PublicEntry as Entry } from './model';
-import type { Content, Lang, Service } from './model';
+import {
+    offerDetailPath,
+    type Content,
+    type Lang,
+    type Service,
+} from './model';
 import { siteImage, slotImg } from '@/lib/media-slots';
 
 type Live = PublicEntry & { published: Content };
@@ -485,6 +490,15 @@ export function initInterior(root: HTMLElement, entries: Entry[]) {
                         .map((x) => x.trim())
                         .filter(Boolean),
                 );
+                const detail = card.querySelector<HTMLAnchorElement>(
+                    '[data-offer-detail]',
+                );
+                if (detail) {
+                    const href = offerDetailPath(lang, offer.id, copy.title);
+                    detail.hidden = !href;
+                    if (href) detail.href = href;
+                    else detail.removeAttribute('href');
+                }
                 card.querySelector<HTMLAnchorElement>('.btn')!.setAttribute(
                     'href',
                     home +

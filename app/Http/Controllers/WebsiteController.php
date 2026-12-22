@@ -140,6 +140,10 @@ final class WebsiteController
 
         [$section, $slug] = array_pad(explode('/', $path, 2), 2, null);
 
+        if ($section === 'offers' && $slug !== null) {
+            return $this->offer($request, $lang, $slug);
+        }
+
         if (in_array($path, PublicSiteRoutes::INTERIOR, true)
             || ($slug !== null && in_array($slug, PublicSiteRoutes::DETAILS[$section] ?? [], true))) {
             return Inertia::render('site/interior', $this->props($lang, $path))
@@ -147,6 +151,43 @@ final class WebsiteController
         }
 
         return $this->missing($lang);
+    }
+
+    private function offer(Request $request, string $lang, string $slug): Response|HttpResponse
+    {
+        if (preg_match('/^[a-zA-Z0-9-]{1,48}$/D', $slug) !== 1) {
+            return $this->missing($lang);
+        }
+        // SiteLayout already needs this authoritative public feed. Reuse the same
+        // result for detail lookup instead of fetching the catalogue twice.
+        $entries = $this->feed()['entries'];
+        $matches = array_values(array_filter($entries, static fn (PublishedEntry $entry): bool => $entry->kind === 'offer' && $entry->id === $slug));
+        if (count($matches) !== 1 || ($matches[0]->catalogueId() ?? 0) <= 0) {
+            return $this->missing($lang, $entries);
+        }
+        $entry = $matches[0];
+        $published = $entry->published;
+        $languages = array_values(array_filter(PublicSiteSeo::LANGUAGES, static function (string $language) use ($published): bool {
+            $copy = $published[$language] ?? null;
+
+            return is_array($copy) && is_string($copy['title'] ?? null) && trim($copy['title']) !== '';
+        }));
+        if (! in_array($lang, $languages, true)) {
+            return $this->missing($lang, $entries);
+        }
+        $copy = $published[$lang];
+        $offer = ['id' => $entry->id];
+        foreach (['title', 'summary', 'body', 'before', 'deliverables', 'after'] as $field) {
+            $offer[$field] = is_string($copy[$field] ?? null) ? $copy[$field] : '';
+        }
+        $service = $published['service'] ?? null;
+        $offer['service'] = in_array($service, ['identity', 'technology', 'environment'], true) ? $service : 'unsure';
+        $price = $published['price'] ?? null;
+        $offer['price'] = is_int($price) && $price > 0 ? $price : null;
+        $path = 'offers/'.$slug;
+
+        return Inertia::render('site/offer', array_replace($this->props($lang, $path), ['offer' => $offer, 'entries' => $entries]))
+            ->withViewData('publicSeo', PublicSiteSeo::page($lang, $path, $request->has('layout-preview'), $languages));
     }
 
     public function sitemap(): HttpResponse
@@ -181,13 +222,19 @@ final class WebsiteController
         return response()->view('site.sitemap', ['urls' => $urls], 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
     }
 
-    public function missing(string $lang = 'en'): HttpResponse
+    /** @param list<PublishedEntry>|null $entries */
+    public function missing(string $lang = 'en', ?array $entries = null): HttpResponse
     {
         if (request()->user() && request()->is('work', 'work/*', 'dashboard', 'dashboard/*', 'settings', 'settings/*')) {
             return Inertia::render('workspace/not-found')->toResponse(request())->setStatusCode(404);
         }
 
-        return Inertia::render('site/not-found', $this->props($lang, '404'))
+        $props = $this->props($lang, '404');
+        if ($entries !== null) {
+            $props['entries'] = $entries;
+        }
+
+        return Inertia::render('site/not-found', $props)
             ->withViewData('publicSeo', new PublicSiteSeo($lang))
             ->toResponse(request())
             ->setStatusCode(404);

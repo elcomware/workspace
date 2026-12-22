@@ -4,7 +4,7 @@ import { Glyph } from './Glyph';
 import { ShortHero } from './ShortHero';
 import { LibrarySample } from './LibrarySample';
 import { downloads, downloadPath } from '../lib/resources';
-import { money } from '../lib/model';
+import { money, offerDetailPath } from '../lib/model';
 import { entries as defaults, useEntries } from '../lib/content';
 import { editorial, type ServiceId } from '../lib/editorial';
 import { siteImage } from '@/lib/media-slots';
@@ -1138,6 +1138,33 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                                                     )}
                                                             </ul>
                                                         </details>
+                                                        <a
+                                                            data-offer-detail
+                                                            className="go"
+                                                            href={
+                                                                offerDetailPath(
+                                                                    lang,
+                                                                    id,
+                                                                    copy.title,
+                                                                ) ?? undefined
+                                                            }
+                                                            hidden={
+                                                                !offerDetailPath(
+                                                                    lang,
+                                                                    id,
+                                                                    copy.title,
+                                                                )
+                                                            }
+                                                        >
+                                                            {t(
+                                                                'View full offer',
+                                                                'Voir la prestation',
+                                                            )}
+                                                            <Glyph
+                                                                name="arrow"
+                                                                size={16}
+                                                            />
+                                                        </a>
                                                         <div className="offer-next">
                                                             <div className="package-price">
                                                                 <span>

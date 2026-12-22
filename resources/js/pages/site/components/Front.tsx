@@ -18,7 +18,12 @@ import { bodyHTML, hasRichMarkup } from '@/components/v11/documentMarkup';
 import { Glyph } from './Glyph';
 import { ToolShowcase } from './ToolShowcase';
 import { entries, useEntries } from '../lib/content';
-import { money, type Lang, type PublicEntry } from '../lib/model';
+import {
+    offerDetailPath,
+    money,
+    type Lang,
+    type PublicEntry,
+} from '../lib/model';
 import { siteImage, siteImageSet, slot, slotUrl } from '@/lib/media-slots';
 
 const images = ['studio', 'school', 'environment', 'technology', 'identity'];
@@ -1349,6 +1354,11 @@ function Planner({ lang, content }: PageProps) {
                         >
                             {items.map(({ id, published: p }) => {
                                 const added = selected.includes(id);
+                                const detail =
+                                    offerDetailPath(lang, id, p![lang].title) ??
+                                    (groupId === 'unsure'
+                                        ? null
+                                        : `${root}services/${groupId}/#${encodeURIComponent(id)}`);
                                 return (
                                     <article
                                         key={id}
@@ -1360,18 +1370,10 @@ function Planner({ lang, content }: PageProps) {
                                             size={30}
                                         />
                                         <h3>
-                                            {groupId === 'unsure' ? (
+                                            {!detail ? (
                                                 p![lang].title
                                             ) : (
-                                                <a
-                                                    href={
-                                                        root +
-                                                        'services/' +
-                                                        groupId +
-                                                        '/#' +
-                                                        id
-                                                    }
-                                                >
+                                                <a href={detail}>
                                                     {p![lang].title}
                                                     <ArrowUpRight size={20} />
                                                     <span className="sr-only">
