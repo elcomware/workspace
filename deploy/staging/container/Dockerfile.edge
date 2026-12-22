@@ -1,0 +1,14 @@
+# Exact same checked release archive as runtime. Nginx base must be approved and digest-pinned.
+ARG NGINX_RUNTIME_IMAGE
+FROM ${NGINX_RUNTIME_IMAGE}
+ARG SOURCE_SHA
+LABEL org.opencontainers.image.revision=$SOURCE_SHA
+USER root
+WORKDIR /app
+COPY release.tar.gz /tmp/release.tar.gz
+RUN tar -xzf /tmp/release.tar.gz -C /app ./public \
+    && rm /tmp/release.tar.gz \
+    && mkdir -p storage/app/public && ln -s ../storage/app/public public/storage
+USER 10002:10002
+ENTRYPOINT ["nginx"]
+CMD ["-g", "daemon off;", "-c", "/etc/workspace/nginx.conf"]

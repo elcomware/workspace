@@ -1,0 +1,60 @@
+# Render only from reviewed host, private bind and release paths. See runbook.
+worker_processes auto;
+pid /tmp/workspace-nginx.pid;
+error_log /dev/null emerg;
+events { worker_connections 1024; }
+http {
+    include /etc/nginx/mime.types;
+    default_type application/octet-stream;
+    log_format workspace_safe '$request_id $request_method $status $request_time';
+    access_log /dev/stdout workspace_safe;
+    client_body_temp_path /tmp/workspace-body;
+    fastcgi_temp_path /tmp/workspace-fastcgi;
+    proxy_temp_path /tmp/workspace-proxy;
+    uwsgi_temp_path /tmp/workspace-uwsgi;
+    scgi_temp_path /tmp/workspace-scgi;
+    server_tokens off;
+    server {
+        listen @LISTEN@ ssl default_server;
+        server_name _;
+        ssl_certificate @TLS_DIR@/fullchain.pem;
+        ssl_certificate_key @TLS_DIR@/key.pem;
+        return 421;
+    }
+    server {
+        listen @LISTEN@ ssl;
+        server_name @HOST@;
+        ssl_certificate @TLS_DIR@/fullchain.pem;
+        ssl_certificate_key @TLS_DIR@/key.pem;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        root @PUBLIC_ROOT@;
+        index index.php;
+        # Limit upload size only after checking media/document workflow requirements.
+        client_max_body_size 64m;
+        if ($host != @HOST@) { return 421; }
+        location / { try_files $uri $uri/ /index.php?$query_string; }
+        location ~ /\. { deny all; }
+        location /storage/ {
+            try_files $uri =404;
+            add_header X-Content-Type-Options nosniff always;
+        }
+        location = /index.php {
+            include /etc/nginx/fastcgi_params;
+            fastcgi_param SCRIPT_FILENAME @PUBLIC_ROOT@/index.php;
+            fastcgi_param HTTPS on;
+            fastcgi_param SERVER_PORT 443;
+            fastcgi_param HTTP_HOST @HOST@;
+            fastcgi_param HTTP_FORWARDED '';
+            fastcgi_param HTTP_X_FORWARDED_HOST '';
+            fastcgi_param HTTP_X_FORWARDED_PROTO '';
+            fastcgi_param HTTP_X_FORWARDED_FOR '';
+            fastcgi_pass @FPM_UPSTREAM@;
+        }
+        # No arbitrary PHP execution, including uploaded scripts.
+        location ~* \.(php[0-9]*|phtml|phar)(/|$) { return 404; }
+        location /build/assets/ {
+            try_files $uri =404;
+            expires 1y;
+        }
+    }
+}

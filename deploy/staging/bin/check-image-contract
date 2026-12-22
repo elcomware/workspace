@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Only inspect approved existing local images and compose configuration; never pull/run.
+set -euo pipefail
+[[ $# == 2 && $1 =~ ^[0-9a-f]{40}$ ]] || { echo 'Usage: check-image-contract EXACT_COMMIT COMPOSE_FILE' >&2; exit 2; }
+sha=$1; compose_file=$2
+for value in "${STAGING_RUNTIME_IMAGE:-}" "${STAGING_EDGE_IMAGE:-}"; do
+    [[ $value =~ ^[^[:space:]@]+@sha256:[0-9a-f]{64}$ ]] || { echo 'Image must be referenced by reviewed SHA256 digest.' >&2; exit 2; }
+    actual=$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$value")
+    [[ $actual == "$sha" ]] || { echo 'Image source revision does not match.' >&2; exit 2; }
+done
+python3 - "${STAGING_BIND_IP:-}" <<'PY'
+import ipaddress
+import sys
+try:
+    ip = ipaddress.IPv4Address(sys.argv[1])
+except ValueError:
+    sys.exit("Explicit private IPv4 staging interface required")
+allowed = ["127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
+if not any(ip in ipaddress.IPv4Network(net) for net in allowed):
+    sys.exit("Refusing non-private staging bind address")
+PY
+[[ -f "${STAGING_RUNTIME_ENV_FILE:-}" ]] || { echo 'Private runtime environment missing.' >&2; exit 2; }
+mode=$(stat -c '%a' "$STAGING_RUNTIME_ENV_FILE")
+[[ $mode == 600 || $mode == 640 ]] || { echo 'Restrict permissions of runtime environment.' >&2; exit 2; }
+[[ -f "${STAGING_EDGE_CONFIG:-}" && -d "${STAGING_TLS_DIR:-}" ]] || { echo 'Rendered edge config or TLS mount missing.' >&2; exit 2; }
+docker compose -f "$compose_file" config --quiet
+echo 'Static image/revision/config check passed. No services started.'

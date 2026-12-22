@@ -1,0 +1,24 @@
+[Unit]
+Description=Workspace staging queue worker (%i)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=workspace-staging
+Group=workspace-access
+WorkingDirectory=/srv/workspace-staging/current
+EnvironmentFile=/etc/workspace-staging/runtime.env
+UMask=0077
+ExecStartPre=/usr/local/libexec/workspace-check-runtime
+ExecStart=/usr/bin/php artisan queue:work redis --queue=%i --tries=3 --timeout=60 --sleep=1
+Restart=always
+TimeoutStopSec=120
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/workspace-staging/current/bootstrap/cache /srv/workspace-staging/current/storage/framework /srv/workspace-staging/current/storage/logs /srv/workspace-staging/shared/private /srv/workspace-staging/shared/public
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,232 @@
+# Workspace staging preparation (operator runbook)
+
+These are **reviewable templates, not an approved or deployed environment**. Use the same
+private release archive and recorded SHA for either mode. Read the existing
+[deployment checklist](../../DEPLOYMENT.md), which remains the application release gate.
+This is a direct HTTPS topology; no reverse-proxy trust or real provider traffic is enabled.
+Do not use the development Sail stack, a public staging IP, a production database, a real
+mail recipient or a copied production secret. Never seed, wipe, refresh or restore real
+data as part of staging rehearsal.
+
+## 1. Build and verify the exact immutable candidate
+
+Use a clean, non-root, isolated builder checked out at the exact green Git revision.
+Confirm revision, CI result, compiler/runtime versions, host architecture, package
+registries and platform extensions. Restrict build egress to reviewed package registries;
+do not reuse user package credentials or their home directory. The build script archives
+tracked source before running locked dependency installs in its own temporary workspace.
+
+```sh
+deploy/staging/bin/build-release /path/to/clean-checkout FULL_COMMIT_SHA /private/new-artifact
+cd /private/new-artifact
+sha256sum -c SHA256SUMS
+```
+
+For a network-restricted builder, populate a dedicated cache from reviewed, exact locked
+dependency downloads, with separate `composer/` and `npm/` subdirectories. Do not copy
+credential files or user-home configuration. Set `WORKSPACE_BUILD_CACHE_DIR` to that
+private cache root: Composer network access and npm online fetching are disabled. A
+missing cached package fails the build. The tracked repository npm policy
+`ignore-scripts=true` is accepted for the build and excluded from the artifact; other
+tracked npm configuration is rejected until reviewed.
+
+Review artifact manifest and archive inventory; do not circulate the private source.
+No .env, package credentials, local database, storage data, config cache or real key belongs
+inside the archive. Exclude direct access to private source even if it is in the artifact.
+The release contains production vendor, built browser and SSR assets, and locked Node
+production dependencies. It is checksummed, not claimed to be bit-reproducible across
+toolchains. Record separately the approved runtime images and exact digest/architecture,
+or native package versions. An artifact built for one native architecture/runtime must
+not be assumed portable to another.
+
+## 2. Prepare isolated data and ingress
+
+Provision a dedicated database named `workspace_staging` on an isolated private PostgreSQL
+service; use a separate restricted owner/migration identity and least-privilege application
+role. The operator must independently verify the service, database, schema and identity
+before every migration. A name guard cannot prove the host is staging. Create private
+authenticated Redis with verified TLS and staging-only key namespaces; use private TLS
+certificates/CA roots trusted by the actual runtime. Configure SMTP to a private test sink
+with outbound mail and integrations blocked by network policy. Verify blocked egress.
+A staged operator supplies and escrows a distinct stable APP_KEY; do not reuse another
+installation's encryption key. Never paste secrets into these templates or logs.
+
+Use a secret-managed env file outside source and document root, mode 0600 or 0640, never
+commit it. Bind a real approved private DNS name (e.g. an internal staging subdomain) to a
+private interface/VPN, with a trusted valid test certificate. The values below are only
+the required configuration contract; credentials, host and origin are intentionally blank:
+
+| Variable                                                    | Required staging value                                                          |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| WORKSPACE_STAGING_GUARD                                     | staging-only                                                                    |
+| APP_ENV / APP_DEBUG                                         | production / false                                                              |
+| APP_URL                                                     | Exact approved HTTPS DNS origin (no path/trailing slash)                        |
+| APP_KEY                                                     | Separate stable staging encryption key from secret store                        |
+| DB_CONNECTION                                               | pgsql                                                                           |
+| DB_DATABASE                                                 | workspace_staging                                                               |
+| DB_HOST/PORT/USERNAME/PASSWORD                              | Dedicated staging host, port and identity from approved secret store            |
+| DB_URL / DB_SSLMODE                                         | Unset / verify-full (trust and verify the CA via operator-installed root)       |
+| SESSION_DRIVER / SESSION_ENCRYPT                            | database or redis / true                                                        |
+| SESSION_SECURE_COOKIE / SESSION_HTTP_ONLY                   | true / true                                                                     |
+| SESSION_SAME_SITE / SESSION_PATH / SESSION_DOMAIN           | lax / / / unset or null                                                         |
+| CACHE_STORE / QUEUE_CONNECTION / REDIS_CLIENT               | redis / redis / predis                                                          |
+| REDIS_URL                                                   | Dedicated authenticated rediss:// URL, explicitly verified certificate/hostname |
+| REDIS_PREFIX / CACHE_PREFIX                                 | Distinct nonempty values starting workspace-staging:                            |
+| REDIS_QUEUE / REDIS_QUEUE_RETRY_AFTER                       | default / 90 (workers use 60s timeout)                                          |
+| MAIL_MAILER / STAGING_MAIL_SINK_CONFIRMED                   | smtp / yes, only with verified private test sink                                |
+| MAIL_HOST/PORT/USERNAME/PASSWORD/SCHEME / MAIL_FROM_ADDRESS | Approved private sink settings and valid sender                                 |
+| BROADCAST_CONNECTION                                        | null                                                                            |
+| INERTIA_SSR_ENABLED                                         | false (see SSR gate below)                                                      |
+| FILESYSTEM_DISK                                             | local                                                                           |
+| LOG_CHANNEL                                                 | null until a safe redacted application logging channel is approved              |
+
+The included guard refuses unexpected database, runtime, cache, transport and queue
+configuration, then calls the application's production preflight. The guard cannot
+validate actual TLS, enforce network ACLs, confirm mail sink isolation or identify a
+production host; operator verification is mandatory. The staging database name differs
+from the freshcheck database intentionally: this is a production-mode configuration
+rehearsal, not permission to bypass the freshcheck storage guard. Never run destructive
+database Artisan commands here. Rehearsal data must be purpose-built synthetic data.
+
+Render the single nginx template by substituting only the reviewed values below (no
+secrets or raw external input). Reject unresolved placeholders; validate with `nginx -t`.
+Nginx records only request ID, method, status and duration. Raw error/request details
+are disabled for the first private synthetic rehearsal; do not silently call that
+production observability. Approve and test a sanitized operational error channel before
+production. The 64 MiB request envelope and 52 MiB PHP upload envelope accommodate the
+current direct 50 MiB media intake, including chunked uploads; test actual limits and
+runtime memory/duration rather than relying on this template. Worker pool sizes are
+provisional, not load-test results.
+
+| Placeholder    | Container                 | Native                                |
+| -------------- | ------------------------- | ------------------------------------- |
+| @LISTEN@       | 8443                      | APPROVED_PRIVATE_IP:443               |
+| @HOST@         | Approved staging DNS host | Same approved staging DNS host        |
+| @TLS_DIR@      | /run/tls                  | Protected operator TLS directory      |
+| @PUBLIC_ROOT@  | /app/public               | /srv/workspace-staging/current/public |
+| @FPM_UPSTREAM@ | web:9000                  | unix:/run/workspace-staging/fpm.sock  |
+
+**SSR/realtime gate:** current Inertia SSR server defaults to 0.0.0.0:13714 and its
+error formatter can include the page URL. The current app also fixes its PHP SSR
+upstream to 127.0.0.1:13714. Neither staging template exposes or starts SSR or
+Reverb. Before enabling either, approve a loopback-only SSR bind and safe error
+redaction, independently verify reachability from PHP only, and repeat public EN/FR
+SSR/hydration and secret-bearing log-redaction tests. For container SSR, use a reviewed
+same-network-namespace sidecar or explicit approved upstream change, not a public
+port. Node image/native runtime must match the release's production dependency
+architecture. SSR and realtime are outstanding gates, not silently waived by the
+client-rendered staging start.
+
+## 3. Container mode (private application stack)
+
+The compose template uses reviewed prebuilt application and edge images derived from
+the **same archive** and requires operator-provisioned private data/sink services on a
+dedicated external network. No database or Redis ports are published. Do not attach an
+unrelated service to either network. No Dockerfile installs OS packages; the approved
+PHP runtime base must already provide PHP 8.4 FPM, Composer lock platform extensions,
+the required PostgreSQL/GD-WebP/bcmath/intl/pcntl/openssl support, trusted service CAs,
+and the `php-fpm` command; the nginx base must provide nginx, GNU tar and the standard
+mime/FastCGI includes. Use exact image digests, architecture-compatible with the
+artifact; build contexts contain only the verified archive and respective template
+files, not the source worktree or secrets. Set `SOURCE_SHA` during build, and verify
+the image revision after build. No keys, credentials or certificate material in image
+layers. Do not publish private source images publicly.
+
+Provision dedicated named media volumes and initialize the **new empty** private/public
+media paths for UID 10001 (application), with public derived objects readable by UID
+10002 (edge), never private. Establish expected directory permissions explicitly;
+never recursively broaden or change ownership on an existing data store. Validate
+host TLS files are readable only by the nginx service account or tightly scoped group.
+Render the nginx config outside source. Its only host port is 443 bound to the
+approved private IPv4 interface; reject unexpected hosts, forwarding headers and
+non-private access. Confirm this binding on the actual Compose implementation.
+
+Export the non-secret deployment vars in the operator's isolated shell:
+`STAGING_RUNTIME_IMAGE`, `STAGING_EDGE_IMAGE` (name@sha256:digest),
+`STAGING_RUNTIME_ENV_FILE`, `STAGING_BIND_IP`, `STAGING_EDGE_CONFIG`,
+`STAGING_TLS_DIR`, `STAGING_PRIVATE_SERVICE_NETWORK`. Keep runtime secrets in that file,
+not the deploy vars. Verify both images with the included read-only guard:
+
+```sh
+deploy/staging/bin/check-image-contract FULL_COMMIT_SHA deploy/staging/container/compose.yaml
+```
+
+Use `docker compose config --quiet`, never dump the resolved config. Check the actual
+image with `php-fpm -t -y /etc/workspace/php-fpm.conf` and `nginx -t -c /etc/workspace/nginx.conf`
+with the rendered mounts. The container entrypoint makes only per-container
+framework/cache directories and checks locally; it never migrates or seeds. Config
+and route caches may contain secrets, so per-container protected tmpfs is intentional.
+
+After an approved backup, migration and smoke sequence below, and only with an
+approved private staging host, start the exact compose candidate. A FPM socket
+healthcheck is not proof of app health; check HTTPS /up and dependency canaries.
+Mail and default workers are separate. The scheduler is intentionally not enabled
+because current app has no scheduled tasks; if tasks are added, deploy a single
+reviewed scheduler only, never one scheduler per web replica.
+
+## 4. Native Linux mode
+
+Extract the same archive into a **new** root-owned read-only release directory
+`/srv/workspace-staging/releases/FULL_COMMIT_SHA` after checksum verification, with
+a private workspace account `workspace-staging`. Provision the tightly scoped
+`workspace-access` group for the app and nginx socket access; the private media
+directory must be app-only, never nginx-readable. The nginx account needs public
+release/media read access only. Create writable per-release bootstrap/cache,
+storage/framework/{cache/data,sessions,views}, and storage/logs, private to the app.
+Create storage/app/private and storage/app/public links to the separately
+provisioned persistent shared/private and shared/public directories, respectively;
+create public/storage pointing only to storage/app/public. Verify path permissions
+and symlinks with the real service identities before opening ingress.
+
+Install verified PHP-FPM/CLI, nginx, PostgreSQL/Redis clients and PHP extensions with
+the same lock/platform requirements. Review OS-specific executable paths in the unit
+templates (FPM and PHP CLI may have versioned names); configure the private
+/etc/workspace-staging/runtime.env and the provided FPM pool. Keep PHP worker
+non-root, socket under /run/workspace-staging and no exposed FPM TCP listener.
+Validate units with systemd-analyze verify, FPM with php-fpm -t, nginx with nginx -t.
+Run config/route cache as app account with the effective private env and candidate
+working directory before activation. Check guard again after caching. Protect all
+caches and service environment; do not source an untrusted env file as shell code.
+
+Use a controlled maintenance/stop/start window; after approved migrations and
+compatible schema, atomically switch the current symlink to the new release on
+the same filesystem. Run the web unit and two worker instances
+workspace-staging-worker@default.service and @mail.service from the same release.
+Verify replacement worker revision and grace on restart. Do not enable the
+scheduler timer until schedule:list confirms reviewed tasks and one scheduler
+owner is assigned. Review native service paths/ownership and actual limits first.
+
+## 5. Approval-gated migration, verification and recovery (both modes)
+
+1. Verify the private approved host, target identity, existing data, exact revision
+   and CI, compatible migration list, previous artifact, and consistent PostgreSQL +
+   media restore point. Record operator, date and rollback criteria. Do not migrate
+   if any item is absent or different. No seeds, migrate:fresh or db:wipe.
+2. Using the dedicated approved migration identity, run the candidate preflight,
+   migrate:status, then only the approved additive/compatible
+   migrate --force --no-interaction. Recheck migrate:status, media:doctor and
+   db:index-audit. Return web/workers to restricted app identity.
+3. Verify HTTPS/certificate, wrong Host and forged forwarded headers rejected,
+   /up, public assets, protected private objects, real DB read and Redis cache
+   roundtrip (using synthetic keys), queued test job and worker restart, scheduler
+   list, invite-only registration, actual login and secure cookies, role/tenant
+   denial, invitation/reset/verification using the private mail catcher, client
+   grant/revocation, public EN/FR journeys; no real recipients. Check request/response
+   and malformed token redaction at every layer, and no real external integration
+   traffic. Observe operational counts for HTTP failures/latency, queue age/depth,
+   failed jobs, memory/CPU, and alert responsibility. Establish sanitized logging
+   before public use. Repeat exact same checks in both modes.
+4. Restore a consistent encrypted PostgreSQL dump and both media stores (quiesced
+   writes and workers) to a **different isolated** target, preserving access-restricted
+   key escrow separately. Verify checksums/object versions, tenant access, private
+   and public file contents, decryption with original key and wrong-key denial.
+   Measure RPO/RTO; record actual elapsed time and reconcile queue/invite state.
+5. Keep a previous compatible artifact and rollback procedure. If current schema
+   is incompatible, retain write maintenance, use the approved forward-fix/recovery
+   and reconcile writes instead of blindly rolling back code. Repeat smoke tests.
+   Capture exact output, screenshots, revision and approval record.
+
+No host or certificate was selected, no image digest assumed, no package build or
+deployment attempted in this preparation. Static syntax checks do not prove a
+running stack. M5 acceptance requires actual successful isolated rehearsals in both
+modes and the outstanding SSR/realtime/logging/host gates handled explicitly.

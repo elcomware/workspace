@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Run only in a disposable, non-root, approved release builder.
+set -euo pipefail
+umask 077
+[[ $# == 3 && $2 =~ ^[0-9a-f]{40}$ ]] || { echo 'Usage: build-release SOURCE EXACT_COMMIT NEW_OUTPUT_DIR' >&2; exit 2; }
+[[ $(id -u) != 0 ]] || { echo 'Do not build as root.' >&2; exit 2; }
+source=$(realpath "$1"); sha=$2; out=$(realpath -m "$3")
+[[ $(git -C "$source" rev-parse HEAD) == "$sha" ]] || { echo 'Wrong release commit.' >&2; exit 2; }
+[[ -z $(git -C "$source" status --porcelain) ]] || { echo 'Use a clean release checkout.' >&2; exit 2; }
+[[ $out != "$source" && $out != "$source/"* && ! -e $out ]] || { echo 'Choose a new output directory outside source.' >&2; exit 2; }
+mkdir -m 700 "$out"
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+mkdir -m 700 "$work/home" "$work/src"
+# Only exact tracked source; no local .env, storage, caches, generated assets, tokens.
+git -C "$source" archive "$sha" | tar -x -C "$work/src"
+cd "$work/src"
+for forbidden in .env auth.json public/hot database/database.sqlite bootstrap/cache/config.php; do
+    [[ ! -e $forbidden ]] || { echo "Unexpected tracked file: $forbidden" >&2; exit 2; }
+done
+# The tracked npm policy only disables lifecycle scripts; reject all other configuration.
+[[ ! -e .npmrc || $(cat .npmrc) == ignore-scripts=true ]] || { echo "Review tracked npm configuration before building." >&2; exit 2; }
+if find app config database Modules resources public -type f \( -name '*.key' -o -name '*.pem' -o -name '*.p12' -o -name '*.pfx' -o -name '.env' \) -print -quit | grep -q .; then
+    echo 'Potential private-key file in tracked source. Review before release.' >&2; exit 2
+fi
+sha256sum composer.lock package-lock.json > "$work/locked"
+# Do not inherit host environment variables, credentials, aliases or package-store configuration.
+# The builder must also have a network policy allowing only reviewed package sources.
+# Optional prepopulated, isolated cache: no package credentials or user home is inherited.
+cache_env=()
+if [[ -n ${WORKSPACE_BUILD_CACHE_DIR:-} ]]; then
+    cache=$(realpath "$WORKSPACE_BUILD_CACHE_DIR")
+    [[ -d $cache/composer && -d $cache/npm ]] || { echo 'Expected dedicated Composer and npm cache directories.' >&2; exit 2; }
+    cache_env=(COMPOSER_DISABLE_NETWORK=1 "COMPOSER_CACHE_DIR=$cache/composer" npm_config_offline=true "npm_config_cache=$cache/npm")
+fi
+clean_run() {
+    env -i HOME="$work/home" PATH="$PATH" LANG=C.UTF-8 APP_ENV=testing APP_DEBUG=false \
+        DB_CONNECTION=sqlite DB_DATABASE=:memory: CACHE_STORE=array SESSION_DRIVER=array \
+        MAIL_MAILER=array QUEUE_CONNECTION=sync "${cache_env[@]}" "$@"
+}
+clean_run composer install --no-dev --prefer-dist --no-interaction --no-progress --optimize-autoloader
+clean_run composer check-platform-reqs --no-dev
+clean_run npm ci --no-audit --no-fund
+clean_run npm run build:ssr
+[[ -s public/build/manifest.json && -s bootstrap/ssr/app.js && ! -e public/hot ]]
+# SSR runtime uses the locked production dependencies; no dependency work on deployment hosts.
+clean_run npm ci --omit=dev --no-audit --no-fund
+clean_run npm ls --omit=dev >/dev/null
+sha256sum -c "$work/locked"
+[[ ! -e .env && ! -e auth.json && ! -e bootstrap/cache/config.php ]]
+[[ ! -e .npmrc || $(cat .npmrc) == ignore-scripts=true ]]
+{
+    printf 'commit=%s\ntree=%s\n' "$sha" "$(git -C "$source" rev-parse "$sha^{tree}")"
+    cat "$work/locked"
+    clean_run php -r 'echo "PHP ".PHP_VERSION.PHP_EOL;'
+    clean_run composer --version
+    clean_run node --version
+    clean_run npm --version
+    uname -sm
+} > "$out/build-manifest.txt"
+# This is an immutable, checksummed artifact, not a claim of byte-for-byte reproducible packages.
+# Keep runtime source and locked dependencies. Remove all runtime state, tests/reference material.
+tar --sort=name --owner=0 --group=0 --numeric-owner \
+    --exclude='./storage' --exclude='./bootstrap/cache/*.php' --exclude='./public/storage' \
+    --exclude='./docs' --exclude='./tests' --exclude='./Modules/*/tests' --exclude='./scripts/agent' --exclude='./.agent' --exclude='./.github' \
+    --exclude='./.env.example' --exclude='./.npmrc' --exclude='./public/hot' \
+    -czf "$out/release.tar.gz" .
+(cd "$out" && sha256sum release.tar.gz build-manifest.txt > SHA256SUMS)
+echo "Artifact created for $sha; no deployment performed."
