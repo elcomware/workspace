@@ -1,0 +1,57 @@
+.reporting-rate-page {
+    display: grid;
+    gap: 12px;
+}
+.reporting-rate-back,
+.reporting-rate-heading,
+.reporting-rate-heading > div,
+.reporting-rate-scope,
+.reporting-rate-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.reporting-rate-back {
+    justify-self: start;
+}
+.reporting-rate-heading {
+    justify-content: space-between;
+}
+.reporting-rate-heading h1,
+.reporting-rate-page p {
+    margin: 0;
+}
+.reporting-rate-desk {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+    align-items: start;
+    gap: 12px;
+}
+.reporting-rate-history-head,
+.reporting-rate-list li > div {
+    display: grid;
+    min-width: 0;
+    gap: 4px;
+    overflow-wrap: anywhere;
+}
+.reporting-rate-history-head > button {
+    justify-self: start;
+}
+.reporting-rate-list {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+}
+.reporting-rate-list li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-block: 8px;
+    border-block-start: 1px solid var(--rule);
+}
+.reporting-rate-controls {
+    margin-top: 8px;
+}

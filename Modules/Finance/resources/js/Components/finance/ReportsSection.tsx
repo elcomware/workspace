@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { CalendarDays, FileText } from 'lucide-react';
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { Button } from '@/components/v11/Button';
 import { Combobox } from '@/components/v11/Controls';
 import { DateField } from '@/components/v11/DateField';
@@ -96,6 +96,12 @@ export function ReportsSection({
                     </option>
                 ))}
             </select>
+            <Link
+                href={`${base}/settings/reporting-rates`}
+                className="fw-overview-link"
+            >
+                {t('Reporting rates')}
+            </Link>
         </div>
     );
     return (
