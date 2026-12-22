@@ -27,16 +27,16 @@ final class SubmitReviewAssessment
         return DB::transaction(function () use ($organization, $actor, $appraisal, $answers): Appraisal {
             $locked = Appraisal::query()->where('organization_id', $organization->id)->whereKey($appraisal->id)->with('goals')->lockForUpdate()->firstOrFail();
             if (! ReviewFlow::isActive($locked)) {
-                throw ValidationException::withMessages(['answers' => 'This review is not waiting for feedback.']);
+                throw ValidationException::withMessages(['answers' => __('This review is not waiting for feedback.')]);
             }
             $goalIds = $locked->goals->pluck('id')->all();
             if (! GoalEvidence::query()->whereIn('goal_id', $goalIds)->exists()) {
-                throw ValidationException::withMessages(['answers' => 'Attach evidence before submitting feedback.']);
+                throw ValidationException::withMessages(['answers' => __('Attach evidence before submitting feedback.')]);
             }
             foreach ($locked->goals as $goal) {
                 $answer = $answers[$goal->id] ?? null;
                 if ($answer === null || trim($answer['note']) === '' || $answer['score'] < 1 || $answer['score'] > 5) {
-                    throw ValidationException::withMessages(['answers' => 'Explain each rating using the agreed evidence.']);
+                    throw ValidationException::withMessages(['answers' => __('Explain each rating using the agreed evidence.')]);
                 }
             }
 
@@ -47,7 +47,7 @@ final class SubmitReviewAssessment
                 ['reviewer_id' => ReviewFlow::assignee($locked), 'weight' => ReviewFlow::DEFAULT_WEIGHTS[$index]],
             );
             if ($evaluation->submitted_at !== null) {
-                throw ValidationException::withMessages(['answers' => 'This feedback was already submitted.']);
+                throw ValidationException::withMessages(['answers' => __('This feedback was already submitted.')]);
             }
             foreach ($locked->goals as $goal) {
                 GoalScore::create([

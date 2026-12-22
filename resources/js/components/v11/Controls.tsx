@@ -1,4 +1,5 @@
 import { PersonAvatar } from './PersonAvatar';
+import { useT } from '@/lib/i18n';
 import { useState, useRef, useId, useLayoutEffect, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
@@ -70,12 +71,13 @@ export function Combobox({
     value,
     defaultValue,
     onChange,
-    placeholder = 'Choose',
+    placeholder,
     required,
     disabled,
     className = '',
     variant = 'field',
 }: Props & { variant?: 'field' | 'member' | 'status' }) {
+    const { t } = useT();
     const choices = options.map((c) =>
         typeof c === 'string'
             ? { label: c, value: c, disabled: false }
@@ -88,7 +90,7 @@ export function Combobox({
     const selected = String(value ?? local);
     const display =
         choices.find((c) => c.value === selected)?.label ??
-        (selected || placeholder);
+        (selected || placeholder || t('Choose'));
     const [open, toggle] = useState(false);
     const [search, filter] = useState('');
     const [index, point] = useState(0);
@@ -264,7 +266,7 @@ export function Combobox({
                                 visible[index] ? list + '-' + index : undefined
                             }
                             aria-label={label}
-                            placeholder={'Search ' + label.toLowerCase()}
+                            placeholder={t('Search: :label', { label })}
                             value={search}
                             onChange={(e) => {
                                 filter(e.target.value);
@@ -301,7 +303,9 @@ export function Combobox({
                                     )}
                                 </button>
                             ))}
-                            {!visible.length && <small>No matches</small>}
+                            {!visible.length && (
+                                <small>{t('No matches')}</small>
+                            )}
                         </div>
                     </div>,
                     trigger.current?.closest('dialog') ?? document.body,

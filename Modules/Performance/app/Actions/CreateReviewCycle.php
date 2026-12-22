@@ -27,13 +27,13 @@ final class CreateReviewCycle
     public function handle(Organization $organization, Membership $actor, array $data): ReviewCycle
     {
         if (! $this->targets->annualPlanExists($organization->id, $data['annual_plan_id'])) {
-            throw ValidationException::withMessages(['annual_plan_id' => 'Selected annual plan does not belong to this organisation.']);
+            throw ValidationException::withMessages(['annual_plan_id' => __('Selected annual plan does not belong to this organisation.')]);
         }
 
         $starts = Carbon::parse($data['starts'])->toDateString();
         $ends = Carbon::parse($data['ends'])->toDateString();
         if ($ends < $starts) {
-            throw ValidationException::withMessages(['ends' => 'End date must be on or after start date.']);
+            throw ValidationException::withMessages(['ends' => __('End date must be on or after start date.')]);
         }
 
         return DB::transaction(function () use ($organization, $actor, $data, $starts, $ends): ReviewCycle {

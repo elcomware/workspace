@@ -19,11 +19,11 @@ final class AttachReviewEvidence
     public function handle(Organization $organization, Membership $actor, Appraisal $appraisal, array $data, ?UploadedFile $file): GoalEvidence
     {
         if (! ReviewFlow::isActive($appraisal)) {
-            throw ValidationException::withMessages(['note' => 'Evidence can only be added while feedback is open.']);
+            throw ValidationException::withMessages(['note' => __('Evidence can only be added while feedback is open.')]);
         }
         $goal = $appraisal->goals()->whereKey($data['goal_id'])->first();
         if ($goal === null) {
-            throw ValidationException::withMessages(['goal_id' => 'Choose one of this review’s objectives.']);
+            throw ValidationException::withMessages(['goal_id' => __('Choose one of this review’s objectives.')]);
         }
 
         $path = $file?->store('performance/evidence/'.$organization->id, 'local');

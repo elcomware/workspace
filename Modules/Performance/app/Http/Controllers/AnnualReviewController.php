@@ -71,7 +71,7 @@ final class AnnualReviewController
             ], $valid['objectives'])),
         ]);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Annual review opened']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Annual review opened')]);
 
         return to_route('performance.index', ['organization' => $organization->slug, 'open' => $appraisal->id]);
     }
@@ -94,7 +94,7 @@ final class AnnualReviewController
             'shared' => $role === 'Peer' || $request->boolean('shared'),
         ], $request->file('attachment'));
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Evidence attached']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Evidence attached')]);
 
         return back();
     }
@@ -126,7 +126,7 @@ final class AnnualReviewController
         }
         $action->handle($organization, $actor, $appraisal, $answers);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Feedback recorded']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Feedback recorded')]);
 
         return back();
     }
@@ -155,7 +155,7 @@ final class AnnualReviewController
             'message' => (string) $valid['message'],
         ]);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Result released to the employee']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Result released to the employee')]);
 
         return back();
     }
@@ -166,7 +166,7 @@ final class AnnualReviewController
         abort_unless($manage || $role === 'Self', 403);
         $action->handle($organization, $actor, $appraisal);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Receipt recorded']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Receipt recorded')]);
 
         return back();
     }

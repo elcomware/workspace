@@ -30,12 +30,12 @@ final class FinalizeAppraisalScore
 
             $goalWeightSum = round((float) $locked->goals->sum(fn ($g): float => (float) $g->weight), 4);
             if ($locked->goals->isEmpty() || abs($goalWeightSum - 100.0) > 0.01) {
-                throw ValidationException::withMessages(['goals' => 'Employee goal weights must total 100 (got '.$goalWeightSum.').']);
+                throw ValidationException::withMessages(['goals' => __('Employee goal weights must total 100 (got :total).', ['total' => $goalWeightSum])]);
             }
 
             $evalWeightSum = round((float) $locked->evaluations->sum(fn ($e): float => (float) $e->weight), 4);
             if ($locked->evaluations->isEmpty() || abs($evalWeightSum - 100.0) > 0.01) {
-                throw ValidationException::withMessages(['evaluations' => 'Evaluation reviewer weights must total 100 (got '.$evalWeightSum.').']);
+                throw ValidationException::withMessages(['evaluations' => __('Evaluation reviewer weights must total 100 (got :total).', ['total' => $evalWeightSum])]);
             }
 
             $goalWeights = [];

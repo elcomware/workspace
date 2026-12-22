@@ -44,7 +44,7 @@ final class PerformanceController
             'status' => 'open',
         ]);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Review cycle created.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Review cycle created.')]);
 
         return back();
     }
