@@ -45,13 +45,27 @@ final class PublishingController
         /** @var Membership $membership */
         $membership = $request->attributes->get('active_membership');
 
-        // Each screen (cms, pages, menus, locales) adds its own props beside the shared ones.
+        // A full Inertia visit selects one workspace; avoid querying unrelated builders.
+        $view = match ($request->query('view')) {
+            'pages' => 'pages',
+            'menus' => 'menus',
+            'locales' => 'locales',
+            default => 'cms',
+        };
+        $screen = match ($view) {
+            'pages' => [
+                'cms' => $cms->forOrganization($organization, $membership),
+                'pageBuilder' => $pageBuilder->forOrganization($organization, $membership),
+            ],
+            'menus' => ['menuBuilder' => $menus->forOrganization($organization, $membership)],
+            'locales' => ['localeBuilder' => $locales->forOrganization($organization, $membership)],
+            default => ['cms' => $cms->forOrganization($organization, $membership)],
+        };
+
         return Inertia::render('publishing/index', [
             ...$data->forOrganization($organization, $membership),
-            'cms' => $cms->forOrganization($organization, $membership),
-            'pageBuilder' => $pageBuilder->forOrganization($organization, $membership),
-            'menuBuilder' => $menus->forOrganization($organization, $membership),
-            'localeBuilder' => $locales->forOrganization($organization, $membership),
+            'view' => $view,
+            ...$screen,
         ]);
     }
 
