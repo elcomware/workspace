@@ -2,8 +2,8 @@
 
 use Illuminate\Support\Facades\Route;
 use Modules\Payroll\Http\Controllers\DraftPayrollEstimateController;
-use Modules\Payroll\Http\Controllers\PayrollParameterConfigurationReviewController;
 use Modules\Payroll\Http\Controllers\PayrollController;
+use Modules\Payroll\Http\Controllers\PayrollParameterConfigurationReviewController;
 
 Route::middleware(['auth', 'verified', 'org.member'])
     ->prefix('/work/{organization:slug}/payroll')
