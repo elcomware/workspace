@@ -1,4 +1,5 @@
 import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { router } from '@inertiajs/react';
 import { Paperclip, Plus, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
@@ -36,6 +37,7 @@ export function OkrDetailPanel({
     onEditObjective: (obj: DirectionObjective) => void;
 }) {
     const formatter = useFormat();
+    const { t } = useT();
     const [checkinKr, setCheckinKr] = useState<KeyResult | null>(null);
     const [ciDate, setCiDate] = useState(data.today);
     const [ciValue, setCiValue] = useState('');
@@ -139,7 +141,7 @@ export function OkrDetailPanel({
                 />
                 <span className="dir-badge">{objective.unitName}</span>
                 <span className="dir-badge is-accent dir-num">
-                    {fmtConfidence(formatter, objective.confidence)}
+                    {fmtConfidence(formatter, objective.confidence, t)}
                 </span>
             </div>
 
@@ -303,7 +305,7 @@ export function OkrDetailPanel({
                                     size={20}
                                 />
                                 <span className="dir-badge">
-                                    {fmtConfidence(formatter, kr.confidence)}
+                                    {fmtConfidence(formatter, kr.confidence, t)}
                                 </span>
                             </div>
                             <SegmentMeter
@@ -365,7 +367,11 @@ export function OkrDetailPanel({
                                         </label>
                                     </div>
                                     <Slider
-                                        label={fmtConfidence(formatter, ciConf)}
+                                        label={fmtConfidence(
+                                            formatter,
+                                            ciConf,
+                                            t,
+                                        )}
                                         min={0}
                                         max={100}
                                         step={5}

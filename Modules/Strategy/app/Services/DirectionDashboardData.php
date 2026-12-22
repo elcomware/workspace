@@ -5,7 +5,9 @@ namespace Modules\Strategy\Services;
 use App\Contracts\Access\AccessControl;
 use App\Contracts\Access\MemberDirectory;
 use App\Contracts\Access\OrganizationUnits;
+use App\Contracts\Calendar\CompanyReportingYears;
 use App\Contracts\Delivery\InitiativeProjects;
+use App\Contracts\Sales\QuotedWork;
 use App\Models\Membership;
 use App\Models\Organization;
 use Modules\Strategy\Actions\SaveStrategyReview;
@@ -39,6 +41,8 @@ final class DirectionDashboardData
         private readonly SaveStrategyReview $reviewHelper,
         private readonly PlanningState $planningState,
         private readonly StrategyDashboardData $legacy,
+        private readonly CompanyReportingYears $companyYears,
+        private readonly QuotedWork $quotes,
     ) {}
 
     /** @return array<string, mixed> */
@@ -52,6 +56,13 @@ final class DirectionDashboardData
         $canManage = in_array('strategy.manage', $permissions, true) || in_array('access.manage', $permissions, true);
         $memberNames = $this->members->displayNames($orgId);
         $today = now()->toDateString();
+        $maySeeQuotes = ($legacyProps['moneyAccess'] ?? false) === true;
+        $companyWindow = $maySeeQuotes ? $this->companyYears->resolve($orgId, $today) : null;
+        $companyQuotedWork = $maySeeQuotes ? [
+            'period' => $companyWindow === null ? null : ['start' => $companyWindow->start, 'end' => $companyWindow->end],
+            'totals' => $companyWindow === null ? null : $this->quotes->summaryForPeriod($orgId, $companyWindow->start, $companyWindow->end),
+            'setupHref' => in_array('access.manage', $permissions, true) ? '/work/'.$organization->slug.'/access/calendars' : null,
+        ] : null;
 
         $planModels = StrategicPlan::query()->where('organization_id', $orgId)->orderByDesc('id')->get();
         $activePlan = $requestedPlanId !== null
@@ -681,6 +692,7 @@ final class DirectionDashboardData
             ...$legacyProps,
             'direction' => [
                 'activePlanId' => $activePlanId,
+                'companyQuotedWork' => $companyQuotedWork,
                 'activeYear' => $activeYear,
                 'activeSection' => $section,
                 'canManage' => $canManage,

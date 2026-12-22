@@ -8,4 +8,9 @@ final class NullQuotedWork implements QuotedWork
     {
         return [];
     }
+
+    public function summaryForPeriod(int $organizationId, string $from, string $through): ?array
+    {
+        return null;
+    }
 }

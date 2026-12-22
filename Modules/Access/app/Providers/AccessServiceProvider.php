@@ -15,6 +15,7 @@ use App\Contracts\Access\OrganizationProvisioning;
 use App\Contracts\Access\OrganizationUnits;
 use App\Contracts\Access\PendingApprovals;
 use App\Contracts\Calendar\AccountingYears;
+use App\Contracts\Calendar\CompanyReportingYears;
 use App\Models\Organization;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Gate;
@@ -27,6 +28,7 @@ use Modules\Access\Services\Contracts\ApprovalDirectory;
 use Modules\Access\Services\Contracts\ApprovalQueue;
 use Modules\Access\Services\Contracts\ContactDetailsDirectory;
 use Modules\Access\Services\Contracts\DatabaseAccountingYears;
+use Modules\Access\Services\Contracts\DatabaseCompanyReportingYears;
 use Modules\Access\Services\Contracts\LegalEntityDirectory;
 use Modules\Access\Services\Contracts\LocationDirectory;
 use Modules\Access\Services\Contracts\OrganizationProvisioner;
@@ -75,6 +77,7 @@ class AccessServiceProvider extends ModuleServiceProvider
         OrganizationProvisioning::class => OrganizationProvisioner::class,
         LegalEntities::class => LegalEntityDirectory::class,
         AccountingYears::class => DatabaseAccountingYears::class,
+        CompanyReportingYears::class => DatabaseCompanyReportingYears::class,
     ];
 
     public function boot(): void

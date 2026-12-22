@@ -13,4 +13,12 @@ interface QuotedWork
 {
     /** @return list<QuotedLine> */
     public function linesForYear(int $organizationId, int $year): array;
+
+    /**
+     * Non-draft proposals with quoted lines created in the inclusive company reporting window.
+     * Exact pre-tax quoted value is unavailable on engines without fixed-precision NUMERIC.
+     *
+     * @return list<array{currency:string,proposals:int,quotedValue:?string}>|null
+     */
+    public function summaryForPeriod(int $organizationId, string $from, string $through): ?array;
 }
