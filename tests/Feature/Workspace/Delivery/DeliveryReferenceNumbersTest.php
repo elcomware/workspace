@@ -94,3 +94,23 @@ it('rejects a colliding project media key and uses a common counter for unscoped
     $scheme = collect(app(ReferenceNumbers::class)->schemes($org->id))->firstWhere('documentType', 'project');
     expect($scheme->nextNumber)->toBe('PRO-03');
 });
+
+it('uses client reference allocation on the legacy project creation route regardless of submitted code', function () {
+    $owner = User::factory()->create();
+    $org = app(BootstrapOrganization::class)->handle($owner, 'Legacy project route', 'legacy-project-route', 'XOF');
+    $actor = Membership::query()->where('organization_id', $org->id)->firstOrFail();
+    $account = app(CreateAccount::class)->handle($org, $actor, [
+        'name' => 'Lome client', 'kind' => 'client', 'status' => 'active', 'website' => null, 'country' => 'TG', 'owner_id' => $actor->id,
+    ]);
+    $account->update(['short_code' => 'LOM']);
+    $input = ['account_id' => $account->id, 'contract_id' => null, 'name' => 'Legacy form', 'manager_id' => $actor->id, 'status' => 'active', 'starts' => '2026-03-01', 'ends' => null, 'currency' => 'XOF'];
+    $this->actingAs($owner)->post("/work/{$org->slug}/delivery/projects", $input + ['code' => 'FORGED-99'])
+        ->assertSessionHasNoErrors()->assertRedirect();
+    expect(Project::query()->where('organization_id', $org->id)->sole()->code)->toBe('LOM-01');
+    $this->post("/work/{$org->slug}/delivery/projects", array_replace($input, ['name' => 'No submitted code']))
+        ->assertSessionHasNoErrors()->assertRedirect();
+    expect(Project::query()->where('organization_id', $org->id)->where('name', 'No submitted code')->sole()->code)->toBe('LOM-02');
+    $manual = app(CreateProject::class)->handle($org, $actor, array_replace($input, ['name' => 'Historical import', 'code' => 'old-99']));
+    expect($manual->code)->toBe('OLD-99');
+    expect(Project::query()->where('organization_id', $org->id)->count())->toBe(3);
+});
