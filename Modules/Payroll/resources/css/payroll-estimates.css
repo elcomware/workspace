@@ -119,3 +119,75 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+.payroll-version-dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    inline-size: min(38rem, calc(100% - 1.5rem));
+    max-block-size: calc(100dvh - 1.5rem);
+    padding: 1rem;
+    overflow: auto;
+    border: 0;
+    border-radius: var(--r-lg);
+    color: var(--ink);
+    background: var(--surface);
+    box-shadow: var(--cut-frame);
+}
+
+.payroll-version-dialog[open] {
+    display: grid;
+    gap: 0.6rem;
+}
+
+.payroll-version-dialog::backdrop {
+    background: color-mix(in srgb, var(--ink) 38%, transparent);
+}
+.payroll-version-dialog :is(h2, p) {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+.payroll-version-dialog h2 {
+    font-size: var(--fs-lg);
+}
+.payroll-version-dialog header {
+    justify-content: space-between;
+}
+.payroll-version-dialog input {
+    inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: var(--control-h-sm);
+    padding: 0.35rem 0.55rem;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: var(--field);
+    color: var(--ink);
+    box-shadow: var(--cut-well);
+}
+
+.payroll-reviewed-line,
+.payroll-reviewed-fields,
+.payroll-reviewed-list li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.65rem;
+}
+.payroll-reviewed-line,
+.payroll-reviewed-list li {
+    align-items: center;
+}
+.payroll-reviewed-fields {
+    align-items: end;
+}
+.payroll-reviewed-fields label {
+    display: grid;
+    gap: 0.25rem;
+    min-inline-size: 0;
+}
+.payroll-reviewed-list {
+    padding: 0;
+    list-style: none;
+}
+.payroll-reviewed-list li + li {
+    margin-block-start: 0.5rem;
+}
