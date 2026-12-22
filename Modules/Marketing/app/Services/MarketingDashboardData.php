@@ -4,6 +4,7 @@ namespace Modules\Marketing\Services;
 
 use App\Contracts\Access\AccessControl;
 use App\Contracts\Access\MemberDirectory;
+use App\Contracts\Delivery\ProjectPortfolio;
 use App\Contracts\Publishing\ContentItem;
 use App\Contracts\Publishing\SiteContent;
 use App\Contracts\Sales\CampaignAttribution;
@@ -21,6 +22,7 @@ final class MarketingDashboardData
         private readonly CampaignAttribution $attribution,
         private readonly SiteContent $siteContent,
         private readonly PageEnquiryAttribution $pageAttribution,
+        private readonly ProjectPortfolio $portfolio,
     ) {}
 
     /** @return array<string, mixed> */
@@ -42,7 +44,12 @@ final class MarketingDashboardData
 
         $permissions = $this->access->effectivePermissionCodes($membership);
         $canManage = in_array('marketing.manage', $permissions, true) || in_array('access.manage', $permissions, true);
-        $canSeeSignedResults = $attributionAvailable && (in_array('access.manage', $permissions, true) || in_array('sales.manage', $permissions, true) || in_array('finance.manage', $permissions, true));
+        $hasSignedResultsPermission = in_array('access.manage', $permissions, true) || in_array('sales.manage', $permissions, true) || in_array('finance.manage', $permissions, true);
+        $canSeeSignedResults = $attributionAvailable && $hasSignedResultsPermission;
+        $canSeeLinkedProjects = $canManage && $hasSignedResultsPermission
+            && (in_array('delivery.manage', $permissions, true) || in_array('access.manage', $permissions, true));
+        $signedContracts = $canSeeLinkedProjects && $attributionAvailable ? $this->attribution->signedCampaignContracts($organization->id) : null;
+        $linkedProjects = $signedContracts !== null ? $this->portfolio->signedCampaignProjectCounts($organization->id, $signedContracts) : null;
         $signedResults = $canSeeSignedResults ? $this->attribution->signedByCampaign($organization->id) : [];
         $proposalEnquiries = $canSeeSignedResults ? $this->attribution->proposalEnquiriesByCampaign($organization->id) : [];
 
@@ -91,6 +98,7 @@ final class MarketingDashboardData
                 'enquiries_count' => $attributionAvailable ? $attributed : null,
                 'converted_count' => $attributionAvailable ? $converted : null,
                 'proposal_enquiries_count' => $canSeeSignedResults ? ($proposalEnquiries[$campaign->id] ?? 0) : null,
+                'linked_projects_count' => $linkedProjects !== null ? ($linkedProjects[$campaign->id] ?? 0) : null,
                 'signed_results' => $canSeeSignedResults ? ($signedResults[$campaign->id] ?? []) : null,
             ];
         }
@@ -124,6 +132,7 @@ final class MarketingDashboardData
             'pageResults' => $canManage ? $this->pageAttribution->contactSources($organization->id) : null,
             'attributionAvailable' => $attributionAvailable,
             'canSeeSignedResults' => $canSeeSignedResults,
+            'canSeeLinkedProjects' => $canSeeLinkedProjects,
             'currentMemberId' => $membership->id,
         ];
     }

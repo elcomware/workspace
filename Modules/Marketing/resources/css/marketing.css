@@ -167,6 +167,11 @@
     overflow-wrap: anywhere;
 }
 
+.mk-linked-count {
+    display: block;
+    color: var(--quiet);
+}
+
 .mk-signed-phone {
     display: none;
 }
