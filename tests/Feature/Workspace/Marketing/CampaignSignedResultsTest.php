@@ -3,6 +3,8 @@
 namespace Tests\Feature\Workspace\Marketing;
 
 use App\Contracts\Access\OrganizationProvisioning;
+use App\Contracts\Delivery\NullProjectPortfolio;
+use App\Contracts\Delivery\ProjectPortfolio;
 use App\Contracts\Sales\CampaignAttribution;
 use App\Contracts\Sales\NullCampaignAttribution;
 use App\Models\Membership;
@@ -92,6 +94,77 @@ final class CampaignSignedResultsTest extends TestCase
         $this->actingAs(User::findOrFail($owner->user_id))->get($url)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('attributionAvailable', false)->where('campaigns.0.proposal_enquiries_count', null));
     }
 
+    public function test_campaign_linked_projects_require_signed_exact_scope_and_all_three_permissions(): void
+    {
+        $this->withoutVite();
+        [$org, $owner, $campaign] = $this->fixture('linked-projects');
+        [$foreign, $foreignOwner, $foreignCampaign] = $this->fixture('other-linked-projects');
+        [$op, $account] = $this->opportunity($org, $owner, $campaign, 'linked');
+        [$foreignOp, $foreignAccount] = $this->opportunity($foreign, $foreignOwner, $foreignCampaign, 'foreign-linked');
+        $signed = $this->contract($org, $op, $account, 'XOF', 'Linked', true, [['1', '7'], ['2', '5']]);
+        $unsigned = $this->contract($org, $op, $account, 'XOF', 'Unsigned', false, [['1', '3']]);
+        $future = $this->contract($org, $op, $account, 'XOF', 'Future', true, [['1', '3']]);
+        DB::table('contracts')->where('id', $future)->update(['signed_at' => now()->addDay()]);
+
+        $foreignContract = $this->contract($foreign, $foreignOp, $foreignAccount, 'XOF', 'Other', true, [['1', '2']]);
+        foreach ([
+            [$org, $owner, $account, $signed, 'Linked-one'],
+            [$org, $owner, $account, $signed, 'Linked-two'],
+            [$org, $owner, $account, $unsigned, 'Unsigned-ignored'],
+            [$org, $owner, $account, $future, 'Future-ignored'],
+            [$org, $owner, $account, null, 'Unlinked-ignored'],
+            [$foreign, $foreignOwner, $foreignAccount, $foreignContract, 'Foreign-ignored'],
+        ] as [$tenant, $manager, $client, $contract, $code]) {
+            DB::table('projects')->insert([
+                'organization_id' => $tenant->id, 'account_id' => $client, 'contract_id' => $contract,
+                'manager_id' => $manager->id, 'code' => $code, 'name' => $code.' PRIVATE SYNTHETIC TITLE',
+                'status' => 'active', 'starts' => '2026-06-01', 'currency' => 'XOF',
+            ]);
+        }
+        $empty = app(CreateCampaign::class)->handle($org, $owner, ['name' => 'Empty project programme', 'channel' => 'web', 'budget' => '0', 'currency' => 'XOF', 'ends' => null, 'owner_id' => $owner->id, 'starts' => '2026-06-01']);
+        $scope = static fn (int $tenant, int $client) => DB::query()
+            ->selectRaw('CAST(? AS BIGINT) AS organization_id, CAST(? AS BIGINT) AS account_id, CAST(? AS BIGINT) AS contract_id, CAST(? AS BIGINT) AS campaign_id',
+                [$tenant, $client, $signed, $campaign]);
+        $portfolio = app(ProjectPortfolio::class);
+        $this->assertSame([], $portfolio->signedCampaignProjectCounts($org->id, $scope($org->id, $foreignAccount)));
+        $this->assertSame([], $portfolio->signedCampaignProjectCounts($org->id, $scope($foreign->id, $account)));
+        $duplicates = $scope($org->id, $account)->unionAll($scope($org->id, $account));
+        $this->assertSame([$campaign => 2], $portfolio->signedCampaignProjectCounts($org->id, $duplicates));
+        $attribution = app(CampaignAttribution::class);
+        $url = '/work/'.$org->slug.'/marketing';
+        $founder = User::findOrFail($owner->user_id);
+        $this->actingAs($founder)->get($url)->assertOk()->assertDontSee('PRIVATE SYNTHETIC TITLE')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('canSeeLinkedProjects', true)
+            ->where('campaigns.0.id', $campaign)->where('campaigns.0.linked_projects_count', 2)
+            ->where('campaigns.1.id', $empty->id)->where('campaigns.1.linked_projects_count', 0));
+        foreach (['operations_officer', 'cms_editor', 'finance_officer'] as $code) {
+            $reader = User::factory()->create();
+            $member = Membership::create(['organization_id' => $org->id, 'user_id' => $reader->id, 'status' => 'active']);
+            $role = Role::query()->where('organization_id', $org->id)->where('code', $code)->firstOrFail();
+            app(GrantRoleAssignment::class)->handle($org, $owner, ['member_id' => $member->id, 'role_id' => $role->id]);
+            $portfolio = \Mockery::mock(ProjectPortfolio::class);
+            $portfolio->shouldNotReceive('signedCampaignProjectCounts');
+            $sales = \Mockery::mock(CampaignAttribution::class);
+            $sales->shouldNotReceive('signedCampaignContracts');
+            $sales->shouldReceive('isAvailable')->andReturn(true);
+            $sales->shouldReceive('byCampaign', 'signedByCampaign', 'proposalEnquiriesByCampaign')->andReturn([]);
+            $sales->shouldReceive('totalEnquiries')->andReturn(0);
+            $this->app->instance(CampaignAttribution::class, $sales);
+
+            $this->app->instance(ProjectPortfolio::class, $portfolio);
+            $this->actingAs($reader)->get($url)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('canSeeLinkedProjects', false)->where('campaigns.0.linked_projects_count', null));
+        }
+        $this->actingAs(User::findOrFail($foreignOwner->user_id))->get($url)->assertNotFound();
+        $this->app->instance(CampaignAttribution::class, $attribution);
+        $this->app->instance(ProjectPortfolio::class, new NullProjectPortfolio);
+        $this->actingAs($founder)->get($url)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('canSeeLinkedProjects', true)->where('campaigns.0.linked_projects_count', null));
+        $this->app->instance(CampaignAttribution::class, new NullCampaignAttribution);
+        $this->actingAs($founder)->get($url)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('canSeeLinkedProjects', true)->where('campaigns.0.linked_projects_count', null));
+    }
+
     /** @return array{Organization,Membership,int} */
     private function fixture(string $slug): array
     {
@@ -112,12 +185,13 @@ final class CampaignSignedResultsTest extends TestCase
     }
 
     /** @param list<array{string,string}> $lines */
-    private function contract(Organization $org, int $opportunity, int $account, string $currency, string $ref, bool $signed, array $lines): void
+    private function contract(Organization $org, int $opportunity, int $account, string $currency, string $ref, bool $signed, array $lines): int
     {
         $proposal = DB::table('proposals')->insertGetId(['organization_id' => $org->id, 'opportunity_id' => $opportunity, 'reference' => 'PROP-'.$ref, 'revision' => 1, 'currency' => $currency, 'status' => $signed ? 'accepted' : 'sent', 'expires_on' => '2029-12-31', 'terms' => '']);
         foreach ($lines as $position => [$qty,$price]) {
             DB::table('proposal_lines')->insert(['organization_id' => $org->id, 'proposal_id' => $proposal, 'description' => 'Synthetic quote', 'quantity' => $qty, 'unit_price' => $price, 'tax_rate' => 0, 'position' => $position + 1]);
         }
-        DB::table('contracts')->insert(['organization_id' => $org->id, 'account_id' => $account, 'proposal_id' => $proposal, 'reference' => 'CON-'.$ref, 'starts' => '2026-06-01', 'signed_at' => $signed ? '2026-06-12 12:00:00' : null]);
+
+        return DB::table('contracts')->insertGetId(['organization_id' => $org->id, 'account_id' => $account, 'proposal_id' => $proposal, 'reference' => 'CON-'.$ref, 'starts' => '2026-06-01', 'signed_at' => $signed ? '2026-06-12 12:00:00' : null]);
     }
 }

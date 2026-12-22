@@ -44,6 +44,7 @@ type Props = {
         enquiries_count: number | null;
         converted_count: number | null;
         proposal_enquiries_count: number | null;
+        linked_projects_count: number | null;
         signed_results?:
             | { currency: string; contracts: number; value: string | null }[]
             | null;
@@ -52,6 +53,7 @@ type Props = {
     canManage: boolean;
     attributionAvailable: boolean;
     canSeeSignedResults: boolean;
+    canSeeLinkedProjects: boolean;
     pageResults:
         | { page: string | null; enquiries: number; opportunities: number }[]
         | null;
@@ -240,6 +242,7 @@ export default function MarketingIndex({
     canManage,
     attributionAvailable,
     canSeeSignedResults,
+    canSeeLinkedProjects,
     pageResults,
 }: Props) {
     const formatter = useFormat();
@@ -269,6 +272,16 @@ export default function MarketingIndex({
             </div>
         );
     };
+    const linkedProjects = (count: number | null) =>
+        canSeeLinkedProjects && (
+            <small className="mk-linked-count">
+                {count === null
+                    ? t('Linked projects unavailable')
+                    : t('Linked projects: :count', {
+                          count: formatter.number(count),
+                      })}
+            </small>
+        );
     const root = '/work/' + organization.slug;
     const base = root + '/marketing/campaigns';
     const [edit, setEdit] = useState<Campaign>();
@@ -443,6 +456,9 @@ export default function MarketingIndex({
             {!attributionAvailable && (
                 <p className="mk-results-unavailable">
                     {t('Sales results unavailable.')}
+                    {canSeeLinkedProjects && (
+                        <> {t('Linked projects unavailable')}</>
+                    )}
                 </p>
             )}
             <DataTable
@@ -486,6 +502,9 @@ export default function MarketingIndex({
                                         </small>
                                         <small>{t('Signed contracts')}</small>
                                         {signedSummary(c)}
+                                        {linkedProjects(
+                                            c.linked_projects_count,
+                                        )}
                                     </div>
                                 )}
                                 {isOverdue(c) && (
@@ -566,8 +585,14 @@ export default function MarketingIndex({
                                                   `${row.contracts} · ${row.value ?? t('Value unavailable')} ${row.currency}`,
                                           )
                                           .join('; ') ?? '',
-                                  render: (c: (typeof shown)[number]) =>
-                                      signedSummary(c),
+                                  render: (c: (typeof shown)[number]) => (
+                                      <div>
+                                          {signedSummary(c)}
+                                          {linkedProjects(
+                                              c.linked_projects_count,
+                                          )}
+                                      </div>
+                                  ),
                                   sortable: false,
                                   phone: 'hide' as const,
                               },

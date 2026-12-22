@@ -5,6 +5,7 @@ namespace Modules\Delivery\Services\Contracts;
 use App\Contracts\Delivery\ClientProjects;
 use App\Contracts\Delivery\ProjectPortfolio;
 use App\Contracts\Delivery\ProjectSummary;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Modules\Delivery\Actions\EnsureStandardLanes;
 use Modules\Delivery\Models\Project;
@@ -33,6 +34,16 @@ final class DeliveryProjectPortfolio implements ProjectPortfolio
         }
 
         return $rows;
+    }
+
+    public function signedCampaignProjectCounts(int $organizationId, Builder $signedContracts): array
+    {
+        return DB::table('projects as p')
+            ->joinSub($signedContracts, 'signed', fn ($join) => $join->on('signed.organization_id', '=', 'p.organization_id')
+                ->on('signed.account_id', '=', 'p.account_id')->on('signed.contract_id', '=', 'p.contract_id'))
+            ->where('p.organization_id', $organizationId)->groupBy('signed.campaign_id')
+            ->select('signed.campaign_id')->selectRaw('COUNT(DISTINCT p.id) as project_count')
+            ->pluck('project_count', 'campaign_id')->mapWithKeys(fn ($count, $campaign) => [(int) $campaign => (int) $count])->all();
     }
 
     public function taskStatusCounts(int $organizationId): array
