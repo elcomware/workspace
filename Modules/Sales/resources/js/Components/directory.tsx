@@ -396,6 +396,7 @@ export function EnquiryForm({
     repeat?: boolean;
 }) {
     const formatter = useFormat();
+    const { t } = useT();
     const checks = useDuplicateChecks(c);
     const edit = lead && !repeat;
     const [busy, setBusy] = useState(false);
@@ -417,15 +418,15 @@ export function EnquiryForm({
         const get = (name: string) => fieldText(form, name);
         if (!get('name') || !get('objective') || !get('contact'))
             return setError(
-                'Add a contact name, reply address and project brief.',
+                t('Add a contact name, reply address and project brief.'),
             );
         if (channel !== 'email' && !/^\+?[\d ().-]+$/.test(get('contact')))
-            return setError('Use a phone number for this contact method.');
+            return setError(t('Use a phone number for this contact method.'));
         if (
             channel !== 'email' &&
             !/^\d{7,15}$/.test(get('contact').replace(/\D/g, ''))
         )
-            return setError('Enter between 7 and 15 digits.');
+            return setError(t('Enter between 7 and 15 digits.'));
         if (
             !edit &&
             !repeat &&
@@ -437,7 +438,9 @@ export function EnquiryForm({
             )
         )
             return setError(
-                'This contact already has an identical brief. Open that enquiry or add a different need.',
+                t(
+                    'This contact already has an identical brief. Open that enquiry or add a different need.',
+                ),
             );
         const selected = form
             .getAll('catalogue')
@@ -485,26 +488,28 @@ export function EnquiryForm({
         : 0;
     return (
         <Dialog
-            label={
+            label={t(
                 edit
                     ? 'Edit contact and brief'
                     : c.view === 'contacts'
                       ? 'Add a contact and enquiry'
-                      : 'New enquiry'
-            }
+                      : 'New enquiry',
+            )}
+            closeLabel={t('Close')}
             close={close}
         >
             <form onSubmit={save}>
                 <p className="sales-help">
                     {linked > 1
-                        ? 'Contact changes apply to all ' +
-                          linked +
-                          ' enquiries linked to this address.'
-                        : 'Record the brief as the client described it.'}
+                        ? t(
+                              'Contact changes apply to all :count enquiries linked to this address.',
+                              { count: formatter.number(linked) },
+                          )
+                        : t('Record the brief as the client described it.')}
                 </p>
                 <div className="sales-grid">
                     <label>
-                        Contact name
+                        {t('Contact name')}
                         <input
                             name="name"
                             required
@@ -513,7 +518,7 @@ export function EnquiryForm({
                         />
                     </label>
                     <label>
-                        Organisation
+                        {t('Organisation')}
                         <input
                             name="organisation"
                             defaultValue={lead?.organisation}
@@ -521,7 +526,7 @@ export function EnquiryForm({
                         />
                     </label>
                     <label>
-                        Preferred channel
+                        {t('Preferred channel')}
                         <select
                             name="preferred"
                             value={channel}
@@ -529,13 +534,17 @@ export function EnquiryForm({
                         >
                             {Object.entries(channels).map(([key, name]) => (
                                 <option value={key} key={key}>
-                                    {name}
+                                    {t(name)}
                                 </option>
                             ))}
                         </select>
                     </label>
                     <label>
-                        {channel === 'email' ? 'Email address' : 'Phone number'}
+                        {t(
+                            channel === 'email'
+                                ? 'Email address'
+                                : 'Phone number',
+                        )}
                         <input
                             key={channel}
                             name="contact"
@@ -553,7 +562,7 @@ export function EnquiryForm({
                         />
                     </label>
                     <label>
-                        Service
+                        {t('Service')}
                         <select
                             name="service"
                             disabled={agreed}
@@ -561,44 +570,47 @@ export function EnquiryForm({
                         >
                             {Object.entries(serviceNames).map(([key, name]) => (
                                 <option value={key} key={key}>
-                                    {name}
+                                    {t(name)}
                                 </option>
                             ))}
                         </select>
                     </label>
                     <label>
-                        Project type
+                        {t('Project type')}
                         <select
                             name="goal"
                             defaultValue={initial?.goal || 'unsure'}
                         >
                             {Object.entries(goals).map(([key, name]) => (
                                 <option key={key} value={key}>
-                                    {name}
+                                    {t(name)}
                                 </option>
                             ))}
                         </select>
                     </label>
                     <label className="sales-wide">
-                        Project brief
+                        {t('Project brief')}
                         <textarea
                             name="objective"
                             rows={3}
                             defaultValue={initial?.objective}
                             required
                             maxLength={2500}
-                            placeholder="What should change for the client?"
+                            placeholder={t(
+                                'What should change for the client?',
+                            )}
                         />
                     </label>
                     {agreed ? (
                         <p className="sales-wide sales-help">
-                            Your proposal holds the agreed items. Revise it
-                            there to keep scope and pricing together.
+                            {t(
+                                'Your proposal holds the agreed items. Revise it there to keep scope and pricing together.',
+                            )}
                         </p>
                     ) : (
                         <div className="sales-wide sales-scope">
                             <label>
-                                Proposed deliverables
+                                {t('Proposed deliverables')}
                                 <textarea
                                     name="deliverables"
                                     rows={2}
@@ -609,13 +621,15 @@ export function EnquiryForm({
                                         )
                                         .map((o) => o.label)
                                         .join('\n')}
-                                    placeholder="One custom item per line. Price each item in the proposal."
+                                    placeholder={t(
+                                        'One custom item per line. Price each item in the proposal.',
+                                    )}
                                 />
                             </label>
                             {!!standardItems.length && (
                                 <details open={!!checkedItems.length}>
                                     <summary>
-                                        Choose from the service catalogue
+                                        {t('Choose from the service catalogue')}
                                     </summary>
                                     {standardItems.map((o) => (
                                         <label key={o.id}>
@@ -642,29 +656,29 @@ export function EnquiryForm({
                         </div>
                     )}
                     <label>
-                        Budget
+                        {t('Budget')}
                         <input
                             name="budget"
                             defaultValue={initial?.budget}
                             maxLength={120}
-                            placeholder="Range and currency"
+                            placeholder={t('Range and currency')}
                         />
                     </label>
                     <label>
-                        Timeframe
+                        {t('Timeframe')}
                         <select
                             name="timeframe"
                             defaultValue={initial?.timeframe || 'flexible'}
                         >
                             {Object.entries(timeframes).map(([key, name]) => (
                                 <option key={key} value={key}>
-                                    {name}
+                                    {t(name)}
                                 </option>
                             ))}
                         </select>
                     </label>
                     <label>
-                        Owner
+                        {t('Owner')}
                         <select
                             name="owner"
                             defaultValue={initial?.owner || c.currentMemberId}
@@ -673,7 +687,7 @@ export function EnquiryForm({
                         </select>
                     </label>
                     <label>
-                        Source
+                        {t('Source')}
                         <input
                             name="source"
                             list="prospect-sources"
@@ -705,10 +719,10 @@ export function EnquiryForm({
                 )}
                 <div className="sales-end">
                     <button type="button" className="sales-btn" onClick={close}>
-                        Cancel
+                        {t('Cancel')}
                     </button>
                     <button className="sales-btn sales-primary" disabled={busy}>
-                        {edit ? 'Save changes' : 'Create enquiry'}
+                        {t(edit ? 'Save changes' : 'Create enquiry')}
                     </button>
                 </div>
             </form>
@@ -717,6 +731,19 @@ export function EnquiryForm({
 }
 
 type Row = Lead & { contactOnly?: boolean };
+
+function salesStageLabel(value: string): string {
+    switch (value) {
+        case 'Discovery':
+            return 'Sales stage: Discovery';
+        case 'Won':
+            return 'Sales stage: Won';
+        case 'Lost':
+            return 'Sales stage: Lost';
+        default:
+            return value;
+    }
+}
 
 function PipelineTable({
     c,
@@ -732,6 +759,7 @@ function PipelineTable({
     addFor: (row: Row) => void;
 }) {
     const formatter = useFormat();
+    const { t } = useT();
     const {
         url,
         props: { contactPage },
@@ -747,7 +775,7 @@ function PipelineTable({
     }
     return (
         <DataTable
-            title={contacts ? 'Contact directory' : 'Opportunity register'}
+            title={t(contacts ? 'Contact directory' : 'Opportunity register')}
             rows={records}
             serverState={contacts ? contactPage.state : undefined}
             onQueryChange={
@@ -764,7 +792,7 @@ function PipelineTable({
             columns={[
                 {
                     key: 'name',
-                    label: contacts ? 'Contact' : 'Organisation',
+                    label: t(contacts ? 'Contact' : 'Organisation'),
                     value: (l) => (contacts ? l.name : title(l)),
                     render: (l) => (
                         <div>
@@ -784,26 +812,34 @@ function PipelineTable({
                 },
                 {
                     key: 'about',
-                    label: contacts ? 'Address' : 'Service',
+                    label: t(contacts ? 'Address' : 'Service'),
                     value: (l) =>
                         contacts ? l.contact : serviceNames[l.service],
                     filter: !contacts,
+                    facetLabel: (value) => t(value),
+                    render: (l) =>
+                        contacts ? l.contact : t(serviceNames[l.service]),
                 },
                 {
                     key: 'source',
-                    label: 'Source',
+                    label: t('Source'),
                     value: (l) => l.source,
                     filter: true,
+                    render: (l) =>
+                        l.contactOnly ? t('Account contact') : l.source,
                 },
                 {
                     key: 'owner',
-                    label: 'Owner',
+                    label: t('Owner'),
                     value: (l) => person(c, l.owner),
                     filter: true,
+                    render: (l) =>
+                        c.members.find((m) => m.id === l.owner)?.name ||
+                        t('Unassigned'),
                 },
                 {
                     key: 'follow',
-                    label: contacts ? 'Enquiries' : 'Follow-up',
+                    label: t(contacts ? 'Enquiries' : 'Follow-up'),
                     value: (l) =>
                         contacts
                             ? l.contactOnly
@@ -818,16 +854,26 @@ function PipelineTable({
                                 ? 0
                                 : count(l)
                             : isOpen(l)
-                              ? stamp(formatter, l.followUp)
-                              : 'Closed',
+                              ? l.followUp
+                                  ? stamp(formatter, l.followUp)
+                                  : t('No date')
+                              : t('Closed'),
                 },
                 {
                     key: 'stage',
-                    label: 'Stage',
+                    label: t('Stage'),
                     value: (l) => (l.contactOnly ? 'Contact' : l.stage),
                     filter: true,
+                    facetLabel: (value) => t(salesStageLabel(value)),
                     render: (l) =>
-                        l.contactOnly ? '—' : <Badge value={l.stage} />,
+                        l.contactOnly ? (
+                            '—'
+                        ) : (
+                            <Badge
+                                value={l.stage}
+                                label={t(salesStageLabel(l.stage))}
+                            />
+                        ),
                 },
             ]}
             actions={(l) => {
@@ -837,7 +883,7 @@ function PipelineTable({
                         : [
                               {
                                   icon: actionIcons.add,
-                                  label: 'Add enquiry',
+                                  label: t('Add enquiry'),
                                   run: () => addFor(l),
                               },
                           ];
@@ -845,28 +891,28 @@ function PipelineTable({
                 return [
                     {
                         icon: actionIcons.open,
-                        label: 'View details',
+                        label: t('View details'),
                         run: () => c.go(c.view, l.id),
                     },
                     ...(c.canManage
                         ? [
                               {
                                   icon: actionIcons.draft,
-                                  label: 'Draft outreach',
+                                  label: t('Draft outreach'),
                                   run: () => draftNote(c, l),
                               },
                           ]
                         : []),
                     {
                         icon: actionIcons.message,
-                        label: 'Messages',
+                        label: t('Messages'),
                         run: () => c.go('inbox'),
                     },
                     ...(l.projectId
                         ? [
                               {
                                   icon: actionIcons.project,
-                                  label: 'Open project',
+                                  label: t('Open project'),
                                   run: () =>
                                       c.go(
                                           'projects',
@@ -882,8 +928,8 @@ function PipelineTable({
                                       ? actionIcons.proposal
                                       : actionIcons.add,
                                   label: q
-                                      ? 'Open proposal'
-                                      : 'Create proposal',
+                                      ? t('Open proposal')
+                                      : t('Create proposal'),
                                   run: () => c.go('proposals', q?.id || l.id),
                               },
                           ]
@@ -892,7 +938,7 @@ function PipelineTable({
                         ? [
                               {
                                   icon: actionIcons.start,
-                                  label: 'Start discovery',
+                                  label: t('Start discovery'),
                                   run: () => move(l.id, 'Discovery'),
                               },
                           ]
@@ -901,7 +947,7 @@ function PipelineTable({
                         ? [
                               {
                                   icon: actionIcons.reopen,
-                                  label: 'Reopen enquiry',
+                                  label: t('Reopen enquiry'),
                                   run: () => move(l.id, 'New'),
                               },
                           ]
@@ -914,12 +960,12 @@ function PipelineTable({
                     : [
                           {
                               icon: actionIcons.assign,
-                              label: 'Assign open enquiries to me',
+                              label: t('Assign open enquiries to me'),
                               run: (rows) => assign(rows, false),
                           },
                           {
                               icon: actionIcons.followUp,
-                              label: 'Follow up open enquiries tomorrow',
+                              label: t('Follow up open enquiries tomorrow'),
                               run: (rows) => assign(rows, true),
                           },
                       ]
@@ -930,6 +976,7 @@ function PipelineTable({
 
 function SourceReport({ c }: { c: Ctx }) {
     const formatter = useFormat();
+    const { t } = useT();
     const sources = Array.from(new Set(c.leads.map((l) => l.source))).map(
         (source) => {
             const leads = c.leads.filter((l) => l.source === source);
@@ -959,28 +1006,44 @@ function SourceReport({ c }: { c: Ctx }) {
     return (
         <details className="sales-sources">
             <summary>
-                Source performance · {sources.length}{' '}
-                {sources.length === 1 ? 'channel' : 'channels'}
+                {t('Source performance · :count', {
+                    count: formatter.number(sources.length),
+                })}
             </summary>
 
             <DataTable
-                title="Acquisition channels"
-                help="Win rate counts won enquiries as a share of all decided enquiries. Accepted value comes from approved proposals across the full pipeline."
+                title={t('Acquisition channels')}
+                help={t(
+                    'Win rate counts won enquiries as a share of all decided enquiries. Accepted value comes from approved proposals across the full pipeline.',
+                )}
                 rows={sources}
                 columns={[
-                    { key: 'source', label: 'Channel', value: (r) => r.source },
-                    { key: 'leads', label: 'Enquiries', value: (r) => r.leads },
-                    { key: 'won', label: 'Won', value: (r) => r.won },
-                    { key: 'closed', label: 'Decided', value: (r) => r.closed },
+                    {
+                        key: 'source',
+                        label: t('Channel'),
+                        value: (r) => r.source,
+                    },
+                    {
+                        key: 'leads',
+                        label: t('Enquiries'),
+                        value: (r) => r.leads,
+                    },
+                    { key: 'won', label: t('Won'), value: (r) => r.won },
+                    {
+                        key: 'closed',
+                        label: t('Decided'),
+                        value: (r) => r.closed,
+                    },
                     {
                         key: 'rate',
-                        label: 'Win rate',
+                        label: t('Win rate'),
                         value: (r) => r.rate,
-                        render: (r) => (r.rate < 0 ? 'Pending' : r.rate + '%'),
+                        render: (r) =>
+                            r.rate < 0 ? t('Pending') : r.rate + '%',
                     },
                     {
                         key: 'value',
-                        label: 'Accepted',
+                        label: t('Accepted'),
                         value: (r) => r.accepted,
                         render: (r) =>
                             money(
@@ -1090,7 +1153,9 @@ export function Directory({ c }: { c: Ctx }) {
         if (!l || l.stage === target) return;
         if (target === 'Won') {
             setMessage(
-                'Open the enquiry and accept its proposal in the client preview to sign the contract.',
+                t(
+                    'Open the enquiry and accept its proposal in the client preview to sign the contract.',
+                ),
             );
             return;
         }
@@ -1109,7 +1174,7 @@ export function Directory({ c }: { c: Ctx }) {
                             <span>
                                 <UsersRound />{' '}
                                 <strong>{contactPage.state.total}</strong>{' '}
-                                contacts
+                                {t('contacts')}
                             </span>
                             <span>
                                 <Building2 />{' '}
@@ -1126,7 +1191,7 @@ export function Directory({ c }: { c: Ctx }) {
                                         ).size
                                     }
                                 </strong>{' '}
-                                organisations on this page
+                                {t('organisations on this page')}
                             </span>
                         </div>
                     ) : (
@@ -1138,10 +1203,10 @@ export function Directory({ c }: { c: Ctx }) {
                                 <Handshake size={22} aria-hidden="true" />
                             </span>
                             <h1>{t('Sales pipeline')}</h1>
-                            <HelpTip label="Sales stages">
-                                Open an enquiry to edit its stage. When the
-                                client accepts a shared proposal, the enquiry
-                                moves to Won and its contract is signed.
+                            <HelpTip label={t('Sales stages')}>
+                                {t(
+                                    'Open an enquiry to edit its stage. When the client accepts a shared proposal, the enquiry moves to Won and its contract is signed.',
+                                )}
                             </HelpTip>
                         </div>
                     )}
@@ -1149,18 +1214,18 @@ export function Directory({ c }: { c: Ctx }) {
                 <div className="sales-actions">
                     {list && !contacts && (find || stage || owner || due) && (
                         <button className="sales-link" onClick={reset}>
-                            Clear board filters
+                            {t('Clear board filters')}
                         </button>
                     )}
                     {!contacts && (
                         <div
                             className="sales-toggle"
                             role="group"
-                            aria-label="Pipeline view"
+                            aria-label={t('Pipeline view')}
                         >
                             <button
                                 className="sales-icon"
-                                aria-label="Board view"
+                                aria-label={t('Board view')}
                                 aria-pressed={!list}
                                 onClick={() => {
                                     setList(false);
@@ -1172,7 +1237,7 @@ export function Directory({ c }: { c: Ctx }) {
                             </button>
                             <button
                                 className="sales-icon"
-                                aria-label="List view"
+                                aria-label={t('List view')}
                                 aria-pressed={list}
                                 onClick={() => setList(true)}
                             >
@@ -1184,7 +1249,7 @@ export function Directory({ c }: { c: Ctx }) {
                         <>
                             <button
                                 className="sales-btn sales-import-btn"
-                                aria-label="Import prospects"
+                                aria-label={t('Import prospects')}
                                 onClick={() =>
                                     withDuplicateChecks(() =>
                                         setImporting(true),
@@ -1192,7 +1257,7 @@ export function Directory({ c }: { c: Ctx }) {
                                 }
                             >
                                 <Upload />
-                                <span>Import prospects</span>
+                                <span>{t('Import prospects')}</span>
                             </button>
                             {(contacts || c.leads.length > 0) && (
                                 <button
@@ -1204,7 +1269,11 @@ export function Directory({ c }: { c: Ctx }) {
                                     }
                                 >
                                     <Plus />
-                                    {contacts ? 'Add contact' : 'New enquiry'}
+                                    {t(
+                                        contacts
+                                            ? 'Add contact'
+                                            : 'New enquiry',
+                                    )}
                                 </button>
                             )}
                         </>
@@ -1310,8 +1379,8 @@ export function Directory({ c }: { c: Ctx }) {
                     <label className="sales-search">
                         <Search />
                         <input
-                            aria-label="Search enquiries"
-                            placeholder="Search people, clients or briefs"
+                            aria-label={t('Search enquiries')}
+                            placeholder={t('Search people, clients or briefs')}
                             type="search"
                             value={find}
                             onChange={(e) => setFind(e.target.value)}
@@ -1319,11 +1388,11 @@ export function Directory({ c }: { c: Ctx }) {
                     </label>
                     <select
                         className="sales-select"
-                        aria-label="Filter by owner"
+                        aria-label={t('Filter by owner')}
                         value={owner}
                         onChange={(e) => setOwner(e.target.value)}
                     >
-                        <option value="">All owners</option>
+                        <option value="">{t('All owners')}</option>
                         <OwnerOptions members={c.members} />
                     </select>
                     <button
@@ -1332,7 +1401,9 @@ export function Directory({ c }: { c: Ctx }) {
                         onClick={() => setDue(!due)}
                     >
                         <CalendarDays />
-                        Due now · {dueCount}
+                        {t('Due now · :count', {
+                            count: formatter.number(dueCount),
+                        })}
                     </button>
                     {cards.switcher}
                 </div>
@@ -1418,11 +1489,13 @@ export function Directory({ c }: { c: Ctx }) {
                                     }}
                                 >
                                     <h3 data-lane={lane}>
-                                        {lane}
+                                        {t(salesStageLabel(lane))}
                                         <span>{group.length}</span>
                                     </h3>
                                     {group.length === 0 && (
-                                        <p className="sales-slot">{help[i]}</p>
+                                        <p className="sales-slot">
+                                            {t(help[i])}
+                                        </p>
                                     )}
                                     {group.map((l) => {
                                         const quote = current(c, l);
@@ -1466,12 +1539,12 @@ export function Directory({ c }: { c: Ctx }) {
                                                                     l.service
                                                                 }
                                                             >
-                                                                {
+                                                                {t(
                                                                     serviceNames[
                                                                         l
                                                                             .service
-                                                                    ]
-                                                                }
+                                                                    ],
+                                                                )}
                                                             </span>
                                                             {isOpen(l) && (
                                                                 <GripVertical aria-hidden="true" />
@@ -1491,8 +1564,9 @@ export function Directory({ c }: { c: Ctx }) {
                                                             isOpen(l) && (
                                                                 <div className="sales-next">
                                                                     <strong>
-                                                                        Next
-                                                                        step
+                                                                        {t(
+                                                                            'Next step',
+                                                                        )}
                                                                     </strong>
                                                                     <p>
                                                                         {
@@ -1510,12 +1584,15 @@ export function Directory({ c }: { c: Ctx }) {
                                                                           quote.total,
                                                                           quote.currency,
                                                                       )
-                                                                    : 'Budget · ' +
+                                                                    : t(
+                                                                          'Budget',
+                                                                      ) +
+                                                                      ' · ' +
                                                                       l.budget}
                                                             </b>
                                                         )}
                                                         <span>
-                                                            Owner ·{' '}
+                                                            {t('Owner')} ·{' '}
                                                             {person(c, l.owner)}
                                                         </span>
                                                         <button
@@ -1528,7 +1605,7 @@ export function Directory({ c }: { c: Ctx }) {
                                                                 )
                                                             }
                                                         >
-                                                            Open enquiry{' '}
+                                                            {t('Open enquiry')}{' '}
                                                             <ArrowUpRight aria-hidden="true" />
                                                         </button>
                                                     </div>
@@ -1547,15 +1624,23 @@ export function Directory({ c }: { c: Ctx }) {
                                                         {l.stage === 'Won' ? (
                                                             <>
                                                                 <BadgeCheck />
-                                                                Won
+                                                                {t(
+                                                                    salesStageLabel(
+                                                                        'Won',
+                                                                    ),
+                                                                )}
                                                             </>
                                                         ) : (
                                                             <>
                                                                 <CalendarDays />
-                                                                {stamp(
-                                                                    formatter,
-                                                                    l.followUp,
-                                                                )}
+                                                                {l.followUp
+                                                                    ? stamp(
+                                                                          formatter,
+                                                                          l.followUp,
+                                                                      )
+                                                                    : t(
+                                                                          'No date',
+                                                                      )}
                                                             </>
                                                         )}
                                                     </span>
@@ -1582,7 +1667,9 @@ export function Directory({ c }: { c: Ctx }) {
                                     setStage('Lost');
                                 }}
                             >
-                                Lost enquiries ({lost})
+                                {t('Lost enquiries (:count)', {
+                                    count: formatter.number(lost),
+                                })}
                             </button>
                         </div>
                     )}
