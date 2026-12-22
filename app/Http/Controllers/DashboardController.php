@@ -53,7 +53,13 @@ class DashboardController extends Controller
         $user = $request->user();
         $today = now($user->timezone)->toDateString();
 
-        $organization = Organization::query()
+        $view = match ($request->query('view')) {
+            'mine' => 'mine',
+            'notebook' => 'notebook',
+            default => 'overview',
+        };
+
+        $organization = $view === 'notebook' ? null : Organization::query()
             ->whereHas('memberships', fn ($q) => $q->where('user_id', $user->id)->where('status', 'active'))
             ->orderBy('name')
             ->first(['id', 'name', 'slug', 'currency']);
@@ -63,9 +69,6 @@ class DashboardController extends Controller
             $membership = $access->activeMembership($user, $organization);
             $permissions = $membership !== null ? array_values($access->effectivePermissionCodes($membership)) : [];
             $memberId = $membership?->id;
-            $context = new PriorityContext($organization->id, $organization->slug, $user->id, $memberId, $permissions, $today);
-            $queues = $people->queues($organization->id);
-            $unread = $inbox->unreadCount($user->id, $organization->id);
 
             $workspace = [
                 'organization' => ['name' => $organization->name, 'slug' => $organization->slug, 'currency' => $organization->currency],
@@ -79,20 +82,38 @@ class DashboardController extends Controller
                 'members' => collect($directory->displayNames($organization->id))
                     ->map(fn (string $name, int $id) => ['id' => $id, 'name' => $name])->values()->all(),
                 'portfolio' => $delivery->portfolio($organization->id),
-                'pipeline' => $sales->summary($organization->id),
-                'scorecard' => $strategy->year($organization->id, (int) substr($today, 0, 4)),
-                'priorities' => $feed->for($context),
-                'desk' => [
-                    'applications' => $queues->applicationsInReview,
-                    'onboarding' => $queues->activeOnboarding,
-                    'leave' => $queues->leaveRequests,
-                    'invoices' => $finance->openInvoices($organization->id),
-                    'support' => $support->openRequests($organization->id),
-                    'campaigns' => $marketing->activeCampaigns($organization->id),
-                    'approvals' => $approvals->awaiting($organization->id, $memberId),
-                    'unread' => new Tally($unread, $unread),
-                ],
             ];
+
+            if ($view === 'overview') {
+                $context = new PriorityContext($organization->id, $organization->slug, $user->id, $memberId, $permissions, $today);
+                $queues = $people->queues($organization->id);
+                $unread = $inbox->unreadCount($user->id, $organization->id);
+                $workspace += [
+                    'pipeline' => $sales->summary($organization->id),
+                    'scorecard' => $strategy->year($organization->id, (int) substr($today, 0, 4)),
+                    'priorities' => $feed->for($context),
+                    'desk' => [
+                        'applications' => $queues->applicationsInReview,
+                        'onboarding' => $queues->activeOnboarding,
+                        'leave' => $queues->leaveRequests,
+                        'invoices' => $finance->openInvoices($organization->id),
+                        'support' => $support->openRequests($organization->id),
+                        'campaigns' => $marketing->activeCampaigns($organization->id),
+                        'approvals' => $approvals->awaiting($organization->id, $memberId),
+                        'unread' => new Tally($unread, $unread),
+                    ],
+                ];
+            }
+        }
+
+        if ($workspace !== null) {
+            return Inertia::render('dashboard', [
+                'view' => $view,
+                'today' => $today,
+                'overview' => $workspace,
+                'week' => [],
+                'notes' => [],
+            ]);
         }
 
         $start = now($user->timezone)->startOfDay()->subDays(6);
@@ -101,6 +122,7 @@ class DashboardController extends Controller
             ->countBy(fn ($t) => Carbon::parse($t)->setTimezone($user->timezone)->toDateString());
 
         return Inertia::render('dashboard', [
+            'view' => $view,
             'today' => $today,
             'overview' => $workspace,
             'week' => array_map(function (int $i) use ($start, $counts): array {

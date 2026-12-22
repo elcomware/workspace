@@ -1,7 +1,7 @@
 import { router } from '@inertiajs/react';
 import { X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { type Panel, type Project, type Task, work } from './types';
+import { type WorkPanel, type Project, type Task, work } from './types';
 
 export type TaskModal = { project: Project; task?: Task };
 
@@ -173,7 +173,7 @@ export function send(
 }
 
 /** Move a task to the board lane of the chosen status (Delivery tasks.move). */
-export function moveTask(panel: Panel, task: Task, status: string) {
+export function moveTask(panel: WorkPanel, task: Task, status: string) {
     const project = panel.portfolio.projects.find(
         (p) => p.id === task.projectId,
     );
@@ -204,7 +204,7 @@ export function TaskEditor({
     modal,
     close,
 }: {
-    panel: Panel;
+    panel: WorkPanel;
     modal: TaskModal;
     close: () => void;
 }) {

@@ -100,13 +100,21 @@ export type Workspace = {
     >;
 };
 
+export type WorkDesk = Pick<
+    Workspace,
+    'organization' | 'me' | 'members' | 'portfolio'
+>;
+export type WorkPanel = WorkDesk & { today: string };
+
 export type DashboardProps = {
     today: string;
-    /** Named `overview` because `workspace` is the shell's shared prop. */
-    overview: Workspace | null;
     week: { day: string; count: number }[];
     notes: { id: number; content: JSONContent; created: string }[];
-};
+} & (
+    | { view: 'overview'; overview: Workspace | null }
+    | { view: 'mine'; overview: WorkDesk | null }
+    | { view: 'notebook'; overview: null }
+);
 
 /** Everything a dashboard panel needs; mirrors the prototype's PanelProps. */
 export type Panel = Workspace & { today: string };

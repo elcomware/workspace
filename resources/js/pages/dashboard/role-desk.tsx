@@ -44,7 +44,7 @@ import { useState } from 'react';
 import { HelpTip } from '@/components/v11/HelpTip';
 import { DashboardGrid } from './layout';
 import { moveTask } from './task-editor';
-import { type Panel, type Task, type Tally, work } from './types';
+import { type Panel, type WorkPanel, type Task, type Tally, work } from './types';
 
 /** Role profiles of the prototype (scripts/roles.mjs). */
 const profiles: Record<string, { title: string; summary: string }> = {
@@ -341,7 +341,7 @@ const formatDate = (formatter: Formatter, iso: string | null) =>
         ? formatter.dateShort(iso)
         : 'No date';
 
-function Assignment({ panel, task }: { panel: Panel; task: Task }) {
+function Assignment({ panel, task }: { panel: WorkPanel; task: Task }) {
     const formatter = useFormat();
     const [busy, setBusy] = useState(false);
     const [status, setStatus] = useState<string>(task.status);
@@ -450,7 +450,7 @@ export function Assignments({
     panel,
     focus,
 }: {
-    panel: Panel;
+    panel: WorkPanel;
     focus?: number;
 }) {
     const mine = panel.portfolio.tasks

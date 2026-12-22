@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\PersonalNote;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -44,7 +45,10 @@ class DashboardTest extends TestCase
                 ->has('overview.pipeline.proposalsAwaitingDecision')
                 ->has('overview.scorecard.areas')
                 ->has('overview.priorities')
-                ->has('overview.desk'));
+                ->has('overview.desk')
+                ->where('view', 'overview')
+                ->has('notes', 0)
+                ->has('week', 0));
     }
 
     public function test_my_work_view_loads_for_member()
@@ -59,6 +63,50 @@ class DashboardTest extends TestCase
                 ->component('dashboard')
                 ->where('overview.organization.slug', 'work-demo')
                 ->has('overview.portfolio.tasks')
-                ->has('overview.priorities'));
+                ->has('overview.members')
+                ->where('view', 'mine')
+                ->missing('overview.priorities')
+                ->missing('overview.scorecard')
+                ->missing('overview.pipeline')
+                ->missing('overview.desk')
+                ->has('notes', 0));
+    }
+
+    public function test_notebook_does_not_load_organisation_dashboard_data()
+    {
+        $user = User::factory()->create();
+        app(BootstrapOrganization::class)->handle($user, 'Notebook Demo', 'notebook-demo');
+        $content = ['type' => 'doc', 'content' => [['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'My private note']]]]];
+        $note = PersonalNote::create(['user_id' => $user->id, 'content' => $content]);
+        PersonalNote::create(['user_id' => User::factory()->create()->id, 'content' => $content]);
+
+        $this->actingAs($user)->get('/dashboard')->assertInertia(fn (Assert $page) => $page->has('notes', 0));
+        $this->actingAs($user)->get('/dashboard?view=mine')->assertInertia(fn (Assert $page) => $page->has('notes', 0));
+
+        $this->actingAs($user)
+            ->get('/dashboard?view=notebook')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('dashboard')
+                ->where('view', 'notebook')
+                ->where('overview', null)
+                ->has('week', 7)
+                ->has('notes', 1)
+                ->where('notes.0.id', $note->id)
+                ->where('notes.0.content', $content));
+    }
+
+    public function test_no_organisation_still_gets_notebook_fallback()
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get('/dashboard')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('dashboard')
+                ->where('overview', null)
+                ->has('week', 7)
+                ->has('notes'));
     }
 }
