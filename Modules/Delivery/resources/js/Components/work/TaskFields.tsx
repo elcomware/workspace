@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import {
     MemberPicker,
     StatusChip,
@@ -29,10 +30,11 @@ export function changeField(p: ViewProps, t: Row, key: Field, value: string) {
     );
 }
 export function TaskStatus({ p, t }: Props) {
+    const { t: translate } = useT();
     return (
         <StatusChip
-            label={'Status of ' + t.title}
-            options={lanes}
+            label={translate('Status of :task', { task: t.title })}
+            options={lanes.map((value) => ({ value, label: translate(value) }))}
             value={t.status}
             onChange={
                 p.edit ? (v) => changeField(p, t, 'status', v) : undefined
@@ -41,9 +43,11 @@ export function TaskStatus({ p, t }: Props) {
     );
 }
 export function TaskOwner({ p, t }: Props) {
+    const { t: translate } = useT();
     return (
         <MemberPicker
-            label={'Owner of ' + t.title}
+            label={translate('Owner of :task', { task: t.title })}
+            placeholder={translate('Unassigned')}
             members={p.members}
             value={t.assignee}
             disabled={!p.edit}
@@ -52,10 +56,14 @@ export function TaskOwner({ p, t }: Props) {
     );
 }
 export function TaskPriority({ p, t }: Props) {
+    const { t: translate } = useT();
     return (
         <StatusChip
-            label={'Priority of ' + t.title}
-            options={priorities}
+            label={translate('Priority of :task', { task: t.title })}
+            options={priorities.map((value) => ({
+                value,
+                label: translate(value),
+            }))}
             value={t.priority}
             onChange={
                 p.edit ? (v) => changeField(p, t, 'priority', v) : undefined

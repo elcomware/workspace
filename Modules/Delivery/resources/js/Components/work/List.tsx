@@ -1,107 +1,104 @@
 import { useFormat } from '@/lib/format';
-import { useWidth } from '@/components/v11/charts';
+import { useT } from '@/lib/i18n';
 import { tableVisit } from '@/components/v11/tableVisit';
 import { usePage } from '@inertiajs/react';
 import { TaskStatus, TaskOwner, TaskPriority } from './TaskFields';
-import { DataTable } from '@/components/v11/DataTable';
-import { date } from '../delivery/desk-model';
+import { DataTable, type DataColumn } from '@/components/v11/DataTable';
 import { groups, type Row, type ViewProps } from './model';
-export function List(p: ViewProps & { toolbarHost?: HTMLElement | null }) {
+
+export function List(p: ViewProps) {
     const formatter = useFormat();
+    const { t } = useT();
     const { url } = usePage();
     const page = p.info.page;
-    const [container, width] = useWidth<HTMLDivElement>();
-    const mobile = width > 0 && width < 500;
-    const panel = p.query.has('task') || mobile;
-    const byId = new Map(p.rows.map((t) => [t.id, t]));
+    const panel = p.query.has('task');
+    const byId = new Map(p.rows.map((task) => [task.id, task]));
     const visible = page
         ? page.ids.flatMap((id) => byId.get(id) ?? [])
         : p.rows;
     const grouped = groups({ ...p, rows: visible });
     const headings = new Map(grouped.map(([name, rows]) => [rows[0].id, name]));
+    const group = p.query.get('group');
+    const groupLabel = (name: string) =>
+        (group === 'phase' && name === 'No phase') ||
+        (group === 'person' && name === 'Unassigned') ||
+        (group === 'sprint' && name === 'Backlog')
+            ? t(name)
+            : name;
+    const detailColumns: DataColumn<Row>[] = [
+        {
+            key: 'priority',
+            label: t('Priority'),
+            filter: true,
+            value: (task) => task.priority,
+            render: (task) => <TaskPriority p={p} t={task} />,
+        },
+        {
+            key: 'due',
+            label: t('Due'),
+            phone: 'meta',
+            value: (task) => task.due || '',
+            render: (task) =>
+                task.due ? formatter.date(task.due) : t('No due date'),
+        },
+        {
+            key: 'points',
+            label: t('Points'),
+            value: (task) => task.points,
+            render: (task) => formatter.number(task.points),
+            align: 'right',
+            sortable: false,
+        },
+    ];
+
     return (
-        <div ref={container} className={panel ? 'wk-compact' : 'wk-table'}>
-            <DataTable
-                title="Tasks"
-                toolbarHost={p.toolbarHost}
+        <div className={panel ? 'wk-compact' : 'wk-table'}>
+            <DataTable<Row>
+                id={`delivery-tasks-${p.project.id}`}
+                title={t('Tasks')}
                 rows={grouped.flatMap(([, rows]) => rows)}
                 serverState={page?.state}
                 onQueryChange={(q) => tableVisit(url, q, ['work'])}
                 columns={[
                     {
                         key: 'title',
-                        label: 'Task',
-                        value: (t: Row) => t.title,
-                        render: (t: Row) => (
+                        label: t('Task'),
+                        phone: 'title',
+                        value: (task) => task.title,
+                        render: (task) => (
                             <button
+                                type="button"
                                 className="wk-link"
-                                onClick={() => p.open(t.id)}
+                                onClick={() => p.open(task.id)}
                             >
-                                {p.query.get('group') && headings.has(t.id) && (
-                                    <small>{headings.get(t.id)}</small>
-                                )}
-                                {t.title}
-                                {panel && (
+                                {group && headings.has(task.id) && (
                                     <small>
-                                        {date(formatter, t.due)} · {t.priority}{' '}
-                                        · {t.points} pts
+                                        {groupLabel(
+                                            headings.get(task.id) ?? '',
+                                        )}
                                     </small>
                                 )}
+                                {task.title}
                             </button>
                         ),
                     },
                     {
                         key: 'status',
-                        label: mobile ? 'Status / Owner' : 'Status',
+                        label: t('Status'),
+                        phone: 'meta',
                         filter: true,
-                        value: (t: Row) => t.status,
-                        render: (t: Row) =>
-                            mobile ? (
-                                <div className="wk-mobile-cell">
-                                    <TaskStatus p={p} t={t} />
-                                    <TaskOwner p={p} t={t} />
-                                </div>
-                            ) : (
-                                <TaskStatus p={p} t={t} />
-                            ),
+                        value: (task) => task.status,
+                        render: (task) => <TaskStatus p={p} t={task} />,
                     },
-                    ...(mobile
-                        ? []
-                        : [
-                              {
-                                  key: 'owner',
-                                  label: 'Owner',
-                                  filter: true,
-                                  value: (t: Row) => p.person(t.assignee),
-                                  render: (t: Row) => <TaskOwner p={p} t={t} />,
-                              },
-                          ]),
-                    ...(!panel
-                        ? [
-                              {
-                                  key: 'priority',
-                                  label: 'Priority',
-                                  filter: true,
-                                  value: (t: Row) => t.priority,
-                                  render: (t: Row) => (
-                                      <TaskPriority p={p} t={t} />
-                                  ),
-                              },
-                              {
-                                  key: 'due',
-                                  label: 'Due',
-                                  value: (t: Row) =>
-                                      date(formatter, t.due, true),
-                              },
-                              {
-                                  key: 'points',
-                                  label: 'Points',
-                                  value: (t: Row) => t.points,
-                                  align: 'right' as const,
-                                  sortable: false,
-                              },
-                          ]
-                        : []),
+                    {
+                        key: 'owner',
+                        label: t('Owner'),
+                        phone: 'meta',
+                        filter: true,
+                        value: (task) => p.person(task.assignee),
+                        render: (task) => <TaskOwner p={p} t={task} />,
+                    },
+                    ...(!panel ? detailColumns : []),
                 ]}
             />
         </div>
