@@ -1,3 +1,5 @@
+import { Button } from '@/components/v11/Button';
+import { Combobox } from '@/components/v11/Controls';
 import { MediaField } from '@/components/v11/MediaPicker';
 import { useT } from '@/lib/i18n';
 import { router, usePage } from '@inertiajs/react';
@@ -6,7 +8,6 @@ import {
     ArrowUp,
     ArrowUpRight,
     Check,
-    ChevronDown,
     Copy,
     ExternalLink,
     Eye,
@@ -86,6 +87,7 @@ type PublishedOfferOption = { code: string; en: string; fr: string };
 
 type PageBuilderProp = {
     pages: BuilderPage[];
+    creationState: 'ready' | 'no_site' | 'needs_english';
     publicBase: string;
     publishedOffers?: PublishedOfferOption[];
 };
@@ -176,6 +178,7 @@ function Modal({
     children: ReactNode;
     toolbar?: ReactNode;
 }) {
+    const { t } = useT();
     const dialog = useRef<HTMLDialogElement>(null);
     useEffect(() => {
         const el = dialog.current;
@@ -196,7 +199,7 @@ function Modal({
                 <h2>{name}</h2>
                 {toolbar}
                 <button
-                    aria-label="Close dialog"
+                    aria-label={t('Close dialog')}
                     type="button"
                     className="pg-tool"
                     onClick={close}
@@ -224,6 +227,7 @@ function Preview({
     draft?: BuilderLayout;
     close: () => void;
 }) {
+    const { t } = useT();
     const [device, setDevice] = useState<Device>('desktop');
     const [token] = useState(() => uid());
     const frame = useRef<HTMLIFrameElement>(null);
@@ -249,7 +253,7 @@ function Preview({
     return (
         <Modal
             close={close}
-            name="Draft preview"
+            name={t('Draft preview')}
             toolbar={
                 <div className="pg-framebar">
                     <span>
@@ -258,7 +262,7 @@ function Preview({
                     <div
                         className="pg-tabs"
                         role="group"
-                        aria-label="Preview device"
+                        aria-label={t('Preview device')}
                     >
                         {(
                             [
@@ -274,7 +278,7 @@ function Preview({
                                 onClick={() => setDevice(id)}
                             >
                                 <Icon size={15} />
-                                {name}
+                                {t(name)}
                             </button>
                         ))}
                     </div>
@@ -284,7 +288,7 @@ function Preview({
             <iframe
                 key={pageId + '-' + lang}
                 className={device === 'desktop' ? '' : 'pg-' + device}
-                title="Website draft"
+                title={t('Website draft')}
                 ref={frame}
                 src={
                     draft ? previewUrl + '&layout-preview=' + token : previewUrl
@@ -303,6 +307,7 @@ function NewPage({
     createUrl: string;
     close: () => void;
 }) {
+    const { t } = useT();
     const [title, setTitle] = useState('');
     const [french, setFrench] = useState('');
     const [slug, setSlug] = useState('');
@@ -311,20 +316,24 @@ function NewPage({
     const [start, setStart] = useState<'text' | 'feature'>('text');
     const path = cleanSlug(slug || title);
     return (
-        <Modal name="New page" close={close}>
+        <Modal name={t('New page')} close={close}>
             <form
                 className="pg-form"
                 onSubmit={(e) => {
                     e.preventDefault();
                     if (!title.trim() || !path) {
                         setError(
-                            'Enter a title and a web address with at least one letter or number.',
+                            t(
+                                'Enter a title and a web address with at least one letter or number.',
+                            ),
                         );
                         return;
                     }
                     if (all.some((item) => item.path === '/' + path)) {
                         setError(
-                            'Another page already uses that address. Choose a different one.',
+                            t(
+                                'Another page already uses that address. Choose a different one.',
+                            ),
                         );
                         return;
                     }
@@ -353,7 +362,9 @@ function NewPage({
                                 setBusy(false);
                                 setError(
                                     Object.values(errors)[0] ??
-                                        'Could not create the draft. Try again.',
+                                        t(
+                                            'Could not create the draft. Try again.',
+                                        ),
                                 );
                             },
                         },
@@ -361,18 +372,18 @@ function NewPage({
                 }}
             >
                 <label>
-                    Page title
+                    {t('Page title')}
                     <input
                         autoFocus
                         required
                         value={title}
                         maxLength={125}
-                        placeholder="For example, Training workshops"
+                        placeholder={t('For example, Training workshops')}
                         onChange={(e) => setTitle(e.target.value)}
                     />
                 </label>
                 <label>
-                    French title (optional)
+                    {t('French title (optional)')}
                     <input
                         value={french}
                         maxLength={125}
@@ -381,7 +392,7 @@ function NewPage({
                     />
                 </label>
                 <label>
-                    Web address
+                    {t('Web address')}
                     <input
                         value={slug}
                         maxLength={70}
@@ -391,20 +402,21 @@ function NewPage({
                     <small>/en/{path || '…'}</small>
                 </label>
                 <label>
-                    First section
+                    {t('First section')}
                     <select
                         value={start}
                         onChange={(e) =>
                             setStart(e.target.value as 'text' | 'feature')
                         }
                     >
-                        <option value="text">Text</option>
-                        <option value="feature">Image and text</option>
+                        <option value="text">{t('Text')}</option>
+                        <option value="feature">{t('Image and text')}</option>
                     </select>
                 </label>
                 <p>
-                    Add this page to a menu after publishing. Its address stays
-                    the same when you rename it.
+                    {t(
+                        'Add this page to a menu after publishing. Its address stays the same when you rename it.',
+                    )}
                 </p>
                 {error && (
                     <p className="pg-warning" role="alert">
@@ -413,11 +425,11 @@ function NewPage({
                 )}
                 <div className="pg-end">
                     <button type="button" className="pg-button" onClick={close}>
-                        Cancel
+                        {t('Cancel')}
                     </button>
                     <button disabled={busy} className="ws-action" type="submit">
                         <FilePlus2 size={17} />
-                        Create draft
+                        {t('Create draft')}
                     </button>
                 </div>
             </form>
@@ -427,6 +439,8 @@ function NewPage({
 
 /** Port of prototype office/Pages.tsx wired to PageBuilderController. */
 export function PagesScreen({ organization, capabilities }: Props) {
+    const { t } = useT();
+    const [newPage, setNewPage] = useState(false);
     const page = usePage<{
         pageBuilder: PageBuilderProp;
         cms: CmsProp;
@@ -446,11 +460,53 @@ export function PagesScreen({ organization, capabilities }: Props) {
         all[0];
 
     if (!active || !active.draft) {
+        const create =
+            capabilities.manage && pageBuilder.creationState === 'ready';
         return (
-            <section className="pg" aria-label="Page builder">
-                <div className="pg-panel pg-inspector">
-                    <p>No pages available yet. Add a page to begin building.</p>
+            <section
+                className="pg pg-studio"
+                aria-label={t('Page builder')}
+                data-workspace="publishing"
+            >
+                <div className="pg-entry pg-entry-empty">
+                    <span className="v-icon-tile" aria-hidden="true">
+                        <LayoutPanelTop size={22} />
+                    </span>
+                    <div className="pg-entry-context">
+                        <h2>{t('Website pages')}</h2>
+                        <p>
+                            {!capabilities.manage
+                                ? t('No pages are available to view.')
+                                : pageBuilder.creationState === 'no_site'
+                                  ? t('Set up a website before creating pages.')
+                                  : pageBuilder.creationState ===
+                                      'needs_english'
+                                    ? t(
+                                          'Enable English for this website before creating pages.',
+                                      )
+                                    : t(
+                                          'No pages yet. Create a draft to get started.',
+                                      )}
+                        </p>
+                    </div>
+                    {create && (
+                        <Button
+                            type="button"
+                            variant="primary"
+                            onClick={() => setNewPage(true)}
+                        >
+                            <Plus size={17} aria-hidden="true" />{' '}
+                            {t('New page')}
+                        </Button>
+                    )}
                 </div>
+                {create && newPage && (
+                    <NewPage
+                        all={all}
+                        createUrl={`${base}/page-builder/pages`}
+                        close={() => setNewPage(false)}
+                    />
+                )}
             </section>
         );
     }
@@ -460,6 +516,7 @@ export function PagesScreen({ organization, capabilities }: Props) {
             key={page.props.auth.user.id + '-' + active.id}
             organization={organization}
             capabilities={capabilities}
+            creationState={pageBuilder.creationState}
             all={all}
             active={active}
             saved={active.draft}
@@ -476,6 +533,7 @@ export function PagesScreen({ organization, capabilities }: Props) {
 function Editor({
     organization,
     capabilities,
+    creationState,
     all,
     active,
     saved,
@@ -487,6 +545,7 @@ function Editor({
 }: {
     organization: Props['organization'];
     capabilities: Props['capabilities'];
+    creationState: PageBuilderProp['creationState'];
     all: BuilderPage[];
     active: BuilderPage;
     saved: BuilderLayout;
@@ -497,7 +556,7 @@ function Editor({
     base: string;
     member: string;
 }) {
-    const { t } = useT();
+    const { t, tc, locale } = useT();
     const canLinkOffer = Boolean(active.publicSlug);
     const isPublishedOffer = (code: string) =>
         publishedOffers.some((offer) => offer.code === code);
@@ -830,99 +889,95 @@ function Editor({
         );
     };
 
-    const websitePages = all.filter((item) => item.template !== 'custom');
-    const customPages = all.filter((item) => item.template === 'custom');
+    const appLang = locale.startsWith('fr') ? 'fr' : 'en';
+    const pageTitle = (item: BuilderPage) => {
+        const title =
+            item.draft?.title[appLang] ||
+            item.summary[appLang].title ||
+            item.draft?.title.en ||
+            item.summary.en.title;
+        return title || (item.template === 'home' ? t('Homepage') : item.path);
+    };
 
     return (
-        <section className="pg pg-studio" aria-label="Page builder">
-            <div className="pg-top">
-                <div className="pg-picker">
-                    <LayoutPanelTop size={20} />
-                    <select
-                        aria-label="Select page"
-                        value={active.id}
-                        onChange={(e) =>
-                            router.get(base, {
-                                view: 'pages',
-                                page: e.target.value,
-                            })
-                        }
-                    >
-                        {websitePages.length > 0 && (
-                            <optgroup label="Website pages">
-                                {websitePages.map((item) => (
-                                    <option key={item.id} value={item.id}>
-                                        {item.template === 'home'
-                                            ? 'Homepage'
-                                            : item.draft?.title.en ||
-                                              item.summary.en.title}
-                                    </option>
-                                ))}
-                            </optgroup>
-                        )}
-                        {customPages.length > 0 && (
-                            <optgroup label="Custom pages">
-                                {customPages.map((item) => (
-                                    <option key={item.id} value={item.id}>
-                                        {item.draft?.title.en ||
-                                            item.summary.en.title}
-                                    </option>
-                                ))}
-                            </optgroup>
-                        )}
-                    </select>
-                    <ChevronDown size={16} />
-                </div>
-                <button
-                    type="button"
-                    className="pg-button pg-create"
-                    aria-label="New page"
-                    disabled={busy || !capabilities.manage}
-                    onClick={() => setDialog('create')}
-                >
-                    <Plus size={17} />
-                    <span>New page</span>
-                </button>
-                <div className="pg-spacer" />
-                <span
-                    className={
-                        'pg-badge' +
-                        (status === 'Published'
-                            ? ' pg-live'
-                            : dirty
-                              ? ' pg-dirty'
-                              : '')
-                    }
-                    role="status"
-                >
-                    {published ? (
-                        <Check size={14} />
-                    ) : (
-                        <FilePenLine size={13} />
-                    )}
-                    {status}
+        <section
+            className="pg pg-studio"
+            aria-label={t('Page builder')}
+            data-workspace="publishing"
+        >
+            <header className="pg-entry">
+                <span className="v-icon-tile" aria-hidden="true">
+                    <LayoutPanelTop size={22} />
                 </span>
-                {live && (
-                    <a
-                        className="pg-action"
-                        aria-label="View live"
-                        href={liveUrl(lang)}
-                        target="_blank"
-                        rel="noreferrer"
-                    >
-                        <span>View live</span>
-                        <ExternalLink size={14} />
-                    </a>
-                )}
-                <button
-                    type="button"
-                    className="pg-button"
-                    onClick={() => setDialog('preview')}
-                >
-                    <Eye size={16} />
-                    Preview
-                </button>
-            </div>
+                <div className="pg-entry-context">
+                    <div className="pg-entry-title">
+                        <h2>{pageTitle(active)}</h2>
+                        <span
+                            className={
+                                'pg-badge' +
+                                (published
+                                    ? ' pg-live'
+                                    : dirty
+                                      ? ' pg-dirty'
+                                      : '')
+                            }
+                            role="status"
+                        >
+                            {published ? (
+                                <Check size={14} aria-hidden="true" />
+                            ) : (
+                                <FilePenLine size={13} aria-hidden="true" />
+                            )}
+                            {t(status)}
+                        </span>
+                    </div>
+                    <div className="pg-entry-picker">
+                        <Combobox
+                            label={t('Select page')}
+                            value={active.id}
+                            options={all.map((item) => ({
+                                label: `${pageTitle(item)} · ${item.path}`,
+                                value: item.id,
+                            }))}
+                            onChange={(id) =>
+                                router.get(base, { view: 'pages', page: id })
+                            }
+                            required
+                        />
+                    </div>
+                </div>
+                <div className="pg-entry-actions">
+                    {live && (
+                        <a
+                            className="pg-action"
+                            href={liveUrl(lang)}
+                            target="_blank"
+                            rel="noreferrer"
+                        >
+                            {t('View live')}{' '}
+                            <ExternalLink size={14} aria-hidden="true" />
+                        </a>
+                    )}
+                    {capabilities.manage && (
+                        <Button
+                            type="button"
+                            onClick={() => setDialog('preview')}
+                        >
+                            <Eye size={16} aria-hidden="true" /> {t('Preview')}
+                        </Button>
+                    )}
+                    {capabilities.manage && creationState === 'ready' && (
+                        <Button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => setDialog('create')}
+                        >
+                            <Plus size={17} aria-hidden="true" />{' '}
+                            {t('New page')}
+                        </Button>
+                    )}
+                </div>
+            </header>
             <div
                 className="pg-workbench"
                 data-inspector={inspectorOpen ? 'open' : 'closed'}
@@ -931,11 +986,13 @@ function Editor({
                     <div className="pg-heading">
                         <span>
                             <Layers3 size={17} />
-                            Page outline
+                            {t('Page outline')}
                         </span>
                         <small>
-                            {draft.blocks.filter((b) => b.visible).length}{' '}
-                            visible
+                            {tc(
+                                ':count visible section|:count visible sections',
+                                draft.blocks.filter((b) => b.visible).length,
+                            )}
                         </small>
                     </div>
                     <div className="pg-outline">
@@ -1960,7 +2017,7 @@ function Editor({
                         ) : (
                             <FilePenLine size={14} />
                         )}
-                        {status}
+                        {t(status)}
                     </span>
                     {dirty ? (
                         <button
@@ -1968,7 +2025,7 @@ function Editor({
                             className="pg-action"
                             onClick={() => setDialog('discard')}
                         >
-                            Discard edits
+                            {t('Discard edits')}
                         </button>
                     ) : live && !template ? (
                         <button
@@ -1976,7 +2033,7 @@ function Editor({
                             className="pg-action"
                             onClick={() => setDialog('unpublish')}
                         >
-                            Unpublish
+                            {t('Unpublish')}
                         </button>
                     ) : null}
                     {live && !published && (
@@ -1986,7 +2043,7 @@ function Editor({
                             onClick={revertToPublished}
                         >
                             <Undo2 size={14} />
-                            Revert to published
+                            {t('Revert to published')}
                         </button>
                     )}
                     <div className="pg-spacer" />
@@ -1999,7 +2056,7 @@ function Editor({
                         onClick={() => persist('draft')}
                     >
                         <Save size={16} />
-                        Save draft
+                        {t('Save draft')}
                     </button>
                     <button
                         type="button"
@@ -2010,7 +2067,7 @@ function Editor({
                         onClick={() => persist('publish')}
                     >
                         <Globe2 size={16} />
-                        Publish
+                        {t('Publish')}
                     </button>
                 </div>
             </div>
