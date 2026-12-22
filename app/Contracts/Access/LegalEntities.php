@@ -17,4 +17,7 @@ interface LegalEntities
     public function primary(int $organizationId): ?LegalEntitySummary;
 
     public function find(int $organizationId, int $id): ?LegalEntitySummary;
+
+    /** Read and lock the selected entity, or primary when omitted, inside a transaction. */
+    public function lock(int $organizationId, ?int $id): ?LegalEntitySummary;
 }

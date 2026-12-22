@@ -4,6 +4,7 @@ namespace Modules\Finance\Providers;
 
 use App\Contracts\Finance\BillingLedger;
 use App\Contracts\Finance\ClientInvoices;
+use App\Contracts\Finance\EntityMonetaryEvidence;
 use App\Contracts\Finance\ProjectExpenses;
 use App\Contracts\Finance\Receivables;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -12,6 +13,7 @@ use Modules\Finance\Models\Invoice;
 use Modules\Finance\Models\Voucher;
 use Modules\Finance\Services\Contracts\FinanceBillingLedger;
 use Modules\Finance\Services\Contracts\FinanceMediaSpace;
+use Modules\Finance\Services\Contracts\FinanceMonetaryEvidence;
 use Modules\Finance\Services\Contracts\FinanceReceivables;
 use Modules\Finance\Services\Contracts\IssuedClientInvoices;
 use Modules\Finance\Services\PostedProjectExpenses;
@@ -22,6 +24,7 @@ class FinanceServiceProvider extends ModuleServiceProvider
     /** @var array<class-string, class-string> */
     public array $bindings = [
         ClientInvoices::class => IssuedClientInvoices::class,
+        EntityMonetaryEvidence::class => FinanceMonetaryEvidence::class,
         ProjectExpenses::class => PostedProjectExpenses::class,
         Receivables::class => FinanceReceivables::class,
         BillingLedger::class => FinanceBillingLedger::class,
