@@ -2,6 +2,7 @@ import { useT } from '@/lib/i18n';
 import { Head, router } from '@inertiajs/react';
 import { Scale } from 'lucide-react';
 import { useState } from 'react';
+import { Combobox } from '@/components/v11/Controls';
 import { Panel } from '@/components/v11/Panel';
 import { SplitPane } from '@/components/v11/SplitPane';
 import '../../../css/jurisdictions.css';
@@ -14,18 +15,21 @@ export default function JurisdictionsIndex({
     organization,
     packs,
     selected,
-    canVerify,
+    canRecordReview,
+    entity,
+    entities,
 }: Props) {
     const { t } = useT();
     const base = `/work/${organization.slug}/jurisdictions`;
     const [verifyOpen, setVerifyOpen] = useState(false);
 
+    function navigate(query: { entity?: number; pack?: string }) {
+        setVerifyOpen(false);
+        router.get(base, query, { preserveScroll: true, preserveState: true });
+    }
+
     function choosePack(code: string) {
-        router.get(
-            `${base}?pack=${code}`,
-            {},
-            { preserveScroll: true, preserveState: true },
-        );
+        navigate({ entity: entity?.id, pack: code });
     }
 
     return (
@@ -46,6 +50,19 @@ export default function JurisdictionsIndex({
                         </p>
                     </div>
                 </div>
+                {entities.length > 0 && (
+                    <Combobox
+                        className="jpk-entity"
+                        label={t('Legal entity')}
+                        placeholder={t('Choose a legal entity')}
+                        options={entities.map((item) => ({
+                            value: item.id,
+                            label: `${item.name} · ${item.country}`,
+                        }))}
+                        value={entity?.id ?? ''}
+                        onChange={(id) => navigate({ entity: Number(id) })}
+                    />
+                )}
             </Panel>
 
             <SplitPane
@@ -76,7 +93,8 @@ export default function JurisdictionsIndex({
                         <PackDetail
                             selected={selected}
                             packs={packs}
-                            canVerify={canVerify}
+                            entity={entity}
+                            canRecordReview={canRecordReview}
                             onVerify={() => setVerifyOpen(true)}
                         />
                     ) : (
@@ -91,8 +109,10 @@ export default function JurisdictionsIndex({
                 }
             />
 
-            {verifyOpen && selected && (
+            {verifyOpen && selected && entity && canRecordReview && (
                 <VerifyDialog
+                    key={`${entity.id}:${selected.summary.code}`}
+                    entity={entity}
                     selected={selected.summary}
                     base={base}
                     onClose={() => setVerifyOpen(false)}

@@ -54,12 +54,31 @@ export type ObligationRow = {
     pack_code: string;
 };
 
+export type ReviewEntity = {
+    id: number;
+    name: string;
+    country: string;
+    packCode: string;
+};
+
+export type Review = {
+    recordedAt: string;
+    effectiveFrom: string;
+    effectiveTo: string | null;
+    sourceReference: string;
+    referenceSource: string | null;
+    referenceVersion: string;
+    referenceChanged: boolean;
+    intervalState: 'current' | 'future' | 'expired';
+};
+
 export type SelectedPack = {
     summary: Pack;
     chain: ChainPack[];
     accounts: Account[];
     taxRates: TaxRateRow[];
     obligations: ObligationRow[];
+    review: Review | null;
 };
 
 export type Props = {
@@ -71,5 +90,7 @@ export type Props = {
     };
     packs: Pack[];
     selected: SelectedPack | null;
-    canVerify: boolean;
+    entity: ReviewEntity | null;
+    entities: ReviewEntity[];
+    canRecordReview: boolean;
 };

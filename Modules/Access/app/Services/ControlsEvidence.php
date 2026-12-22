@@ -31,7 +31,7 @@ final class ControlsEvidence
         }
 
         $review = $jurisdictionAvailable
-            ? $this->event($organizationId, 'jurisdiction_pack.verified', 'jurisdiction_pack')->first(['occurred_at'])
+            ? $this->event($organizationId, 'jurisdiction_review.recorded', 'jurisdiction_review')->whereNotNull('audit_events.actor_id')->first(['occurred_at'])
             : null;
 
         $approval = $this->event($organizationId, 'approval.step_decided', 'approval_step')

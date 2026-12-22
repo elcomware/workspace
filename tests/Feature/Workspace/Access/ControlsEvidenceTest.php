@@ -3,6 +3,7 @@
 namespace Tests\Feature\Workspace\Access;
 
 use App\Contracts\Access\AuditTrail;
+use App\Contracts\Access\LegalEntities;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
@@ -18,7 +19,7 @@ use Modules\Access\Services\ControlsEvidence;
 use Modules\Finance\Actions\ClosePeriod;
 use Modules\Finance\Actions\ReopenPeriod;
 use Modules\Finance\Models\FiscalPeriod;
-use Modules\Jurisdictions\Models\JurisdictionPack;
+use Modules\Jurisdictions\Database\Seeders\JurisdictionPackSeeder;
 use Tests\TestCase;
 
 class ControlsEvidenceTest extends TestCase
@@ -91,12 +92,13 @@ class ControlsEvidenceTest extends TestCase
         $audit->record($org, $actor, 'finance.period.closed', 'unrelated', $period->id, ['note' => 'UNRELATED PRIVATE MARKER']);
         $audit->record($other, $this->member($other, $otherOwner), 'finance.period.closed', 'fiscal_period', $period->id, ['note' => 'OTHER TENANT MARKER']);
 
-        $pack = JurisdictionPack::create([
-            'code' => 'QA-REVIEW', 'kind' => 'country', 'name' => 'Synthetic QA rules',
-            'country' => 'TG', 'currency' => 'XOF', 'framework' => 'SYSCOHADA', 'status' => 'draft',
-        ]);
-        $this->actingAs($owner)->post("/work/{$org->slug}/jurisdictions/{$pack->code}/verify", [
-            'verified_by' => 'SYNTHETIC PRIVATE REVIEWER NAME',
+        $this->seed(JurisdictionPackSeeder::class);
+        $entity = app(LegalEntities::class)->primary($org->id);
+        $this->assertNotNull($entity);
+        $this->actingAs($owner)->post("/work/{$org->slug}/jurisdictions/{$entity->packCode}/verify", [
+            'legal_entity_id' => $entity->id,
+            'source_reference' => 'SYNTHETIC PRIVATE SOURCE CITATION',
+            'effective_from' => now()->toDateString(),
         ])->assertRedirect();
 
         $request = app(CreateApprovalRequest::class)->handle($org, $actor, [

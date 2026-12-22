@@ -2,23 +2,11 @@ import { type Translate, msg } from '@/lib/i18n';
 import { BookOpen, Globe2, Landmark } from 'lucide-react';
 import { StatusChip } from '@/components/v11/Controls';
 
-export function packChip(
-    t: Translate,
-    pack: { verified: boolean; status: string },
-) {
-    if (pack.verified) {
-        return (
-            <StatusChip
-                label={t('Rules status')}
-                value={t('Checked by an accountant')}
-                className="jpk-chip is-good"
-            />
-        );
-    }
+export function packChip(t: Translate, pack: { status: string }) {
     if (pack.status === 'needs_setup') {
         return (
             <StatusChip
-                label={t('Rules status')}
+                label={t('Reference status')}
                 value={t('Needs setup')}
                 className="jpk-chip is-neutral"
             />
@@ -26,9 +14,9 @@ export function packChip(
     }
     return (
         <StatusChip
-            label={t('Rules status')}
-            value={t('Not yet checked')}
-            className="jpk-chip is-warn"
+            label={t('Reference status')}
+            value={t('Reference only')}
+            className="jpk-chip is-neutral"
         />
     );
 }

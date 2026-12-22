@@ -25,6 +25,11 @@ use Illuminate\Support\Carbon;
 #[Fillable(['code', 'kind', 'parent_code', 'name', 'country', 'currency', 'framework', 'status', 'source', 'verified_by', 'verified_at'])]
 class JurisdictionPack extends Model
 {
+    public function referenceStatus(): string
+    {
+        return $this->status === 'verified' ? 'unverified_reference' : $this->status;
+    }
+
     protected function casts(): array
     {
         return [

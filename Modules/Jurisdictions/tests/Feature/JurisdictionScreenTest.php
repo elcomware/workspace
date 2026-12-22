@@ -6,10 +6,12 @@ use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Modules\Access\Actions\BootstrapOrganization;
 use Modules\Jurisdictions\Database\Seeders\JurisdictionPackSeeder;
 use Modules\Jurisdictions\Models\JurisdictionPack;
+use Modules\Jurisdictions\Services\JurisdictionCache;
 use Tests\TestCase;
 
 use function Pest\Laravel\actingAs;
@@ -101,39 +103,18 @@ it('allows finance managers to read rules but only access managers to verify the
     expect(JurisdictionPack::query()->where('code', 'TG')->firstOrFail()->status)->toBe('draft');
 });
 
-it('verifies a country pack with audit history and refreshed caches', function () {
-    [$founder, $org] = jurisdictionFixture();
-
-    app(JurisdictionPacks::class)->countries();
-
-    actingAs($founder)
-        ->post("/work/{$org->slug}/jurisdictions/TG/verify", ['verified_by' => '   '])
-        ->assertSessionHasErrors('verified_by');
-
-    expect(JurisdictionPack::query()->where('code', 'TG')->firstOrFail()->verified_at)->toBeNull();
-
-    actingAs($founder)
-        ->post("/work/{$org->slug}/jurisdictions/TG/verify", ['verified_by' => 'Ama Mensah, Chartered Accountant'])
-        ->assertRedirect();
-
-    $pack = JurisdictionPack::query()->where('code', 'TG')->firstOrFail();
-    expect($pack->status)->toBe('verified')
-        ->and($pack->verified_by)->toBe('Ama Mensah, Chartered Accountant')
-        ->and($pack->verified_at)->not->toBeNull();
-
-    $countries = collect(app(JurisdictionPacks::class)->countries());
-    $togo = $countries->firstWhere('code', 'TG');
-    expect($togo?->verified)->toBeTrue()
-        ->and($togo?->status)->toBe('verified');
-
-    $audit = DB::table('audit_events')
-        ->where('organization_id', $org->id)
-        ->where('entity', 'jurisdiction_pack')
-        ->where('record_id', $pack->id)
-        ->where('action', 'jurisdiction_pack.verified')
-        ->first();
-
-    expect($audit)->not->toBeNull();
+it('never trusts verified flags from pre-review reference caches', function () {
+    expect(DB::transactionLevel())->toBe(0);
+    Cache::put(JurisdictionCache::COUNTRIES_KEY, [[
+        'code' => 'LEGACY', 'kind' => 'country', 'parent_code' => null, 'name' => 'Synthetic reference',
+        'country' => 'TG', 'currency' => 'XOF', 'framework' => 'Synthetic', 'status' => 'verified', 'verified' => true,
+    ]], 60);
+    try {
+        $pack = app(JurisdictionPacks::class)->countries()[0];
+        expect($pack->code)->toBe('LEGACY')->and($pack->verified)->toBeFalse()->and($pack->status)->toBe('unverified_reference');
+    } finally {
+        Cache::forget(JurisdictionCache::COUNTRIES_KEY);
+    }
 });
 
 it('serves the country rules page in under 30 queries', function () {
