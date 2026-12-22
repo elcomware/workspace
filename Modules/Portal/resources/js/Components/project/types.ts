@@ -32,6 +32,7 @@ export type Props = {
     updates: Updates & { news?: (News & { ref: NewsRef })[] };
     organization: { name: string; slug: string };
     project: Summary;
+    branding?: { logo: string | null; cover: string | null };
     projects: { id: string; name: string }[];
     access: { canApprove: boolean; expires: string | null };
     messages: Activity[];

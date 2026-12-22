@@ -8,6 +8,7 @@ import {
 } from '../../Components/ClientShell';
 import { ConversationPoll } from '@/components/v11/SupportThread';
 import { Link, router, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 import { MessageSquare, Plus, ShieldCheck, CalendarDays } from 'lucide-react';
 import { FilesView } from '../../Components/project/FilesView';
 import { MessagesView } from '../../Components/project/MessagesView';
@@ -15,12 +16,26 @@ import { SupportView } from '../../Components/project/SupportView';
 import { InvoicesView } from '../../Components/project/InvoicesView';
 import { ProjectOverview } from '../../Components/overview/ProjectOverview';
 import type { Props } from '../../Components/project/types';
+function BrandImage({ src, slot }: { src: string; slot: 'logo' | 'cover' }) {
+    const [missing, setMissing] = useState(false);
+    if (missing) return null;
+    return (
+        <img
+            alt=""
+            className={'client-brand-' + slot}
+            src={src}
+            onError={() => setMissing(true)}
+        />
+    );
+}
+
 export default function ClientProject(props: Props) {
     const {
         organization,
         project: p,
         projects,
         access,
+        branding,
         files,
         tickets,
     } = props;
@@ -64,7 +79,16 @@ export default function ClientProject(props: Props) {
             >
                 {view === 'support' && !readOnly && <ConversationPoll />}
                 <div className="db-row db-title">
-                    <h1>{p.name}</h1>
+                    <div className="client-brand-title">
+                        {branding?.logo && (
+                            <BrandImage
+                                key={branding.logo}
+                                slot="logo"
+                                src={branding.logo}
+                            />
+                        )}
+                        <h1>{p.name}</h1>
+                    </div>
                     {!readOnly && (
                         <div className="db-actions">
                             <Link href={url + '?view=messages'}>
@@ -105,6 +129,13 @@ export default function ClientProject(props: Props) {
                         {p.due ? date(formatter, p.due) : t('To be agreed')}
                     </span>
                 </div>
+                {view === 'summary' && branding?.cover && (
+                    <BrandImage
+                        key={branding.cover}
+                        slot="cover"
+                        src={branding.cover}
+                    />
+                )}
                 <div className="ewcp client-space">
                     {view === 'summary' && (
                         <ProjectOverview {...props} url={url} />

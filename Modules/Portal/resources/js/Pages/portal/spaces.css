@@ -68,3 +68,17 @@
     height: 78dvh;
     margin-top: 10px;
 }
+
+.cs-spaces .cs-brand-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.45rem;
+}
+.cs-brand-form {
+    display: grid;
+    gap: 0.6rem;
+}
+.cs-brand-form > strong {
+    overflow-wrap: anywhere;
+}
