@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\PersonalNote;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Access\Actions\BootstrapOrganization;
 use Tests\TestCase;
@@ -108,5 +109,21 @@ class DashboardTest extends TestCase
                 ->where('overview', null)
                 ->has('week', 7)
                 ->has('notes'));
+    }
+
+    public function test_dashboard_reads_the_delivery_portfolio_once_for_overview_and_priorities()
+    {
+        $user = User::factory()->create();
+        app(BootstrapOrganization::class)->handle($user, 'Portfolio QA', 'portfolio-qa');
+
+        DB::enableQueryLog();
+        try {
+            $this->actingAs($user)->get('/dashboard')->assertOk();
+            $queries = collect(DB::getQueryLog())->pluck('query');
+        } finally {
+            DB::disableQueryLog();
+        }
+
+        $this->assertSame(1, $queries->filter(fn (string $sql) => str_contains($sql, 'from "board_columns"'))->count());
     }
 }

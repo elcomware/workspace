@@ -36,7 +36,7 @@ final class PlanningState
     public const METHODS = ['Latest', 'Average', 'Total'];
 
     /** @return State */
-    public function load(int $organizationId): array
+    public function load(int $organizationId, bool $includeOffers = true): array
     {
         $plans = StrategicPlan::query()->where('organization_id', $organizationId)->orderByDesc('id')->get();
 
@@ -53,12 +53,14 @@ final class PlanningState
 
         $goals = [];
         $indicatorGoal = [];
+        $indicatorYears = [];
         foreach ($objectives as $objective) {
             $key = $objective->goal_key ?? 'objective-'.$objective->id;
             $year = (int) $objective->getAttribute('plan_year');
             $indicator = $indicators->get($objective->id)?->first();
             if ($indicator instanceof Indicator) {
                 $indicatorGoal[$indicator->id] = $key;
+                $indicatorYears[$indicator->id] = $year;
             }
             if (! isset($goals[$key])) {
                 $goals[$key] = [
@@ -128,13 +130,13 @@ final class PlanningState
             ])->all()),
             'goals' => $goalList,
             'updates' => $updates,
-            'stakeholders' => $this->register($organizationId, $indicatorGoal),
-            'positions' => array_values(OfferStrategy::query()->where('organization_id', $organizationId)->orderBy('id')->get()
+            'stakeholders' => $this->register($organizationId, $indicatorGoal, $indicatorYears),
+            'positions' => $includeOffers ? array_values(OfferStrategy::query()->where('organization_id', $organizationId)->orderBy('id')->get()
                 ->map(static fn (OfferStrategy $s): array => [
                     'id' => $s->id, 'planId' => $s->plan_id, 'offer' => $s->offer_id,
                     'approach' => $s->positioning, 'reason' => $s->rationale,
-                ])->all()),
-            'checks' => array_values(OfferResult::query()
+                ])->all()) : [],
+            'checks' => $includeOffers ? array_values(OfferResult::query()
                 ->where('offer_results.organization_id', $organizationId)
                 ->join('offer_strategies', 'offer_strategies.id', '=', 'offer_results.strategy_id')
                 ->orderBy('offer_results.period_end')
@@ -149,25 +151,21 @@ final class PlanningState
                     'cost' => (float) $r->cost,
                     'note' => $r->note ?? '',
                     'by' => $r->recorded_by,
-                ])->all()),
+                ])->all()) : [],
         ];
     }
 
     /**
      * @param  array<int, string>  $indicatorGoal
+     * @param  array<int, int>  $indicatorYears
      * @return array{groups: list<array{id: int, name: string}>, stakes: list<Stake>, readings: list<Reading>}
      */
-    private function register(int $organizationId, array $indicatorGoal): array
+    private function register(int $organizationId, array $indicatorGoal, array $indicatorYears): array
     {
         $groups = array_values(Stakeholder::query()->where('organization_id', $organizationId)->whereNull('archived_at')->orderBy('id')->get()
             ->map(static fn (Stakeholder $s): array => ['id' => $s->id, 'name' => $s->name])->all());
 
         $interests = StakeholderInterest::query()->where('organization_id', $organizationId)->orderBy('id')->get();
-        $indicatorYears = Indicator::query()
-            ->where('indicators.organization_id', $organizationId)
-            ->join('objectives', 'objectives.id', '=', 'indicators.objective_id')
-            ->join('annual_plans', 'annual_plans.id', '=', 'objectives.annual_plan_id')
-            ->pluck('annual_plans.year', 'indicators.id');
 
         $stakes = [];
         $interestStake = [];

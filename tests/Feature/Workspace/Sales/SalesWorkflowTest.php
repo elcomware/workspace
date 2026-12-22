@@ -1,7 +1,9 @@
 <?php
 
+use App\Contracts\Sales\PipelineSummary;
 use App\Models\Membership;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Modules\Access\Actions\BootstrapOrganization;
@@ -172,6 +174,10 @@ it('captures a public brief with answers, converts idempotently, tracks stage hi
 
     $enquiry = Enquiry::query()->where('organization_id', $org->id)->firstOrFail();
     expect($enquiry->status)->toBe('new');
+    $initialSummary = app(PipelineSummary::class)->summary($org->id);
+    expect($initialSummary->openLeads->count)->toBe(1)
+        ->and($initialSummary->openLeads->total)->toBe(1)
+        ->and($initialSummary->proposalsAwaitingDecision->total)->toBe(0);
     expect(Answer::query()->where('enquiry_id', $enquiry->id)->count())->toBe(1);
     expect(User::query()->where('email', 'nami@example.org')->exists())->toBeFalse();
 
@@ -301,6 +307,21 @@ it('captures a public brief with answers, converts idempotently, tracks stage hi
     expect(Contract::query()->where('organization_id', $org->id)->count())->toBe(1);
     expect(Proposal::query()->findOrFail($rev2->id)->status)->toBe('accepted');
     expect($oppFirst->refresh()->stage->name)->toBe('Won');
+
+    DB::enableQueryLog();
+    try {
+        $summary = app(PipelineSummary::class)->summary($org->id);
+        $queryCount = count(DB::getQueryLog());
+    } finally {
+        DB::disableQueryLog();
+    }
+    expect($queryCount)->toBe(3)
+        ->and($summary->openLeads->count)->toBe(0)
+        ->and($summary->openLeads->total)->toBe(1)
+        ->and($summary->wonLeads->count)->toBe(1)
+        ->and($summary->wonLeads->total)->toBe(1)
+        ->and($summary->proposalsAwaitingDecision->count)->toBe(1)
+        ->and($summary->proposalsAwaitingDecision->total)->toBe(2);
 
     // Dashboard renders cleanly with all stats
     $this->actingAs($founder)
