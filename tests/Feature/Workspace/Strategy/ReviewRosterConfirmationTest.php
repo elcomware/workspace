@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Modules\Access\Actions\BootstrapOrganization;
 use Modules\Access\Models\Location;
 use Modules\People\Models\Employee;
+use Modules\Performance\Services\ConfirmedReviewRoster;
 
 it('confirms a complete current roster once, records explicit overrides and rejects stale or ineligible assignments', function () {
     $this->travelTo(now()->setDate(2026, 12, 22));
@@ -40,6 +41,20 @@ it('confirms a complete current roster once, records explicit overrides and reje
         'override_reason' => $assignment['reason'],
     ]);
     $this->postJson($url, $request)->assertOk();
+    $this->getJson($url.'?'.http_build_query($scope))->assertOk()
+        ->assertJsonPath('confirmed.id', $id)
+        ->assertJsonPath('confirmed.assignments.0.employee_id', $cleaner->id)
+        ->assertJsonPath('confirmed.assignments.0.manager_id', $peer->id)
+        ->assertJsonPath('confirmed.assignments.0.reason', $assignment['reason']);
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    try {
+        $reopened = app(ConfirmedReviewRoster::class)->latest($org->id, $managerMembership->id, $preview['fingerprint']);
+        expect($reopened['id'])->toBe($id)->and(count(DB::getQueryLog()))->toBe(1);
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
     expect(DB::table('review_roster_proposals')->where('organization_id', $org->id)->count())->toBe(1)
         ->and(DB::table('review_roster_proposal_entries')->where('proposal_id', $id)->count())->toBe(1)
         ->and(DB::table('audit_events')->where('organization_id', $org->id)->where('record_id', $id)->where('action', 'performance.roster_confirmed')->count())->toBe(1);
@@ -52,16 +67,28 @@ it('confirms a complete current roster once, records explicit overrides and reje
         $this->postJson($url, array_replace($request, ['assignments' => [$invalid]]))->assertUnprocessable();
     }
     $this->postJson($url, array_replace($request, ['assignments' => []]))->assertUnprocessable();
+    // Intentional revert is a new revision, not the idempotent retry of the first proposal.
+    $change = array_replace($assignment, ['reason' => 'Updated reason for the same reviewers.']);
+    $changedRequest = array_replace($request, ['previous_id' => $id, 'assignments' => [$change]]);
+    $secondId = $this->postJson($url, $changedRequest)->assertCreated()->json('id');
+    $revert = array_replace($request, ['previous_id' => $secondId]);
+    $revertedId = $this->postJson($url, $revert)->assertCreated()->json('id');
+    expect($revertedId)->not->toBe($id)->and($revertedId)->not->toBe($secondId);
+    $this->postJson($url, $revert)->assertOk()->assertJsonPath('id', $revertedId);
+    $this->getJson($url.'?'.http_build_query($scope))->assertOk()->assertJsonPath('confirmed.id', $revertedId)->assertJsonPath('confirmed.assignments.0.reason', $assignment['reason']);
+    $this->postJson($url, $request)->assertUnprocessable();
     $this->actingAs($ordinary->user)->postJson($url, $request)->assertForbidden();
     $role = DB::table('roles')->insertGetId(['organization_id' => $org->id, 'code' => 'access-only', 'title' => 'Access only']);
     $permission = DB::table('permissions')->where('organization_id', $org->id)->where('code', 'access.manage')->value('id');
     DB::table('role_permissions')->insert(['organization_id' => $org->id, 'role_id' => $role, 'permission_id' => $permission]);
     DB::table('role_assignments')->insert(['organization_id' => $org->id, 'member_id' => $ordinary->id, 'role_id' => $role, 'granted_by' => $managerMembership->id, 'starts' => now()]);
-    $this->actingAs($ordinary->user)->getJson($url.'?'.http_build_query($scope))->assertOk();
+    $this->actingAs($ordinary->user)->getJson($url.'?'.http_build_query($scope))->assertOk()->assertJsonPath('confirmed', null);
     $this->postJson($url, $request)->assertCreated();
     $cleaner->update(['manager_id' => $peer->id]);
     $this->actingAs($founder)->postJson($url, $request)->assertUnprocessable();
-    expect(DB::table('review_roster_proposals')->where('organization_id', $org->id)->count())->toBe(2);
+    $this->getJson($url.'?'.http_build_query($scope))->assertOk()->assertJsonPath('confirmed', null);
+    expect(DB::table('review_roster_proposals')->where('organization_id', $org->id)->count())->toBe(4);
+    $this->assertDatabaseHas('review_roster_proposals', ['id' => $revertedId, 'previous_id' => $secondId]);
     $this->travelBack();
 });
 
