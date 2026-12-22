@@ -1,3 +1,4 @@
+import { Input } from '@/components/ui/input';
 import { Button } from '@/components/v11/Button';
 import { StatusChip } from '@/components/v11/Controls';
 import { HelpTip } from '@/components/v11/HelpTip';
@@ -16,6 +17,12 @@ type Status = {
     displayName: string | null;
     lastVerifiedAt: string | null;
     canDisconnect: boolean;
+    companyPreview:
+        | 'not_available'
+        | 'needs_consent'
+        | 'ready'
+        | 'reconnect_required';
+    connectionRevision: number | null;
 };
 
 function csrfToken() {
@@ -25,21 +32,42 @@ function csrfToken() {
     return decodeURIComponent(token?.slice(11) ?? '');
 }
 
+class RequestFailure extends Error {
+    constructor(readonly status: number) {
+        super();
+    }
+}
+
 async function request<T>(
     path: string,
     method: 'GET' | 'POST' | 'DELETE',
     signal?: AbortSignal,
+    body?: Record<string, boolean | number | string>,
 ): Promise<T> {
-    const response = await fetch(path, {
-        method,
-        signal,
-        cache: 'no-store',
-        headers: {
-            Accept: 'application/json',
-            ...(method === 'GET' ? {} : { 'X-XSRF-TOKEN': csrfToken() }),
-        },
-    });
-    if (!response.ok) throw new Error();
+    const common = { signal, cache: 'no-store' as const };
+    const response =
+        method === 'POST'
+            ? await fetch(path, {
+                  ...common,
+                  method: 'POST',
+                  body: body ? JSON.stringify(body) : undefined,
+                  headers: {
+                      Accept: 'application/json',
+                      'X-XSRF-TOKEN': csrfToken(),
+                      ...(body ? { 'Content-Type': 'application/json' } : {}),
+                  },
+              })
+            : await fetch(path, {
+                  ...common,
+                  method,
+                  headers: {
+                      Accept: 'application/json',
+                      ...(method === 'DELETE'
+                          ? { 'X-XSRF-TOKEN': csrfToken() }
+                          : {}),
+                  },
+              });
+    if (!response.ok) throw new RequestFailure(response.status);
 
     return (await response.json()) as T;
 }
@@ -79,13 +107,15 @@ function ConnectionCard({ organizationSlug }: { organizationSlug: string }) {
         return () => controller.abort();
     }, [endpoint, attempt]);
 
-    async function connect() {
+    async function connect(companyPreview = false) {
         setError(false);
         setPending(true);
         try {
             const reply = await request<{ authorizationUrl: string }>(
                 endpoint + '/connect',
                 'POST',
+                undefined,
+                { companyPreview },
             );
             const url = new URL(reply.authorizationUrl);
             if (
@@ -197,6 +227,44 @@ function ConnectionCard({ organizationSlug }: { organizationSlug: string }) {
                         )}
                     </div>
                 )}
+                {!confirm && data?.companyPreview === 'needs_consent' && (
+                    <div className="flex flex-wrap items-center gap-2 border-t pt-2">
+                        <Button
+                            type="button"
+                            disabled={pending}
+                            onClick={() => void connect(true)}
+                        >
+                            {t('Allow company previews')}
+                        </Button>
+                        <HelpTip label={t('Allow company previews')}>
+                            {t(
+                                'Authorize HubSpot to read a company name and domain by record ID. No records are imported or changed.',
+                            )}
+                        </HelpTip>
+                    </div>
+                )}
+                {!confirm && data?.companyPreview === 'reconnect_required' && (
+                    <div>
+                        <Button
+                            type="button"
+                            disabled={pending}
+                            onClick={() => void connect(true)}
+                        >
+                            {t('Reconnect company previews')}
+                        </Button>
+                    </div>
+                )}
+                {!confirm &&
+                    data?.companyPreview === 'ready' &&
+                    data.connectionRevision !== null && (
+                        <CompanyPreview
+                            key={data.connectionRevision}
+                            endpoint={endpoint}
+                            generation={data.connectionRevision}
+                            connectionBusy={pending}
+                            onStale={() => setAttempt((value) => value + 1)}
+                        />
+                    )}
                 {confirm && (
                     <div className="grid gap-2">
                         <p>{t('Disconnect HubSpot from this workspace?')}</p>
@@ -221,5 +289,111 @@ function ConnectionCard({ organizationSlug }: { organizationSlug: string }) {
                 )}
             </div>
         </Panel>
+    );
+}
+
+type Company = { id: string; name: string | null; domain: string | null };
+
+function CompanyPreview({
+    endpoint,
+    generation,
+    connectionBusy,
+    onStale,
+}: {
+    endpoint: string;
+    generation: number;
+    connectionBusy: boolean;
+    onStale: () => void;
+}) {
+    const { t } = useT();
+    const [id, setId] = useState('');
+    const [pending, setPending] = useState(false);
+    const [company, setCompany] = useState<Company>();
+    const [error, setError] = useState<'not_found' | 'unavailable'>();
+    const valid = /^[1-9]\d{0,19}$/.test(id.trim());
+    async function preview() {
+        if (!valid || pending || connectionBusy) return;
+        setPending(true);
+        setCompany(undefined);
+        setError(undefined);
+        try {
+            setCompany(
+                await request<Company>(
+                    endpoint + '/company-preview',
+                    'POST',
+                    undefined,
+                    {
+                        companyId: id.trim(),
+                        connectionRevision: generation,
+                    },
+                ),
+            );
+        } catch (failure) {
+            if (failure instanceof RequestFailure && failure.status === 409) {
+                onStale();
+            }
+            setError(
+                failure instanceof RequestFailure && failure.status === 404
+                    ? 'not_found'
+                    : 'unavailable',
+            );
+        } finally {
+            setPending(false);
+        }
+    }
+
+    return (
+        <form
+            className="grid gap-2 border-t pt-2"
+            onSubmit={(event) => {
+                event.preventDefault();
+                void preview();
+            }}
+        >
+            <div className="flex items-center gap-2">
+                <label htmlFor="hubspot-company-record">
+                    {t('Company record ID')}
+                </label>
+                <HelpTip label={t('Company record ID')}>
+                    {t(
+                        'Use the record ID shown in HubSpot. Only the name and domain are displayed.',
+                    )}
+                </HelpTip>
+            </div>
+            <div className="flex flex-wrap gap-2">
+                <Input
+                    id="hubspot-company-record"
+                    inputMode="numeric"
+                    maxLength={20}
+                    autoComplete="off"
+                    value={id}
+                    disabled={pending || connectionBusy}
+                    onChange={(event) => {
+                        setId(event.target.value);
+                        setCompany(undefined);
+                        setError(undefined);
+                    }}
+                />
+                <Button
+                    type="submit"
+                    disabled={!valid || pending || connectionBusy}
+                >
+                    {pending ? t('Loading…') : t('Preview company')}
+                </Button>
+            </div>
+            {error && (
+                <p role="alert">
+                    {error === 'not_found'
+                        ? t('Company not found in this HubSpot account.')
+                        : t('Could not preview this company.')}
+                </p>
+            )}
+            {company && (
+                <div role="status" className="grid break-words">
+                    <strong>{company.name ?? t('Unnamed company')}</strong>
+                    {company.domain && <span>{company.domain}</span>}
+                </div>
+            )}
+        </form>
     );
 }
