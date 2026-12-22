@@ -70,6 +70,10 @@ final class FinanceSection
                     'entry' => $entry,
                 ],
                 'trial-balance' => ['asAt' => $issue->through, 'yearStart' => $yearStart, 'hideEmpty' => $request->boolean('hide_empty', true)],
+                'banking' => $canManage ? [
+                    'comparisonAccounts' => $this->banking->comparisonAccounts($organization->id, $entity->id),
+                    'comparisonAvailability' => $this->banking->comparisonAvailability(),
+                ] : [],
                 default => [],
             };
 

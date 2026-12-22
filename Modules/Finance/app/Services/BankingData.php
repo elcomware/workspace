@@ -2,15 +2,19 @@
 
 namespace Modules\Finance\Services;
 
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Modules\Finance\Models\LedgerAccount;
 
 /** Bank accounts, mobile-money wallets and cash accounts of an entity with their balances. */
 final class BankingData
 {
-    public function __construct(private readonly LedgerReports $reports) {}
+    public function __construct(
+        private readonly LedgerReports $reports,
+        private readonly BankStatementComparison $statementComparison,
+    ) {}
 
-    /** @return array{accounts: list<array<string, mixed>>, transactions: array<int, array<string, mixed>>, total: string, importAccounts: list<array{id: int, name: string, currency: string, maskedNumber: string}>} */
+    /** @return array{accounts: list<array<string, mixed>>, transactions: array<int, array<string, mixed>>, total: string, importAccounts: list<array{id: int, name: string, currency: string, maskedNumber: string}>, comparisonAccounts: list<array{id: int, name: string, currency: string}>, comparisonAvailability: 'available'|'requires_postgresql'} */
     public function forEntity(int $organizationId, int $entityId, string $asAt, ?string $importCurrency = null, ?string $expectedCurrency = null): array
     {
         $sums = $this->reports->sums($organizationId, $entityId, '1900-01-01', $asAt, $expectedCurrency);
@@ -61,13 +65,42 @@ final class BankingData
                 'amount' => Money::of($r->amount), 'currency' => (string) $r->currency, 'bankId' => (int) $r->bank_id, 'entryId' => $r->entry_id !== null ? (int) $r->entry_id : null,
             ])->values()->all();
 
-        $importAccounts = $importCurrency !== null && preg_match('/^[A-Z]{3}$/D', $importCurrency) === 1
-            ? $banks->filter(static fn (object $bank): bool => $bank->currency === $importCurrency)
-                ->map(static fn (object $bank): array => [
-                    'id' => (int) $bank->id, 'name' => (string) $bank->name, 'currency' => (string) $bank->currency, 'maskedNumber' => (string) $bank->masked_number,
-                ])->values()->all()
-            : [];
+        $comparisonAccounts = $importCurrency !== null ? $this->comparisonChoices($banks) : [];
+        $importAccounts = $importCurrency !== null ? $banks
+            ->filter(static fn (object $bank): bool => $bank->currency === $importCurrency && preg_match('/^[A-Z]{3}$/D', $importCurrency) === 1)
+            ->map(static fn (object $bank): array => ['id' => (int) $bank->id, 'name' => (string) $bank->name,
+                'currency' => (string) $bank->currency, 'maskedNumber' => (string) $bank->masked_number])->values()->all() : [];
 
-        return ['accounts' => $accounts, 'transactions' => $transactions, 'total' => $total, 'importAccounts' => array_values($importAccounts)];
+        return [
+            'accounts' => $accounts, 'transactions' => $transactions, 'total' => $total,
+            'importAccounts' => array_values($importAccounts), 'comparisonAccounts' => $comparisonAccounts,
+            'comparisonAvailability' => $this->comparisonAvailability(),
+        ];
+    }
+
+    /** @return 'available'|'requires_postgresql' */
+    public function comparisonAvailability(): string
+    {
+        return $this->statementComparison->availability();
+    }
+
+    /** @return list<array{id: int, name: string, currency: string}> */
+    public function comparisonAccounts(int $organizationId, int $entityId): array
+    {
+        $banks = DB::table('bank_accounts')->where('organization_id', $organizationId)->where('legal_entity_id', $entityId)
+            ->orderBy('name')->get(['id', 'name', 'currency']);
+
+        return $this->comparisonChoices($banks);
+    }
+
+    /**
+     * @param  Collection<int, \stdClass>  $banks
+     * @return list<array{id: int, name: string, currency: string}>
+     */
+    private function comparisonChoices(Collection $banks): array
+    {
+        return array_values($banks->filter(static fn (object $bank): bool => is_string($bank->currency) && preg_match('/^[A-Z]{3}$/D', $bank->currency) === 1)
+            ->map(static fn (object $bank): array => ['id' => (int) $bank->id, 'name' => (string) $bank->name,
+                'currency' => (string) $bank->currency])->all());
     }
 }
