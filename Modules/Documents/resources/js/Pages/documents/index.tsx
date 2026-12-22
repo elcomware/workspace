@@ -1297,7 +1297,12 @@ export default function DocumentsIndex(props: Props) {
             } else if (action === 'print') {
                 window.print();
             } else {
-                await exportDraft(formatter, readyDraft, action);
+                await exportDraft(
+                    formatter,
+                    readyDraft,
+                    action,
+                    formatLabel(t, readyDraft.kind),
+                );
                 notify(
                     action === 'eml'
                         ? t('Email draft downloaded. Nothing was sent.')
