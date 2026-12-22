@@ -27,6 +27,7 @@ export type Ticket = {
     status: string;
     owner: string;
     replies: Activity[];
+    olderBefore?: string | null;
 };
 export type Props = {
     updates: Updates & { news?: (News & { ref: NewsRef })[] };

@@ -9,6 +9,7 @@ use App\Contracts\Delivery\ClientReviews;
 use App\Contracts\Finance\ClientInvoices;
 use App\Contracts\Sales\ClientContacts;
 use App\Contracts\Support\ClientSupport;
+use App\Contracts\Support\ConversationMessage;
 use App\Contracts\Support\ProjectTickets;
 use App\Models\Membership;
 use App\Models\Organization;
@@ -98,7 +99,7 @@ final class PortalProjectData
      *
      * @return array<string, mixed>
      */
-    public function clientProjection(Organization $organization, ClientProject $project, PortalAccess $access, User $user): array
+    public function clientProjection(Organization $organization, ClientProject $project, PortalAccess $access, User $user, bool $staffPreview = false, ?string $supportOpen = null, bool $openOnly = false): array
     {
         $available = [];
         $grants = PortalAccess::query()
@@ -138,7 +139,22 @@ final class PortalProjectData
         }
 
         $tickets = [];
-        foreach ($this->support->requests($organization->id, $project->id, $access->id) as $request) {
+        $requests = $staffPreview
+            ? $this->support->requests($organization->id, $project->id, $access->id)
+            : $this->support->requestSummaries($organization->id, $project->id, $access->id);
+        $selectedId = $supportOpen;
+        if ($selectedId === '') {
+            foreach ($requests as $candidate) {
+                if (! $openOnly || $candidate->status !== 'Resolved') {
+                    $selectedId = (string) $candidate->id;
+                    break;
+                }
+            }
+        }
+        foreach ($requests as $request) {
+            $page = ! $staffPreview && $selectedId === (string) $request->id
+                ? $this->support->visibleReplyPage($organization->id, $project->id, $access->id, $request->id)
+                : null;
             $tickets[] = [
                 'id' => (string) $request->id,
                 'title' => $request->title,
@@ -147,7 +163,8 @@ final class PortalProjectData
                 'status' => $request->status,
                 'at' => $request->at,
                 'owner' => $request->ownerName,
-                'replies' => array_map(static fn ($r): array => ['id' => (string) $r->id, 'author' => $r->author, 'body' => $r->body, 'at' => $r->at, 'fromClient' => $r->fromClient, 'files' => array_map(fn ($a) => ['title' => $a['title'], 'url' => '/portal/'.$organization->slug.'/projects/'.$project->id.'/tickets/'.$request->id.'/assets/'.$a['asset']], $r->files)], $request->replies),
+                'replies' => self::replyRows($organization, $project->id, $request->id, $page['replies'] ?? $request->replies),
+                'olderBefore' => $page['olderBefore'] ?? null,
             ];
         }
 
@@ -161,6 +178,18 @@ final class PortalProjectData
             'messages' => $messages,
             'tickets' => $tickets,
         ];
+    }
+
+    /** @param list<ConversationMessage> $replies
+     * @return list<array<string,mixed>>
+     */
+    public static function replyRows(Organization $organization, int $project, int $ticket, array $replies): array
+    {
+        return array_map(static fn (ConversationMessage $reply): array => [
+            'id' => (string) $reply->id, 'author' => $reply->author, 'body' => $reply->body, 'at' => $reply->at,
+            'fromClient' => $reply->fromClient,
+            'files' => array_map(fn ($asset) => ['title' => $asset['title'], 'url' => route('portal.client.tickets.assets', [$organization->slug, $project, $ticket, $asset['asset']], false)], $reply->files),
+        ], $replies);
     }
 
     /** @return array<string, mixed> */

@@ -16,6 +16,23 @@ final class NullClientSupport implements ClientSupport
         return [];
     }
 
+    /** @return list<SupportRequest> Ticket summaries without replies. */
+    public function requestSummaries(int $organizationId, int $projectId, int $accessId): array
+    {
+        return [];
+    }
+
+    /** @return array{replies:list<ConversationMessage>,olderBefore:?string}|null */
+    public function visibleReplyPage(int $organizationId, int $projectId, int $accessId, int $ticketId, ?int $before = null): ?array
+    {
+        return null;
+    }
+
+    public function hasVisibleTicketAsset(int $organizationId, int $projectId, int $accessId, int $ticketId, int $assetId): bool
+    {
+        return false;
+    }
+
     public function openRequest(int $organizationId, int $projectId, ?int $accessId, string $title, string $body): int
     {
         return 0;

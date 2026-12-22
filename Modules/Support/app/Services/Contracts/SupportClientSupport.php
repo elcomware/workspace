@@ -11,6 +11,7 @@ use App\Contracts\Support\SupportRequest;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Modules\Support\Actions\CreateTicket;
 use Modules\Support\Actions\PostMessage;
@@ -94,6 +95,77 @@ final class SupportClientSupport implements ClientSupport
         return $rows;
     }
 
+    public function requestSummaries(int $organizationId, int $projectId, int $accessId): array
+    {
+        $names = $this->members->displayNames($organizationId);
+
+        return array_values($this->scopedTickets($organizationId, $projectId, $accessId)
+            ->orderByDesc('created_at')->orderByDesc('id')->get()
+            ->map(static fn (Ticket $ticket): SupportRequest => self::request($ticket, $names, includeReplies: false))
+            ->all());
+    }
+
+    public function visibleReplyPage(int $organizationId, int $projectId, int $accessId, int $ticketId, ?int $before = null): ?array
+    {
+        $ticket = $this->scopedTickets($organizationId, $projectId, $accessId)->whereKey($ticketId)->first();
+        if ($ticket === null) {
+            return null;
+        }
+
+        $query = $this->visibleReplies($organizationId, $ticketId);
+        if ($before !== null) {
+            $cursor = (clone $query)->whereKey($before)->first();
+            if ($cursor === null) {
+                return null;
+            }
+            $at = $cursor->getRawOriginal('created_at');
+            $query->where(static fn (Builder $older) => $older->where('created_at', '<', $at)
+                ->orWhere(static fn (Builder $same) => $same->where('created_at', $at)->where('id', '<', $cursor->id)));
+        }
+
+        $rows = $query->orderByDesc('created_at')->orderByDesc('id')->limit(21)->get();
+        $window = $rows->take(20);
+        $oldest = $window->last();
+
+        return [
+            'replies' => array_values($window->reverse()
+                ->map(static fn (TicketReply $reply): ConversationMessage => self::message($ticket, $reply, false))
+                ->all()),
+            'olderBefore' => $rows->count() > 20 && $oldest !== null ? (string) $oldest->id : null,
+        ];
+    }
+
+    public function hasVisibleTicketAsset(int $organizationId, int $projectId, int $accessId, int $ticketId, int $assetId): bool
+    {
+        if (! $this->scopedTickets($organizationId, $projectId, $accessId)->whereKey($ticketId)->exists()) {
+            return false;
+        }
+
+        foreach ($this->visibleReplies($organizationId, $ticketId)->whereNotNull('attachments')->select(['id', 'attachments'])->lazyById(100) as $reply) {
+            foreach ($reply->attachments ?? [] as $attachment) {
+                if ((int) $attachment['asset'] === $assetId) {
+                    return app(MediaAssets::class)->availableForClient($organizationId, $projectId, $assetId);
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /** @return Builder<Ticket> */
+    private function scopedTickets(int $organizationId, int $projectId, int $accessId): Builder
+    {
+        return Ticket::query()->where('organization_id', $organizationId)
+            ->where('project_id', $projectId)->where('access_id', $accessId);
+    }
+
+    /** @return Builder<TicketReply> */
+    private function visibleReplies(int $organizationId, int $ticketId): Builder
+    {
+        return TicketReply::query()->where('organization_id', $organizationId)
+            ->where('ticket_id', $ticketId)->where('internal', false);
+    }
+
     public function openRequest(int $organizationId, int $projectId, ?int $accessId, string $title, string $body): int
     {
         $organization = Organization::query()->findOrFail($organizationId);
@@ -142,20 +214,15 @@ final class SupportClientSupport implements ClientSupport
     /**
      * @param  array<int, string>  $names
      */
-    public static function request(Ticket $ticket, array $names, bool $staff = false): SupportRequest
+    public static function request(Ticket $ticket, array $names, bool $staff = false, bool $includeReplies = true): SupportRequest
     {
         $replies = [];
-        foreach ($ticket->replies as $reply) {
-            if (! $staff && $reply->internal) {
-                continue;
-            }
-            $files = [];
-            foreach ($reply->attachments ?? [] as $a) {
-                if ($staff || app(MediaAssets::class)->availableForClient($ticket->organization_id, $ticket->project_id, (int) $a['asset'])) {
-                    $files[] = ['title' => $a['title'], 'asset' => (int) $a['asset'], 'url' => $staff ? $a['url'] : null];
+        if ($includeReplies) {
+            foreach ($ticket->replies as $reply) {
+                if ($staff || ! $reply->internal) {
+                    $replies[] = self::message($ticket, $reply, $staff);
                 }
             }
-            $replies[] = new ConversationMessage($reply->id, $reply->author, $reply->body, $reply->created_at->toIso8601String(), $reply->from_client, (bool) $reply->internal, $files, $staff ? $reply->member_id : null);
         }
 
         return new SupportRequest(
@@ -170,6 +237,18 @@ final class SupportClientSupport implements ClientSupport
             replies: $replies,
             reference: $ticket->reference,
         );
+    }
+
+    private static function message(Ticket $ticket, TicketReply $reply, bool $staff): ConversationMessage
+    {
+        $files = [];
+        foreach ($reply->attachments ?? [] as $a) {
+            if ($staff || app(MediaAssets::class)->availableForClient($ticket->organization_id, $ticket->project_id, (int) $a['asset'])) {
+                $files[] = ['title' => $a['title'], 'asset' => (int) $a['asset'], 'url' => $staff ? $a['url'] : null];
+            }
+        }
+
+        return new ConversationMessage($reply->id, $reply->author, $reply->body, $reply->created_at->toIso8601String(), $reply->from_client, (bool) $reply->internal, $files, $staff ? $reply->member_id : null);
     }
 
     /** @return 'Open'|'In progress'|'Resolved' */
