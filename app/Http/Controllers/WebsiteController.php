@@ -17,6 +17,7 @@ use App\Contracts\Sales\PublicEnquiry;
 use App\Contracts\Sales\PublicEnquiryAttribution;
 use App\Http\PublicEnquiryTracking;
 use App\Models\Organization;
+use App\Support\PublicOfferRoute;
 use App\Support\PublicSiteRoutes;
 use App\Support\PublicSiteSeo;
 use Illuminate\Http\JsonResponse;
@@ -155,23 +156,18 @@ final class WebsiteController
 
     private function offer(Request $request, string $lang, string $slug): Response|HttpResponse
     {
-        if (preg_match('/^[a-zA-Z0-9-]{1,48}$/D', $slug) !== 1) {
+        if (! PublicOfferRoute::validId($slug)) {
             return $this->missing($lang);
         }
         // SiteLayout already needs this authoritative public feed. Reuse the same
         // result for detail lookup instead of fetching the catalogue twice.
         $entries = $this->feed()['entries'];
-        $matches = array_values(array_filter($entries, static fn (PublishedEntry $entry): bool => $entry->kind === 'offer' && $entry->id === $slug));
-        if (count($matches) !== 1 || ($matches[0]->catalogueId() ?? 0) <= 0) {
+        $entry = PublicOfferRoute::find($entries, $slug);
+        if ($entry === null) {
             return $this->missing($lang, $entries);
         }
-        $entry = $matches[0];
         $published = $entry->published;
-        $languages = array_values(array_filter(PublicSiteSeo::LANGUAGES, static function (string $language) use ($published): bool {
-            $copy = $published[$language] ?? null;
-
-            return is_array($copy) && is_string($copy['title'] ?? null) && trim($copy['title']) !== '';
-        }));
+        $languages = PublicOfferRoute::languages($entry);
         if (! in_array($lang, $languages, true)) {
             return $this->missing($lang, $entries);
         }
@@ -215,6 +211,11 @@ final class WebsiteController
                 $canonical = PublicSiteSeo::page($published['language'], 'page', false, [$published['language']], $published['slug'])->canonical;
                 if ($canonical !== null) {
                     $urls[] = $canonical;
+                }
+            }
+            foreach (PublicOfferRoute::published(app(PublishedOffers::class)->entries($organizationId)) as $offer) {
+                foreach (PublicOfferRoute::languages($offer) as $language) {
+                    $urls[] = $origin.PublicSiteSeo::path($language, 'offers/'.$offer->id);
                 }
             }
         }

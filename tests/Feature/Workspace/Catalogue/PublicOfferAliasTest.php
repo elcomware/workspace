@@ -140,6 +140,7 @@ it('shows only the exact public offer in its published language and removes it w
     legacyPublicAlias($org, $group, 'ambiguous_offer', true, true);
     legacyPublicAlias($org, $group, 'ambiguous-offer', false, false);
 
+    $this->get('/sitemap.xml')->assertOk()->assertSee('https://public.example.test/en/offers/sample-offer/')->assertSee('https://public.example.test/fr/offers/sample-offer/')->assertDontSee('/offers/foreign-only/')->assertDontSee('/offers/draft-only/')->assertDontSee('/offers/ambiguous-offer/');
     $this->get('/en/offers/sample-offer/?campaign=ignored')->assertOk()
         ->assertSee('<link rel="canonical" href="https://public.example.test/en/offers/sample-offer/">', false)
         ->assertSee('<link rel="alternate" hreflang="fr" href="https://public.example.test/fr/offers/sample-offer/">', false)
@@ -153,9 +154,11 @@ it('shows only the exact public offer in its published language and removes it w
     $this->get('/en/offers/english-only/')->assertOk()->assertDontSee('<link rel="alternate"', false)
         ->assertInertia(fn ($page) => $page->where('offer.price', null));
     $this->get('/fr/offers/english-only/')->assertNotFound();
+    $this->get('/sitemap.xml')->assertOk()->assertSee('/en/offers/english-only/')->assertDontSee('/fr/offers/english-only/');
     $this->get('/en/offers/sample-offer/?layout-preview=opaque')->assertOk()->assertSee('<meta name="robots" content="noindex">', false);
     $save->handle($org, $actor, $offer, $copy, 'hide');
     $this->get('/en/offers/sample-offer/')->assertNotFound()->assertSee('<meta name="robots" content="noindex">', false);
+    $this->get('/sitemap.xml')->assertOk()->assertDontSee('/offers/sample-offer/');
 });
 
 it('uses the feed only once and refuses unbound or duplicate records even if an adapter emits them', function () {
@@ -171,4 +174,22 @@ it('uses the feed only once and refuses unbound or duplicate records even if an 
     app()->instance(PublishedOffers::class, $mock);
     $this->get('/en/offers/detail-offer')->assertNotFound();
     $this->get('/en/offers/detail-offer')->assertNotFound();
+});
+
+it('lists only routable bound offers even if the publication adapter emits invalid or duplicate aliases', function () {
+    [$org, , $group] = publicAliasFixture('offer-sitemap-adapter');
+    config(['app.public_site_organization' => $org->slug, 'app.url' => 'https://public.example.test']);
+    $offer = legacyPublicAlias($org, $group, 'bound', true, true);
+    $mock = Mockery::mock(PublishedOffers::class);
+    $mock->shouldReceive('entries')->with($org->id)->once()->andReturn([
+        new PublishedEntry('duplicate', 'offer', '2026-01-01', publicAliasCopy('One'), $offer->id),
+        new PublishedEntry('duplicate', 'offer', '2026-01-01', publicAliasCopy('Two')),
+        new PublishedEntry('unbound', 'offer', '2026-01-01', publicAliasCopy('Unbound')),
+        new PublishedEntry('unsafe_alias', 'offer', '2026-01-01', publicAliasCopy('Unsafe'), $offer->id),
+        new PublishedEntry('123', 'offer', '2026-01-01', publicAliasCopy('Numeric'), $offer->id),
+        new PublishedEntry('not-offer', 'article', '2026-01-01', publicAliasCopy('Editorial'), $offer->id),
+    ]);
+    app()->instance(PublishedOffers::class, $mock);
+    $this->get('/sitemap.xml')->assertOk()->assertSee('/en/offers/123/')->assertSee('/fr/offers/123/')
+        ->assertDontSee('/offers/duplicate/')->assertDontSee('/offers/unbound/')->assertDontSee('/offers/unsafe_alias/')->assertDontSee('/offers/not-offer/');
 });
