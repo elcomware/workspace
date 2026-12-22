@@ -1,0 +1,36 @@
+.fw-cash-position {
+    display: grid;
+    gap: 0.35rem;
+    min-inline-size: 0;
+    margin-block-end: 0.7rem;
+    padding: 0.5rem 0.65rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+}
+
+.fw-cash-position header,
+.fw-cash-position dl {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem 1.15rem;
+}
+
+.fw-cash-position :is(h3, dl, dd) {
+    margin: 0;
+}
+
+.fw-cash-position :is(small, dt) {
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+}
+
+.fw-cash-position dl > div {
+    min-inline-size: 0;
+}
+
+.fw-cash-position dd {
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+    font-weight: 650;
+}

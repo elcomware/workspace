@@ -6,15 +6,20 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Modules\Finance\Models\LedgerAccount;
 
-/** Bank accounts, mobile-money wallets and cash accounts of an entity with their balances. */
+/**
+ * Bank accounts, mobile-money wallets and cash accounts of an entity with their balances.
+ *
+ * @phpstan-import-type CashPosition from PostedCashPosition
+ */
 final class BankingData
 {
     public function __construct(
         private readonly LedgerReports $reports,
         private readonly BankStatementComparison $statementComparison,
+        private readonly PostedCashPosition $cashPosition,
     ) {}
 
-    /** @return array{accounts: list<array<string, mixed>>, transactions: array<int, array<string, mixed>>, total: string, importAccounts: list<array{id: int, name: string, currency: string, maskedNumber: string}>, comparisonAccounts: list<array{id: int, name: string, currency: string}>, comparisonAvailability: 'available'|'requires_postgresql'} */
+    /** @return array{accounts: list<array<string, mixed>>, transactions: array<int, array<string, mixed>>, total: string, importAccounts: list<array{id: int, name: string, currency: string, maskedNumber: string}>, comparisonAccounts: list<array{id: int, name: string, currency: string}>, comparisonAvailability: 'available'|'requires_postgresql', cashPosition: CashPosition} */
     public function forEntity(int $organizationId, int $entityId, string $asAt, ?string $importCurrency = null, ?string $expectedCurrency = null): array
     {
         $sums = $this->reports->sums($organizationId, $entityId, '1900-01-01', $asAt, $expectedCurrency);
@@ -75,6 +80,7 @@ final class BankingData
             'accounts' => $accounts, 'transactions' => $transactions, 'total' => $total,
             'importAccounts' => array_values($importAccounts), 'comparisonAccounts' => $comparisonAccounts,
             'comparisonAvailability' => $this->comparisonAvailability(),
+            'cashPosition' => $this->cashPosition->forEntity($organizationId, $entityId, $asAt),
         ];
     }
 
