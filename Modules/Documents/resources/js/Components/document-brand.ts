@@ -13,6 +13,33 @@ export const formats = [
 
 export type Format = (typeof formats)[number];
 
+/** Presentation only: changing formats never rewrites authored or merged content. */
+const formatPresentations = {
+    Letter: {
+        key: 'letter',
+        description: 'Formal correspondence and decisions',
+    },
+    Email: { key: 'email', description: 'A short follow-up or response' },
+    Report: { key: 'report', description: 'Progress, risks and milestones' },
+    Publication: {
+        key: 'publication',
+        description: 'Editorial guides and resources',
+    },
+    Proposal: { key: 'proposal', description: 'Scope, fees and next steps' },
+    'Offer letter': { key: 'offer', description: 'A formal employment offer' },
+    Contract: { key: 'contract', description: 'Engagement terms for review' },
+    Payslip: {
+        key: 'payslip',
+        description: 'A record of earnings and deductions',
+    },
+} satisfies Record<Format, { key: string; description: string }>;
+
+export function formatPresentation(kind: string) {
+    return Object.hasOwn(formatPresentations, kind)
+        ? formatPresentations[kind as Format]
+        : formatPresentations.Letter;
+}
+
 export interface Brand {
     uses?: Format[];
     id: string;
@@ -104,7 +131,7 @@ export function standardBrands(contact: StudioContact): Brand[] {
         footer: 'Building customised solutions that help people work better.',
         logo: 'mark',
         ink: '#202932',
-        accent: '#ac7b32',
+        accent: '#D4A853',
         typeface: 'Georgia',
         layout: 'Classic',
     };
@@ -117,7 +144,7 @@ export function standardBrands(contact: StudioContact): Brand[] {
             layout: 'Band',
             typeface: 'Arial',
             ink: '#192734',
-            accent: '#d1a853',
+            accent: '#D4A853',
         },
         {
             ...letter,
@@ -125,7 +152,7 @@ export function standardBrands(contact: StudioContact): Brand[] {
             name: 'Studio publications',
             layout: 'Editorial',
             ink: '#273e3b',
-            accent: '#9f7438',
+            accent: '#D4A853',
             typeface: 'Cambria',
         },
     ];

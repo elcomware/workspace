@@ -4,11 +4,14 @@ import { Eye, PenLine, Settings2, SlidersHorizontal } from 'lucide-react';
 export function EditorTabs({
     id,
     tabs,
+    labels,
     active,
     onChange,
 }: {
     id: string;
     tabs: readonly string[];
+    /** Localized text is independent from stable tab keys used for icons. */
+    labels?: readonly string[];
     active: number;
     onChange: (index: number) => void;
 }) {
@@ -58,7 +61,7 @@ export function EditorTabs({
                         onClick={() => onChange(i)}
                     >
                         <Icon size={16} aria-hidden="true" />
-                        {name}
+                        {labels?.[i] ?? name}
                     </button>
                 );
             })}
