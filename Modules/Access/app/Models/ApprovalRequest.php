@@ -17,10 +17,13 @@ use Illuminate\Support\Carbon;
  * @property int $requested_by
  * @property Carbon $requested_at
  * @property string $status
+ * @property string|null $protected_purpose
+ * @property string|null $protected_binding
+ * @property int|null $protected_author_user_id
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
-#[Fillable(['organization_id', 'subject', 'requested_by', 'requested_at', 'status'])]
+#[Fillable(['organization_id', 'subject', 'requested_by', 'requested_at', 'status', 'protected_purpose', 'protected_binding', 'protected_author_user_id'])]
 class ApprovalRequest extends Model
 {
     /**

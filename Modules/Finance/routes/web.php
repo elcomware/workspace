@@ -5,6 +5,7 @@ use Modules\Finance\Http\Controllers\BankStatementImportController;
 use Modules\Finance\Http\Controllers\BankTransactionMatchController;
 use Modules\Finance\Http\Controllers\BooksController;
 use Modules\Finance\Http\Controllers\DraftInvoiceTaxEstimateController;
+use Modules\Finance\Http\Controllers\InvoiceTaxConfigurationReviewController;
 use Modules\Finance\Http\Controllers\FinanceController;
 use Modules\Finance\Http\Controllers\ManagementBalanceSheetController;
 use Modules\Finance\Http\Controllers\ManagementProfitAndLossController;
@@ -19,6 +20,9 @@ Route::middleware(['auth', 'verified', 'org.member'])
         Route::post('/invoices/issue', [FinanceController::class, 'issueInvoices'])->name('invoices.issue');
         Route::put('/invoices/{invoice}', [FinanceController::class, 'updateInvoice'])->whereNumber('invoice')->name('invoices.update');
         Route::post('/invoices/{invoice}/payments', [FinanceController::class, 'storePayment'])->whereNumber('invoice')->name('invoices.payments.store');
+        Route::get('/tax-estimate-policies/{version}/review', [InvoiceTaxConfigurationReviewController::class, 'show'])->whereNumber('version')->name('tax-estimate-policies.review.show');
+        Route::post('/tax-estimate-policies/{version}/review', [InvoiceTaxConfigurationReviewController::class, 'store'])->whereNumber('version')->name('tax-estimate-policies.review.store');
+        Route::post('/tax-estimate-policies/{version}/review/decision', [InvoiceTaxConfigurationReviewController::class, 'decide'])->whereNumber('version')->name('tax-estimate-policies.review.decide');
         Route::get('/tax-estimate-policies', [DraftInvoiceTaxEstimateController::class, 'policies'])->name('tax-estimate-policies.index');
         Route::post('/tax-estimate-policies', [DraftInvoiceTaxEstimateController::class, 'storePolicy'])->name('tax-estimate-policies.store');
         Route::get('/invoices/{invoice}/tax-estimate', [DraftInvoiceTaxEstimateController::class, 'showEstimate'])->whereNumber('invoice')->name('invoices.tax-estimate.show');

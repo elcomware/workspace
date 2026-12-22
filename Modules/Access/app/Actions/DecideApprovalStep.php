@@ -2,6 +2,7 @@
 
 namespace Modules\Access\Actions;
 
+use App\Contracts\Access\ConfigurationApproval;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
@@ -26,6 +27,7 @@ final class DecideApprovalStep
         ApprovalStep $step,
         string $decision,
         ?string $reason = null,
+        ?string $configurationBinding = null,
     ): ApprovalRequest {
         if ($request->organization_id !== $organization->id || $step->organization_id !== $organization->id || $step->request_id !== $request->id) {
             abort(404);
@@ -35,7 +37,7 @@ final class DecideApprovalStep
             throw ValidationException::withMessages(['decision' => 'You cannot approve or reject your own request.']);
         }
 
-        return DB::transaction(function () use ($organization, $actor, $request, $step, $decision, $reason): ApprovalRequest {
+        return DB::transaction(function () use ($organization, $actor, $request, $step, $decision, $reason, $configurationBinding): ApprovalRequest {
             // Decide against the same locked request for every approver. A stale open
             // step cannot add an approval once another approver has closed the request.
             $lockedRequest = ApprovalRequest::query()->where('organization_id', $organization->id)
@@ -43,11 +45,18 @@ final class DecideApprovalStep
             $lockedStep = ApprovalStep::query()->where('organization_id', $organization->id)
                 ->where('request_id', $lockedRequest->id)->whereKey($step->id)->lockForUpdate()->firstOrFail();
 
+            if ($lockedRequest->protected_purpose !== null || $configurationBinding !== null) {
+                abort_unless($lockedRequest->protected_purpose === ConfigurationApproval::PURPOSE
+                    && $lockedRequest->protected_binding !== null && $configurationBinding !== null
+                    && hash_equals($lockedRequest->protected_binding, $configurationBinding), 404);
+            }
             $currentActor = Membership::query()->where('organization_id', $organization->id)->whereKey($actor->id)
                 ->where('user_id', $actor->user_id)->where('status', 'active')->lockForUpdate()->first();
-            if ($currentActor === null
-                || ! User::query()->whereKey($currentActor->user_id)->whereNotNull('email_verified_at')->exists()
-                || ! $this->access->canDecideApprovalStep($currentActor, $lockedRequest, $lockedStep)) {
+            $user = $currentActor === null ? null : User::query()->find($currentActor->user_id);
+            if ($currentActor === null || $user === null || ! $user->hasVerifiedEmail()
+                || ! $this->access->canDecideApprovalStep($currentActor, $lockedRequest, $lockedStep)
+                || ($configurationBinding !== null && ($user->id === $lockedRequest->protected_author_user_id
+                    || ! $this->access->hasPermission($user, $organization, 'access.manage')))) {
                 throw ValidationException::withMessages(['decision' => 'This step cannot be decided by your membership.']);
             }
 

@@ -1,0 +1,99 @@
+.financial-review-dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(37rem, calc(100% - 1.5rem));
+    max-height: calc(100dvh - 1.5rem);
+    overflow: auto;
+    padding: 1rem;
+    border: 0;
+    border-radius: var(--r-lg);
+    color: var(--ink);
+    background: var(--surface);
+    box-shadow: var(--cut-frame);
+    font-size: var(--fs-sm);
+}
+.financial-review-dialog[open] {
+    display: grid;
+    gap: 0.65rem;
+}
+.financial-review-dialog::backdrop {
+    background: rgb(18 22 31 / 43%);
+}
+.financial-review-dialog :is(h2, h3, p, dl, dd) {
+    margin: 0;
+}
+.financial-review-dialog :is(p, small, dd) {
+    overflow-wrap: anywhere;
+}
+.financial-review-head h2 {
+    font-size: var(--fs-lg);
+    font-weight: 680;
+}
+.financial-review-record h3 {
+    font-weight: 680;
+}
+.financial-review-head p,
+.financial-review-dialog :is(dt, small) {
+    color: var(--quiet);
+}
+.financial-review-head,
+.financial-review-row,
+.financial-review-actions {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.55rem;
+}
+.financial-review-row,
+.financial-review-actions {
+    flex-wrap: wrap;
+}
+.financial-review-note,
+.financial-review-record {
+    padding: 0.6rem 0.7rem;
+    border-radius: var(--r-md);
+    background: var(--field);
+}
+.financial-review-record,
+.financial-review-decision,
+.financial-review-form,
+.financial-review-form label {
+    display: grid;
+    min-width: 0;
+    gap: 0.5rem;
+}
+.financial-review-facts,
+.financial-review-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem 0.75rem;
+}
+.financial-review-wide {
+    grid-column: 1 / -1;
+}
+.financial-review-facts dd {
+    font-variant-numeric: tabular-nums;
+}
+.financial-review-form :is(input, select) {
+    width: 100%;
+    min-width: 0;
+    min-height: var(--control-h-sm);
+    padding: 0.35rem 0.55rem;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: var(--field);
+    color: var(--ink);
+    box-shadow: var(--cut-well);
+}
+.financial-review-actions {
+    justify-content: flex-end;
+}
+.financial-review-error {
+    color: var(--danger);
+}
+@media (max-width: 400px) {
+    .financial-review-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

@@ -177,7 +177,7 @@ final class AccessDashboardData
             ->with(['steps' => fn ($q) => $q->where('organization_id', $organization->id)->orderBy('sequence')])
             ->orderByDesc('id')
             ->limit(50)
-            ->get(['id', 'subject', 'requested_by', 'requested_at', 'status'])
+            ->get(['id', 'subject', 'requested_by', 'requested_at', 'status', 'protected_purpose'])
             ->map(fn (ApprovalRequest $req): array => [
                 'id' => $req->id,
                 'subject' => $req->subject,
@@ -191,7 +191,7 @@ final class AccessDashboardData
                     'decision' => $step->decision,
                     'reason' => $step->reason,
                     'decided_at' => $step->decided_at?->toISOString(),
-                    'can_decide' => $this->access->canDecideApprovalStep($membership, $req, $step),
+                    'can_decide' => $req->protected_purpose === null && $this->access->canDecideApprovalStep($membership, $req, $step),
                 ])->all(),
             ])
             ->all();
