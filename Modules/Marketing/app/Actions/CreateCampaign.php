@@ -36,7 +36,7 @@ final class CreateCampaign
 
         if (! $owner instanceof Membership) {
             throw ValidationException::withMessages([
-                'owner_id' => 'Selected owner must belong to this organisation.',
+                'owner_id' => __('Selected owner must belong to this organisation.'),
             ]);
         }
 
@@ -47,14 +47,14 @@ final class CreateCampaign
 
         if ($ends !== null && $ends < $starts) {
             throw ValidationException::withMessages([
-                'ends' => 'Campaign end date must be on or after the start date.',
+                'ends' => __('Campaign end date must be on or after the start date.'),
             ]);
         }
 
         $budget = number_format((float) $data['budget'], 4, '.', '');
         if ((float) $budget < 0) {
             throw ValidationException::withMessages([
-                'budget' => 'Campaign budget cannot be negative.',
+                'budget' => __('Campaign budget cannot be negative.'),
             ]);
         }
 
