@@ -28,10 +28,7 @@ checking target PostgreSQL size and lock tolerance.
   order from `Schema::getIndexes`.
 - PHP lint clean on the three migrations and the regression; scoped Pint
   `--test` passed.
-- No shared database or PostgreSQL run in this slice. Before rollout, use a
-  separate fresh PostgreSQL database/schema to verify migrate, rollback,
-  reapply, and `EXPLAIN (ANALYZE, BUFFERS)` on representative cardinalities
-  for exact filters and ordering. No plan or latency improvement claimed yet.
+- The implementing agent used only isolated SQLite. The root then performed the PostgreSQL rehearsal documented below.
 
 ## PostgreSQL rehearsal
 
@@ -45,3 +42,5 @@ All five named indexes were present after migrate, absent after rolling back onl
 - Media folder and single library: bitmap scans now include the non-trashed predicates; top-N sort remains at tested cardinality.
 
 The unchanged queries and varied selectivity mean the exact benefit in production will differ; these are access-path checks, not a promised latency improvement. No claim about global derived-list ordering or actual media storage health in the intentionally synthetic benchmark.
+
+Integrated local gate: `{"tool":"pest","result":"passed","tests":287,"passed":286,"assertions":3763,"duration_ms":37877,"skipped":1}`; TypeScript exit 0; lint/format clean; PHPStan zero errors; Pint passed; module isolation `0 refs`; CSS token audit `TOTAL {} dry run`.
