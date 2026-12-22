@@ -1,4 +1,5 @@
 import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { router, usePage } from '@inertiajs/react';
 import { tableVisit } from '@/components/v11/tableVisit';
 import type { DataServerState } from '@/components/v11/DataTable';
@@ -22,6 +23,7 @@ import { useState, type FormEvent } from 'react';
 import { useBoardCards } from '@/components/v11/BoardCards';
 import { DataTable } from '@/components/v11/DataTable';
 import { HelpTip } from '@/components/v11/HelpTip';
+import { Panel } from '@/components/v11/Panel';
 import {
     Avatar,
     Badge,
@@ -994,6 +996,7 @@ function SourceReport({ c }: { c: Ctx }) {
 
 export function Directory({ c }: { c: Ctx }) {
     const formatter = useFormat();
+    const { t } = useT();
     const contacts = c.view === 'contacts';
     const [added, setAdded] = useState<Lead | true | false>(false);
     const [importing, setImporting] = useState(false);
@@ -1052,13 +1055,28 @@ export function Directory({ c }: { c: Ctx }) {
     );
     const active = records.filter(isOpen);
     const lost = records.filter((l) => l.stage === 'Lost').length;
-    const pipelineValue = active.reduce(
-        (sum, l) => sum + (current(c, l)?.total ?? 0),
-        0,
-    );
-    const dueCount = c.leads.filter(
-        (l) => isOpen(l) && l.followUp && l.followUp <= today(),
-    ).length;
+    const pipelineTotals = new Map<string, number>();
+    if (!contacts) {
+        for (const lead of active) {
+            const quote = current(c, lead);
+            if (!quote) continue;
+            const currency = quote.currency || c.organization.currency;
+            pipelineTotals.set(
+                currency,
+                (pipelineTotals.get(currency) ?? 0) + quote.total,
+            );
+        }
+    }
+    const dueOn = today();
+    const needsFollowUp = (lead: Lead) =>
+        isOpen(lead) && Boolean(lead.followUp) && lead.followUp <= dueOn;
+    const dueCount = c.leads.filter(needsFollowUp).length;
+    const dueInView = contacts
+        ? []
+        : visible
+              .filter(needsFollowUp)
+              .sort((a, b) => a.followUp.localeCompare(b.followUp));
+    const won = contacts ? 0 : records.filter((l) => l.stage === 'Won').length;
     const reset = () => {
         setFind('');
         setOwner('');
@@ -1085,69 +1103,47 @@ export function Directory({ c }: { c: Ctx }) {
         <>
             <div className="sales-head sales-pipeline-head">
                 <div>
-                    <div className="sales-summary" aria-live="polite">
-                        {contacts ? (
-                            <>
-                                <span>
-                                    <UsersRound />{' '}
-                                    <strong>{contactPage.state.total}</strong>{' '}
-                                    contacts
-                                </span>
-                                <span>
-                                    <Building2 />{' '}
-                                    <strong>
-                                        {
-                                            new Set(
-                                                records
-                                                    .map((l) =>
-                                                        l.organisation
-                                                            .trim()
-                                                            .toLowerCase(),
-                                                    )
-                                                    .filter(Boolean),
-                                            ).size
-                                        }
-                                    </strong>{' '}
-                                    organisations on this page
-                                </span>
-                            </>
-                        ) : (
-                            <>
-                                <span>
-                                    <Inbox /> <strong>{active.length}</strong>{' '}
-                                    open
-                                </span>
-                                <span>
-                                    <BadgeDollarSign />{' '}
-                                    <strong>
-                                        {money(
-                                            formatter,
-                                            pipelineValue,
-                                            c.organization.currency,
-                                        )}
-                                    </strong>{' '}
-                                    in proposals
-                                </span>
-                                <span>
-                                    <Handshake />{' '}
-                                    <strong>
-                                        {
-                                            records.filter(
-                                                (l) => l.stage === 'Won',
-                                            ).length
-                                        }
-                                    </strong>{' '}
-                                    won
-                                </span>
-                                <HelpTip label="Sales stages">
-                                    Open an enquiry to edit its stage. When the
-                                    client accepts a shared proposal, the
-                                    enquiry moves to Won and its contract is
-                                    signed.
-                                </HelpTip>
-                            </>
-                        )}
-                    </div>
+                    {contacts ? (
+                        <div className="sales-summary" aria-live="polite">
+                            <span>
+                                <UsersRound />{' '}
+                                <strong>{contactPage.state.total}</strong>{' '}
+                                contacts
+                            </span>
+                            <span>
+                                <Building2 />{' '}
+                                <strong>
+                                    {
+                                        new Set(
+                                            records
+                                                .map((l) =>
+                                                    l.organisation
+                                                        .trim()
+                                                        .toLowerCase(),
+                                                )
+                                                .filter(Boolean),
+                                        ).size
+                                    }
+                                </strong>{' '}
+                                organisations on this page
+                            </span>
+                        </div>
+                    ) : (
+                        <div
+                            className="sales-overview-heading"
+                            data-workspace="sales"
+                        >
+                            <span className="v-icon-tile">
+                                <Handshake size={22} aria-hidden="true" />
+                            </span>
+                            <h1>{t('Sales pipeline')}</h1>
+                            <HelpTip label="Sales stages">
+                                Open an enquiry to edit its stage. When the
+                                client accepts a shared proposal, the enquiry
+                                moves to Won and its contract is signed.
+                            </HelpTip>
+                        </div>
+                    )}
                 </div>
                 <div className="sales-actions">
                     {list && !contacts && (find || stage || owner || due) && (
@@ -1210,6 +1206,90 @@ export function Directory({ c }: { c: Ctx }) {
                     )}
                 </div>
             </div>
+            {!contacts && (
+                <div className="sales-overview" data-workspace="sales">
+                    <div className="sales-overview-metrics" aria-live="polite">
+                        {[
+                            {
+                                label: t('Follow-ups due'),
+                                icon: CalendarDays,
+                                values: [formatter.number(dueInView.length)],
+                                tone: dueInView.length ? 'tone-warning' : '',
+                            },
+                            {
+                                label: t('Open enquiries'),
+                                icon: Inbox,
+                                values: [formatter.number(active.length)],
+                            },
+                            {
+                                label: t('Value in proposals'),
+                                icon: BadgeDollarSign,
+                                values: pipelineTotals.size
+                                    ? Array.from(
+                                          pipelineTotals,
+                                          ([currency, total]) =>
+                                              money(formatter, total, currency),
+                                      )
+                                    : ['—'],
+                            },
+                            {
+                                label: t('Won enquiries'),
+                                icon: BadgeCheck,
+                                values: [formatter.number(won)],
+                                tone: 'tone-success',
+                            },
+                        ].map(({ label, icon: Icon, values, tone }) => (
+                            <div className="sales-overview-metric" key={label}>
+                                <span
+                                    className={`v-icon-tile is-sm ${tone ?? ''}`}
+                                >
+                                    <Icon size={17} aria-hidden="true" />
+                                </span>
+                                <div>
+                                    <p>{label}</p>
+                                    {values.map((value, i) => (
+                                        <strong key={i}>{value}</strong>
+                                    ))}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                    {dueInView.length > 0 && (
+                        <Panel
+                            className="sales-followups"
+                            title={t('Follow up next')}
+                        >
+                            <ul>
+                                {dueInView.slice(0, 3).map((lead) => (
+                                    <li key={lead.id}>
+                                        <button
+                                            type="button"
+                                            className="sales-followup"
+                                            onClick={() => c.go('crm', lead.id)}
+                                        >
+                                            <span>
+                                                <strong>{title(lead)}</strong>
+                                                {lead.nextAction && (
+                                                    <small>
+                                                        {lead.nextAction}
+                                                    </small>
+                                                )}
+                                            </span>
+                                            <time dateTime={lead.followUp}>
+                                                {formatter.date(lead.followUp)}
+                                            </time>
+                                            <ArrowUpRight
+                                                size={15}
+                                                aria-hidden="true"
+                                            />
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
+                        </Panel>
+                    )}
+                </div>
+            )}
             {!(contacts || list) && (
                 <div className="sales-toolbar">
                     <label className="sales-search">
