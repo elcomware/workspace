@@ -131,8 +131,14 @@ export default function Client(p: Selected) {
     const formatter = useFormat();
     const { project } = p;
     const [busy, pending] = useState(false);
-    const params = new URLSearchParams(usePage().url.split('?')[1]);
-    const preview = params.get('client') === 'preview';
+    const page = usePage();
+    const params = new URLSearchParams(page.url.split('?')[1]);
+    const canPreview = page.props.workspace.permissions.some((permission) =>
+        ['portal.manage', 'delivery.manage', 'access.manage'].includes(
+            permission,
+        ),
+    );
+    const preview = canPreview && params.get('client') === 'preview';
     const rows = sharingRows(formatter, p);
     const shared = rows.filter((r) => r.shared);
     const waiting = shared.filter((r) => r.waiting);
@@ -211,7 +217,7 @@ export default function Client(p: Selected) {
                         {open ? 'Pause access' : 'Open access'}
                     </Button>
                 )}
-                {open && (
+                {open && canPreview && (
                     <Button
                         onClick={() =>
                             router.get(

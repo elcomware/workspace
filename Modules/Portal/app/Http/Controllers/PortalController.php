@@ -34,19 +34,22 @@ final class PortalController
 
     public function index(Request $request, Organization $organization, PortalProjectData $data): Response
     {
+        abort_unless($this->access->hasPermission($request->user(), $organization, 'portal.manage'), 403);
         /** @var Membership $membership */
         $membership = $request->attributes->get('active_membership');
 
         return Inertia::render('portal/index', $data->staffOverview($organization, $membership));
     }
 
-    public function avatar(Organization $organization, PortalAccess $portalAccess, string $version): StreamedResponse
+    public function avatar(Request $request, Organization $organization, int $portalAccess, string $version): StreamedResponse
     {
-        abort_unless($organization->id === $portalAccess->organization_id, 404);
-        $user = $portalAccess->user;
+        abort_unless($this->access->hasPermission($request->user(), $organization, 'portal.manage'), 403);
+
+        $grant = PortalAccess::query()->where('organization_id', $organization->id)->with('user')->findOrFail($portalAccess);
+        $user = $grant->user;
         abort_unless($user->avatar_path && $version === PeopleDirectory::version($user), 404);
 
-        return Storage::disk()->response($user->avatar_path, null, ['Cache-Control' => 'private, max-age=31536000, immutable', 'X-Content-Type-Options' => 'nosniff']);
+        return Storage::disk()->response($user->avatar_path, null, ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     public function manage(Request $request, Organization $organization, PortalAccess $portalAccess, AuditTrail $audit): RedirectResponse
@@ -82,7 +85,8 @@ final class PortalController
 
     public function preview(Request $request, Organization $organization, int $project, PortalProjectData $data): Response
     {
-        abort_unless($this->access->hasPermission($request->user(), $organization, 'portal.manage') || $this->access->hasPermission($request->user(), $organization, 'delivery.manage'), 403);
+        $canManagePortal = $this->access->hasPermission($request->user(), $organization, 'portal.manage');
+        abort_unless($canManagePortal || $this->access->hasPermission($request->user(), $organization, 'delivery.manage'), 403);
         $found = $this->projects->find($organization->id, $project);
         abort_unless($found && $found->clientAccess, 404);
         $grant = PortalAccess::where('organization_id', $organization->id)->where('project_id', $project)->when($request->filled('grant'), fn ($q) => $q->whereKey($request->integer('grant')))->get()->first(fn ($g) => $g->isActive());
@@ -96,7 +100,10 @@ final class PortalController
             'readOnly' => true,
             'staffPreview' => [
                 'url' => route('portal.staff.preview', [$organization, $project], false),
-                'back' => route('portal.staff.index', [$organization], false),
+                'back' => $canManagePortal
+                    ? route('portal.staff.index', [$organization], false)
+                    : route('delivery.index', ['organization' => $organization, 'project' => $project, 'tab' => 'client'], false),
+                'backToDelivery' => ! $canManagePortal,
                 'grant' => (string) $grant->id,
             ],
         ]);
