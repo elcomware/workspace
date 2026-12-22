@@ -140,12 +140,15 @@ final class BooksController
         $request->validate(['account' => ['required', 'integer'], 'from' => ['required', 'date_format:Y-m-d'], 'to' => ['required', 'date_format:Y-m-d']]);
         $code = DB::table('ledger_accounts')->where('organization_id', $organization->id)->where('legal_entity_id', $entity->id)->where('id', $request->integer('account'))->value('code');
         abort_if($code === null, 404);
-        $ledger = $this->reports->ledger($organization->id, $entity->id, $request->integer('account'), $request->string('from')->toString(), $request->string('to')->toString(), 1, 500);
+        $rows = $this->reports->ledgerExportRows(
+            $organization->id,
+            $entity->id,
+            $request->integer('account'),
+            $request->string('from')->toString(),
+            $request->string('to')->toString(),
+        )->map(static fn (array $r): array => [$r['date'], $r['journal'], $r['reference'], $r['description'], $r['debit'], $r['credit'], $r['balance']]);
 
-        return $this->csv('general-ledger-'.$code.'.csv', ['Date', 'Journal', 'Reference', 'Description', 'Debit', 'Credit', 'Balance'], array_map(
-            static fn (array $r): array => [$r['date'], $r['journal'], $r['reference'], $r['description'], $r['debit'], $r['credit'], $r['balance']],
-            $ledger['rows'],
-        ));
+        return $this->csv('general-ledger-'.$code.'.csv', ['Date', 'Journal', 'Reference', 'Description', 'Debit', 'Credit', 'Balance'], $rows);
     }
 
     public function exportTrialBalance(Request $request, Organization $organization): StreamedResponse
@@ -163,9 +166,9 @@ final class BooksController
 
     /**
      * @param  list<string>  $header
-     * @param  list<list<string>>  $rows
+     * @param  iterable<list<string>>  $rows
      */
-    private function csv(string $name, array $header, array $rows): StreamedResponse
+    private function csv(string $name, array $header, iterable $rows): StreamedResponse
     {
         return response()->streamDownload(function () use ($header, $rows): void {
             $out = fopen('php://output', 'w');
