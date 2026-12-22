@@ -1,5 +1,6 @@
 import { SlackWebhookPanel } from '../../Components/SlackWebhookPanel';
 import { GoogleDriveConnection } from '../../Components/GoogleDriveConnection';
+import { HubSpotConnection } from '../../Components/HubSpotConnection';
 import { Panel } from '@/components/v11/Panel';
 import '../../../css/ecosystem.css';
 import { useT } from '@/lib/i18n';
@@ -250,7 +251,9 @@ function Integrations({ organization, channels, canManage }: Props) {
                                 <item.Icon size={20} />
                             </span>
                             <span className="comm-title">{item.name}</span>
-                            {!['slack', 'google'].includes(item.key) && (
+                            {!['slack', 'google', 'hubspot'].includes(
+                                item.key,
+                            ) && (
                                 <span className="comm-state">
                                     {t('Planned')}
                                 </span>
@@ -265,11 +268,18 @@ function Integrations({ organization, channels, canManage }: Props) {
                         organizationSlug={organization.slug}
                         canManage={canManage}
                     />
+                ) : nativeProvider.key === 'hubspot' && canManage ? (
+                    <HubSpotConnection
+                        organizationSlug={organization.slug}
+                        canManage={canManage}
+                    />
                 ) : (
                     <Panel
                         title={nativeProvider.name}
                         description={
-                            ['slack', 'google'].includes(nativeProvider.key)
+                            ['slack', 'google', 'hubspot'].includes(
+                                nativeProvider.key,
+                            )
                                 ? t(
                                       'Connection settings are managed by an administrator.',
                                   )
