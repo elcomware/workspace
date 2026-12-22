@@ -10,6 +10,7 @@ use App\Contracts\Access\OrganizationContactDetails;
 use App\Contracts\Media\MediaSpaces;
 use App\Models\Membership;
 use App\Models\Organization;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Modules\Documents\Models\BrandProfile;
 use Modules\Documents\Models\Document;
 use Modules\Documents\Models\DocumentVersion;
@@ -22,6 +23,8 @@ use Modules\Documents\Models\Template;
  */
 final class DocumentsDashboardData
 {
+    private const int STUDIO_HISTORY_LIMIT = 6;
+
     public const FORMATS = ['Letter', 'Email', 'Report', 'Publication', 'Proposal', 'Offer letter', 'Contract', 'Payslip'];
 
     public function __construct(
@@ -61,7 +64,9 @@ final class DocumentsDashboardData
         $documents = Document::query()
             ->where('organization_id', $organization->id)
             ->when(! $seesAll, fn ($q) => $q->where('owner_id', $membership->id))
-            ->with(['versions'])
+            // Keep the Studio history window on the eager query, per document.
+            // The separate DocumentLibrary contract still reads any authorized version.
+            ->with(['versions' => static fn (HasMany $versions) => $versions->limit(self::STUDIO_HISTORY_LIMIT)])
             ->orderByDesc('updated_at')
             ->orderByDesc('id')
             ->get();
@@ -126,7 +131,7 @@ final class DocumentsDashboardData
                         $d->status === 'review' => 'Ready',
                         default => 'Draft',
                     },
-                    'revisions' => $d->versions->take(6)->map(fn (DocumentVersion $v): array => [
+                    'revisions' => $d->versions->map(fn (DocumentVersion $v): array => [
                         'number' => $v->revision,
                         'at' => $v->created_at->toIso8601String(),
                         'by' => $names[$v->editor_id] ?? 'Former member',
