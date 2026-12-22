@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
  *
  * @phpstan-type MatchTotals array{rows: int, movement: string}
  * @phpstan-type Book array{state: 'available', accountId: int, opening: string, closing: string, movement: string, openingGap: string, closingGap: string, movementGap: string, unmatchedLines: int}|array{state: 'unavailable', reason: 'bank_currency_mismatch'|'invalid_ledger_mapping'|'shared_ledger_mapping'|'mixed_ledger_currency'}
- * @phpstan-type Preview array{entityId: int, bank: array{id: int, name: string, currency: string}, from: string, through: string, statement: array{opening: string, closing: string, inflow: string, outflow: string, movement: string, computedClosing: string, difference: string, rows: int}, matches: array{matched: MatchTotals, unmatched: MatchTotals, legacy: MatchTotals, reversed: MatchTotals, review: MatchTotals}, ledger: Book}
+ * @phpstan-type Preview array{entityId: int, bank: array{id: int, name: string, currency: string}, from: string, through: string, statement: array{opening: string, closing: string, inflow: string, outflow: string, movement: string, computedClosing: string, difference: string, rows: int}, matches: array{matched: MatchTotals, unmatched: MatchTotals, legacy: MatchTotals, reversed: MatchTotals, review: MatchTotals}, ledger: Book, evidence?: array{fingerprint:?string,capturedAt:string}}
  */
 final class BankStatementComparison
 {
@@ -28,7 +28,7 @@ final class BankStatementComparison
     }
 
     /** @return Preview */
-    public function preview(Organization $organization, User $user, int $entityId, int $bankId, string $from, string $through, string $opening, string $closing): array
+    public function preview(Organization $organization, User $user, int $entityId, int $bankId, string $from, string $through, string $opening, string $closing, bool $captureEvidence = false): array
     {
         abort_unless($this->access->activeMembership($user, $organization) !== null
             && $this->access->hasPermission($user, $organization, 'finance.manage'), 403);
@@ -46,7 +46,14 @@ final class BankStatementComparison
 
         // PostgreSQL DATE bounds are inclusive; all totals come from one statement snapshot.
         $end = $through;
-        $snapshot = DB::select(self::SNAPSHOT, [$organization->id, $entityId, $bankId, $from, $end, $from, $from, $from, $end]);
+        $bindings = [$organization->id, $entityId, $bankId, $from, $end, $from, $from, $from, $end];
+        $sql = self::SNAPSHOT;
+        if ($captureEvidence) {
+            $sql = str_replace('SELECT b.name, b.currency, b.ledger_account_id, b.valid_mapping, b.bank_mappings, k.*, s.*', self::EVIDENCE_SELECT, $sql);
+            $sql = str_replace('FROM bank_scope AS b CROSS JOIN book_totals AS k LEFT JOIN statement_totals AS s ON 1 = 1', self::EVIDENCE_FROM, $sql);
+            $bindings[] = $end;
+        }
+        $snapshot = DB::select($sql, $bindings);
         abort_if($snapshot === [], 404);
         $bank = $snapshot[0];
         abort_unless(preg_match('/\A[A-Z]{3}\z/', (string) $bank->currency) === 1, 422, __('The bank account has no valid currency.'));
@@ -88,13 +95,25 @@ final class BankStatementComparison
             $ledger = ['state' => 'unavailable', 'reason' => $reason];
         }
 
-        return [
+        $result = [
             'entityId' => $entityId, 'bank' => ['id' => $bankId, 'name' => (string) $bank->name, 'currency' => (string) $bank->currency],
             'from' => $from, 'through' => $through,
             'statement' => ['opening' => $opening, 'closing' => $closing, 'inflow' => $inflow, 'outflow' => $outflow, 'movement' => $movement,
                 'computedClosing' => $computedClosing, 'difference' => Money::sub($closing, $computedClosing), 'rows' => $rows],
             'matches' => $matches, 'ledger' => $ledger,
         ];
+        if ($captureEvidence) {
+            $statementEvidence = (string) $bank->statement_evidence;
+            $bookEvidence = (string) $bank->book_evidence;
+            $result['evidence'] = [
+                'fingerprint' => (int) $bank->statement_evidence_count > 10000 || (int) $bank->book_evidence_count > 10000
+                    ? null
+                    : hash('sha256', json_encode([$organization->id, $entityId, $bankId, $from, $through, $entity->currency, $bank->currency, $bank->ledger_account_id, $statementEvidence, $bookEvidence], JSON_THROW_ON_ERROR)),
+                'capturedAt' => (string) $bank->captured_at,
+            ];
+        }
+
+        return $result;
     }
 
     private function balance(string $input, string $name): string
@@ -105,6 +124,39 @@ final class BankStatementComparison
 
         return Money::of(ltrim($input, '+'));
     }
+
+    private const string EVIDENCE_SELECT = <<<'SQL'
+        SELECT b.name, b.currency, b.ledger_account_id, b.valid_mapping, b.bank_mappings, k.*, s.*,
+            statement_timestamp()::text AS captured_at,
+            se.payload AS statement_evidence, se.count AS statement_evidence_count,
+            be.payload AS book_evidence, be.count AS book_evidence_count
+        SQL;
+
+    private const string EVIDENCE_FROM = <<<'SQL'
+        FROM bank_scope AS b CROSS JOIN book_totals AS k LEFT JOIN statement_totals AS s ON 1 = 1
+        CROSS JOIN LATERAL (
+            SELECT COUNT(*) AS count, COALESCE(jsonb_agg(x.evidence ORDER BY x.id), '[]'::jsonb)::text AS payload
+            FROM (
+                SELECT transaction_id AS id, jsonb_build_array(transaction_id, booked_on::text, amount::text,
+                    transaction_entry_id, match_id, matched_line_id, matched_at::text, matched_entry_id,
+                    matched_reversal_of_id, matched_status, matched_currency, matched_account_id,
+                    matched_debit::text, matched_credit::text, match_state) AS evidence
+                FROM statement_states ORDER BY transaction_id LIMIT 10001
+            ) x
+        ) se
+        CROSS JOIN LATERAL (
+            SELECT COUNT(*) AS count, COALESCE(jsonb_agg(x.evidence ORDER BY x.id), '[]'::jsonb)::text AS payload
+            FROM (
+                SELECT l.id, jsonb_build_array(l.id, e.id, e.transaction_date::text,
+                    e.currency, e.reversal_of_id, l.debit::text, l.credit::text) AS evidence
+                FROM journal_lines AS l
+                JOIN journal_entries AS e ON e.organization_id = l.organization_id AND e.id = l.entry_id
+                WHERE l.organization_id = b.organization_id AND l.ledger_account_id = b.ledger_account_id
+                    AND e.legal_entity_id = b.legal_entity_id AND e.status = 'posted' AND e.transaction_date <= ?
+                ORDER BY l.id LIMIT 10001
+            ) x
+        ) be
+        SQL;
 
     private const string SNAPSHOT = <<<'SQL'
         WITH bank_scope AS (
@@ -118,7 +170,11 @@ final class BankStatementComparison
                  AND a.organization_id = b.organization_id AND a.legal_entity_id = b.legal_entity_id
             WHERE b.organization_id = ? AND b.legal_entity_id = ? AND b.id = ?
         ), statement_states AS (
-            SELECT t.amount,
+            SELECT t.amount, t.id AS transaction_id, t.booked_on, t.entry_id AS transaction_entry_id,
+                m.id AS match_id, m.journal_line_id AS matched_line_id, m.matched_at,
+                e.id AS matched_entry_id, e.reversal_of_id AS matched_reversal_of_id,
+                e.status AS matched_status, e.currency AS matched_currency,
+                l.ledger_account_id AS matched_account_id, l.debit AS matched_debit, l.credit AS matched_credit,
             CASE
                 WHEN m.id IS NULL THEN CASE WHEN t.entry_id IS NULL THEN 'unmatched' ELSE 'legacy' END
                 WHEN t.entry_id IS NULL OR e.id IS NULL OR t.entry_id <> e.id OR e.reversal_of_id IS NOT NULL
