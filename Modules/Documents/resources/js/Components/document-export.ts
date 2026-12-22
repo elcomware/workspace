@@ -85,6 +85,7 @@ export const downloadDraft = (title: string, ext: string, data: Blob) => {
 
 export async function rasterLogo(
     src: string,
+    compactWord = false,
     official = false,
 ): Promise<string> {
     if (!src) return '';
@@ -103,9 +104,41 @@ export async function rasterLogo(
         const canvas = document.createElement('canvas');
         canvas.width = Math.max(1, Math.round(sw * scale));
         canvas.height = Math.max(1, Math.round(sh * scale));
-        canvas
-            .getContext('2d')!
-            .drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+        const context = canvas.getContext('2d')!;
+        context.drawImage(
+            img,
+            sx,
+            sy,
+            sw,
+            sh,
+            0,
+            0,
+            canvas.width,
+            canvas.height,
+        );
+        if (official && compactWord) {
+            // Remove transparent space below the art, not any logo pixels.
+            // Keep one clear row so Word places the text close without overlap.
+            const pixels = context.getImageData(
+                0,
+                0,
+                canvas.width,
+                canvas.height,
+            );
+            const stride = canvas.width * 4;
+            let bottom = canvas.height;
+            while (bottom > 1) {
+                let alpha = (bottom - 1) * stride + 3;
+                while (alpha < bottom * stride && pixels.data[alpha] === 0)
+                    alpha += 4;
+                if (alpha < bottom * stride) break;
+                bottom -= 1;
+            }
+            if (bottom + 1 < canvas.height) {
+                canvas.height = bottom + 1;
+                context.putImageData(pixels, 0, 0);
+            }
+        }
         const data = canvas.toDataURL('image/png');
         if (data.length <= 32000) return data;
     }
@@ -390,25 +423,29 @@ export function wordFile(
     const organisation =
         official && picture ? separateOrganisationName(b) : b.organisation;
     const headerShading = band ? '<w:shd w:fill="' + ink + '"/>' : '';
-    const alignedTagline =
-        official && b.tagline
-            ? `<w:p><w:pPr>${rule('bottom')}${headerShading}${pictureOffset ? '<w:tabs><w:tab w:val="left" w:pos="' + pictureOffset + '"/></w:tabs>' : ''}<w:spacing w:after="105"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:b/><w:color w:val="${band ? 'FFFFFF' : ink}"/><w:w w:val="72"/><w:sz w:val="16"/></w:rPr>${pictureOffset ? '<w:tab/>' : ''}<w:t>${xml(b.tagline)}</w:t></w:r></w:p>`
-            : '';
+    const headerColour = band ? 'FFFFFF' : ink;
+    const officialTagline = official ? b.tagline : '';
+    // These are two lines of one Word paragraph, not separate blocks with
+    // independent automatic line and paragraph spacing.
+    const header = officialTagline
+        ? `<w:p><w:pPr>${rule('bottom')}${headerShading}${pictureOffset ? '<w:tabs><w:tab w:val="left" w:pos="' + pictureOffset + '"/></w:tabs>' : ''}<w:spacing w:after="105" w:line="240" w:lineRule="auto"/></w:pPr>${picture}${
+              organisation
+                  ? `<w:r><w:rPr><w:rFonts w:ascii="${b.typeface}" w:hAnsi="${b.typeface}"/><w:b/><w:color w:val="${headerColour}"/><w:sz w:val="28"/></w:rPr><w:t xml:space="preserve">${picture ? '   ' : ''}${xml(organisation)}</w:t></w:r>`
+                  : ''
+          }<w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:br/></w:r><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:b/><w:color w:val="${headerColour}"/><w:w w:val="72"/><w:sz w:val="16"/></w:rPr>${pictureOffset ? '<w:tab/>' : ''}<w:t>${xml(officialTagline)}</w:t></w:r></w:p>`
+        : para(
+              (picture && organisation ? '   ' : '') + organisation,
+              28,
+              true,
+              rule('bottom') + headerShading,
+              picture,
+              headerColour,
+          );
     files['word/document.xml'] = root(
         'w:document',
         '<w:body>' +
             [
-                para(
-                    (picture && organisation ? '   ' : '') + organisation,
-                    28,
-                    true,
-                    (official && b.tagline ? '' : rule('bottom')) +
-                        headerShading,
-                    picture,
-                    band ? 'FFFFFF' : ink,
-                    official && b.tagline ? 25 : 105,
-                ),
-                alignedTagline,
+                header,
                 para(
                     [b.address, b.contact].filter(Boolean).join('   ·   '),
                     18,
@@ -469,6 +506,7 @@ export async function exportDraft(
 ) {
     const png = await rasterLogo(
         markURL(d.brand, d.brand.layout === 'Band'),
+        ext === 'docx',
         usesOfficialLockup(d.brand),
     );
     const blob =
