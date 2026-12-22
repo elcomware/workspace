@@ -27,24 +27,38 @@ final class PayrollDashboardData
     /** @return array<string, mixed> */
     public function forOrganization(Organization $organization, Membership $membership): array
     {
-        $components = PayComponent::query()->where('organization_id', $organization->id)->orderBy('code')->get();
-        $runs = PayRun::query()->where('organization_id', $organization->id)->with(['payslips.lines.component'])->orderByDesc('starts')->get();
-        $approvalStatuses = $this->approvals->statuses($organization->id, $runs->pluck('approval_id')->all());
-        $terms = [];
-        foreach ($this->terms->forOrganization($organization->id) as $term) {
-            $terms[$term->contractId] = $term;
-        }
-        $names = $this->members->displayNames($organization->id);
-
         $permissions = $this->access->effectivePermissionCodes($membership);
         $all = in_array('access.manage', $permissions, true);
         $canManage = $all || in_array('payroll.manage', $permissions, true);
         $finance = $all || in_array('finance.manage', $permissions, true);
+        $privileged = $canManage || $finance;
+
+        $terms = [];
+        foreach ($this->terms->forOrganization($organization->id) as $term) {
+            if ($privileged || $term->membershipId === $membership->id) {
+                $terms[$term->contractId] = $term;
+            }
+        }
+        $components = $privileged ? PayComponent::query()->where('organization_id', $organization->id)->orderBy('code')->get() : collect();
+        $runQuery = PayRun::query()->where('organization_id', $organization->id)->orderByDesc('starts');
+        if ($privileged) {
+            $runQuery->with(['payslips.lines.component']);
+        } else {
+            // Published own payslips only, never draft or another employee's payroll.
+            $runQuery->withWhereHas('payslips', fn ($query) => $query
+                ->whereIn('contract_id', array_keys($terms))->whereIn('status', ['approved', 'paid'])->with('lines.component'));
+        }
+        $runs = $runQuery->get();
+        $approvalStatuses = $privileged ? $this->approvals->statuses($organization->id, $runs->pluck('approval_id')->all()) : [];
+        $names = $privileged ? $this->members->displayNames($organization->id) : [];
 
         $vouchers = [];
         foreach ($runs as $run) {
             foreach ($run->payslips as $p) {
                 $term = $terms[$p->contract_id] ?? null;
+                if (! $privileged && ($term?->membershipId !== $membership->id || ! in_array($p->status, ['approved', 'paid'], true))) {
+                    continue;
+                }
                 $vouchers[] = [
                     'id' => (string) $p->id,
                     'period' => $run->starts->format('Y-m'),
@@ -54,22 +68,22 @@ final class PayrollDashboardData
                     'role' => $term !== null ? $term->role : '',
                     'category' => $term !== null ? ucfirst(str_replace('_', ' ', $term->category)) : '',
                     'bonus' => round((float) $p->bonus, 2),
-                    'notes' => (string) $p->notes,
+                    'notes' => $privileged ? (string) $p->notes : '',
                     'net' => round((float) $p->net, 2),
-                    'cost' => round(max((float) $p->employer_cost, (float) $p->gross), 2),
+                    'cost' => $privileged ? round(max((float) $p->employer_cost, (float) $p->gross), 2) : 0.0,
                     'status' => ucfirst($p->status),
-                    'createdBy' => $p->prepared_by,
+                    'createdBy' => $privileged ? $p->prepared_by : null,
                     'createdByName' => $p->prepared_by !== null ? ($names[$p->prepared_by] ?? '') : '',
                     'paidOn' => $p->paid_on?->toDateString() ?? '',
                     'reference' => (string) $p->payment_reference,
-                    'comment' => (string) $p->comment,
-                    'trail' => array_map(static fn (array $t): array => [
+                    'comment' => $privileged ? (string) $p->comment : '',
+                    'trail' => $privileged ? array_map(static fn (array $t): array => [
                         'by' => $names[$t['by']] ?? 'Member',
                         'at' => $t['at'],
                         'status' => ucfirst($t['status']),
                         'note' => $t['note'],
-                    ], $p->trail ?? []),
-                    'lines' => $this->breakdown($p),
+                    ], $p->trail ?? []) : [],
+                    'lines' => $privileged ? $this->breakdown($p) : array_values(array_filter($this->breakdown($p), fn (array $line): bool => $line[2] === 'cash')),
                 ];
             }
         }
@@ -86,7 +100,7 @@ final class PayrollDashboardData
                 'payer' => $c->payer,
                 'taxable' => $c->taxable,
             ])->values()->all(),
-            'runs' => $runs->map(static function (PayRun $r) use ($approvalStatuses): array {
+            'runs' => $privileged ? $runs->map(static function (PayRun $r) use ($approvalStatuses): array {
                 $payslips = $r->payslips->map(static fn (Payslip $p): array => [
                     'id' => $p->id,
                     'gross' => (string) $p->gross,
@@ -106,9 +120,9 @@ final class PayrollDashboardData
                     'payslips_count' => count($payslips),
                     'payslips' => $payslips,
                 ];
-            })->values()->all(),
+            })->values()->all() : [],
             'vouchers' => $vouchers,
-            'contracts' => array_values(array_map(fn (EmploymentTerm $t): array => [
+            'contracts' => $privileged ? array_values(array_map(fn (EmploymentTerm $t): array => [
                 'id' => $t->contractId,
                 'name' => $t->employeeName,
                 'role' => $t->role,
@@ -118,12 +132,12 @@ final class PayrollDashboardData
                 'ends' => $t->ends,
                 'base' => $t->basePay,
                 'preview' => $this->preview($organization->id, $t, $now->format('Y-m')),
-            ], $terms)),
+            ], $terms)) : [],
             'me' => $membership->id,
             'stats' => [
                 'components' => $components->count(),
-                'runs' => $runs->count(),
-                'payslips' => Payslip::query()->where('organization_id', $organization->id)->count(),
+                'runs' => $privileged ? $runs->count() : 0,
+                'payslips' => count($vouchers),
             ],
             'canManage' => $canManage,
             'isFinance' => $finance,
