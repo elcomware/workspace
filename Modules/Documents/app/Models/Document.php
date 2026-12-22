@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
+ * @property string|null $internal_reference
  * @property int $id
  * @property int $organization_id
  * @property int|null $template_id

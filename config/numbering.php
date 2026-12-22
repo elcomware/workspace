@@ -146,6 +146,7 @@ return [
             'reset' => 'yearly',
             'per_entity' => false,
             'scope_label' => null,
+            'source' => ['table' => 'documents', 'column' => 'internal_reference', 'date' => 'created_at', 'backfill' => false],
         ],
     ],
 ];

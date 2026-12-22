@@ -141,6 +141,7 @@ final class DocumentsDashboardData
 
                 return [
                     'id' => (string) $d->id,
+                    'internalReference' => $d->internal_reference,
                     'mediaSpace' => $space,
                     'owner' => $d->owner_id,
                     'ownerName' => $names[$d->owner_id] ?? 'Former member',

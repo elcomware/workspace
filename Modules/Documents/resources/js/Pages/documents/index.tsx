@@ -1981,20 +1981,48 @@ export default function DocumentsIndex(props: Props) {
                                 label: t('Subject'),
                                 value: (r) => latest(r).draft.title,
                                 render: (r) => (
-                                    <button
-                                        type="button"
-                                        className="ds-link-title"
-                                        onClick={() =>
-                                            replace(
-                                                hydrateDraft(latest(r).draft),
-                                                r.id,
-                                                latest(r).number,
-                                            )
-                                        }
-                                    >
-                                        {latest(r).draft.title}
-                                    </button>
+                                    <div className="ds-record-title">
+                                        <button
+                                            type="button"
+                                            className="ds-link-title"
+                                            onClick={() =>
+                                                replace(
+                                                    hydrateDraft(
+                                                        latest(r).draft,
+                                                    ),
+                                                    r.id,
+                                                    latest(r).number,
+                                                )
+                                            }
+                                        >
+                                            {latest(r).draft.title}
+                                        </button>
+                                        {r.internalReference && (
+                                            <small
+                                                title={t('Internal reference')}
+                                            >
+                                                <bdi
+                                                    aria-label={`${t('Internal reference')}: ${r.internalReference}`}
+                                                >
+                                                    {r.internalReference}
+                                                </bdi>
+                                            </small>
+                                        )}
+                                    </div>
                                 ),
+                            },
+                            {
+                                key: 'internalReference',
+                                hidden: true,
+                                phone: 'hide',
+                                label: t('Internal reference'),
+                                value: (r) => r.internalReference ?? '',
+                                render: (r) =>
+                                    r.internalReference ? (
+                                        <bdi>{r.internalReference}</bdi>
+                                    ) : (
+                                        '—'
+                                    ),
                             },
                             {
                                 key: 'type',
