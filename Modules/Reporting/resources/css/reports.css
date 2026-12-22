@@ -1,13 +1,58 @@
 .rep-grid {
     --rep-teal: #67cec3;
     display: grid;
+    gap: var(--ws-gap);
+}
+.rep-summary,
+.rep-distributions {
+    display: grid;
+    align-items: start;
+    gap: var(--ws-gap);
+    min-inline-size: 0;
+}
+.rep-summary {
+    grid-template-columns: minmax(0, 18rem) minmax(0, 1fr);
+}
+.rep-distributions {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
+}
+.rep-distributions[data-single] {
+    grid-template-columns: minmax(0, 1fr);
+}
+.rep-grid .rep-metrics h3 {
+    margin-block-end: 0.35rem;
+}
+.rep-metrics dl,
+.rep-metrics dd {
+    margin: 0;
+}
+.rep-metrics dl > div {
+    display: grid;
+    gap: 0.25rem;
+    padding-block: 0.45rem;
+    min-inline-size: 0;
+}
+.rep-metrics dl > div + div {
+    border-block-start: 1px solid var(--rule);
+}
+.rep-metrics dt {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+}
+.rep-metrics dd {
+    padding-inline-start: 2rem;
+    font-size: var(--fs-lg);
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
 }
 [data-theme='light'] .rep-grid {
     --rep-teal: #196969;
 }
-.rep-grid > section {
+.rep-grid section {
     padding: 16px 18px;
     background: var(--op-panel);
     border: 1px solid var(--op-border);
@@ -38,9 +83,6 @@
     letter-spacing: -0.02em;
     margin: 0;
     font-weight: 610;
-}
-.rep-grid .rep-graph {
-    grid-column: 1/-1;
 }
 .op .rep-grid select {
     max-width: min(100%, 16rem);
@@ -73,7 +115,8 @@
 .rep-plot {
     height: clamp(134px, 15vw, 205px);
     position: relative;
-    margin: 0 12px 29px 48px;
+    margin: 0 12px 29px;
+    margin-inline-start: clamp(3rem, 8cqw, 6rem);
 }
 .rep-plot svg,
 .rep-plot button,
@@ -197,12 +240,13 @@
     border-radius: var(--r-md);
 }
 @container ops (max-width:800px) {
-    .rep-grid {
+    .rep-summary,
+    .rep-distributions {
         grid-template-columns: minmax(0, 1fr);
     }
 }
 @container ops (max-width:475px) {
-    .rep-grid > section {
+    .rep-grid section {
         padding: 12px;
     }
     .rep-mix {
@@ -212,14 +256,11 @@
     .rep-mix ul {
         width: 100%;
     }
-    .rep-plot button:nth-of-type(even):nth-last-of-type(n + 2) span {
-        display: none;
-    }
-    .rep-plot button:nth-last-of-type(2):nth-of-type(11) span {
+    .rep-plot button:not(:first-of-type):not(:last-of-type) span {
         display: none;
     }
     .rep-plot {
-        margin-left: 40px;
+        margin-inline-start: 3.5rem;
     }
     .rep-tick span,
     .rep-plot button span {
@@ -232,6 +273,7 @@
 @media print {
     body:has(.rep-grid) .op > :not(.rep-grid),
     .rep-grid header button,
+    .rep-metrics,
     .rep-grid .op-link,
     .rep-graph > small {
         display: none !important;
@@ -239,6 +281,9 @@
     body:has(.rep-grid) .op {
         display: block;
         container: none;
+    }
+    .rep-summary {
+        display: block;
     }
     .rep-grid::before {
         content: 'ELCOMWARE    /    Project performance';

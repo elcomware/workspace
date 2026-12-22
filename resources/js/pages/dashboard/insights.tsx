@@ -20,6 +20,8 @@ const complete = (t: Task) => t.status === 'Done';
 const started = (t: Task) => !['Backlog', 'To do'].includes(t.status);
 
 function Ratios(panel: Panel) {
+    const { t } = useT();
+    const formatter = useFormat();
     const { pipeline, portfolio, organization } = panel;
     const tasks = portfolio.tasks;
     const slug = organization.slug;
@@ -51,20 +53,29 @@ function Ratios(panel: Panel) {
         <ul className="dbx-ratios">
             {stats.map(([label, part, total, href, color]) => (
                 <li key={label}>
-                    <Link href={href} title={part + ' of ' + total}>
+                    <Link
+                        href={href}
+                        title={t(':value of :total', {
+                            value: formatter.number(part),
+                            total: formatter.number(total),
+                        })}
+                    >
                         <Ring
                             value={ratio(part, total)}
                             size={38}
                             stroke={4}
                             color={color}
-                            label={label + ' ' + ratio(part, total) + '%'}
+                            label={t(label) + ' ' + ratio(part, total) + '%'}
                         >
                             <small>{ratio(part, total)}%</small>
                         </Ring>
                         <span>
-                            <strong>{label}</strong>
+                            <strong>{t(label)}</strong>
                             <small>
-                                {part} of {total}
+                                {t(':value of :total', {
+                                    value: formatter.number(part),
+                                    total: formatter.number(total),
+                                })}
                             </small>
                         </span>
                     </Link>
@@ -128,6 +139,8 @@ function Deadlines(panel: Panel) {
 }
 
 function Workload(panel: Panel) {
+    const { t } = useT();
+    const formatter = useFormat();
     const rows = panel.members.map((m) => {
         const tasks = panel.portfolio.tasks.filter(
             (t) => t.assigneeMemberId === m.id,
@@ -143,23 +156,35 @@ function Workload(panel: Panel) {
     return (
         <>
             <p className="dbx-lede">
-                <b>{rows.reduce((n, r) => n + r.open, 0)} pts</b> open across{' '}
-                {rows.length} colleagues{' '}
+                {t(':points open points across :count colleagues', {
+                    points: formatter.number(
+                        rows.reduce((n, r) => n + r.open, 0),
+                    ),
+                    count: formatter.number(rows.length),
+                })}{' '}
                 <Link href={work(panel.organization.slug, 'people', 'team')}>
-                    Open Team
+                    {t('Open Team')}
                 </Link>
             </p>
             <Chart
                 kind="bars"
                 height={176}
-                label="Task points per colleague"
+                label={t('Task points per colleague')}
                 categories={rows.map((r) => r.name)}
                 ticks={rows.map((r) => initials(r.name))}
                 series={[
-                    { name: 'Open', values: rows.map((r) => r.open), tone: 1 },
-                    { name: 'Done', values: rows.map((r) => r.done), tone: 2 },
+                    {
+                        name: t('Open status'),
+                        values: rows.map((r) => r.open),
+                        tone: 1,
+                    },
+                    {
+                        name: t('Done'),
+                        values: rows.map((r) => r.done),
+                        tone: 2,
+                    },
                 ]}
-                unit="pts"
+                unit={t('pts')}
             />
         </>
     );
@@ -178,11 +203,10 @@ export function OverviewCharts(panel: Panel) {
                 <h2 className="dbx-h">
                     <ChartColumn size={19} aria-hidden="true" />
                     {t('Portfolio metrics')}
-                    <HelpTip label="How portfolio metrics are calculated">
-                        Compare wins with all enquiries, started tasks with all
-                        tasks, and completed points with total points across
-                        projects. Started tasks include work in progress, in
-                        review and done.
+                    <HelpTip label={t('How portfolio metrics are calculated')}>
+                        {t(
+                            'Compare wins with all enquiries, started tasks with all tasks, and completed points with total points across projects. Started tasks include work in progress, in review and done.',
+                        )}
                     </HelpTip>
                 </h2>
             </header>
@@ -206,10 +230,14 @@ export function OverviewCharts(panel: Panel) {
                             },
                         ]}
                     />
-                    <HelpTip label="How to read this chart">
+                    <HelpTip label={t('How to read this chart')}>
                         {view === 'team'
-                            ? 'Compare completed and outstanding task points for each colleague.'
-                            : 'Points due each day, split into unfinished and finished tasks across all projects. The dashed line marks today.'}
+                            ? t(
+                                  'Compare completed and outstanding task points for each colleague.',
+                              )
+                            : t(
+                                  'Points due each day, split into unfinished and finished tasks across all projects. The dashed line marks today.',
+                              )}
                     </HelpTip>
                 </div>
                 <div key={view} className="vz-fade">

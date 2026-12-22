@@ -692,3 +692,47 @@
         height: var(--control-h-sm);
     }
 }
+
+/* Asset totals are a short register summary rather than full-width hero cards. */
+.fw-assets-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-inline-size: 38rem;
+    min-inline-size: 0;
+    gap: var(--ws-gap);
+    margin: 0;
+}
+.fw-assets-total {
+    min-inline-size: 0;
+    display: grid;
+    grid-template-rows: 1fr auto;
+    gap: 0.25rem;
+    padding: 0.55rem 0.65rem;
+    background: var(--surface);
+    box-shadow: var(--cut-frame);
+    border-radius: var(--r-md);
+}
+.fw-assets-total dt {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+    overflow-wrap: anywhere;
+}
+.fw-assets-total dd {
+    margin: 0;
+    font-size: var(--fs-lg);
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+@media (max-width: 520px) {
+    .fw-assets-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (max-width: 340px) {
+    .fw-assets-summary {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

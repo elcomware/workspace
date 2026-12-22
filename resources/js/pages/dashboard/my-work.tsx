@@ -1,4 +1,5 @@
-import { useFormat, type Formatter } from '@/lib/format';
+import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { Link } from '@inertiajs/react';
 import {
     CalendarDays,
@@ -15,21 +16,21 @@ const lanes: Lane[] = ['Backlog', 'To do', 'In progress', 'Review', 'Done'];
 const priorities = ['Low', 'Medium', 'High'];
 const taskTones = ['', '', 'dl-blue', 'dl-warm', 'dl-green'];
 
-const date = (formatter: Formatter, iso: string | null) =>
-    iso ? formatter.dateShort(iso.slice(0, 10)) : 'No due date';
-
 function Person({ name }: { name?: string }) {
+    const { t } = useT();
     return (
         <span className="dl-inline">
             <span className="dl-avatar" aria-hidden="true">
                 {name ? initials(name) : <UserRound size={15} />}
             </span>
-            <span>{name ?? 'Unassigned'}</span>
+            <span>{name ?? t('Unassigned')}</span>
         </span>
     );
 }
 
 function Progress({ tasks }: { tasks: Task[] }) {
+    const { t } = useT();
+    const formatter = useFormat();
     const done = tasks.filter((t) => t.status === 'Done').length;
 
     return (
@@ -44,7 +45,10 @@ function Progress({ tasks }: { tasks: Task[] }) {
                 />
             </div>
             <small>
-                {done} of {tasks.length} done
+                {t(':done of :total done', {
+                    done: formatter.number(done),
+                    total: formatter.number(tasks.length),
+                })}
             </small>
         </div>
     );
@@ -74,6 +78,7 @@ export function StatusControl({
     task: Task;
 }) {
     const [saving, setSaving] = useState(false);
+    const { t } = useT();
     const available = new Set(
         panel.portfolio.projects
             .find((p) => p.id === task.projectId)
@@ -85,7 +90,7 @@ export function StatusControl({
             className={
                 'dl-task-status ' + taskTones[lanes.indexOf(task.status)]
             }
-            aria-label={'Status of ' + task.title}
+            aria-label={t('Status of :task', { task: task.title })}
             value={task.status}
             disabled={saving}
             onChange={async (e) => {
@@ -97,9 +102,10 @@ export function StatusControl({
             {lanes.map((s) => (
                 <option
                     key={s}
+                    value={s}
                     disabled={s !== task.status && !available.has(s)}
                 >
-                    {s}
+                    {t(s)}
                 </option>
             ))}
         </select>
@@ -111,6 +117,7 @@ const isLate = (t: Task, today: string) =>
 
 function TaskDate({ task, today }: { task: Task; today: string }) {
     const formatter = useFormat();
+    const { t } = useT();
     return (
         <span
             className={
@@ -119,8 +126,10 @@ function TaskDate({ task, today }: { task: Task; today: string }) {
         >
             <CalendarDays size={14} />
             <span>
-                {isLate(task, today) && <strong>Overdue </strong>}
-                {date(formatter, task.due)}
+                {isLate(task, today) && <strong>{t('Overdue')} </strong>}
+                {task.due
+                    ? formatter.dateShort(task.due.slice(0, 10))
+                    : t('No due date')}
             </span>
         </span>
     );
@@ -135,6 +144,7 @@ function TaskList({
     tasks: Task[];
     show: (m: TaskModal) => void;
 }) {
+    const { t } = useT();
     return (
         <div className="dl-panel">
             {tasks.map((t) => {
@@ -171,8 +181,8 @@ function TaskList({
                 );
             })}
             {!tasks.length && (
-                <Empty title="No tasks here yet">
-                    <p>Try a different filter or create a task.</p>
+                <Empty title={t('No tasks here yet')}>
+                    <p>{t('Try a different filter or create a task.')}</p>
                 </Empty>
             )}
         </div>
@@ -182,6 +192,7 @@ function TaskList({
 /** The prototype's Delivery "My work" view: the member's assignments across projects. */
 export function MyWork({ panel, focus }: { panel: WorkPanel; focus?: number }) {
     const { me, portfolio, today } = panel;
+    const { t } = useT();
     const [scope, setScope] = useState('Open');
     const [projectId, setProjectId] = useState('');
     const focused = portfolio.tasks.find(
@@ -239,7 +250,7 @@ export function MyWork({ panel, focus }: { panel: WorkPanel; focus?: number }) {
                     <div
                         className="dl-switch"
                         role="group"
-                        aria-label="Assignment filters"
+                        aria-label={t('Assignment filters')}
                     >
                         {queues.map((q) => (
                             <button
@@ -247,17 +258,17 @@ export function MyWork({ panel, focus }: { panel: WorkPanel; focus?: number }) {
                                 key={q.name}
                                 onClick={() => setScope(q.name)}
                             >
-                                {q.name}
+                                {t(q.name === 'Open' ? 'Open status' : q.name)}
                                 <span>{q.tasks.length}</span>
                             </button>
                         ))}
                     </div>
                     <select
-                        aria-label="Project"
+                        aria-label={t('Project')}
                         value={projectId}
                         onChange={(e) => setProjectId(e.target.value)}
                     >
-                        <option value="">All projects</option>
+                        <option value="">{t('All projects')}</option>
                         {portfolio.projects.map((p) => (
                             <option key={p.id} value={p.id}>
                                 {p.name}
@@ -271,7 +282,7 @@ export function MyWork({ panel, focus }: { panel: WorkPanel; focus?: number }) {
                         onClick={() => setModal({ project: current })}
                     >
                         <Plus size={17} />
-                        New task
+                        {t('New task')}
                     </button>
                 ) : (
                     <Link
@@ -279,7 +290,7 @@ export function MyWork({ panel, focus }: { panel: WorkPanel; focus?: number }) {
                         href={work(panel.organization.slug, 'delivery')}
                     >
                         <Folder size={16} />
-                        Browse projects
+                        {t('Browse projects')}
                     </Link>
                 )}
             </div>
