@@ -2,6 +2,7 @@
 
 namespace Modules\Payroll\Actions;
 
+use App\Contracts\Access\AccessControl;
 use App\Contracts\Access\AuditTrail;
 use App\Contracts\People\EmploymentTerms;
 use App\Models\Membership;
@@ -22,6 +23,7 @@ final class ProcessVoucher
         private readonly PreparePayRun $runs,
         private readonly EmploymentTerms $terms,
         private readonly AuditTrail $audit,
+        private readonly AccessControl $access,
     ) {}
 
     /** HR: create or update the voucher of a contract for a month ("Y-m"). */
@@ -58,38 +60,50 @@ final class ProcessVoucher
     /** Finance: approve or return a submitted voucher. */
     public function decide(Organization $organization, Membership $actor, Payslip $payslip, bool $approve, string $comment): Payslip
     {
-        $this->assertIndependent($organization, $actor, $payslip, 'submitted');
-        $status = $approve ? 'approved' : 'returned';
-        $payslip->forceFill([
-            'status' => $status,
-            'comment' => $comment,
-            'decided_by' => $actor->id,
-            'approved_on' => $approve ? now()->toDateString() : null,
-        ])->save();
-        $this->log($organization, $actor, $payslip, $status, $comment);
+        return DB::transaction(function () use ($organization, $actor, $payslip, $approve, $comment): Payslip {
+            $locked = $this->lockedForTransition($organization, $actor, $payslip->id, 'submitted');
+            $status = $approve ? 'approved' : 'returned';
+            $locked->forceFill([
+                'status' => $status,
+                'comment' => $comment,
+                'decided_by' => $actor->id,
+                'approved_on' => $approve ? now()->toDateString() : null,
+            ]);
+            $this->log($organization, $actor, $locked, $status, $comment);
 
-        return $payslip;
+            return $locked;
+        });
     }
 
     /** Finance: record the payment of an approved voucher. */
     public function pay(Organization $organization, Membership $actor, Payslip $payslip, string $paidOn, string $reference): Payslip
     {
-        $this->assertIndependent($organization, $actor, $payslip, 'approved');
-        $payslip->forceFill(['status' => 'paid', 'paid_on' => $paidOn, 'payment_reference' => $reference, 'decided_by' => $actor->id])->save();
-        $this->log($organization, $actor, $payslip, 'paid', $reference);
+        return DB::transaction(function () use ($organization, $actor, $payslip, $paidOn, $reference): Payslip {
+            $locked = $this->lockedForTransition($organization, $actor, $payslip->id, 'approved');
+            $locked->forceFill(['status' => 'paid', 'paid_on' => $paidOn, 'payment_reference' => $reference, 'decided_by' => $actor->id]);
+            $this->log($organization, $actor, $locked, 'paid', $reference);
 
-        return $payslip;
+            return $locked;
+        });
     }
 
-    private function assertIndependent(Organization $organization, Membership $actor, Payslip $payslip, string $expected): void
+    private function lockedForTransition(Organization $organization, Membership $actor, int $payslipId, string $expected): Payslip
     {
-        if ($payslip->organization_id !== $organization->id || $payslip->status !== $expected) {
+        // The routed record can predate another decision or payment. This lock holds
+        // through status, trail and audit persistence, so only one request can advance it.
+        $payslip = Payslip::query()->where('organization_id', $organization->id)->whereKey($payslipId)->lockForUpdate()->first();
+        $user = $actor->user()->first();
+        abort_unless($actor->organization_id === $organization->id && $user !== null && $this->access->hasPermission($user, $organization, 'finance.manage'), 403);
+
+        if ($payslip === null || $payslip->status !== $expected) {
             throw ValidationException::withMessages(['status' => 'This voucher has changed. Review the latest version.']);
         }
         $term = $this->terms->find($organization->id, $payslip->contract_id);
         if ($payslip->prepared_by === $actor->id || ($term !== null && $term->membershipId === $actor->id)) {
             throw ValidationException::withMessages(['status' => 'Another authorised reviewer must handle this voucher.']);
         }
+
+        return $payslip;
     }
 
     private function log(Organization $organization, Membership $actor, Payslip $payslip, string $status, string $note): void
