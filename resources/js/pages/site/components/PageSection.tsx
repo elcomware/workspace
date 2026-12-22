@@ -28,8 +28,7 @@ export function Section({
     lang: Lang;
     allowCatalogueOffer?: boolean;
 }) {
-    // Read the current tenant feed directly. useEntries() intentionally falls
-    // back to bundled demonstration entries and must not back live CTA links.
+    // Live CTA links resolve only against the current published tenant feed.
     const live = usePage<{ entries?: PublicEntry[] }>().props.entries;
     if (!block.visible || block.kind === 'built-in') return null;
     const { en, icon, kind, tone, pattern, flipped } = block;
