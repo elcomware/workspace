@@ -171,7 +171,8 @@ export default function OperationsIndex({
                     columns={[
                         {
                             key: 'reference',
-                            label: 'Reference',
+                            phone: 'title',
+                            label: t('Reference'),
                             value: (o) => o.reference,
                             render: (o) => (
                                 <div>
@@ -179,52 +180,47 @@ export default function OperationsIndex({
                                     {o.description && (
                                         <small>{o.description}</small>
                                     )}
-                                    <span className="procurement-phone-facts">
-                                        <span>{orderTag(o.status)}</span>
-                                        <span>
-                                            {t('Approval')}:{' '}
-                                            {orderTag(o.approval_status)}
-                                        </span>
-                                        <strong>{amount(o)}</strong>
-                                    </span>
                                 </div>
                             ),
                         },
                         {
                             key: 'vendor',
-                            label: 'Vendor',
+                            label: t('Vendor'),
                             filter: true,
                             value: (o) => o.vendor_name,
                         },
                         {
                             key: 'project',
-                            label: 'Project',
+                            label: t('Project'),
                             filter: true,
                             value: (o) => o.project_name || t('General'),
                         },
                         {
                             key: 'ordered_on',
-                            label: 'Ordered',
+                            label: t('Ordered'),
                             value: (o) => o.ordered_on,
                             render: (o) => formatter.date(o.ordered_on),
                         },
                         {
                             key: 'status',
-                            label: 'Status',
+                            phone: 'meta',
+                            label: t('Status'),
                             filter: true,
                             value: (o) => t(statusLabel(o.status)),
                             render: (o) => orderTag(o.status),
                         },
                         {
                             key: 'approval',
-                            label: 'Approval',
+                            phone: 'meta',
+                            label: t('Approval'),
                             filter: true,
                             value: (o) => t(statusLabel(o.approval_status)),
                             render: (o) => orderTag(o.approval_status),
                         },
                         {
                             key: 'total',
-                            label: 'Total',
+                            phone: 'meta',
+                            label: t('Total'),
                             align: 'right',
                             value: (o) => Number(o.total) || 0,
                             render: amount,
