@@ -9,3 +9,7 @@ The isolated Media feature suite with the parallel ingest/publication and rollba
 ## Bounds
 
 Local synthetic data only. No live remote adapter, user database, external media, workflow or dependency changes. This correction is separate from publication rollback and host backup/restore rehearsal.
+
+## Independent review correction
+
+Legacy public-link audit now checks existing destination size and SHA against the recorded authoritative asset. It never treats an existing partial file as healthy and does not overwrite an extant mismatch. Repair verifies the private source against authoritative metadata before writing, then verifies the written data. Fault regressions cover equal-size corrupt private bytes, partial write plus failed cleanup, a second read-only and fix scan, and explicit cleanup followed by verified retry. Combined isolated Media suite 44 passed, one existing skip, 647 assertions; scoped Pint and PHP syntax passed. An independent current public-copy republish path has a separate authoritative-source check follow-up.

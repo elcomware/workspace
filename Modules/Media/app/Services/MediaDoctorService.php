@@ -31,7 +31,7 @@ final class MediaDoctorService
      *     missing_files: list<array{asset_id: int, object_key: string, disk: string}>,
      *     orphan_files: list<array{disk: string, path: string, bytes: int}>,
      *     missing_renditions: list<array{version_id: int, item_id: int}>,
-     *     broken_public_links: list<array{publication_id: int, public_path: string}>,
+     *     broken_public_links: list<array{publication_id: int, public_path: string, reason: string}>,
      *     bad_folder_paths: list<array{folder_id: int, current: string, expected: string}>,
      *     placement: array{static_duplicates: list<string>, stale_copies: list<array{path: string, reason: string}>, public_leaks: list<array{path: string, reason: string}>, originals_off_private: list<array{asset_id: int, disk: string}>, noncanonical_originals: list<array{asset_id: int, object_key: string, expected: string}>, unassigned_slots: list<string>, duplicate_files: list<array{library: string, sha256: string, items: list<string>}>, fixed: list<string>},
      *     fixed: list<string>
@@ -174,6 +174,9 @@ final class MediaDoctorService
             $pubQuery->where('organization_id', $organizationId);
         }
         $publications = $pubQuery->get();
+        $publicRenditions = MediaRendition::query()
+            ->whereIn('id', $publications->pluck('rendition_id')->unique()->all())
+            ->with('asset')->get()->keyBy('id');
         $copyQuery = DB::table('media_public_copies');
         if ($organizationId !== null) {
             $copyQuery->where('organization_id', $organizationId);
@@ -184,19 +187,37 @@ final class MediaDoctorService
 
         foreach ($publications as $pub) {
             $knownPublicKeys[$pub->public_path] = true;
-            if (! $publicDisk->exists($pub->public_path)) {
-                $repaired = false;
-                if ($fix) {
-                    $rendition = MediaRendition::query()->with('asset')->find($pub->rendition_id);
-                    if ($rendition?->asset !== null && $this->repairPublicLink($rendition->asset, $publicDisk, $pub->public_path)) {
-                        $fixed[] = "Repaired public link {$pub->public_path}.";
-                        $repaired = true;
+            $rendition = $publicRenditions->get($pub->rendition_id);
+            $asset = $rendition?->asset;
+            $reason = 'missing authoritative rendition size or checksum';
+            if ($asset !== null
+                && $rendition->organization_id === $pub->organization_id
+                && $rendition->version_id === $pub->version_id
+                && $asset->organization_id === $pub->organization_id
+                && $asset->bytes > 0
+                && preg_match('/^[a-f0-9]{64}$/i', (string) $asset->sha256) === 1) {
+                $sha = strtolower($asset->sha256);
+                try {
+                    if ($publicDisk->exists($pub->public_path)) {
+                        if ($this->hasExpectedBytes($publicDisk, $pub->public_path, $asset->bytes, $sha)) {
+                            continue;
+                        }
+                        // Do not overwrite an existing public object while diagnosing.
+                        $reason = 'public file does not match the recorded rendition size or checksum';
+                    } else {
+                        if ($fix && $this->repairPublicLink($asset, $sha, $publicDisk, $pub->public_path)) {
+                            $fixed[] = "Repaired public link {$pub->public_path}.";
+
+                            continue;
+                        }
+                        $reason = 'public file is missing and no verified repair was applied';
                     }
-                }
-                if (! $repaired) {
-                    $brokenLinks[] = ['publication_id' => $pub->id, 'public_path' => $pub->public_path];
+                } catch (FilesystemException $error) {
+                    report($error);
+                    $reason = 'public file could not be verified on storage';
                 }
             }
+            $brokenLinks[] = ['publication_id' => $pub->id, 'public_path' => $pub->public_path, 'reason' => $reason];
         }
 
         // 5. Orphan files on private and public disks (only numeric org folders).
@@ -352,7 +373,13 @@ final class MediaDoctorService
             : $presets;
     }
 
-    private function repairPublicLink(Asset $asset, FilesystemAdapter $publicDisk, string $path): bool
+    private function hasExpectedBytes(FilesystemAdapter $disk, string $path, int $size, string $sha): bool
+    {
+        return $disk->size($path) === $size
+            && $disk->checksum($path, ['checksum_algo' => 'sha256']) === $sha;
+    }
+
+    private function repairPublicLink(Asset $asset, string $sha, FilesystemAdapter $publicDisk, string $path): bool
     {
         $attempted = false;
         try {
@@ -361,13 +388,14 @@ final class MediaDoctorService
                 return false;
             }
             $bytes = $source->get($asset->object_key);
-            if ($bytes === null || $bytes === '') {
+            if ($bytes === null || strlen($bytes) !== $asset->bytes || hash('sha256', $bytes) !== $sha
+                || $publicDisk->exists($path)) {
                 return false;
             }
             $attempted = true;
             if ($publicDisk->put($path, $bytes)
                 && $publicDisk->exists($path)
-                && $publicDisk->checksum($path, ['checksum_algo' => 'sha256']) === hash('sha256', $bytes)) {
+                && $this->hasExpectedBytes($publicDisk, $path, $asset->bytes, $sha)) {
                 return true;
             }
         } catch (FilesystemException $error) {

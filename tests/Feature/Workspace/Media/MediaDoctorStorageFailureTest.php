@@ -68,16 +68,25 @@ it('keeps failed doctor storage repairs visible and retries real bytes', functio
         // Reading can fail even when exists() succeeds; do not publish an empty file.
         $privateDriver->failRead = $rendition->asset->object_key;
         $failedRead = $doctor->diagnose($org->id, true);
-        expect($failedRead['broken_public_links'])->toContain(['publication_id' => $publicationId, 'public_path' => $publicLink])
+        expect($failedRead['broken_public_links'])->toContain(['publication_id' => $publicationId, 'public_path' => $publicLink, 'reason' => 'public file is missing and no verified repair was applied'])
             ->and($publicDriver->failedWrites)->toBe(0)
             ->and($failedRead['fixed'])->toContain("Generated missing renditions for version #{$goodRaster->current_version_id}.")
             ->and(array_column($failedRead['missing_files'], 'asset_id'))->not->toContain($missingReady->asset_id);
         $private->assertExists($missingReady->asset->object_key);
         $privateDriver->failRead = null;
 
-        // The write creates a partial file before failing; keep it off the public link.
+        // Same size, different SHA: the doctor must not publish unverified private bytes.
+        $private->put($rendition->asset->object_key, str_repeat('x', strlen($originalRenditionBytes)));
+        $corruptSource = $doctor->diagnose($org->id, true);
+        expect($corruptSource['broken_public_links'])->toHaveCount(1)
+            ->and($publicDriver->failedWrites)->toBe(0);
+        $public->assertMissing($publicLink);
+        $private->put($rendition->asset->object_key, $originalRenditionBytes);
+
+        // The write leaves a partial file, and compensating deletion also fails.
+        $publicDriver->failDelete = [$publicOrphan, $publicLink];
         $failed = $doctor->diagnose($org->id, true);
-        expect($failed['broken_public_links'])->toContain(['publication_id' => $publicationId, 'public_path' => $publicLink])
+        expect($failed['broken_public_links'])->toContain(['publication_id' => $publicationId, 'public_path' => $publicLink, 'reason' => 'public file is missing and no verified repair was applied'])
             ->and($publicDriver->failedWrites)->toBe(1)
             ->and(array_column($failed['orphan_files'], 'path'))->toEqualCanonicalizing([$privateOrphan, $publicOrphan])
             ->and(array_column($failed['placement']['public_leaks'], 'path'))->toContain($publicOrphan)
@@ -87,10 +96,22 @@ it('keeps failed doctor storage repairs visible and retries real bytes', functio
             ->and($failed['fixed'])->not->toContain("Generated missing renditions for version #{$badRaster->current_version_id}.")
             ->and($oldAsset->refresh()->object_key)->toBe($legacy)
             ->and($private->get($legacy))->toBe('Original private bytes');
-        $public->assertMissing($publicLink);
+        expect($public->get($publicLink))->toBe('partial');
         $private->assertMissing($canonical);
 
+        // A later audit must still flag the extant partial object. Even --fix
+        // does not overwrite it; an explicit administrator cleanup is needed.
+        $secondScan = $doctor->diagnose($org->id);
+        $secondFix = $doctor->diagnose($org->id, true);
+        $mismatch = ['publication_id' => $publicationId, 'public_path' => $publicLink, 'reason' => 'public file does not match the recorded rendition size or checksum'];
+        expect($secondScan['broken_public_links'])->toContain($mismatch)
+            ->and($secondFix['broken_public_links'])->toContain($mismatch)
+            ->and($secondFix['fixed'])->not->toContain("Repaired public link {$publicLink}.")
+            ->and($publicDriver->failedWrites)->toBe(1)
+            ->and($public->get($publicLink))->toBe('partial');
+
         $privateDriver->failDelete = $privateDriver->failMove = $publicDriver->failDelete = $publicDriver->failWrite = null;
+        $public->delete($publicLink);
         $fixed = $doctor->diagnose($org->id, true);
         expect($fixed['broken_public_links'])->toBeEmpty()
             ->and($fixed['orphan_files'])->toBeEmpty()
@@ -117,7 +138,7 @@ function doctorFailureDisk(string $root, string $name, bool $throw): array
 
         public ?string $failRead = null;
 
-        public ?string $failDelete = null;
+        public array|string|null $failDelete = null;
 
         public ?string $failMove = null;
 
@@ -145,7 +166,7 @@ function doctorFailureDisk(string $root, string $name, bool $throw): array
 
         public function delete(string $path): void
         {
-            if ($path === $this->failDelete) {
+            if (in_array($path, (array) $this->failDelete, true)) {
                 throw UnableToDeleteFile::atLocation($path, 'Synthetic delete failure');
             }
 
