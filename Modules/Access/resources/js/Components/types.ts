@@ -1,3 +1,4 @@
+import type { ConfigurationReviewTarget } from '@/lib/configuration-review-target';
 export type AccessLocation = {
     id: number;
     name: string;
@@ -94,6 +95,7 @@ export type AccessApprovalRequest = {
     requested_at: string;
     status: string;
     steps: AccessApprovalStep[];
+    configurationReview?: ConfigurationReviewTarget;
 };
 
 export type AccessAuditEvent = {

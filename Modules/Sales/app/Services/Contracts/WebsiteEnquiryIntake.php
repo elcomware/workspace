@@ -2,7 +2,6 @@
 
 namespace Modules\Sales\Services\Contracts;
 
-use App\Contracts\Catalogue\OfferCatalogue;
 use App\Contracts\Marketing\CampaignDirectory;
 use App\Contracts\Publishing\PublishedOffers;
 use App\Contracts\Publishing\SiteContent;
@@ -21,7 +20,6 @@ final class WebsiteEnquiryIntake implements EnquiryIntake
         private readonly CaptureEnquiry $capture,
         private readonly SiteContent $sites,
         private readonly CampaignDirectory $campaigns,
-        private readonly OfferCatalogue $catalogue,
         private readonly PublishedOffers $publishedOffers,
         private readonly Encrypter $encryption,
     ) {}
@@ -94,20 +92,22 @@ final class WebsiteEnquiryIntake implements EnquiryIntake
         if ($requested === []) {
             return [];
         }
-        $published = [];
+        $wanted = array_fill_keys($requested, true);
+        $verified = [];
         foreach ($this->publishedOffers->entries($organizationId) as $offer) {
-            if ($offer->kind === 'offer') {
-                $published[$offer->id] = true;
+            if ($offer->kind !== 'offer' || ! isset($wanted[$offer->id])) {
+                continue;
             }
-        }
-        $ids = [];
-        foreach ($this->catalogue->activeOffers($organizationId) as $offer) {
-            $code = str_replace('_', '-', $offer->code);
-            if (isset($published[$code]) && in_array($code, $requested, true)) {
-                $ids[] = $offer->id;
+            // The publication identifies the exact record. Never attach
+            // another raw code merely because its public spelling matches.
+            if (array_key_exists($offer->id, $verified)) {
+                $verified[$offer->id] = null;
+            } else {
+                $id = $offer->catalogueId();
+                $verified[$offer->id] = $id !== null && $id > 0 ? $id : null;
             }
         }
 
-        return $ids;
+        return array_values(array_unique(array_filter($verified, is_int(...))));
     }
 }

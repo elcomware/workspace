@@ -1,0 +1,63 @@
+.bank-compare .bank-compare-form,
+.bank-compare-result {
+    display: grid;
+    gap: var(--ws-gap, 10px);
+    min-inline-size: 0;
+}
+.op .bank-compare .bank-compare-form {
+    padding: 0;
+}
+.bank-compare-fields,
+.bank-compare-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    align-items: end;
+    gap: var(--ws-gap, 10px);
+}
+.bank-compare-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    align-items: start;
+}
+.bank-compare-field {
+    display: grid;
+    gap: 0.2rem;
+    min-inline-size: 0;
+}
+.bank-compare-field > span:first-child,
+.bank-compare-hint {
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+}
+.bank-compare-controls,
+.bank-compare-match-heading,
+.bank-compare-link,
+.bank-compare-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ws-gap, 10px);
+}
+.bank-compare-link {
+    display: inline-flex;
+    gap: 0.3rem;
+    margin-block-start: 0.4rem;
+}
+.bank-compare-facts {
+    margin: 0.35rem 0 0;
+}
+.bank-compare-facts > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: var(--ws-gap, 10px);
+    padding: 0.3rem 0;
+    border-block-start: 1px solid var(--rule);
+}
+.bank-compare-facts dd,
+.bank-compare-result :is(h3, h4, p) {
+    margin: 0;
+}
+.bank-compare-facts dd {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+}

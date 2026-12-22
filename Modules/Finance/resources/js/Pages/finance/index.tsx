@@ -1,9 +1,18 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
+import { FinancialConfigurationReview } from '@/components/v11/FinancialConfigurationReview';
+import {
+    closeReviewTarget,
+    reviewTarget,
+} from '@/lib/configuration-review-target';
 import { ChartNoAxesCombined } from 'lucide-react';
 import { Combobox } from '@/components/v11/Controls';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { AssetsSection } from '../../Components/finance/AssetsSection';
+import {
+    BankComparisonOnly,
+    type ComparisonBank,
+} from '../../Components/finance/BankStatementComparison';
 import { BankingSection } from '../../Components/finance/BankingSection';
 import { ChartSection } from '../../Components/finance/ChartSection';
 import {
@@ -41,6 +50,8 @@ type Props = FinanceShared & {
 export default function FinanceIndex(props: Props) {
     const f = useFormat();
     const { t } = useT();
+    const { url } = usePage();
+    const linkedReview = reviewTarget(url);
     const titles: Record<string, string> = {
         overview: t('Finance overview'),
         banking: t('Bank and cash'),
@@ -173,6 +184,22 @@ export default function FinanceIndex(props: Props) {
                         data={data as never}
                     />
                 )}
+                {section === 'banking' &&
+                    reportIssue &&
+                    props.canManage &&
+                    Array.isArray(data?.comparisonAccounts) && (
+                        <BankComparisonOnly
+                            key={entity.id}
+                            base={base}
+                            entity={entity.id}
+                            banks={data.comparisonAccounts as ComparisonBank[]}
+                            availability={
+                                data.comparisonAvailability === 'available'
+                                    ? 'available'
+                                    : 'requires_postgresql'
+                            }
+                        />
+                    )}
                 {section === 'banking' && data && !reportIssue && (
                     <BankingSection
                         shared={props}
@@ -183,6 +210,18 @@ export default function FinanceIndex(props: Props) {
                 {section === 'invoices' && ctx && (
                     <InvoicesSection ctx={ctx} entity={entity} />
                 )}
+                {section === 'invoices' &&
+                    ctx?.canManage &&
+                    linkedReview?.entityId === entity.id && (
+                        <FinancialConfigurationReview
+                            key={`${entity.id}:${linkedReview.versionId}`}
+                            endpoint={`${base}/tax-estimate-policies/${linkedReview.versionId}/review`}
+                            entity={entity}
+                            versionId={linkedReview.versionId}
+                            today={props.today}
+                            close={() => closeReviewTarget(url)}
+                        />
+                    )}
                 {section === 'journals' && data && (
                     <JournalsSection
                         shared={props}
@@ -223,8 +262,14 @@ export default function FinanceIndex(props: Props) {
                         data={data as never}
                     />
                 )}
-                {section === 'reports' && ctx && (
-                    <ReportsSection ctx={ctx} entity={entity} />
+                {section === 'reports' && (
+                    <ReportsSection
+                        ctx={ctx}
+                        entity={entity}
+                        base={base}
+                        today={props.today}
+                        reportView={data?.reportView}
+                    />
                 )}
             </div>
         </div>

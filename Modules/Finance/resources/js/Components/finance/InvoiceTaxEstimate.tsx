@@ -599,6 +599,7 @@ export function InvoiceTaxEstimate({
                 <FinancialConfigurationReview
                     key={`${entity.id}:${reviewVersion.id}`}
                     endpoint={`${policiesUrl}/${reviewVersion.id}/review`}
+                    versionId={reviewVersion.id}
                     entity={{ ...entity, currency: policies.currency }}
                     version={{
                         ...reviewVersion,

@@ -2,12 +2,14 @@
 
 namespace Modules\Access\Queries;
 
+use App\Contracts\Access\ConfigurationApproval;
 use App\Contracts\Delivery\PortfolioSnapshot;
 use App\Contracts\Strategy\AnnualTarget;
 use App\Contracts\Strategy\AnnualTargets;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\FinancialConfigurationReviewLinks;
 use Illuminate\Database\Eloquent\Builder;
 use Modules\Access\Models\ApprovalRequest;
 use Modules\Access\Models\ApprovalStep;
@@ -34,6 +36,7 @@ final class AccessDashboardData
         private readonly UnitDeskRules $rules,
         private readonly AnnualTargets $targets,
         private readonly PortfolioSnapshot $projects,
+        private readonly FinancialConfigurationReviewLinks $configurationReviews,
     ) {}
 
     /** @return array<string, mixed> */
@@ -165,7 +168,7 @@ final class AccessDashboardData
 
         // General Access membership and the ability to request or audit a
         // decision do not grant access to the private approval queue.
-        $approvals = ApprovalRequest::query()
+        $visibleApprovals = ApprovalRequest::query()
             ->where('organization_id', $organization->id)
             ->when(! in_array('access.manage', $codes, true), function (Builder $requests) use ($organization, $membership): void {
                 $requests->where(function (Builder $visible) use ($organization, $membership): void {
@@ -177,23 +180,30 @@ final class AccessDashboardData
             ->with(['steps' => fn ($q) => $q->where('organization_id', $organization->id)->orderBy('sequence')])
             ->orderByDesc('id')
             ->limit(50)
-            ->get(['id', 'subject', 'requested_by', 'requested_at', 'status', 'protected_purpose'])
-            ->map(fn (ApprovalRequest $req): array => [
-                'id' => $req->id,
-                'subject' => $req->subject,
-                'requested_by' => $req->requested_by,
-                'requested_at' => $req->requested_at->toISOString(),
-                'status' => $req->status,
-                'steps' => $req->steps->map(fn (ApprovalStep $step): array => [
-                    'id' => $step->id,
-                    'sequence' => $step->sequence,
-                    'approver_id' => $step->approver_id,
-                    'decision' => $step->decision,
-                    'reason' => $step->reason,
-                    'decided_at' => $step->decided_at?->toISOString(),
-                    'can_decide' => $req->protected_purpose === null && $this->access->canDecideApprovalStep($membership, $req, $step),
-                ])->all(),
-            ])
+            ->get(['id', 'subject', 'requested_by', 'requested_at', 'status', 'protected_purpose']);
+        $reviewLinks = $this->configurationReviews->forVisible(
+            $organization->id,
+            array_values($visibleApprovals->filter(fn (ApprovalRequest $req): bool => $req->protected_purpose === ConfigurationApproval::PURPOSE)
+                ->map(fn (ApprovalRequest $req): int => $req->id)->all()),
+            $can('finance.manage'),
+            $can('payroll.manage'),
+        );
+        $approvals = $visibleApprovals->map(fn (ApprovalRequest $req): array => [
+            'id' => $req->id,
+            'subject' => $req->subject,
+            'requested_by' => $req->requested_by,
+            'requested_at' => $req->requested_at->toISOString(),
+            'status' => $req->status,
+            'steps' => $req->steps->map(fn (ApprovalStep $step): array => [
+                'id' => $step->id,
+                'sequence' => $step->sequence,
+                'approver_id' => $step->approver_id,
+                'decision' => $step->decision,
+                'reason' => $step->reason,
+                'decided_at' => $step->decided_at?->toISOString(),
+                'can_decide' => $req->protected_purpose === null && $this->access->canDecideApprovalStep($membership, $req, $step),
+            ])->all(),
+        ] + (isset($reviewLinks[$req->id]) ? ['configurationReview' => $reviewLinks[$req->id]] : []))
             ->all();
 
         $auditEvents = $can('audit.view')

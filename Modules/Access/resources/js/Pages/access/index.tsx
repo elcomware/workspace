@@ -34,6 +34,7 @@ export default function AccessIndex(props: AccessPageProps) {
             ) : (
                 <SettingsDesk
                     active={active}
+                    approvals={props.approvals}
                     organization={props.organization}
                     invitations={props.invitations}
                     invitableRoleIds={props.invitableRoleIds}

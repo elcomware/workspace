@@ -1,6 +1,7 @@
 import { useEntries } from '../lib/content';
 import { ElcomwareLogo } from '@/components/v11/ElcomwareLogo';
-import { Head } from '@inertiajs/react';
+import { Head, usePage } from '@inertiajs/react';
+import { briefAcquisitionQuery } from '../lib/briefAttribution';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import '../../../../css/v11/site/site.css';
@@ -62,13 +63,16 @@ function readTheme(): 'light' | 'dark' {
 function LocalePicker({ lang, path }: { lang: Lang; path: string }) {
     const label = lang === 'fr' ? 'Langue' : 'Language';
     const active = locales.find((l) => l.id === lang)!;
+    const { url: pageUrl } = usePage();
     const target = (code: Lang) => {
-        if (typeof window === 'undefined') {
-            return pairedPath(path, code);
-        }
+        const server = typeof window === 'undefined';
+        if (server && path !== 'contact') return pairedPath(path, code);
 
-        const url = new URL(pairedPath(path, code), location.origin);
-        const current = new URLSearchParams(location.search);
+        const base = server ? 'https://relative.invalid' : location.origin;
+        const url = new URL(pairedPath(path, code), base);
+        const current = server
+            ? new URL(pageUrl, base).searchParams
+            : new URLSearchParams(location.search);
 
         for (const key of [
             'service',
@@ -85,7 +89,13 @@ function LocalePicker({ lang, path }: { lang: Lang; path: string }) {
             }
         }
 
-        if (/^#[\w-]+$/.test(location.hash)) {
+        // Don't carry acquisition across unrelated pages or persist it.
+        if (path === 'contact') {
+            for (const [key, value] of briefAcquisitionQuery(current))
+                url.searchParams.set(key, value);
+        }
+
+        if (!server && /^#[\w-]+$/.test(location.hash)) {
             url.hash = location.hash;
         }
 

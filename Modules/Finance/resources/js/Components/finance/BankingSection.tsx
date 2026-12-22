@@ -1,11 +1,16 @@
 import { Link } from '@inertiajs/react';
-import { Link2, Unlink2, Upload } from 'lucide-react';
+import { Link2, Scale, Unlink2, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Button } from '@/components/v11/Button';
 import { Panel } from '@/components/v11/Panel';
 import { DataTable } from '@/components/v11/DataTable';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
+import {
+    BankStatementComparison,
+    type ComparisonBank,
+    type ComparisonAvailability,
+} from './BankStatementComparison';
 import { BankStatementImport, type ImportBank } from './BankStatementImport';
 import {
     BankTransactionMatch,
@@ -28,6 +33,8 @@ type Props = {
             balance: string;
         }[];
         importAccounts: ImportBank[];
+        comparisonAccounts: ComparisonBank[];
+        comparisonAvailability: ComparisonAvailability;
         transactions: BankMatchRow[];
         total: string;
     };
@@ -56,6 +63,19 @@ function BankingWorkspace({ shared, base, data }: Props) {
     const { t } = useT();
     const money = useMoney(shared.entity.currency);
     const [importing, setImporting] = useState(false);
+    const [comparing, setComparing] = useState(false);
+    const compareAction = useRef<HTMLButtonElement>(null);
+    const comparisonAccounts = data.comparisonAccounts ?? [];
+    const comparisonUnavailable =
+        shared.canManage && data.comparisonAvailability !== 'available';
+    const canCompare =
+        shared.canManage &&
+        !comparisonUnavailable &&
+        comparisonAccounts.length > 0;
+    const closeComparison = () => {
+        setComparing(false);
+        requestAnimationFrame(() => compareAction.current?.focus());
+    };
     const [selected, setSelected] = useState<BankMatchRow>();
     const transactionArea = useRef<HTMLDivElement>(null);
     const closeMatch = () => {
@@ -76,20 +96,37 @@ function BankingWorkspace({ shared, base, data }: Props) {
                 title={t('Money you hold')}
                 description={t('Total :amount', { amount: money(data.total) })}
                 actions={
-                    allowed && (
-                        <Button
-                            ref={action}
-                            variant="primary"
-                            aria-expanded={importing}
-                            aria-controls={
-                                importing ? 'bank-statement-import' : undefined
-                            }
-                            disabled={importing}
-                            onClick={() => setImporting(true)}
-                        >
-                            <Upload size={16} aria-hidden="true" />
-                            {t('Import statement')}
-                        </Button>
+                    (allowed || canCompare) && (
+                        <div className="bank-compare-actions">
+                            {canCompare && (
+                                <Button
+                                    ref={compareAction}
+                                    aria-expanded={comparing}
+                                    disabled={comparing || importing}
+                                    onClick={() => setComparing(true)}
+                                >
+                                    <Scale size={16} aria-hidden="true" />
+                                    {t('Compare statement')}
+                                </Button>
+                            )}
+                            {allowed && (
+                                <Button
+                                    ref={action}
+                                    variant="primary"
+                                    aria-expanded={importing}
+                                    aria-controls={
+                                        importing
+                                            ? 'bank-statement-import'
+                                            : undefined
+                                    }
+                                    disabled={importing || comparing}
+                                    onClick={() => setImporting(true)}
+                                >
+                                    <Upload size={16} aria-hidden="true" />
+                                    {t('Import statement')}
+                                </Button>
+                            )}
+                        </div>
                     )
                 }
             >
@@ -127,6 +164,11 @@ function BankingWorkspace({ shared, base, data }: Props) {
                         ))}
                     </ul>
                 )}
+                {comparisonUnavailable && (
+                    <p className="fw-empty">
+                        {t('Exact statement comparison requires PostgreSQL.')}
+                    </p>
+                )}
                 {shared.canManage && !allowed && (
                     <p className="fw-empty">
                         {t(
@@ -141,6 +183,14 @@ function BankingWorkspace({ shared, base, data }: Props) {
                     entity={shared.entity}
                     banks={importAccounts}
                     close={close}
+                />
+            )}
+            {canCompare && comparing && (
+                <BankStatementComparison
+                    base={base}
+                    entity={shared.entity.id}
+                    banks={comparisonAccounts}
+                    close={closeComparison}
                 />
             )}
             {selected && (
