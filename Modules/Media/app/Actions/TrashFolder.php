@@ -48,7 +48,7 @@ final class TrashFolder
             }
 
             $now = now();
-            app(PublicCopies::class)->withdrawByItemIds(array_values(array_map('intval', MediaItem::query()->whereIn('folder_id', $folderIds)->pluck('id')->all())));
+            app(PublicCopies::class)->withdrawByItemIds(array_values(array_map('intval', MediaItem::query()->whereIn('folder_id', $folderIds)->pluck('id')->all())), recoverOnRollback: true);
             MediaFolder::query()->whereIn('id', $folderIds)->update(['trashed_at' => $now]);
             $itemsTrashed = MediaItem::query()
                 ->whereIn('folder_id', $folderIds)

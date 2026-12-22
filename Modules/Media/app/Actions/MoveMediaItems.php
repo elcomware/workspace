@@ -60,10 +60,10 @@ final class MoveMediaItems
                     }
                     if (! $targetLibrary->allowsPublicCopies()) {
                         DB::table('media_shares')->whereIn('version_id', $item->versions()->select('id'))->whereNull('revoked_at')->update(['revoked_at' => now()]);
-                        app(PublicCopies::class)->withdraw($item);
-                    } else {
-                        DB::table('media_public_copies')->where('item_id', $item->id)->update(['library_id' => $targetLibrary->id]);
                     }
+                    // The existing saved hook withdraws copies on every
+                    // cross-space move. Unlink first with rollback protection.
+                    app(PublicCopies::class)->withdraw($item, recoverOnRollback: true);
                 }
                 if ($internal) {
                     ProjectPrivacy::restrict($item);
