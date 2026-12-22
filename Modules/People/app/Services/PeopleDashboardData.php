@@ -59,6 +59,10 @@ final class PeopleDashboardData
             ->with(['contracts' => fn ($q) => $q->orderByDesc('starts')->orderByDesc('id')])
             ->orderBy('id')->get();
 
+        $permissions = $this->access->effectivePermissionCodes($membership);
+        $canManage = in_array('people.manage', $permissions, true) || in_array('access.manage', $permissions, true);
+        $me = $employees->firstWhere('member_id', $membership->id);
+
         $staff = $employees->map(function (Employee $e) use ($positions, $unitNames, $locationNames, $organization): array {
             /** @var EmploymentContract|null $contract */
             $contract = $e->contracts->first();
@@ -83,7 +87,8 @@ final class PeopleDashboardData
             ];
         })->values()->all();
 
-        $contracts = $employees->map(function (Employee $e): ?array {
+        // The directory is shared, but employment terms are private to HR and the employee.
+        $contracts = $employees->filter(fn (Employee $e): bool => $canManage || $e->id === $me?->id)->map(function (Employee $e): ?array {
             /** @var EmploymentContract|null $c */
             $c = $e->contracts->first();
 
@@ -100,12 +105,10 @@ final class PeopleDashboardData
             ] : null;
         })->filter()->values()->all();
 
-        $leaveRequests = LeaveRequest::query()->where('organization_id', $orgId)->with('leaveType')->orderByDesc('starts')->get();
+        $leaveRequests = LeaveRequest::query()->where('organization_id', $orgId)
+            ->when(! $canManage, fn ($query) => $query->where('employee_id', $me?->id))
+            ->with('leaveType')->orderByDesc('starts')->get();
         $statuses = $this->approvals->statuses($orgId, $leaveRequests->pluck('approval_id')->all());
-
-        $permissions = $this->access->effectivePermissionCodes($membership);
-        $canManage = in_array('people.manage', $permissions, true) || in_array('access.manage', $permissions, true);
-        $me = $employees->firstWhere('member_id', $membership->id);
 
         return [
             'organization' => ['id' => $orgId, 'name' => $organization->name, 'slug' => $organization->slug, 'currency' => $organization->currency],
@@ -139,7 +142,8 @@ final class PeopleDashboardData
                     default => 'Requested',
                 },
             ])->values()->all(),
-            'balances' => LeaveBalance::query()->where('organization_id', $orgId)->get()
+            'balances' => LeaveBalance::query()->where('organization_id', $orgId)
+                ->when(! $canManage, fn ($query) => $query->where('employee_id', $me?->id))->get()
                 ->groupBy(fn (LeaveBalance $b): string => $b->employee_id.'-'.$b->year)
                 ->map(fn ($group): array => [
                     'employee' => (int) $group->first()->employee_id,
