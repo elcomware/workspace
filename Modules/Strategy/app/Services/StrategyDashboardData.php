@@ -93,6 +93,7 @@ final class StrategyDashboardData
             ->join('users', 'users.id', '=', 'memberships.user_id')
             ->orderBy('users.name')
             ->get(['memberships.id', 'memberships.user_id', 'users.name']);
+        $roleTitles = $this->roles->primaryRoleTitles($organization->id, array_values($members->map(fn (Membership $m): int => $m->id)->all()));
 
         return [
             'organization' => ['id' => $organization->id, 'name' => $organization->name, 'slug' => $organization->slug, 'currency' => $organization->currency],
@@ -100,7 +101,7 @@ final class StrategyDashboardData
             'members' => $members->map(fn (Membership $m): array => [
                 'id' => $m->id,
                 'name' => (string) $m->getAttribute('name'),
-                'role' => $this->roles->primaryRoleTitle($m->user_id, $organization->id) ?? 'Member',
+                'role' => $roleTitles[$m->id] ?? 'Member',
             ])->values()->all(),
             'units' => array_map(static fn (UnitSummary $u): array => ['id' => $u->id, 'name' => $u->name], $unitList),
             'offers' => $money ? array_map(static fn (OfferSummary $o): array => ['id' => $o->id, 'title' => $o->name, 'group' => $o->group], $this->offers->activeOffers($organization->id)) : [],

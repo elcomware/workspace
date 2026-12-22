@@ -4,20 +4,26 @@ namespace Modules\Access\Services\Contracts;
 
 use App\Contracts\Access\MemberDirectory;
 use App\Models\Membership;
-use Modules\Access\Models\MemberProfile;
 
 final class ProfileMemberDirectory implements MemberDirectory
 {
     public function displayNames(int $organizationId): array
     {
-        $profiles = MemberProfile::query()
-            ->where('organization_id', $organizationId)
-            ->pluck('display_name', 'member_id');
+        $members = Membership::query()
+            ->join('users', 'users.id', '=', 'memberships.user_id')
+            ->leftJoin('member_profiles', function ($join): void {
+                $join->on('member_profiles.organization_id', '=', 'memberships.organization_id')
+                    ->on('member_profiles.member_id', '=', 'memberships.id');
+            })
+            ->where('memberships.organization_id', $organizationId)
+            ->where('memberships.status', 'active')
+            ->orderBy('memberships.id')
+            ->get(['memberships.id', 'users.name', 'member_profiles.display_name']);
 
         $names = [];
-        foreach (Membership::query()->where('organization_id', $organizationId)->where('status', 'active')->with('user')->orderBy('id')->get() as $member) {
-            $profile = $profiles->get($member->id);
-            $names[$member->id] = is_string($profile) && $profile !== '' ? $profile : $member->user->name;
+        foreach ($members as $member) {
+            $profile = $member->getAttribute('display_name');
+            $names[$member->id] = is_string($profile) && $profile !== '' ? $profile : (string) $member->getAttribute('name');
         }
 
         return $names;

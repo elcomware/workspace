@@ -23,6 +23,37 @@ final class MembershipRoleDirectory implements MembershipRoles
         return is_string($title) ? $title : null;
     }
 
+    public function primaryRoleTitles(int $organizationId, array $memberIds): array
+    {
+        if ($memberIds === []) {
+            return [];
+        }
+        $now = now();
+        $assignments = RoleAssignment::query()
+            ->join('memberships', function ($join): void {
+                $join->on('memberships.id', '=', 'role_assignments.member_id')
+                    ->on('memberships.organization_id', '=', 'role_assignments.organization_id');
+            })
+            ->join('roles', function ($join): void {
+                $join->on('roles.id', '=', 'role_assignments.role_id')
+                    ->on('roles.organization_id', '=', 'role_assignments.organization_id');
+            })
+            ->where('role_assignments.organization_id', $organizationId)
+            ->where('memberships.status', 'active')
+            ->whereIn('role_assignments.member_id', $memberIds)
+            ->where('role_assignments.starts', '<=', $now)
+            ->where(fn ($q) => $q->whereNull('role_assignments.ends')->orWhere('role_assignments.ends', '>', $now))
+            ->orderBy('role_assignments.id')
+            ->get(['role_assignments.member_id', 'roles.title']);
+
+        $titles = [];
+        foreach ($assignments as $assignment) {
+            $titles[$assignment->member_id] ??= (string) $assignment->getAttribute('title');
+        }
+
+        return $titles;
+    }
+
     /** @param list<int> $memberIds
      * @return array<int,int> Current primary role ids keyed by active membership.
      */
