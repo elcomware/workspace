@@ -46,11 +46,18 @@ final class BankingData
 
         $transactions = DB::table('bank_transactions as t')
             ->join('bank_accounts as b', fn ($j) => $j->on('b.id', '=', 't.bank_id')->on('b.organization_id', '=', 't.organization_id'))
+            ->leftJoin('bank_transaction_matches as m', fn ($j) => $j->on('m.bank_transaction_id', '=', 't.id')->on('m.organization_id', '=', 't.organization_id'))
+            ->leftJoin('journal_lines as l', fn ($j) => $j->on('l.id', '=', 'm.journal_line_id')->on('l.organization_id', '=', 't.organization_id'))
+            ->leftJoin('journal_entries as e', fn ($j) => $j->on('e.id', '=', 'l.entry_id')->on('e.organization_id', '=', 't.organization_id')->on('e.legal_entity_id', '=', 'b.legal_entity_id'))
+            ->select(['t.id', 't.booked_on', 't.reference', 't.amount', 't.entry_id', 'b.name as bank', 'b.currency', 'b.id as bank_id', 'm.id as match_id'])
+            ->selectRaw("CASE WHEN m.id IS NOT NULL AND (e.id IS NULL OR e.id <> t.entry_id OR t.entry_id IS NULL OR EXISTS (SELECT 1 FROM journal_entries r WHERE r.organization_id = e.organization_id AND r.legal_entity_id = e.legal_entity_id AND r.reversal_of_id = e.id AND r.status = 'posted')) THEN 1 ELSE 0 END AS needs_review")
             ->where('t.organization_id', $organizationId)->where('b.legal_entity_id', $entityId)->where('t.booked_on', '<=', $asAt)
             ->orderByDesc('t.booked_on')->orderByDesc('t.id')->limit(200)
-            ->get(['t.id', 't.booked_on', 't.reference', 't.amount', 't.entry_id', 'b.name as bank', 'b.currency', 'b.id as bank_id'])
+            ->get()
             ->map(static fn (object $r): array => [
                 'id' => (int) $r->id, 'date' => substr((string) $r->booked_on, 0, 10), 'reference' => $r->reference, 'bank' => $r->bank,
+                'matchId' => $r->match_id !== null ? (int) $r->match_id : null,
+                'matchStatus' => $r->match_id === null ? ($r->entry_id !== null ? 'legacy' : 'unmatched') : ((int) $r->needs_review === 1 ? 'review' : 'matched'),
                 'amount' => Money::of($r->amount), 'currency' => (string) $r->currency, 'bankId' => (int) $r->bank_id, 'entryId' => $r->entry_id !== null ? (int) $r->entry_id : null,
             ])->values()->all();
 
