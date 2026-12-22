@@ -100,9 +100,9 @@ final class FinanceReadPrivacyTest extends TestCase
         $integrations = "/work/{$org->slug}/integrations";
 
         $this->actingAs($ops)->get($reporting)->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->where('links.finance', false)->missing('sources.finance_ledger')->missing('previews.finance_ledger')
-            ->has('reports', 0)->has('runs', 0)->where('overview.received', null)->where('overview.movements', [])
-            ->where('overview.projects.0.paid', null)->has('previews.sales_pipeline')->where('overview.projects.0.name', 'Scoped project'));
+            ->where('links.finance', false)->missing('sources')->missing('previews')
+            ->missing('reports')->missing('runs')->where('overview.received', null)->where('overview.movements', [])
+            ->where('overview.projects.0.paid', null)->where('overview.projects.0.name', 'Scoped project'));
         $this->actingAs($ops)->get($integrations)->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('ecosystem.journeys.0.project.invoiced', null)->where('ecosystem.journeys.0.project.received', null)
             ->where('ecosystem.journeys.0.title', 'Sales opportunity'));
@@ -114,8 +114,8 @@ final class FinanceReadPrivacyTest extends TestCase
         $this->actingAs($ops)->post($reporting.'/'.$ordinary->id.'/run')->assertRedirect();
         $this->assertDatabaseCount('report_runs', 2);
         $this->actingAs($owner)->get($reporting)->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->where('links.finance', true)->has('sources.finance_ledger')->has('previews.finance_ledger')
-            ->has('reports', 2)->has('runs', 2)->where('overview.received', 18007.25)->has('overview.movements', 2)
+            ->where('links.finance', true)->missing('sources')->missing('previews')
+            ->missing('reports')->missing('runs')->where('overview.received', 18007.25)->has('overview.movements', 2)
             ->where('overview.projects.0.paid', 18007.25));
         $this->actingAs($owner)->get($integrations)->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('ecosystem.journeys.0.project.invoiced', 710002.12)->where('ecosystem.journeys.0.project.received', 18007.25));

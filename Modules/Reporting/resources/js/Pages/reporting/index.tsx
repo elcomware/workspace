@@ -46,23 +46,6 @@ type Overview = {
 
 type Props = {
     organization: { id: number; name: string; slug: string };
-    canManage: boolean;
-    sources: Record<string, string>;
-    chartTypes: string[];
-    reports: Array<{
-        id: number;
-        name: string;
-        source: string;
-        chart_type: string;
-        scope: string;
-    }>;
-    runs: Array<{
-        id: number;
-        report_name: string;
-        source: string;
-        status: string;
-        generated_at: string;
-    }>;
     overview: Overview;
     links: {
         board: boolean;
@@ -70,11 +53,6 @@ type Props = {
         documents: boolean;
     };
     today: string;
-    stats: {
-        reports: number;
-        runs: number;
-        sources: number;
-    };
 };
 
 const colours = ['#8099ad', '#437e81', '#c59442', '#589069', '#a86d61'];
