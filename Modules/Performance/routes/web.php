@@ -9,6 +9,7 @@ Route::middleware(['auth', 'verified', 'org.member'])
     ->name('performance.')
     ->group(function (): void {
         Route::get('/', [PerformanceController::class, 'index'])->name('index');
+        Route::get('/review-roster', [PerformanceController::class, 'reviewRoster'])->name('reviews.roster');
         Route::post('/cycles', [PerformanceController::class, 'storeCycle'])->name('cycles.store');
         Route::post('/reviews', [AnnualReviewController::class, 'store'])->name('reviews.store');
         Route::post('/reviews/{appraisal}/evidence', [AnnualReviewController::class, 'evidence'])->whereNumber('appraisal')->name('reviews.evidence');
