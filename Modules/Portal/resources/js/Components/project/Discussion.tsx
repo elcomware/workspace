@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { Button } from '@/components/v11/Button';
 import { Form } from '@inertiajs/react';
@@ -15,6 +16,7 @@ export function Discussion({
     label: string;
     limit?: number;
 }) {
+    const { t } = useT();
     const formatter = useFormat();
     return (
         <>
@@ -55,15 +57,17 @@ export function Discussion({
                                 rows={3}
                                 required
                                 maxLength={limit}
-                                placeholder="Write to the project team…"
+                                placeholder={t('Write to the project team…')}
                             />
                         </label>
                         {errors.body && <p role="alert">{errors.body}</p>}
                         <div className="cp-split">
                             <small role="status">
-                                {recentlySuccessful
-                                    ? 'Sent'
-                                    : 'Visible to the team and clients with project access'}
+                                {t(
+                                    recentlySuccessful
+                                        ? 'Sent'
+                                        : 'Visible to the team and clients with project access',
+                                )}
                             </small>
                             <Button
                                 variant="primary"
@@ -71,7 +75,7 @@ export function Discussion({
                                 disabled={processing}
                             >
                                 <Send />
-                                {processing ? 'Sending…' : 'Send'}
+                                {t(processing ? 'Sending…' : 'Send')}
                             </Button>
                         </div>
                     </>

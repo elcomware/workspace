@@ -44,6 +44,8 @@ export const initials = (name: string) =>
         .join('')
         .toUpperCase();
 
+export type StaffPreview = { url: string; back: string; grant: string };
+
 type ProjectLink = { url: string; name: string };
 const sections = [
     ['summary', msg('Overview'), House],
@@ -65,18 +67,20 @@ export function ClientShell({
     projects,
     project,
     counts = {},
+    preview,
 }: {
     title: string;
     children: ReactNode;
     projects: ProjectLink[];
     project?: string;
     counts?: Record<string, number>;
+    preview?: StaffPreview;
 }) {
     const { t } = useT();
     const current = projects.find((p) => p.url === project) ?? projects[0];
     const navigation: WorkspaceNavigation = {
-        home: '/portal',
-        label: t('Client portal'),
+        home: preview?.back ?? '/portal',
+        label: t(preview ? 'Staff preview' : 'Client portal'),
         brand: t('Client portal'),
         role: t('Client'),
         search: t('Search portal'),
@@ -89,28 +93,41 @@ export function ClientShell({
                     {
                         key: 'home',
                         exactOnly: true,
-                        href: '/portal',
-                        label: t('Dashboard'),
+                        href: preview?.back ?? '/portal',
+                        label: t(
+                            preview ? 'Back to client spaces' : 'Dashboard',
+                        ),
                         icon: LayoutDashboard,
                         ownHeading: true,
                     },
                 ],
             },
         ],
-        searchItems: projects.map((p) => ({
-            key: p.url,
-            label: p.name,
-            group: t('Projects'),
-            href: p.url,
-        })),
+        searchItems: preview
+            ? []
+            : projects.map((p) => ({
+                  key: p.url,
+                  label: p.name,
+                  group: t('Projects'),
+                  href: p.url,
+              })),
     };
     if (current) {
+        function destination(view: string, filter?: string) {
+            const target = new URLSearchParams();
+            if (preview) target.set('grant', preview.grant);
+            if (view !== 'summary') target.set('view', view);
+            if (filter) target.set('filter', filter);
+            return (
+                (preview?.url ?? current!.url) +
+                (target.size ? '?' + target.toString() : '')
+            );
+        }
         const link = ([key, label, icon]: (typeof sections)[number]) => ({
             key,
             label: t(label),
             icon,
-            href:
-                key === 'summary' ? current.url : current.url + '?view=' + key,
+            href: destination(key),
             badge: counts[key],
             ownHeading: true,
         });
@@ -128,7 +145,7 @@ export function ClientShell({
                     .map(link),
             },
         );
-        if (projects.length > 1)
+        if (!preview && projects.length > 1)
             navigation.sections.push({
                 name: t('Your projects'),
                 links: projects.map((p) => ({
@@ -140,12 +157,12 @@ export function ClientShell({
                 })),
             });
         navigation.alert = {
-            href: current.url + '?view=files&filter=pending',
+            href: destination('files', 'pending'),
             label: t('Pending reviews'),
             title: t('Pending reviews'),
             active: counts.files > 0,
         };
-        if (projects.length > 1)
+        if (!preview && projects.length > 1)
             navigation.switcher = {
                 label: t('Project'),
                 value: current.url,
