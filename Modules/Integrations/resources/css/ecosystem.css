@@ -614,3 +614,75 @@
         box-shadow: var(--cut-frame);
     }
 }
+
+.comm-native-connection {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+    padding: 12px 16px;
+}
+.comm-native-connection .comm-row {
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.comm-native-connection .v11-fields {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+.comm-native-connection .v11-fields > .comm-row {
+    grid-column: 1 / -1;
+}
+.comm-native-connection input {
+    min-width: 0;
+    width: 100%;
+}
+
+.native-provider-desk > .v-panel {
+    min-width: 0;
+    align-self: start;
+}
+.local-integration-previews {
+    margin-top: 12px;
+}
+.local-integration-previews > summary {
+    cursor: pointer;
+    font-size: var(--fs-sm);
+    color: var(--quiet);
+    padding: 8px 0;
+}
+
+.comm-root .comm-shell.native-provider-desk {
+    grid-template-columns: minmax(220px, 245px) minmax(0, 1fr);
+    align-items: start;
+}
+.comm-root .native-provider-desk .comm-choice {
+    min-height: 52px;
+    gap: 8px;
+    padding: 8px 12px;
+}
+.comm-root .native-provider-desk .comm-symbol {
+    width: 28px;
+    height: 28px;
+}
+.comm-root .native-provider-desk .comm-symbol svg {
+    width: 17px;
+    height: 17px;
+}
+.comm-root .native-provider-desk .comm-state {
+    min-height: 0;
+    padding: 2px 6px;
+}
+.comm-native-connection .comm-row {
+    justify-content: flex-start;
+}
+.comm-native-connection > .comm-row:first-child {
+    justify-content: space-between;
+}
+@container (max-width: 750px) {
+    .comm-root .comm-shell.native-provider-desk {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .comm-root .native-provider-desk .comm-choice {
+        min-height: 44px;
+        padding: 8px 10px;
+    }
+}

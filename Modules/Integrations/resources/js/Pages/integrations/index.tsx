@@ -1,3 +1,7 @@
+import { SlackWebhookPanel } from '../../Components/SlackWebhookPanel';
+import { GoogleDriveConnection } from '../../Components/GoogleDriveConnection';
+import { Panel } from '@/components/v11/Panel';
+import '../../../css/ecosystem.css';
 import { useT } from '@/lib/i18n';
 import { useFormat, type Formatter } from '@/lib/format';
 import { Head, Link, router, usePage } from '@inertiajs/react';
@@ -105,7 +109,7 @@ type Props = {
     syncLogTable?: {
         rows: SyncLogRow[];
         serverState: DataServerState;
-    };
+    } | null;
     ecosystem: {
         published: number;
         sharedProjects: number;
@@ -181,10 +185,23 @@ function useParam(name: string): string {
 
 function Integrations({ organization, channels, canManage }: Props) {
     const formatter = useFormat();
+    const { t } = useT();
     const base = `/work/${organization.slug}/integrations`;
     const id = useParam('provider');
     const [busy, setBusy] = useState(false);
     const [limit, setLimit] = useState(6);
+    const nativeProviders = [
+        { key: 'slack', name: 'Slack', Icon: MessagesSquare },
+        { key: 'google', name: 'Google', Icon: Globe2 },
+        { key: 'hubspot', name: 'HubSpot', Icon: Waypoints },
+        { key: 'whatsapp', name: 'WhatsApp', Icon: MessageCircle },
+        { key: 'github', name: 'GitHub', Icon: GitBranch },
+        { key: 'ai', name: 'AI', Icon: CodeXml },
+        { key: 'asana', name: 'Asana', Icon: CheckSquare },
+    ];
+    const nativeProvider =
+        nativeProviders.find((item) => item.key === id) ?? nativeProviders[0];
+
     const provider = providers.find((item) => item.key === id) ?? providers[0];
     const state = (key: string) =>
         channels[key] ?? { enabled: false, events: [] };
@@ -211,166 +228,237 @@ function Integrations({ organization, channels, canManage }: Props) {
         );
     return (
         <div className="comm-connections">
-            <div className="comm-note">
-                <FlaskConical size={19} />
-                <p>
-                    <strong>Simulation mode.</strong> Events stay in this
-                    workspace. No external accounts are connected.
-                </p>
-            </div>
-            <div className="comm-shell">
+            <div className="comm-shell native-provider-desk">
                 <nav
                     className="comm-list comm-providers"
-                    aria-label="Integration previews"
+                    aria-label={t('External connections')}
                 >
-                    <h2>
-                        Channels{' '}
-                        <small>
-                            {
-                                providers.filter(
-                                    (item) => state(item.key).enabled,
-                                ).length
-                            }{' '}
-                            of {providers.length} enabled
-                        </small>
-                    </h2>
-                    {providers.map((item) => (
+                    <h2>{t('External connections')}</h2>
+                    {nativeProviders.map((item) => (
                         <button
                             key={item.key}
                             type="button"
-                            disabled={busy}
-                            aria-current={
-                                provider.key === item.key ? 'page' : undefined
-                            }
                             className="comm-choice"
-                            onClick={() => {
-                                setLimit(6);
-                                go(item.key);
-                            }}
+                            aria-current={
+                                nativeProvider.key === item.key
+                                    ? 'page'
+                                    : undefined
+                            }
+                            onClick={() => go(item.key)}
                         >
                             <span className={'comm-symbol comm-' + item.key}>
                                 <item.Icon size={20} />
                             </span>
-                            <span className="comm-title">
-                                {item.name}
-                                <small>{item.trigger}</small>
-                            </span>
-                            <span
-                                className={
-                                    'comm-state ' +
-                                    (state(item.key).enabled ? 'comm-on' : '')
-                                }
-                            >
-                                {state(item.key).enabled ? 'On' : 'Off'}
-                            </span>
+                            <span className="comm-title">{item.name}</span>
+                            {!['slack', 'google'].includes(item.key) && (
+                                <span className="comm-state">
+                                    {t('Planned')}
+                                </span>
+                            )}
                         </button>
                     ))}
                 </nav>
-                <section
-                    className="comm-provider"
-                    aria-label={provider.name + ' simulation'}
-                >
-                    <div className="comm-row">
-                        <div className="comm-row">
-                            <h2>
-                                <span
-                                    className={
-                                        'comm-symbol comm-' + provider.key
-                                    }
-                                >
-                                    <provider.Icon size={20} />
-                                </span>
-                                {provider.name}
-                            </h2>
-                            <HelpTip
-                                label={provider.name + ' simulation workflow'}
-                            >
-                                {provider.summary}
-                            </HelpTip>
-                        </div>
-                        <button
-                            role="switch"
-                            aria-label={provider.name + ' simulation'}
-                            aria-checked={enabled}
-                            disabled={busy || !canManage}
-                            className="comm-switch"
-                            onClick={() => change(false)}
-                        >
-                            <span aria-hidden="true" />
-                            {enabled ? 'Enabled' : 'Disabled'}
-                        </button>
-                    </div>
-
-                    <div
-                        className="comm-flow"
-                        aria-label="Integration workflow"
-                    >
-                        <div>
-                            <Activity size={17} />
-                            <small>Trigger</small>
-                            <b>{provider.trigger}</b>
-                        </div>
-                        <div>
-                            <Waypoints size={17} />
-                            <small>Transport</small>
-                            <b>Simulation</b>
-                        </div>
-                        <div>
-                            <Radio size={17} />
-                            <small>Destination</small>
-                            <b>{provider.destination}</b>
-                        </div>
-                    </div>
-                    <div className="comm-example">
-                        <div className="comm-context">
-                            <span>Event preview</span>
-                            <span>{provider.name}</span>
-                        </div>
-                        <p>{provider.example}</p>
-                    </div>
-                    <div className="comm-row">
-                        <button
-                            className="comm-button comm-primary"
-                            disabled={!enabled || busy || !canManage}
-                            onClick={() => change(true)}
-                        >
-                            <CirclePlay size={17} />
-                            Run test
-                        </button>
-                        <small>
-                            {enabled
-                                ? 'Test with a sample event.'
-                                : 'Enable the simulation to run a test.'}
-                        </small>
-                    </div>
-                    <div className="comm-log">
-                        <h3>Event history</h3>
-                        {!events.length && (
-                            <p className="comm-muted">
-                                No {provider.name} events yet.
-                            </p>
-                        )}
-                        <ol aria-live="polite">
-                            {events.slice(0, limit).map((event) => (
-                                <li key={event.id}>
-                                    <time dateTime={event.at}>
-                                        {shortDate(formatter, event.at)}
-                                    </time>
-                                    <span>{event.body}</span>
-                                </li>
-                            ))}
-                        </ol>
-                        {events.length > limit && (
-                            <button
-                                className="comm-button"
-                                onClick={() => setLimit(limit + 6)}
-                            >
-                                Show earlier events
-                            </button>
-                        )}
-                    </div>
-                </section>
+                {nativeProvider.key === 'slack' && canManage ? (
+                    <SlackWebhookPanel key={base} base={base} />
+                ) : nativeProvider.key === 'google' && canManage ? (
+                    <GoogleDriveConnection
+                        organizationSlug={organization.slug}
+                        canManage={canManage}
+                    />
+                ) : (
+                    <Panel
+                        title={nativeProvider.name}
+                        description={
+                            ['slack', 'google'].includes(nativeProvider.key)
+                                ? t(
+                                      'Connection settings are managed by an administrator.',
+                                  )
+                                : t(
+                                      'This provider is planned. No connection is available yet.',
+                                  )
+                        }
+                    />
+                )}
             </div>
+            {canManage && (
+                <details className="local-integration-previews">
+                    <summary>{t('Local previews')}</summary>
+                    <div className="comm-note">
+                        <FlaskConical size={19} />
+                        <p>
+                            <strong>{t('Local previews.')}</strong>{' '}
+                            {t(
+                                'The previews below do not send messages or connect external accounts.',
+                            )}
+                        </p>
+                    </div>
+                    <div className="comm-shell">
+                        <nav
+                            className="comm-list comm-providers"
+                            aria-label="Integration previews"
+                        >
+                            <h2>
+                                Channels{' '}
+                                <small>
+                                    {
+                                        providers.filter(
+                                            (item) => state(item.key).enabled,
+                                        ).length
+                                    }{' '}
+                                    of {providers.length} enabled
+                                </small>
+                            </h2>
+                            {providers.map((item) => (
+                                <button
+                                    key={item.key}
+                                    type="button"
+                                    disabled={busy}
+                                    aria-current={
+                                        provider.key === item.key
+                                            ? 'page'
+                                            : undefined
+                                    }
+                                    className="comm-choice"
+                                    onClick={() => {
+                                        setLimit(6);
+                                        go(item.key);
+                                    }}
+                                >
+                                    <span
+                                        className={
+                                            'comm-symbol comm-' + item.key
+                                        }
+                                    >
+                                        <item.Icon size={20} />
+                                    </span>
+                                    <span className="comm-title">
+                                        {item.name}
+                                        <small>{item.trigger}</small>
+                                    </span>
+                                    <span
+                                        className={
+                                            'comm-state ' +
+                                            (state(item.key).enabled
+                                                ? 'comm-on'
+                                                : '')
+                                        }
+                                    >
+                                        {state(item.key).enabled ? 'On' : 'Off'}
+                                    </span>
+                                </button>
+                            ))}
+                        </nav>
+                        <section
+                            className="comm-provider"
+                            aria-label={provider.name + ' simulation'}
+                        >
+                            <div className="comm-row">
+                                <div className="comm-row">
+                                    <h2>
+                                        <span
+                                            className={
+                                                'comm-symbol comm-' +
+                                                provider.key
+                                            }
+                                        >
+                                            <provider.Icon size={20} />
+                                        </span>
+                                        {provider.name}
+                                    </h2>
+                                    <HelpTip
+                                        label={
+                                            provider.name +
+                                            ' simulation workflow'
+                                        }
+                                    >
+                                        {provider.summary}
+                                    </HelpTip>
+                                </div>
+                                <button
+                                    role="switch"
+                                    aria-label={provider.name + ' simulation'}
+                                    aria-checked={enabled}
+                                    disabled={busy || !canManage}
+                                    className="comm-switch"
+                                    onClick={() => change(false)}
+                                >
+                                    <span aria-hidden="true" />
+                                    {enabled ? 'Enabled' : 'Disabled'}
+                                </button>
+                            </div>
+
+                            <div
+                                className="comm-flow"
+                                aria-label="Integration workflow"
+                            >
+                                <div>
+                                    <Activity size={17} />
+                                    <small>Trigger</small>
+                                    <b>{provider.trigger}</b>
+                                </div>
+                                <div>
+                                    <Waypoints size={17} />
+                                    <small>Transport</small>
+                                    <b>Simulation</b>
+                                </div>
+                                <div>
+                                    <Radio size={17} />
+                                    <small>Destination</small>
+                                    <b>{provider.destination}</b>
+                                </div>
+                            </div>
+                            <div className="comm-example">
+                                <div className="comm-context">
+                                    <span>Event preview</span>
+                                    <span>{provider.name}</span>
+                                </div>
+                                <p>{provider.example}</p>
+                            </div>
+                            <div className="comm-row">
+                                <button
+                                    className="comm-button comm-primary"
+                                    disabled={!enabled || busy || !canManage}
+                                    onClick={() => change(true)}
+                                >
+                                    <CirclePlay size={17} />
+                                    Run test
+                                </button>
+                                <small>
+                                    {enabled
+                                        ? 'Test with a sample event.'
+                                        : 'Enable the simulation to run a test.'}
+                                </small>
+                            </div>
+                            <div className="comm-log">
+                                <h3>Event history</h3>
+                                {!events.length && (
+                                    <p className="comm-muted">
+                                        No {provider.name} events yet.
+                                    </p>
+                                )}
+                                <ol aria-live="polite">
+                                    {events.slice(0, limit).map((event) => (
+                                        <li key={event.id}>
+                                            <time dateTime={event.at}>
+                                                {shortDate(formatter, event.at)}
+                                            </time>
+                                            <span>{event.body}</span>
+                                        </li>
+                                    ))}
+                                </ol>
+                                {events.length > limit && (
+                                    <button
+                                        className="comm-button"
+                                        onClick={() => setLimit(limit + 6)}
+                                    >
+                                        Show earlier events
+                                    </button>
+                                )}
+                            </div>
+                        </section>
+                    </div>
+                </details>
+            )}
         </div>
     );
 }
@@ -950,7 +1038,7 @@ function SyncLog(props: Props) {
                 props.canManage && providers.some((p) => p.key === row.provider)
                     ? [
                           {
-                              label: 'Run provider test',
+                              label: 'Run local preview',
                               icon: actionIcons.start,
                               run: () =>
                                   router.post(
@@ -970,6 +1058,7 @@ function SyncLog(props: Props) {
 }
 
 export default function IntegrationsIndex(props: Props) {
+    const { t } = useT();
     const [view, setView] = useView(
         ['integrations', 'log', 'ecosystem'] as const,
         'integrations',
@@ -993,7 +1082,7 @@ export default function IntegrationsIndex(props: Props) {
                     <div
                         className="suite-tabs ws-view-strip"
                         role="tablist"
-                        aria-label="Integration views"
+                        aria-label={t('Integration views')}
                         style={{ marginBottom: '0.75rem' }}
                     >
                         <button
@@ -1006,7 +1095,7 @@ export default function IntegrationsIndex(props: Props) {
                             onClick={() => setView('integrations')}
                         >
                             <Plug size={15} />
-                            Channels
+                            {t('Connections')}
                         </button>
                         <button
                             type="button"
@@ -1016,7 +1105,7 @@ export default function IntegrationsIndex(props: Props) {
                             onClick={() => setView('log')}
                         >
                             <Activity size={15} />
-                            Sync log
+                            {t('Sync log')}
                         </button>
                     </div>
                     {view === 'log' ? (

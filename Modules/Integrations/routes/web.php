@@ -2,11 +2,16 @@
 
 use Illuminate\Support\Facades\Route;
 use Modules\Integrations\Http\Controllers\IntegrationsController;
+use Modules\Integrations\Http\Controllers\SlackIntegrationController;
 
 Route::middleware(['auth', 'verified', 'org.member'])
     ->prefix('/work/{organization:slug}/integrations')
     ->name('integrations.')
     ->group(function (): void {
+        Route::get('/slack/configuration', [SlackIntegrationController::class, 'status'])->name('slack.status');
+        Route::put('/slack/configuration', [SlackIntegrationController::class, 'configure'])->name('slack.configure');
+        Route::delete('/slack/configuration', [SlackIntegrationController::class, 'disconnect'])->name('slack.disconnect');
+        Route::post('/slack/tests', [SlackIntegrationController::class, 'test'])->middleware('throttle:5,1')->name('slack.test');
         Route::get('/', [IntegrationsController::class, 'index'])->name('index');
         Route::post('/', [IntegrationsController::class, 'storeIntegration'])->name('store');
         Route::post('/sync-events', [IntegrationsController::class, 'storeSyncEvent'])->name('sync-events.store');

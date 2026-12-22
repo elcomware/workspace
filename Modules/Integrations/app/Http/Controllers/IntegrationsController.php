@@ -34,7 +34,7 @@ final class IntegrationsController extends Controller
         $canManage = $access->hasPermission($user, $organization, 'integrations.manage');
         $canReadFinance = $access->hasPermission($user, $organization, 'finance.manage');
 
-        $integrations = Integration::query()
+        $integrations = $canManage ? Integration::query()
             ->where('organization_id', $organization->id)
             ->orderBy('provider')
             ->orderBy('name')
@@ -43,11 +43,10 @@ final class IntegrationsController extends Controller
                 'id' => $i->id,
                 'provider' => $i->provider,
                 'name' => $i->name,
-                'secret_reference' => $i->secret_reference,
                 'status' => $i->status,
-            ])->all();
+            ])->all() : [];
 
-        $syncEvents = SyncEvent::query()
+        $syncEvents = $canManage ? SyncEvent::query()
             ->where('organization_id', $organization->id)
             ->with('integration:id,name,provider')
             ->latest('id')
@@ -63,15 +62,15 @@ final class IntegrationsController extends Controller
                 'attempts' => $e->attempts,
                 'status' => $e->status,
                 'error_code' => $e->error_code,
-            ])->all();
+            ])->all() : [];
 
         $taskRows = [];
-        foreach ($portfolio->portfolio($organization->id)->tasks as $task) {
+        foreach ($canManage ? $portfolio->portfolio($organization->id)->tasks : [] as $task) {
             /** @var PortfolioTask $task */
             $taskRows[$task->id] = $task;
         }
 
-        $externalTasks = ExternalTask::query()
+        $externalTasks = $canManage ? ExternalTask::query()
             ->where('organization_id', $organization->id)
             ->with(['integration:id,name,provider'])
             ->latest('id')
@@ -84,9 +83,9 @@ final class IntegrationsController extends Controller
                 'task_status' => ($taskRows[$l->task_id] ?? null)->status ?? '—',
                 'external_id' => $l->external_id,
                 'synced_at' => $l->synced_at->toDateTimeString(),
-            ])->all();
+            ])->all() : [];
 
-        $outboxEvents = OutboxEvent::query()
+        $outboxEvents = $canManage ? OutboxEvent::query()
             ->where('organization_id', $organization->id)
             ->latest('id')
             ->limit(100)
@@ -97,7 +96,7 @@ final class IntegrationsController extends Controller
                 'event_key' => $e->event_key,
                 'queued_at' => $e->queued_at->toDateTimeString(),
                 'delivered_at' => $e->delivered_at?->toDateTimeString(),
-            ])->all();
+            ])->all() : [];
 
         $tasks = [];
         foreach ($taskRows as $task) {
@@ -115,8 +114,8 @@ final class IntegrationsController extends Controller
             'externalTasks' => $externalTasks,
             'outboxEvents' => $outboxEvents,
             'tasks' => $tasks,
-            'channels' => $channels->forOrganization($organization),
-            'syncLogTable' => $syncEventTable->forOrganization($organization, $request),
+            'channels' => $canManage ? $channels->forOrganization($organization) : [],
+            'syncLogTable' => $canManage ? $syncEventTable->forOrganization($organization, $request) : null,
             'ecosystem' => fn (): array => $ecosystem->forOrganization($organization, $canReadFinance),
             'stats' => [
                 'integrations' => count($integrations),
