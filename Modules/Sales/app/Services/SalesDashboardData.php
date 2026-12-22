@@ -17,7 +17,6 @@ use App\Contracts\Publishing\SiteSummary;
 use App\Models\Membership;
 use App\Models\Organization;
 use Illuminate\Support\Collection;
-use Inertia\Inertia;
 use Modules\Sales\Actions\EnsureDefaultPipeline;
 use Modules\Sales\Models\Account;
 use Modules\Sales\Models\Activity;
@@ -67,11 +66,6 @@ final class SalesDashboardData
     public function forOrganization(Organization $organization, Membership $membership): array
     {
         $orgId = $organization->id;
-        $duplicateChecks = Inertia::optional(static fn () => ContactDirectory::duplicateChecks($orgId));
-        if (request()->header('X-Inertia-Partial-Component') === 'sales/index' && request()->header('X-Inertia-Partial-Data') === 'duplicateChecks') {
-            return ['duplicateChecks' => $duplicateChecks];
-        }
-
         $pipeline = $this->ensurePipeline->handle($organization);
         $stages = PipelineStage::query()
             ->where('organization_id', $orgId)
@@ -327,7 +321,6 @@ final class SalesDashboardData
             ],
 
             'contactPage' => $contactPage,
-            'duplicateChecks' => $duplicateChecks,
             'leads' => $leads,
             'quotes' => $quotes,
             'accounts' => $accounts->map(static fn (Account $a): array => [

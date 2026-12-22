@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Modules\Sales\Http\Controllers\ClientShortCodeController;
+use Modules\Sales\Http\Controllers\ContactDuplicateAdvisoryController;
 use Modules\Sales\Http\Controllers\LeadController;
 use Modules\Sales\Http\Controllers\PublicEnquiryController;
 use Modules\Sales\Http\Controllers\SalesController;
@@ -21,6 +22,7 @@ Route::middleware(['auth', 'verified', 'org.member'])
         Route::patch('/accounts/{account}/short-code', [ClientShortCodeController::class, 'update'])->whereNumber('account')->name('accounts.short-code.update');
         Route::post('/accounts', [SalesController::class, 'storeAccount'])->name('accounts.store');
         Route::post('/contacts', [SalesController::class, 'storeContact'])->name('contacts.store');
+        Route::post('/duplicate-advisory', ContactDuplicateAdvisoryController::class)->middleware('throttle:40,1')->name('duplicate-advisory');
         Route::post('/enquiries', [SalesController::class, 'storeEnquiry'])->name('enquiries.store');
         Route::post('/enquiries/{enquiry}/convert', [SalesController::class, 'convertEnquiry'])
             ->whereNumber('enquiry')

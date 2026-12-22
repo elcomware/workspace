@@ -39,10 +39,27 @@ final class ContactDirectory
             'is_lead desc, case when is_lead = 1 then created end desc, name, record_id desc', ['organisation']);
     }
 
-    /** @return list<object> */
-    public static function duplicateChecks(int $orgId): array
+    /**
+     * Shortlist by entered address only. PHP confirms browser normalization,
+     * including Unicode cases the database collation may not fold consistently.
+     *
+     * @param  list<string>  $keys
+     * @return list<\stdClass>
+     */
+    public static function duplicateCandidates(int $orgId, array $keys, bool $includeBrief, int $limit): array
     {
-        return array_values(DB::query()->fromSub(self::leads($orgId, [], []), 'leads')->get(['about', 'objective'])->all());
+        $postgres = DB::getDriverName() === 'pgsql';
+        $char = $postgres ? 'chr' : 'char';
+        $trim = ($postgres ? 'btrim' : 'trim')."(about, $char(9) || $char(10) || $char(11) || $char(12) || $char(13) || ' ')";
+        $phone = "replace(replace(replace(replace(replace(replace(about, '+', ''), ' ', ''), '(', ''), ')', ''), '.', ''), '-', '')";
+        $phoneKey = "case when $phone like '00%' then substr($phone, 3) else $phone end";
+        $unicode = $postgres ? 'octet_length(about) > char_length(about)' : 'length(cast(about as blob)) > length(about)';
+        $lower = $postgres ? 'lower(('.$trim.') COLLATE "C")' : "lower($trim)";
+        $slots = implode(', ', array_fill(0, count($keys), '?'));
+
+        return array_values(DB::query()->fromSub(self::leads($orgId, [], []), 'leads')
+            ->whereRaw("($lower in ($slots) or ($phoneKey) in ($slots) or $unicode)", [...$keys, ...$keys])
+            ->limit($limit)->get($includeBrief ? ['about', 'objective'] : ['about'])->all());
     }
 
     /**

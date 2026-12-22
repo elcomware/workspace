@@ -46,5 +46,5 @@ it('pages filtered Sales contacts in the requested order', function () {
         ->assertJsonCount(1, 'props.leads')->assertJsonCount(0, 'props.contacts')
         ->assertJsonPath('props.leads.0.name', 'New name 1')->assertJsonMissingPath('props.accounts');
     get($base.'/sales?view=contacts', array_merge($headers, ['X-Inertia-Partial-Data' => 'duplicateChecks']))
-        ->assertOk()->assertJsonCount(2, 'props.duplicateChecks');
+        ->assertOk()->assertJsonMissingPath('props.duplicateChecks');
 });
