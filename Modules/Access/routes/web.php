@@ -8,6 +8,7 @@ use Modules\Access\Http\Controllers\LegalEntityController;
 use Modules\Access\Http\Controllers\LocationController;
 use Modules\Access\Http\Controllers\MemberController;
 use Modules\Access\Http\Controllers\NumberingController;
+use Modules\Access\Http\Controllers\OrganizationCalendarsController;
 use Modules\Access\Http\Controllers\OrganizationContactController;
 use Modules\Access\Http\Controllers\OrganizationController;
 use Modules\Access\Http\Controllers\RoleController;
@@ -66,6 +67,8 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
 
             Route::patch('/members/{membership}/status', [MemberController::class, 'updateStatus'])->whereNumber('membership')->name('members.status.update');
             Route::put('/members/{membership}/role', [MemberController::class, 'updateRole'])->whereNumber('membership')->name('members.role.update');
+            Route::get('/calendars', [OrganizationCalendarsController::class, 'index'])->name('calendars.index');
+            Route::post('/calendars', [OrganizationCalendarsController::class, 'store'])->name('calendars.store');
             Route::put('/contact', [OrganizationContactController::class, 'update'])->name('contact.update');
 
             Route::post('/unit-actions', [UnitActionController::class, 'store'])->name('unit-actions.store');
