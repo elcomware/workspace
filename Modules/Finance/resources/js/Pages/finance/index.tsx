@@ -186,6 +186,11 @@ export default function FinanceIndex(props: Props) {
                             base={base}
                             entity={entity.id}
                             banks={data.comparisonAccounts as ComparisonBank[]}
+                            availability={
+                                data.comparisonAvailability === 'available'
+                                    ? 'available'
+                                    : 'requires_postgresql'
+                            }
                         />
                     )}
                 {section === 'banking' && data && !reportIssue && (

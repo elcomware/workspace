@@ -9,9 +9,12 @@ use Modules\Finance\Models\LedgerAccount;
 /** Bank accounts, mobile-money wallets and cash accounts of an entity with their balances. */
 final class BankingData
 {
-    public function __construct(private readonly LedgerReports $reports) {}
+    public function __construct(
+        private readonly LedgerReports $reports,
+        private readonly BankStatementComparison $statementComparison,
+    ) {}
 
-    /** @return array{accounts: list<array<string, mixed>>, transactions: array<int, array<string, mixed>>, total: string, importAccounts: list<array{id: int, name: string, currency: string, maskedNumber: string}>, comparisonAccounts: list<array{id: int, name: string, currency: string}>} */
+    /** @return array{accounts: list<array<string, mixed>>, transactions: array<int, array<string, mixed>>, total: string, importAccounts: list<array{id: int, name: string, currency: string, maskedNumber: string}>, comparisonAccounts: list<array{id: int, name: string, currency: string}>, comparisonAvailability: 'available'|'requires_postgresql'} */
     public function forEntity(int $organizationId, int $entityId, string $asAt, ?string $importCurrency = null, ?string $expectedCurrency = null): array
     {
         $sums = $this->reports->sums($organizationId, $entityId, '1900-01-01', $asAt, $expectedCurrency);
@@ -71,7 +74,14 @@ final class BankingData
         return [
             'accounts' => $accounts, 'transactions' => $transactions, 'total' => $total,
             'importAccounts' => array_values($importAccounts), 'comparisonAccounts' => $comparisonAccounts,
+            'comparisonAvailability' => $this->comparisonAvailability(),
         ];
+    }
+
+    /** @return 'available'|'requires_postgresql' */
+    public function comparisonAvailability(): string
+    {
+        return $this->statementComparison->availability();
     }
 
     /** @return list<array{id: int, name: string, currency: string}> */

@@ -8,6 +8,7 @@ use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 use Modules\Access\Actions\CreateLegalEntity;
 use Modules\Access\Models\AuditEvent;
@@ -21,6 +22,7 @@ use Modules\Finance\Models\BankTransactionMatch;
 use Modules\Finance\Models\JournalEntry;
 use Modules\Finance\Models\LedgerAccount;
 use Modules\Finance\Services\BankStatementComparison;
+use Modules\Finance\Services\BankStatementComparisonUnavailable;
 use Modules\Jurisdictions\Database\Seeders\JurisdictionPackSeeder;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
@@ -38,6 +40,7 @@ final class BankStatementComparisonTest extends TestCase
 
     public function test_complete_statement_equation_and_posted_book_comparison_are_exact_and_read_only(): void
     {
+        $this->requirePostgres();
         [$org, $owner, $actor, $bank] = $this->fixture();
         $opening = $this->entry($org, $actor, $bank, '2026-02-01', '100.1234');
         $matched = $this->entry($org, $actor, $bank, '2026-02-04', '20.0001');
@@ -84,6 +87,7 @@ final class BankStatementComparisonTest extends TestCase
 
     public function test_unsafe_book_scope_returns_an_explicit_reason_and_never_a_zero_ledger(): void
     {
+        $this->requirePostgres();
         [$org, $owner, $actor, $bank] = $this->fixture();
         $old = $this->entry($org, $actor, $bank, '2026-01-02', '10');
         $this->entry($org, $actor, $bank, '2026-02-04', '20');
@@ -133,6 +137,7 @@ final class BankStatementComparisonTest extends TestCase
 
     public function test_the_routed_preview_requires_explicit_inputs_permission_and_never_flashes_balances(): void
     {
+        $this->requirePostgres();
         [$org, $owner, $actor, $bank] = $this->fixture();
         $member = User::factory()->create();
         app(OrganizationProvisioning::class)->addMember($org, $member, $member->name, 'member', $actor);
@@ -151,6 +156,59 @@ final class BankStatementComparisonTest extends TestCase
         $this->postJson($path, array_diff_key($payload, ['closing' => '']))->assertUnprocessable()->assertJsonValidationErrors('closing');
         $this->postJson($path, array_replace($payload, ['through' => '2026-02-30']))->assertUnprocessable()->assertJsonValidationErrors('through');
         $this->postJson($path, array_replace($payload, ['through' => '2099-01-01']))->assertUnprocessable()->assertJsonValidationErrors('through');
+    }
+
+    public function test_postgres_keeps_four_decimal_digits_at_decimal_twenty_four_storage_limit(): void
+    {
+        $this->requirePostgres();
+        [$org, $owner, $actor, $bank] = $this->fixture('max-exact');
+        $this->entry($org, $actor, $bank, '2026-02-04', '9999999999999999.9998');
+        $this->entry($org, $actor, $bank, '2026-02-04', '0.0001');
+        $this->entry($org, $actor, $bank, '2026-02-04', '-0.0002');
+        foreach (['9999999999999999.9998', '0.0001', '-0.0002'] as $amount) {
+            $this->transaction($bank, $amount, '2026-02-04');
+        }
+        $report = app(BankStatementComparison::class)->preview($org, $owner, $bank->legal_entity_id, $bank->id,
+            '2026-02-04', '2026-02-04', '0.0000', '9999999999999999.9999');
+        $this->assertSame('9999999999999999.9999', $report['statement']['inflow']);
+        $this->assertSame('0.0002', $report['statement']['outflow']);
+        $this->assertSame('9999999999999999.9997', $report['statement']['movement']);
+        $this->assertSame('0.0002', $report['statement']['difference']);
+        $this->assertSame('available', $report['ledger']['state']);
+        $this->assertSame('9999999999999999.9997', $report['ledger']['closing']);
+        $this->assertSame('0.0002', $report['ledger']['closingGap']);
+    }
+
+    public function test_sqlite_discloses_unsupported_precision_and_returns_no_comparison_even_to_a_manager(): void
+    {
+        if (DB::getDriverName() !== 'sqlite') {
+            $this->markTestSkipped('This test verifies SQLite refusal.');
+        }
+        [$org, $owner, $actor, $bank] = $this->fixture('sqlite-precision');
+        $this->transaction($bank, '9999999999999999.9998', '2026-02-04');
+        $base = "/work/{$org->slug}/finance";
+        $body = ['entity' => $bank->legal_entity_id, 'bank_id' => $bank->id, 'from' => '2026-02-04',
+            'through' => '2026-02-04', 'opening' => '0', 'closing' => '9999999999999999.9999'];
+        $reader = User::factory()->create();
+        app(OrganizationProvisioning::class)->addMember($org, $reader, $reader->name, 'member', $actor);
+        $this->actingAs($reader)->postJson($base.'/bank-statements/comparison', $body)->assertForbidden();
+        $this->actingAs($owner)->get($base.'?section=banking&entity='.$bank->legal_entity_id)
+            ->assertInertia(fn (AssertableInertia $props) => $props->where('data.comparisonAvailability', 'requires_postgresql')
+                ->where('data.comparisonAccounts.0.id', $bank->id)->where('data.importAccounts.0.id', $bank->id));
+        $this->postJson($base.'/bank-statements/comparison', $body)->assertConflict()
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertJsonPath('state', 'unavailable')->assertJsonPath('reason', 'requires_postgresql')
+            ->assertJsonMissingPath('statement')->assertJsonMissingPath('ledger');
+        $this->expectException(BankStatementComparisonUnavailable::class);
+        app(BankStatementComparison::class)->preview($org, $owner, $bank->legal_entity_id, $bank->id,
+            '2026-02-04', '2026-02-04', '0', '9999999999999999.9999');
+    }
+
+    private function requirePostgres(): void
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Exact statement comparison is supported only on PostgreSQL.');
+        }
     }
 
     /** @return array{Organization, User, Membership, BankAccount} */
