@@ -44,7 +44,13 @@ import { useState } from 'react';
 import { HelpTip } from '@/components/v11/HelpTip';
 import { DashboardGrid } from './layout';
 import { moveTask } from './task-editor';
-import { type Panel, type WorkPanel, type Task, type Tally, work } from './types';
+import {
+    type Panel,
+    type WorkPanel,
+    type Task,
+    type Tally,
+    work,
+} from './types';
 
 /** Role profiles of the prototype (scripts/roles.mjs). */
 const profiles: Record<string, { title: string; summary: string }> = {
