@@ -19,5 +19,6 @@ class RouteServiceProvider extends ServiceProvider
     public function map(): void
     {
         Route::middleware('web')->group(module_path($this->name, '/routes/web.php'));
+        Route::middleware('web')->group(module_path($this->name, '/routes/google-drive.php'));
     }
 }
