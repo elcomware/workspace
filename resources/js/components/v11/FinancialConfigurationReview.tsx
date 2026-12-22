@@ -8,7 +8,11 @@ import { StatusChip } from './Controls';
 import { HelpTip } from './HelpTip';
 import './financial-configuration-review.css';
 
-type Basis = 'exclusive_net' | 'fixed_amount' | 'contractual_base';
+type Basis =
+    | 'exclusive_net'
+    | 'fixed_amount'
+    | 'contractual_base'
+    | 'employment_relationship';
 type Rounding = 'none' | 'toward_zero' | 'half_up' | 'half_even';
 type Decision = 'approved' | 'rejected';
 type ReviewState = 'pending' | Decision | 'stale' | 'unavailable';
@@ -23,12 +27,18 @@ type Payroll = {
     value: string;
     currency: string;
 };
+type Employer = {
+    contractId: string;
+    starts: string;
+    ends: string;
+    currency: string;
+};
 type Version = {
     id: number;
     sourceReference: string;
     effectiveFrom: string;
     effectiveTo: string | null;
-    parameters: Tax | Payroll;
+    parameters: Tax | Payroll | Employer;
 };
 type Snapshot = {
     entity: { country: string; currency: string; packCode: string };
@@ -207,6 +217,7 @@ export function FinancialConfigurationReview({
         exclusive_net: t('Net amount before tax'),
         fixed_amount: t('Fixed amount'),
         contractual_base: t('Contractual base amount'),
+        employment_relationship: t('Employment relationship'),
     };
     const roundingNames: Record<Rounding, string> = {
         none: t('No rounding'),
@@ -224,23 +235,33 @@ export function FinancialConfigurationReview({
     const basis: Basis =
         !version || 'treatment' in version.parameters
             ? 'exclusive_net'
-            : version.parameters.method === 'fixed'
-              ? 'fixed_amount'
-              : 'contractual_base';
+            : 'contractId' in version.parameters
+              ? 'employment_relationship'
+              : version.parameters.method === 'fixed'
+                ? 'fixed_amount'
+                : 'contractual_base';
     const displayed = review?.snapshot.version ?? version;
     const parameters = displayed?.parameters;
+    const employer =
+        parameters && 'contractId' in parameters ? parameters : null;
+    const requestedRounding =
+        basis === 'employment_relationship' ? 'none' : rounding;
     const value = !parameters
         ? ''
         : 'treatment' in parameters
           ? f.decimal(parameters.rate) + ' %'
-          : f.decimal(parameters.value) +
-            ' ' +
-            (parameters.method === 'fixed' ? parameters.currency : '%');
+          : 'contractId' in parameters
+            ? '#' + parameters.contractId
+            : f.decimal(parameters.value) +
+              ' ' +
+              (parameters.method === 'fixed' ? parameters.currency : '%');
     const name = !parameters
         ? ''
         : 'treatment' in parameters
           ? treatmentNames[parameters.treatment]
-          : `${parameters.label} · ${parameters.code}`;
+          : 'contractId' in parameters
+            ? t('Estimate employer')
+            : `${parameters.label} · ${parameters.code}`;
 
     async function save(decision?: Decision) {
         if (busy || loading || needsRefresh || !data) return;
@@ -251,8 +272,8 @@ export function FinancialConfigurationReview({
                   !data.eligibleReviewers.some(
                       (option) => String(option.id) === reviewer,
                   ) ||
-                  !rounding ||
-                  (rounding !== 'none' && scale === '')
+                  !requestedRounding ||
+                  (requestedRounding !== 'none' && scale === '')
         )
             return;
         setBusy(true);
@@ -274,9 +295,9 @@ export function FinancialConfigurationReview({
                                   assessment_date: date,
                                   source_revision: edition.trim(),
                                   basis,
-                                  rounding_mode: rounding,
+                                  rounding_mode: requestedRounding,
                                   rounding_scale:
-                                      rounding === 'none'
+                                      requestedRounding === 'none'
                                           ? null
                                           : Number(scale),
                               },
@@ -334,7 +355,11 @@ export function FinancialConfigurationReview({
         >
             <header className="financial-review-head">
                 <div>
-                    <h2 id={title}>{t('Configuration review')}</h2>
+                    <h2 id={title}>
+                        {employer
+                            ? t('Employer review')
+                            : t('Configuration review')}
+                    </h2>
                     <p>
                         {entity.name} ·{' '}
                         {t('Version :version', { version: exactVersion })}{' '}
@@ -388,11 +413,19 @@ export function FinancialConfigurationReview({
                     </div>
                     <dl className="financial-review-facts">
                         <div>
-                            <dt>{t('Parameter')}</dt>
+                            <dt>
+                                {t(employer ? 'Configuration' : 'Parameter')}
+                            </dt>
                             <dd>{name}</dd>
                         </div>
                         <div>
-                            <dt>{t('Configured value')}</dt>
+                            <dt>
+                                {t(
+                                    employer
+                                        ? 'Employment contract'
+                                        : 'Configured value',
+                                )}
+                            </dt>
                             <dd>{value}</dd>
                         </div>
                         <div>
@@ -412,10 +445,24 @@ export function FinancialConfigurationReview({
                                 <dd>{f.date(displayed.effectiveTo)}</dd>
                             </div>
                         )}
-                        <div className="financial-review-wide">
-                            <dt>{t('Source reference')}</dt>
-                            <dd>{displayed.sourceReference}</dd>
-                        </div>
+                        {employer ? (
+                            employer.starts && (
+                                <div className="financial-review-wide">
+                                    <dt>{t('Contract dates')}</dt>
+                                    <dd>
+                                        {f.date(employer.starts)}
+                                        {employer.ends
+                                            ? ' – ' + f.date(employer.ends)
+                                            : ''}
+                                    </dd>
+                                </div>
+                            )
+                        ) : (
+                            <div className="financial-review-wide">
+                                <dt>{t('Source reference')}</dt>
+                                <dd>{displayed.sourceReference}</dd>
+                            </div>
+                        )}
                         {review && (
                             <>
                                 <div>
@@ -437,26 +484,28 @@ export function FinancialConfigurationReview({
                                         }
                                     </dd>
                                 </div>
-                                <div>
-                                    <dt>{t('Rounding method')}</dt>
-                                    <dd>
-                                        {
-                                            roundingNames[
-                                                review.snapshot.assessment
-                                                    .rounding_mode
-                                            ]
-                                        }
-                                        {review.snapshot.assessment
-                                            .rounding_scale !== null
-                                            ? ' · ' +
-                                              t(':count decimal places', {
-                                                  count: review.snapshot
-                                                      .assessment
-                                                      .rounding_scale,
-                                              })
-                                            : ''}
-                                    </dd>
-                                </div>
+                                {!employer && (
+                                    <div>
+                                        <dt>{t('Rounding method')}</dt>
+                                        <dd>
+                                            {
+                                                roundingNames[
+                                                    review.snapshot.assessment
+                                                        .rounding_mode
+                                                ]
+                                            }
+                                            {review.snapshot.assessment
+                                                .rounding_scale !== null
+                                                ? ' · ' +
+                                                  t(':count decimal places', {
+                                                      count: review.snapshot
+                                                          .assessment
+                                                          .rounding_scale,
+                                                  })
+                                                : ''}
+                                        </dd>
+                                    </div>
+                                )}
                                 {review.decidedAt && (
                                     <div>
                                         <dt>{t('Decided on')}</dt>
@@ -547,49 +596,56 @@ export function FinancialConfigurationReview({
                                     {t('Use a short identifier, not a link.')}
                                 </small>
                             </label>
-                            <label>
-                                <span>{t('Rounding method')}</span>
-                                <select
-                                    aria-label={t('Rounding method')}
-                                    required
-                                    value={rounding}
-                                    disabled={busy}
-                                    onChange={(e) => {
-                                        setRounding(
-                                            e.target.value as Rounding | '',
-                                        );
-                                        setScale('');
-                                    }}
-                                >
-                                    <option value="">
-                                        {t('Choose a rounding method')}
-                                    </option>
-                                    {Object.entries(roundingNames).map(
-                                        ([value, label]) => (
-                                            <option key={value} value={value}>
-                                                {label}
-                                            </option>
-                                        ),
-                                    )}
-                                </select>
-                            </label>
-                            {rounding && rounding !== 'none' && (
+                            {basis !== 'employment_relationship' && (
                                 <label>
-                                    <span>{t('Decimal places')}</span>
-                                    <input
-                                        type="number"
-                                        min="0"
-                                        max="4"
-                                        step="1"
+                                    <span>{t('Rounding method')}</span>
+                                    <select
+                                        aria-label={t('Rounding method')}
                                         required
-                                        value={scale}
+                                        value={rounding}
                                         disabled={busy}
-                                        onChange={(e) =>
-                                            setScale(e.target.value)
-                                        }
-                                    />
+                                        onChange={(e) => {
+                                            setRounding(
+                                                e.target.value as Rounding | '',
+                                            );
+                                            setScale('');
+                                        }}
+                                    >
+                                        <option value="">
+                                            {t('Choose a rounding method')}
+                                        </option>
+                                        {Object.entries(roundingNames).map(
+                                            ([value, label]) => (
+                                                <option
+                                                    key={value}
+                                                    value={value}
+                                                >
+                                                    {label}
+                                                </option>
+                                            ),
+                                        )}
+                                    </select>
                                 </label>
                             )}
+                            {basis !== 'employment_relationship' &&
+                                rounding &&
+                                rounding !== 'none' && (
+                                    <label>
+                                        <span>{t('Decimal places')}</span>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            max="4"
+                                            step="1"
+                                            required
+                                            value={scale}
+                                            disabled={busy}
+                                            onChange={(e) =>
+                                                setScale(e.target.value)
+                                            }
+                                        />
+                                    </label>
+                                )}
                         </div>
                         <p>
                             {t('Assessment basis')}: {bases[basis]}
