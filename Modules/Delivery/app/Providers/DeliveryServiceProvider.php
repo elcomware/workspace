@@ -3,6 +3,7 @@
 namespace Modules\Delivery\Providers;
 
 use App\Contracts\Delivery\ClientProjects;
+use App\Contracts\Delivery\ClientProjectUsage;
 use App\Contracts\Delivery\ClientReviews;
 use App\Contracts\Delivery\InitiativeProjects;
 use App\Contracts\Delivery\PortfolioSnapshot;
@@ -19,6 +20,7 @@ use Modules\Delivery\Models\Project;
 use Modules\Delivery\Models\Task;
 use Modules\Delivery\Services\Contracts\BoardTaskAssignments;
 use Modules\Delivery\Services\Contracts\DeliveryClientProjects;
+use Modules\Delivery\Services\Contracts\DeliveryClientProjectUsage;
 use Modules\Delivery\Services\Contracts\DeliveryInitiativeProjects;
 use Modules\Delivery\Services\Contracts\DeliveryMediaSpaces;
 use Modules\Delivery\Services\Contracts\DeliveryPortfolio;
@@ -46,6 +48,7 @@ class DeliveryServiceProvider extends ModuleServiceProvider
         ClientReviews::class => SharedReviewCounts::class,
         ProjectIntake::class => DeliveryProjectIntake::class,
         ClientProjects::class => DeliveryClientProjects::class,
+        ClientProjectUsage::class => DeliveryClientProjectUsage::class,
         TaskAssignments::class => BoardTaskAssignments::class,
         ProjectPortfolio::class => DeliveryProjectPortfolio::class,
         PortfolioSnapshot::class => DeliveryPortfolio::class,
