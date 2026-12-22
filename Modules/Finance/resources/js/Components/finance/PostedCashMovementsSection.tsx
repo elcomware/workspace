@@ -322,6 +322,10 @@ export function PostedCashMovementsSection({
                             <DateField
                                 name="from"
                                 label={t('Period start')}
+                                emptyLabel={t('Select a date')}
+                                clearLabel={t('Clear date: :label', {
+                                    label: t('Period start'),
+                                })}
                                 defaultValue={from}
                                 disabled={!current}
                                 required
@@ -332,6 +336,10 @@ export function PostedCashMovementsSection({
                             <DateField
                                 name="to"
                                 label={t('Period end')}
+                                emptyLabel={t('Select a date')}
+                                clearLabel={t('Clear date: :label', {
+                                    label: t('Period end'),
+                                })}
                                 defaultValue={to}
                                 disabled={!current}
                                 required

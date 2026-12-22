@@ -133,10 +133,11 @@ it('isolates external client portal access, enforces approval permissions, and h
     expect(Ticket::query()->where('access_id', $grant->id)->count())->toBe(1);
 
     $ticket = Ticket::where('access_id', $grant->id)->sole();
+    expect($ticket->reference)->toBe('SUP-00001');
     $this->actingAs($actor->user)->post("/work/{$org->slug}/support/tickets/{$ticket->id}/replies", ['body' => 'Private escalation 372', 'internal' => true])->assertSessionHasNoErrors()->assertRedirect();
     $this->assertDatabaseHas('ticket_replies', ['ticket_id' => $ticket->id, 'internal' => true, 'body' => 'Private escalation 372']);
     $projectUrl = "/portal/{$org->slug}/projects/{$project->id}";
-    $this->actingAs($clientUser)->get($projectUrl)->assertInertia(fn ($page) => $page->has('tickets', 1)->has('tickets.0.replies', 0))->assertDontSee('Private escalation 372');
+    $this->actingAs($clientUser)->get($projectUrl)->assertInertia(fn ($page) => $page->has('tickets', 1)->where('tickets.0.reference', 'SUP-00001')->has('tickets.0.replies', 0))->assertDontSee('Private escalation 372');
     $this->actingAs($viewerClient)->get($projectUrl)->assertInertia(fn ($page) => $page->has('tickets', 0))->assertDontSee('Font question');
     $this->actingAs($viewerClient)->post($projectUrl."/tickets/{$ticket->id}/replies", ['body' => 'Wrong contact'])->assertNotFound();
 
@@ -162,6 +163,15 @@ it('isolates external client portal access, enforces approval permissions, and h
     expect($deliverable->refresh()->status)->toBe('approved');
 
     $this->get('/portal')->assertInertia(fn ($page) => $page->where('projects.0.pending', 0)->where('projects.0.openTickets', 1));
+
+    // Staff and the scoped client share the same organization numbering counter.
+    $this->actingAs($founder)->post("/work/{$org->slug}/support/tickets", [
+        'project_id' => $project->id, 'subject' => 'Staff support request',
+        'details' => 'Internal fixture', 'priority' => 3,
+    ])->assertSessionHasNoErrors()->assertRedirect();
+    $staffTicket = Ticket::query()->where('organization_id', $org->id)->where('subject', 'Staff support request')->sole();
+    expect($staffTicket->reference)->toBe('SUP-00002');
+    $this->actingAs($clientUser)->get($projectUrl)->assertInertia(fn ($page) => $page->has('tickets', 1)->where('tickets.0.reference', 'SUP-00001'))->assertDontSee('Staff support request');
 
     Notification::fake();
     $this->actingAs($founder)->post("/work/{$org->slug}/portal/grants", [

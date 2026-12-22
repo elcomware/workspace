@@ -42,8 +42,9 @@ final class FinanceEntities
                 return;
             }
             $today = now()->toDateString();
-            if ($this->calendar->window($organization->id, $current->id, $today, $current->fiscalYearStartMonth) !== null) {
-                $this->calendar->ensureYear($organization->id, $current->id, $today, $current->fiscalYearStartMonth);
+            $window = $this->calendar->window($organization->id, $current->id, $today, $current->fiscalYearStartMonth);
+            if ($window !== null) {
+                $this->calendar->ensureWindow($organization->id, $current->id, $window);
             }
         });
     }

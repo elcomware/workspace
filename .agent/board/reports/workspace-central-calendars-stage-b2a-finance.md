@@ -10,6 +10,7 @@ Period creation uses the resolved year’s actual end and keeps existing rows un
 - Scoped Finance regressions cover prior and current entity windows, explicit recovery, historical retained closed periods, next-year creation, frozen tax estimates, the same existing scoped currency safeguards and CSV filters.
 - Fresh PostgreSQL: 22 passed, 599 assertions. SQLite: 19 passed, 480 assertions, three deliberate PostgreSQL-only skips.
 - Exact production client and SSR build passed. Actual Chromium confirmed July trial/cash defaults, the exact CSV dates, no totals/export for unknown history, and an explicit date chosen in the French phone UI restoring the trial and matching CSV. No overflow or page errors. Final build also verified the current posting badge is absent in reports and remains visible on Journals.
+- Review correction: impossible, empty, text and array trial dates now return the existing invalid-range state with no report or CSV; omitted and real leap-day dates work. PostgreSQL and SQLite each passed 5 focused tests / 388 assertions. Real French mobile income/cash date forms recover an explicit period and matching CSV.
 - Scoped PHPStan: 0 errors; scoped Pint, frontend formatting and diff check passed.
 
 ## Screenshots
@@ -17,6 +18,7 @@ Period creation uses the resolved year’s actual end and keeps existing rows un
 - `finance-confirmed-trial-en-1440.png`: selected report date uses July accounting start.
 - `finance-historical-trial-fr-390.png`: no guessed year or export, with an accessible date choice.
 - `finance-historical-trial-recovered-fr-390.png`: corrected explicit range and CSV available.
+- `finance-income-historical-recovered-fr-390.png` and `finance-cash-flow-historical-recovered-fr-390.png`: French mobile explicit periods and matching exports.
 
 ## Self-review against the guide
 
@@ -28,7 +30,7 @@ No schema change or production data. The stub and later dated years exercised by
 
 ## Speed
 
-Period grouping reads the entity’s confirmed timeline once, not one query per row. Only the selected date’s small calendar object is fetched while editing a reviewed tax estimate.
+Period creation reuses the calendar window already resolved under the entity lock. Before the fix, overview and journals each executed 31 queries. The original committed SQLite budget test now passes unchanged; both engines measured overview 29, banking 23, journals 29, ledger 22, trial balance 23, chart 25, assets 21 and periods 24. SQLite queried the full finance-page test suite plus calendar tests (15/626), and the equivalent committed PostgreSQL probe and date guards passed 6/503. Period grouping reads the entity’s timeline once. Tax editing fetches only the selected date’s small calendar object.
 
 ## Questions and gaps
 

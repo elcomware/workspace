@@ -37,11 +37,11 @@ final class SupportDashboardData
         // Preserve saved table URLs, including their server-side filters and page.
         if (request()->filled('table')) {
             $index = DB::table('tickets')->where('organization_id', $organization->id)
-                ->select(['id', 'subject as title', 'details as body', 'created_at as at'])
+                ->select(['id', 'reference', 'subject as title', 'details as body', 'created_at as at'])
                 ->selectRaw("case status when 'in_progress' then 'In progress' when 'waiting' then 'Waiting on client' when 'resolved' then 'Resolved' when 'closed' then 'Resolved' else 'Open' end as status");
             TableQuery::label($index, 'project_id', 'project', array_map(static fn ($project) => $project['name'], $projects), 'No project');
             TableQuery::label($index, 'assigned_to', 'owner', $names, 'Unassigned');
-            $page = TableQuery::page($index, ['title', 'project', 'status', 'owner', 'at'], ['project', 'status', 'owner'], 'at desc, id desc', ['body'], request()->string('open')->toString());
+            $page = TableQuery::page($index, ['title', 'project', 'status', 'owner', 'at'], ['project', 'status', 'owner'], 'at desc, id desc', ['body', 'reference'], request()->string('open')->toString());
             $rows->whereKey($page['ids']);
         }
         $rows = $rows->get();
@@ -57,6 +57,7 @@ final class SupportDashboardData
                 'projectId' => (string) $request->projectId,
                 'owner' => $request->ownerMemberId !== null ? (string) $request->ownerMemberId : '',
                 'title' => $request->title,
+                'reference' => $request->reference,
                 'body' => $request->body,
                 'status' => $ticket->status === 'waiting' ? 'Waiting on client' : $request->status,
                 'priority' => $ticket->priority, 'unread' => ! $reads->has($ticket->id) || $last->gt($reads->get($ticket->id)),

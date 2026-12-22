@@ -20,7 +20,7 @@ final class InvalidLedgerRange extends RuntimeException
 
     public static function check(int $entityId, ?int $accountId, string $from, string $through): void
     {
-        if (! self::date($from) || ! self::date($through) || $from > $through) {
+        if (! self::validDate($from) || ! self::validDate($through) || $from > $through) {
             throw new self($entityId, $accountId, $from, $through);
         }
     }
@@ -31,7 +31,7 @@ final class InvalidLedgerRange extends RuntimeException
         return is_string($value) && preg_match('/^[0-9-]{0,32}$/D', $value) === 1 ? $value : '';
     }
 
-    private static function date(string $day): bool
+    public static function validDate(string $day): bool
     {
         if (preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D', $day) !== 1 || str_starts_with($day, '0000-')) {
             return false;

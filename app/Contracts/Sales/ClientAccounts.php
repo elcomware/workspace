@@ -16,4 +16,7 @@ interface ClientAccounts
     public function names(int $organizationId): array;
 
     public function exists(int $organizationId, int $accountId): bool;
+
+    /** Stored client short code, without generating a replacement. */
+    public function shortCode(int $organizationId, int $accountId): ?string;
 }

@@ -359,6 +359,10 @@ export function IncomeStatementSection({
                             <DateField
                                 name="from"
                                 label={t('Period start')}
+                                emptyLabel={t('Select a date')}
+                                clearLabel={t('Clear date: :label', {
+                                    label: t('Period start'),
+                                })}
                                 defaultValue={currentFrom}
                                 required
                                 disabled={!response}
@@ -369,6 +373,10 @@ export function IncomeStatementSection({
                             <DateField
                                 name="to"
                                 label={t('Period end')}
+                                emptyLabel={t('Select a date')}
+                                clearLabel={t('Clear date: :label', {
+                                    label: t('Period end'),
+                                })}
                                 defaultValue={currentTo}
                                 required
                                 disabled={!response}

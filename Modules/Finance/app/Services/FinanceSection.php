@@ -5,7 +5,6 @@ namespace Modules\Finance\Services;
 use App\Contracts\Access\LegalEntitySummary;
 use App\Models\Membership;
 use App\Models\Organization;
-use DateTimeImmutable;
 use Illuminate\Http\Request;
 use Modules\Finance\Models\FiscalPeriod;
 use Modules\Finance\Models\LedgerAccount;
@@ -77,7 +76,7 @@ final class FinanceSection
                     'entry' => $entry,
                 ],
                 'trial-balance' => [
-                    'asAt' => $issue->through,
+                    'asAt' => InvalidLedgerRange::validDate($issue->through) ? $issue->through : '',
                     'yearStart' => $displayFrom,
                     'explicitFrom' => $explicitFrom,
                     'hideEmpty' => $request->boolean('hide_empty', true),
@@ -167,9 +166,12 @@ final class FinanceSection
     /** @return array<string, mixed> */
     private function trialData(Request $request, int $organizationId, LegalEntitySummary $entity, string $today): array
     {
-        $asAt = $this->date($request->input('as_at'), $today);
+        $asAt = $request->has('as_at') ? InvalidLedgerRange::input($request->input('as_at')) : $today;
         $hide = $request->boolean('hide_empty', true);
         $from = $request->filled('from') ? InvalidLedgerRange::input($request->input('from')) : null;
+        if (! InvalidLedgerRange::validDate($asAt)) {
+            throw new InvalidLedgerRange($entity->id, null, $from ?? '', $asAt);
+        }
         $yearStart = $from ?? $this->calendar->reportStart($organizationId, $entity->id, $asAt, $entity->fiscalYearStartMonth);
         InvalidLedgerRange::check($entity->id, null, $yearStart, $asAt);
 
@@ -185,15 +187,5 @@ final class FinanceSection
         return LedgerAccount::query()->ofEntity($organizationId, $entityId)->when($onlyPostable, fn ($q) => $q->where('postable', true)->where('active', true))
             ->orderBy('code')->get(['id', 'code', 'name', 'display_name', 'postable', 'active'])
             ->map(static fn (LedgerAccount $a): array => ['value' => $a->id, 'label' => $a->code.' · '.($a->display_name ?? $a->name), 'postable' => $a->postable, 'active' => $a->active])->values()->all();
-    }
-
-    private function date(mixed $value, string $fallback): string
-    {
-        if (! is_string($value) || preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) !== 1 || str_starts_with($value, '0000-')) {
-            return $fallback;
-        }
-        $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
-
-        return $parsed !== false && $parsed->format('Y-m-d') === $value ? $value : $fallback;
     }
 }

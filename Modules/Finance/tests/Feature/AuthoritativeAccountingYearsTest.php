@@ -54,6 +54,29 @@ final class AuthoritativeAccountingYearsTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->where('data.from', '2025-03-01')->where('reportIssue', null));
     }
 
+    public function test_trial_balance_rejects_a_malformed_explicit_date_without_a_report_or_csv(): void
+    {
+        $this->seed(JurisdictionPackSeeder::class);
+        $this->travelTo(Carbon::parse('2027-08-12 12:00'));
+        $owner = User::factory()->create();
+        $org = app(BootstrapOrganization::class)->handle($owner, 'Calendar office', 'calendar-office', 'XOF');
+        $url = "/work/{$org->slug}/finance";
+        $this->actingAs($owner)->get($url.'?section=trial-balance')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('data.asAt', '2027-08-12')->where('reportIssue', null)->has('data.trial'));
+
+        foreach (['2026-02-30', '', 'invalid', ['2026-02-01']] as $invalid) {
+            $urlQuery = http_build_query(['as_at' => $invalid, 'from' => '2026-01-01']);
+            $this->get($url.'?section=trial-balance&'.$urlQuery)->assertOk()
+                ->assertInertia(fn (Assert $page) => $page->where('reportIssue.code', 'invalid_ledger_range')
+                    ->where('data.asAt', '')->where('data.explicitFrom', '2026-01-01')->missing('data.trial'));
+            $this->getJson($url.'/export/trial-balance?'.$urlQuery)
+                ->assertUnprocessable()->assertJsonValidationErrors('as_at')->assertHeaderMissing('Content-Disposition');
+        }
+
+        $this->get($url.'?section=trial-balance&as_at=2024-02-29')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('data.asAt', '2024-02-29')->where('reportIssue', null)->has('data.trial'));
+    }
+
     public function test_stub_period_generation_respects_its_real_end_and_keeps_retained_closed_history(): void
     {
         $this->seed(JurisdictionPackSeeder::class);

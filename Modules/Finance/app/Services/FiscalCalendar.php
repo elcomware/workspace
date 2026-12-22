@@ -85,6 +85,12 @@ final class FiscalCalendar
             throw ValidationException::withMessages(['date' => __('No accounting year is recorded for this date.')]);
         }
 
+        $this->ensureWindow($organizationId, $entityId, $year);
+    }
+
+    /** Populate a window already resolved while its legal entity was locked. */
+    public function ensureWindow(int $organizationId, int $entityId, AccountingYearWindow $year): void
+    {
         $existing = FiscalPeriod::query()->ofEntity($organizationId, $entityId)
             ->whereDate('ends', '>=', $year->start)
             ->whereDate('starts', '<=', $year->end)

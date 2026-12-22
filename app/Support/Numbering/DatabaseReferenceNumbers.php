@@ -116,6 +116,9 @@ final class DatabaseReferenceNumbers implements ReferenceNumbers
             $code = (string) ($entity->code ?? '');
             $month = (int) ($entity->fiscal_year_start_month ?? 1);
             $scope = $definition['scope_label'] !== null ? 'ABC' : '';
+            if ($row->document_type === 'project' && ! NumberPattern::usesScope($row->pattern)) {
+                $scope = '';
+            }
 
             $sequence = function (CarbonImmutable $when) use ($row, $counters, $month, $scope): int {
                 $fiscalYear = NumberPattern::fiscalYear($when, $month);
@@ -182,8 +185,13 @@ final class DatabaseReferenceNumbers implements ReferenceNumbers
         $fiscalYear = NumberPattern::fiscalYear($when, $entity['fiscal_month']);
 
         $scope = trim($scope);
-        if (NumberPattern::usesScope($scheme->pattern) && $scope === '') {
-            throw new InvalidArgumentException("A scope value is needed to number {$documentType}.");
+        $usesScope = NumberPattern::usesScope($scheme->pattern);
+        if ($documentType === 'project' && ! $usesScope) {
+            // An unscoped project pattern uses one common sequence, regardless of client.
+            $scope = '';
+        }
+        if ($usesScope && $scope === '') {
+            throw new MissingNumberingScope("A scope value is needed to number {$documentType}.");
         }
 
         return [
