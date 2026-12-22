@@ -69,6 +69,9 @@ final class FinanceDashboardData
         $projects = $this->projects($organization);
         $canReadFrozen = in_array('finance.manage', $permissions, true) || in_array('access.manage', $permissions, true);
         $invoices = $this->book->invoices($organization->id, $entity->id, $canReadFrozen);
+        // The posting projection consumes only the base billing fields. Reuse the
+        // authorized read; do not fetch the same documents again for reports.
+        $postings = $withPostings ? $this->book->postings($organization->id, $entity->id, $entity->isPrimary, $invoices) : [];
         $names = $this->clients->names($organization->id);
         foreach ($invoices as $n => $invoice) {
             $invoices[$n]['client'] = $names[$invoice['accountId']] ?? 'Unlinked';
@@ -78,7 +81,7 @@ final class FinanceDashboardData
         return [
             'projects' => $projects,
             'invoices' => $invoices,
-            'postings' => $withPostings ? $this->book->postings($organization->id, $entity->id, $entity->isPrimary, $this->book->invoices($organization->id, $entity->id)) : [],
+            'postings' => $postings,
             'accounts' => array_map(static fn (array $a): string => $a[0], LedgerChart::ROLES) + ['vat_collected' => 'VAT collected'],
             'journalTypes' => LedgerChart::JOURNAL_TYPES,
             'payrollAwaiting' => $this->payroll->awaitingApproval($organization->id),

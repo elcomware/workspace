@@ -7,6 +7,7 @@ Normal Finance GET requests were taking an unconditional legal-entity row lock t
 ## Checks
 
 - Red regression: complete fiscal window still called the legal entity lock contract once. Actual PostgreSQL read-only route probe: all 10 requested views returned HTTP 500 before the change.
+- Coverage clarification from the next M4 measurement: `section=journal`, `section=health`, `section=projects`, and `section=ratios` were unknown section parameters and therefore resolved to Overview. The table below describes the exact original requested paths, not ten distinct section screens. The follow-up billing-read report verifies all ten actual Finance sections and four report subviews with their resolved section/view recorded.
 - Green actual read-only PostgreSQL kernel requests, same isolated seed and exact probe: all 10 views HTTP 200. Established finance no longer attempts the write lock. This is not a throughput benchmark: previous failed requests did not finish loading their data.
 
 | View          | SQL queries | Kernel ms (one local sample) |
