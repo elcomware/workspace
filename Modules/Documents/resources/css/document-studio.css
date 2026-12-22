@@ -1007,7 +1007,6 @@ html .ws-root .ds-nav .suite-tabs button[aria-pressed='true'] {
     max-inline-size: 100%;
     block-size: auto;
 }
-.ds-official-identity span,
 .ds-paper .ds-official-identity strong {
     font:
         600 0.83em/1.32 Arial,
