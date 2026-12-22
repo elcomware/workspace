@@ -3,6 +3,7 @@
 namespace Modules\Publishing\Database\Seeders;
 
 use App\Models\Organization;
+use App\Support\Seeding\DemoData;
 use Illuminate\Database\Seeder;
 use Modules\Publishing\Models\Locale;
 use Modules\Publishing\Models\Site;
@@ -17,6 +18,8 @@ class LocalesDemoSeeder extends Seeder
 {
     public function run(): void
     {
+        DemoData::assertAllowed();
+
         $organization = Organization::query()->where('slug', 'elcomware-studio')->first();
         $site = $organization === null ? null : Site::query()->where('organization_id', $organization->id)->orderBy('id')->first();
         if ($organization === null || $site === null) {

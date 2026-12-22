@@ -4,6 +4,7 @@ namespace Modules\Publishing\Database\Seeders;
 
 use App\Models\Membership;
 use App\Models\Organization;
+use App\Support\Seeding\DemoData;
 use Illuminate\Database\Seeder;
 use Modules\Publishing\Actions\SaveMenuBuilder;
 use Modules\Publishing\Models\MenuItem;
@@ -19,6 +20,8 @@ class MenusDemoSeeder extends Seeder
 {
     public function run(): void
     {
+        DemoData::assertAllowed();
+
         $organization = Organization::query()->where('slug', 'elcomware-studio')->first();
         $site = $organization === null ? null : Site::query()->where('organization_id', $organization->id)->orderBy('id')->first();
         if ($organization === null || $site === null) {

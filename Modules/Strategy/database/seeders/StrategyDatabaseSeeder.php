@@ -6,6 +6,7 @@ use App\Contracts\Access\OrganizationUnits;
 use App\Contracts\Delivery\InitiativeProjects;
 use App\Models\Membership;
 use App\Models\Organization;
+use App\Support\Seeding\DemoData;
 use Illuminate\Database\Seeder;
 use Modules\Strategy\Models\AnnualPlan;
 use Modules\Strategy\Models\Indicator;
@@ -38,6 +39,8 @@ class StrategyDatabaseSeeder extends Seeder
 {
     public function run(OrganizationUnits $units, InitiativeProjects $deliveryProjects, KpiCalculator $calculator): void
     {
+        DemoData::assertAllowed();
+
         $organization = Organization::query()->where('slug', 'elcomware-studio')->first();
         if (! $organization instanceof Organization) {
             return;

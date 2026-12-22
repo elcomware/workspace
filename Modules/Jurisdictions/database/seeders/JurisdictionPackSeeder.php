@@ -2,6 +2,7 @@
 
 namespace Modules\Jurisdictions\Database\Seeders;
 
+use App\Support\Seeding\DemoData;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Modules\Jurisdictions\Models\JurisdictionFilingObligation;
@@ -40,38 +41,45 @@ class JurisdictionPackSeeder extends Seeder
 
     public function run(): void
     {
-        DB::transaction(function (): void {
-            $this->seedPacks();
-            $this->seedAccounts();
-            $this->seedTogoRules();
+        $includeExamples = DemoData::allowed();
+        DB::transaction(function () use ($includeExamples): void {
+            $this->seedPacks($includeExamples);
+            $this->seedAccounts($includeExamples);
+            if ($includeExamples) {
+                $this->seedExampleTogoRules();
+            }
         });
 
         DB::afterCommit(static fn () => JurisdictionCache::flush());
     }
 
-    private function seedPacks(): void
+    private function seedPacks(bool $updateExisting): void
     {
         foreach (self::PACKS as $pack) {
-            $existing = JurisdictionPack::query()->where('code', $pack['code'])->first();
-            $status = $existing?->status === 'verified' ? 'verified' : $pack['status'];
+            $identity = ['code' => $pack['code']];
+            $values = [
+                'kind' => $pack['kind'],
+                'parent_code' => $pack['parent_code'],
+                'name' => $pack['name'],
+                'country' => $pack['country'],
+                'currency' => $pack['currency'],
+                'framework' => $pack['framework'],
+                'status' => $pack['status'],
+                'source' => $pack['framework'] === 'SYSCOHADA-2017' ? self::SYSCOHADA_SOURCE : null,
+            ];
 
-            JurisdictionPack::query()->updateOrCreate(
-                ['code' => $pack['code']],
-                [
-                    'kind' => $pack['kind'],
-                    'parent_code' => $pack['parent_code'],
-                    'name' => $pack['name'],
-                    'country' => $pack['country'],
-                    'currency' => $pack['currency'],
-                    'framework' => $pack['framework'],
-                    'status' => $status,
-                    'source' => $pack['framework'] === 'SYSCOHADA-2017' ? self::SYSCOHADA_SOURCE : null,
-                ],
-            );
+            if ($updateExisting) {
+                $existing = JurisdictionPack::query()->where($identity)->first();
+                $values['status'] = $existing?->status === 'verified' ? 'verified' : $pack['status'];
+                JurisdictionPack::query()->updateOrCreate($identity, $values);
+            } else {
+                // Explicit reference initialization may fill gaps, never overwrite reviewed metadata.
+                JurisdictionPack::query()->firstOrCreate($identity, $values);
+            }
         }
     }
 
-    private function seedAccounts(): void
+    private function seedAccounts(bool $updateExisting): void
     {
         $path = __DIR__.'/data/syscohada-core-accounts.csv';
         $handle = fopen($path, 'r');
@@ -98,24 +106,27 @@ class JurisdictionPackSeeder extends Seeder
                 $accounts++;
                 $code = trim($row[0]);
 
-                JurisdictionPackAccount::query()->updateOrCreate(
-                    [
-                        'pack_code' => 'SYSCOHADA-2017',
-                        'code' => $code,
-                        'effective_from' => null,
-                    ],
-                    [
-                        'name_fr' => $row[1],
-                        'name_en' => $row[2] === '' ? null : $row[2],
-                        'class' => (int) $row[3],
-                        'category' => $row[4],
-                        'normal_side' => $row[5],
-                        'parent_code' => $row[6] === '' ? null : $row[6],
-                        'postable' => filter_var($row[7], FILTER_VALIDATE_BOOLEAN),
-                        'role' => $row[8] === '' ? null : $row[8],
-                        'section' => $row[9] === '' ? null : $row[9],
-                    ],
-                );
+                $identity = [
+                    'pack_code' => 'SYSCOHADA-2017',
+                    'code' => $code,
+                    'effective_from' => null,
+                ];
+                $values = [
+                    'name_fr' => $row[1],
+                    'name_en' => $row[2] === '' ? null : $row[2],
+                    'class' => (int) $row[3],
+                    'category' => $row[4],
+                    'normal_side' => $row[5],
+                    'parent_code' => $row[6] === '' ? null : $row[6],
+                    'postable' => filter_var($row[7], FILTER_VALIDATE_BOOLEAN),
+                    'role' => $row[8] === '' ? null : $row[8],
+                    'section' => $row[9] === '' ? null : $row[9],
+                ];
+                if ($updateExisting) {
+                    JurisdictionPackAccount::query()->updateOrCreate($identity, $values);
+                } else {
+                    JurisdictionPackAccount::query()->firstOrCreate($identity, $values);
+                }
             }
 
             if ($accounts !== 121) {
@@ -126,7 +137,7 @@ class JurisdictionPackSeeder extends Seeder
         }
     }
 
-    private function seedTogoRules(): void
+    private function seedExampleTogoRules(): void
     {
         JurisdictionTaxRate::query()->updateOrCreate(
             [

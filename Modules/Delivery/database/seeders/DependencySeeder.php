@@ -3,6 +3,7 @@
 namespace Modules\Delivery\Database\Seeders;
 
 use App\Models\Organization;
+use App\Support\Seeding\DemoData;
 use Illuminate\Database\Seeder;
 use Modules\Delivery\Models\Project;
 use Modules\Delivery\Models\TaskDependency;
@@ -11,6 +12,8 @@ final class DependencySeeder extends Seeder
 {
     public function run(): void
     {
+        DemoData::assertAllowed();
+
         $projects = Project::query()->where('organization_id', Organization::where('slug', 'elcomware-studio')->value('id'))->whereIn('code', ['LOM-01', 'SAV-02'])->with('tasks.dependencies')->get();
         foreach ($projects as $p) {
             if ($p->tasks->contains(fn ($t) => $t->dependencies->isNotEmpty())) {

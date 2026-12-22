@@ -2,6 +2,7 @@
 
 namespace Modules\Delivery\Database\Seeders;
 
+use App\Support\Seeding\DemoData;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Modules\Delivery\Actions\WriteRegister;
@@ -12,6 +13,8 @@ class RegisterSeeder extends Seeder
 {
     public function run(WriteRegister $write): void
     {
+        DemoData::assertAllowed();
+
         foreach (Project::where('organization_id', DB::table('organizations')->where('slug', 'elcomware-studio')->value('id'))->whereIn('code', ['LOM-01', 'SAV-02'])->get() as $p) {
             if (DB::table('delivery_records')->where('project_id', $p->id)->exists()) {
                 continue;

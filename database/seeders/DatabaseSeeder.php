@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Support\Seeding\DemoData;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Artisan;
@@ -45,6 +46,8 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        DemoData::assertAllowed();
+
         $this->call(WorkspaceDemoSeeder::class);
         $this->call(NumberingDefaultsSeeder::class);
 

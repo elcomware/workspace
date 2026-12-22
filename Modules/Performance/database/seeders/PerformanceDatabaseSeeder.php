@@ -3,6 +3,7 @@
 namespace Modules\Performance\Database\Seeders;
 
 use App\Models\Organization;
+use App\Support\Seeding\DemoData;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Modules\Performance\Models\Appraisal;
@@ -22,6 +23,8 @@ class PerformanceDatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        DemoData::assertAllowed();
+
         $organization = Organization::query()->where('slug', 'elcomware-studio')->first();
         if ($organization === null) {
             return;

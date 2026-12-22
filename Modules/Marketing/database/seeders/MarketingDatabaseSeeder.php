@@ -5,6 +5,7 @@ namespace Modules\Marketing\Database\Seeders;
 use App\Contracts\Publishing\SiteContent;
 use App\Models\Membership;
 use App\Models\Organization;
+use App\Support\Seeding\DemoData;
 use Illuminate\Database\Seeder;
 use Modules\Marketing\Models\Campaign;
 
@@ -15,6 +16,8 @@ class MarketingDatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        DemoData::assertAllowed();
+
         $org = Organization::query()->where('slug', 'elcomware-studio')->first();
         if (! $org) {
             return;

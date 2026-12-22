@@ -3,6 +3,7 @@
 namespace Modules\Delivery\Database\Seeders;
 
 use App\Models\Organization;
+use App\Support\Seeding\DemoData;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Modules\Delivery\Models\Project;
@@ -12,6 +13,8 @@ class PlanSeeder extends Seeder
 {
     public function run(): void
     {
+        DemoData::assertAllowed();
+
         $org = Organization::where('slug', 'elcomware-studio')->firstOrFail();
         foreach (Project::where('organization_id', $org->id)->whereIn('code', ['LOM-01', 'SAV-02'])->get() as $p) {
             $scope = ['organization_id' => $org->id, 'project_id' => $p->id];

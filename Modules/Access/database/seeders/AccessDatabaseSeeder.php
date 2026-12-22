@@ -5,6 +5,7 @@ namespace Modules\Access\Database\Seeders;
 use App\Contracts\Strategy\AnnualTargets;
 use App\Models\Membership;
 use App\Models\Organization;
+use App\Support\Seeding\DemoData;
 use Illuminate\Database\Seeder;
 use Modules\Access\Models\OrganizationContact;
 use Modules\Access\Models\Unit;
@@ -31,6 +32,8 @@ class AccessDatabaseSeeder extends Seeder
 
     public function run(): void
     {
+        DemoData::assertAllowed();
+
         $organization = Organization::query()->where('slug', 'elcomware-studio')->first();
         if ($organization === null) {
             return;
