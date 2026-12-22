@@ -79,7 +79,11 @@ final class ApprovalDirectory implements Approvals
             return null;
         }
 
-        return ['status' => $request->status, 'decidedAt' => $step->decided_at?->toIso8601String()];
+        return [
+            'status' => $request->status, 'decidedAt' => $step->decided_at?->toIso8601String(),
+            'requesterId' => $request->requested_by, 'reviewerId' => $step->approver_id,
+            'authorUserId' => $request->protected_author_user_id,
+        ];
     }
 
     public function statuses(int $organizationId, array $approvalIds): array

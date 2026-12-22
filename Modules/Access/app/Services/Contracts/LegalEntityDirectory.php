@@ -70,6 +70,7 @@ final class LegalEntityDirectory implements LegalEntities
             taxId: $entity->tax_id,
             registrationNumber: $entity->registration_number,
             isPrimary: $entity->is_primary,
+            status: $entity->status,
             address: $entity->address,
             code: $entity->code,
         );

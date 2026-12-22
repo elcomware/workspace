@@ -11,6 +11,7 @@ use Modules\Finance\Http\Controllers\InvoiceTaxConfigurationReviewController;
 use Modules\Finance\Http\Controllers\ManagementBalanceSheetController;
 use Modules\Finance\Http\Controllers\ManagementProfitAndLossController;
 use Modules\Finance\Http\Controllers\PostedCashMovementsController;
+use Modules\Finance\Http\Controllers\ReviewedDraftInvoiceTaxEstimateController;
 
 Route::middleware(['auth', 'verified', 'org.member'])
     ->prefix('/work/{organization:slug}/finance')
@@ -28,6 +29,11 @@ Route::middleware(['auth', 'verified', 'org.member'])
         Route::post('/tax-estimate-policies', [DraftInvoiceTaxEstimateController::class, 'storePolicy'])->name('tax-estimate-policies.store');
         Route::get('/invoices/{invoice}/tax-estimate', [DraftInvoiceTaxEstimateController::class, 'showEstimate'])->whereNumber('invoice')->name('invoices.tax-estimate.show');
         Route::post('/invoices/{invoice}/tax-estimate', [DraftInvoiceTaxEstimateController::class, 'storeEstimate'])->whereNumber('invoice')->name('invoices.tax-estimate.store');
+        Route::get('/tax-estimate-policies/{version}/internal-use', [ReviewedDraftInvoiceTaxEstimateController::class, 'policy'])->whereNumber('version')->name('tax-estimate-policies.internal-use.show');
+        Route::post('/tax-estimate-policies/{version}/internal-use/activate', [ReviewedDraftInvoiceTaxEstimateController::class, 'activate'])->whereNumber('version')->name('tax-estimate-policies.internal-use.activate');
+        Route::post('/tax-estimate-policies/{version}/internal-use/revoke', [ReviewedDraftInvoiceTaxEstimateController::class, 'revoke'])->whereNumber('version')->name('tax-estimate-policies.internal-use.revoke');
+        Route::get('/invoices/{invoice}/reviewed-tax-estimates', [ReviewedDraftInvoiceTaxEstimateController::class, 'history'])->whereNumber('invoice')->name('invoices.reviewed-tax-estimates.index');
+        Route::post('/invoices/{invoice}/reviewed-tax-estimates', [ReviewedDraftInvoiceTaxEstimateController::class, 'store'])->whereNumber('invoice')->name('invoices.reviewed-tax-estimates.store');
         Route::post('/journal', [FinanceController::class, 'storeJournal'])->name('journal.store');
 
         Route::post('/entries', [BooksController::class, 'storeEntry'])->name('entries.store');
