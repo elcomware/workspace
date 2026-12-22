@@ -191,6 +191,14 @@ final class DocumentsDashboardData
     {
         $c = $v->content;
         $text = static fn (string $key, string $fallback = ''): string => is_string($c[$key] ?? null) ? $c[$key] : $fallback;
+        $brand = is_array($c['brand'] ?? null) ? $c['brand'] : null;
+        if ($brand !== null) {
+            // Nullable form fields can be persisted as null by the request
+            // middleware. The proof and its exports consume optional text.
+            foreach (['address', 'contact', 'footer', 'logo'] as $key) {
+                $brand[$key] = is_string($brand[$key] ?? null) ? $brand[$key] : '';
+            }
+        }
 
         return [
             'attachments' => $c['attachments'] ?? [], 'kind' => self::format($text('kind', $d->kind)),
@@ -204,7 +212,7 @@ final class DocumentsDashboardData
             'signer' => $text('signer'),
             'role' => $text('role'),
             'closing' => $text('closing'),
-            'brand' => is_array($c['brand'] ?? null) ? $c['brand'] : null,
+            'brand' => $brand,
         ];
     }
 }

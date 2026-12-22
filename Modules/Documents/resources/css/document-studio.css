@@ -527,9 +527,7 @@ html .ws-root .ds-nav .suite-tabs button,
    On smaller workspaces, keep document actions alongside the editor tabs. */
 @container studio (990px <= width <= 1520px) or (width <= 800px) {
     .ds-blank span,
-    .ds-save-actions
-        .suite-btn:is([aria-label='Versions'], [aria-label='Make a copy'])
-        span {
+    .ds-save-actions .ds-save-aux span {
         display: none;
     }
     .ds-studio-head .suite-btn {
@@ -563,8 +561,8 @@ html .ws-root .ds-nav .suite-tabs button,
     .ds-draft-status .ds-state {
         display: none;
     }
-    .ds-nav .suite-tabs button[aria-pressed='false'] span {
-        display: none;
+    html .ws-root .ds-nav .suite-tabs {
+        flex-wrap: wrap;
     }
     html .ws-root .ds-nav .suite-tabs button,
     .ds-studio .ds-studio-head .suite-btn {
@@ -577,7 +575,7 @@ html .ws-root .ds-nav .suite-tabs button,
     }
 }
 @container studio (max-width:650px) {
-    .ds-save-actions .suite-btn span {
+    .ds-save-actions .ds-save-aux span {
         display: none;
     }
     .ds-writing .ew-editor:not(.re-large) .re-pad {
@@ -599,11 +597,33 @@ html .ws-root .ds-nav .suite-tabs button,
     }
 }
 @container studio (max-width:455px) {
-    .ds-nav .suite-tabs button span {
-        display: none;
+    .ds-studio-head .ds-nav {
+        flex: 1 1 100%;
+    }
+    html .ws-root .ds-nav .suite-tabs {
+        flex: 1 1 100%;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    html .ws-root .ds-nav .suite-tabs button {
+        justify-content: start;
+        text-align: start;
+        white-space: normal;
+        overflow-wrap: anywhere;
     }
     .ds-studio-head .ds-save-actions {
+        flex: 1 1 100%;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 3px;
+    }
+    .ds-studio-head .ds-save-actions .suite-btn {
+        justify-content: center;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    .ds-studio-head .ds-save-actions .suite-btn svg {
+        flex-shrink: 0;
     }
     .ds-studio-head .ew-editor-tabs button svg {
         display: none;

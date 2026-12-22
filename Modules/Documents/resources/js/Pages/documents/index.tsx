@@ -2,6 +2,7 @@ import { useT, type Translate } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { MediaField } from '@/components/v11/MediaPicker';
 import { Head, router } from '@inertiajs/react';
+import type { Page } from '@inertiajs/core';
 import {
     BookOpen,
     BriefcaseBusiness,
@@ -73,14 +74,6 @@ type Props = {
     mergeGroups: MergeGroup[];
     canManage: boolean;
     incoming: Incoming | null;
-};
-
-type FlashProps = {
-    flash?: {
-        savedDocument?: { id: string; revision: number };
-        savedBrandId?: string;
-        savedTemplateId?: string;
-    };
 };
 
 const latest = (r: DocumentRecord) => r.revisions[0];
@@ -522,10 +515,9 @@ function Paper({
                                     })}
                                 </span>
                                 <HelpTip label={t('About the document proof')}>
-                                    The preview shows manual breaks and
-                                    estimates overflow pages. Print / PDF places
-                                    your letterhead footer at the bottom of each
-                                    printed page.
+                                    {t(
+                                        'Check the footer and page breaks in Print / PDF before sharing.',
+                                    )}
                                 </HelpTip>
                             </div>
                             {tools}
@@ -654,6 +646,7 @@ export default function DocumentsIndex(props: Props) {
     const [section, setSection] = useState(initialIncoming ? 1 : 0);
     const [history, toggleHistory] = useState(false);
     const [recordId, selectRecord] = useState('');
+    const createAttempt = useRef<string | null>(null);
     const [source, setSource] = useState('');
     const [template, setTemplate] = useState<Template>({
         ...starters[0],
@@ -663,7 +656,7 @@ export default function DocumentsIndex(props: Props) {
     const [brand, setBrand] = useState<Brand>(brands[0]);
     const [note, notify] = useState(() =>
         initialIncoming
-            ? 'Transferred for your review. No message has been sent.'
+            ? t('Transferred for your review. No message has been sent.')
             : '',
     );
     const [revision, setRevision] = useState(0);
@@ -674,6 +667,7 @@ export default function DocumentsIndex(props: Props) {
         revision: number;
     }>(null);
     const [busy, lock] = useState(false);
+    const [checkDraftSave, setCheckDraftSave] = useState(false);
     const [templating, editTemplate] = useState(false);
 
     const record = records.find((r) => r.id === recordId);
@@ -710,11 +704,13 @@ export default function DocumentsIndex(props: Props) {
         !plainBody(draft.body).trim() ||
         !draft.date ||
         !brandingReady(draft.brand)
-            ? 'Enter a subject, body, date and organisation.'
+            ? t('Enter a subject, body, date and organisation.')
             : readyDraft.title.length > 255 || readyDraft.body.length > 24000
-              ? 'Limit the title to 255 characters and the text to 24,000 characters.'
+              ? t(
+                    'Limit the title to 255 characters and the text to 24,000 characters.',
+                )
               : draft.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.email)
-                ? 'Enter a valid recipient email address.'
+                ? t('Enter a valid recipient email address.')
                 : '';
 
     const incomplete = hasGap(
@@ -735,6 +731,8 @@ export default function DocumentsIndex(props: Props) {
             return;
         }
         setReplacement(null);
+        createAttempt.current = null;
+        setCheckDraftSave(false);
         selectRecord(nextId);
         setSource('');
         setDraft(nextDraft);
@@ -760,7 +758,9 @@ export default function DocumentsIndex(props: Props) {
             body = fill(draft.body, true);
         if (title.length > 255 || body.length > 24000) {
             notify(
-                'This record is too long. Shorten the document before inserting it.',
+                t(
+                    'This record is too long. Shorten the document before inserting it.',
+                ),
             );
             return;
         }
@@ -772,14 +772,53 @@ export default function DocumentsIndex(props: Props) {
             body,
         });
         notify(
-            'Recipient and available fields inserted. Review the result before saving.',
+            t(
+                'Recipient and available fields inserted. Review the result before saving.',
+            ),
         );
         setSource('');
     }
 
+    const uncertainSave = () =>
+        notify(
+            t(
+                'Saving could not be confirmed. Check the saved list before retrying.',
+            ),
+        );
+
+    function checkLibrary() {
+        if (!checkDraftSave || busy) return;
+        lock(true);
+        router.reload({
+            only: ['records'],
+            onSuccess: () => {
+                setCheckDraftSave(false);
+                setTab('Library');
+                notify(
+                    t(
+                        'If your draft is listed, reopen it before saving again.',
+                    ),
+                );
+            },
+            onFinish: () => lock(false),
+            onCancel: uncertainSave,
+            onNetworkError: () => {
+                uncertainSave();
+                return false;
+            },
+            onHttpException: () => {
+                uncertainSave();
+                return false;
+            },
+        });
+    }
+
     function save(ready: boolean) {
+        if (busy || checkDraftSave) return;
         if (!canManage) {
-            notify('You need document management permission to save drafts.');
+            notify(
+                t('You need document management permission to save drafts.'),
+            );
             return;
         }
         if (validation) {
@@ -791,21 +830,29 @@ export default function DocumentsIndex(props: Props) {
         }
         if (ready && incomplete) {
             notify(
-                'Replace all bracketed placeholders before marking this document ready.',
+                t(
+                    'Replace all bracketed placeholders before marking this document ready.',
+                ),
             );
             return;
         }
         if (record && latest(record).number !== revision) {
             notify(
-                'A newer version exists. Reopen it from the library or save a copy.',
+                t(
+                    'A newer version exists. Reopen it from the library or save a copy.',
+                ),
             );
             return;
         }
 
+        const attempt = recordId
+            ? undefined
+            : (createAttempt.current ??= crypto.randomUUID());
         lock(true);
         const payload = {
             ready,
             base_revision: recordId ? revision : null,
+            ...(attempt ? { create_attempt: attempt } : {}),
             draft: {
                 attachments: readyDraft.attachments ?? [],
                 kind: readyDraft.kind,
@@ -838,25 +885,53 @@ export default function DocumentsIndex(props: Props) {
         };
         const options = {
             preserveScroll: true,
-            onSuccess: (page: { props: Record<string, unknown> }) => {
-                const flash = (page.props as FlashProps).flash?.savedDocument;
-                const nextId = flash?.id ?? recordId;
-                const nextRev = flash?.revision ?? revision + 1;
-                if (nextId) selectRecord(nextId);
+            onSuccess: (page: Page) => {
+                const saved = page.flash?.savedDocument;
+                if (
+                    !saved ||
+                    typeof saved !== 'object' ||
+                    !('id' in saved) ||
+                    typeof saved.id !== 'string' ||
+                    !('revision' in saved) ||
+                    typeof saved.revision !== 'number'
+                ) {
+                    setCheckDraftSave(true);
+                    uncertainSave();
+                    return;
+                }
+                const nextRev = saved.revision;
+                createAttempt.current = null;
+                selectRecord(saved.id);
                 setDraft(readyDraft);
                 mark(false);
                 setRevision(nextRev);
                 notify(
-                    'Version ' + nextRev + ' saved. No document has been sent.',
+                    t('Version :number saved. Nothing was sent.', {
+                        number: nextRev,
+                    }),
                 );
-                lock(false);
             },
             onError: (errors: Record<string, string>) => {
-                lock(false);
+                if (errors.create_attempt) setCheckDraftSave(true);
                 notify(
                     Object.values(errors)[0] ??
-                        'This document could not be saved.',
+                        t('This document could not be saved.'),
                 );
+            },
+            onFinish: () => lock(false),
+            onCancel: () => {
+                setCheckDraftSave(true);
+                uncertainSave();
+            },
+            onNetworkError: () => {
+                setCheckDraftSave(true);
+                uncertainSave();
+                return false;
+            },
+            onHttpException: () => {
+                setCheckDraftSave(true);
+                uncertainSave();
+                return false;
             },
         };
         if (recordId)
@@ -877,20 +952,21 @@ export default function DocumentsIndex(props: Props) {
                 onError: (errors) =>
                     notify(
                         Object.values(errors)[0] ??
-                            'Could not update document status.',
+                            t('Could not update document status.'),
                     ),
             },
         );
     }
 
     function saveTemplate() {
+        if (busy) return;
         if (
             !canManage ||
             !template.name.trim() ||
             !template.title.trim() ||
             !plainBody(template.body).trim()
         ) {
-            notify('Complete the template name, subject and content first.');
+            notify(t('Complete the template name, subject and content first.'));
             return;
         }
         lock(true);
@@ -906,28 +982,40 @@ export default function DocumentsIndex(props: Props) {
             },
             {
                 preserveScroll: true,
-                onSuccess: (page: { props: Record<string, unknown> }) => {
-                    const savedId = (page.props as FlashProps).flash
-                        ?.savedTemplateId;
-                    setTemplate({ ...template, id: savedId ?? template.id });
+                onSuccess: (page: Page) => {
+                    const savedId = page.flash?.savedTemplateId;
+                    if (typeof savedId !== 'string') {
+                        uncertainSave();
+                        return;
+                    }
+                    setTemplate({ ...template, id: savedId });
                     editTemplate(false);
-                    notify('This template is now available to all staff.');
-                    lock(false);
+                    notify(t('This template is now available to all staff.'));
                 },
                 onError: (errors) => {
-                    lock(false);
                     notify(
                         Object.values(errors)[0] ??
-                            'Could not save the template.',
+                            t('Could not save the template.'),
                     );
+                },
+                onFinish: () => lock(false),
+                onCancel: uncertainSave,
+                onNetworkError: () => {
+                    uncertainSave();
+                    return false;
+                },
+                onHttpException: () => {
+                    uncertainSave();
+                    return false;
                 },
             },
         );
     }
 
     function saveBrand(copy: boolean) {
+        if (busy) return;
         if (!canManage || !brandingReady(brand)) {
-            notify('Add a letterhead name and organisation.');
+            notify(t('Add a letterhead name and organisation.'));
             return;
         }
         const existingId =
@@ -949,20 +1037,34 @@ export default function DocumentsIndex(props: Props) {
         };
         const options = {
             preserveScroll: true,
-            onSuccess: (page: { props: Record<string, unknown> }) => {
-                const savedId = (page.props as FlashProps).flash?.savedBrandId;
-                if (savedId) setBrand({ ...brand, id: savedId });
+            onSuccess: (page: Page) => {
+                const savedId = page.flash?.savedBrandId;
+                if (typeof savedId !== 'string') {
+                    uncertainSave();
+                    return;
+                }
+                setBrand({ ...brand, id: savedId });
                 notify(
-                    'Saved for the team. Existing document versions retain their original letterheads.',
+                    t(
+                        'Saved for the team. Existing document versions retain their original letterheads.',
+                    ),
                 );
-                lock(false);
             },
             onError: (errors: Record<string, string>) => {
-                lock(false);
                 notify(
                     Object.values(errors)[0] ??
-                        'Could not save this letterhead.',
+                        t('Could not save this letterhead.'),
                 );
+            },
+            onFinish: () => lock(false),
+            onCancel: uncertainSave,
+            onNetworkError: () => {
+                uncertainSave();
+                return false;
+            },
+            onHttpException: () => {
+                uncertainSave();
+                return false;
             },
         };
         if (existingId)
@@ -984,20 +1086,22 @@ export default function DocumentsIndex(props: Props) {
                 await navigator.clipboard.writeText(
                     plainText(formatter, readyDraft),
                 );
-                notify('Text copied.');
+                notify(t('Text copied.'));
             } else if (action === 'print') {
                 window.print();
             } else {
                 await exportDraft(formatter, readyDraft, action);
                 notify(
                     action === 'eml'
-                        ? 'Email draft downloaded. Nothing was sent.'
-                        : 'Editable Word file downloaded.',
+                        ? t('Email draft downloaded. Nothing was sent.')
+                        : t('Editable Word file downloaded.'),
                 );
             }
         } catch {
             notify(
-                'The export could not finish. Check the logo or your browser permissions and try again.',
+                t(
+                    'The export could not finish. Check the logo or your browser permissions and try again.',
+                ),
             );
         }
     }
@@ -1025,10 +1129,9 @@ export default function DocumentsIndex(props: Props) {
                             </strong>
                             <span>{draft.brand.name}</span>
                             <HelpTip label={t('Writing with merge fields')}>
-                                Choose Insert field in the toolbar to add a
-                                placeholder. In Details, insert a contact,
-                                project or proposal to complete matching fields.
-                                You can also replace fields by hand.
+                                {t(
+                                    'Insert a field, then fill it in Details or type its value.',
+                                )}
                             </HelpTip>
                         </div>
                     )
@@ -1169,11 +1272,9 @@ export default function DocumentsIndex(props: Props) {
                                 </span>
                             )}
                             <HelpTip label={t('Saving and sharing documents')}>
-                                Only the author and the executive director can
-                                read saved correspondence. Save draft keeps a
-                                version in the library. Mark ready records your
-                                review. Email export creates a draft for you to
-                                send.
+                                {t(
+                                    'Save a version in the library. Mark ready after review. Email export does not send.',
+                                )}
                             </HelpTip>
                         </div>
                     )}
@@ -1197,7 +1298,7 @@ export default function DocumentsIndex(props: Props) {
                                     <button
                                         type="button"
                                         aria-label={t('Versions')}
-                                        className="suite-btn"
+                                        className="suite-btn ds-save-aux"
                                         aria-expanded={history}
                                         onClick={() => toggleHistory(!history)}
                                     >
@@ -1209,8 +1310,10 @@ export default function DocumentsIndex(props: Props) {
                                     <button
                                         type="button"
                                         aria-label={t('Make a copy')}
-                                        className="suite-btn"
+                                        className="suite-btn ds-save-aux"
                                         onClick={() => {
+                                            createAttempt.current = null;
+                                            setCheckDraftSave(false);
                                             selectRecord('');
                                             setRevision(0);
                                             pick({ reference: stamp() });
@@ -1224,7 +1327,9 @@ export default function DocumentsIndex(props: Props) {
                                     type="button"
                                     aria-label={t('Save draft')}
                                     className="suite-btn"
-                                    disabled={busy || !canManage}
+                                    disabled={
+                                        busy || !canManage || checkDraftSave
+                                    }
                                     onClick={() => save(false)}
                                 >
                                     <Save size={15} />
@@ -1234,7 +1339,9 @@ export default function DocumentsIndex(props: Props) {
                                     type="button"
                                     aria-label={t('Mark ready')}
                                     className="suite-btn primary"
-                                    disabled={busy || !canManage}
+                                    disabled={
+                                        busy || !canManage || checkDraftSave
+                                    }
                                     onClick={() => save(true)}
                                 >
                                     <Check size={15} />
@@ -1245,9 +1352,24 @@ export default function DocumentsIndex(props: Props) {
                     </>
                 )}
             </div>
-            {note && (
-                <div role="status" className="ds-note">
-                    {note}
+            {(note || checkDraftSave) && (
+                <div className="ds-note suite-head">
+                    <span role="status">
+                        {note ||
+                            t(
+                                'Saving could not be confirmed. Check the saved list before retrying.',
+                            )}
+                    </span>
+                    {checkDraftSave && (
+                        <button
+                            type="button"
+                            className="suite-btn"
+                            disabled={busy}
+                            onClick={checkLibrary}
+                        >
+                            {t('Check library')}
+                        </button>
+                    )}
                 </div>
             )}
             {replacement && (
@@ -1301,9 +1423,10 @@ export default function DocumentsIndex(props: Props) {
                                             pick(hydrateDraft(v.draft));
                                             toggleHistory(false);
                                             notify(
-                                                'Version ' +
-                                                    v.number +
-                                                    ' loaded. Save to create a new version.',
+                                                t(
+                                                    'Version :number loaded. Save to keep it as a new version.',
+                                                    { number: v.number },
+                                                ),
                                             );
                                         }}
                                     >
@@ -1438,10 +1561,9 @@ export default function DocumentsIndex(props: Props) {
                                 <ContactRound size={18} />
                                 {t('Recipient and signature')}
                                 <HelpTip label={t('Inserting details')}>
-                                    Choose a contact, proposal or project and
-                                    select Insert details. The editor fills in
-                                    matching fields. You can edit the result
-                                    before saving.
+                                    {t(
+                                        'Choose a record to fill matching fields. Check the result before saving.',
+                                    )}
                                 </HelpTip>
                             </h3>
                             <div className="suite-form">
@@ -1450,9 +1572,9 @@ export default function DocumentsIndex(props: Props) {
                                         <Check size={15} />{' '}
                                         {t('Record inserted')}
                                         <HelpTip label={t('Changing records')}>
-                                            Start from a fresh template to
-                                            insert details for a different
-                                            recipient.
+                                            {t(
+                                                'Start a new draft to insert a different record.',
+                                            )}
                                         </HelpTip>
                                     </div>
                                 )}
@@ -1476,7 +1598,7 @@ export default function DocumentsIndex(props: Props) {
                                                     .map((g) => (
                                                         <optgroup
                                                             key={g.name}
-                                                            label={g.name}
+                                                            label={t(g.name)}
                                                         >
                                                             {g.rows.map((r) => (
                                                                 <option
@@ -1611,9 +1733,9 @@ export default function DocumentsIndex(props: Props) {
                                                     'Review unfinished fields',
                                                 )}
                                             >
-                                                Replace the bracketed text in
-                                                the document or letterhead
-                                                before you mark it ready.
+                                                {t(
+                                                    'Replace bracketed placeholders before marking the document ready.',
+                                                )}
                                             </HelpTip>
                                         </div>
                                     )}
@@ -1655,6 +1777,7 @@ export default function DocumentsIndex(props: Props) {
                             },
                             {
                                 key: 'type',
+                                phone: 'meta',
                                 label: t('Type'),
                                 value: (r) =>
                                     formatLabel(t, latest(r).draft.kind),
@@ -1678,17 +1801,19 @@ export default function DocumentsIndex(props: Props) {
                             },
                             {
                                 key: 'status',
+                                phone: 'meta',
                                 label: t('Status'),
                                 value: (r) => t(r.status),
                                 filter: true,
                                 render: (r) => (
                                     <span className="suite-pill">
-                                        {r.status}
+                                        {t(r.status)}
                                     </span>
                                 ),
                             },
                             {
                                 key: 'updated',
+                                phone: 'meta',
                                 label: t('Saved'),
                                 value: (r) => latest(r).at,
                                 render: (r) =>
@@ -1728,8 +1853,8 @@ export default function DocumentsIndex(props: Props) {
                                                   : actionIcons.archive,
                                           label:
                                               r.status === 'Archived'
-                                                  ? 'Reopen draft'
-                                                  : 'Archive',
+                                                  ? t('Reopen draft')
+                                                  : t('Archive'),
                                           run: () =>
                                               archive(
                                                   [r],
@@ -1762,7 +1887,7 @@ export default function DocumentsIndex(props: Props) {
                 <div className="ds-split">
                     <div className="suite-card ds-controls">
                         <div className="suite-head">
-                            <h3>Team stationery</h3>
+                            <h3>{t('Team stationery')}</h3>
                             <button
                                 type="button"
                                 className="suite-btn"
@@ -1798,7 +1923,7 @@ export default function DocumentsIndex(props: Props) {
                                         }}
                                     ></span>
                                     <b>{b.name}</b>
-                                    <small>{b.layout}</small>
+                                    <small>{t(b.layout)}</small>
                                 </button>
                             ))}
                         </div>
@@ -1806,10 +1931,10 @@ export default function DocumentsIndex(props: Props) {
                             <div className="ds-label">
                                 <ShieldCheck size={16} />
                                 {t('View only')}
-                                <HelpTip label="Letterhead permissions">
-                                    Communications and the executive director
-                                    manage the team’s stationery. You can apply
-                                    any saved design to your document.
+                                <HelpTip label={t('Letterhead permissions')}>
+                                    {t(
+                                        'You can use saved letterheads. Only authorised staff can edit them.',
+                                    )}
                                 </HelpTip>
                             </div>
                         ) : (
@@ -1893,7 +2018,9 @@ export default function DocumentsIndex(props: Props) {
                                                 'Band',
                                                 'Editorial',
                                             ].map((x) => (
-                                                <option key={x}>{x}</option>
+                                                <option key={x} value={x}>
+                                                    {t(x)}
+                                                </option>
                                             ))}
                                         </select>
                                     </label>
@@ -1942,7 +2069,7 @@ export default function DocumentsIndex(props: Props) {
                                         />
                                     </label>
                                     <MediaField
-                                        label="Choose logo"
+                                        label={t('Choose logo')}
                                         spaceKey="brand"
                                         value={
                                             brand.logoMedia
@@ -1987,11 +2114,12 @@ export default function DocumentsIndex(props: Props) {
                                     <legend>
                                         <span className="ds-label">
                                             {t('Default letterhead for')}
-                                            <HelpTip label="Letterhead defaults">
-                                                Defaults apply to new drafts and
-                                                imported records. Saved versions
-                                                and custom templates keep their
-                                                own stationery.
+                                            <HelpTip
+                                                label={t('Letterhead defaults')}
+                                            >
+                                                {t(
+                                                    'Defaults apply to new drafts and imports. Saved versions and custom templates keep their letterheads.',
+                                                )}
                                             </HelpTip>
                                         </span>
                                     </legend>
@@ -2067,9 +2195,9 @@ export default function DocumentsIndex(props: Props) {
                                 <h3 className="ds-label">
                                     {t('Start with a template')}
                                     <HelpTip label={t('Using a template')}>
-                                        Choose a layout and insert a client,
-                                        proposal or project from your workspace
-                                        in Details.
+                                        {t(
+                                            'Choose a template, then insert a record in Details.',
+                                        )}
                                     </HelpTip>
                                 </h3>
                             </div>
@@ -2179,9 +2307,9 @@ export default function DocumentsIndex(props: Props) {
                                 <h3 className="ds-label">
                                     {t('Shared template')}
                                     <HelpTip label={t('Template privacy')}>
-                                        All staff can see saved templates. Use
-                                        merge fields for names, fees and other
-                                        private details.
+                                        {t(
+                                            'Staff can see shared templates. Use fields instead of private details.',
+                                        )}
                                     </HelpTip>
                                 </h3>
                                 <button
