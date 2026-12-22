@@ -24,7 +24,6 @@ final class PriorityFeed
     private array $sources;
 
     public function __construct(
-        PortfolioSnapshot $delivery,
         PeopleQueues $people,
         PipelineSummary $sales,
         PendingApprovals $approvals,
@@ -32,14 +31,15 @@ final class PriorityFeed
         Receivables $finance,
         CampaignCalendar $marketing,
     ) {
-        $this->sources = [$delivery, $people, $sales, $approvals, $support, $finance, $marketing];
+        $this->sources = [$people, $sales, $approvals, $support, $finance, $marketing];
     }
 
     /** @return list<PriorityItem> */
-    public function for(PriorityContext $context): array
+    public function for(PriorityContext $context, PortfolioSnapshot $delivery): array
     {
+        // Reuse the same request-local delivery read model that provided the portfolio.
         $rows = [];
-        foreach ($this->sources as $source) {
+        foreach ([$delivery, ...$this->sources] as $source) {
             array_push($rows, ...$source->priorities($context));
         }
 

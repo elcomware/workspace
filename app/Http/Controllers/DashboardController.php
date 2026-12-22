@@ -91,7 +91,7 @@ class DashboardController extends Controller
                 $workspace += [
                     'pipeline' => $sales->summary($organization->id),
                     'scorecard' => $strategy->year($organization->id, (int) substr($today, 0, 4)),
-                    'priorities' => $feed->for($context),
+                    'priorities' => $feed->for($context, $delivery),
                     'desk' => [
                         'applications' => $queues->applicationsInReview,
                         'onboarding' => $queues->activeOnboarding,

@@ -4,6 +4,7 @@ namespace Modules\Strategy\Tests\Feature;
 
 use App\Contracts\Delivery\InitiativeProjects;
 use App\Contracts\Delivery\NullInitiativeProjects;
+use App\Contracts\Strategy\Scorecard;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
@@ -30,6 +31,7 @@ use Modules\Strategy\Models\StrategyPerspective;
 use Modules\Strategy\Models\StrategyReview;
 use Modules\Strategy\Services\DirectionDashboardData;
 use Modules\Strategy\Services\KpiCalculator;
+use Modules\Strategy\Services\PlanningState;
 use Tests\TestCase;
 
 final class DirectionWorkspaceTest extends TestCase
@@ -469,5 +471,35 @@ final class DirectionWorkspaceTest extends TestCase
         $exit2 = Artisan::call('strategy:merge-duplicates', ['--organization' => $f['org']->slug]);
         expect($exit2)->toBe(0)
             ->and(Artisan::output())->toContain('Objectives merged: 0. Stakeholders merged: 0.');
+    }
+
+    public function test_scorecard_uses_only_its_planning_data_and_stakeholder_years(): void
+    {
+        $f = $this->seedDirectionFixtures();
+        $group = Stakeholder::create(['organization_id' => $f['org']->id, 'name' => 'Clients', 'kind' => 'group']);
+        StakeholderInterest::create([
+            'organization_id' => $f['org']->id,
+            'stakeholder_id' => $group->id,
+            'indicator_id' => $f['kpi']->id,
+            'stake_key' => (string) Str::uuid(),
+            'interest' => 'Service quality',
+            'source' => 'Direct',
+            'target' => '4',
+            'weight' => '0',
+        ]);
+        $state = app(PlanningState::class)->load($f['org']->id);
+        $this->assertSame(2026, $state['stakeholders']['stakes'][0]['targets'][0]['year']);
+        $this->assertSame(4.0, $state['stakeholders']['stakes'][0]['targets'][0]['value']);
+
+        DB::enableQueryLog();
+        try {
+            $scorecard = app(Scorecard::class)->year($f['org']->id, 2026);
+            $queries = collect(DB::getQueryLog())->pluck('query');
+        } finally {
+            DB::disableQueryLog();
+        }
+        $this->assertSame(1, $scorecard->commitmentsUnreported);
+        $this->assertSame(0, $queries->filter(fn (string $sql) => str_contains($sql, 'from "offer_strategies"') || str_contains($sql, 'from "offer_results"'))->count());
+        $this->assertSame(1, $queries->filter(fn (string $sql) => str_contains($sql, 'from "indicators"'))->count());
     }
 }

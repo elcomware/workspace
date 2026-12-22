@@ -16,21 +16,25 @@ final class SalesPipelineSummary implements PipelineSummary
 
     public function summary(int $organizationId): Pipeline
     {
-        $enquiries = DB::table('enquiries')->where('organization_id', $organizationId);
-        $total = (clone $enquiries)->count();
-        $open = (clone $enquiries)->whereNotIn('status', self::CLOSED_ENQUIRY)->count();
+        $enquiries = DB::table('enquiries')->where('organization_id', $organizationId)
+            ->selectRaw('count(*) as total, count(case when status not in (?, ?, ?, ?, ?) then 1 end) as open_count', self::CLOSED_ENQUIRY)
+            ->first();
+        $total = (int) ($enquiries->total ?? 0);
+        $open = (int) ($enquiries->open_count ?? 0);
         $won = DB::table('enquiries')
             ->join('opportunities', 'opportunities.enquiry_id', '=', 'enquiries.id')
             ->join('pipeline_stages', 'pipeline_stages.id', '=', 'opportunities.stage_id')
             ->where('enquiries.organization_id', $organizationId)
             ->whereRaw('lower(pipeline_stages.name) = ?', ['won'])
             ->distinct()->count('enquiries.id');
-        $proposals = DB::table('proposals')->where('organization_id', $organizationId);
+        $proposals = DB::table('proposals')->where('organization_id', $organizationId)
+            ->selectRaw('count(*) as total, count(case when status in (?, ?) then 1 end) as awaiting_count', ['shared', 'sent'])
+            ->first();
 
         return new Pipeline(
             openLeads: new Tally($open, $total),
             wonLeads: new Tally($won, $total),
-            proposalsAwaitingDecision: new Tally((clone $proposals)->whereIn('status', ['shared', 'sent'])->count(), (clone $proposals)->count()),
+            proposalsAwaitingDecision: new Tally((int) ($proposals->awaiting_count ?? 0), (int) ($proposals->total ?? 0)),
         );
     }
 

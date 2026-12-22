@@ -18,7 +18,7 @@ final class StrategyScorecard implements Scorecard
 
     public function year(int $organizationId, int $year): ScorecardYear
     {
-        $state = $this->planning->load($organizationId);
+        $state = $this->planning->load($organizationId, includeOffers: false);
         $plan = null;
         foreach ($state['plans'] as $candidate) {
             if ($plan === null && $candidate['start'] <= $year && $year <= $candidate['end']) {
