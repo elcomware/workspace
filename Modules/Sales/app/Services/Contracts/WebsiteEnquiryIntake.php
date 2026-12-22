@@ -3,6 +3,7 @@
 namespace Modules\Sales\Services\Contracts;
 
 use App\Contracts\Marketing\CampaignDirectory;
+use App\Contracts\Publishing\PublishedEntry;
 use App\Contracts\Publishing\PublishedOffers;
 use App\Contracts\Publishing\SiteContent;
 use App\Contracts\Publishing\SiteSummary;
@@ -10,6 +11,8 @@ use App\Contracts\Sales\EnquiryIntake;
 use App\Contracts\Sales\PublicEnquiry;
 use App\Contracts\Sales\ReceivedEnquiry;
 use App\Models\Organization;
+use App\Support\PublicOfferRoute;
+use App\Support\PublicSiteRoutes;
 use Illuminate\Encryption\Encrypter;
 use Modules\Sales\Actions\CaptureEnquiry;
 
@@ -37,6 +40,7 @@ final class WebsiteEnquiryIntake implements EnquiryIntake
             'language' => $tracking->language,
             'page' => $tracking->page,
             'source_page' => $tracking->sourcePage,
+            'source_language' => $tracking->sourceLanguage,
             'utm_source' => $tracking->utmSource,
             'utm_medium' => $tracking->utmMedium,
             'utm_campaign' => $tracking->utmCampaign,
@@ -47,7 +51,9 @@ final class WebsiteEnquiryIntake implements EnquiryIntake
         $campaign = $tracking?->campaignCode;
         $requested = array_values(array_unique($enquiry->offerIds));
         sort($requested, SORT_STRING);
-        $resolvedOffers = $this->verifiedOfferIds($organization->id, $requested);
+        $offerAlias = PublicSiteRoutes::offerAlias($tracking?->sourcePage);
+        $published = $requested !== [] || $offerAlias !== null ? $this->publishedOffers->entries($organization->id) : [];
+        $resolvedOffers = $this->verifiedOfferIds($published, $requested);
 
         $brief = array_intersect_key($enquiry->details, array_flip(['service', 'goal', 'timeframe', 'budget']));
         $brief['source'] = 'Website';
@@ -79,22 +85,35 @@ final class WebsiteEnquiryIntake implements EnquiryIntake
             ];
         }
 
+        // Validate the claimed offer route against current publication after the
+        // fingerprint. Retiring an offer must not change a legitimate retry's digest.
+        if ($offerAlias !== null && $attribution !== null) {
+            $source = PublicOfferRoute::find($published, $offerAlias);
+            if ($source !== null && in_array($tracking->sourceLanguage, PublicOfferRoute::languages($source), true)) {
+                $attribution['source_offer_id'] = $source->catalogueId();
+            } else {
+                unset($attribution['source_page'], $attribution['source_language']);
+            }
+            $data['attribution'] = $attribution;
+        }
+
         $record = $this->capture->handle($organization, null, $data);
 
         return new ReceivedEnquiry($record->id, $record->status);
     }
 
-    /** @param list<string> $requested
+    /** @param list<PublishedEntry> $published
+     * @param  list<string>  $requested
      * @return list<int>
      */
-    private function verifiedOfferIds(int $organizationId, array $requested): array
+    private function verifiedOfferIds(array $published, array $requested): array
     {
         if ($requested === []) {
             return [];
         }
         $wanted = array_fill_keys($requested, true);
         $verified = [];
-        foreach ($this->publishedOffers->entries($organizationId) as $offer) {
+        foreach ($published as $offer) {
             if ($offer->kind !== 'offer' || ! isset($wanted[$offer->id])) {
                 continue;
             }

@@ -13,5 +13,6 @@ final readonly class PublicEnquiryAttribution
         public ?string $utmMedium = null,
         public ?string $utmCampaign = null,
         public ?string $referrerOrigin = null,
+        public ?string $sourceLanguage = null,
     ) {}
 }

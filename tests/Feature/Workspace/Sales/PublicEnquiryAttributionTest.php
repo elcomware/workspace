@@ -4,6 +4,7 @@ namespace Tests\Feature\Workspace\Sales;
 
 use App\Contracts\Access\OrganizationProvisioning;
 use App\Contracts\Sales\CampaignAttribution;
+use App\Contracts\Sales\PageEnquiryAttribution;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
@@ -142,6 +143,44 @@ final class PublicEnquiryAttributionTest extends TestCase
         $this->assertSame($planned->id, $manual->campaign_id);
         $this->assertNull($manual->attribution);
         $this->assertNull($manual->public_request_id);
+    }
+
+    public function test_verified_offer_page_hints_are_language_scoped_and_retries_preserve_valid_history_after_retirement(): void
+    {
+        [, $org, $actor] = $this->fixture('enquiry-website');
+        [, $other, $otherActor] = $this->fixture('source-foreign');
+        $offer = $this->offer($org, $actor, 'source_offer', true, true);
+        $offer->forceFill(['published_content' => ['en' => ['title' => 'English offer'], 'fr' => ['title' => 'Offre française']]])->save();
+        $english = $this->offer($org, $actor, 'english_only', true, true);
+        $english->forceFill(['published_content' => ['en' => ['title' => 'English only'], 'fr' => ['title' => '']]])->save();
+        $foreign = $this->offer($other, $otherActor, 'foreign_only', true, true);
+        $foreign->forceFill(['published_content' => ['en' => ['title' => 'Foreign offer'], 'fr' => ['title' => 'Autre offre']]])->save();
+        $form = ['id' => (string) Str::uuid(), 'name' => 'Synthetic client', 'contact' => 'source@example.org', 'objective' => 'Synthetic legitimate enquiry', 'sourcePage' => 'offers/source-offer', 'sourceLanguage' => 'fr', 'offerIds' => ['source-offer']];
+        $this->postJson('/en/contact', $form)->assertCreated();
+        $record = Enquiry::query()->where('organization_id', $org->id)->where('email', 'source@example.org')->sole();
+        $this->assertSame('offers/source-offer', $record->attribution['source_page'] ?? null);
+        $this->assertSame('fr', $record->attribution['source_language'] ?? null);
+        $this->assertSame($offer->id, $record->attribution['source_offer_id'] ?? null);
+        $this->assertSame([$offer->id], $record->brief['offers']);
+        $offer->forceFill(['active' => false])->save();
+        $this->postJson('/en/contact', $form)->assertCreated();
+        $this->postJson('/en/contact', array_replace($form, ['objective' => 'Different payload']))->assertConflict();
+        $this->assertSame($offer->id, $record->refresh()->attribution['source_offer_id']);
+        $this->assertSame([$offer->id], $record->brief['offers']);
+        foreach ([['source-offer', 'fr'], ['foreign-only', 'en'], ['english-only', 'fr'], ['unsafe_path', 'en'], ['english-only', 'es'], ['english-only', null]] as $i => [$alias, $language]) {
+            $email = 'neutral-'.$i.'@example.org';
+            $this->postJson('/en/contact', array_replace($form, ['id' => (string) Str::uuid(), 'contact' => $email, 'sourcePage' => 'offers/'.$alias, 'sourceLanguage' => $language, 'source_offer_id' => $english->id, 'offerIds' => [$alias]]))->assertCreated();
+            $saved = Enquiry::query()->where('organization_id', $org->id)->where('email', $email)->sole();
+            $this->assertSame('Synthetic legitimate enquiry', $saved->needs);
+            $this->assertArrayNotHasKey('source_page', $saved->attribution);
+            $this->assertArrayNotHasKey('source_offer_id', $saved->attribution);
+        }
+        $this->postJson('/fr/contact', array_replace($form, ['id' => (string) Str::uuid(), 'contact' => 'english-source@example.org', 'sourcePage' => 'offers/english-only', 'sourceLanguage' => 'en', 'offerIds' => ['english-only']]))->assertCreated();
+        $this->assertSame([
+            ['page' => 'offers/english-only', 'enquiries' => 1, 'opportunities' => 0],
+            ['page' => 'offers/source-offer', 'enquiries' => 1, 'opportunities' => 0],
+            ['page' => null, 'enquiries' => 6, 'opportunities' => 0],
+        ], app(PageEnquiryAttribution::class)->contactSources($org->id));
     }
 
     /** @return array<string, mixed> */
