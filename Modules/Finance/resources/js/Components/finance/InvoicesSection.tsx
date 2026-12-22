@@ -1,3 +1,6 @@
+import { Button } from '@/components/v11/Button';
+import { useT } from '@/lib/i18n';
+import { InvoiceTaxEstimate } from './InvoiceTaxEstimate';
 import { Combobox } from '@/components/v11/Controls';
 import { InvoiceDialogs } from './InvoiceDialogs';
 import { InvoiceRegister } from './InvoiceRegister';
@@ -13,7 +16,13 @@ import {
     submit,
     sum,
 } from '@/components/v11/OperationsKit';
-import { CircleDollarSign, HandCoins, NotebookPen, Plus } from 'lucide-react';
+import {
+    CircleDollarSign,
+    HandCoins,
+    NotebookPen,
+    Plus,
+    SlidersHorizontal,
+} from 'lucide-react';
 import {
     invoiceNumber,
     received,
@@ -25,7 +34,15 @@ import { router } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { useFormat } from '@/lib/format';
 
-export function InvoicesSection({ ctx }: { ctx: Ctx }) {
+export function InvoicesSection({
+    ctx,
+    entity,
+}: {
+    ctx: Ctx;
+    entity: { id: number; name: string };
+}) {
+    const { t } = useT();
+    const [tax, setTax] = useState<{ entityId: number; invoice?: Invoice }>();
     const formatter = useFormat();
     const { billing, work } = ctx;
     const base = ctx.base;
@@ -276,6 +293,15 @@ export function InvoicesSection({ ctx }: { ctx: Ctx }) {
                             Payroll approvals · {billing.payrollAwaiting}
                         </button>
                     )}
+                    {ctx.canManage && (
+                        <Button
+                            size="sm"
+                            onClick={() => setTax({ entityId: entity.id })}
+                        >
+                            <SlidersHorizontal size={15} aria-hidden="true" />
+                            {t('Tax estimate settings')}
+                        </Button>
+                    )}
                     {ctx.canManage &&
                         (projects.length ? (
                             <Action icon={Plus} onClick={() => open()}>
@@ -330,10 +356,27 @@ export function InvoicesSection({ ctx }: { ctx: Ctx }) {
                     </button>
                 ))}
             </nav>
-            {page === 'Invoices' && <InvoiceRegister b={b} />}
+            {page === 'Invoices' && (
+                <InvoiceRegister
+                    b={b}
+                    openTax={(invoice) =>
+                        setTax({ entityId: entity.id, invoice })
+                    }
+                />
+            )}
             {page === 'Project balances' && <ProjectBalances b={b} />}
             {page === 'Receipts' && <ReceiptsTable b={b} />}
             <InvoiceDialogs b={b} />
+            {ctx.canManage && tax?.entityId === entity.id && (
+                <InvoiceTaxEstimate
+                    key={`${entity.id}:${tax.invoice?.id ?? 'settings'}`}
+                    base={base}
+                    entity={entity}
+                    today={today}
+                    invoice={tax.invoice}
+                    close={() => setTax(undefined)}
+                />
+            )}
         </div>
     );
 }

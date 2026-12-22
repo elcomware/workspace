@@ -1,0 +1,124 @@
+.inv-tax-dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(38rem, calc(100% - 1.5rem));
+    max-height: calc(100dvh - 1.5rem);
+    overflow: auto;
+    padding: 1rem;
+    border: 0;
+    border-radius: var(--r-lg);
+    color: var(--ink);
+    background: var(--surface);
+    box-shadow: var(--cut-frame);
+    font-size: var(--fs-sm);
+}
+
+.inv-tax-dialog[open] {
+    display: grid;
+    gap: 0.7rem;
+}
+
+.inv-tax-dialog::backdrop {
+    background: color-mix(in srgb, var(--ink) 38%, transparent);
+}
+
+.inv-tax-dialog :is(h2, h3, p, dl, dd, ol) {
+    margin: 0;
+}
+
+.inv-tax-dialog :is(p, small, dd) {
+    overflow-wrap: anywhere;
+}
+
+.inv-tax-head,
+.inv-tax-title-line,
+.inv-tax-actions {
+    display: flex;
+    align-items: start;
+    justify-content: space-between;
+    gap: 0.6rem;
+}
+
+.inv-tax-head h2 {
+    font-size: var(--fs-lg);
+    font-weight: 680;
+}
+.inv-tax-head p,
+.inv-tax-dialog small,
+.inv-tax-dialog dt {
+    color: var(--quiet);
+}
+
+.inv-tax-note,
+.inv-tax-record,
+.inv-tax-settings {
+    padding: 0.6rem 0.7rem;
+    border-radius: var(--r-md);
+    background: var(--field);
+}
+
+.inv-tax-record,
+.inv-tax-form,
+.inv-tax-form label {
+    display: grid;
+    gap: 0.45rem;
+    min-width: 0;
+}
+
+.inv-tax-record dl,
+.inv-tax-settings dl,
+.inv-tax-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem 0.75rem;
+}
+
+.inv-tax-record dl {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.inv-tax-record dd {
+    font-weight: 660;
+    font-variant-numeric: tabular-nums;
+}
+
+.inv-tax-form :is(input, select) {
+    width: 100%;
+    min-width: 0;
+    min-height: var(--control-h-sm);
+    padding: 0.35rem 0.55rem;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: var(--field);
+    color: var(--ink);
+    box-shadow: var(--cut-well);
+}
+
+.inv-tax-actions {
+    justify-content: flex-end;
+}
+.inv-tax-settings summary {
+    cursor: pointer;
+    font-weight: 660;
+}
+.inv-tax-settings[open] :is(p, dl, ol) {
+    margin-block-start: 0.6rem;
+}
+.inv-tax-settings ol {
+    padding-inline-start: 1.2rem;
+}
+.inv-tax-settings li + li {
+    margin-block-start: 0.4rem;
+}
+.inv-tax-settings small {
+    display: block;
+}
+.inv-tax-error {
+    color: var(--danger);
+}
+
+@media (max-width: 400px) {
+    .inv-tax-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
