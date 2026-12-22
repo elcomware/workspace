@@ -11,6 +11,7 @@ use App\Contracts\Media\MediaSpaces;
 use App\Models\Membership;
 use App\Models\Organization;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 use Modules\Documents\Models\BrandProfile;
 use Modules\Documents\Models\Document;
 use Modules\Documents\Models\DocumentVersion;
@@ -50,12 +51,23 @@ final class DocumentsDashboardData
             ->orderByDesc('id')
             ->get();
 
-        // Each save of a template is a revision; the studio offers the latest one per name.
+        // Rank IDs only in the database; do not hydrate historical layouts and bodies.
+        $ranked = DB::table('templates')
+            ->where('organization_id', $organization->id)
+            ->select('id')
+            ->selectRaw('row_number() over (partition by name order by revision desc, id desc) as template_rank');
+        $currentIds = DB::query()->fromSub($ranked, 'ranked_templates')
+            ->select('id')
+            ->where('template_rank', 1);
+
         $templates = Template::query()
             ->where('organization_id', $organization->id)
+            ->whereIn('id', $currentIds)
             ->orderByDesc('revision')
             ->orderByDesc('id')
             ->get()
+            // Preserve the existing PHP grouping for names like "010" and "10",
+            // and the revision/ID order used to break equal update dates.
             ->unique('name')
             ->sortByDesc('updated_at')
             ->values();
