@@ -45,10 +45,21 @@ final class GovernanceReviewCalendarController
     public function reschedule(Request $request, Organization $organization, int $item, ManageGovernanceReview $action): RedirectResponse
     {
         Gate::authorize('manageOrganisation', $organization);
-        $this->validateDates($request, ['base_revision_id' => ['required', 'integer', 'min:1']]);
+        $this->validateDates($request, ['base_revision_id' => ['required', 'integer', 'min:1'], 'base_withdrawn' => ['sometimes', 'boolean']]);
         /** @var Membership $actor */
         $actor = $request->attributes->get('active_membership');
-        $action->reschedule($organization, $actor, $request->integer('entity'), $item, $request->integer('base_revision_id'), $request->string('effective_on')->toString(), $request->string('due_on')->toString(), $request->filled('source_reference') ? $request->string('source_reference')->toString() : null);
+        $action->reschedule($organization, $actor, $request->integer('entity'), $item, $request->integer('base_revision_id'), $request->string('effective_on')->toString(), $request->string('due_on')->toString(), $request->filled('source_reference') ? $request->string('source_reference')->toString() : null, $request->boolean('base_withdrawn'));
+
+        return back();
+    }
+
+    public function withdraw(Request $request, Organization $organization, int $item, ManageGovernanceReview $action): RedirectResponse
+    {
+        Gate::authorize('manageOrganisation', $organization);
+        $request->validate(['entity' => ['required', 'integer', 'min:1'], 'revision_id' => ['required', 'integer', 'min:1']]);
+        /** @var Membership $actor */
+        $actor = $request->attributes->get('active_membership');
+        $action->withdraw($organization, $actor, $request->integer('entity'), $item, $request->integer('revision_id'));
 
         return back();
     }

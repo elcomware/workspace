@@ -18,6 +18,44 @@ final class GovernanceReviewCalendarTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_withdraws_only_the_exact_pending_revision_and_accepts_reviewed_replacement_on_same_date(): void
+    {
+        $this->seed(JurisdictionPackSeeder::class);
+        $this->travelTo(Carbon::parse('2026-07-01 12:00'));
+        $owner = User::factory()->create();
+        $org = app(BootstrapOrganization::class)->handle($owner, 'Review QA', 'withdraw-review-qa', 'XOF');
+        $actor = $org->memberships()->firstOrFail();
+        $entity = LegalEntity::query()->where('organization_id', $org->id)->firstOrFail();
+        $sibling = app(CreateLegalEntity::class)->handle($org, $actor, ['name' => 'Separate entity', 'legal_form' => 'SARL', 'country' => 'TG']);
+        $url = '/work/'.$org->slug.'/access/review-calendar';
+        $this->actingAs($owner)->post($url.'/items', ['entity' => $entity->id, 'title' => 'Internal review', 'effective_on' => '2026-07-05', 'due_on' => '2026-07-05'])->assertSessionHasNoErrors();
+        $item = (int) DB::table('governance_review_items')->where('organization_id', $org->id)->value('id');
+        $revision = DB::table('governance_review_revisions')->where('item_id', $item)->first();
+        self::assertNotNull($revision);
+        $withdraw = "$url/items/$item/withdraw";
+        $this->post($withdraw, ['entity' => $sibling->id, 'revision_id' => $revision->id])->assertNotFound();
+        $this->post($withdraw, ['entity' => $entity->id, 'revision_id' => $revision->id + 1])->assertSessionHasErrors('revision_id');
+        $this->post($withdraw, ['entity' => $entity->id, 'revision_id' => $revision->id])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($withdraw, ['entity' => $entity->id, 'revision_id' => $revision->id])->assertSessionHasErrors('revision_id');
+        $this->get("$url?entity={$entity->id}&item=$item")->assertInertia(fn (AssertableInertia $p) => $p
+            ->where('items.data.0.status', 'withdrawn')->where('items.data.0.baseWithdrawn', true)
+            ->where('history.0.withdrawn', true)->where('history.0.dueOn', '2026-07-05'));
+        $replacement = ['entity' => $entity->id, 'base_revision_id' => $revision->id, 'effective_on' => '2026-07-05', 'due_on' => '2026-07-09'];
+        $this->post("$url/items/$item/revisions", $replacement)->assertSessionHasErrors('base_revision_id');
+        $this->post("$url/items/$item/revisions", $replacement + ['base_withdrawn' => true])->assertRedirect()->assertSessionHasNoErrors();
+        $this->get("$url?entity={$entity->id}&item=$item")->assertInertia(fn (AssertableInertia $p) => $p
+            ->where('items.data.0.status', 'scheduled')->where('items.data.0.dueOn', '2026-07-09')
+            ->where('history.0.version', 2)->where('history.0.withdrawn', false)->where('history.1.withdrawn', true));
+        $replacementId = (int) DB::table('governance_review_revisions')->where('item_id', $item)->where('version', 2)->value('id');
+        $this->travelTo(Carbon::parse('2026-07-05 12:00'));
+        $this->post($withdraw, ['entity' => $entity->id, 'revision_id' => $replacementId])->assertSessionHasErrors('revision_id');
+        $this->post("$url/items/$item/complete", ['entity' => $entity->id, 'revision_id' => $revision->id])->assertSessionHasErrors('revision_id');
+        $this->post("$url/items/$item/complete", ['entity' => $entity->id, 'revision_id' => $replacementId])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('governance_review_revisions', ['id' => $revision->id, 'version' => 1, 'due_on' => '2026-07-05']);
+        $this->assertDatabaseHas('governance_review_withdrawals', ['revision_id' => $revision->id, 'withdrawn_by' => $actor->id]);
+        $this->assertDatabaseCount('governance_review_withdrawals', 1);
+    }
+
     public function test_review_calendar_preserves_effective_history_and_completion_with_a_future_revision(): void
     {
         $this->seed(JurisdictionPackSeeder::class);

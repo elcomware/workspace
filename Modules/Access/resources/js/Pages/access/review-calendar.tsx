@@ -16,6 +16,8 @@ type Item = {
     title: string;
     status: string;
     revisionId: number | null;
+    pendingRevisionId: number | null;
+    baseWithdrawn: boolean;
     baseRevisionId: number | null;
     effectiveOn: string | null;
     dueOn: string | null;
@@ -44,6 +46,8 @@ type Props = {
         sourceReference: string | null;
         recordedAt: string;
         notApplied: boolean;
+        withdrawn: boolean;
+        withdrawnAt: string | null;
         completed: boolean;
     }[];
     historyTotal: number;
@@ -69,7 +73,7 @@ export default function ReviewCalendar({
     const base = `/work/${organization}/access/review-calendar`;
     const [searchText, setSearchText] = useState(search);
     const [editor, setEditor] = useState<{
-        mode: 'create' | 'reschedule' | 'complete';
+        mode: 'create' | 'reschedule' | 'complete' | 'withdraw';
         item?: Item;
     } | null>(null);
     const canWrite = entity?.status === 'active';
@@ -93,6 +97,8 @@ export default function ReviewCalendar({
                 return t('Past due');
             case 'due_today':
                 return t('Due today');
+            case 'withdrawn':
+                return t('Revision withdrawn');
             case 'scheduled':
                 return t('Scheduled');
             default:
@@ -101,6 +107,12 @@ export default function ReviewCalendar({
     };
     const save = async (data: FormData) => {
         if (!editor || !entity) return false;
+        if (editor.mode === 'withdraw') {
+            return submit('post', `${base}/items/${editor.item!.id}/withdraw`, {
+                entity: entity.id,
+                revision_id: editor.item!.pendingRevisionId,
+            });
+        }
         if (editor.mode === 'complete') {
             return submit('post', `${base}/items/${editor.item!.id}/complete`, {
                 entity: entity.id,
@@ -121,6 +133,7 @@ export default function ReviewCalendar({
             : submit('post', `${base}/items/${editor.item!.id}/revisions`, {
                   ...values,
                   base_revision_id: editor.item!.baseRevisionId,
+                  base_withdrawn: editor.item!.baseWithdrawn,
               });
     };
     return (
@@ -206,12 +219,16 @@ export default function ReviewCalendar({
                                         <strong>{item.title}</strong>
                                         <small>
                                             {label(item.status)}
-                                            {item.hasScheduled && (
-                                                <>
-                                                    {' '}
-                                                    · {t('Revision scheduled')}
-                                                </>
-                                            )}
+                                            {item.hasScheduled &&
+                                                item.status !== 'scheduled' && (
+                                                    <>
+                                                        {' '}
+                                                        ·{' '}
+                                                        {t(
+                                                            'Revision scheduled',
+                                                        )}
+                                                    </>
+                                                )}
                                         </small>
                                     </div>
                                     <div className="governance-review-dates">
@@ -249,6 +266,22 @@ export default function ReviewCalendar({
                                                     }
                                                 >
                                                     {t('Reschedule')}
+                                                </Button>
+                                            )}
+                                        {canWrite &&
+                                            item.pendingRevisionId !== null && (
+                                                <Button
+                                                    size="sm"
+                                                    onClick={() =>
+                                                        setEditor({
+                                                            mode: 'withdraw',
+                                                            item,
+                                                        })
+                                                    }
+                                                >
+                                                    {t(
+                                                        'Withdraw scheduled revision',
+                                                    )}
                                                 </Button>
                                             )}
                                         {canWrite && item.canComplete && (
@@ -348,6 +381,17 @@ export default function ReviewCalendar({
                                                 {t('Review completed')}
                                             </span>
                                         )}
+                                        {rev.withdrawn && (
+                                            <small>
+                                                {rev.withdrawnAt
+                                                    ? t('Withdrawn :date', {
+                                                          date: f.dateTime(
+                                                              rev.withdrawnAt,
+                                                          ),
+                                                      })
+                                                    : t('Revision withdrawn')}
+                                            </small>
+                                        )}
                                         {rev.notApplied && (
                                             <small>{t('Not applied')}</small>
                                         )}
@@ -392,17 +436,27 @@ export default function ReviewCalendar({
                                 ? 'New review'
                                 : editor.mode === 'reschedule'
                                   ? 'Reschedule'
-                                  : 'Record completion',
+                                  : editor.mode === 'withdraw'
+                                    ? 'Withdraw scheduled revision'
+                                    : 'Record completion',
                         )}
                         button={t(
                             editor.mode === 'complete'
                                 ? 'Record completion'
-                                : 'Save',
+                                : editor.mode === 'withdraw'
+                                  ? 'Withdraw revision'
+                                  : 'Save review',
                         )}
                         save={save}
                         close={() => setEditor(null)}
                     >
-                        {editor.mode === 'complete' ? (
+                        {editor.mode === 'withdraw' ? (
+                            <p>
+                                {t(
+                                    'Withdraw this scheduled revision? Its original dates will remain in history.',
+                                )}
+                            </p>
+                        ) : editor.mode === 'complete' ? (
                             <p>
                                 {t(
                                     'Record completion of the effective review. Earlier and scheduled dates remain in history.',

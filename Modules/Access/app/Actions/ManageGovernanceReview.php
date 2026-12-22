@@ -30,21 +30,41 @@ final class ManageGovernanceReview
         });
     }
 
-    public function reschedule(Organization $org, Membership $actor, int $entity, int $itemId, int $base, string $effective, string $due, ?string $source): void
+    public function reschedule(Organization $org, Membership $actor, int $entity, int $itemId, int $base, string $effective, string $due, ?string $source, bool $baseWithdrawn = false): void
     {
-        DB::transaction(function () use ($org, $actor, $entity, $itemId, $base, $effective, $due, $source): void {
+        DB::transaction(function () use ($org, $actor, $entity, $itemId, $base, $effective, $due, $source, $baseWithdrawn): void {
             $this->authorizeAndLock($org, $actor, $entity);
             $this->lockItem($org, $entity, $itemId);
             $latest = $this->revisions($org, $entity, $itemId)->orderByDesc('version')->first();
-            if ($latest === null || (int) $latest->id !== $base || $this->completed($org, $entity, $itemId)) {
+            if ($latest === null || (int) $latest->id !== $base || $this->completed($org, $entity, $itemId)
+                || $this->withdrawals($org, $entity, $itemId)->where('revision_id', $base)->exists() !== $baseWithdrawn) {
                 throw ValidationException::withMessages(['base_revision_id' => __('The review changed or is already complete.')]);
             }
             $this->dates($effective, $due);
-            if ($latest->effective_on > today()->toDateString() || $effective <= $latest->effective_on) {
+            $live = $this->liveRevisions($org, $entity, $itemId)->orderByDesc('version')->first();
+            if ($live !== null && ($live->effective_on > today()->toDateString() || $effective <= $live->effective_on)) {
                 throw ValidationException::withMessages(['effective_on' => __('Choose a later effective date; resolve the scheduled revision first.')]);
             }
             $this->append($org, $actor, $entity, $itemId, (int) $latest->version + 1, $effective, $due, $source);
             $this->audit->record($org, $actor, 'governance.review.rescheduled', 'governance_review_item', $itemId, ['entity_id' => $entity, 'due_on' => $due]);
+        });
+    }
+
+    public function withdraw(Organization $org, Membership $actor, int $entity, int $itemId, int $revisionId): void
+    {
+        DB::transaction(function () use ($org, $actor, $entity, $itemId, $revisionId): void {
+            $this->authorizeAndLock($org, $actor, $entity);
+            $this->lockItem($org, $entity, $itemId);
+            $pending = $this->liveRevisions($org, $entity, $itemId)->orderByDesc('version')->first();
+            if ($pending === null || (int) $pending->id !== $revisionId || $pending->effective_on <= today()->toDateString()
+                || $this->completed($org, $entity, $itemId)) {
+                throw ValidationException::withMessages(['revision_id' => __('The scheduled revision changed or can no longer be withdrawn.')]);
+            }
+            $this->withdrawals($org, $entity, $itemId)->insert([
+                'organization_id' => $org->id, 'legal_entity_id' => $entity, 'item_id' => $itemId, 'revision_id' => $revisionId,
+                'withdrawn_by' => $actor->id, 'withdrawn_at' => now(),
+            ]);
+            $this->audit->record($org, $actor, 'governance.review.revision_withdrawn', 'governance_review_item', $itemId, ['entity_id' => $entity, 'revision_id' => $revisionId]);
         });
     }
 
@@ -53,7 +73,7 @@ final class ManageGovernanceReview
         DB::transaction(function () use ($org, $actor, $entity, $itemId, $revisionId): void {
             $this->authorizeAndLock($org, $actor, $entity);
             $this->lockItem($org, $entity, $itemId);
-            $effective = $this->revisions($org, $entity, $itemId)->where('effective_on', '<=', today()->toDateString())->orderByDesc('version')->first();
+            $effective = $this->liveRevisions($org, $entity, $itemId)->where('effective_on', '<=', today()->toDateString())->orderByDesc('version')->first();
             if ($effective === null || (int) $effective->id !== $revisionId || $this->completed($org, $entity, $itemId)) {
                 throw ValidationException::withMessages(['revision_id' => __('The effective review changed or is already complete.')]);
             }
@@ -97,6 +117,16 @@ final class ManageGovernanceReview
     private function revisions(Organization $org, int $entity, int $item): Builder
     {
         return DB::table('governance_review_revisions')->where('organization_id', $org->id)->where('legal_entity_id', $entity)->where('item_id', $item);
+    }
+
+    private function withdrawals(Organization $org, int $entity, int $item): Builder
+    {
+        return DB::table('governance_review_withdrawals')->where('organization_id', $org->id)->where('legal_entity_id', $entity)->where('item_id', $item);
+    }
+
+    private function liveRevisions(Organization $org, int $entity, int $item): Builder
+    {
+        return $this->revisions($org, $entity, $item)->whereNotIn('id', $this->withdrawals($org, $entity, $item)->select('revision_id'));
     }
 
     private function completed(Organization $org, int $entity, int $item): bool
