@@ -32,6 +32,7 @@ type Account = Amounts & {
     active: boolean;
 };
 type Report = {
+    xlsxAvailable?: boolean;
     entityId: number;
     currency: string;
     from: string;
@@ -245,6 +246,15 @@ export function PostedCashMovementsSection({
               to: report.through,
           })
         : '';
+    const xlsx = report?.xlsxAvailable
+        ? base +
+          '/export/cash-movements.xlsx?' +
+          new URLSearchParams({
+              entity: String(report.entityId),
+              from: report.from,
+              to: report.through,
+          })
+        : undefined;
     const groups: Row[] = report
         ? [
               {
@@ -299,15 +309,28 @@ export function PostedCashMovementsSection({
                 title={
                     <span className="income-statement-title">
                         {title}
-                        <HelpTip label={t('About posted cash movements')}>
+                        <HelpTip
+                            label={t('About posted cash movements')}
+                            ariaLabel={t('About posted cash movements')}
+                        >
                             {t(
                                 'Gross totals include transfers. Classification is not included.',
+                            )}
+                            {xlsx && (
+                                <>
+                                    {' '}
+                                    {t(
+                                        'Amounts are stored as text to preserve all decimal places.',
+                                    )}
+                                </>
                             )}
                         </HelpTip>
                     </span>
                 }
                 description={t('Cash accounts only')}
-                actions={report && <ManagementReportActions csv={csv} />}
+                actions={
+                    report && <ManagementReportActions csv={csv} xlsx={xlsx} />
+                }
             >
                 {current?.state !== 'access' && (
                     <form

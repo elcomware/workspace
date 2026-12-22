@@ -2,6 +2,7 @@
 
 namespace Modules\Finance\Tests\Feature;
 
+use App\Contracts\Access\OrganizationProvisioning;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
@@ -20,7 +21,9 @@ use Modules\Finance\Actions\ReverseJournalEntry;
 use Modules\Finance\Actions\SetAccountActive;
 use Modules\Finance\Models\JournalEntry;
 use Modules\Finance\Models\LedgerAccount;
+use Modules\Finance\Services\Exports\ManagementWorkbook;
 use Modules\Jurisdictions\Database\Seeders\JurisdictionPackSeeder;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Tests\TestCase;
 
 final class ManagementProfitAndLossTest extends TestCase
@@ -70,7 +73,7 @@ final class ManagementProfitAndLossTest extends TestCase
         $url = "/work/{$org->slug}/finance";
         $query = "?entity={$entity}&from=2026-02-01&to=2026-02-28";
         $report = $this->actingAs($owner)->getJson($url.'/reports/profit-and-loss'.$query)
-            ->assertOk()->assertJsonPath('entity.currency', 'XOF')
+            ->assertOk()->assertJsonPath('xlsxAvailable', ManagementWorkbook::available())->assertJsonPath('entity.currency', 'XOF')
             ->assertJsonPath('period', ['from' => '2026-02-01', 'to' => '2026-02-28'])
             ->assertJsonPath('prior', ['from' => '2025-02-01', 'to' => '2025-02-28'])
             ->assertJsonPath('totals.income', ['current' => '180.1244', 'prior' => '80.0000', 'variance' => '100.1244'])
@@ -90,6 +93,29 @@ final class ManagementProfitAndLossTest extends TestCase
         );
 
         $csv = $this->get($url.'/export/profit-and-loss'.$query)->assertOk()->assertDownload("management-profit-and-loss-entity-{$entity}-2026-02-01-to-2026-02-28.csv")->streamedContent();
+        if (ManagementWorkbook::available()) {
+            $book = $this->get($url.'/export/profit-and-loss.xlsx'.$query)->assertOk()->assertDownload("management-profit-and-loss-entity-{$entity}-2026-02-01-to-2026-02-28.xlsx");
+            $book->assertHeader('Cache-Control', 'no-store, private');
+            $this->assertInstanceOf(BinaryFileResponse::class, $book->baseResponse);
+            $workbookPath = $book->baseResponse->getFile()->getPathname();
+            try {
+                $zip = new \ZipArchive;
+                $this->assertTrue($zip->open($workbookPath));
+                $workbookXml = $zip->getFromName('xl/workbook.xml');
+                $worksheetXml = $zip->getFromName('xl/worksheets/sheet1.xml');
+                $this->assertIsString($workbookXml);
+                $this->assertIsString($worksheetXml);
+                $this->assertStringContainsString('Income statement', $workbookXml);
+                $this->assertStringContainsString('145.1232', $worksheetXml);
+                $this->assertStringContainsString('=Unsafe, ', $worksheetXml);
+                $this->assertStringNotContainsString('<f>', $worksheetXml);
+                $zip->close();
+            } finally {
+                unlink($workbookPath);
+            }
+        } else {
+            $this->get($url.'/export/profit-and-loss.xlsx'.$query)->assertStatus(503)->assertHeaderMissing('Content-Disposition');
+        }
         $stream = fopen('php://temp', 'r+');
         if ($stream === false) {
             $this->fail('Could not open the in-memory CSV test stream.');
@@ -121,13 +147,19 @@ final class ManagementProfitAndLossTest extends TestCase
 
     public function test_validates_dates_and_entity_scope_without_preparing_ledger(): void
     {
-        [$owner, $org, , $entity] = $this->pnlBooks();
+        [$owner, $org, $actor, $entity] = $this->pnlBooks();
         [$otherOwner, $other, , $otherEntity] = $this->pnlBooks('pnl-elsewhere');
         $base = "/work/{$org->slug}/finance";
         $this->actingAs($otherOwner)->getJson($base.'/reports/profit-and-loss')->assertNotFound();
+        $this->getJson($base.'/export/profit-and-loss.xlsx')->assertNotFound()->assertHeaderMissing('Content-Disposition');
+        $reader = User::factory()->create();
+        app(OrganizationProvisioning::class)->addMember($org, $reader, $reader->name, 'member', $actor);
+        $this->actingAs($reader)->getJson($base.'/export/profit-and-loss.xlsx')->assertForbidden()->assertHeaderMissing('Content-Disposition');
 
         $this->actingAs($owner)->getJson($base.'/reports/profit-and-loss?entity='.$otherEntity)->assertNotFound();
         $this->getJson($base.'/export/profit-and-loss?entity='.$otherEntity)->assertNotFound();
+        $this->getJson($base.'/export/profit-and-loss.xlsx?entity='.$otherEntity)->assertNotFound()->assertHeaderMissing('Content-Disposition');
+        $this->get($base.'/export/profit-and-loss.xlsx?from=2026-02-30')->assertUnprocessable()->assertHeaderMissing('Content-Disposition')->assertHeader('Cache-Control', 'no-store, private');
         $this->getJson($base.'/reports/profit-and-loss?entity=nope')->assertUnprocessable()->assertJsonValidationErrors('entity');
         $this->getJson($base.'/reports/profit-and-loss?from=2026-02-30')->assertUnprocessable()->assertJsonValidationErrors('from');
         $this->getJson($base.'/reports/profit-and-loss?from=2026-04-01&to=2026-03-01')->assertUnprocessable()->assertJsonValidationErrors('from');
@@ -151,6 +183,7 @@ final class ManagementProfitAndLossTest extends TestCase
         $query = '?from=2026-02-01&to=2026-02-28';
         $this->actingAs($owner)->getJson($base.'/reports/profit-and-loss'.$query)->assertUnprocessable()->assertJsonValidationErrors('currency');
         $this->getJson($base.'/export/profit-and-loss'.$query)->assertUnprocessable()->assertJsonValidationErrors('currency');
+        $this->get($base.'/export/profit-and-loss.xlsx'.$query)->assertUnprocessable()->assertJsonValidationErrors('currency')->assertHeaderMissing('Content-Disposition')->assertHeader('Cache-Control', 'no-store, private');
     }
 
     public function test_full_postgres_numeric_precision(): void
@@ -164,6 +197,24 @@ final class ManagementProfitAndLossTest extends TestCase
 
         $this->actingAs($owner)->getJson("/work/{$org->slug}/finance/reports/profit-and-loss?from=2026-02-01&to=2026-02-28")
             ->assertOk()->assertJsonPath('totals.income.current', '1234567890123456.1235');
+        if (ManagementWorkbook::available()) {
+            foreach (['profit-and-loss', 'cash-movements'] as $report) {
+                $book = $this->get("/work/{$org->slug}/finance/export/{$report}.xlsx?entity={$entity}&from=2026-02-01&to=2026-02-28")->assertOk();
+                $this->assertInstanceOf(BinaryFileResponse::class, $book->baseResponse);
+                $path = $book->baseResponse->getFile()->getPathname();
+                try {
+                    $zip = new \ZipArchive;
+                    $this->assertTrue($zip->open($path));
+                    $xml = $zip->getFromName('xl/worksheets/sheet1.xml');
+                    $this->assertIsString($xml);
+                    $this->assertStringContainsString('1234567890123456.1235', $xml);
+                    $this->assertStringNotContainsString('<f>', $xml);
+                    $zip->close();
+                } finally {
+                    unlink($path);
+                }
+            }
+        }
     }
 
     /** @return array{0: User, 1: Organization, 2: Membership, 3: int, 4: array<int|string, int>} */

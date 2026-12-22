@@ -15,10 +15,12 @@ use Modules\Finance\Actions\ReverseJournalEntry;
 use Modules\Finance\Models\BankAccount;
 use Modules\Finance\Models\JournalEntry;
 use Modules\Finance\Models\LedgerAccount;
+use Modules\Finance\Services\Exports\ManagementWorkbook;
 use Modules\Finance\Services\InvalidLedgerRange;
 use Modules\Finance\Services\PostedCashMovements;
 use Modules\Finance\Services\ReportCurrencyMismatch;
 use Modules\Jurisdictions\Database\Seeders\JurisdictionPackSeeder;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Tests\TestCase;
 
 final class PostedCashMovementsTest extends TestCase
@@ -154,25 +156,55 @@ final class PostedCashMovementsTest extends TestCase
         $query = http_build_query(['entity' => $entity, 'from' => '2026-02-03', 'to' => '2026-02-03']);
         $path = '/cash-movements?';
         $this->actingAs(User::factory()->create())->getJson($base.'/reports'.$path.$query)->assertNotFound();
+        $this->getJson($base.'/export/cash-movements.xlsx?'.$query)->assertNotFound()->assertHeaderMissing('Content-Disposition');
+        $reader = User::factory()->create();
+        app(OrganizationProvisioning::class)->addMember($org, $reader, $reader->name, 'member', $actor);
+        $this->actingAs($reader)->getJson($base.'/export/cash-movements.xlsx?'.$query)->assertForbidden()->assertHeaderMissing('Content-Disposition');
         $this->actingAs(User::query()->findOrFail($actor->user_id));
         $this->getJson($base.'/reports'.$path.$query)->assertOk()->assertHeader('Cache-Control', 'no-store, private')
-            ->assertJsonPath('entityId', $entity)->assertJsonPath('currency', 'XOF')
+            ->assertJsonPath('xlsxAvailable', ManagementWorkbook::available())->assertJsonPath('entityId', $entity)->assertJsonPath('currency', 'XOF')
             ->assertJsonPath('from', '2026-02-03')->assertJsonPath('through', '2026-02-03')
             ->assertJsonPath('total.inflow', '81.4321')->assertJsonPath('breakdown.simple.net', '81.4321');
         $download = $this->get($base.'/export'.$path.$query)->assertOk()
             ->assertDownload("posted-cash-movements-entity-{$entity}-2026-02-03-to-2026-02-03.csv")
             ->assertHeader('Cache-Control', 'no-store, private')->streamedContent();
+        if (ManagementWorkbook::available()) {
+            $book = $this->get($base.'/export/cash-movements.xlsx?'.$query)->assertOk()->assertDownload("posted-cash-movements-entity-{$entity}-2026-02-03-to-2026-02-03.xlsx");
+            $book->assertHeader('Cache-Control', 'no-store, private');
+            $this->assertInstanceOf(BinaryFileResponse::class, $book->baseResponse);
+            $workbookPath = $book->baseResponse->getFile()->getPathname();
+            try {
+                $zip = new \ZipArchive;
+                $this->assertTrue($zip->open($workbookPath));
+                $workbookXml = $zip->getFromName('xl/workbook.xml');
+                $worksheetXml = $zip->getFromName('xl/worksheets/sheet1.xml');
+                $this->assertIsString($workbookXml);
+                $this->assertIsString($worksheetXml);
+                $this->assertStringContainsString('Posted cash movements', $workbookXml);
+                $this->assertStringContainsString('81.4321', $worksheetXml);
+                $this->assertStringContainsString('=Synthetic cash name', $worksheetXml);
+                $this->assertStringNotContainsString('<f>', $worksheetXml);
+                $zip->close();
+            } finally {
+                unlink($workbookPath);
+            }
+        } else {
+            $this->get($base.'/export/cash-movements.xlsx?'.$query)->assertStatus(503)->assertHeaderMissing('Content-Disposition');
+        }
         $this->assertStringContainsString("total,,,{$entity},XOF,2026-02-03,2026-02-03,81.4321,0.0000,81.4321,1", $download);
         $this->assertStringContainsString("'=Synthetic cash name", $download);
         $this->assertStringContainsString('non-statutory', $download);
         $this->getJson($base.'/reports'.$path.'entity='.$foreignEntity)->assertNotFound();
         $this->getJson($base.'/export'.$path.'entity='.$foreignEntity)->assertNotFound();
+        $this->getJson($base.'/export/cash-movements.xlsx?entity='.$foreignEntity)->assertNotFound()->assertHeaderMissing('Content-Disposition');
+        $this->get($base.'/export/cash-movements.xlsx?from=2026-02-04&to=2026-02-03')->assertUnprocessable()->assertHeaderMissing('Content-Disposition')->assertHeader('Cache-Control', 'no-store, private');
         $this->getJson($base.'/reports'.$path.'from=2026-02-30&to=2026-03-02')->assertUnprocessable();
         $this->getJson($base.'/reports'.$path.'from=2026-02-04&to=2026-02-03')->assertUnprocessable();
         $this->getJson($base.'/reports'.$path.'to=9999-12-31')->assertUnprocessable();
         $entry->update(['currency' => 'EUR']);
         $this->getJson($base.'/reports'.$path.$query)->assertConflict()->assertJsonPath('reportIssue.currencies', ['EUR']);
         $this->get($base.'/export'.$path.$query)->assertConflict()->assertHeaderMissing('Content-Disposition');
+        $this->get($base.'/export/cash-movements.xlsx?'.$query)->assertConflict()->assertHeaderMissing('Content-Disposition')->assertHeader('Cache-Control', 'no-store, private');
     }
 
     /** @return array{Organization, Membership, int} */

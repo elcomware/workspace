@@ -68,8 +68,10 @@ Route::middleware(['auth', 'verified', 'org.member'])
         Route::get('/export/balance-sheet.xlsx', [ManagementBalanceSheetController::class, 'exportWorkbook'])->middleware(EnsureFinanceRead::class)->name('export.balance-sheet.xlsx');
         Route::get('/reports/cash-movements', [PostedCashMovementsController::class, 'show'])->middleware(EnsureFinanceRead::class)->name('reports.cash-movements');
         Route::get('/export/cash-movements', [PostedCashMovementsController::class, 'export'])->middleware(EnsureFinanceRead::class)->name('export.cash-movements');
+        Route::get('/export/cash-movements.xlsx', [PostedCashMovementsController::class, 'exportWorkbook'])->middleware(EnsureFinanceRead::class)->name('export.cash-movements.xlsx');
         Route::get('/reports/profit-and-loss', [ManagementProfitAndLossController::class, 'show'])->middleware(EnsureFinanceRead::class)->name('reports.profit-and-loss');
         Route::get('/export/profit-and-loss', [ManagementProfitAndLossController::class, 'export'])->middleware(EnsureFinanceRead::class)->name('export.profit-and-loss');
+        Route::get('/export/profit-and-loss.xlsx', [ManagementProfitAndLossController::class, 'exportWorkbook'])->middleware(EnsureFinanceRead::class)->name('export.profit-and-loss.xlsx');
         Route::get('/export/ledger', [BooksController::class, 'exportLedger'])->middleware(EnsureFinanceRead::class)->name('export.ledger');
         Route::get('/export/trial-balance', [BooksController::class, 'exportTrialBalance'])->middleware(EnsureFinanceRead::class)->name('export.trial-balance');
     });
