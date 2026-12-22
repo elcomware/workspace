@@ -114,6 +114,13 @@ final class SaveStrategyReview
             ->where('indicators.organization_id', $organizationId)
             ->where('ap.plan_id', $planId)
             ->select(['indicators.*'])
+            ->selectSub(
+                Measurement::query()->select('actual')
+                    ->whereColumn('measurements.organization_id', 'indicators.organization_id')
+                    ->whereColumn('measurements.indicator_id', 'indicators.id')
+                    ->orderByDesc('period_end')->limit(1),
+                'latest_actual',
+            )
             ->orderBy('indicators.id')
             ->limit(40)
             ->get();
@@ -125,11 +132,7 @@ final class SaveStrategyReview
                 continue;
             }
             $seenKpis[$kpiKey] = true;
-            $latest = Measurement::query()
-                ->where('organization_id', $organizationId)
-                ->where('indicator_id', $kpi->id)
-                ->orderByDesc('period_end')
-                ->value('actual');
+            $latest = $kpi->getAttribute('latest_actual');
 
             $eval = $this->calculator->evaluateWithThresholds(
                 $kpi->direction,

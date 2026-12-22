@@ -44,9 +44,11 @@ final class DirectionDashboardData
     /** @return array<string, mixed> */
     public function forOrganization(Organization $organization, Membership $membership, ?int $requestedPlanId = null, string $section = 'overview'): array
     {
-        $legacyProps = $this->legacy->forOrganization($organization, $membership);
         $orgId = $organization->id;
         $permissions = $this->access->effectivePermissionCodes($membership);
+        $typedState = $this->planningState->load($orgId);
+        $unitList = $this->units->forOrganization($orgId);
+        $legacyProps = $this->legacy->fromSnapshot($organization, $membership, $typedState, $permissions, $unitList);
         $canManage = in_array('strategy.manage', $permissions, true) || in_array('access.manage', $permissions, true);
         $memberNames = $this->members->displayNames($orgId);
         $today = now()->toDateString();
@@ -97,7 +99,6 @@ final class DirectionDashboardData
             $activeYear = max($startY, min($endY, $activeYear));
         }
 
-        $unitList = $this->units->forOrganization($orgId);
         $unitMap = [];
         foreach ($unitList as $u) {
             $unitMap[$u->id] = $u;
@@ -492,7 +493,6 @@ final class DirectionDashboardData
         }
 
         // Enrich stakeholder profiles with power/interest coordinates, commitments & last reading.
-        $typedState = $this->planningState->load($orgId);
         $legacyBook = $typedState['stakeholders'];
         $legacyGoals = $typedState['goals'];
         $legacyGoalMap = [];

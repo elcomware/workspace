@@ -14,6 +14,7 @@ use Illuminate\Support\Str;
 use Modules\Access\Actions\BootstrapOrganization;
 use Modules\Access\Models\Unit;
 use Modules\Strategy\Actions\RecordKeyResultCheckin;
+use Modules\Strategy\Actions\SaveStrategyReview;
 use Modules\Strategy\Models\AnnualPlan;
 use Modules\Strategy\Models\Indicator;
 use Modules\Strategy\Models\Initiative;
@@ -27,6 +28,7 @@ use Modules\Strategy\Models\StakeholderInterest;
 use Modules\Strategy\Models\StrategicPlan;
 use Modules\Strategy\Models\StrategyPerspective;
 use Modules\Strategy\Models\StrategyReview;
+use Modules\Strategy\Services\DirectionDashboardData;
 use Modules\Strategy\Services\KpiCalculator;
 use Tests\TestCase;
 
@@ -130,6 +132,62 @@ final class DirectionWorkspaceTest extends TestCase
         ]);
 
         return compact('founder', 'founderMember', 'memberUser', 'regularMember', 'ownerUser', 'ownerMember', 'org', 'unit', 'plan', 'annual', 'persp', 'objective', 'kr', 'kpi');
+    }
+
+    public function test_review_agenda_uses_latest_measurements_with_bounded_queries(): void
+    {
+        $f = $this->seedDirectionFixtures();
+        $second = $f['kpi']->replicate();
+        $second->name = 'Second indicator';
+        $second->save();
+        $missing = $f['kpi']->replicate();
+        $missing->name = 'Unmeasured indicator';
+        $missing->save();
+
+        foreach ([[$f['kpi']->id, '2026-01-31', '5.9'], [$f['kpi']->id, '2026-02-28', '3.2'], [$second->id, '2026-02-28', '0']] as [$indicator, $period, $actual]) {
+            Measurement::create([
+                'organization_id' => $f['org']->id,
+                'indicator_id' => $indicator,
+                'period_end' => $period,
+                'actual' => $actual,
+                'recorded_by' => $f['founderMember']->id,
+                'recorded_at' => now(),
+            ]);
+        }
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        try {
+            $agenda = app(SaveStrategyReview::class)->buildSuggestedAgenda($f['org']->id, $f['plan']->id);
+            $count = count(DB::getQueryLog());
+        } finally {
+            DB::disableQueryLog();
+        }
+
+        expect($count)->toBeLessThanOrEqual(2);
+        $items = collect($agenda)->where('kind', 'kpi')->keyBy('ref_id');
+        expect($items->get($f['kpi']->id)['notes'])->toContain('Actual 3.2')
+            ->and($items->get($second->id)['notes'])->toContain('Actual 0')
+            ->and($items->has($missing->id))->toBeFalse();
+    }
+
+    public function test_direction_uses_one_planning_history_snapshot_per_request(): void
+    {
+        $f = $this->seedDirectionFixtures();
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        try {
+            $props = app(DirectionDashboardData::class)->forOrganization($f['org'], $f['founderMember']);
+            $historyQueries = collect(DB::getQueryLog())->filter(fn (array $q): bool => str_contains($q['query'], 'from "measurements"') && ! str_contains($q['query'], '"indicator_id" in') &&
+                str_contains($q['query'], 'order by "period_end" asc, "id" asc'))->count();
+        } finally {
+            DB::disableQueryLog();
+        }
+
+        expect($historyQueries)->toBe(1)
+            ->and($props['direction']['activePlanId'])->toBe($f['plan']->id)
+            ->and($props['strategy']['goals'])->not->toBeEmpty();
+        $regular = app(DirectionDashboardData::class)->forOrganization($f['org'], $f['regularMember']);
+        expect($regular['admin'])->toBeFalse()->and($regular['moneyAccess'])->toBeFalse();
     }
 
     public function test_calculates_kpi_threshold_status_across_directions_and_missing_values(): void
