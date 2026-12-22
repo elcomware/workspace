@@ -44,18 +44,21 @@ function initials(name: string): string {
 function locate(href: string): { path: string; view: string } {
     const [path, query = ''] = href.split('#')[0].split('?');
     const params = new URLSearchParams(query);
-    // Only Access has canonical tab-based peer routes; other tabs are local views.
-    const accessTab = /^\/work\/[^/]+\/access$/.test(path)
-        ? params.get('tab')
-        : null;
-    return {
-        path,
-        view:
-            params.get('view') ??
-            params.get('section') ??
-            (accessTab === 'organisation' ? '' : accessTab) ??
-            '',
-    };
+    // Match AccessIndex: only the legacy units view overrides Settings tabs.
+    // Other workspaces may use tab as a local view, not a canonical peer.
+    if (/^\/work\/[^/]+\/access$/.test(path)) {
+        const tab = params.get('tab');
+        return {
+            path,
+            view:
+                params.get('view') === 'units'
+                    ? 'units'
+                    : tab === 'access' || tab === 'permissions'
+                      ? tab
+                      : '',
+        };
+    }
+    return { path, view: params.get('view') ?? params.get('section') ?? '' };
 }
 
 export function WorkspaceShell({
