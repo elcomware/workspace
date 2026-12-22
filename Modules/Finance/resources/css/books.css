@@ -164,13 +164,13 @@
     gap: 0.55rem;
 }
 .fw-overview-notices .fw-list li {
-    background: none;
-    box-shadow: none;
-    border: 1px solid var(--rule);
+    background: var(--chip);
+    box-shadow: var(--cut-well);
+    border: 0;
     flex-wrap: wrap;
 }
-.fw-overview-notices .fw-list li[data-kind='overdue'] {
-    border-inline-start: 3px solid var(--danger);
+.fw-overview-notices .fw-list li[data-kind='overdue'] strong {
+    color: var(--danger);
 }
 .fw-overview-link {
     display: inline-flex;
