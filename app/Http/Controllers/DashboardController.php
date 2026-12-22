@@ -69,13 +69,24 @@ class DashboardController extends Controller
             $membership = $access->activeMembership($user, $organization);
             $permissions = $membership !== null ? array_values($access->effectivePermissionCodes($membership)) : [];
             $memberId = $membership?->id;
+            // Reuse only the presentation summary already read by the shared
+            // middleware, for the exact same user and selected organisation.
+            // Membership and effective permissions above are still checked.
+            $display = $request->attributes->get('workspace.display_summary');
+            $sameDisplay = is_array($display)
+                && ($display['user_id'] ?? null) === $user->id
+                && ($display['organization_id'] ?? null) === $organization->id
+                && array_key_exists('role', $display)
+                && ($display['role'] === null || is_string($display['role']))
+                && is_int($display['unread'] ?? null);
+            $role = $sameDisplay ? $display['role'] : $roles->primaryRoleTitle($user->id, $organization->id);
 
             $workspace = [
                 'organization' => ['name' => $organization->name, 'slug' => $organization->slug, 'currency' => $organization->currency],
                 'me' => [
                     'memberId' => $memberId,
                     'name' => $user->name,
-                    'role' => $roles->primaryRoleTitle($user->id, $organization->id) ?? 'Employee',
+                    'role' => $role ?? 'Employee',
                     'permissions' => $permissions,
                     'director' => in_array('access.manage', $permissions, true),
                 ],
@@ -87,7 +98,7 @@ class DashboardController extends Controller
             if ($view === 'overview') {
                 $context = new PriorityContext($organization->id, $organization->slug, $user->id, $memberId, $permissions, $today);
                 $queues = $people->queues($organization->id);
-                $unread = $inbox->unreadCount($user->id, $organization->id);
+                $unread = $sameDisplay ? $display['unread'] : $inbox->unreadCount($user->id, $organization->id);
                 $workspace += [
                     'pipeline' => $sales->summary($organization->id),
                     'scorecard' => $strategy->year($organization->id, (int) substr($today, 0, 4)),

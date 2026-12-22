@@ -2,12 +2,18 @@
 
 namespace Tests\Feature;
 
+use App\Contracts\Access\MembershipRoles;
+use App\Http\Controllers\DashboardController;
 use App\Models\PersonalNote;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Access\Actions\BootstrapOrganization;
+use Modules\Communications\Models\Conversation;
+use Modules\Communications\Models\ConversationMessage;
 use Tests\TestCase;
 
 class DashboardTest extends TestCase
@@ -125,5 +131,74 @@ class DashboardTest extends TestCase
         }
 
         $this->assertSame(1, $queries->filter(fn (string $sql) => str_contains($sql, 'from "board_columns"'))->count());
+    }
+
+    public function test_dashboard_reuses_display_role_and_inbox_count_only_for_the_same_request(): void
+    {
+        $user = User::factory()->create();
+        $org = app(BootstrapOrganization::class)->handle($user, 'Alpha Display', 'alpha-display');
+        $other = app(BootstrapOrganization::class)->handle($user, 'Zeta Display', 'zeta-display');
+        $role = app(MembershipRoles::class)->primaryRoleTitle($user->id, $org->id);
+        $messages = [];
+        foreach ([$org, $other] as $tenant) {
+            $conversation = Conversation::create([
+                'organization_id' => $tenant->id,
+                'title' => 'QA conversation',
+                'contact_name' => 'Synthetic contact',
+                'channel' => 'email',
+                'contact' => 'fixture@example.test',
+                'topic' => 'QA',
+                'stage' => 'New',
+                'summary' => 'QA',
+                'last_message_at' => now(),
+            ]);
+            $messages[$tenant->id] = ConversationMessage::create([
+                'organization_id' => $tenant->id,
+                'conversation_id' => $conversation->id,
+                'direction' => 'client',
+                'body' => 'QA',
+                'sent_at' => now(),
+            ]);
+        }
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        try {
+            $this->actingAs($user)->get('/dashboard')->assertOk()->assertInertia(fn (Assert $page) => $page
+                ->where('overview.organization.slug', 'alpha-display')
+                ->where('workspace.role', $role)
+                ->where('overview.me.role', $role)
+                ->where('workspace.unread', 1)
+                ->where('overview.desk.unread.count', 1));
+            $queries = collect(DB::getQueryLog())->pluck('query');
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+        $this->assertSame(1, $queries->filter(fn (string $sql) => str_contains($sql, 'from "conversation_messages"') && str_contains($sql, 'count('))->count());
+        $this->assertSame(1, $queries->filter(fn (string $sql) => str_contains($sql, '"roles"."title"') && str_contains($sql, '"role_assignments"') && str_contains($sql, 'limit 1'))->count());
+
+        $messages[$org->id]->forceFill(['read_at' => now()])->save();
+        $this->actingAs($user)->get('/dashboard')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('workspace.unread', 0)
+            ->where('overview.desk.unread.count', 0));
+        $this->assertNull($messages[$other->id]->fresh()->read_at);
+
+        // Force a mismatched server-side display snapshot within an otherwise
+        // real authenticated request. The controller must fall back to reads
+        // for its selected organisation, not accept the mismatched values.
+        Route::get('/qa-dashboard-display', function (Request $request) use ($user, $other) {
+            $request->attributes->set('workspace.display_summary', [
+                'user_id' => $user->id,
+                'organization_id' => $other->id,
+                'role' => 'Other organisation display',
+                'unread' => 99,
+            ]);
+
+            return app()->call([app(DashboardController::class), '__invoke']);
+        })->middleware(['web', 'auth']);
+        $this->actingAs($user)->get('/qa-dashboard-display')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('overview.organization.slug', 'alpha-display')
+            ->where('overview.me.role', $role)
+            ->where('overview.desk.unread.count', 0));
     }
 }
