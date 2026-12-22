@@ -74,61 +74,39 @@ export function Socials({ info, lang }: Props) {
         </div>
     );
 }
-export function Contacts({ info, lang }: Props) {
-    const fr = lang === 'fr';
-    const placeholder = fr ? 'Exemple de coordonnées' : 'Contact placeholder';
-    const address = info.address?.split('\n') ?? [];
+export function Contacts({ info }: Props) {
+    const address = info.address?.split('\n').filter(Boolean) ?? [];
     const phone = info.phone;
     const email = info.email;
     return (
         <address className="ew-contacts ew-address">
             {info.organisation && <strong>{info.organisation}</strong>}
-            {info.address && (
+            {!!address.length && (
                 <div>
                     <Glyph name="map" size={17} />
                     <div>
                         {address.map((part, i) => (
-                            <div key={i}>
-                                {fr
-                                    ? part
-                                          .replace(
-                                              '[Street address]',
-                                              '[Adresse]',
-                                          )
-                                          .replace(
-                                              '[PO Box]',
-                                              '[Boîte postale]',
-                                          )
-                                    : part}
-                            </div>
+                            <div key={i}>{part}</div>
                         ))}
                     </div>
                 </div>
             )}
             {phone &&
-                (phone.includes('X') ? (
-                    <span className="ew-pending" title={placeholder}>
-                        <Glyph name="phone" size={15} />
-                        <bdi dir="ltr">{phone}</bdi>
-                    </span>
-                ) : (
+                /^\+?[\d ()-]{6,35}$/.test(phone) &&
+                phone.replace(/\D/g, '').length >= 6 && (
                     <a href={'tel:' + phone.replace(/[^+0-9]/g, '')}>
                         <Glyph name="phone" size={15} />
                         <bdi dir="ltr">{phone}</bdi>
                     </a>
-                ))}
+                )}
             {email &&
-                (email.endsWith('.example') ? (
-                    <span className="ew-pending" title={placeholder}>
-                        <Glyph name="mail" size={16} />
-                        <bdi>{email}</bdi>
-                    </span>
-                ) : (
+                /^[a-zA-Z0-9._+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(email) &&
+                !email.toLowerCase().endsWith('.example') && (
                     <a href={'mailto:' + email}>
                         <Glyph name="mail" size={16} />
                         <bdi>{email}</bdi>
                     </a>
-                ))}
+                )}
         </address>
     );
 }

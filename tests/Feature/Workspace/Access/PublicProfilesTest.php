@@ -34,3 +34,22 @@ it('publishes ordered custom profiles and keeps drafts and unsafe links out of t
     $save($links, true)->assertNotFound();
     expect($details->published($org->id)?->socials)->toBe([]);
 });
+
+it('keeps setup placeholders in the staff contact editor rather than the public directory', function () {
+    $owner = User::factory()->create();
+    $org = app(OrganizationProvisioning::class)->bootstrap($owner, 'Studio', 'elcomware-studio');
+    config(['app.public_site_organization' => $org->slug]);
+    actingAs($owner);
+    $path = '/work/elcomware-studio/access/contact';
+    $contact = ['organisation' => 'Studio', 'address' => "[Street address]\n[PO Box] · Lomé, Togo", 'phone' => '+228 XX XX XX XX', 'email' => 'contact@elcomware.example'];
+    put($path, compact('contact') + ['publish' => true])->assertSessionHasNoErrors();
+    get('/work/elcomware-studio/access')->assertInertia(fn ($page) => $page->where('contact.published.address', $contact['address'])->where('contact.published.phone', $contact['phone'])->where('contact.published.email', $contact['email']));
+    foreach (['en', 'fr'] as $language) {
+        get('/'.$language.'/')->assertInertia(fn ($page) => $page->where('contact.address', 'Lomé, Togo')->where('contact.phone', '')->where('contact.email', ''));
+    }
+    $updated = ['organisation' => 'Studio', 'address' => "Avenue de la Paix\nLomé, Togo", 'phone' => '+228 90 12 34 56', 'email' => 'hello@example.org'];
+    put($path, ['contact' => $updated, 'publish' => false])->assertSessionHasNoErrors();
+    get('/fr/')->assertInertia(fn ($page) => $page->where('contact.address', 'Lomé, Togo')->where('contact.phone', '')->where('contact.email', ''));
+    put($path, ['contact' => $updated, 'publish' => true])->assertSessionHasNoErrors();
+    get('/fr/')->assertInertia(fn ($page) => $page->where('contact.address', $updated['address'])->where('contact.phone', $updated['phone'])->where('contact.email', $updated['email']));
+});
