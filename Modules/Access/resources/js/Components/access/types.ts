@@ -7,6 +7,18 @@ export type CountryChoice = {
     verified: boolean;
 };
 
+export type AccountingWindow = {
+    start: string;
+    end: string;
+    startMonth: number;
+    confirmed: boolean;
+};
+
+export type EntityAccountingSummary = {
+    state: 'unconfirmed' | 'unavailable' | 'confirmed' | 'projected';
+    current: AccountingWindow | null;
+};
+
 export type Entity = {
     id: number;
     name: string;
@@ -15,6 +27,7 @@ export type Entity = {
     currency: string;
     pack_code: string;
     fiscal_year_start_month: number;
+    accounting_calendar: EntityAccountingSummary;
     tax_id: string | null;
     registration_number: string | null;
     is_primary: boolean;

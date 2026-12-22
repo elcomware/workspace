@@ -13,24 +13,27 @@ use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Access\Actions\SetOrganizationReportingYear;
+use Modules\Access\Services\EntityAccountingCalendarReadModel;
 use Modules\Access\Services\OrganizationReportingCalendar;
 
 final class OrganizationCalendarsController
 {
-    public function index(Organization $organization, LegalEntities $entities, OrganizationReportingCalendar $calendar): Response
+    public function index(Organization $organization, LegalEntities $entities, OrganizationReportingCalendar $calendar, EntityAccountingCalendarReadModel $accounting): Response
     {
         Gate::authorize('manageOrganisation', $organization);
         $today = now()->toDateString();
         $reporting = $calendar->state($organization->id, $today);
+        $active = $entities->forOrganization($organization->id);
+        $byEntity = $accounting->forEntities($organization->id, $active, $today);
 
         return Inertia::render('access/calendars', [
             'organization' => ['slug' => $organization->slug],
             'today' => $today,
             'nextEffective' => $reporting['current'] === null ? null : CarbonImmutable::parse($reporting['current']['end'])->addDay()->toDateString(),
             'reporting' => $reporting,
-            'entities' => array_map(static function (LegalEntitySummary $entity) use ($today): array {
-                return ['id' => $entity->id, 'name' => $entity->name, ...OrganizationReportingCalendar::window($today, $entity->fiscalYearStartMonth)];
-            }, $entities->forOrganization($organization->id)),
+            'entities' => array_map(static fn (LegalEntitySummary $entity): array => [
+                'id' => $entity->id, 'name' => $entity->name, 'startMonth' => $entity->fiscalYearStartMonth, 'calendar' => $byEntity[$entity->id],
+            ], $active),
         ]);
     }
 

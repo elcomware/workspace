@@ -5,23 +5,21 @@ import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { MONTHS } from '../access/entity-helpers';
 
-type FiscalWindow = {
-    start: string;
-    end: string;
-    startMonth: number;
-    confirmed: boolean;
-};
+import type { AccountingWindow } from '../access/types';
 
 type State = {
-    candidate: FiscalWindow;
-    confirmed: FiscalWindow | null;
-    current: FiscalWindow | null;
+    candidate: AccountingWindow;
+    confirmed: AccountingWindow | null;
+    current: AccountingWindow | null;
     baselineConflict: boolean;
+    history: AccountingWindow[];
+    scheduled: AccountingWindow[];
     preview: {
-        first: FiscalWindow;
-        next: FiscalWindow;
+        first: AccountingWindow;
+        next: AccountingWindow;
         sameReferenceYear: boolean;
         hasFutureEvidence: boolean;
+        hasScheduledWindow: boolean;
         hasFiscalCounters: boolean;
     } | null;
 };
@@ -40,7 +38,7 @@ export function EntityAccountingCalendar({
     const [loading, setLoading] = useState(true);
     const [request, setRequest] = useState({ month: '', revision: 0 });
     const form = useForm({ starts_on: '', ends_on: '', confirmed: false });
-    const format = ({ start, end }: FiscalWindow) =>
+    const format = ({ start, end }: AccountingWindow) =>
         `${f.date(start)} – ${f.date(end)}`;
     const reload = (month = '') => {
         setLoading(true);
@@ -153,6 +151,44 @@ export function EntityAccountingCalendar({
                     )}
                 </form>
             )}
+            {state?.confirmed && !failed && (
+                <div className="calendar-boundary">
+                    <span>
+                        {t(
+                            state.current && !state.current.confirmed
+                                ? 'Projected accounting year'
+                                : 'Current accounting year',
+                        )}
+                    </span>
+                    <strong>
+                        {state.current
+                            ? format(state.current)
+                            : t('Fiscal year not recorded')}
+                    </strong>
+                </div>
+            )}
+            {state?.confirmed &&
+                !failed &&
+                (state.history.length > 0 || state.scheduled.length > 0) && (
+                    <dl className="calendar-transition-preview">
+                        {state.history.length > 0 && (
+                            <div>
+                                <dt>{t('Recorded past years')}</dt>
+                                {state.history.map((window) => (
+                                    <dd key={window.start}>{format(window)}</dd>
+                                ))}
+                            </div>
+                        )}
+                        {state.scheduled.length > 0 && (
+                            <div>
+                                <dt>{t('Upcoming confirmed years')}</dt>
+                                {state.scheduled.map((window) => (
+                                    <dd key={window.start}>{format(window)}</dd>
+                                ))}
+                            </div>
+                        )}
+                    </dl>
+                )}
             {state?.confirmed && state.current && !failed && (
                 <>
                     <div className="calendar-boundary">
@@ -201,6 +237,14 @@ export function EntityAccountingCalendar({
                             <dd>{format(preview.next)}</dd>
                         </div>
                     </dl>
+                    <p>{t('Scheduling is not available yet.')}</p>
+                    {preview.hasScheduledWindow && (
+                        <p>
+                            {t(
+                                'An accounting year is already recorded for future dates.',
+                            )}
+                        </p>
+                    )}
                     {preview.hasFutureEvidence && (
                         <p>{t('Existing records cover these future dates.')}</p>
                     )}
