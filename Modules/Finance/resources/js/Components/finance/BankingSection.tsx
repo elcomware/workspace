@@ -1,3 +1,4 @@
+import '../../../css/posted-cash-position.css';
 import { Link } from '@inertiajs/react';
 import { Link2, Scale, Unlink2, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -36,9 +37,76 @@ type Props = {
         comparisonAccounts: ComparisonBank[];
         comparisonAvailability: ComparisonAvailability;
         transactions: BankMatchRow[];
-        total: string;
+        cashPosition: CashPosition;
     };
 };
+
+const CASH_POSITION_REASON = {
+    requires_postgresql: 'Exact cash position requires PostgreSQL.',
+    invalid_bank_mapping:
+        'A bank account is linked to an ineligible ledger account.',
+    ambiguous_bank_mapping:
+        'More than one bank account uses the same ledger account.',
+    bank_currency_mismatch:
+        'A bank account uses a different currency from this entity.',
+    mixed_ledger_currency: 'Posted cash currencies do not match this entity.',
+    no_identified_accounts: 'No eligible cash accounts are configured.',
+} as const;
+
+type CashPosition = { asAt: string } & (
+    | {
+          state: 'available';
+          currency: string;
+          positive: string;
+          negative: string;
+          accounts: number;
+      }
+    | { state: 'unavailable'; reason: keyof typeof CASH_POSITION_REASON }
+);
+
+function PostedCashPosition({ position }: { position: CashPosition }) {
+    const formatter = useFormat();
+    const { t } = useT();
+    const date = formatter.date(position.asAt);
+
+    return (
+        <section
+            className="fw-cash-position"
+            aria-label={t('Posted cash position')}
+        >
+            <header>
+                <h3>{t('Posted cash position')}</h3>
+                <small>
+                    {date}
+                    {position.state === 'available' &&
+                        ' · ' + position.currency}
+                </small>
+            </header>
+            {position.state === 'available' ? (
+                <dl>
+                    <div>
+                        <dt>{t('Positive balances')}</dt>
+                        <dd>
+                            {formatter.decimal(position.positive)}{' '}
+                            {position.currency}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>{t('Negative balances')}</dt>
+                        <dd>
+                            {formatter.decimal(position.negative)}{' '}
+                            {position.currency}
+                        </dd>
+                    </div>
+                </dl>
+            ) : (
+                <p className="fw-empty">
+                    {t(CASH_POSITION_REASON[position.reason])}
+                </p>
+            )}
+        </section>
+    );
+}
 
 const MATCH_STATUS = {
     matched: 'Matched',
@@ -93,8 +161,7 @@ function BankingWorkspace({ shared, base, data }: Props) {
     return (
         <div className="fw-page">
             <Panel
-                title={t('Money you hold')}
-                description={t('Total :amount', { amount: money(data.total) })}
+                title={t('Treasury ledger accounts')}
                 actions={
                     (allowed || canCompare) && (
                         <div className="bank-compare-actions">
@@ -130,11 +197,10 @@ function BankingWorkspace({ shared, base, data }: Props) {
                     )
                 }
             >
+                <PostedCashPosition position={data.cashPosition} />
                 {data.accounts.length === 0 ? (
                     <p className="fw-empty">
-                        {t(
-                            'No bank, mobile money or cash accounts hold money yet.',
-                        )}
+                        {t('No treasury ledger accounts to show.')}
                     </p>
                 ) : (
                     <ul className="fw-list">
