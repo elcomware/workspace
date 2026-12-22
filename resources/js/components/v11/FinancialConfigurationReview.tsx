@@ -113,16 +113,20 @@ export function FinancialConfigurationReview({
     entity,
     today,
     version,
+    versionId,
     close,
 }: {
     endpoint: string;
     entity: { id: number; name: string; currency: string };
     today: string;
-    version: Version;
     close: () => void;
+    version?: Version;
+    versionId: number;
 }) {
     const { t } = useT();
     const f = useFormat();
+    const exactVersion = versionId;
+    const hasVersion = version !== undefined;
     const title = useId();
     const dialog = useRef<HTMLDialogElement>(null);
     const [data, setData] = useState<Result>();
@@ -132,7 +136,8 @@ export function FinancialConfigurationReview({
     const [retry, setRetry] = useState(0);
     const [error, setError] = useState('');
     const [date, setDate] = useState(
-        today >= version.effectiveFrom &&
+        version &&
+            today >= version.effectiveFrom &&
             (!version.effectiveTo || today <= version.effectiveTo)
             ? today
             : '',
@@ -146,7 +151,7 @@ export function FinancialConfigurationReview({
 
     function validate(result: Result) {
         return (
-            result.versionId === version.id &&
+            result.versionId === exactVersion &&
             result.entityId === entity.id &&
             Array.isArray(result.eligibleReviewers)
         );
@@ -166,7 +171,8 @@ export function FinancialConfigurationReview({
             .then((result) => {
                 if (controller.signal.aborted) return;
                 if (
-                    result.versionId !== version.id ||
+                    result.versionId !== exactVersion ||
+                    (!hasVersion && !result.review) ||
                     result.entityId !== entity.id ||
                     !Array.isArray(result.eligibleReviewers)
                 )
@@ -188,7 +194,7 @@ export function FinancialConfigurationReview({
                 if (!controller.signal.aborted) setLoading(false);
             });
         return () => controller.abort();
-    }, [endpoint, entity.id, retry, version.id]);
+    }, [endpoint, entity.id, retry, exactVersion, hasVersion]);
 
     const treatmentNames = {
         taxable: t('Taxable'),
@@ -215,23 +221,25 @@ export function FinancialConfigurationReview({
         unavailable: t('Review unavailable'),
     };
     const basis: Basis =
-        'treatment' in version.parameters
+        !version || 'treatment' in version.parameters
             ? 'exclusive_net'
             : version.parameters.method === 'fixed'
               ? 'fixed_amount'
               : 'contractual_base';
     const displayed = review?.snapshot.version ?? version;
-    const parameters = displayed.parameters;
-    const value =
-        'treatment' in parameters
-            ? f.decimal(parameters.rate) + ' %'
-            : f.decimal(parameters.value) +
-              ' ' +
-              (parameters.method === 'fixed' ? parameters.currency : '%');
-    const name =
-        'treatment' in parameters
-            ? treatmentNames[parameters.treatment]
-            : `${parameters.label} · ${parameters.code}`;
+    const parameters = displayed?.parameters;
+    const value = !parameters
+        ? ''
+        : 'treatment' in parameters
+          ? f.decimal(parameters.rate) + ' %'
+          : f.decimal(parameters.value) +
+            ' ' +
+            (parameters.method === 'fixed' ? parameters.currency : '%');
+    const name = !parameters
+        ? ''
+        : 'treatment' in parameters
+          ? treatmentNames[parameters.treatment]
+          : `${parameters.label} · ${parameters.code}`;
 
     async function save(decision?: Decision) {
         if (busy || loading || needsRefresh || !data) return;
@@ -328,7 +336,7 @@ export function FinancialConfigurationReview({
                     <h2 id={title}>{t('Configuration review')}</h2>
                     <p>
                         {entity.name} ·{' '}
-                        {t('Version :version', { version: version.id })}
+                        {t('Version :version', { version: exactVersion })}
                     </p>
                 </div>
                 <Button
@@ -361,7 +369,7 @@ export function FinancialConfigurationReview({
                     </Button>
                 </div>
             )}
-            {data && (
+            {data && displayed && (
                 <section className="financial-review-record">
                     <div className="financial-review-row">
                         <h3>
@@ -475,118 +483,129 @@ export function FinancialConfigurationReview({
                     )}
                 </section>
             )}
-            {data?.canRequest && data.eligibleReviewers.length === 0 && (
-                <p>
-                    {t(
-                        'No independent organisation access manager is available to review this version.',
-                    )}
-                </p>
-            )}
-            {data?.canRequest && data.eligibleReviewers.length > 0 && (
-                <form className="financial-review-form" onSubmit={submit}>
-                    <div className="financial-review-fields">
-                        <label>
-                            <span>{t('Independent reviewer')}</span>
-                            <select
-                                aria-label={t('Independent reviewer')}
-                                required
-                                value={reviewer}
-                                disabled={busy}
-                                onChange={(e) => setReviewer(e.target.value)}
-                            >
-                                <option value="">
-                                    {t('Choose a reviewer')}
-                                </option>
-                                {data.eligibleReviewers.map((person) => (
-                                    <option key={person.id} value={person.id}>
-                                        {person.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
-                        <label>
-                            <span>{t('Assessment date')}</span>
-                            <input
-                                type="date"
-                                required
-                                value={date}
-                                min={version.effectiveFrom}
-                                max={version.effectiveTo ?? undefined}
-                                disabled={busy}
-                                onChange={(e) => setDate(e.target.value)}
-                            />
-                        </label>
-                        <label className="financial-review-wide">
-                            <span>{t('Source edition or identifier')}</span>
-                            <input
-                                required
-                                maxLength={160}
-                                value={edition}
-                                disabled={busy}
-                                onChange={(e) => setEdition(e.target.value)}
-                            />
-                            <small>
-                                {t('Use a short identifier, not a link.')}
-                            </small>
-                        </label>
-                        <label>
-                            <span>{t('Rounding method')}</span>
-                            <select
-                                aria-label={t('Rounding method')}
-                                required
-                                value={rounding}
-                                disabled={busy}
-                                onChange={(e) => {
-                                    setRounding(
-                                        e.target.value as Rounding | '',
-                                    );
-                                    setScale('');
-                                }}
-                            >
-                                <option value="">
-                                    {t('Choose a rounding method')}
-                                </option>
-                                {Object.entries(roundingNames).map(
-                                    ([value, label]) => (
-                                        <option key={value} value={value}>
-                                            {label}
-                                        </option>
-                                    ),
-                                )}
-                            </select>
-                        </label>
-                        {rounding && rounding !== 'none' && (
+            {version &&
+                data?.canRequest &&
+                data.eligibleReviewers.length === 0 && (
+                    <p>
+                        {t(
+                            'No independent organisation access manager is available to review this version.',
+                        )}
+                    </p>
+                )}
+            {version &&
+                data?.canRequest &&
+                data.eligibleReviewers.length > 0 && (
+                    <form className="financial-review-form" onSubmit={submit}>
+                        <div className="financial-review-fields">
                             <label>
-                                <span>{t('Decimal places')}</span>
-                                <input
-                                    type="number"
-                                    min="0"
-                                    max="4"
-                                    step="1"
+                                <span>{t('Independent reviewer')}</span>
+                                <select
+                                    aria-label={t('Independent reviewer')}
                                     required
-                                    value={scale}
+                                    value={reviewer}
                                     disabled={busy}
-                                    onChange={(e) => setScale(e.target.value)}
+                                    onChange={(e) =>
+                                        setReviewer(e.target.value)
+                                    }
+                                >
+                                    <option value="">
+                                        {t('Choose a reviewer')}
+                                    </option>
+                                    {data.eligibleReviewers.map((person) => (
+                                        <option
+                                            key={person.id}
+                                            value={person.id}
+                                        >
+                                            {person.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </label>
+                            <label>
+                                <span>{t('Assessment date')}</span>
+                                <input
+                                    type="date"
+                                    required
+                                    value={date}
+                                    min={version.effectiveFrom}
+                                    max={version.effectiveTo ?? undefined}
+                                    disabled={busy}
+                                    onChange={(e) => setDate(e.target.value)}
                                 />
                             </label>
-                        )}
-                    </div>
-                    <p>
-                        {t('Assessment basis')}: {bases[basis]}
-                    </p>
-                    <div className="financial-review-actions">
-                        <Button
-                            type="submit"
-                            size="sm"
-                            variant="primary"
-                            disabled={loading || needsRefresh}
-                            loading={busy}
-                        >
-                            {t('Request review')}
-                        </Button>
-                    </div>
-                </form>
-            )}
+                            <label className="financial-review-wide">
+                                <span>{t('Source edition or identifier')}</span>
+                                <input
+                                    required
+                                    maxLength={160}
+                                    value={edition}
+                                    disabled={busy}
+                                    onChange={(e) => setEdition(e.target.value)}
+                                />
+                                <small>
+                                    {t('Use a short identifier, not a link.')}
+                                </small>
+                            </label>
+                            <label>
+                                <span>{t('Rounding method')}</span>
+                                <select
+                                    aria-label={t('Rounding method')}
+                                    required
+                                    value={rounding}
+                                    disabled={busy}
+                                    onChange={(e) => {
+                                        setRounding(
+                                            e.target.value as Rounding | '',
+                                        );
+                                        setScale('');
+                                    }}
+                                >
+                                    <option value="">
+                                        {t('Choose a rounding method')}
+                                    </option>
+                                    {Object.entries(roundingNames).map(
+                                        ([value, label]) => (
+                                            <option key={value} value={value}>
+                                                {label}
+                                            </option>
+                                        ),
+                                    )}
+                                </select>
+                            </label>
+                            {rounding && rounding !== 'none' && (
+                                <label>
+                                    <span>{t('Decimal places')}</span>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        max="4"
+                                        step="1"
+                                        required
+                                        value={scale}
+                                        disabled={busy}
+                                        onChange={(e) =>
+                                            setScale(e.target.value)
+                                        }
+                                    />
+                                </label>
+                            )}
+                        </div>
+                        <p>
+                            {t('Assessment basis')}: {bases[basis]}
+                        </p>
+                        <div className="financial-review-actions">
+                            <Button
+                                type="submit"
+                                size="sm"
+                                variant="primary"
+                                disabled={loading || needsRefresh}
+                                loading={busy}
+                            >
+                                {t('Request review')}
+                            </Button>
+                        </div>
+                    </form>
+                )}
             {review?.canDecide &&
                 review.state === 'pending' &&
                 !needsRefresh && (

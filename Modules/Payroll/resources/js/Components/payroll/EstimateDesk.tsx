@@ -5,6 +5,11 @@ import { HelpTip } from '@/components/v11/HelpTip';
 import { Panel } from '@/components/v11/Panel';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
+import {
+    closeReviewTarget,
+    reviewTarget,
+} from '@/lib/configuration-review-target';
+import { usePage } from '@inertiajs/react';
 import { ArrowLeft, Calculator } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import '../../../css/payroll-estimates.css';
@@ -616,7 +621,12 @@ export function EstimateDesk({
     const { t } = useT();
     const message = useEstimateMessage();
     const api = base + '/estimate-setup';
-    const [scope, setScope] = useState<Scope>({ entity: null, date: today });
+    const { url } = usePage();
+    const linkedReview = reviewTarget(url);
+    const [scope, setScope] = useState<Scope>({
+        entity: linkedReview?.entityId ?? null,
+        date: today,
+    });
     const [reload, refresh] = useState(0);
     const [selectedReview, selectReview] = useState<{
         entityId: number;
@@ -646,6 +656,9 @@ export function EstimateDesk({
     const current = answer?.key === key ? answer : undefined;
     const context = current?.setup;
     const scopeChoices = context ?? (!current ? answer?.setup : undefined);
+    const linkedReviewEntity = context?.entityChoices.find(
+        (item) => item.id === linkedReview?.entityId,
+    );
     const reviewEntity = context?.entityChoices.find(
         (item) => item.id === selectedReview?.entityId,
     );
@@ -777,12 +790,23 @@ export function EstimateDesk({
                     <Preview base={api} setup={context} />
                 </div>
             )}
+            {linkedReview && linkedReviewEntity && (
+                <FinancialConfigurationReview
+                    key={`linked:${linkedReviewEntity.id}:${linkedReview.versionId}`}
+                    endpoint={`${api}/parameters/${linkedReview.versionId}/review`}
+                    entity={linkedReviewEntity}
+                    versionId={linkedReview.versionId}
+                    today={today}
+                    close={() => closeReviewTarget(url)}
+                />
+            )}
             {selectedReview &&
                 reviewEntity &&
                 context?.entityId === reviewEntity.id && (
                     <FinancialConfigurationReview
                         key={`${reviewEntity.id}:${selectedReview.version.id}`}
                         endpoint={`${api}/parameters/${selectedReview.version.id}/review`}
+                        versionId={selectedReview.version.id}
                         entity={reviewEntity}
                         version={{
                             ...selectedReview.version,

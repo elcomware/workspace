@@ -1,4 +1,9 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
+import { FinancialConfigurationReview } from '@/components/v11/FinancialConfigurationReview';
+import {
+    closeReviewTarget,
+    reviewTarget,
+} from '@/lib/configuration-review-target';
 import { ChartNoAxesCombined } from 'lucide-react';
 import { Combobox } from '@/components/v11/Controls';
 import { useFormat } from '@/lib/format';
@@ -41,6 +46,8 @@ type Props = FinanceShared & {
 export default function FinanceIndex(props: Props) {
     const f = useFormat();
     const { t } = useT();
+    const { url } = usePage();
+    const linkedReview = reviewTarget(url);
     const titles: Record<string, string> = {
         overview: t('Finance overview'),
         banking: t('Bank and cash'),
@@ -183,6 +190,18 @@ export default function FinanceIndex(props: Props) {
                 {section === 'invoices' && ctx && (
                     <InvoicesSection ctx={ctx} entity={entity} />
                 )}
+                {section === 'invoices' &&
+                    ctx?.canManage &&
+                    linkedReview?.entityId === entity.id && (
+                        <FinancialConfigurationReview
+                            key={`${entity.id}:${linkedReview.versionId}`}
+                            endpoint={`${base}/tax-estimate-policies/${linkedReview.versionId}/review`}
+                            entity={entity}
+                            versionId={linkedReview.versionId}
+                            today={props.today}
+                            close={() => closeReviewTarget(url)}
+                        />
+                    )}
                 {section === 'journals' && data && (
                     <JournalsSection
                         shared={props}

@@ -17,6 +17,7 @@ import {
 import { useState, type FormEvent } from 'react';
 
 import type { AccessPageProps, PublicContact } from '../types';
+import { ProtectedConfigurationReviews } from './ProtectedConfigurationReviews';
 
 const same = (a: PublicContact, b: PublicContact) =>
     a.organisation === b.organisation &&
@@ -35,6 +36,7 @@ export function settingsTab(url: string): SettingsTab {
 type Props = Pick<
     AccessPageProps,
     | 'organization'
+    | 'approvals'
     | 'contact'
     | 'members'
     | 'invitations'
@@ -62,7 +64,15 @@ export function SettingsDesk({
                         can={props.capabilities.manageOrganisation}
                     />
                 </div>
-                {active === 'access' && <TeamAccess base={base} {...props} />}
+                {active === 'access' && (
+                    <>
+                        <ProtectedConfigurationReviews
+                            work={`/work/${props.organization.slug}`}
+                            approvals={props.approvals}
+                        />
+                        <TeamAccess base={base} {...props} />
+                    </>
+                )}
                 {active === 'permissions' && (
                     <Permissions base={base} {...props} />
                 )}
