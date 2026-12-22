@@ -7,6 +7,7 @@ use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Access\Models\Permission;
@@ -18,8 +19,10 @@ use Modules\Media\Models\MediaLibrary;
 use Modules\Media\Services\LibraryIngest;
 use Modules\Media\Services\MediaStorage;
 use Modules\Portal\Actions\GrantPortalAccess;
+use Modules\Portal\Services\ProjectBranding;
 use Modules\Sales\Actions\CreateAccount;
 use Modules\Sales\Actions\CreateContact;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Tests\TestCase;
 
 final class ProjectBrandingTest extends TestCase
@@ -98,6 +101,18 @@ final class ProjectBrandingTest extends TestCase
         $this->get($live.'/branding/cover')->assertOk();
         $grant->update(['revoked_at' => now()]);
         $this->get($live.'/branding/cover')->assertForbidden();
+
+        // The actor was hydrated as verified before the write waited for its lock.
+        $actor->load('user');
+        $this->assertTrue($actor->user->hasVerifiedEmail());
+        DB::table('users')->where('id', $actor->user_id)->update(['email_verified_at' => null]);
+        try {
+            app(ProjectBranding::class)->save($org, $actor, $north->id, ['logo' => null, 'cover' => null], 4);
+            $this->fail('Branding writes must recheck current user verification under the lock.');
+        } catch (HttpExceptionInterface $exception) {
+            $this->assertSame(403, $exception->getStatusCode());
+        }
+        $this->assertDatabaseHas('portal_project_branding', ['organization_id' => $org->id, 'project_id' => $north->id, 'cover_version_id' => $northSafe, 'revision' => 4]);
     }
 
     private function image(Organization $org, Membership $actor, Project $project, string $folder, string $name, int $colour): int

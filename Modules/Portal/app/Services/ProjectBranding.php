@@ -54,7 +54,12 @@ final class ProjectBranding
             DB::table('portal_project_branding')->insertOrIgnore(['organization_id' => $organization->id, 'project_id' => $project, 'created_at' => now(), 'updated_at' => now()]);
             $row = $query->lockForUpdate()->first();
             abort_if($row === null, 404);
-            abort_unless($actor->organization_id === $organization->id && $this->access->hasPermission($actor->user, $organization, 'portal.manage'), 403);
+            abort_unless($actor->organization_id === $organization->id, 403);
+            // A request waiting for the branding lock may hold a preloaded User
+            // whose email verification has since been reset.
+            $user = $actor->user()->first();
+            abort_unless($user !== null && $this->access->hasPermission($user, $organization, 'portal.manage'), 403);
+            $actor->setRelation('user', $user);
 
             $current = $this->settings($organization->id, $project);
             if ($revision !== $current['revision']) {
