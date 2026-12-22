@@ -1,5 +1,6 @@
 import './account-settings.css';
 import { Link, usePage } from '@inertiajs/react';
+import { msg, useT } from '@/lib/i18n';
 import {
     Laptop,
     ShieldCheck,
@@ -31,14 +32,14 @@ type SharedProps = {
 };
 
 const tabs = [
-    { label: 'Profile', href: '/settings/profile', Icon: UserRound },
+    { label: msg('Profile'), href: '/settings/profile', Icon: UserRound },
     {
-        label: 'Preferences',
+        label: msg('Preferences'),
         href: '/settings/appearance',
         Icon: SlidersHorizontal,
     },
-    { label: 'Security', href: '/settings/security', Icon: ShieldCheck },
-    { label: 'Sessions', href: '/settings/sessions', Icon: Laptop },
+    { label: msg('Security'), href: '/settings/security', Icon: ShieldCheck },
+    { label: msg('Sessions'), href: '/settings/sessions', Icon: Laptop },
 ];
 
 const initials = (name: string) =>
@@ -51,30 +52,31 @@ const initials = (name: string) =>
         .toUpperCase() || '?';
 
 export default function SettingsLayout({ children }: PropsWithChildren) {
+    const { t } = useT();
     const { isCurrentOrParentUrl } = useCurrentUrl();
     const { auth, account, workspace } = usePage<SharedProps>().props;
 
-    const name = account?.name || auth.user?.name || 'User';
+    const name = account?.name || auth.user?.name || t('User');
     const email = account?.email || auth.user?.email || '';
     const avatar =
         account?.avatar ??
         (auth.user?.avatar ? String(auth.user.avatar) : null);
-    const role = account?.role || workspace?.role || 'Member';
+    const role = account?.role || workspace?.role || t('Member');
     const org =
         account?.organization ||
         workspace?.currentOrganization?.name ||
         workspace?.organizations?.[0]?.name ||
-        'Workspace';
+        t('Workspace');
     const has2fa = Boolean(
         account?.two_factor_enabled ?? auth.user?.two_factor_confirmed_at,
     );
 
     return (
         <div className="ac-page">
-            <h1>My account</h1>
+            <h1>{t('My account')}</h1>
             <nav
                 className="suite-tabs ws-view-strip"
-                aria-label="Account settings"
+                aria-label={t('Account settings')}
             >
                 {tabs.map(({ label, href, Icon }) => {
                     const active = isCurrentOrParentUrl(href);
@@ -85,14 +87,14 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                             aria-current={active ? 'page' : undefined}
                         >
                             <Icon size={16} />
-                            {label}
+                            {t(label)}
                         </Link>
                     );
                 })}
             </nav>
 
             <div className="ac-grid">
-                <aside aria-label="Account summary">
+                <aside aria-label={t('Account summary')}>
                     <span className="ac-avatar">
                         {avatar ? (
                             <img src={avatar} alt={name} />
@@ -109,7 +111,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                     </div>
                     <Link data-secured={has2fa} href="/settings/security">
                         <ShieldCheck size={16} />
-                        {has2fa ? '2FA enabled' : '2FA recommended'}
+                        {has2fa ? t('2FA enabled') : t('2FA recommended')}
                     </Link>
                 </aside>
 

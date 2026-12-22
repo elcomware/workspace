@@ -126,3 +126,41 @@
     min-height: 2rem;
     padding: 0.35rem 0.55rem;
 }
+
+#workspace .ac-preferences {
+    display: grid;
+    gap: 16px;
+}
+#workspace .ac-preferences .account-themes {
+    margin-top: 8px;
+}
+#workspace .ac-preferences .account-themes button {
+    min-height: 38px;
+}
+#workspace .ac-preferences .ac-pref-field {
+    display: grid;
+    align-content: start;
+    gap: 5px;
+    min-width: 0;
+}
+#workspace .ac-preferences .ac-pref-label {
+    font-size: var(--fs-md);
+    font-weight: 550;
+}
+#workspace .ac-grid .ac-preferences button.ew-help-tip {
+    padding: 0;
+    min-height: unset;
+    background: transparent;
+    box-shadow: none;
+}
+#workspace .ac-preferences .ac-note {
+    padding: 12px;
+}
+#workspace .ac-preferences .ac-note p {
+    overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+    #workspace .ac-preferences .account-themes button {
+        padding-inline: 8px;
+    }
+}

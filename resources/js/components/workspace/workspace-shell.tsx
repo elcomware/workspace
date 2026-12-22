@@ -220,7 +220,7 @@ export function WorkspaceShell({
     const title =
         current?.label ??
         breadcrumbs[breadcrumbs.length - 1]?.title ??
-        model.label;
+        (here.path.startsWith('/settings/') ? t('My account') : model.label);
 
     const userName = auth.user?.name ?? t('User');
     const userRole = model.role;
