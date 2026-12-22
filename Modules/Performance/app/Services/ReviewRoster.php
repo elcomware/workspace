@@ -16,7 +16,7 @@ final class ReviewRoster
      * Read-only launch proposal; no assignment or permission is granted here.
      * The date uses the application's local calendar; past reporting lines require confirmation.
      *
-     * @return array{subjects: list<array{employee_id: int, name: string, unit_id: int|null, manager_id: int|null, manager_source: string, peer_id: null}>, reviewers: list<array{employee_id: int, name: string}>, options: array{individual: list<array{id:int, name:string}>, team: list<array{id:int, name:string}>, unit: list<array{id:int, name:string}>}}|null
+     * @return array{subjects: list<array{employee_id: int, name: string, unit_id: int|null, manager_id: int|null, manager_source: string, peer_id: null}>, reviewers: list<array{employee_id: int, name: string}>, fingerprint: string, options: array{individual: list<array{id:int, name:string}>, team: list<array{id:int, name:string}>, unit: list<array{id:int, name:string}>}}|null
      */
     public function preview(int $organizationId, string $date, string $scope, ?int $id = null, bool $includeDescendants = false): ?array
     {
@@ -115,7 +115,20 @@ final class ReviewRoster
             return null;
         }
 
+        // Canonical preview identity detects scope, subject, suggestion and eligibility changes.
+        $fingerprintRows = array_map(static fn (array $row): array => [
+            $row['employee_id'], $row['unit_id'], $row['manager_id'], $row['manager_source'],
+        ], $rows);
+        usort($fingerprintRows, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
+        $reviewerIds = array_column($reviewers, 'employee_id');
+        sort($reviewerIds);
+        $fingerprint = hash('sha256', json_encode([
+            $organizationId, $date, $scope, $id, $scope === 'unit' && $includeDescendants,
+            $fingerprintRows, $reviewerIds,
+        ], JSON_THROW_ON_ERROR));
+
         return [
+            'fingerprint' => $fingerprint,
             'subjects' => $rows,
             'reviewers' => $reviewers,
             'options' => [
