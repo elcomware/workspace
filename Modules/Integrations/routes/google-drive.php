@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Modules\Integrations\Http\Controllers\GoogleDriveConnectionController;
+use Modules\Integrations\Http\Controllers\GoogleDriveCopyController;
 
 Route::middleware(['auth', 'verified', 'org.member'])
     ->prefix('/work/{organization:slug}/integrations/connections/google')
@@ -9,6 +10,8 @@ Route::middleware(['auth', 'verified', 'org.member'])
     ->group(function (): void {
         Route::get('/', [GoogleDriveConnectionController::class, 'status'])->name('status');
         Route::post('/connect', [GoogleDriveConnectionController::class, 'connect'])->middleware('throttle:5,1')->name('connect');
+        Route::get('/documents', [GoogleDriveCopyController::class, 'index'])->name('documents');
+        Route::post('/copies', [GoogleDriveCopyController::class, 'store'])->middleware('throttle:8,1')->name('copy');
         Route::delete('/', [GoogleDriveConnectionController::class, 'disconnect'])->middleware('throttle:10,1')->name('disconnect');
     });
 
