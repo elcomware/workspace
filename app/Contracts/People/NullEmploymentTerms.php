@@ -14,6 +14,11 @@ final class NullEmploymentTerms implements EmploymentTerms
         return null;
     }
 
+    public function lock(int $organizationId, int $contractId): ?EmploymentTerm
+    {
+        return null;
+    }
+
     public function estimateChoices(int $organizationId): array
     {
         return [];

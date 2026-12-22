@@ -95,7 +95,8 @@ final class DraftPayrollEstimates
             $entity = $this->entities->lock($organization->id, $entityId);
             abort_if($entity === null, 404);
             $who = $this->currentManager($organization, $actor, 'access.manage');
-            $term = $this->terms->find($organization->id, $data['employment_contract_id']);
+            self::requireActiveEntity($entity);
+            $term = $this->terms->lock($organization->id, $data['employment_contract_id']);
             abort_if($term === null, 404);
             if (! self::covers($data['effective_from'], $term->starts, $term->ends)) {
                 throw ValidationException::withMessages(['effective_from' => __('The assertion must begin within the selected employment term.')]);
@@ -125,6 +126,7 @@ final class DraftPayrollEstimates
             $entity = $this->entities->lock($organization->id, $entityId);
             abort_if($entity === null, 404);
             $who = $this->currentManager($organization, $actor, 'payroll.manage');
+            self::requireActiveEntity($entity);
             $row = PayrollEstimateParameterVersion::query()->create([
                 ...$data,
                 'organization_id' => $organization->id,
@@ -222,6 +224,13 @@ final class DraftPayrollEstimates
     private static function covers(string $date, string $starts, ?string $ends): bool
     {
         return $starts <= $date && ($ends === null || $date <= $ends);
+    }
+
+    private static function requireActiveEntity(LegalEntitySummary $entity): void
+    {
+        if ($entity->status !== 'active') {
+            throw ValidationException::withMessages(['entity' => __('Choose an active legal entity.')]);
+        }
     }
 
     private function currentManager(Organization $org, Membership $actor, string $permission): Membership
