@@ -75,9 +75,21 @@ final class DatabaseJurisdictionPacks implements JurisdictionPacks
                 return [];
             }
 
+            // Read only this ancestry in one query, then preserve the original
+            // framework-to-country overlay order (the nearest pack wins).
+            $rowsByPack = JurisdictionPackAccount::query()
+                ->whereIn('pack_code', array_map(static fn (PackSummary $pack): string => $pack->code, $chain))
+                ->orderBy('code')
+                ->get()
+                ->groupBy('pack_code');
             $map = [];
             foreach (array_reverse($chain) as $pack) {
-                $rows = JurisdictionPackAccount::query()->where('pack_code', $pack->code)->orderBy('code')->get();
+                $rows = $rowsByPack->get($pack->code, collect());
+                // Dated versions can share one code. Preserve the legacy
+                // single-pack tie lookup rather than invent a new date rule.
+                if ($rows->unique('code')->count() !== $rows->count()) {
+                    $rows = JurisdictionPackAccount::query()->where('pack_code', $pack->code)->orderBy('code')->get();
+                }
                 foreach ($rows as $row) {
                     $map[$row->code] = [
                         'code' => $row->code,
