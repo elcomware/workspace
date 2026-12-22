@@ -93,3 +93,9 @@ foreign keys and lookup indexes.
   hosted/bilingual release proof. Protect web/access logs for the emailed
   bearer URL path as part of host readiness; ordinary app props, audit rows
   and session do not contain it.
+
+## Final shell and cached-production smoke
+
+The rebuilt client invitation page and guest login were tested in Chromium at 390 pixels: no staff shell, workspace search or overflow. Correct acceptance reached the authorized project in the existing ClientShell. The owner received the corrected mobile screenshot.
+
+A distinct disposable production-mode clone loaded config:cache and route:cache successfully, preserved named registration helpers and invitation routes, returned /up 200, GET registration 404 and CSRF-valid POST registration 404 with no identity created, and showed no Create account action on sign-in. Array mail was configured and no external reset/reputation request was attempted. This verifies cached application policy, not real hosting, reputation service connectivity or recovered production secrets.
