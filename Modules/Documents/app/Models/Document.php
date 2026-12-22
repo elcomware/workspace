@@ -20,6 +20,8 @@ use Illuminate\Support\Carbon;
  * @property string $kind
  * @property string $title
  * @property string $status
+ * @property string|null $studio_create_attempt
+ * @property string|null $studio_create_fingerprint
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */

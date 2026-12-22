@@ -149,7 +149,8 @@ final class DocumentsController
 
         $data = $request->validate([
             'ready' => ['required', 'boolean'],
-            'base_revision' => ['nullable', 'integer', 'min:1'],
+            'base_revision' => [$document === null ? 'nullable' : 'required', 'integer', 'min:1'],
+            'create_attempt' => $document === null ? ['required', 'uuid:4'] : ['prohibited'],
             'draft' => ['required', 'array'],
             'draft.kind' => ['required', Rule::in(DocumentsDashboardData::FORMATS)],
             'draft.title' => ['required', 'string', 'max:255'],
@@ -185,11 +186,12 @@ final class DocumentsController
             $draft,
             (bool) $data['ready'],
             isset($data['base_revision']) ? (int) $data['base_revision'] : null,
+            $document === null ? strtolower((string) $data['create_attempt']) : null,
         );
 
         Inertia::flash('toast', [
             'type' => 'success',
-            'message' => $data['ready'] ? 'Document marked ready' : 'Document version saved',
+            'message' => $data['ready'] ? __('Document marked ready') : __('Document version saved'),
         ]);
         Inertia::flash('savedDocument', [
             'id' => (string) $version->document_id,
@@ -222,7 +224,7 @@ final class DocumentsController
 
         Inertia::flash('toast', [
             'type' => 'success',
-            'message' => $data['archive'] ? 'Documents archived' : 'Documents reopened',
+            'message' => $data['archive'] ? __('Documents archived') : __('Documents reopened'),
         ]);
 
         return back();
@@ -267,7 +269,7 @@ final class DocumentsController
             'uses' => $uses,
         ]);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Team letterhead saved']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Team letterhead saved')]);
         Inertia::flash('savedBrandId', 'b'.$saved->id);
 
         return back();
@@ -302,7 +304,7 @@ final class DocumentsController
             ],
         ]);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Team template saved']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Team template saved')]);
         Inertia::flash('savedTemplateId', 't'.$saved->id);
 
         return back();
