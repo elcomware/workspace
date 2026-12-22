@@ -7,6 +7,7 @@ import { Panel } from '@/components/v11/Panel';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { MONTHS } from '../../Components/access/entity-helpers';
+import { EntityAccountingCalendar } from '../../Components/desk/EntityAccountingCalendar';
 import '../../Components/desk/calendars.css';
 
 type Window = { start: string; end: string; startMonth: number };
@@ -43,6 +44,8 @@ export default function Calendars({
     const f = useFormat();
     const base = `/work/${organization.slug}/access`;
     const [editing, setEditing] = useState(false);
+    const [selected, setSelected] = useState<number | null>(null);
+    const activeEntity = entities.find((item) => item.id === selected);
     const form = useForm({
         start_month: '',
         effective_from: nextEffective ?? today,
@@ -286,21 +289,47 @@ export default function Calendars({
                                             {years(entity.start, entity.end)}
                                         </small>
                                     </div>
-                                    <Link
-                                        href={`${base}/entities?open=${entity.id}`}
-                                        aria-label={`${t('Open legal entity')}: ${entity.name}`}
-                                    >
-                                        <ArrowUpRight
-                                            size={16}
-                                            aria-hidden="true"
-                                        />{' '}
-                                        {t('Open legal entity')}
-                                    </Link>
+                                    <div className="calendar-entity-actions">
+                                        <Button
+                                            size="sm"
+                                            variant="ghost"
+                                            aria-expanded={
+                                                selected === entity.id
+                                            }
+                                            aria-label={`${t('Accounting calendar')}: ${entity.name}`}
+                                            onClick={() =>
+                                                setSelected((current) =>
+                                                    current === entity.id
+                                                        ? null
+                                                        : entity.id,
+                                                )
+                                            }
+                                        >
+                                            {t('Accounting calendar')}
+                                        </Button>
+                                        <Link
+                                            href={`${base}/entities?open=${entity.id}`}
+                                            aria-label={`${t('Open legal entity')}: ${entity.name}`}
+                                        >
+                                            <ArrowUpRight
+                                                size={16}
+                                                aria-hidden="true"
+                                            />{' '}
+                                            {t('Open legal entity')}
+                                        </Link>
+                                    </div>
                                 </li>
                             ))}
                         </ul>
                     ) : (
                         <p>{t('No active legal entities.')}</p>
+                    )}
+                    {activeEntity && (
+                        <EntityAccountingCalendar
+                            key={activeEntity.id}
+                            href={`${base}/calendars/entities/${activeEntity.id}`}
+                            name={activeEntity.name}
+                        />
                     )}
                 </Panel>
             </div>
