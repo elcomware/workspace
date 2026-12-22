@@ -1,5 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { CalendarDays, Download } from 'lucide-react';
+import { CalendarDays } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '@/components/v11/Button';
 import { DateField } from '@/components/v11/DateField';
@@ -9,6 +9,10 @@ import { field } from '@/lib/form';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { financeUrl } from './books';
+import {
+    ManagementReportActions,
+    ManagementReportPrintHeader,
+} from './ManagementReportPrint';
 import {
     CurrencyReportNotice,
     type CurrencyReportIssue,
@@ -260,8 +264,30 @@ export function PostedCashMovementsSection({
     const title = t('Posted cash movements');
 
     return (
-        <div className="income-statement" aria-busy={!current}>
+        <div
+            className="income-statement"
+            aria-busy={!current}
+            data-finance-print-report={report ? '' : undefined}
+        >
+            {report && (
+                <ManagementReportPrintHeader
+                    title={title}
+                    context={t(
+                        'Posted cash accounts only. Not a statutory cash-flow statement.',
+                    )}
+                    entity={entity.name}
+                    currency={report.currency}
+                    period={{
+                        label: t('Reporting period'),
+                        value: t(':from to :to', {
+                            from: f.date(report.from),
+                            to: f.date(report.through),
+                        }),
+                    }}
+                />
+            )}
             <Panel
+                className="finance-report-controls"
                 title={
                     <span className="income-statement-title">
                         {title}
@@ -275,18 +301,7 @@ export function PostedCashMovementsSection({
                 description={t(
                     'Posted cash accounts only. Not a statutory cash-flow statement.',
                 )}
-                actions={
-                    report && (
-                        <a
-                            className="v-button v-secondary v-size-md"
-                            href={csv}
-                            download
-                        >
-                            <Download size={15} aria-hidden="true" />
-                            {t('Download CSV')}
-                        </a>
-                    )
-                }
+                actions={report && <ManagementReportActions csv={csv} />}
             >
                 {current?.state !== 'access' && (
                     <form

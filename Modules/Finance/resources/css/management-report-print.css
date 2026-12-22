@@ -1,0 +1,203 @@
+.finance-report-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--ws-gap, 10px);
+}
+.finance-report-print-header {
+    display: none;
+}
+
+@page workspace-management-report {
+    size: A4;
+    margin: 14mm 15mm 15mm;
+}
+
+@media print {
+    html:has([data-finance-print-report]),
+    body:has([data-finance-print-report]) {
+        color-scheme: only light !important;
+        background: Canvas !important;
+        color: CanvasText !important;
+    }
+    body:has([data-finance-print-report]) {
+        page: workspace-management-report;
+    }
+    body:has([data-finance-print-report])
+        :is(
+            .ws-root,
+            .ws-main,
+            .ws-canvas,
+            .fw-page,
+            .fw-reports,
+            [data-finance-print-report]
+        ) {
+        display: block !important;
+        inline-size: auto !important;
+        max-inline-size: none !important;
+        block-size: auto !important;
+        max-block-size: none !important;
+        min-block-size: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        box-shadow: none !important;
+        background: Canvas !important;
+    }
+    body:has([data-finance-print-report])
+        :is(
+            .income-report-picker,
+            .finance-report-controls,
+            .fw-head,
+            .ws-nav,
+            .ws-heading,
+            .ws-header
+        ) {
+        display: none !important;
+    }
+
+    [data-finance-print-report] {
+        --ink: CanvasText;
+        --quiet: color-mix(in srgb, CanvasText 72%, Canvas);
+        --rule: color-mix(in srgb, CanvasText 25%, Canvas);
+        --chip: color-mix(in srgb, CanvasText 7%, Canvas);
+        --surface: Canvas;
+        color: CanvasText;
+        font-size: 9.5pt;
+        line-height: 1.35;
+        print-color-adjust: exact;
+    }
+    [data-finance-print-report] .finance-report-print-header {
+        display: block;
+        margin-block-end: 0.85rem;
+        padding-block-end: 0.65rem;
+        border-block-end: 1.5pt solid CanvasText;
+        break-inside: avoid;
+    }
+    .finance-report-print-header .finance-report-print-brand {
+        margin: 0 0 0.22rem;
+        font-size: 9pt;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+    }
+    .finance-report-print-header h1 {
+        margin: 0 0 0.12rem;
+        color: CanvasText;
+        font-size: 19pt;
+        font-weight: 720;
+        line-height: 1.15;
+    }
+    [data-finance-print-report] .finance-report-print-header p {
+        margin: 0;
+        color: CanvasText !important;
+    }
+    .finance-report-print-header dl {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.35rem 0.75rem;
+        margin: 0.65rem 0 0;
+    }
+    .finance-report-print-header :is(dt, dd) {
+        margin: 0;
+        overflow-wrap: anywhere;
+    }
+    .finance-report-print-header dt {
+        color: var(--quiet);
+        font-size: 8pt;
+    }
+    .finance-report-print-header dd {
+        font-weight: 650;
+    }
+
+    [data-finance-print-report] .v-panel {
+        display: block;
+        overflow: visible;
+        min-block-size: 0;
+        margin: 0 0 0.8rem;
+        padding: 0;
+        color: CanvasText;
+        background: Canvas;
+        border: 0;
+        box-shadow: none;
+        break-inside: auto;
+    }
+    [data-finance-print-report] .v-panel-head {
+        margin: 0 0 0.22rem;
+        padding: 0;
+        break-after: avoid-page;
+    }
+    [data-finance-print-report] .v-panel-head h2 {
+        color: CanvasText;
+        font-size: 11.5pt;
+    }
+    [data-finance-print-report] .fw-notice {
+        margin: 0 0 0.55rem;
+        padding: 0.35rem 0.5rem;
+        color: CanvasText !important;
+        background: Canvas;
+        border: 1pt solid var(--rule);
+        box-shadow: none;
+        break-inside: avoid-page;
+    }
+    [data-finance-print-report] .income-statement-table {
+        display: table;
+        margin: 0;
+        inline-size: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+    }
+    [data-finance-print-report] .income-statement-table thead {
+        position: static;
+        display: table-header-group;
+        inline-size: auto;
+        block-size: auto;
+        overflow: visible;
+        clip-path: none;
+        white-space: normal;
+    }
+    [data-finance-print-report] .income-statement-table tbody {
+        display: table-row-group;
+    }
+    [data-finance-print-report] .income-statement-table tr {
+        display: table-row;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+        background: Canvas;
+        break-inside: avoid-page;
+    }
+    [data-finance-print-report] .income-statement-table tr > :is(th, td) {
+        display: table-cell;
+        padding: 0.25rem 0.35rem;
+        color: CanvasText;
+        background: Canvas;
+        border: 0;
+        border-block-end: 0.5pt solid var(--rule);
+        box-shadow: none;
+        vertical-align: top;
+    }
+    [data-finance-print-report]
+        .income-statement-table
+        tr[data-total]
+        > :is(th, td) {
+        background: var(--chip);
+        font-weight: 680;
+    }
+    [data-finance-print-report] .income-statement-table thead th {
+        font-size: 8.5pt;
+    }
+    [data-finance-print-report] .income-statement-table tbody th small {
+        display: inline;
+        margin-inline-end: 0.15em;
+        color: CanvasText;
+        font-size: inherit;
+    }
+    [data-finance-print-report] .income-statement-phone-label {
+        display: none;
+    }
+    [data-finance-print-report] .income-statement-table a {
+        color: inherit;
+        text-decoration: none;
+    }
+}

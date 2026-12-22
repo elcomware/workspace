@@ -1,5 +1,4 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { Download } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '@/components/v11/Button';
 import { DateField } from '@/components/v11/DateField';
@@ -13,6 +12,10 @@ import {
     type CurrencyReportIssue,
 } from './CurrencyReportNotice';
 import { financeUrl } from './books';
+import {
+    ManagementReportActions,
+    ManagementReportPrintHeader,
+} from './ManagementReportPrint';
 import '../../../css/income-statement.css';
 import '../../../css/management-balance-sheet.css';
 
@@ -327,8 +330,26 @@ export function ManagementBalanceSheetSection({
         <div
             className="income-statement management-balance-sheet"
             aria-busy={!result}
+            data-finance-print-report={position ? '' : undefined}
         >
+            {position && (
+                <ManagementReportPrintHeader
+                    title={t('Management balance sheet')}
+                    context={t('Posted books only. Not a statutory statement.')}
+                    entity={position.entity.name}
+                    currency={position.entity.currency}
+                    period={{
+                        label: t('Selected date'),
+                        value: f.date(position.asAt),
+                    }}
+                    comparison={{
+                        label: t('Prior-year date'),
+                        value: f.date(position.priorAsAt),
+                    }}
+                />
+            )}
             <Panel
+                className="finance-report-controls"
                 title={
                     <span className="income-statement-title">
                         {t('Management balance sheet')}
@@ -340,18 +361,7 @@ export function ManagementBalanceSheetSection({
                     </span>
                 }
                 description={t('Posted books only. Not a statutory statement.')}
-                actions={
-                    position && (
-                        <a
-                            className="v-button v-secondary v-size-md"
-                            href={csv}
-                            download
-                        >
-                            <Download size={15} aria-hidden="true" />{' '}
-                            {t('Download CSV')}
-                        </a>
-                    )
-                }
+                actions={position && <ManagementReportActions csv={csv} />}
             >
                 {result?.state !== 'access' && (
                     <form
