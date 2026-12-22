@@ -222,7 +222,9 @@ export function InvoiceRegister({
                               },
                           ]
                         : []),
-                    ...(i.status === 'Issued' && ctx.canManage
+                    ...(i.status === 'Issued' &&
+                    ctx.canManage &&
+                    !hasReviewedBilling([i])
                         ? [
                               {
                                   icon: actionIcons.payment,

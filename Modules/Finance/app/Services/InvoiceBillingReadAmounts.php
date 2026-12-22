@@ -104,7 +104,7 @@ final class InvoiceBillingReadAmounts
             $marker = $markers->get($invoice->id);
             if ($marker !== null) {
                 $result[$invoice->id] = $exact && $canReadFrozen ? $this->issued($invoice, $marker, $payments) : self::unavailable($invoice);
-            } elseif ($exact && ($legacy = $this->legacy($invoice)) !== null) {
+            } elseif ($exact && ($legacy = $this->legacy($invoice, $payments)) !== null) {
                 $result[$invoice->id] = $legacy;
             }
         }
@@ -151,8 +151,11 @@ final class InvoiceBillingReadAmounts
         ];
     }
 
-    /** @return ExactAmountRow|null */
-    private function legacy(Invoice $invoice): ?array
+    /**
+     * @param  Collection<int,Payment>  $payments
+     * @return ExactAmountRow|null
+     */
+    private function legacy(Invoice $invoice, Collection $payments): ?array
     {
         $gross = '0';
         $tax = '0';
@@ -171,7 +174,13 @@ final class InvoiceBillingReadAmounts
         // Legacy display convention: round total and tax independently to
         // cents, and round each visible receipt before summing its display value.
         foreach ($invoice->allocations as $allocation) {
-            if (! self::storedDecimal($allocation->amount) || bccomp($allocation->amount, '0', 4) < 0) {
+            $payment = $payments->get($allocation->payment_id);
+            if ($payment === null || $payment->organization_id !== $invoice->organization_id
+                || $payment->account_id !== $invoice->account_id || $payment->currency !== $invoice->currency
+                || $allocation->organization_id !== $invoice->organization_id || $allocation->invoice_id !== $invoice->id
+                || ! self::storedDecimal($allocation->amount) || bccomp($allocation->amount, '0', 4) < 0
+                || ! self::storedDecimal($payment->amount) || bccomp($allocation->amount, $payment->amount, 4) > 0) {
+                // Omit the exact candidate so mixed reviewed totals fail closed without changing legacy-only display.
                 return null;
             }
             $received = bcadd($received, bcadd($allocation->amount, '0.005', 2), 4);

@@ -184,6 +184,27 @@ final class IssuedInvoiceTaxBillingReadTest extends TestCase
         $this->assertSame('mixed_currency', $mixed['amountState'] ?? null);
         $this->assertNull($mixed['amount']);
         DB::table('invoices')->where('id', $legacy->id)->update(['currency' => $entity->currency]);
+        $legacyPayment = DB::table('payments')->insertGetId([
+            'organization_id' => $org->id, 'account_id' => $legacy->account_id, 'reference' => 'SYNTHETIC-LEGACY-RECEIPT',
+            'currency' => $entity->currency, 'paid_on' => '2026-06-10', 'method' => 'bank', 'amount' => '5.0000',
+        ]);
+        DB::table('allocations')->insert([
+            'organization_id' => $org->id, 'payment_id' => $legacyPayment, 'invoice_id' => $legacy->id, 'amount' => '5.0000',
+        ]);
+        $this->assertSame('10000000000000094.2309', $overview->attention($org->id, $entity->id, '2026-07-02', true)[0]['amount']);
+        foreach ([
+            ['currency' => 'USD'],
+            ['account_id' => $frozen->account_id],
+        ] as $mismatchedPayment) {
+            DB::table('payments')->where('id', $legacyPayment)->update($mismatchedPayment);
+            $untrusted = app(OverviewData::class)->attention($org->id, $entity->id, '2026-07-02', true)[0];
+            $this->assertSame('unavailable', $untrusted['amountState'] ?? null);
+            $this->assertNull($untrusted['amount']);
+            $row = collect(app(BillingBook::class)->invoices($org->id, $entity->id, true))->firstWhere('id', (string) $legacy->id);
+            $this->assertArrayNotHasKey('billingAmounts', $row);
+            $this->assertSame(5.0, $row['received']);
+            DB::table('payments')->where('id', $legacyPayment)->update(['currency' => $entity->currency, 'account_id' => $legacy->account_id]);
+        }
         DB::table('issued_invoice_tax_snapshots')->where('id', $snapshot)->update(['issued_reference' => 'Fictional mismatch']);
         $reviews = $overview->attention($org->id, $entity->id, '2026-07-03', true)[0];
         $this->assertSame('unavailable', $reviews['amountState'] ?? null);
