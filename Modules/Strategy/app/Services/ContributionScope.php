@@ -2,15 +2,31 @@
 
 namespace Modules\Strategy\Services;
 
+use App\Contracts\Access\AccessControl;
 use App\Contracts\Access\ReviewScopeDirectory;
 use App\Contracts\Access\ReviewScopeSnapshot;
 use App\Contracts\People\ReviewStaffDirectory;
 use App\Contracts\People\ReviewStaffMember;
+use App\Models\Membership;
+use App\Models\Organization;
+use Illuminate\Auth\Access\AuthorizationException;
 
 /** Shared effective roster facts; never derive a reporting line from a display name. */
 final class ContributionScope
 {
-    public function __construct(private readonly ReviewStaffDirectory $people, private readonly ReviewScopeDirectory $access) {}
+    public function __construct(private readonly ReviewStaffDirectory $people, private readonly ReviewScopeDirectory $access, private readonly AccessControl $control) {}
+
+    /** @return array{Membership,bool} */
+    public function actor(Organization $organization, Membership $actor): array
+    {
+        $member = $this->control->activeMembership($actor->user()->firstOrFail(), $organization);
+        if ($member === null || $member->id !== $actor->id) {
+            throw new AuthorizationException;
+        }
+        $permissions = $this->control->effectivePermissionCodes($member);
+
+        return [$member, in_array('strategy.manage', $permissions, true) || in_array('access.manage', $permissions, true)];
+    }
 
     /** @return array{structure:ReviewScopeSnapshot,staff:array<int, ReviewStaffMember>} */
     public function facts(int $organizationId, string $date): array
