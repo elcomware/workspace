@@ -36,6 +36,16 @@ final class FinanceEntities
         if (! LedgerAccount::query()->ofEntity($organization->id, $entity->id)->exists() && $this->packs->accounts($entity->packCode) !== []) {
             $this->apply->handle($organization, $entity->id);
         }
+        // Opening established books is a read. Only provisioning missing intervals
+        // requires a write lock; retain the locked recheck before any insert.
+        if ($entity->status !== 'active') {
+            return;
+        }
+        $window = $this->calendar->window($organization->id, $entity->id, now()->toDateString(), $entity->fiscalYearStartMonth);
+        if ($window === null || ! $this->calendar->hasMissingPeriods($organization->id, $entity->id, $window)) {
+            return;
+        }
+
         DB::transaction(function () use ($organization, $entity): void {
             $current = $this->entities->lock($organization->id, $entity->id);
             if ($current === null || $current->status !== 'active') {

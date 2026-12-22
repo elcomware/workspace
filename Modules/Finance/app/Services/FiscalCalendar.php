@@ -91,28 +91,45 @@ final class FiscalCalendar
     /** Populate a window already resolved while its legal entity was locked. */
     public function ensureWindow(int $organizationId, int $entityId, AccountingYearWindow $year): void
     {
+        foreach ($this->missingIntervals($organizationId, $entityId, $year) as $period) {
+            FiscalPeriod::create([
+                'organization_id' => $organizationId,
+                'legal_entity_id' => $entityId,
+                'starts' => $period['starts'],
+                'ends' => $period['ends'],
+                'status' => 'open',
+                'closed_by' => null,
+            ]);
+        }
+    }
+
+    /** Read-only check used to avoid taking a write lock for an already complete window. */
+    public function hasMissingPeriods(int $organizationId, int $entityId, AccountingYearWindow $year): bool
+    {
+        return $this->missingIntervals($organizationId, $entityId, $year) !== [];
+    }
+
+    /** @return list<array{starts: string, ends: string}> */
+    private function missingIntervals(int $organizationId, int $entityId, AccountingYearWindow $year): array
+    {
         $existing = FiscalPeriod::query()->ofEntity($organizationId, $entityId)
             ->whereDate('ends', '>=', $year->start)
             ->whereDate('starts', '<=', $year->end)
             ->get(['starts', 'ends']);
 
+        $missing = [];
         $cursor = Carbon::parse($year->start)->startOfDay();
         while ($cursor->toDateString() <= $year->end) {
             $from = $cursor->toDateString();
             $to = min($cursor->copy()->endOfMonth()->toDateString(), $year->end);
             $overlaps = $existing->contains(static fn (FiscalPeriod $p): bool => $p->starts->toDateString() <= $to && $p->ends->toDateString() >= $from);
             if (! $overlaps) {
-                FiscalPeriod::create([
-                    'organization_id' => $organizationId,
-                    'legal_entity_id' => $entityId,
-                    'starts' => $from,
-                    'ends' => $to,
-                    'status' => 'open',
-                    'closed_by' => null,
-                ]);
+                $missing[] = ['starts' => $from, 'ends' => $to];
             }
             $cursor->addMonthNoOverflow()->startOfMonth();
         }
+
+        return $missing;
     }
 
     /** The period that contains a date; the fiscal year's periods are created when none exists yet. */
