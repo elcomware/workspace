@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import { useT } from '@/lib/i18n';
 import { Archive, Building2, Check } from 'lucide-react';
 import { Button } from '@/components/v11/Button';
@@ -21,6 +22,7 @@ type SaveField = (
 export function EntityDetailPanel({
     selected,
     organizationName,
+    calendarsHref,
     countries,
     legalForms,
     saveField,
@@ -29,6 +31,7 @@ export function EntityDetailPanel({
 }: {
     selected: Entity;
     organizationName: string;
+    calendarsHref: string | null;
     countries: CountryChoice[];
     legalForms: string[];
     saveField: SaveField;
@@ -154,25 +157,12 @@ export function EntityDetailPanel({
                 </div>
                 <div className="le-field">
                     <span>{t('Fiscal year starts')}</span>
-                    <Combobox
-                        label={t('Fiscal year start month')}
-                        value={String(selected.fiscal_year_start_month)}
-                        options={MONTHS.map((month, index) => ({
-                            value: String(index + 1),
-                            label: t(month),
-                        }))}
-                        onChange={(next) =>
-                            saveField(
-                                selected,
-                                t('Fiscal year start saved'),
-                                { fiscal_year_start_month: Number(next) },
-                                {
-                                    fiscal_year_start_month:
-                                        selected.fiscal_year_start_month,
-                                },
-                            )
-                        }
-                    />
+                    <strong>
+                        {t(MONTHS[selected.fiscal_year_start_month - 1])}
+                    </strong>
+                    {calendarsHref && (
+                        <Link href={calendarsHref}>{t('View calendars')}</Link>
+                    )}
                 </div>
                 <div className="le-field">
                     <span>{t('Tax ID (NIF)')}</span>

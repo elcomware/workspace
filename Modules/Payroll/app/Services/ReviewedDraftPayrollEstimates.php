@@ -55,6 +55,23 @@ final class ReviewedDraftPayrollEstimates
         return $member;
     }
 
+    /** The caller provides the newest version after ranking the entire contract history. */
+    public function isEmployerCandidate(Organization $org, LegalEntitySummary $entity, PayrollEstimateEmployer $version, string $start, string $end): bool
+    {
+        $term = $this->terms->find($org->id, $version->employment_contract_id);
+
+        return $term !== null && self::covers($term, $start, $end)
+            && $this->effectiveActivation($org, $entity->id, FinancialConfigurationKind::PayrollEmployer, $version,
+                $this->authority($org, $entity, $version, $term), $start, $end) !== null;
+    }
+
+    /** The caller provides the newest version after ranking the selected entity and code. */
+    public function isParameterCandidate(Organization $org, LegalEntitySummary $entity, PayrollEstimateParameterVersion $version, string $start, string $end): bool
+    {
+        return $this->effectiveActivation($org, $entity->id, FinancialConfigurationKind::Payroll, $version,
+            $this->authority($org, $entity, $version, null), $start, $end) !== null;
+    }
+
     /** @return array<string,mixed> */
     public function state(Organization $org, Membership $actor, int $entityId, FinancialConfigurationKind $kind, int $versionId): array
     {

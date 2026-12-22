@@ -25,7 +25,8 @@ export default function LegalEntitiesIndex({
     entities,
     countries,
     legalForms,
-}: Props) {
+    canManageCalendars,
+}: Props & { canManageCalendars: boolean }) {
     const { t } = useT();
     const base = `/work/${organization.slug}/access`;
     const query = readQuery();
@@ -185,6 +186,11 @@ export default function LegalEntitiesIndex({
                             <EntityDetailPanel
                                 selected={selected}
                                 organizationName={organization.name}
+                                calendarsHref={
+                                    canManageCalendars
+                                        ? `${base}/calendars#accounting`
+                                        : null
+                                }
                                 countries={countries}
                                 legalForms={legalForms}
                                 saveField={saveField}

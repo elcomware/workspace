@@ -1,10 +1,11 @@
 import './settings.css';
 import { DataTable } from '@/components/v11/DataTable';
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import {
     Building2,
+    CalendarRange,
     Plus,
     Trash2,
     ArrowUp,
@@ -52,12 +53,22 @@ export function SettingsDesk({
     active,
     ...props
 }: Props & { active: SettingsTab }) {
+    const { t } = useT();
     const base = `/work/${props.organization.slug}/access`;
 
     return (
         <div className="ws-set org-settings">
             <div className="ws-box ws-prefs">
                 <div hidden={active !== 'organisation'}>
+                    {props.capabilities.manageOrganisation && (
+                        <Link
+                            href={`${base}/calendars`}
+                            className="v-button v-secondary v-size-sm"
+                        >
+                            <CalendarRange size={16} aria-hidden="true" />{' '}
+                            {t('Calendars')}
+                        </Link>
+                    )}
                     <ContactSettings
                         base={base}
                         contact={props.contact}

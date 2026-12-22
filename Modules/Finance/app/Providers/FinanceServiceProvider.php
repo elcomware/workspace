@@ -2,6 +2,7 @@
 
 namespace Modules\Finance\Providers;
 
+use App\Contracts\Calendar\AccountingYearEvidence;
 use App\Contracts\Finance\BillingLedger;
 use App\Contracts\Finance\ClientInvoices;
 use App\Contracts\Finance\EntityMonetaryEvidence;
@@ -11,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Modules\Finance\Console\ApplyChart;
 use Modules\Finance\Models\Invoice;
 use Modules\Finance\Models\Voucher;
+use Modules\Finance\Services\Contracts\FinanceAccountingYearEvidence;
 use Modules\Finance\Services\Contracts\FinanceBillingLedger;
 use Modules\Finance\Services\Contracts\FinanceMediaSpace;
 use Modules\Finance\Services\Contracts\FinanceMonetaryEvidence;
@@ -47,6 +49,7 @@ class FinanceServiceProvider extends ModuleServiceProvider
         parent::register();
 
         $this->app->tag([FinanceMediaSpace::class], 'media.space_providers');
+        $this->app->tag([FinanceAccountingYearEvidence::class], AccountingYearEvidence::TAG);
     }
 
     public function boot(): void

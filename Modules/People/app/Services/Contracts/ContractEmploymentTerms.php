@@ -40,9 +40,10 @@ final class ContractEmploymentTerms implements EmploymentTerms
         return $contract === null ? null : $this->find($organizationId, $contractId);
     }
 
-    public function estimateChoices(int $organizationId): array
+    public function estimateChoices(int $organizationId, ?array $contractIds = null): array
     {
         $choices = $this->query($organizationId)
+            ->when($contractIds !== null, fn (Builder $query) => $query->whereIntegerInRaw('employment_contracts.id', $contractIds ?? []))
             ->select(['employment_contracts.id', 'employees.legal_name', 'employment_contracts.starts', 'employment_contracts.ends',
                 'employment_contracts.frequency', 'employment_contracts.currency'])
             ->orderBy('employees.legal_name')->orderBy('employment_contracts.id')->get()
