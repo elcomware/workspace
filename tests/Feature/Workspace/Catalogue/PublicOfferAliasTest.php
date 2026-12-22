@@ -125,3 +125,50 @@ it('binds intake to the exact published identity and fails closed if an adapter 
         expect($saved->brief['offers'])->toBe($ids)->not->toContain($hidden->id);
     }
 });
+
+it('shows only the exact public offer in its published language and removes it when hidden', function () {
+    [$org, $actor, $group] = publicAliasFixture('offer-detail-site');
+    [$foreign, , $foreignGroup] = publicAliasFixture('offer-detail-other');
+    config(['app.public_site_organization' => $org->slug, 'app.url' => 'https://public.example.test', 'inertia.ssr.enabled' => false]);
+    $save = app(SaveOfferEntry::class);
+    $offer = legacyPublicAlias($org, $group, 'sample_offer', true, false);
+    $copy = ['service' => 'technology', 'price' => 125000, 'en' => ['title' => 'Published English', 'summary' => 'Clear scope', 'body' => 'First item', 'before' => 'Prepare'], 'fr' => ['title' => 'Offre publiée', 'summary' => 'Périmètre clair', 'body' => 'Premier élément']];
+    $save->handle($org, $actor, $offer, $copy, 'publish');
+    $save->handle($org, $actor, $offer, array_replace($copy, ['en' => ['title' => 'Unpublished draft']]), 'draft');
+    legacyPublicAlias($foreign, $foreignGroup, 'foreign_only', true, true);
+    legacyPublicAlias($org, $group, 'draft_only', true, false);
+    legacyPublicAlias($org, $group, 'ambiguous_offer', true, true);
+    legacyPublicAlias($org, $group, 'ambiguous-offer', false, false);
+
+    $this->get('/en/offers/sample-offer/?campaign=ignored')->assertOk()
+        ->assertSee('<link rel="canonical" href="https://public.example.test/en/offers/sample-offer/">', false)
+        ->assertSee('<link rel="alternate" hreflang="fr" href="https://public.example.test/fr/offers/sample-offer/">', false)
+        ->assertInertia(fn ($page) => $page->component('site/offer')->where('offer.id', 'sample-offer')->where('offer.title', 'Published English')->where('offer.summary', 'Clear scope')->where('offer.body', 'First item')->where('offer.price', 125000)->missing('offer.catalogueId')->missing('offer.draft'));
+    $this->get('/fr/offers/sample-offer/')->assertOk()->assertInertia(fn ($page) => $page->where('offer.title', 'Offre publiée')->where('offer.body', 'Premier élément'));
+    foreach (['sample_offer', 'foreign-only', 'draft-only', 'ambiguous-offer', 'Sample-offer', 'sample-offer/extra'] as $miss) {
+        $this->get('/en/offers/'.$miss.'/')->assertNotFound()->assertSee('<meta name="robots" content="noindex">', false);
+    }
+    $englishOnly = legacyPublicAlias($org, $group, 'english_only', true, true);
+    $englishOnly->forceFill(['published_content' => ['en' => ['title' => 'English only'], 'fr' => ['title' => ''], 'service' => 'technology', 'price' => 0]])->save();
+    $this->get('/en/offers/english-only/')->assertOk()->assertDontSee('<link rel="alternate"', false)
+        ->assertInertia(fn ($page) => $page->where('offer.price', null));
+    $this->get('/fr/offers/english-only/')->assertNotFound();
+    $this->get('/en/offers/sample-offer/?layout-preview=opaque')->assertOk()->assertSee('<meta name="robots" content="noindex">', false);
+    $save->handle($org, $actor, $offer, $copy, 'hide');
+    $this->get('/en/offers/sample-offer/')->assertNotFound()->assertSee('<meta name="robots" content="noindex">', false);
+});
+
+it('uses the feed only once and refuses unbound or duplicate records even if an adapter emits them', function () {
+    [$org, , $group] = publicAliasFixture('offer-detail-identity');
+    config(['app.public_site_organization' => $org->slug]);
+    $offer = legacyPublicAlias($org, $group, 'detail_offer', true, true);
+    $mock = Mockery::mock(PublishedOffers::class);
+    $mock->shouldReceive('entries')->with($org->id)->once()->andReturn([new PublishedEntry('detail-offer', 'offer', '2026-01-01', publicAliasCopy('Unbound'))]);
+    $mock->shouldReceive('entries')->with($org->id)->once()->andReturn([
+        new PublishedEntry('detail-offer', 'offer', '2026-01-01', publicAliasCopy('Bound'), $offer->id),
+        new PublishedEntry('detail-offer', 'offer', '2026-01-01', publicAliasCopy('Duplicate'), $offer->id),
+    ]);
+    app()->instance(PublishedOffers::class, $mock);
+    $this->get('/en/offers/detail-offer')->assertNotFound();
+    $this->get('/en/offers/detail-offer')->assertNotFound();
+});

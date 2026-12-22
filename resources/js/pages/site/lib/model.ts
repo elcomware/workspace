@@ -53,3 +53,9 @@ export const money = (n: number) =>
             ? 'fr-FR'
             : document.documentElement.dataset.region || 'fr-FR',
     ).format(n) + ' FCFA';
+
+/** Public Catalogue aliases only; never create a URL for an unsafe legacy code. */
+export const offerDetailPath = (lang: Lang, id: string, title: string) =>
+    /^[a-zA-Z0-9-]{1,48}$/.test(id) && title.trim()
+        ? `/${lang}/offers/${id}/`
+        : null;
