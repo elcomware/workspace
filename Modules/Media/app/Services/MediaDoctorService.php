@@ -394,7 +394,7 @@ final class MediaDoctorService
             }
             $attempted = true;
             if ($publicDisk->put($path, $bytes)
-                && $publicDisk->exists($path)
+                && $publicDisk->fileExists($path)
                 && $this->hasExpectedBytes($publicDisk, $path, $asset->bytes, $sha)) {
                 return true;
             }
@@ -403,7 +403,7 @@ final class MediaDoctorService
         }
 
         // Some adapters leave partial bytes behind after a failed write.
-        if ($attempted && $publicDisk->exists($path) && ! $this->deleteOrphan($publicDisk, $path)) {
+        if ($attempted && $publicDisk->fileExists($path) && ! $this->deleteOrphan($publicDisk, $path)) {
             report(new \RuntimeException('Could not clean up an incomplete public link: '.$path));
         }
 

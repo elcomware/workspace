@@ -148,7 +148,7 @@ final class PlacementAudit
                 if ($fix) {
                     try {
                         $this->copies->publish($item);
-                        if ($disk->exists($copy->public_path)) {
+                        if ($disk->fileExists($copy->public_path)) {
                             $fixed[] = "Re-published {$copy->public_path}.";
                         } else {
                             $stale[] = ['path' => $copy->public_path, 'reason' => 'file remains missing after re-publication'];
@@ -171,7 +171,7 @@ final class PlacementAudit
                     if ($fix) {
                         try {
                             // The orphan pass can already have removed an untracked leak.
-                            if (! $disk->exists($file) || ($disk->delete($file) && ! $disk->exists($file))) {
+                            if (! $disk->exists($file) || ($disk->delete($file) && $disk->fileMissing($file))) {
                                 $fixed[] = "Deleted public file {$file} from a private space.";
 
                                 continue;
@@ -221,7 +221,7 @@ final class PlacementAudit
             $expected = $this->storage->originalKey($orgId, (string) $row->code, $ulid, (int) $row->revision, (string) $row->original_name, $created->format('Y'), $created->format('m'));
             if ($fix && $disk->exists((string) $row->object_key) && ! $disk->exists($expected)) {
                 try {
-                    if ($disk->move((string) $row->object_key, $expected) && $disk->exists($expected)) {
+                    if ($disk->move((string) $row->object_key, $expected) && $disk->fileExists($expected)) {
                         DB::table('assets')->where('id', $row->id)->update(['disk' => MediaStorage::PRIVATE_DISK, 'object_key' => $expected, 'ulid' => $ulid]);
                         $fixed[] = "Moved original {$row->object_key} to {$expected}.";
 
