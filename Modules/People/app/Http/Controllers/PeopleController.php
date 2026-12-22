@@ -136,7 +136,6 @@ final class PeopleController
 
     public function storeLeave(Request $request, Organization $organization, RequestLeave $action): RedirectResponse
     {
-        abort_unless($this->access->hasPermission($request->user(), $organization, 'people.manage'), 403);
         $request->validate([
             'employee_id' => ['required', 'integer', 'min:1'],
             'leave_type_id' => ['required', 'integer', 'min:1'],
@@ -148,6 +147,12 @@ final class PeopleController
 
         /** @var Membership $actor */
         $actor = $request->attributes->get('active_membership');
+        $manage = $this->access->hasPermission($request->user(), $organization, 'people.manage');
+        $own = ! $manage && $this->access->hasPermission($request->user(), $organization, 'approvals.request')
+            && Employee::query()->where('organization_id', $organization->id)->whereKey($request->integer('employee_id'))
+                ->where('member_id', $actor->id)->whereNull('left_on')->exists();
+        abort_unless($manage || $own, 403);
+
         $leave = $action->handle($organization, $actor, [
             'employee_id' => $request->integer('employee_id'),
             'leave_type_id' => $request->integer('leave_type_id'),

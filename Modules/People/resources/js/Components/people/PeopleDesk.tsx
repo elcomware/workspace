@@ -1,3 +1,5 @@
+import { usePage } from '@inertiajs/react';
+import { Panel } from '@/components/v11/Panel';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { Network } from 'lucide-react';
@@ -436,8 +438,10 @@ function EmployeeCard({ c, e, select }: Browse & { e: Employee }) {
 
 function Leave({ c }: { c: Ctx }) {
     const { hr, staff, person } = c;
+    const { t } = useT();
+    const { permissions } = usePage().props.workspace;
     const [employee, setEmployee] = useState<number>(
-        c.currentEmployeeId ?? staff[0]?.id ?? 0,
+        c.currentEmployeeId ?? (hr ? staff[0]?.id : undefined) ?? 0,
     );
     const [selected, setSelected] = useState<number | null>(null);
     const [year, setYear] = useState(today().slice(0, 4));
@@ -456,16 +460,33 @@ function Leave({ c }: { c: Ctx }) {
     const remaining = allowance - approved;
     const current = c.leave.find((l) => l.id === selected);
     const rows = showAll && hr ? c.leave : all;
+    const canRequest =
+        permissions.includes('people.manage') ||
+        (c.currentEmployeeId === employee &&
+            permissions.includes('approvals.request'));
     const open = (l: Absence) => {
         setSelected(l.id);
         setEmployee(l.employee);
         setYear(l.from.slice(0, 4));
         setError('');
     };
+    if (!employee)
+        return (
+            <Panel title={t('Annual leave')}>
+                <p>
+                    {hr
+                        ? t('Add an employee profile first.')
+                        : t(
+                              'Ask the People team to link your employee record.',
+                          )}
+                </p>
+            </Panel>
+        );
+
     return (
         <>
             <div className="suite-head">
-                <h2>Annual leave</h2>
+                <h2>{t('Annual leave')}</h2>
                 <div className="suite-row hr-leave-scope">
                     {hr && (
                         <label>
@@ -568,7 +589,7 @@ function Leave({ c }: { c: Ctx }) {
                         </form>
                     )}
                 </section>
-            ) : (
+            ) : canRequest && c.leaveTypes.length > 0 ? (
                 <section className="suite-card">
                     <h3>Request leave · {person(employee)}</h3>
                     <form
@@ -666,6 +687,16 @@ function Leave({ c }: { c: Ctx }) {
                         </div>
                     </form>
                 </section>
+            ) : (
+                <Panel title={t('Leave requests')}>
+                    <p>
+                        {canRequest
+                            ? t('Ask the People team to set up leave types.')
+                            : t(
+                                  'You can view your leave. Ask the People team to submit a request.',
+                              )}
+                    </p>
+                </Panel>
             )}
             {hr && (
                 <div className="suite-tabs">
