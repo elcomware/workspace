@@ -4,6 +4,10 @@ import { Combobox } from '@/components/v11/Controls';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { AssetsSection } from '../../Components/finance/AssetsSection';
+import {
+    BankComparisonOnly,
+    type ComparisonBank,
+} from '../../Components/finance/BankStatementComparison';
 import { BankingSection } from '../../Components/finance/BankingSection';
 import { ChartSection } from '../../Components/finance/ChartSection';
 import {
@@ -173,6 +177,17 @@ export default function FinanceIndex(props: Props) {
                         data={data as never}
                     />
                 )}
+                {section === 'banking' &&
+                    reportIssue &&
+                    props.canManage &&
+                    Array.isArray(data?.comparisonAccounts) && (
+                        <BankComparisonOnly
+                            key={entity.id}
+                            base={base}
+                            entity={entity.id}
+                            banks={data.comparisonAccounts as ComparisonBank[]}
+                        />
+                    )}
                 {section === 'banking' && data && !reportIssue && (
                     <BankingSection
                         shared={props}

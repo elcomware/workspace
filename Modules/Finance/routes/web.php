@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\Finance\Http\Controllers\BankStatementComparisonController;
 use Modules\Finance\Http\Controllers\BankStatementImportController;
 use Modules\Finance\Http\Controllers\BankTransactionMatchController;
 use Modules\Finance\Http\Controllers\BooksController;
@@ -41,6 +42,7 @@ Route::middleware(['auth', 'verified', 'org.member'])
         Route::post('/periods/{period}/reopen', [BooksController::class, 'reopenPeriod'])->whereNumber('period')->name('periods.reopen');
         Route::post('/bank-statements/preview', [BankStatementImportController::class, 'preview'])->name('bank-statements.preview');
         Route::post('/bank-statements/commit', [BankStatementImportController::class, 'commit'])->name('bank-statements.commit');
+        Route::post('/bank-statements/comparison', BankStatementComparisonController::class)->name('bank-statements.comparison');
         Route::get('/bank-matches/candidates', [BankTransactionMatchController::class, 'candidates'])->name('bank-matches.candidates');
         Route::post('/bank-matches', [BankTransactionMatchController::class, 'store'])->name('bank-matches.store');
         Route::delete('/bank-matches', [BankTransactionMatchController::class, 'destroy'])->name('bank-matches.destroy');
