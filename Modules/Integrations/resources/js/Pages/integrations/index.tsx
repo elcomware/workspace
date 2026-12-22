@@ -1,6 +1,7 @@
 import { SlackWebhookPanel } from '../../Components/SlackWebhookPanel';
 import { GoogleDriveConnection } from '../../Components/GoogleDriveConnection';
 import { HubSpotConnection } from '../../Components/HubSpotConnection';
+import { ProviderMark } from '../../Components/ProviderMark';
 import { Panel } from '@/components/v11/Panel';
 import '../../../css/ecosystem.css';
 import { useT } from '@/lib/i18n';
@@ -193,7 +194,7 @@ function Integrations({ organization, channels, canManage }: Props) {
     const [limit, setLimit] = useState(6);
     const nativeProviders = [
         { key: 'slack', name: 'Slack', Icon: MessagesSquare },
-        { key: 'google', name: 'Google', Icon: Globe2 },
+        { key: 'google', name: 'Google Drive', Icon: Globe2 },
         { key: 'hubspot', name: 'HubSpot', Icon: Waypoints },
         { key: 'whatsapp', name: 'WhatsApp', Icon: MessageCircle },
         { key: 'github', name: 'GitHub', Icon: GitBranch },
@@ -247,9 +248,7 @@ function Integrations({ organization, channels, canManage }: Props) {
                             }
                             onClick={() => go(item.key)}
                         >
-                            <span className={'comm-symbol comm-' + item.key}>
-                                <item.Icon size={20} />
-                            </span>
+                            <ProviderMark provider={item.key} />
                             <span className="comm-title">{item.name}</span>
                             {!['slack', 'google', 'hubspot'].includes(
                                 item.key,

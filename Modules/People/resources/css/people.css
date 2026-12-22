@@ -1219,7 +1219,6 @@
     min-width: 0;
     overflow-wrap: anywhere;
 }
-.people-directory-stats svg,
 .people-directory-facts svg {
     flex: none;
     color: var(--ws-people);

@@ -167,20 +167,34 @@ function ConnectionCard({ organizationSlug }: { organizationSlug: string }) {
                 )}
                 {data && !confirm && (
                     <div className="flex flex-wrap items-center gap-2">
-                        {data.state !== 'not_configured' && (
-                            <Button
-                                type="button"
-                                variant="primary"
-                                disabled={pending}
-                                onClick={() => void connect()}
-                            >
-                                {data.state === 'connected'
-                                    ? t('Change account')
+                        <Button
+                            type="button"
+                            variant="primary"
+                            disabled={
+                                pending || data.state === 'not_configured'
+                            }
+                            title={t(
+                                data.state === 'connected'
+                                    ? 'Change Google Drive account'
                                     : data.state === 'reauthorization_required'
-                                      ? t('Reconnect Google Drive')
-                                      : t('Connect Google Drive')}
-                            </Button>
-                        )}
+                                      ? 'Reconnect Google Drive'
+                                      : 'Connect Google Drive',
+                            )}
+                            onClick={() => void connect()}
+                        >
+                            <img
+                                src="/brand/providers/google-drive.png"
+                                alt=""
+                                width={20}
+                                height={20}
+                                aria-hidden="true"
+                            />
+                            {data.state === 'connected'
+                                ? t('Change Google Drive account')
+                                : data.state === 'reauthorization_required'
+                                  ? t('Reconnect Google Drive')
+                                  : t('Connect Google Drive')}
+                        </Button>
                         {data.canDisconnect && (
                             <>
                                 <Button

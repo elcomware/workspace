@@ -93,7 +93,12 @@ export function OverviewSection({ shared, base, data }: Props) {
                 <div className="fw-tiles fw-overview-tiles">
                     {tiles.map(({ label, value, icon: Icon, note }) => (
                         <div className="fw-tile" key={label}>
-                            <span className="v-icon-tile is-sm">
+                            <span
+                                className={
+                                    'v-icon-tile is-sm' +
+                                    (Number(value) < 0 ? ' tone-danger' : '')
+                                }
+                            >
                                 <Icon size={19} aria-hidden="true" />
                             </span>
                             <div className="fw-tile-copy">
@@ -114,7 +119,14 @@ export function OverviewSection({ shared, base, data }: Props) {
                     className="fw-overview-notices"
                     title={
                         <>
-                            <span className="v-icon-tile is-sm">
+                            <span
+                                className={
+                                    'v-icon-tile is-sm' +
+                                    (data.attention.length
+                                        ? ' tone-warning'
+                                        : ' tone-success')
+                                }
+                            >
                                 <Bell size={16} aria-hidden="true" />
                             </span>
                             {t('Needs your attention')}
