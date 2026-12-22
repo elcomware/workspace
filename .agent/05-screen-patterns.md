@@ -13,6 +13,15 @@ structure: `Modules/Strategy/resources/js/Pages/strategy/index.tsx` (workspace w
 - No tabs inside tabs. No accordions or "View more" buttons that hide primary content. No landing
   screen that only contains links.
 
+**Single-source navigation (owner, 22 Dec 2026):** From Direction through Settings, the main shell
+owns peer workspace destinations and each destination has one canonical menu entry. If an area is
+promoted to the main sidebar, remove its repeated inner menu item. A workspace shell contains only
+its own contextual views, record actions, filters, menus and switchers. Do not keep an empty rail.
+A selected project or strategic plan may have genuine subordinate views; keep those. A record-level
+link to an associated item, a back action, or a contextual switcher is not a second peer menu.
+Common destinations must be reachable in at most three clicks or taps, including on phones.
+Verify the active route, retained context and access rules in the actual browser, not only in code.
+
 ## Show, don't write
 
 Pages are **not text-heavy**. Prefer, in this order: a number with a word, a chip, an icon tile, an
