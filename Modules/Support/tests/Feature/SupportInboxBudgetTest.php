@@ -58,7 +58,9 @@ it('bounds the default inbox and still finds old tickets by reference and reply 
     DB::disableQueryLog();
     expect($largeCount)->toBeLessThanOrEqual($smallCount + 2)->and($largeBytes)->toBeLessThan($smallBytes + 3000);
     $rows = $large->json('props.tickets');
-    $this->assertIsArray($rows);
+    if (! is_array($rows)) {
+        throw new RuntimeException('Expected inbox rows in the JSON response.');
+    }
     $replyCount = 0;
     foreach ($rows as $row) {
         $replyCount += count($row['replies']);
