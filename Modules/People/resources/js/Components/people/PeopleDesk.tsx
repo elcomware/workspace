@@ -131,7 +131,16 @@ function Directory({ c, select }: Browse) {
                         ] as const
                     ).map(([name, n, Icon]) => (
                         <div key={name}>
-                            <Icon size={17} aria-hidden="true" />
+                            <span
+                                className={
+                                    'v-icon-tile is-sm' +
+                                    (Icon === CalendarDays && n > 0
+                                        ? ' tone-warning'
+                                        : '')
+                                }
+                            >
+                                <Icon size={17} aria-hidden="true" />
+                            </span>
                             <strong>{n}</strong>
                             <small>{name}</small>
                         </div>
