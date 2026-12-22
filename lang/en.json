@@ -2705,6 +2705,7 @@
     "The quantity or unit price exceeds the supported precision.": "The quantity or unit price exceeds the supported precision.",
     "The reconciliation evidence changed or is incomplete.": "The reconciliation evidence changed or is incomplete.",
     "The reconciliation preview must be refreshed.": "The reconciliation preview must be refreshed.",
+    "The recorded manager is suggested. If none is available, choose a reviewer explicitly.": "The recorded manager is suggested. If none is available, choose a reviewer explicitly.",
     "The recorded rate changed. Reopen its history.": "The recorded rate changed. Reopen its history.",
     "The reference rules changed after this review.": "The reference rules changed after this review.",
     "The report end date and as-at date must match.": "The report end date and as-at date must match.",

@@ -141,6 +141,49 @@ try {
     if ((await light.getAttribute('aria-checked')) !== 'true')
         await light.click();
     await closeMenu();
+
+    // Seeded roster: Kofi reports to Amina, who has no recorded manager.
+    await p.getByRole('button', { name: 'New annual review' }).click();
+    const roster = p.locator('.str-review form button[aria-haspopup=listbox]');
+    assert.match(await roster.nth(1).innerText(), /Amina Mensah/);
+    await roster.nth(0).click();
+    await p.getByRole('option', { name: /Amina Mensah/ }).click();
+    assert.match(await roster.nth(1).innerText(), /Choose/);
+    assert.match(await roster.nth(2).innerText(), /Choose/);
+    await roster.nth(1).click();
+    await p.getByRole('option', { name: 'Kofi Agbeko', exact: true }).click();
+    await roster.nth(2).click();
+    assert.equal(
+        await p
+            .getByRole('option', { name: 'Kofi Agbeko', exact: true })
+            .count(),
+        0,
+    );
+    await p
+        .getByRole('option', { name: 'Nadia Ouedraogo', exact: true })
+        .click();
+    await roster.nth(0).click();
+    await p.getByRole('option', { name: /Kofi Agbeko/ }).click();
+    assert.match(await roster.nth(1).innerText(), /Amina Mensah/);
+    assert.match(await roster.nth(2).innerText(), /Choose/);
+    await roster.nth(2).click();
+    await p
+        .getByRole('option', { name: 'Nadia Ouedraogo', exact: true })
+        .click();
+    await roster.nth(1).click();
+    await p
+        .getByRole('option', { name: 'Nadia Ouedraogo', exact: true })
+        .click();
+    assert.match(await roster.nth(1).innerText(), /Nadia Ouedraogo/);
+    assert.match(await roster.nth(2).innerText(), /Choose/);
+    await p.getByRole('button', { name: 'Cancel', exact: true }).click();
+    console.log(
+        JSON.stringify({
+            reviewerRoster:
+                'manager suggestion, explicit missing manager/peer, exclusions and override',
+            status: 'passed',
+        }),
+    );
     // Writes only to the isolated, seeded review database.
     if (process.env.REVIEW_WORKFLOW === '1') {
         assert.equal(process.env.APP_ENV, 'testing');
@@ -151,6 +194,10 @@ try {
         const title = 'QA review ' + stamp;
         await p.getByRole('button', { name: 'New annual review' }).click();
         const setup = p.locator('.str-review form');
+        await setup.locator('button[aria-haspopup=listbox]').nth(2).click();
+        await p
+            .getByRole('option', { name: 'Nadia Ouedraogo', exact: true })
+            .click();
         await setup.locator('input[name=name]').fill(title);
         await setup.locator('input[type=number]').first().fill(String(year));
         await setup
