@@ -3,7 +3,8 @@
 namespace Modules\Jurisdictions\Http\Controllers;
 
 use App\Contracts\Access\AccessControl;
-use App\Contracts\Access\AuditTrail;
+use App\Contracts\Access\LegalEntities;
+use App\Contracts\Access\LegalEntitySummary;
 use App\Contracts\Jurisdictions\JurisdictionPacks;
 use App\Contracts\Jurisdictions\PackAccount;
 use App\Contracts\Jurisdictions\PackSummary;
@@ -14,12 +15,14 @@ use App\Models\User;
 use App\Support\JurisdictionLabels;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Jurisdictions\Actions\RecordJurisdictionReview;
 use Modules\Jurisdictions\Models\JurisdictionFilingObligation;
 use Modules\Jurisdictions\Models\JurisdictionPack;
-use Modules\Jurisdictions\Services\JurisdictionCache;
+use Modules\Jurisdictions\Models\JurisdictionReview;
+use Modules\Jurisdictions\Services\JurisdictionReferenceVersion;
 
 final class JurisdictionController
 {
@@ -28,11 +31,24 @@ final class JurisdictionController
         Organization $organization,
         JurisdictionPacks $packs,
         AccessControl $access,
+        LegalEntities $entities,
+        JurisdictionReferenceVersion $versions,
     ): Response {
         $user = $request->user();
         abort_unless($user instanceof User && $access->hasPermission($user, $organization, 'finance.manage'), 403);
 
-        $models = JurisdictionPack::query()->get()
+        $entityId = $request->query('entity');
+        if ($entityId !== null) {
+            $request->validate(['entity' => ['required', 'integer', 'min:1']]);
+        }
+        $entityChoices = $entities->forOrganization($organization->id);
+        $requestedEntity = $entityId === null ? null : $request->integer('entity');
+        $entity = array_find($entityChoices, static fn (LegalEntitySummary $candidate): bool => $requestedEntity === null
+            ? $candidate->isPrimary
+            : $candidate->id === $requestedEntity);
+        abort_if($entityId !== null && $entity === null, 404);
+        $canManageReview = $access->hasPermission($user, $organization, 'access.manage');
+        $models = JurisdictionPack::query()->get(['code', 'kind', 'parent_code', 'name', 'country', 'currency', 'framework', 'status', 'source'])
             ->sort(static fn (JurisdictionPack $a, JurisdictionPack $b): int => [self::kindOrder($a->kind), mb_strtolower($a->name)] <=> [self::kindOrder($b->kind), mb_strtolower($b->name)])
             ->values();
 
@@ -44,6 +60,8 @@ final class JurisdictionController
         if ($requested !== 'none') {
             if ($requested !== null && $models->contains('code', $requested)) {
                 $selectedCode = $requested;
+            } elseif ($entity !== null && $models->contains('code', $entity->packCode)) {
+                $selectedCode = $entity->packCode;
             } elseif ($models->contains('code', 'TG')) {
                 $selectedCode = 'TG';
             } elseif ($models->isNotEmpty()) {
@@ -52,6 +70,7 @@ final class JurisdictionController
         }
 
         $selected = null;
+        $selectedModel = null;
         if ($selectedCode !== null) {
             $selectedModel = $models->firstWhere('code', $selectedCode);
             if ($selectedModel instanceof JurisdictionPack) {
@@ -87,6 +106,9 @@ final class JurisdictionController
                         'effective_from' => $rate->effectiveFrom,
                     ], $packs->taxRates($selectedCode, now()->toDateString())),
                     'obligations' => $this->obligations($chain),
+                    'review' => $entity !== null && self::matches($selectedModel, $entity)
+                        ? $this->latestReview($organization->id, $entity->id, $selectedModel->code, $versions)
+                        : null,
                 ];
             }
         }
@@ -100,7 +122,11 @@ final class JurisdictionController
             ],
             'packs' => $rows,
             'selected' => $selected,
-            'canVerify' => $access->hasPermission($user, $organization, 'access.manage'),
+            'entity' => $entity === null ? null : self::entity($entity),
+            'entities' => array_map(self::entity(...), $entityChoices),
+            'canVerify' => $canManageReview,
+            'canRecordReview' => $entity !== null && $selectedModel instanceof JurisdictionPack
+                && self::matches($selectedModel, $entity) && $canManageReview,
         ]);
     }
 
@@ -109,36 +135,83 @@ final class JurisdictionController
         Organization $organization,
         string $code,
         AccessControl $access,
-        AuditTrail $audit,
+        RecordJurisdictionReview $action,
     ): RedirectResponse {
         $user = $request->user();
-        abort_unless($user instanceof User && $access->hasPermission($user, $organization, 'access.manage'), 403);
+        $actor = $request->attributes->get('active_membership');
+        abort_unless($user instanceof User && $actor instanceof Membership && $actor->user_id === $user->id
+            && $access->hasPermission($user, $organization, 'access.manage'), 403);
 
         $data = $request->validate([
-            'verified_by' => ['required', 'string', 'max:160'],
+            'legal_entity_id' => ['required', 'integer', 'min:1'],
+            'source_reference' => ['required', 'string', 'max:320'],
+            'effective_from' => ['required', 'date_format:Y-m-d', 'after_or_equal:0001-01-01'],
+            'effective_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:effective_from'],
+        ]);
+        $reference = trim($data['source_reference']);
+        if (! self::safeSource($reference)) {
+            throw ValidationException::withMessages(['source_reference' => __('Use a short source citation or an HTTPS link without a query, fragment or credentials.')]);
+        }
+        $action->handle($organization, $actor, $code, [
+            'legal_entity_id' => (int) $data['legal_entity_id'],
+            'source_reference' => $reference,
+            'effective_from' => $data['effective_from'],
+            'effective_to' => $data['effective_to'] ?? null,
         ]);
 
-        $pack = JurisdictionPack::query()->where('code', $code)->firstOrFail();
-
-        $pack->fill([
-            'verified_by' => trim((string) $data['verified_by']),
-            'verified_at' => now(),
-            'status' => 'verified',
-        ])->save();
-
-        DB::afterCommit(static fn () => JurisdictionCache::flush());
-
-        /** @var Membership|null $actor */
-        $actor = $request->attributes->get('active_membership');
-        $audit->record($organization, $actor, 'jurisdiction_pack.verified', 'jurisdiction_pack', $pack->id, [
-            'code' => $pack->code,
-            'verified_by' => $pack->verified_by,
-            'verified_at' => $pack->verified_at?->toIso8601String(),
-        ]);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Country rules marked as checked.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Country rules review recorded.')]);
 
         return back();
+    }
+
+    private static function safeSource(string $reference): bool
+    {
+        if ($reference === '' || str_contains($reference, '?') || preg_match('/[\p{Cc}\p{Cf}]/u', $reference) !== 0) {
+            return false;
+        }
+        if (! str_contains($reference, '://')) {
+            return true;
+        }
+        $parts = parse_url($reference);
+
+        return $parts !== false && filter_var($reference, FILTER_VALIDATE_URL) !== false
+            && ($parts['scheme'] ?? '') === 'https'
+            && ! isset($parts['query']) && ! isset($parts['fragment']) && ! isset($parts['user']) && ! isset($parts['pass']);
+    }
+
+    private static function matches(JurisdictionPack $pack, LegalEntitySummary $entity): bool
+    {
+        return $pack->kind === 'country' && $pack->code === $entity->packCode && $pack->country === $entity->country;
+    }
+
+    /** @return array{id:int, name:string, country:string, packCode:string} */
+    private static function entity(LegalEntitySummary $entity): array
+    {
+        return ['id' => $entity->id, 'name' => $entity->name, 'country' => $entity->country, 'packCode' => $entity->packCode];
+    }
+
+    /** @return array{recordedAt:string, effectiveFrom:string, effectiveTo:?string, sourceReference:string, referenceSource:?string, referenceVersion:string, referenceChanged:bool, intervalState:'current'|'future'|'expired'}|null */
+    private function latestReview(int $organizationId, int $entityId, string $pack, JurisdictionReferenceVersion $versions): ?array
+    {
+        $review = JurisdictionReview::query()->where('organization_id', $organizationId)->where('legal_entity_id', $entityId)
+            ->where('pack_code', $pack)->orderByDesc('recorded_at')->orderByDesc('id')->first();
+        if ($review === null) {
+            return null;
+        }
+        $today = now()->toDateString();
+        $starts = $review->effective_from->toDateString();
+        $ends = $review->effective_to?->toDateString();
+
+        return [
+            'recordedAt' => $review->recorded_at->toIso8601String(),
+            'effectiveFrom' => $starts,
+            'effectiveTo' => $ends,
+            'sourceReference' => $review->source_reference,
+            'referenceSource' => $review->reference_source,
+            'referenceVersion' => $review->reference_version,
+            'referenceChanged' => $review->reference_version !== $versions->forPack($pack),
+            'intervalState' => $today < $starts ? 'future' : ($ends !== null && $today > $ends ? 'expired' : 'current'),
+        ];
     }
 
     /** @return array{code: string, kind: string, parent_code: string|null, name: string, country: string|null, currency: string|null, framework: string, status: string, verified: bool, source: string|null, verified_by: string|null, verified_at: string|null} */
@@ -152,11 +225,11 @@ final class JurisdictionController
             'country' => $pack->country,
             'currency' => $pack->currency,
             'framework' => $pack->framework,
-            'status' => $pack->status,
-            'verified' => $pack->verified_at !== null,
+            'status' => $pack->referenceStatus(),
+            'verified' => false,
             'source' => JurisdictionLabels::source($pack->source),
-            'verified_by' => $pack->verified_by,
-            'verified_at' => $pack->verified_at?->toIso8601String(),
+            'verified_by' => null,
+            'verified_at' => null,
         ];
     }
 

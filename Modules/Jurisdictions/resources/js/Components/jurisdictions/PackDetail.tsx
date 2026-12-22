@@ -7,23 +7,31 @@ import { useFormat } from '@/lib/format';
 import { AccountTree } from './AccountTree';
 import { packChip, kindName } from './presentation';
 import { FilingObligationsSection, TaxRatesSection } from './RuleTables';
-import type { Pack, SelectedPack } from './types';
+import type { Pack, ReviewEntity, SelectedPack } from './types';
 
 export function PackDetail({
     selected,
     packs,
-    canVerify,
+    canRecordReview,
+    entity,
     onVerify,
 }: {
     selected: SelectedPack;
     packs: Pack[];
-    canVerify: boolean;
+    canRecordReview: boolean;
+    entity: ReviewEntity | null;
     onVerify: () => void;
 }) {
     const { t } = useT();
     const f = useFormat();
     const packName = (code: string | null) =>
         code ? (packs.find((p) => p.code === code)?.name ?? code) : t('None');
+
+    const review = selected.review;
+    const matchesEntity =
+        entity?.packCode === selected.summary.code &&
+        entity.country === selected.summary.country &&
+        selected.summary.kind === 'country';
 
     return (
         <Panel className="jpk-stack">
@@ -42,24 +50,81 @@ export function PackDetail({
                 </div>
                 <div className="jpk-chips">
                     {packChip(t, selected.summary)}
-                    {canVerify && (
+                    {canRecordReview && (
                         <Button variant="primary" size="sm" onClick={onVerify}>
                             <ShieldCheck size={14} />
-                            {t('Mark as checked')}
+                            {t('Record a review')}
                         </Button>
                     )}
                 </div>
             </div>
 
-            {!selected.summary.verified && (
-                <div className="jpk-notice" role="note">
-                    <CircleAlert size={16} aria-hidden="true" />
-                    <span>
-                        {t(
-                            'These rules have not been checked by an accountant yet. Check them before using them for real filings.',
-                        )}
-                    </span>
-                </div>
+            <div className="jpk-notice" role="note">
+                <CircleAlert size={16} aria-hidden="true" />
+                <span>
+                    {t('Recorded review does not establish legal compliance.')}
+                </span>
+            </div>
+
+            {matchesEntity && entity && (
+                <section
+                    className="jpk-section"
+                    aria-labelledby="jpk-entity-review"
+                >
+                    <div className="jpk-section-head">
+                        <h3 id="jpk-entity-review">
+                            {t('Latest entity review')}
+                        </h3>
+                        <span className="jpk-muted">{entity.name}</span>
+                    </div>
+                    {review ? (
+                        <>
+                            <dl className="jpk-summary">
+                                <div className="jpk-fact">
+                                    <dt>{t('Recorded on')}</dt>
+                                    <dd>{f.dateTime(review.recordedAt)}</dd>
+                                </div>
+                                <div className="jpk-fact">
+                                    <dt>{t('Effective from')}</dt>
+                                    <dd>{f.date(review.effectiveFrom)}</dd>
+                                </div>
+                                <div className="jpk-fact">
+                                    <dt>{t('Effective to')}</dt>
+                                    <dd>
+                                        {review.effectiveTo
+                                            ? f.date(review.effectiveTo)
+                                            : t('No end recorded')}
+                                    </dd>
+                                </div>
+                                <div className="jpk-fact">
+                                    <dt>{t('Review dates')}</dt>
+                                    <dd>
+                                        {review.intervalState === 'current'
+                                            ? t('Within recorded dates')
+                                            : review.intervalState === 'future'
+                                              ? t('Not yet effective')
+                                              : t('Recorded period ended')}
+                                    </dd>
+                                </div>
+                                <div className="jpk-fact jpk-review-source">
+                                    <dt>{t('Source citation')}</dt>
+                                    <dd>{review.sourceReference}</dd>
+                                </div>
+                            </dl>
+                            {review.referenceChanged && (
+                                <p className="jpk-muted">
+                                    {t(
+                                        'The reference rules changed after this review.',
+                                    )}
+                                </p>
+                            )}
+                        </>
+                    ) : (
+                        <p className="jpk-muted">
+                            {t('No review recorded for this entity.')}
+                        </p>
+                    )}
+                </section>
             )}
 
             {selected.chain.length > 0 && (
@@ -101,24 +166,6 @@ export function PackDetail({
                         {selected.summary.source ?? (
                             <span className="jpk-muted">
                                 {t('Needs setup')}
-                            </span>
-                        )}
-                    </dd>
-                </div>
-                <div className="jpk-fact">
-                    <dt>{t('Checked by')}</dt>
-                    <dd>
-                        {selected.summary.verified ? (
-                            <>
-                                {selected.summary.verified_by ??
-                                    t('An accountant')}
-                                {selected.summary.verified_at
-                                    ? ` · ${f.date(selected.summary.verified_at)}`
-                                    : ''}
-                            </>
-                        ) : (
-                            <span className="jpk-muted">
-                                {t('Not yet checked')}
                             </span>
                         )}
                     </dd>

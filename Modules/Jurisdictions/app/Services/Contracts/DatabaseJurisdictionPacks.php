@@ -16,6 +16,8 @@ use Modules\Jurisdictions\Services\JurisdictionCache;
 
 final class DatabaseJurisdictionPacks implements JurisdictionPacks
 {
+    private const array SUMMARY_COLUMNS = ['code', 'kind', 'parent_code', 'name', 'country', 'currency', 'framework', 'status'];
+
     /** @var array<string, list<PackSummary>> */
     private array $chainMemo = [];
 
@@ -25,7 +27,7 @@ final class DatabaseJurisdictionPacks implements JurisdictionPacks
             return JurisdictionPack::query()
                 ->where('kind', 'country')
                 ->orderBy('name')
-                ->get()
+                ->get(self::SUMMARY_COLUMNS)
                 ->map(fn (JurisdictionPack $pack): array => $this->summaryRow($pack))
                 ->values()
                 ->all();
@@ -37,7 +39,7 @@ final class DatabaseJurisdictionPacks implements JurisdictionPacks
 
     public function find(string $code): ?PackSummary
     {
-        $pack = JurisdictionPack::query()->where('code', $code)->first();
+        $pack = JurisdictionPack::query()->where('code', $code)->first(self::SUMMARY_COLUMNS);
 
         return $pack instanceof JurisdictionPack ? $this->summary($pack) : null;
     }
@@ -49,16 +51,15 @@ final class DatabaseJurisdictionPacks implements JurisdictionPacks
             return $this->chainMemo[$code];
         }
 
+        // The finite read-only reference catalogue fits in one read; do not query each ancestor.
+        $packs = JurisdictionPack::query()->get(self::SUMMARY_COLUMNS)->keyBy('code');
         $chain = [];
         $seen = [];
         $current = $code;
 
-        while ($current !== '' && ! isset($seen[$current])) {
+        while ($current !== '' && ! isset($seen[$current]) && isset($packs[$current])) {
             $seen[$current] = true;
-            $pack = JurisdictionPack::query()->where('code', $current)->first();
-            if (! $pack instanceof JurisdictionPack) {
-                break;
-            }
+            $pack = $packs[$current];
             $chain[] = $this->summary($pack);
             $current = $pack->parent_code ?? '';
         }
@@ -166,8 +167,8 @@ final class DatabaseJurisdictionPacks implements JurisdictionPacks
             'country' => $pack->country,
             'currency' => $pack->currency,
             'framework' => $pack->framework,
-            'status' => $pack->status,
-            'verified' => $pack->verified_at !== null,
+            'status' => $pack->referenceStatus(),
+            'verified' => false,
         ];
     }
 
@@ -184,8 +185,8 @@ final class DatabaseJurisdictionPacks implements JurisdictionPacks
             country: $row['country'],
             currency: $row['currency'],
             framework: $row['framework'],
-            status: $row['status'],
-            verified: $row['verified'],
+            status: $row['status'] === 'verified' ? 'unverified_reference' : $row['status'],
+            verified: false,
         );
     }
 }
