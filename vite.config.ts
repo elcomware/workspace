@@ -11,7 +11,8 @@ export default defineConfig({
             input: ['resources/css/app.css', 'resources/js/app.tsx'],
             refresh: true,
         }),
-        inertia(),
+        // PHP's SSR gateway uses loopback. Never expose the render endpoint on a public interface.
+        inertia({ ssr: { host: '127.0.0.1' } }),
         react({ compiler: true }),
         tailwindcss(),
         wayfinder({
