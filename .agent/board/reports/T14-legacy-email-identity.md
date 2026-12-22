@@ -1,0 +1,11 @@
+# T14 · Legacy account spelling compatibility
+
+The invite-only regressions found that existing mixed-case email rows could be matched by an invitation but not ordinary login/password recovery, because Fortify normalized input while the underlying provider compared the stored value exactly. The user provider now resolves a unique case-insensitive match before the existing password/2FA/broker logic. It never changes a saved email, password, verification or membership as a side effect of lookup. An ambiguous match is refused even if one row is an exact-case match. Credential constraints remain constrained to the uniquely matched identity; other provider behavior remains inherited. The broker stores and validates reset tokens using the resolved user's original saved email. Existing neutral reset responses and limiter buckets remain unchanged.
+
+An additive non-unique expression index on lower(email) supports this lookup on the project PostgreSQL and SQLite test database. It neither rewrites nor deduplicates historical rows. Accounts with ambiguous case collisions require controlled resolution; normal case-sensitive write uniqueness and Unicode/collation equivalence are distinct follow-ups, not silently assumed.
+
+## Evidence
+
+Isolated Auth plus Access suite 49 tests/515 assertions before index addition, scoped PHPStan and Pint passed. Regression verifies successful login under three historical spellings, 2FA, reset notification and token against the stored address, intentional verified-token password change, ambiguous pair refuses login and reset including a preissued token, and non-email/extra constraints. No actual mail or customer data. The hosted full suite must also exercise the additive migration on a clean PostgreSQL install.
+
+The final migration is gated to PostgreSQL and SQLite and has a symmetric down. Five isolated legacy auth tests (68 assertions) passed with the new index present. Actual disposable PostgreSQL 17 expression index test on 50,002 synthetic addresses selected the default planner's Index Scan with 0.045 ms execution for one equality lookup; both case-variant rows remained present with and without the index. This is synthetic query behavior, not production performance.
