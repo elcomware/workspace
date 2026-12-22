@@ -11,7 +11,9 @@ Requested 22 December: a real place in Settings & tools → Integrations for Sla
 5. WhatsApp, GitHub, AI: separate provider-specific workflows; clearly planned until native implementation. Never pretend local events represent deliveries. No production credential values or real customer records in tests.
 
 ## UI checklist
+
 Use existing Integrations master-detail desk, v11 Button/Panel/HelpTip, cream/chiselled tokens, concise EN/FR labels and no duplicated nav. Distinguish Not configured / Configured / Connected / Reconnect / Delivery unknown. No secret echoed, persisted in browser history, debug output, toast or audit. Keyboard flow, 1440 desktop, 390 mobile, dark and bilingual. Real provider service through HTTP fakes with stray requests denied; verify config makes no calls, manager-only access, replay/rotation/disconnect and timeout handling, immutable/authoritative receipts. Green whole-repo CI, independent review, exact-head walkthrough before merge.
 
 ## Evidence and deployment gates
+
 Official Slack: https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks/ and https://docs.slack.dev/authentication/installing-with-oauth/ . Google: https://developers.google.com/identity/protocols/oauth2/web-server ; https://developers.google.com/workspace/drive/api/guides/api-specific-auth . HubSpot: https://developers.hubspot.com/docs/apps/developer-platform/overview . Real provider app creation/consent, registered callbacks, worker operational checks, secret-handling and real-account smoke test are later staging gates; no third-party data or credentials requested for dev implementation.

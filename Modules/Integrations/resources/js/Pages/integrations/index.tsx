@@ -260,7 +260,7 @@ function Integrations({ organization, channels, canManage }: Props) {
                 </nav>
                 {nativeProvider.key === 'slack' && canManage ? (
                     <SlackWebhookPanel key={base} base={base} />
-                ) : nativeProvider.key === 'google' ? (
+                ) : nativeProvider.key === 'google' && canManage ? (
                     <GoogleDriveConnection
                         organizationSlug={organization.slug}
                         canManage={canManage}
@@ -269,7 +269,7 @@ function Integrations({ organization, channels, canManage }: Props) {
                     <Panel
                         title={nativeProvider.name}
                         description={
-                            nativeProvider.key === 'slack'
+                            ['slack', 'google'].includes(nativeProvider.key)
                                 ? t(
                                       'Connection settings are managed by an administrator.',
                                   )
@@ -1058,6 +1058,7 @@ function SyncLog(props: Props) {
 }
 
 export default function IntegrationsIndex(props: Props) {
+    const { t } = useT();
     const [view, setView] = useView(
         ['integrations', 'log', 'ecosystem'] as const,
         'integrations',
@@ -1081,7 +1082,7 @@ export default function IntegrationsIndex(props: Props) {
                     <div
                         className="suite-tabs ws-view-strip"
                         role="tablist"
-                        aria-label="Integration views"
+                        aria-label={t('Integration views')}
                         style={{ marginBottom: '0.75rem' }}
                     >
                         <button
@@ -1094,7 +1095,7 @@ export default function IntegrationsIndex(props: Props) {
                             onClick={() => setView('integrations')}
                         >
                             <Plug size={15} />
-                            Channels
+                            {t('Connections')}
                         </button>
                         <button
                             type="button"
@@ -1104,7 +1105,7 @@ export default function IntegrationsIndex(props: Props) {
                             onClick={() => setView('log')}
                         >
                             <Activity size={15} />
-                            Sync log
+                            {t('Sync log')}
                         </button>
                     </div>
                     {view === 'log' ? (
