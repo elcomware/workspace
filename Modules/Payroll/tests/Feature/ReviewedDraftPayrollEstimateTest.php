@@ -77,6 +77,15 @@ final class ReviewedDraftPayrollEstimateTest extends TestCase
                 'entity' => $entity->id, 'fingerprint' => $fingerprint, 'decision' => 'approved',
             ])->assertOk();
             $this->actingAs($author)->postJson($url.'/internal-use/activate', $activation)->assertUnprocessable()->assertJsonValidationErrors('review');
+            if ($kind === 'employers') {
+                $this->actingAs($reviewer)->getJson($url.'/review?entity='.$entity->id)->assertOk()
+                    ->assertJsonMissingPath('review.snapshot.version.parameters.termCommitment')->assertDontSee('100.1234')->assertDontSee('monthly');
+                $term->update(['base_pay' => '100.1235']);
+                $this->postJson($url.'/internal-use/activate', $activation)->assertUnprocessable()->assertJsonValidationErrors('review');
+                $term->update(['base_pay' => '100.1234', 'frequency' => 'weekly']);
+                $this->postJson($url.'/internal-use/activate', $activation)->assertUnprocessable()->assertJsonValidationErrors('review');
+                $term->update(['frequency' => 'monthly']);
+            }
             $this->actingAs($reviewer)->postJson($url.'/internal-use/activate', array_replace($activation, ['ends_on' => '2026-07-01']))
                 ->assertUnprocessable()->assertJsonValidationErrors('ends_on');
             $this->postJson($url.'/internal-use/activate', $activation)->assertCreated()
@@ -86,10 +95,25 @@ final class ReviewedDraftPayrollEstimateTest extends TestCase
         $created = $this->postJson($estimate, $inputs)->assertCreated()->assertJsonPath('estimate.base', '100.1234')
             ->assertJsonPath('estimate.amount', '12.3608')->assertJsonPath('estimate.frequency', 'monthly');
         $this->assertStringContainsString('no-store', (string) $created->headers->get('Cache-Control'));
-        $this->assertSame($oldContract, $term->refresh()->getRawOriginal());
+        $this->assertSame($oldContract['base_pay'], $term->refresh()->getRawOriginal('base_pay'));
+        $this->assertSame($oldContract['frequency'], $term->getRawOriginal('frequency'));
 
-        // Detect loss of low digits in a value near the real PostgreSQL storage boundary.
-        $term->update(['base_pay' => '9999999999999987.9988']);
+        $term->update(['frequency' => 'weekly']);
+        $this->postJson($estimate, $inputs)->assertUnprocessable()->assertJsonValidationErrors('contract_id');
+        $term->update(['frequency' => 'monthly', 'base_pay' => '9999999999999987.9988']);
+        $this->postJson($estimate, $inputs)->assertUnprocessable()->assertJsonValidationErrors('contract_id');
+
+        // New exact contract terms require a new reviewed assertion; the first estimate is not rewritten.
+        $renewed = PayrollEstimateEmployer::query()->create($values + ['employment_contract_id' => $term->id]);
+        $renewedUrl = "$root/employers/{$renewed->id}";
+        $newFingerprint = $this->actingAs($owner)->postJson($renewedUrl.'/review', [
+            'entity' => $entity->id, 'reviewer_id' => $reviewerMember->id, 'assessment_date' => '2026-06-10',
+            'source_revision' => 'DOC-EXAMPLE-3', 'basis' => 'employment_relationship', 'rounding_mode' => 'none',
+        ])->assertCreated()->json('review.fingerprint');
+        $this->actingAs($reviewer)->postJson($renewedUrl.'/review/decision', [
+            'entity' => $entity->id, 'fingerprint' => $newFingerprint, 'decision' => 'approved',
+        ])->assertOk();
+        $this->postJson($renewedUrl.'/internal-use/activate', $activation)->assertCreated();
         $updatedContract = $term->refresh()->getRawOriginal();
         $this->postJson($estimate, $inputs)->assertCreated()->assertJsonPath('estimate.base', '9999999999999987.9988')
             ->assertJsonPath('estimate.amount', '1234559999999998.5184');
@@ -108,7 +132,7 @@ final class ReviewedDraftPayrollEstimateTest extends TestCase
         DB::table('legal_entities')->where('id', $entity->id)->update(['fiscal_year_start_month' => 1]);
         $this->getJson($estimate.'?entity='.$entity->id.'&fiscal_year_starts_on=2026-01-01')->assertOk()->assertJsonCount(0, 'estimates');
         config(['payroll-estimates.reviewed_draft_estimates' => false]);
-        $this->postJson("$root/employers/{$employer->id}/internal-use/revoke", ['entity' => $entity->id])->assertOk();
+        $this->postJson($renewedUrl.'/internal-use/revoke', ['entity' => $entity->id])->assertOk();
         $this->postJson($estimate, $inputs)->assertConflict()->assertJsonPath('reason', 'disabled');
         config(['payroll-estimates.reviewed_draft_estimates' => true]);
         $this->postJson($estimate, $inputs)->assertUnprocessable()->assertJsonValidationErrors('contract_id');

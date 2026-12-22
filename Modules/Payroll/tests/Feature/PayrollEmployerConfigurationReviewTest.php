@@ -5,6 +5,8 @@ namespace Modules\Payroll\Tests\Feature;
 use App\Contracts\Access\LegalEntities;
 use App\Contracts\Access\LegalEntitySummary;
 use App\Contracts\Access\OrganizationProvisioning;
+use App\Contracts\People\EmploymentTerm;
+use App\Contracts\People\EmploymentTerms;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
@@ -14,6 +16,7 @@ use Modules\Access\Actions\CreateUnit;
 use Modules\Access\Models\Location;
 use Modules\Jurisdictions\Database\Seeders\JurisdictionPackSeeder;
 use Modules\Payroll\Models\PayrollEstimateEmployer;
+use Modules\Payroll\Services\PayrollReviewedVersions;
 use Modules\People\Models\Employee;
 use Modules\People\Models\EmploymentContract;
 use Modules\People\Models\Position;
@@ -41,6 +44,21 @@ final class PayrollEmployerConfigurationReviewTest extends TestCase
             'provenance' => 'unverified', 'source_reference' => 'Restricted fictional reference',
             'effective_from' => '2026-06-01', 'effective_to' => '2026-06-30', 'recorded_at' => now(), 'recorded_by' => $actor->id,
         ]);
+        $contract = app(EmploymentTerms::class)->find($org->id, $term->id);
+        $this->assertInstanceOf(EmploymentTerm::class, $contract);
+        $key = config('app.key');
+        $projection = PayrollReviewedVersions::employer($employer, $contract);
+        $this->assertNotNull($projection);
+        $commitment = $projection->parameters['termCommitment'];
+        $this->assertEquals($projection, PayrollReviewedVersions::employer($employer, clone $contract));
+        config(['app.key' => 'base64:invalid']);
+        $this->assertNull(PayrollReviewedVersions::employer(PayrollEstimateEmployer::query()->findOrFail($employer->id), $contract));
+        config(['app.key' => 'base64:'.base64_encode(str_repeat('s', 32))]);
+        $rotated = PayrollReviewedVersions::employer($employer, clone $contract);
+        $this->assertNotNull($rotated);
+        $this->assertNotSame($commitment, $rotated->parameters['termCommitment']);
+        config(['app.key' => $key]);
+
         $url = "/work/{$org->slug}/payroll/estimate-setup/employers/{$employer->id}/review";
         $payload = ['entity' => $entity->id, 'reviewer_id' => $reviewerMember->id, 'assessment_date' => '2026-06-10',
             'source_revision' => 'DOC-EXAMPLE-1', 'basis' => 'employment_relationship', 'rounding_mode' => 'none'];

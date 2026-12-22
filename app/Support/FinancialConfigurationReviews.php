@@ -156,6 +156,9 @@ final class FinancialConfigurationReviews
             $member = $actor->id === (int) $record->reviewer_id ? Membership::query()->where('organization_id', $org->id)->whereKey($actor->id)->first() : null;
             $user = $member === null ? null : User::query()->find($member->user_id);
             unset($snapshot['version']['author']);
+            if ($kind === FinancialConfigurationKind::PayrollEmployer) {
+                unset($snapshot['version']['parameters']['termCommitment']);
+            }
             $review = [
                 'state' => $matches ? $decision : 'stale',
                 'decision' => $decision,

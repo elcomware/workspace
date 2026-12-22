@@ -240,7 +240,11 @@ final class ReviewedDraftPayrollEstimates
             if ($term === null || $term->currency !== $entity->currency) {
                 return null;
             }
-            $approval = $this->reviews->approvedAuthority($org, FinancialConfigurationKind::PayrollEmployer, $entity, $version->id, PayrollReviewedVersions::employer($version, $term));
+            $projection = PayrollReviewedVersions::employer($version, $term);
+            if ($projection === null) {
+                return null;
+            }
+            $approval = $this->reviews->approvedAuthority($org, FinancialConfigurationKind::PayrollEmployer, $entity, $version->id, $projection);
 
             return ($approval['assessment']['basis'] ?? null) === 'employment_relationship'
                 && $approval['assessment']['rounding_mode'] === 'none' && $approval['assessment']['rounding_scale'] === null ? $approval : null;
