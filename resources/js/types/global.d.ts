@@ -15,6 +15,7 @@ export type WorkspaceContext = {
         canManagePeople: boolean;
         canAssignTasks: boolean;
         canManageControls?: boolean;
+        canViewProcessHealth?: boolean;
     };
     role: string | null;
     unread: number;

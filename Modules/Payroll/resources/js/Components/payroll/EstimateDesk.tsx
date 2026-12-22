@@ -13,6 +13,15 @@ import { usePage } from '@inertiajs/react';
 import { ArrowLeft, Calculator } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import '../../../css/payroll-estimates.css';
+import { PayrollVersionUse } from './PayrollVersionUse';
+import { ReviewedPayrollDesk } from './ReviewedPayrollDesk';
+import {
+    params,
+    reviewedRequest,
+    type EmployerVersion,
+    type PayrollDiscovery,
+    type VersionSelection,
+} from './reviewed-payroll';
 
 type Provenance = 'synthetic' | 'unverified';
 type Method = 'fixed' | 'percent_of_base';
@@ -381,9 +390,11 @@ function ParameterEditor({ setup, base, onSaved }: EditorProps) {
 function ParameterHistory({
     setup,
     onReview,
+    onUse,
 }: {
     setup: Setup;
     onReview: (version: Parameter) => void;
+    onUse?: (version: Parameter) => void;
 }) {
     const { t } = useT();
     const f = useFormat();
@@ -426,6 +437,19 @@ function ParameterHistory({
                                 >
                                     {t('Review version')}
                                 </Button>
+                                {onUse && (
+                                    <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        aria-label={t(
+                                            'Use version :version for estimates',
+                                            { version: parameter.id },
+                                        )}
+                                        onClick={() => onUse(parameter)}
+                                    >
+                                        {t('Use for payroll estimates')}
+                                    </Button>
+                                )}
                             </dd>
                         )}
                     </div>
@@ -626,29 +650,74 @@ export function EstimateDesk({
         entityId: number;
         version: Parameter;
     }>();
+    const [employerReview, setEmployerReview] = useState<{
+        version: EmployerVersion;
+        currency: string;
+    }>();
+    const [activationVersion, setActivationVersion] =
+        useState<VersionSelection>();
     const [answer, setAnswer] = useState<
-        | { key: string; setup: Setup; error?: never }
-        | { key: string; setup?: never; error: unknown }
+        | {
+              key: string;
+              setup: Setup;
+              discovery?: PayrollDiscovery;
+              discoveryError?: string;
+              error?: never;
+          }
+        | {
+              key: string;
+              setup?: never;
+              discovery?: never;
+              discoveryError?: never;
+              error: unknown;
+          }
     >();
     const [notice, setNotice] = useState<{ scope: string; text: string }>();
     const scopeKey = `${scope.entity ?? ''}:${scope.date}`;
     const key = `${scopeKey}:${reload}`;
     useEffect(() => {
         const cancel = new AbortController();
-        const params = new URLSearchParams({ assessment_date: scope.date });
-        if (scope.entity !== null) params.set('entity', String(scope.entity));
-        void request<Setup>(`${api}?${params}`, { signal: cancel.signal }).then(
-            (setup) => {
-                if (!cancel.signal.aborted) setAnswer({ key, setup });
+        const query = new URLSearchParams({ assessment_date: scope.date });
+        if (scope.entity !== null) query.set('entity', String(scope.entity));
+        const options = { signal: cancel.signal };
+        void request<Setup>(`${api}?${query}`, options).then(
+            async (setup) => {
+                try {
+                    const discovery = await reviewedRequest<PayrollDiscovery>(
+                        base +
+                            '/reviewed-estimates/discovery' +
+                            params({
+                                entity: setup.entityId,
+                                assessment_date: setup.assessmentDate,
+                            }),
+                        options,
+                    );
+                    if (!cancel.signal.aborted)
+                        setAnswer({ key, setup, discovery });
+                } catch (cause) {
+                    if (!cancel.signal.aborted)
+                        setAnswer({
+                            key,
+                            setup,
+                            discoveryError:
+                                cause instanceof Error
+                                    ? cause.message
+                                    : 'Payroll estimates are unavailable.',
+                        });
+                }
             },
             (error: unknown) => {
                 if (!cancel.signal.aborted) setAnswer({ key, error });
             },
         );
         return () => cancel.abort();
-    }, [api, key, scope.date, scope.entity]);
+    }, [api, base, key, scope.date, scope.entity]);
     const current = answer?.key === key ? answer : undefined;
     const context = current?.setup;
+    const discovery = current?.discovery;
+    const advocate = context?.entityChoices.find(
+        (item) => item.id === context.entityId,
+    );
     const scopeChoices = context ?? (!current ? answer?.setup : undefined);
     const linkedReviewEntity = context?.entityChoices.find(
         (item) => item.id === linkedReview?.entityId,
@@ -672,6 +741,8 @@ export function EstimateDesk({
             return;
         setNotice(undefined);
         selectReview(undefined);
+        setEmployerReview(undefined);
+        setActivationVersion(undefined);
         setScope({ entity, date });
     }
 
@@ -782,11 +853,96 @@ export function EstimateDesk({
                                     version,
                                 })
                             }
+                            onUse={
+                                context.canRecordEmployer && discovery
+                                    ? (version) =>
+                                          setActivationVersion({
+                                              kind: 'parameters',
+                                              id: version.id,
+                                              label:
+                                                  version.label +
+                                                  ' · ' +
+                                                  version.code,
+                                              effectiveFrom:
+                                                  version.effectiveFrom,
+                                              effectiveTo: version.effectiveTo,
+                                          })
+                                    : undefined
+                            }
                         />
                     </div>
-                    <Preview base={api} setup={context} />
+                    {discovery &&
+                    discovery.reason === 'requires_postgresql' &&
+                    context.canPreview &&
+                    context.canUseSynthetic ? (
+                        <Preview base={api} setup={context} />
+                    ) : discovery ? (
+                        <ReviewedPayrollDesk
+                            base={base}
+                            initial={discovery}
+                            canGovern={context.canRecordEmployer}
+                            reviewEmployer={(version, currency) =>
+                                setEmployerReview({ version, currency })
+                            }
+                            openUse={setActivationVersion}
+                        />
+                    ) : (
+                        current.discoveryError && (
+                            <Panel>
+                                <p role="alert">{t(current.discoveryError)}</p>
+                                <Button onClick={() => refresh((n) => n + 1)}>
+                                    {t('Try again')}
+                                </Button>
+                            </Panel>
+                        )
+                    )}
                 </div>
             )}
+            {employerReview &&
+                advocate &&
+                discovery?.entityId === employerReview.version.entityId &&
+                context?.canRecordEmployer && (
+                    <FinancialConfigurationReview
+                        key={`employer:${advocate.id}:${employerReview.version.id}`}
+                        endpoint={`${api}/employers/${employerReview.version.id}/review`}
+                        entity={advocate}
+                        versionId={employerReview.version.id}
+                        version={{
+                            ...employerReview.version,
+                            sourceReference: '',
+                            parameters: {
+                                contractId: String(
+                                    employerReview.version.contractId,
+                                ),
+                                starts: '',
+                                ends: '',
+                                currency: employerReview.currency,
+                            },
+                        }}
+                        today={context.assessmentDate}
+                        close={() => setEmployerReview(undefined)}
+                    />
+                )}
+            {activationVersion &&
+                advocate &&
+                discovery &&
+                context?.canRecordEmployer && (
+                    <PayrollVersionUse
+                        key={`${activationVersion.kind}:${activationVersion.id}`}
+                        base={base}
+                        entity={advocate}
+                        today={today}
+                        year={{
+                            start: discovery.fiscalYearStartsOn,
+                            end: discovery.fiscalYearEndsOn,
+                        }}
+                        version={activationVersion}
+                        closed={(changed) => {
+                            setActivationVersion(undefined);
+                            if (changed) refresh((n) => n + 1);
+                        }}
+                    />
+                )}
             {linkedReview && linkedReviewEntity && (
                 <FinancialConfigurationReview
                     key={`linked:${linkedReviewEntity.id}:${linkedReview.versionId}`}
