@@ -132,3 +132,36 @@ it('pre-fills document studio safely from query parameters and persists studio a
     ])->assertRedirect();
     expect($doc->refresh()->status)->toBe('draft');
 });
+
+it('opens legacy team stationery and template wording without rewriting saved content', function () {
+    $user = User::factory()->create();
+    $org = app(OrganizationProvisioning::class)->bootstrap($user, 'Legacy Studio QA', 'legacy-studio-qa');
+    actingAs($user);
+    $brand = BrandProfile::query()->create([
+        'organization_id' => $org->id,
+        'name' => 'Existing stationery',
+        'footer' => 'Original footer',
+        'colors' => ['primary' => '#18202b', 'accent' => '#d4a853'],
+        'typography' => ['body' => 'Inter'],
+    ]);
+    $template = Template::query()->create([
+        'organization_id' => $org->id,
+        'brand_id' => $brand->id,
+        'kind' => 'letter',
+        'name' => 'Existing project letter',
+        'revision' => 1,
+        'layout' => ['margin' => '24mm'],
+        'body' => ['heading' => 'Original project update', 'salutation' => 'Dear Partner,'],
+    ]);
+
+    get("/work/{$org->slug}/documents")
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('documents/index')
+            ->where('brands.0.organisation', 'Legacy Studio QA')
+            ->where('brands.0.footer', 'Original footer')
+            ->where('templates.0.title', 'Original project update')
+            ->where('templates.0.body', 'Dear Partner,'));
+    expect($brand->refresh()->organisation)->toBe('');
+    expect($template->refresh()->body)->toBe(['heading' => 'Original project update', 'salutation' => 'Dear Partner,']);
+});

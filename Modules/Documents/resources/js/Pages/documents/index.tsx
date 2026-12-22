@@ -1,3 +1,4 @@
+import { useT, type Translate } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { MediaField } from '@/components/v11/MediaPicker';
 import { Head, router } from '@inertiajs/react';
@@ -6,6 +7,8 @@ import {
     BriefcaseBusiness,
     Check,
     ContactRound,
+    ClipboardList,
+    ReceiptText,
     Copy,
     Download,
     FileCheck2,
@@ -41,6 +44,7 @@ import { RichEditor, RichText } from '@/components/v11/RichEditor';
 import { escaped, plainBody } from '@/components/v11/documentMarkup';
 import {
     formats,
+    formatPresentation,
     markURL,
     standardBrands,
     starters,
@@ -91,6 +95,15 @@ const stamp = () =>
         Math.random().toString(36).slice(2, 6)
     ).toUpperCase();
 const tabs = ['Compose', 'Library', 'Letterheads', 'Templates'] as const;
+const formatLabel = (translate: Translate, kind: string) =>
+    formats.some((format) => format === kind) ? translate(kind) : kind;
+const templateName = (translate: Translate, template: Template) =>
+    starters.some(
+        (starter) =>
+            starter.id === template.id && starter.name === template.name,
+    )
+        ? translate(template.name)
+        : template.name;
 const tabIcons = [FilePenLine, LibraryBig, Palette, Stamp];
 const hasGap = (s: string) => /\{\{\w+\}\}|\[[^\]]{1,110}\]/.test(s);
 
@@ -100,9 +113,17 @@ function templateIcon(kind: string) {
             ? Mail
             : kind === 'Publication'
               ? BookOpen
-              : kind === 'Contract' || kind === 'Proposal'
-                ? BriefcaseBusiness
-                : FileText;
+              : kind === 'Contract'
+                ? FileCheck2
+                : kind === 'Proposal'
+                  ? BriefcaseBusiness
+                  : kind === 'Report'
+                    ? ClipboardList
+                    : kind === 'Payslip'
+                      ? ReceiptText
+                      : kind === 'Offer letter'
+                        ? ContactRound
+                        : FileText;
     return <Icon size={19} aria-hidden="true" />;
 }
 
@@ -158,6 +179,7 @@ function Sheet({
     total,
     onHeight,
     className,
+    format,
     style,
     children,
 }: {
@@ -166,9 +188,11 @@ function Sheet({
     total: number;
     onHeight: (height: number) => void;
     className: string;
+    format: string;
     style: CSSProperties;
     children: ReactNode;
 }) {
+    const { t } = useT();
     const node = useRef<HTMLElement>(null);
     const [pages, setPages] = useState(1);
     useLayoutEffect(() => {
@@ -188,8 +212,9 @@ function Sheet({
     return (
         <article
             className={className}
+            data-format={format}
             style={style}
-            aria-label="Document sheet"
+            aria-label={t('Document sheet')}
             ref={node}
         >
             {children}
@@ -201,13 +226,21 @@ function Sheet({
                         aria-hidden="true"
                         style={{ top: (i + 1) * SHEET }}
                     >
-                        <b>Page {first + i + 2} begins</b>
+                        <b>
+                            {t('Page :number begins', {
+                                number: first + i + 2,
+                            })}
+                        </b>
                     </span>
                 ))}
             {guides && total > 1 && (
                 <span className="ds-sheet-tag" aria-hidden="true">
-                    Page {first + 1}
-                    {pages > 1 ? '–' + (first + pages) : ''} of {total}
+                    {t('Page :page of :total', {
+                        page:
+                            String(first + 1) +
+                            (pages > 1 ? '–' + (first + pages) : ''),
+                        total,
+                    })}
                 </span>
             )}
         </article>
@@ -224,7 +257,9 @@ function StudioPaper({
     onPages?: (pages: number) => void;
 }) {
     const formatter = useFormat();
+    const { t } = useT();
     const b = d.brand;
+    const presentation = formatPresentation(d.kind);
     const sheets = d.body
         .split(
             /(?:^|\r?\n)(?::(?:left|center|right|justify): )?[^\S\r\n]*---[^\S\r\n]*(?=\r?\n|$)/,
@@ -255,6 +290,7 @@ function StudioPaper({
                         )
                     }
                     className={'ds-paper ds-' + b.layout}
+                    format={presentation.key}
                     style={
                         {
                             '--d-ink': b.ink,
@@ -264,45 +300,62 @@ function StudioPaper({
                     }
                     key={index}
                 >
-                    <header>
+                    <header className="ds-letterhead">
                         <div>
                             {b.logo && <img alt="" src={markURL(b)} />}
-                            <strong>{b.organisation}</strong>
+                            <strong dir="auto">{b.organisation}</strong>
                         </div>
-                        <small>{b.address}</small>
+                        {b.address && <small dir="auto">{b.address}</small>}
                     </header>
-                    <div className="ds-code">
-                        <span>
-                            {d.kind}
-                            {d.reference && '  /  ' + d.reference}
-                        </span>
-                        <span>{dateLabel(formatter, d.date)}</span>
+                    <div className="ds-paper-heading">
+                        <div className="ds-code">
+                            <span className="ds-kind">
+                                {formatLabel(t, d.kind)}
+                            </span>
+                            <div className="ds-paper-meta">
+                                {d.reference && (
+                                    <span dir="auto">{d.reference}</span>
+                                )}
+                                {d.date && (
+                                    <time dateTime={d.date}>
+                                        {dateLabel(formatter, d.date)}
+                                    </time>
+                                )}
+                            </div>
+                        </div>
+                        {index === 0 && (
+                            <>
+                                {d.title && <h2 dir="auto">{d.title}</h2>}
+                                {d.recipient && (
+                                    <div className="ds-recipient" dir="auto">
+                                        {d.recipient}
+                                    </div>
+                                )}
+                            </>
+                        )}
                     </div>
-                    {index === 0 && (
-                        <>
-                            {d.recipient && (
-                                <div className="ds-recipient">
-                                    {d.recipient}
-                                </div>
-                            )}
-                            {d.title && <h2 dir="auto">{d.title}</h2>}
-                        </>
-                    )}
                     <RichText
                         value={index === 0 ? body : body.replace(/^\r?\n/, '')}
                         className="ds-copy"
                     />
-                    {index === sheets.length - 1 && (
-                        <div className="ds-signature">
-                            {d.closing}
-                            <strong>{d.signer}</strong>
-                            <span>{d.role}</span>
-                        </div>
+                    {index === sheets.length - 1 &&
+                        (d.closing || d.signer || d.role) && (
+                            <div className="ds-signature">
+                                {d.closing && (
+                                    <span dir="auto">{d.closing}</span>
+                                )}
+                                {d.signer && (
+                                    <strong dir="auto">{d.signer}</strong>
+                                )}
+                                {d.role && <span dir="auto">{d.role}</span>}
+                            </div>
+                        )}
+                    {(b.footer || b.contact) && (
+                        <footer>
+                            {b.footer && <b dir="auto">{b.footer}</b>}
+                            {b.contact && <span dir="auto">{b.contact}</span>}
+                        </footer>
                     )}
-                    <footer>
-                        <b>{b.footer}</b>
-                        <span>{b.contact}</span>
-                    </footer>
                 </Sheet>
             ))}
         </div>
@@ -319,6 +372,7 @@ function Paper({
     active?: boolean;
 }) {
     const formatter = useFormat();
+    const { t, tc } = useT();
     const words = active
         ? plainBody(d.body).trim().split(/\s+/).filter(Boolean).length
         : 0;
@@ -328,7 +382,7 @@ function Paper({
         <div className="ds-proof ds-proof-fill">
             {active && (
                 <PreviewFrame
-                    label="Document preview"
+                    label={t('Document preview')}
                     storageKey="studio"
                     pageWidth={794}
                     sheetHeight={SHEET}
@@ -338,12 +392,13 @@ function Paper({
                             <div className="ds-label">
                                 {templateIcon(d.kind)}
                                 <span>
-                                    {d.kind} · A4 ·{' '}
-                                    {pages === 1 ? '1 page' : pages + ' pages'}{' '}
-                                    · {formatter.number(words)}{' '}
-                                    {words === 1 ? 'word' : 'words'}
+                                    {formatLabel(t, d.kind)} · A4 ·{' '}
+                                    {tc(':count page|:count pages', pages)} ·{' '}
+                                    {tc(':number word|:number words', words, {
+                                        number: formatter.number(words),
+                                    })}
                                 </span>
-                                <HelpTip label="About the document proof">
+                                <HelpTip label={t('About the document proof')}>
                                     The preview uses your letterhead and shows
                                     manual page breaks. Long text flows onto
                                     additional sheets when printed. Check the
@@ -378,10 +433,11 @@ function BrandChooser({
     brand: Brand;
     change: (b: Brand) => void;
 }) {
+    const { t } = useT();
     const old = !rows.some((b) => JSON.stringify(b) === JSON.stringify(brand));
     return (
         <label>
-            Letterhead
+            {t('Letterhead')}
             <select
                 value={old ? 'saved' : brand.id}
                 onChange={(e) => {
@@ -390,7 +446,9 @@ function BrandChooser({
                 }}
             >
                 {old && (
-                    <option value="saved">Saved version · {brand.name}</option>
+                    <option value="saved">
+                        {t('Saved version')} · {brand.name}
+                    </option>
                 )}
                 {rows.map((b) => (
                     <option key={b.id} value={b.id}>
@@ -404,6 +462,7 @@ function BrandChooser({
 
 /** Port of prototype office/DocumentStudio.tsx wired to DocumentsController. */
 export default function DocumentsIndex(props: Props) {
+    const { t } = useT();
     const formatter = useFormat();
     const {
         organization,
@@ -844,11 +903,10 @@ export default function DocumentsIndex(props: Props) {
                         <div className="ds-writing-title">
                             {templateIcon(draft.kind)}
                             <strong dir="auto">
-                                {readyDraft.title ||
-                                    'Untitled ' + draft.kind.toLowerCase()}
+                                {readyDraft.title || t('Untitled document')}
                             </strong>
                             <span>{draft.brand.name}</span>
-                            <HelpTip label="Writing with merge fields">
+                            <HelpTip label={t('Writing with merge fields')}>
                                 Choose Insert field in the toolbar to add a
                                 placeholder. In Details, insert a contact,
                                 project or proposal to complete matching fields.
@@ -886,39 +944,39 @@ export default function DocumentsIndex(props: Props) {
         <div className="ds-actions">
             <button
                 type="button"
-                aria-label="Print / PDF"
+                aria-label={t('Print / PDF')}
                 className="suite-btn"
                 onClick={() => output('print')}
             >
                 <Printer size={15} />
-                <span>Print / PDF</span>
+                <span>{t('Print / PDF')}</span>
             </button>
             <button
                 type="button"
-                aria-label="Word"
+                aria-label={t('Word')}
                 className="suite-btn"
                 onClick={() => output('docx')}
             >
                 <Download size={15} />
-                <span>Word</span>
+                <span>{t('Word')}</span>
             </button>
             <button
                 type="button"
-                aria-label="Email draft"
+                aria-label={t('Email draft')}
                 className="suite-btn"
                 onClick={() => output('eml')}
             >
                 <Mail size={15} />
-                <span>Email draft</span>
+                <span>{t('Email draft')}</span>
             </button>
             <button
                 type="button"
-                aria-label="Copy"
+                aria-label={t('Copy')}
                 className="suite-btn"
                 onClick={() => output('copy')}
             >
                 <Copy size={15} />
-                <span>Copy</span>
+                <span>{t('Copy')}</span>
             </button>
         </div>
     );
@@ -933,26 +991,29 @@ export default function DocumentsIndex(props: Props) {
 
     return (
         <div className="suite ds-studio">
-            <Head title={`Document studio — ${organization.name}`} />
+            <Head title={`${t('Document studio')} — ${organization.name}`} />
             <div className="ds-studio-head">
                 <div className="ds-nav">
-                    <nav className="suite-tabs" aria-label="Document studio">
-                        {tabs.map((t, i) => {
+                    <nav
+                        className="suite-tabs"
+                        aria-label={t('Document studio')}
+                    >
+                        {tabs.map((destination, i) => {
                             const Icon = tabIcons[i];
                             return (
                                 <button
-                                    key={t}
+                                    key={destination}
                                     type="button"
-                                    aria-label={t}
-                                    aria-pressed={tab === t}
+                                    aria-label={t(destination)}
+                                    aria-pressed={tab === destination}
                                     onClick={() => {
-                                        setTab(t);
+                                        setTab(destination);
                                         notify('');
                                         setReplacement(null);
                                     }}
                                 >
                                     <Icon size={16} />
-                                    <span>{t}</span>
+                                    <span>{t(destination)}</span>
                                 </button>
                             );
                         })}
@@ -960,7 +1021,7 @@ export default function DocumentsIndex(props: Props) {
                     <button
                         type="button"
                         className="suite-btn ds-blank"
-                        aria-label="New document"
+                        aria-label={t('New document')}
                         onClick={() =>
                             replace({
                                 ...create(starters[0]),
@@ -971,22 +1032,25 @@ export default function DocumentsIndex(props: Props) {
                         }
                     >
                         <Plus size={16} />
-                        <span>New document</span>
+                        <span>{t('New document')}</span>
                     </button>
                     {tab === 'Compose' && (
                         <div className="ds-draft-status">
                             <span className="ds-state">
                                 {record
-                                    ? 'Version ' +
-                                      revision +
+                                    ? t('Version :number', {
+                                          number: revision,
+                                      }) +
                                       ' · ' +
-                                      record.status
-                                    : 'New document'}
+                                      t(record.status)
+                                    : t('New document')}
                             </span>
                             {dirty && (
-                                <span className="ds-unsaved">Unsaved</span>
+                                <span className="ds-unsaved">
+                                    {t('Unsaved')}
+                                </span>
                             )}
-                            <HelpTip label="Saving and sharing documents">
+                            <HelpTip label={t('Saving and sharing documents')}>
                                 Only the author and the executive director can
                                 read saved correspondence. Save draft keeps a
                                 version in the library. Mark ready records your
@@ -1002,6 +1066,11 @@ export default function DocumentsIndex(props: Props) {
                             <EditorTabs
                                 id="studio"
                                 tabs={['Details', 'Write', 'Preview']}
+                                labels={[
+                                    t('Details'),
+                                    t('Write'),
+                                    t('Preview'),
+                                ]}
                                 active={section}
                                 onChange={setSection}
                             />
@@ -1009,19 +1078,19 @@ export default function DocumentsIndex(props: Props) {
                                 {record && (
                                     <button
                                         type="button"
-                                        aria-label="Versions"
+                                        aria-label={t('Versions')}
                                         className="suite-btn"
                                         aria-expanded={history}
                                         onClick={() => toggleHistory(!history)}
                                     >
                                         <History size={15} />
-                                        <span>Versions</span>
+                                        <span>{t('Versions')}</span>
                                     </button>
                                 )}
                                 {record && (
                                     <button
                                         type="button"
-                                        aria-label="Make a copy"
+                                        aria-label={t('Make a copy')}
                                         className="suite-btn"
                                         onClick={() => {
                                             selectRecord('');
@@ -1030,28 +1099,28 @@ export default function DocumentsIndex(props: Props) {
                                         }}
                                     >
                                         <Copy size={15} />
-                                        <span>Make a copy</span>
+                                        <span>{t('Make a copy')}</span>
                                     </button>
                                 )}
                                 <button
                                     type="button"
-                                    aria-label="Save draft"
+                                    aria-label={t('Save draft')}
                                     className="suite-btn"
                                     disabled={busy || !canManage}
                                     onClick={() => save(false)}
                                 >
                                     <Save size={15} />
-                                    <span>Save draft</span>
+                                    <span>{t('Save draft')}</span>
                                 </button>
                                 <button
                                     type="button"
-                                    aria-label="Mark ready"
+                                    aria-label={t('Mark ready')}
                                     className="suite-btn primary"
                                     disabled={busy || !canManage}
                                     onClick={() => save(true)}
                                 >
                                     <Check size={15} />
-                                    <span>Mark ready</span>
+                                    <span>{t('Mark ready')}</span>
                                 </button>
                             </div>
                         </div>
@@ -1065,7 +1134,7 @@ export default function DocumentsIndex(props: Props) {
             )}
             {replacement && (
                 <div className="ds-note suite-head" role="alert">
-                    <strong>Replace unsaved changes?</strong>
+                    <strong>{t('Replace unsaved changes?')}</strong>
                     <div className="suite-row">
                         <button
                             type="button"
@@ -1075,7 +1144,7 @@ export default function DocumentsIndex(props: Props) {
                                 setTab('Compose');
                             }}
                         >
-                            Keep editing
+                            {t('Keep editing')}
                         </button>
                         <button
                             type="button"
@@ -1089,7 +1158,7 @@ export default function DocumentsIndex(props: Props) {
                                 )
                             }
                         >
-                            Replace draft
+                            {t('Replace draft')}
                         </button>
                     </div>
                 </div>
@@ -1098,12 +1167,14 @@ export default function DocumentsIndex(props: Props) {
                 <>
                     {record && history && (
                         <div className="suite-card ds-history">
-                            <h3>Six most recent versions</h3>
+                            <h3>{t('Six most recent versions')}</h3>
                             {record.revisions.map((v) => (
                                 <div key={v.number} className="suite-head">
                                     <span>
-                                        Version {v.number} · {v.by} ·{' '}
-                                        {formatter.dateTime(v.at)}
+                                        {t('Version :number', {
+                                            number: v.number,
+                                        })}{' '}
+                                        · {v.by} · {formatter.dateTime(v.at)}
                                     </span>
                                     <button
                                         type="button"
@@ -1119,7 +1190,9 @@ export default function DocumentsIndex(props: Props) {
                                         }}
                                     >
                                         <Undo2 size={14} />
-                                        Load version {v.number}
+                                        {t('Load version :number', {
+                                            number: v.number,
+                                        })}
                                     </button>
                                 </div>
                             ))}
@@ -1135,11 +1208,11 @@ export default function DocumentsIndex(props: Props) {
                         <section className="suite-card ds-controls">
                             <h3 className="ds-label">
                                 <FileText size={18} />
-                                Document details
+                                {t('Document details')}
                             </h3>
                             <div className="suite-form">
                                 <label>
-                                    Starting template
+                                    {t('Starting template')}
                                     <select
                                         value=""
                                         onChange={(e) => {
@@ -1150,11 +1223,14 @@ export default function DocumentsIndex(props: Props) {
                                         }}
                                     >
                                         <option value="">
-                                            Choose a template
+                                            {t('Choose a template')}
                                         </option>
-                                        {templates.map((t) => (
-                                            <option key={t.id} value={t.id}>
-                                                {t.name}
+                                        {templates.map((entry) => (
+                                            <option
+                                                key={entry.id}
+                                                value={entry.id}
+                                            >
+                                                {templateName(t, entry)}
                                             </option>
                                         ))}
                                     </select>
@@ -1165,7 +1241,7 @@ export default function DocumentsIndex(props: Props) {
                                     change={(b) => pick({ brand: b })}
                                 />
                                 <label>
-                                    Document type
+                                    {t('Document type')}
                                     <select
                                         value={draft.kind}
                                         onChange={(e) => {
@@ -1191,12 +1267,14 @@ export default function DocumentsIndex(props: Props) {
                                         }}
                                     >
                                         {formats.map((f) => (
-                                            <option key={f}>{f}</option>
+                                            <option key={f} value={f}>
+                                                {formatLabel(t, f)}
+                                            </option>
                                         ))}
                                     </select>
                                 </label>
                                 <label>
-                                    Issue date
+                                    {t('Issue date')}
                                     <input
                                         type="date"
                                         value={draft.date}
@@ -1206,7 +1284,7 @@ export default function DocumentsIndex(props: Props) {
                                     />
                                 </label>
                                 <MediaField
-                                    label="Attach files"
+                                    label={t('Attach files')}
                                     spaceKey={record?.mediaSpace ?? 'shared'}
                                     multiple
                                     accept="all"
@@ -1216,7 +1294,7 @@ export default function DocumentsIndex(props: Props) {
                                     }
                                 />
                                 <label className="wide">
-                                    Subject or title
+                                    {t('Subject or title')}
                                     <input
                                         value={draft.title}
                                         maxLength={255}
@@ -1226,7 +1304,7 @@ export default function DocumentsIndex(props: Props) {
                                     />
                                 </label>
                                 <label className="wide">
-                                    Reference
+                                    {t('Reference')}
                                     <input
                                         maxLength={255}
                                         value={draft.reference}
@@ -1240,8 +1318,8 @@ export default function DocumentsIndex(props: Props) {
                         <section className="suite-card ds-controls">
                             <h3 className="ds-label">
                                 <ContactRound size={18} />
-                                Recipient and signature
-                                <HelpTip label="Inserting details">
+                                {t('Recipient and signature')}
+                                <HelpTip label={t('Inserting details')}>
                                     Choose a contact, proposal or project and
                                     select Insert details. The editor fills in
                                     matching fields. You can edit the result
@@ -1251,8 +1329,9 @@ export default function DocumentsIndex(props: Props) {
                             <div className="suite-form">
                                 {draft.imported && (
                                     <div className="wide ds-label">
-                                        <Check size={15} /> Record inserted
-                                        <HelpTip label="Changing records">
+                                        <Check size={15} />{' '}
+                                        {t('Record inserted')}
+                                        <HelpTip label={t('Changing records')}>
                                             Start from a fresh template to
                                             insert details for a different
                                             recipient.
@@ -1262,7 +1341,7 @@ export default function DocumentsIndex(props: Props) {
                                 {options.length > 0 && !draft.imported && (
                                     <div className="wide ds-link">
                                         <label>
-                                            Insert details from
+                                            {t('Insert details from')}
                                             <select
                                                 value={source}
                                                 onChange={(e) =>
@@ -1270,7 +1349,7 @@ export default function DocumentsIndex(props: Props) {
                                                 }
                                             >
                                                 <option value="">
-                                                    Choose a record
+                                                    {t('Choose a record')}
                                                 </option>
                                                 {mergeGroups
                                                     .filter(
@@ -1301,12 +1380,12 @@ export default function DocumentsIndex(props: Props) {
                                             disabled={!linked}
                                             onClick={applySource}
                                         >
-                                            Insert details
+                                            {t('Insert details')}
                                         </button>
                                     </div>
                                 )}
                                 <label>
-                                    Recipient
+                                    {t('Recipient')}
                                     <input
                                         maxLength={500}
                                         value={draft.recipient}
@@ -1316,7 +1395,7 @@ export default function DocumentsIndex(props: Props) {
                                     />
                                 </label>
                                 <label>
-                                    Recipient email
+                                    {t('Recipient email')}
                                     <input
                                         type="email"
                                         maxLength={255}
@@ -1327,7 +1406,7 @@ export default function DocumentsIndex(props: Props) {
                                     />
                                 </label>
                                 <label className="wide">
-                                    Sign-off
+                                    {t('Sign-off')}
                                     <input
                                         maxLength={255}
                                         value={draft.closing}
@@ -1337,7 +1416,7 @@ export default function DocumentsIndex(props: Props) {
                                     />
                                 </label>
                                 <label>
-                                    Signed by
+                                    {t('Signed by')}
                                     <input
                                         maxLength={255}
                                         value={draft.signer}
@@ -1347,7 +1426,7 @@ export default function DocumentsIndex(props: Props) {
                                     />
                                 </label>
                                 <label>
-                                    Position
+                                    {t('Position')}
                                     <input
                                         maxLength={255}
                                         value={draft.role}
@@ -1364,7 +1443,7 @@ export default function DocumentsIndex(props: Props) {
                                 className="suite-btn primary"
                                 onClick={goToWriting}
                             >
-                                <FilePenLine size={16} /> Write document
+                                <FilePenLine size={16} /> {t('Write document')}
                             </button>
                         </div>
                     </div>
@@ -1377,8 +1456,8 @@ export default function DocumentsIndex(props: Props) {
                     >
                         <SplitPane
                             id="studio-write"
-                            startLabel="Editor"
-                            endLabel="Live preview"
+                            startLabel={t('Editor')}
+                            endLabel={t('Live preview')}
                             defaultSize={52}
                             min={30}
                             max={72}
@@ -1405,11 +1484,15 @@ export default function DocumentsIndex(props: Props) {
                                         <div
                                             className="ds-label ds-review"
                                             role="group"
-                                            aria-label="Fields to review"
+                                            aria-label={t('Fields to review')}
                                         >
                                             <FileCheck2 size={16} />
-                                            <span>Fields to review</span>
-                                            <HelpTip label="Review unfinished fields">
+                                            <span>{t('Fields to review')}</span>
+                                            <HelpTip
+                                                label={t(
+                                                    'Review unfinished fields',
+                                                )}
+                                            >
                                                 Replace the bracketed text in
                                                 the document or letterhead
                                                 before you mark it ready.
@@ -1427,12 +1510,14 @@ export default function DocumentsIndex(props: Props) {
                 <div className="suite-card">
                     <DataTable<DocumentRecord>
                         rows={records}
-                        title="Saved correspondence"
-                        empty="Save your first draft to keep a version here."
+                        title={t('Saved correspondence')}
+                        empty={t(
+                            'Save your first draft to keep a version here.',
+                        )}
                         columns={[
                             {
                                 key: 'title',
-                                label: 'Subject',
+                                label: t('Subject'),
                                 value: (r) => latest(r).draft.title,
                                 render: (r) => (
                                     <button
@@ -1452,30 +1537,31 @@ export default function DocumentsIndex(props: Props) {
                             },
                             {
                                 key: 'type',
-                                label: 'Type',
-                                value: (r) => latest(r).draft.kind,
+                                label: t('Type'),
+                                value: (r) =>
+                                    formatLabel(t, latest(r).draft.kind),
                                 filter: true,
                             },
                             {
                                 key: 'recipient',
-                                label: 'Recipient',
+                                label: t('Recipient'),
                                 value: (r) => latest(r).draft.recipient,
                             },
                             {
                                 key: 'owner',
-                                label: 'Author',
+                                label: t('Author'),
                                 value: (r) => r.ownerName,
                                 filter: true,
                             },
                             {
                                 key: 'version',
-                                label: 'Version',
+                                label: t('Version'),
                                 value: (r) => latest(r).number,
                             },
                             {
                                 key: 'status',
-                                label: 'Status',
-                                value: (r) => r.status,
+                                label: t('Status'),
+                                value: (r) => t(r.status),
                                 filter: true,
                                 render: (r) => (
                                     <span className="suite-pill">
@@ -1485,7 +1571,7 @@ export default function DocumentsIndex(props: Props) {
                             },
                             {
                                 key: 'updated',
-                                label: 'Saved',
+                                label: t('Saved'),
                                 value: (r) => latest(r).at,
                                 render: (r) =>
                                     dateLabel(
@@ -1497,7 +1583,7 @@ export default function DocumentsIndex(props: Props) {
                         actions={(r) => [
                             {
                                 icon: actionIcons.open,
-                                label: 'Open document',
+                                label: t('Open document'),
                                 run: () =>
                                     replace(
                                         hydrateDraft(latest(r).draft),
@@ -1507,7 +1593,7 @@ export default function DocumentsIndex(props: Props) {
                             },
                             {
                                 icon: actionIcons.duplicate,
-                                label: 'Duplicate',
+                                label: t('Duplicate'),
                                 run: () =>
                                     replace({
                                         ...hydrateDraft(latest(r).draft),
@@ -1540,12 +1626,12 @@ export default function DocumentsIndex(props: Props) {
                                 ? [
                                       {
                                           icon: actionIcons.archive,
-                                          label: 'Archive',
+                                          label: t('Archive'),
                                           run: (rows) => archive(rows, true),
                                       },
                                       {
                                           icon: actionIcons.reopen,
-                                          label: 'Return to drafts',
+                                          label: t('Return to drafts'),
                                           run: (rows) => archive(rows, false),
                                       },
                                   ]
@@ -1569,7 +1655,7 @@ export default function DocumentsIndex(props: Props) {
                                     setSection(0);
                                 }}
                             >
-                                Apply to draft
+                                {t('Apply to draft')}
                             </button>
                         </div>
                         <div className="ds-brand-list">
@@ -1601,7 +1687,7 @@ export default function DocumentsIndex(props: Props) {
                         {!canManage ? (
                             <div className="ds-label">
                                 <ShieldCheck size={16} />
-                                View only
+                                {t('View only')}
                                 <HelpTip label="Letterhead permissions">
                                     Communications and the executive director
                                     manage the team’s stationery. You can apply
@@ -1612,7 +1698,7 @@ export default function DocumentsIndex(props: Props) {
                             <>
                                 <div className="suite-form">
                                     <label>
-                                        Letterhead name
+                                        {t('Letterhead name')}
                                         <input
                                             maxLength={120}
                                             value={brand.name}
@@ -1624,7 +1710,7 @@ export default function DocumentsIndex(props: Props) {
                                         />
                                     </label>
                                     <label>
-                                        Organisation
+                                        {t('Organisation')}
                                         <input
                                             maxLength={180}
                                             value={brand.organisation}
@@ -1637,7 +1723,7 @@ export default function DocumentsIndex(props: Props) {
                                         />
                                     </label>
                                     <label className="wide">
-                                        Postal address
+                                        {t('Postal address')}
                                         <textarea
                                             maxLength={500}
                                             rows={2}
@@ -1650,7 +1736,7 @@ export default function DocumentsIndex(props: Props) {
                                         />
                                     </label>
                                     <label className="wide">
-                                        Contact line
+                                        {t('Contact line')}
                                         <input
                                             maxLength={500}
                                             value={brand.contact}
@@ -1662,7 +1748,7 @@ export default function DocumentsIndex(props: Props) {
                                         />
                                     </label>
                                     <label className="wide">
-                                        Footer
+                                        {t('Footer')}
                                         <input
                                             maxLength={500}
                                             value={brand.footer}
@@ -1674,7 +1760,7 @@ export default function DocumentsIndex(props: Props) {
                                         />
                                     </label>
                                     <label>
-                                        Layout
+                                        {t('Layout')}
                                         <select
                                             value={brand.layout}
                                             onChange={(e) =>
@@ -1694,7 +1780,7 @@ export default function DocumentsIndex(props: Props) {
                                         </select>
                                     </label>
                                     <label>
-                                        Typeface
+                                        {t('Typeface')}
                                         <select
                                             value={brand.typeface}
                                             onChange={(e) =>
@@ -1714,7 +1800,7 @@ export default function DocumentsIndex(props: Props) {
                                         </select>
                                     </label>
                                     <label>
-                                        Ink colour
+                                        {t('Ink colour')}
                                         <input
                                             type="color"
                                             value={brand.ink}
@@ -1726,7 +1812,7 @@ export default function DocumentsIndex(props: Props) {
                                         />
                                     </label>
                                     <label>
-                                        Accent colour
+                                        {t('Accent colour')}
                                         <input
                                             type="color"
                                             value={brand.accent}
@@ -1764,7 +1850,7 @@ export default function DocumentsIndex(props: Props) {
                                             })
                                         }
                                     >
-                                        Original logo
+                                        {t('Original logo')}
                                     </button>
                                     <button
                                         type="button"
@@ -1776,13 +1862,13 @@ export default function DocumentsIndex(props: Props) {
                                             })
                                         }
                                     >
-                                        Text only
+                                        {t('Text only')}
                                     </button>
                                 </div>
                                 <fieldset className="ds-defaults">
                                     <legend>
                                         <span className="ds-label">
-                                            Default letterhead for
+                                            {t('Default letterhead for')}
                                             <HelpTip label="Letterhead defaults">
                                                 Defaults apply to new drafts and
                                                 imported records. Saved versions
@@ -1821,7 +1907,7 @@ export default function DocumentsIndex(props: Props) {
                                                         })
                                                     }
                                                 />
-                                                {kind}
+                                                {formatLabel(t, kind)}
                                             </label>
                                         ))}
                                     </div>
@@ -1834,7 +1920,7 @@ export default function DocumentsIndex(props: Props) {
                                             disabled={busy}
                                             onClick={() => saveBrand(true)}
                                         >
-                                            Save a copy
+                                            {t('Save a copy')}
                                         </button>
                                     )}
                                     <button
@@ -1845,8 +1931,8 @@ export default function DocumentsIndex(props: Props) {
                                     >
                                         <Save size={15} />
                                         {custom
-                                            ? 'Update letterhead'
-                                            : 'Save team letterhead'}
+                                            ? t('Update letterhead')
+                                            : t('Save team letterhead')}
                                     </button>
                                 </div>
                             </>
@@ -1861,8 +1947,8 @@ export default function DocumentsIndex(props: Props) {
                         <div className="suite-head">
                             <div>
                                 <h3 className="ds-label">
-                                    Start with a template
-                                    <HelpTip label="Using a template">
+                                    {t('Start with a template')}
+                                    <HelpTip label={t('Using a template')}>
                                         Choose a layout and insert a client,
                                         proposal or project from your workspace
                                         in Details.
@@ -1885,38 +1971,58 @@ export default function DocumentsIndex(props: Props) {
                                     }}
                                 >
                                     <Plus size={15} />
-                                    New template
+                                    {t('New template')}
                                 </button>
                             )}
                         </div>
                         <div className="ds-templates">
-                            {templates.map((t) => {
+                            {templates.map((entry) => {
                                 const shared = storedTemplates.some(
-                                    (row) => row.id === t.id,
+                                    (row) => row.id === entry.id,
                                 );
                                 return (
-                                    <div className="suite-card" key={t.id}>
+                                    <div
+                                        className="suite-card ds-template-card"
+                                        data-format={
+                                            formatPresentation(entry.kind).key
+                                        }
+                                        key={entry.id}
+                                    >
                                         <div className="suite-head">
-                                            {templateIcon(t.kind)}
+                                            <span className="ds-template-icon">
+                                                {templateIcon(entry.kind)}
+                                            </span>
                                             <small className="suite-muted">
-                                                {shared ? 'Team' : 'Built-in'}
+                                                {shared
+                                                    ? t('Team')
+                                                    : t('Built-in')}
                                             </small>
                                         </div>
                                         <div>
-                                            <h3>{t.name}</h3>
+                                            <h3>{templateName(t, entry)}</h3>
                                             <small className="suite-muted">
-                                                {t.kind} · {forTemplate(t).name}
+                                                {formatLabel(t, entry.kind)} ·{' '}
+                                                {forTemplate(entry).name}
                                             </small>
+                                            {!shared && (
+                                                <p>
+                                                    {t(
+                                                        formatPresentation(
+                                                            entry.kind,
+                                                        ).description,
+                                                    )}
+                                                </p>
+                                            )}
                                         </div>
                                         <div className="suite-row">
                                             <button
                                                 type="button"
                                                 className="suite-btn"
                                                 onClick={() =>
-                                                    replace(create(t))
+                                                    replace(create(entry))
                                                 }
                                             >
-                                                Use template
+                                                {t('Use template')}
                                             </button>
                                             {canManage && (
                                                 <button
@@ -1925,12 +2031,12 @@ export default function DocumentsIndex(props: Props) {
                                                     onClick={() => {
                                                         setTemplate(
                                                             shared
-                                                                ? t
+                                                                ? entry
                                                                 : {
-                                                                      ...t,
+                                                                      ...entry,
                                                                       id: '',
                                                                       name:
-                                                                          t.name +
+                                                                          entry.name +
                                                                           ' copy',
                                                                   },
                                                         );
@@ -1938,8 +2044,8 @@ export default function DocumentsIndex(props: Props) {
                                                     }}
                                                 >
                                                     {shared
-                                                        ? 'Edit'
-                                                        : 'Customise'}
+                                                        ? t('Edit')
+                                                        : t('Customise')}
                                                 </button>
                                             )}
                                         </div>
@@ -1953,8 +2059,8 @@ export default function DocumentsIndex(props: Props) {
                         <div className="suite-card ds-controls">
                             <div className="suite-head">
                                 <h3 className="ds-label">
-                                    Shared template
-                                    <HelpTip label="Template privacy">
+                                    {t('Shared template')}
+                                    <HelpTip label={t('Template privacy')}>
                                         All staff can see saved templates. Use
                                         merge fields for names, fees and other
                                         private details.
@@ -1965,12 +2071,12 @@ export default function DocumentsIndex(props: Props) {
                                     className="suite-btn"
                                     onClick={() => editTemplate(false)}
                                 >
-                                    Back to templates
+                                    {t('Back to templates')}
                                 </button>
                             </div>
                             <div className="suite-form">
                                 <label className="wide">
-                                    Template name
+                                    {t('Template name')}
                                     <input
                                         maxLength={140}
                                         value={template.name}
@@ -1980,7 +2086,7 @@ export default function DocumentsIndex(props: Props) {
                                     />
                                 </label>
                                 <label>
-                                    Document type
+                                    {t('Document type')}
                                     <select
                                         value={template.kind}
                                         onChange={(e) =>
@@ -1991,7 +2097,9 @@ export default function DocumentsIndex(props: Props) {
                                         }
                                     >
                                         {formats.map((f) => (
-                                            <option key={f}>{f}</option>
+                                            <option key={f} value={f}>
+                                                {formatLabel(t, f)}
+                                            </option>
                                         ))}
                                     </select>
                                 </label>
@@ -2001,7 +2109,7 @@ export default function DocumentsIndex(props: Props) {
                                     change={(b) => edit({ brandId: b.id })}
                                 />
                                 <label className="wide">
-                                    Default subject
+                                    {t('Default subject')}
                                     <input
                                         maxLength={255}
                                         value={template.title}
@@ -2012,7 +2120,7 @@ export default function DocumentsIndex(props: Props) {
                                 </label>
                                 {bodyEditor(true)}
                                 <label className="wide">
-                                    Sign-off
+                                    {t('Sign-off')}
                                     <input
                                         maxLength={255}
                                         value={template.closing}
@@ -2028,7 +2136,7 @@ export default function DocumentsIndex(props: Props) {
                                 disabled={busy}
                                 onClick={saveTemplate}
                             >
-                                Save team template
+                                {t('Save team template')}
                             </button>
                         </div>
                         <Paper

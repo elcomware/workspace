@@ -95,13 +95,18 @@ final class DocumentsDashboardData
                 'email' => $contact->email ?? '',
                 'phone' => $contact->phone ?? '',
             ],
-            'brands' => $brands->map(static fn (BrandProfile $b): array => self::brand($b))->values()->all(),
+            'brands' => $brands->map(static fn (BrandProfile $b): array => [
+                ...self::brand($b),
+                // Older stationery profiles predate the required organisation field.
+                'organisation' => trim($b->organisation) !== '' ? $b->organisation : $organization->name,
+            ])->values()->all(),
             'templates' => $templates->map(static fn (Template $t): array => [
                 'id' => 't'.$t->id,
                 'name' => $t->name,
                 'kind' => self::format($t->kind),
-                'title' => is_string($t->body['title'] ?? null) ? $t->body['title'] : '',
-                'body' => is_string($t->body['text'] ?? null) ? $t->body['text'] : '',
+                'title' => is_string($t->body['title'] ?? null) ? $t->body['title'] : (is_string($t->body['heading'] ?? null) ? $t->body['heading'] : ''),
+                // Preserve legacy starter wording rather than displaying empty pages.
+                'body' => is_string($t->body['text'] ?? null) ? $t->body['text'] : (is_string($t->body['salutation'] ?? null) ? $t->body['salutation'] : ''),
                 'closing' => is_string($t->body['closing'] ?? null) ? $t->body['closing'] : '',
                 'brandId' => $t->brand_id !== null ? 'b'.$t->brand_id : (is_string($t->layout['brand'] ?? null) ? $t->layout['brand'] : 'classic'),
                 'revision' => $t->revision,
