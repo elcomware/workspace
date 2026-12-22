@@ -1,5 +1,6 @@
 import { SlackWebhookPanel } from '../../Components/SlackWebhookPanel';
 import { GoogleDriveConnection } from '../../Components/GoogleDriveConnection';
+import { GitHubCiPanel } from '../../Components/GitHubCiPanel';
 import { HubSpotConnection } from '../../Components/HubSpotConnection';
 import { ProviderMark } from '../../Components/ProviderMark';
 import { Panel } from '@/components/v11/Panel';
@@ -250,7 +251,7 @@ function Integrations({ organization, channels, canManage }: Props) {
                         >
                             <ProviderMark provider={item.key} />
                             <span className="comm-title">{item.name}</span>
-                            {!['slack', 'google', 'hubspot'].includes(
+                            {!['slack', 'google', 'hubspot', 'github'].includes(
                                 item.key,
                             ) && (
                                 <span className="comm-state">
@@ -267,6 +268,8 @@ function Integrations({ organization, channels, canManage }: Props) {
                         organizationSlug={organization.slug}
                         canManage={canManage}
                     />
+                ) : nativeProvider.key === 'github' && canManage ? (
+                    <GitHubCiPanel key={base} base={base} />
                 ) : nativeProvider.key === 'hubspot' && canManage ? (
                     <HubSpotConnection
                         organizationSlug={organization.slug}
@@ -276,7 +279,7 @@ function Integrations({ organization, channels, canManage }: Props) {
                     <Panel
                         title={nativeProvider.name}
                         description={
-                            ['slack', 'google', 'hubspot'].includes(
+                            ['slack', 'google', 'hubspot', 'github'].includes(
                                 nativeProvider.key,
                             )
                                 ? t(
