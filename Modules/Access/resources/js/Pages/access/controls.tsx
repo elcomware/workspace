@@ -1,7 +1,10 @@
 import { Head, Link } from '@inertiajs/react';
 import {
     ArrowUpRight,
+    BadgeCheck,
     BookOpenCheck,
+    CircleMinus,
+    CircleOff,
     ClipboardCheck,
     Scale,
 } from 'lucide-react';
@@ -31,6 +34,20 @@ export default function Controls({ evidence, sourceLinks }: Props) {
         missing: t('No evidence recorded'),
         unavailable: t('Source unavailable'),
     };
+    const status = {
+        recorded: {
+            icon: BadgeCheck,
+            tone: 'tone-success',
+            label: t('Recorded'),
+        },
+        missing: { icon: CircleMinus, tone: '', label: t('Not recorded') },
+        unavailable: {
+            icon: CircleOff,
+            tone: 'tone-warning',
+            label: t('Unavailable'),
+        },
+    } as const;
+    const statusKeys = ['recorded', 'missing', 'unavailable'] as const;
     const events = {
         closed: t('Period closed'),
         reopened: t('Period reopened'),
@@ -71,7 +88,7 @@ export default function Controls({ evidence, sourceLinks }: Props) {
     ] as const;
 
     return (
-        <div className="ctl-register" data-workspace="direction">
+        <div className="ctl-register" data-workspace="governance">
             <Head title={title} />
             <header className="ctl-header">
                 <span className="v-icon-tile">
@@ -89,6 +106,25 @@ export default function Controls({ evidence, sourceLinks }: Props) {
                     <p>{t('Read-only evidence for this organisation.')}</p>
                 </div>
             </header>
+            <ul className="ctl-status-strip" aria-label={t('Evidence sources')}>
+                {statusKeys.map((state) => {
+                    const { icon: Icon, tone, label } = status[state];
+                    const count = Object.values(evidence).filter(
+                        (source) => source.state === state,
+                    ).length;
+                    return (
+                        <li key={state}>
+                            <span
+                                className={`v-icon-tile is-sm ${count ? tone : ''}`}
+                            >
+                                <Icon size={16} aria-hidden="true" />
+                            </span>
+                            <span className="ctl-status-label">{label}</span>
+                            <strong>{formatter.number(count)}</strong>
+                        </li>
+                    );
+                })}
+            </ul>
             <div className="ctl-list">
                 {rows.map(
                     ({ kind, icon: Icon, label, detail, link, linkLabel }) => {
@@ -100,8 +136,17 @@ export default function Controls({ evidence, sourceLinks }: Props) {
                                         <Icon size={17} aria-hidden="true" />
                                     </span>
                                     <div>
-                                        <h2>{label}</h2>
-                                        <p>{detail}</p>
+                                        <div className="ctl-title">
+                                            <h2>{label}</h2>
+                                            <HelpTip
+                                                label={label}
+                                                ariaLabel={
+                                                    t('Details') + ': ' + label
+                                                }
+                                            >
+                                                {detail}
+                                            </HelpTip>
+                                        </div>
                                     </div>
                                 </div>
                                 <div className="ctl-receipt">
