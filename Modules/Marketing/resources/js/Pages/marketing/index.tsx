@@ -398,7 +398,14 @@ export default function MarketingIndex({
                 {overdue.length > 0 && (
                     <Panel
                         className="mk-attention"
-                        title={t('Review overdue campaigns')}
+                        title={
+                            <>
+                                <span className="v-icon-tile is-sm tone-warning">
+                                    <Clock size={16} aria-hidden="true" />
+                                </span>
+                                {t('Review overdue campaigns')}
+                            </>
+                        }
                     >
                         <ul>
                             {overdue.slice(0, 3).map((c) => (
@@ -449,7 +456,13 @@ export default function MarketingIndex({
                           )
                 }
                 rows={shown}
-                empty={t('Choose an article below and plan a campaign.')}
+                empty={t(
+                    shown.length
+                        ? 'No matching campaigns'
+                        : canManage
+                          ? 'Choose an article below and plan a campaign.'
+                          : 'No campaigns have been planned yet.',
+                )}
                 columns={[
                     {
                         key: 'name',

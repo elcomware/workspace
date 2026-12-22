@@ -1,4 +1,5 @@
 import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { Button } from '@/components/v11/Button';
 import { PersonChip } from '@/components/v11/PersonChip';
 import { PortfolioToolbar } from './PortfolioToolbar';
@@ -20,6 +21,7 @@ import Capacity from './Capacity';
 
 export default function Portfolio(p: Workspace) {
     const formatter = useFormat();
+    const { t } = useT();
     const q = new URLSearchParams(usePage().url.split('?')[1]);
     const page = p.portfolioPage;
     const layout = q.get('portfolio');
@@ -98,7 +100,7 @@ export default function Portfolio(p: Workspace) {
                     </Button>
                 )}
             </div>
-            <div className="dx-kpis">
+            <div className="dx-kpis" data-workspace="delivery">
                 {(
                     [
                         [
@@ -129,12 +131,23 @@ export default function Portfolio(p: Workspace) {
                 ).map(([label, id, icon, value]) => (
                     <KpiTile
                         key={id}
-                        label={label}
+                        label={t(label)}
                         icon={icon}
                         value={page?.summary[id] ?? value}
                         total={total}
-                        noun="projects"
+                        noun={t('projects')}
                         href={p.base + '?filter=' + id}
+                        current={filter === id}
+                        ringSize={36}
+                        tone={
+                            (page?.summary[id] ?? value) > 0
+                                ? id === 'blocked'
+                                    ? 'danger'
+                                    : id === 'late'
+                                      ? 'warning'
+                                      : undefined
+                                : undefined
+                        }
                         percent={Math.round(
                             ((page?.summary[id] ?? value) * 100) /
                                 Math.max(1, total),

@@ -165,10 +165,10 @@
 .ws-group-toggle:hover {
     color: white;
 }
-.ws-group-toggle svg {
+.ws-group-toggle > svg {
     transition: transform 0.2s;
 }
-.ws-group-toggle[aria-expanded='false'] svg {
+.ws-group-toggle[aria-expanded='false'] > svg {
     transform: rotate(-90deg);
 }
 .ws-group-links.folded {

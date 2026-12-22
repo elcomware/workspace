@@ -116,6 +116,8 @@ function buildSections(
         },
         {
             name: t('Direction'),
+            icon: Target,
+            tone: 'direction' as const,
             links: [
                 {
                     key: 'strategy',
@@ -145,6 +147,8 @@ function buildSections(
         },
         {
             name: t('Marketing'),
+            icon: Megaphone,
+            tone: 'marketing' as const,
             links: [
                 {
                     key: 'marketing',
@@ -174,6 +178,8 @@ function buildSections(
         },
         {
             name: t('Sales'),
+            icon: Handshake,
+            tone: 'sales' as const,
             links: [
                 {
                     key: 'crm',
@@ -197,6 +203,8 @@ function buildSections(
         },
         {
             name: t('Delivery'),
+            icon: FolderKanban,
+            tone: 'delivery' as const,
             links: [
                 {
                     key: 'projects',
@@ -225,6 +233,8 @@ function buildSections(
         },
         {
             name: t('Operations'),
+            icon: Wrench,
+            tone: 'operations' as const,
             links:
                 org && canViewProcessHealth
                     ? [
@@ -249,6 +259,8 @@ function buildSections(
             ? [
                   {
                       name: t('Finance'),
+                      icon: Wallet,
+                      tone: 'finance' as const,
                       links: [
                           {
                               key: 'finance-overview',
@@ -326,6 +338,8 @@ function buildSections(
             : []),
         {
             name: t('People'),
+            icon: UsersRound,
+            tone: 'people' as const,
             links: [
                 {
                     key: 'people',
@@ -400,6 +414,8 @@ function buildSections(
         },
         {
             name: t('Publishing'),
+            icon: Newspaper,
+            tone: 'publishing' as const,
             links: [
                 {
                     key: 'studio',
@@ -431,6 +447,8 @@ function buildSections(
             ? [
                   {
                       name: t('Governance'),
+                      icon: ShieldCheck,
+                      tone: 'governance' as const,
                       links: [
                           {
                               key: 'settings-controls',
@@ -452,6 +470,8 @@ function buildSections(
             : []),
         {
             name: t('Settings & tools'),
+            icon: Settings,
+            tone: 'clients' as const,
             links: [
                 {
                     key: 'settings',
