@@ -4,6 +4,7 @@ namespace Modules\Documents\Actions;
 
 use App\Contracts\Access\AuditTrail;
 use App\Contracts\Delivery\ProjectPortfolio;
+use App\Contracts\Numbering\ReferenceNumbers;
 use App\Contracts\Sales\ClientAccounts;
 use App\Models\Membership;
 use App\Models\Organization;
@@ -19,6 +20,7 @@ final class CreateDocument
         private readonly AuditTrail $audit,
         private readonly ProjectPortfolio $projects,
         private readonly ClientAccounts $accounts,
+        private readonly ReferenceNumbers $numbers,
     ) {}
 
     /**
@@ -44,7 +46,7 @@ final class CreateDocument
         }
 
         return DB::transaction(function () use ($organization, $actor, $data): Document {
-            $document = Document::create([
+            $document = new Document([
                 'organization_id' => $organization->id,
                 'template_id' => $data['template_id'],
                 'project_id' => $data['project_id'],
@@ -54,6 +56,9 @@ final class CreateDocument
                 'title' => trim($data['title']),
                 'status' => 'draft',
             ]);
+            // The record reference is server-owned and independent of correspondence text.
+            $document->internal_reference = $this->numbers->next($organization->id, 'document', now()->toDateString());
+            $document->save();
 
             DocumentVersion::create([
                 'organization_id' => $organization->id,
@@ -68,6 +73,7 @@ final class CreateDocument
             $this->audit->record($organization, $actor, 'documents.document.created', 'document', $document->id, [
                 'title' => $document->title,
                 'kind' => $document->kind,
+                'internal_reference' => $document->internal_reference,
             ]);
 
             return $document;

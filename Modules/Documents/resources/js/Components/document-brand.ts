@@ -84,6 +84,7 @@ export interface Revision {
 }
 
 export interface DocumentRecord {
+    internalReference: string | null;
     mediaSpace?: string;
     id: string;
     owner: number;
