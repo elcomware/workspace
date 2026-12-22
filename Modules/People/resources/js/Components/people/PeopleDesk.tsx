@@ -97,43 +97,46 @@ function Directory({ c, select }: Browse) {
 
     return (
         <div className="people-directory">
-            <div
-                className="suite-stats people-directory-stats"
-                role="group"
-                aria-label={t('People directory')}
-            >
-                {(
-                    [
-                        [t('People'), staff.length, UsersRound],
-                        [
-                            t('Departments'),
-                            new Set(staff.map((o) => o.unit).filter(Boolean))
-                                .size,
-                            Building2,
-                        ],
-                        [
-                            t('Locations'),
-                            new Set(
-                                staff.map((o) => o.location).filter(Boolean),
-                            ).size,
-                            MapPin,
-                        ],
-                        [
-                            t('Leave requests'),
-                            c.leave.filter((l) => l.status === 'Requested')
-                                .length,
-                            CalendarDays,
-                        ],
-                    ] as const
-                ).map(([name, n, Icon]) => (
-                    <div key={name}>
-                        <Icon size={17} aria-hidden="true" />
-                        <strong>{n}</strong>
-                        <small>{name}</small>
-                    </div>
-                ))}
-            </div>
             <div className="people-directory-workspace">
+                <div
+                    className="suite-stats people-directory-stats"
+                    role="group"
+                    aria-label={t('People directory')}
+                >
+                    {(
+                        [
+                            [t('People'), staff.length, UsersRound],
+                            [
+                                t('Departments'),
+                                new Set(
+                                    staff.map((o) => o.unit).filter(Boolean),
+                                ).size,
+                                Building2,
+                            ],
+                            [
+                                t('Locations'),
+                                new Set(
+                                    staff
+                                        .map((o) => o.location)
+                                        .filter(Boolean),
+                                ).size,
+                                MapPin,
+                            ],
+                            [
+                                t('Leave requests'),
+                                c.leave.filter((l) => l.status === 'Requested')
+                                    .length,
+                                CalendarDays,
+                            ],
+                        ] as const
+                    ).map(([name, n, Icon]) => (
+                        <div key={name}>
+                            <Icon size={17} aria-hidden="true" />
+                            <strong>{n}</strong>
+                            <small>{name}</small>
+                        </div>
+                    ))}
+                </div>
                 <div
                     ref={main}
                     className="people-directory-table"

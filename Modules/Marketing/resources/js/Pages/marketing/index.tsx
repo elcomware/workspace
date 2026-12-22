@@ -286,76 +286,80 @@ export default function MarketingIndex({
                     <Button onClick={() => cms()}>{t('Open CMS')}</Button>
                 )}
             </header>
-            <div className="mk-metrics" aria-live="polite">
-                {[
-                    {
-                        label: t('Overdue campaigns'),
-                        icon: Clock,
-                        count: overdue.length,
-                        tone: overdue.length ? 'tone-warning' : '',
-                    },
-                    {
-                        label: t('Planned'),
-                        icon: CalendarDays,
-                        count: campaigns.filter((c) => c.status === 'Planned')
-                            .length,
-                    },
-                    {
-                        label: t('Ready to publish'),
-                        icon: Send,
-                        count: campaigns.filter((c) => c.status === 'Ready')
-                            .length,
-                    },
-                    {
-                        label: t('Completed'),
-                        icon: Check,
-                        count: campaigns.filter((c) => c.status === 'Complete')
-                            .length,
-                        tone: 'tone-success',
-                    },
-                ].map(({ label, icon: Icon, count, tone }) => (
-                    <div className="mk-metric" key={label}>
-                        <span className={`v-icon-tile is-sm ${tone ?? ''}`}>
-                            <Icon size={17} aria-hidden="true" />
-                        </span>
-                        <div>
-                            <p>{label}</p>
-                            <strong>{formatter.number(count)}</strong>
+            <div className="mk-summary">
+                <div className="mk-metrics" aria-live="polite">
+                    {[
+                        {
+                            label: t('Overdue campaigns'),
+                            icon: Clock,
+                            count: overdue.length,
+                            tone: overdue.length ? 'tone-warning' : '',
+                        },
+                        {
+                            label: t('Planned'),
+                            icon: CalendarDays,
+                            count: campaigns.filter(
+                                (c) => c.status === 'Planned',
+                            ).length,
+                        },
+                        {
+                            label: t('Ready to publish'),
+                            icon: Send,
+                            count: campaigns.filter((c) => c.status === 'Ready')
+                                .length,
+                        },
+                        {
+                            label: t('Completed'),
+                            icon: Check,
+                            count: campaigns.filter(
+                                (c) => c.status === 'Complete',
+                            ).length,
+                            tone: 'tone-success',
+                        },
+                    ].map(({ label, icon: Icon, count, tone }) => (
+                        <div className="mk-metric" key={label}>
+                            <span className={`v-icon-tile is-sm ${tone ?? ''}`}>
+                                <Icon size={17} aria-hidden="true" />
+                            </span>
+                            <div>
+                                <p>{label}</p>
+                                <strong>{formatter.number(count)}</strong>
+                            </div>
                         </div>
-                    </div>
-                ))}
+                    ))}
+                </div>
+                {overdue.length > 0 && (
+                    <Panel
+                        className="mk-attention"
+                        title={t('Review overdue campaigns')}
+                    >
+                        <ul>
+                            {overdue.slice(0, 3).map((c) => (
+                                <li key={c.id}>
+                                    <div>
+                                        <strong id={`mk-overdue-${c.id}`}>
+                                            {c.name}
+                                        </strong>
+                                        <small>
+                                            {c.channel} ·{' '}
+                                            {date(formatter, c.starts)}
+                                        </small>
+                                    </div>
+                                    {canManage && (
+                                        <Button
+                                            size="sm"
+                                            aria-describedby={`mk-overdue-${c.id}`}
+                                            onClick={() => setEdit(c)}
+                                        >
+                                            {t('Edit campaign')}
+                                        </Button>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    </Panel>
+                )}
             </div>
-            {overdue.length > 0 && (
-                <Panel
-                    className="mk-attention"
-                    title={t('Review overdue campaigns')}
-                >
-                    <ul>
-                        {overdue.slice(0, 3).map((c) => (
-                            <li key={c.id}>
-                                <div>
-                                    <strong id={`mk-overdue-${c.id}`}>
-                                        {c.name}
-                                    </strong>
-                                    <small>
-                                        {c.channel} ·{' '}
-                                        {date(formatter, c.starts)}
-                                    </small>
-                                </div>
-                                {canManage && (
-                                    <Button
-                                        size="sm"
-                                        aria-describedby={`mk-overdue-${c.id}`}
-                                        onClick={() => setEdit(c)}
-                                    >
-                                        {t('Edit campaign')}
-                                    </Button>
-                                )}
-                            </li>
-                        ))}
-                    </ul>
-                </Panel>
-            )}
             {error && (
                 <p role="alert" className="op-error">
                     {error}

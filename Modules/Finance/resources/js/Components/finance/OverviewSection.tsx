@@ -87,27 +87,27 @@ export function OverviewSection({ shared, base, data }: Props) {
 
     return (
         <div className="fw-page fw-overview">
-            <div className="fw-tiles fw-overview-tiles">
-                {tiles.map(({ label, value, icon: Icon, note }) => (
-                    <div className="fw-tile" key={label}>
-                        <span className="v-icon-tile is-sm">
-                            <Icon size={19} aria-hidden="true" />
-                        </span>
-                        <div className="fw-tile-copy">
-                            <p>{label}</p>
-                            <strong
-                                className={
-                                    Number(value) < 0 ? 'fw-negative' : ''
-                                }
-                            >
-                                {money(value)}
-                            </strong>
-                            {note && <small>{note}</small>}
+            <div className="fw-overview-top">
+                <div className="fw-tiles fw-overview-tiles">
+                    {tiles.map(({ label, value, icon: Icon, note }) => (
+                        <div className="fw-tile" key={label}>
+                            <span className="v-icon-tile is-sm">
+                                <Icon size={19} aria-hidden="true" />
+                            </span>
+                            <div className="fw-tile-copy">
+                                <p>{label}</p>
+                                <strong
+                                    className={
+                                        Number(value) < 0 ? 'fw-negative' : ''
+                                    }
+                                >
+                                    {money(value)}
+                                </strong>
+                                {note && <small>{note}</small>}
+                            </div>
                         </div>
-                    </div>
-                ))}
-            </div>
-            <div className="fw-grid">
+                    ))}
+                </div>
                 <Panel
                     className="fw-overview-notices"
                     title={
@@ -187,85 +187,84 @@ export function OverviewSection({ shared, base, data }: Props) {
                         </div>
                     </dl>
                 </Panel>
-                <Panel
-                    className="fw-overview-cash"
-                    title={
-                        <>
-                            <span className="v-icon-tile is-sm">
-                                <ChartColumn size={16} aria-hidden="true" />
-                            </span>
-                            {t('Cash by month')}
-                        </>
-                    }
-                    description={t('Cash, bank and mobile money · :currency', {
-                        currency: shared.entity.currency,
-                    })}
-                >
-                    <div className="fw-cash-plot" aria-hidden="true">
-                        <div className="fw-cash-scale">
-                            {[top, tick, 0].map((value) => (
-                                <span key={value}>{f.number(value, 2)}</span>
-                            ))}
-                        </div>
-                        <div className="fw-bars">
-                            {data.cashByMonth.map((m) => (
-                                <div
-                                    key={m.month}
-                                    title={`${f.monthYear(m.month + '-01')} · ${t('Money in')}: ${money(m.in)} · ${t('Money out')}: ${money(m.out)}`}
-                                >
-                                    <div className="fw-pair">
-                                        <i
-                                            data-kind="in"
-                                            style={{
-                                                height:
-                                                    (Number(m.in) / top) * 100 +
-                                                    '%',
-                                            }}
-                                        />
-                                        <i
-                                            data-kind="out"
-                                            style={{
-                                                height:
-                                                    (Number(m.out) / top) *
-                                                        100 +
-                                                    '%',
-                                            }}
-                                        />
-                                    </div>
-                                    <span>{f.monthYear(m.month + '-01')}</span>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                    <div className="fw-legend">
-                        <span data-kind="in">{t('Money in')}</span>
-                        <span data-kind="out">{t('Money out')}</span>
-                    </div>
-                    <details className="fw-cash-data">
-                        <summary>{t('Monthly amounts')}</summary>
-                        <table className="fw-overview-table">
-                            <thead>
-                                <tr>
-                                    <th scope="col">{t('Month')}</th>
-                                    <th scope="col">{t('Money in')}</th>
-                                    <th scope="col">{t('Money out')}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {data.cashByMonth.map((m) => (
-                                    <tr key={m.month}>
-                                        <th scope="row">
-                                            {f.monthYear(m.month + '-01')}
-                                        </th>
-                                        <td>{money(m.in)}</td>
-                                        <td>{money(m.out)}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </details>
-                </Panel>
             </div>
+            <Panel
+                className="fw-overview-cash"
+                title={
+                    <>
+                        <span className="v-icon-tile is-sm">
+                            <ChartColumn size={16} aria-hidden="true" />
+                        </span>
+                        {t('Cash by month')}
+                    </>
+                }
+                description={t('Cash, bank and mobile money · :currency', {
+                    currency: shared.entity.currency,
+                })}
+            >
+                <div className="fw-cash-plot" aria-hidden="true">
+                    <div className="fw-cash-scale">
+                        {[top, tick, 0].map((value) => (
+                            <span key={value}>{f.number(value, 2)}</span>
+                        ))}
+                    </div>
+                    <div className="fw-bars">
+                        {data.cashByMonth.map((m) => (
+                            <div
+                                key={m.month}
+                                title={`${f.monthYear(m.month + '-01')} · ${t('Money in')}: ${money(m.in)} · ${t('Money out')}: ${money(m.out)}`}
+                            >
+                                <div className="fw-pair">
+                                    <i
+                                        data-kind="in"
+                                        style={{
+                                            height:
+                                                (Number(m.in) / top) * 100 +
+                                                '%',
+                                        }}
+                                    />
+                                    <i
+                                        data-kind="out"
+                                        style={{
+                                            height:
+                                                (Number(m.out) / top) * 100 +
+                                                '%',
+                                        }}
+                                    />
+                                </div>
+                                <span>{f.monthYear(m.month + '-01')}</span>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+                <div className="fw-legend">
+                    <span data-kind="in">{t('Money in')}</span>
+                    <span data-kind="out">{t('Money out')}</span>
+                </div>
+                <details className="fw-cash-data">
+                    <summary>{t('Monthly amounts')}</summary>
+                    <table className="fw-overview-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">{t('Month')}</th>
+                                <th scope="col">{t('Money in')}</th>
+                                <th scope="col">{t('Money out')}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {data.cashByMonth.map((m) => (
+                                <tr key={m.month}>
+                                    <th scope="row">
+                                        {f.monthYear(m.month + '-01')}
+                                    </th>
+                                    <td>{money(m.in)}</td>
+                                    <td>{money(m.out)}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </details>
+            </Panel>
             <DataTable
                 key={shared.entity.id}
                 id="finance-recent-postings"

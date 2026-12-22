@@ -154,72 +154,70 @@ export default function Overview(p: Selected) {
                     </Button>
                 </SectionAction>
             )}
-            <div className="dx-kpis dx-overview-kpis" data-workspace="delivery">
-                {(
-                    [
-                        [
-                            t('Tasks done'),
-                            CheckCheck,
-                            done.length,
-                            tasks.length,
-                            link + 'work',
-                        ],
-                        [
-                            t('Blocked'),
-                            Flag,
-                            blocked.length,
-                            tasks.length,
-                            link + 'work&layout=board',
-                        ],
-                        [
-                            t('Milestones'),
-                            Diamond,
-                            milestones.filter((x) => x.done).length,
-                            milestones.length,
-                            '#milestones',
-                        ],
-                        [
-                            t('Points earned'),
-                            ClipboardList,
-                            last?.done ?? 0,
-                            last?.points ?? 0,
-                            link + 'budget',
-                        ],
-                    ] as const
-                )
-                    .filter(
-                        ([, , , , href]) => last || href !== link + 'budget',
-                    )
-                    .map(([label, icon, value, total, href]) => (
-                        <KpiTile
-                            key={label}
-                            {...{
-                                label,
-                                icon,
-                                value,
-                                total,
-                                href: href.startsWith('#')
-                                    ? link + 'overview' + href
-                                    : href,
-                            }}
-                            percent={Math.round(
-                                (value * 100) / Math.max(1, total),
-                            )}
-                            noun={label.toLowerCase()}
-                            ringSize={39}
-                        />
-                    ))}
-            </div>
             <PhaseStrip
                 compact
                 phases={phases}
                 today={p.today}
                 onSelect={(id) => router.visit(link + 'gates&phase=' + id)}
             />
-            <div
-                className="dx-overview dx-premium-overview"
-                data-workspace="delivery"
-            >
+            <div className="dx-overview-head" data-workspace="delivery">
+                <div className="dx-kpis dx-overview-kpis">
+                    {(
+                        [
+                            [
+                                t('Tasks done'),
+                                CheckCheck,
+                                done.length,
+                                tasks.length,
+                                link + 'work',
+                            ],
+                            [
+                                t('Blocked'),
+                                Flag,
+                                blocked.length,
+                                tasks.length,
+                                link + 'work&layout=board',
+                            ],
+                            [
+                                t('Milestones'),
+                                Diamond,
+                                milestones.filter((x) => x.done).length,
+                                milestones.length,
+                                '#milestones',
+                            ],
+                            [
+                                t('Points earned'),
+                                ClipboardList,
+                                last?.done ?? 0,
+                                last?.points ?? 0,
+                                link + 'budget',
+                            ],
+                        ] as const
+                    )
+                        .filter(
+                            ([, , , , href]) =>
+                                last || href !== link + 'budget',
+                        )
+                        .map(([label, icon, value, total, href]) => (
+                            <KpiTile
+                                key={label}
+                                {...{
+                                    label,
+                                    icon,
+                                    value,
+                                    total,
+                                    href: href.startsWith('#')
+                                        ? link + 'overview' + href
+                                        : href,
+                                }}
+                                percent={Math.round(
+                                    (value * 100) / Math.max(1, total),
+                                )}
+                                noun={label.toLowerCase()}
+                                ringSize={36}
+                            />
+                        ))}
+                </div>
                 <SharedPanel className="dx-card dx-decisions">
                     <h2 className="dx-overview-title">
                         <span className="v-icon-tile is-sm tone-warning">
@@ -238,6 +236,11 @@ export default function Overview(p: Selected) {
                     ))}
                     {!awaiting.length && <p>{t('No pending decisions.')}</p>}
                 </SharedPanel>
+            </div>
+            <div
+                className="dx-overview dx-premium-overview"
+                data-workspace="delivery"
+            >
                 <SharedPanel className="dx-card dx-risks">
                     <h2 className="dx-overview-title">
                         <span className="v-icon-tile is-sm tone-warning">

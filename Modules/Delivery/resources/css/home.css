@@ -845,7 +845,34 @@
     }
 }
 
-/* Overview queue reads first in both tab order and visual order. */
+/* The phase strip stays above the compact metric and decision row. */
+.dx .dx-overview-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 0.75rem;
+}
+
+.dx .dx-overview-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+}
+
+.dx .dx-overview-kpis > a {
+    padding: 0.5rem 0.65rem;
+}
+
+.dx .dx-overview-kpis .vz-kpi strong {
+    font-size: var(--fs-xl);
+    overflow-wrap: anywhere;
+}
+
+@container delivery (min-width: 48rem) {
+    .dx .dx-overview-head {
+        grid-template-columns: minmax(0, min(42%, 27rem)) minmax(0, 1fr);
+    }
+}
+
 .dx .dx-premium-overview {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
@@ -867,7 +894,10 @@
     font-variant-numeric: tabular-nums;
 }
 
-.dx .dx-premium-overview :is(.dx-risks, .dx-decisions) a {
+.dx
+    :is(.dx-overview-head, .dx-premium-overview)
+    :is(.dx-risks, .dx-decisions)
+    a {
     flex-wrap: wrap;
     border-radius: var(--r-sm);
     padding: 0.45rem 0.55rem;
@@ -875,11 +905,18 @@
     box-shadow: var(--cut-well);
 }
 
-.dx .dx-premium-overview :is(.dx-risks, .dx-decisions) a:hover {
+.dx
+    :is(.dx-overview-head, .dx-premium-overview)
+    :is(.dx-risks, .dx-decisions)
+    a:hover {
     background: var(--ws-soft);
 }
 
-.dx .dx-premium-overview :is(.dx-risks, .dx-decisions) a .dx-end,
+.dx
+    :is(.dx-overview-head, .dx-premium-overview)
+    :is(.dx-risks, .dx-decisions)
+    a
+    .dx-end,
 .dx .dx-overview-scope p,
 .dx .dx-overview-activity b {
     overflow-wrap: anywhere;
@@ -893,7 +930,7 @@
     .dx .dx-premium-overview {
         grid-template-columns: minmax(0, 1fr);
     }
-    .dx .dx-premium-overview :is(.dx-risks, .dx-decisions) {
+    .dx .dx-premium-overview > .dx-risks {
         order: 0;
     }
 }

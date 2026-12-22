@@ -19,7 +19,6 @@ import {
 } from 'lucide-react';
 import { useId, useState } from 'react';
 import { HelpTip } from '@/components/v11/HelpTip';
-import { KpiTile } from '@/components/v11/charts';
 import { OverviewCharts } from './insights';
 import { DashboardGrid, DashboardSwitch } from './layout';
 import { Timeline } from './timeline';
@@ -47,6 +46,7 @@ export function Meter({ value }: { value: number }) {
 
 function Totals(panel: Panel) {
     const { t } = useT();
+    const formatter = useFormat();
     const { pipeline, portfolio, me, organization } = panel;
     const slug = organization.slug;
     const active = portfolio.projects.filter((p) => p.phase !== 'Complete');
@@ -91,17 +91,31 @@ function Totals(panel: Panel) {
     return (
         <div className="dbx-kpis">
             {metrics.map(([name, n, total, kind, Icon, href]) => (
-                <KpiTile
+                <Link
                     key={name}
-                    label={t(name)}
-                    icon={Icon}
-                    value={n}
-                    total={total}
-                    noun={t(kind)}
                     href={href}
-                    percent={ratio(n, total)}
-                    ringSize={44}
-                />
+                    className="dbx-kpi"
+                    title={t(':value of :total :noun', {
+                        value: formatter.number(n),
+                        total: formatter.number(total),
+                        noun: t(kind),
+                    })}
+                >
+                    <span className="dbx-kpi-icon" aria-hidden="true">
+                        <Icon size={16} strokeWidth={1.75} />
+                    </span>
+                    <span className="dbx-kpi-detail">
+                        <span>{t(name)}</span>
+                        <span className="dbx-kpi-value">
+                            <strong>{formatter.number(n)}</strong>
+                            <small>
+                                {t('of :total', {
+                                    total: formatter.number(total),
+                                })}
+                            </small>
+                        </span>
+                    </span>
+                </Link>
             ))}
         </div>
     );

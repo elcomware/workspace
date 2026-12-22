@@ -1231,15 +1231,19 @@
     min-inline-size: 0;
 }
 
+.sales-overview {
+    align-items: start;
+}
+
 .sales-overview-metrics {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .sales-overview-metric {
     display: flex;
     align-items: flex-start;
     gap: 0.5rem;
-    padding: 0.7rem;
+    padding: 0.5rem 0.55rem;
     border-radius: var(--r-md);
     background: var(--surface);
     box-shadow: var(--cut-frame);
@@ -1310,9 +1314,9 @@
     color: var(--ws);
 }
 
-@container (max-width: 780px) {
-    .sales-overview-metrics {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+@container (min-width: 760px) {
+    .sales-overview {
+        grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
     }
 }
 
