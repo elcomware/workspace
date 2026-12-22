@@ -248,7 +248,12 @@ function packageFiles(entries: Record<string, string | Uint8Array>) {
     );
 }
 
-export function wordFile(formatter: Formatter, d: Draft, png: string) {
+export function wordFile(
+    formatter: Formatter,
+    d: Draft,
+    png: string,
+    formatName: string,
+) {
     const b = d.brand,
         ink = b.ink.slice(1),
         accent = b.accent.slice(1);
@@ -277,12 +282,16 @@ export function wordFile(formatter: Formatter, d: Draft, png: string) {
             'xmlns="' + ns + '/package/2006/relationships"',
         );
     const official = usesOfficialLockup(b);
+    const footer = b.footer.trim() !== '';
     let picture = '';
     let pictureOffset = 0;
     const files: Record<string, string | Uint8Array> = {
         '[Content_Types].xml': root(
             'Types',
-            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>',
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+                (footer
+                    ? '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>'
+                    : ''),
             'xmlns="' + ns + '/package/2006/content-types"',
         ),
         '_rels/.rels': relationships('officeDocument', 'word/document.xml'),
@@ -405,7 +414,7 @@ export function wordFile(formatter: Formatter, d: Draft, png: string) {
                     18,
                 ),
                 para(
-                    [d.kind, d.reference, dateLabel(formatter, d.date)]
+                    [formatName, d.reference, dateLabel(formatter, d.date)]
                         .filter(Boolean)
                         .join('   /   '),
                     19,
@@ -416,12 +425,25 @@ export function wordFile(formatter: Formatter, d: Draft, png: string) {
                 para(d.closing),
                 para(d.signer, 22, true),
                 para(d.role, 20),
-                para(b.footer, 18, false, rule('top')),
-                '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1240" w:right="1180" w:bottom="1240" w:left="1180" w:header="600" w:footer="600" w:gutter="0"/></w:sectPr>',
+                '<w:sectPr>' +
+                    (footer
+                        ? '<w:footerReference w:type="default" r:id="rIdFooter"/>'
+                        : '') +
+                    '<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1240" w:right="1180" w:bottom="1240" w:left="1180" w:header="600" w:footer="600" w:gutter="0"/></w:sectPr>',
             ].join('') +
             '</w:body>',
         `xmlns:w="${ns}/wordprocessingml/2006/main" xmlns:r="${rel}" xmlns:wp="${ns}/drawingml/2006/wordprocessingDrawing" xmlns:a="${ns}/drawingml/2006/main" xmlns:pic="${ns}/drawingml/2006/picture"`,
     );
+    if (footer) {
+        files['word/footer1.xml'] = root(
+            'w:ftr',
+            para(b.footer, 18, false, rule('top'), '', ink, 0),
+            `xmlns:w="${ns}/wordprocessingml/2006/main"`,
+        );
+        links.push(
+            `<Relationship Id="rIdFooter" Type="${rel}/footer" Target="footer1.xml"/>`,
+        );
+    }
     if (links.length) {
         const name = 'word/_rels/document.xml.rels';
         const existing =
@@ -443,6 +465,7 @@ export async function exportDraft(
     formatter: Formatter,
     d: Draft,
     ext: 'docx' | 'eml',
+    formatName: string,
 ) {
     const png = await rasterLogo(
         markURL(d.brand, d.brand.layout === 'Band'),
@@ -450,7 +473,7 @@ export async function exportDraft(
     );
     const blob =
         ext === 'docx'
-            ? wordFile(formatter, d, png)
+            ? wordFile(formatter, d, png, formatName)
             : new Blob([emailDraft(formatter, d, png)], {
                   type: 'message/rfc822',
               });
