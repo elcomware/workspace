@@ -20,6 +20,7 @@ import { useState, type FormEvent } from 'react';
 import { DataTable } from '@/components/v11/DataTable';
 import { HelpTip } from '@/components/v11/HelpTip';
 import { actionIcons } from '@/components/v11/actionIcons';
+import { RosterPreview } from './RosterPreview';
 import '../../../css/performance.css';
 
 // Port of the prototype's office Reviews screen (src/office/Reviews.tsx):
@@ -647,6 +648,7 @@ export default function PerformanceIndex(props: Props) {
     const openId = Number(query.get('open')) || 0;
     const setupFor = query.get('setup');
     const setup = hr && setupFor !== null;
+    const roster = hr && query.get('roster') === '1';
     const [edit, setEdit] = useState(false);
     const [evidenceReset, setEvidenceReset] = useState(0);
     const [warning, warn] = useState('');
@@ -657,11 +659,25 @@ export default function PerformanceIndex(props: Props) {
         setEdit(false);
         warn('');
         setMessage('');
-        setQuery({ open: key ? String(key) : null, setup: null });
+        setQuery({ open: key ? String(key) : null, setup: null, roster: null });
     };
     const head = (
         <Head title={`${t('Annual reviews')} — ${organization.name}`} />
     );
+
+    if (roster) {
+        return (
+            <div className="suite str-review">
+                {head}
+                <RosterPreview
+                    key={base}
+                    base={base}
+                    today={today}
+                    onBack={() => open(null)}
+                />
+            </div>
+        );
+    }
 
     if (setup) {
         return (
@@ -685,12 +701,31 @@ export default function PerformanceIndex(props: Props) {
                         <h3>{t('Annual reviews')}</h3>
                     </div>
                     {hr && (
-                        <Button
-                            variant="primary"
-                            onClick={() => setQuery({ setup: '', open: null })}
-                        >
-                            <Plus size={16} /> {t('New annual review')}
-                        </Button>
+                        <div className="suite-row">
+                            <Button
+                                onClick={() =>
+                                    setQuery({
+                                        roster: '1',
+                                        setup: null,
+                                        open: null,
+                                    })
+                                }
+                            >
+                                {t('Preview roster')}
+                            </Button>
+                            <Button
+                                variant="primary"
+                                onClick={() =>
+                                    setQuery({
+                                        setup: '',
+                                        open: null,
+                                        roster: null,
+                                    })
+                                }
+                            >
+                                <Plus size={16} /> {t('New annual review')}
+                            </Button>
+                        </div>
                     )}
                 </div>
                 <div className="rev-overview">
