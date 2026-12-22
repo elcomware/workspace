@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Modules\Access\Http\Controllers\ApprovalController;
+use Modules\Access\Http\Controllers\EntityAccountingCalendarController;
 use Modules\Access\Http\Controllers\InvitationController;
 use Modules\Access\Http\Controllers\InvitationRedemptionController;
 use Modules\Access\Http\Controllers\LegalEntityController;
@@ -69,6 +70,8 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
             Route::put('/members/{membership}/role', [MemberController::class, 'updateRole'])->whereNumber('membership')->name('members.role.update');
             Route::get('/calendars', [OrganizationCalendarsController::class, 'index'])->name('calendars.index');
             Route::post('/calendars', [OrganizationCalendarsController::class, 'store'])->name('calendars.store');
+            Route::get('/calendars/entities/{entity}', [EntityAccountingCalendarController::class, 'show'])->whereNumber('entity')->name('calendars.entities.show');
+            Route::post('/calendars/entities/{entity}/confirm', [EntityAccountingCalendarController::class, 'confirm'])->whereNumber('entity')->name('calendars.entities.confirm');
             Route::put('/contact', [OrganizationContactController::class, 'update'])->name('contact.update');
 
             Route::post('/unit-actions', [UnitActionController::class, 'store'])->name('unit-actions.store');
