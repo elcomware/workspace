@@ -13,6 +13,7 @@ use Modules\Strategy\Models\AnnualPlan;
 use Modules\Strategy\Models\Indicator;
 use Modules\Strategy\Models\Objective;
 use Modules\Strategy\Models\StrategicPlan;
+use Modules\Strategy\Services\IndicatorMetricGuard;
 
 /**
  * Creates or updates a multi-year objective: one objective per year of the
@@ -21,7 +22,7 @@ use Modules\Strategy\Models\StrategicPlan;
  */
 final class SaveGoal
 {
-    public function __construct(private readonly AuditTrail $audit) {}
+    public function __construct(private readonly AuditTrail $audit, private readonly IndicatorMetricGuard $guard) {}
 
     /**
      * @param  array{title: string, audience: string|null, area: string, unit_id: int, owner_id: int, measure: string, symbol: string, method: string, baseline: float, lower: bool, annual: array<int|string, array{target: float|int|string, task: string}>}  $data
@@ -55,6 +56,22 @@ final class SaveGoal
                 );
                 $objective = $existing->first(fn (Objective $o): bool => (int) $o->getAttribute('plan_year') === $year)
                     ?? new Objective(['organization_id' => $organization->id, 'goal_key' => $key, 'weight' => '0.0000', 'parent_id' => null]);
+                $previousIndicators = $objective->exists
+                    ? Indicator::query()->where('organization_id', $organization->id)->where('objective_id', $objective->id)->orderBy('id')->lockForUpdate()->get()
+                    : collect();
+                if ($objective->exists) {
+                    $objective->refresh();
+                }
+                $previousIndicator = $previousIndicators->first();
+                $objectiveMoved = $objective->annual_plan_id !== $annualPlan->id || $objective->pillar !== strtolower($data['area']);
+                if ($objectiveMoved) {
+                    foreach ($previousIndicators as $attached) {
+                        $this->guard->ensureUnchanged($attached, [], true);
+                    }
+                }
+                if ($previousIndicator !== null) {
+                    $this->guard->ensureUnchanged($previousIndicator, ['unit' => $data['symbol'], 'direction' => $data['lower'] ? 'decrease' : 'increase', 'method' => $data['method']]);
+                }
                 $objective->fill([
                     'annual_plan_id' => $annualPlan->id,
                     'pillar' => strtolower($data['area']),
@@ -68,8 +85,7 @@ final class SaveGoal
                 $objective->setRawAttributes(array_diff_key($objective->getAttributes(), array_flip(['plan_id', 'plan_year', 'plan_unit_id'])));
                 $objective->save();
 
-                $indicator = Indicator::query()->where('organization_id', $organization->id)->where('objective_id', $objective->id)->orderBy('id')->first()
-                    ?? new Indicator(['organization_id' => $organization->id, 'objective_id' => $objective->id, 'cadence' => 'annual']);
+                $indicator = $previousIndicator ?? new Indicator(['organization_id' => $organization->id, 'objective_id' => $objective->id, 'cadence' => 'annual']);
                 $indicator->fill([
                     'name' => $data['measure'],
                     'unit' => $data['symbol'],

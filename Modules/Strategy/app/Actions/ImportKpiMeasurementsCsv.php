@@ -5,8 +5,8 @@ namespace Modules\Strategy\Actions;
 use App\Contracts\Access\AuditTrail;
 use App\Models\Membership;
 use App\Models\Organization;
+use Illuminate\Validation\ValidationException;
 use Modules\Strategy\Models\Indicator;
-use Modules\Strategy\Models\Measurement;
 
 /**
  * Validates and imports monthly/quarterly KPI readings from CSV.
@@ -14,7 +14,7 @@ use Modules\Strategy\Models\Measurement;
  */
 final class ImportKpiMeasurementsCsv
 {
-    public function __construct(private readonly AuditTrail $audit) {}
+    public function __construct(private readonly AuditTrail $audit, private readonly RecordManualIndicatorReading $readings) {}
 
     /** @return array{imported: int, skipped: int, errors: list<string>} */
     public function handle(Organization $organization, Membership $actor, string $csvContent): array
@@ -89,15 +89,14 @@ final class ImportKpiMeasurementsCsv
                 continue;
             }
 
-            Measurement::query()->updateOrCreate(
-                ['organization_id' => $organization->id, 'indicator_id' => $indicator->id, 'period_end' => $date],
-                [
-                    'actual' => number_format((float) $valRaw, 6, '.', ''),
-                    'note' => $note !== '' ? mb_substr($note, 0, 1000) : 'CSV import',
-                    'recorded_by' => $actor->id,
-                    'recorded_at' => now(),
-                ],
-            );
+            try {
+                $this->readings->handle($organization, $actor, $indicator->id, $date, number_format((float) $valRaw, 6, '.', ''), $note !== '' ? mb_substr($note, 0, 1000) : 'CSV import', scope: 'csv');
+            } catch (ValidationException $exception) {
+                $skipped++;
+                $errors[] = "Row {$rowNo}: ".$exception->getMessage();
+
+                continue;
+            }
             $imported++;
         }
 

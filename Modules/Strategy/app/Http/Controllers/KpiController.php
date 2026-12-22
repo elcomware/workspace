@@ -10,9 +10,9 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Modules\Strategy\Actions\ImportKpiMeasurementsCsv;
+use Modules\Strategy\Actions\RecordManualIndicatorReading;
 use Modules\Strategy\Actions\SaveKpi;
 use Modules\Strategy\Models\Indicator;
-use Modules\Strategy\Models\Measurement;
 use Modules\Strategy\Policies\StrategyPolicy;
 
 final class KpiController
@@ -44,7 +44,7 @@ final class KpiController
         return back();
     }
 
-    public function storeReading(Request $request, Organization $organization, int $kpi): RedirectResponse
+    public function storeReading(Request $request, Organization $organization, int $kpi, RecordManualIndicatorReading $readings): RedirectResponse
     {
         $model = Indicator::query()->where('organization_id', $organization->id)->findOrFail($kpi);
         $user = $request->user();
@@ -57,15 +57,7 @@ final class KpiController
             'note' => ['required', 'string', 'max:1000'],
         ]);
 
-        Measurement::query()->updateOrCreate(
-            ['organization_id' => $organization->id, 'indicator_id' => $model->id, 'period_end' => (string) $data['date']],
-            [
-                'actual' => number_format((float) $data['value'], 6, '.', ''),
-                'note' => trim((string) $data['note']),
-                'recorded_by' => $actor->id,
-                'recorded_at' => now(),
-            ],
-        );
+        $readings->handle($organization, $actor, $model->id, (string) $data['date'], number_format((float) $data['value'], 6, '.', ''), trim((string) $data['note']));
 
         $this->audit->record($organization, $actor, 'strategy.kpi.measured', 'indicator', $model->id, ['date' => $data['date'], 'value' => $data['value']]);
         Inertia::flash('toast', ['type' => 'success', 'message' => 'KPI reading saved']);
