@@ -1,20 +1,13 @@
 import { Head } from '@inertiajs/react';
 import { BadgeCheck, CircleDollarSign, Plus, ShoppingCart } from 'lucide-react';
 import { useState } from 'react';
+import { Button } from '@/components/v11/Button';
+import { HelpTip } from '@/components/v11/HelpTip';
+import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { DataTable } from '@/components/v11/DataTable';
-import {
-    Action,
-    Editor,
-    Metrics,
-    Strip,
-    Tag,
-    date,
-    field,
-    money,
-    submit,
-    sum,
-    today,
-} from '@/components/v11/OperationsKit';
+import { Editor, field, submit, today } from '@/components/v11/OperationsKit';
+import '../../../css/procurement.css';
 
 type Order = {
     id: number;
@@ -50,6 +43,8 @@ export default function OperationsIndex({
     projects,
     canManage,
 }: Props) {
+    const formatter = useFormat();
+    const { t } = useT();
     const base = `/work/${organization.slug}/operations`;
     const [creating, setCreating] = useState(false);
 
@@ -58,12 +53,36 @@ export default function OperationsIndex({
             o.status.toLowerCase() === 'approved' ||
             o.approval_status.toLowerCase() === 'approved',
     ).length;
-    const totalCommitted = sum(orders.map((o) => Number(o.total) || 0));
+    const totals = new Map<string, number>();
+    for (const order of orders) {
+        const currency = order.currency || organization.currency;
+        totals.set(
+            currency,
+            (totals.get(currency) ?? 0) + (Number(order.total) || 0),
+        );
+    }
+
+    const orderTag = (status: string) => {
+        const label = statusLabel(status);
+        const tone =
+            label === 'Approved'
+                ? 'op-good'
+                : label === 'Pending'
+                  ? 'op-warm'
+                  : '';
+        return <span className={`op-tag ${tone}`}>{t(label)}</span>;
+    };
+
+    const amount = (o: Pick<Order, 'total' | 'currency'>) =>
+        formatter.money(
+            Number(o.total) || 0,
+            o.currency || organization.currency,
+        );
 
     const saveOrder = async (d: FormData) => {
         const description = field(d, 'description');
         if (!description) {
-            throw new Error('Describe what is being ordered.');
+            throw new Error(t('Describe what is being ordered.'));
         }
 
         return submit('post', `${base}/orders`, {
@@ -81,36 +100,74 @@ export default function OperationsIndex({
 
     return (
         <>
-            <Head title={`Procurement — ${organization.name}`} />
-            <div className="op">
-                <Strip
-                    title="Procurement & purchase orders"
-                    caption="Track supplier orders, link spend to active projects, and route purchase commitments through approval."
-                >
+            <Head title={`${t('Procurement')} — ${organization.name}`} />
+            <div
+                className="op procurement-overview"
+                data-workspace="operations"
+            >
+                <header className="procurement-head">
+                    <div>
+                        <span className="v-icon-tile">
+                            <ShoppingCart size={22} aria-hidden="true" />
+                        </span>
+                        <h1>{t('Purchase orders')}</h1>
+                        <HelpTip label={t('Purchase orders')}>
+                            {t(
+                                'Track supplier orders and link spending to the project it supports.',
+                            )}
+                        </HelpTip>
+                    </div>
                     {canManage && vendors.length > 0 && (
-                        <Action icon={Plus} onClick={() => setCreating(true)}>
-                            New purchase order
-                        </Action>
+                        <Button
+                            variant="primary"
+                            onClick={() => setCreating(true)}
+                        >
+                            <Plus size={16} aria-hidden="true" />
+                            {t('New purchase order')}
+                        </Button>
                     )}
-                </Strip>
+                </header>
+                <div className="procurement-metrics">
+                    {[
+                        {
+                            label: t('Purchase orders'),
+                            icon: ShoppingCart,
+                            values: [formatter.number(orders.length)],
+                        },
+                        {
+                            label: t('Approved'),
+                            icon: BadgeCheck,
+                            values: [formatter.number(approvedCount)],
+                            tone: 'tone-success',
+                        },
+                        {
+                            label: t('Order total'),
+                            icon: CircleDollarSign,
+                            values: totals.size
+                                ? Array.from(totals, ([currency, total]) =>
+                                      formatter.money(total, currency),
+                                  )
+                                : ['—'],
+                        },
+                    ].map(({ label, icon: Icon, values, tone }) => (
+                        <div key={label} className="procurement-metric">
+                            <span className={`v-icon-tile is-sm ${tone ?? ''}`}>
+                                <Icon size={17} aria-hidden="true" />
+                            </span>
+                            <div>
+                                <p>{label}</p>
+                                {values.map((value, index) => (
+                                    <strong key={index}>{value}</strong>
+                                ))}
+                            </div>
+                        </div>
+                    ))}
+                </div>
 
-                <Metrics
-                    items={[
-                        ['Purchase orders', orders.length, ShoppingCart],
-                        ['Approved', approvedCount, BadgeCheck],
-                        [
-                            'Total committed',
-                            money(totalCommitted),
-                            CircleDollarSign,
-                        ],
-                    ]}
-                />
-
-                <h2>Order register</h2>
                 <DataTable
-                    title="Purchase orders"
+                    title={t('Order register')}
                     rows={orders.map((o) => ({ ...o, id: String(o.id) }))}
-                    empty="No purchase orders recorded yet."
+                    empty={t('No purchase orders recorded yet.')}
                     columns={[
                         {
                             key: 'reference',
@@ -122,6 +179,14 @@ export default function OperationsIndex({
                                     {o.description && (
                                         <small>{o.description}</small>
                                     )}
+                                    <span className="procurement-phone-facts">
+                                        <span>{orderTag(o.status)}</span>
+                                        <span>
+                                            {t('Approval')}:{' '}
+                                            {orderTag(o.approval_status)}
+                                        </span>
+                                        <strong>{amount(o)}</strong>
+                                    </span>
                                 </div>
                             ),
                         },
@@ -135,49 +200,47 @@ export default function OperationsIndex({
                             key: 'project',
                             label: 'Project',
                             filter: true,
-                            value: (o) => o.project_name || 'General',
+                            value: (o) => o.project_name || t('General'),
                         },
                         {
                             key: 'ordered_on',
                             label: 'Ordered',
                             value: (o) => o.ordered_on,
-                            render: (o) => date(o.ordered_on),
+                            render: (o) => formatter.date(o.ordered_on),
                         },
                         {
                             key: 'status',
                             label: 'Status',
                             filter: true,
-                            value: (o) => statusLabel(o.status),
-                            render: (o) => <Tag>{statusLabel(o.status)}</Tag>,
+                            value: (o) => t(statusLabel(o.status)),
+                            render: (o) => orderTag(o.status),
                         },
                         {
                             key: 'approval',
                             label: 'Approval',
                             filter: true,
-                            value: (o) => statusLabel(o.approval_status),
-                            render: (o) => (
-                                <Tag>{statusLabel(o.approval_status)}</Tag>
-                            ),
+                            value: (o) => t(statusLabel(o.approval_status)),
+                            render: (o) => orderTag(o.approval_status),
                         },
                         {
                             key: 'total',
                             label: 'Total',
                             align: 'right',
                             value: (o) => Number(o.total) || 0,
-                            render: (o) => money(Number(o.total) || 0),
+                            render: amount,
                         },
                     ]}
                 />
 
                 {creating && (
                     <Editor
-                        title="New purchase order"
-                        button="Submit purchase order"
+                        title={t('New purchase order')}
+                        button={t('Submit purchase order')}
                         save={saveOrder}
                         close={() => setCreating(false)}
                     >
                         <label>
-                            Vendor
+                            {t('Vendor')}
                             <select
                                 name="vendor_id"
                                 required
@@ -193,9 +256,11 @@ export default function OperationsIndex({
                             </select>
                         </label>
                         <label>
-                            Project (optional)
+                            {t('Project (optional)')}
                             <select name="project_id" defaultValue="">
-                                <option value="">General overhead</option>
+                                <option value="">
+                                    {t('General overhead')}
+                                </option>
                                 {projects.map((p) => (
                                     <option key={p.id} value={p.id}>
                                         {p.name}
@@ -205,10 +270,12 @@ export default function OperationsIndex({
                         </label>
                         <div className="op-pair">
                             <small>
-                                The order number is assigned when you save.
+                                {t(
+                                    'The order number is assigned when you save.',
+                                )}
                             </small>
                             <label>
-                                Ordered date
+                                {t('Ordered date')}
                                 <input
                                     type="date"
                                     name="ordered_on"
@@ -218,17 +285,19 @@ export default function OperationsIndex({
                             </label>
                         </div>
                         <label>
-                            Line description
+                            {t('Line description')}
                             <input
                                 name="description"
                                 required
                                 maxLength={300}
-                                placeholder="Studio supplies or external service"
+                                placeholder={t(
+                                    'Studio supplies or external service',
+                                )}
                             />
                         </label>
                         <div className="op-pair">
                             <label>
-                                Quantity
+                                {t('Quantity')}
                                 <input
                                     type="number"
                                     name="quantity"
@@ -239,7 +308,7 @@ export default function OperationsIndex({
                                 />
                             </label>
                             <label>
-                                Unit price ({organization.currency})
+                                {t('Unit price')} ({organization.currency})
                                 <input
                                     type="number"
                                     name="unit_price"

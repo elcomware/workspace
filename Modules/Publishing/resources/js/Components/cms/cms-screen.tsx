@@ -1,4 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
+import { Newspaper } from 'lucide-react';
+import { useT } from '@/lib/i18n';
 import { CMS, type CmsProps } from '@/components/v11/CMS';
 import type { Entry, Lang } from '@/components/v11/cmsModel';
 import type { Props } from '../../types';
@@ -11,6 +13,7 @@ type CmsData = {
 
 /** Website CMS (prototype office/CMS.tsx, view "cms"): pages, services, showcases and articles in English and French. */
 export function CmsScreen({ organization, capabilities }: Props) {
+    const { t } = useT();
     const page = usePage<{ cms: CmsData; auth: { user: { id: number } } }>();
     const { cms } = page.props;
     const base = `/work/${organization.slug}/publishing`;
@@ -35,16 +38,24 @@ export function CmsScreen({ organization, capabilities }: Props) {
         });
 
     return (
-        <CMS
-            view="cms"
-            entries={cms.entries}
-            id={open}
-            member={String(page.props.auth.user.id)}
-            go={go}
-            onSave={onSave}
-            liveUrl={(entry, lang) => cms.urls[entry.id]?.[lang] ?? '#'}
-            homeUrl={(lang) => cms.home[lang] ?? 'about:blank'}
-            canPublish={capabilities.publish}
-        />
+        <div className="publishing-cms-entry" data-workspace="publishing">
+            <header className="publishing-register-heading">
+                <span className="v-icon-tile">
+                    <Newspaper size={23} aria-hidden="true" />
+                </span>
+                <h1>{t('Manage website content')}</h1>
+            </header>
+            <CMS
+                view="cms"
+                entries={cms.entries}
+                id={open}
+                member={String(page.props.auth.user.id)}
+                go={go}
+                onSave={onSave}
+                liveUrl={(entry, lang) => cms.urls[entry.id]?.[lang] ?? '#'}
+                homeUrl={(lang) => cms.home[lang] ?? 'about:blank'}
+                canPublish={capabilities.publish}
+            />
+        </div>
     );
 }
