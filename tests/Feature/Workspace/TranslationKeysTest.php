@@ -69,3 +69,11 @@ it('localizes the shipped reference labels without translating a custom name or 
         App::setLocale($originalLocale);
     }
 });
+
+
+it('keeps the trial balance empty-state instruction aligned with the checkbox label', function () {
+    foreach (['en', 'fr'] as $locale) {
+        $catalog = File::json(lang_path($locale.'.json'));
+        expect($catalog['No account has activity yet. Turn off “Hide empty accounts” to see the whole chart.'])->toContain($catalog['Hide empty accounts']);
+    }
+});
