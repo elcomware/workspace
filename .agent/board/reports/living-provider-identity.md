@@ -8,3 +8,7 @@ Owner requested authentic coloured service marks and the same living premium app
 - Durable DESIGN.md direction expanded. Roll out one actual workflow at a time: meaningful icons/colours, no regenerated generic images, no duplicates. Verify actual EN/FR desktop/phone/dark, not mocks.
 
 Initial actual browser verified local 256px Slack mark and 128px Google logo loaded, explicit fake test and detach, Google/HubSpot honest needs setup, FR390 and dark. Finance actual screen captured. Final compact phone and People directory browser rerun pending; whole TypeScript and built app green before mobile adjustment, final exact checks/review required. No live provider data or credentials.
+
+### Final concrete visual verification
+
+Whole npm check and types/SSR pass. Actual Chromium desktop provider workflow and FR390 light/dark, official local asset pixels loaded, synthetic Slack confirmation sends exactly one fake receipt. Compact provider selector lays out two columns with icons and name/status at phone, no horizontal overflow or JS errors. Actual Finance overview and People directory captured. Review found People scope inherited default gold and a previous glyph-specific CSS rule forced rose even when leave warning tile was amber. Set the People scope explicitly and let the icon inherit the semantic tile. A fresh synthetic pending leave then showed the amber warning tile, the icon's computed color equaled its tile text color; screenshot captured both initial zero and pending. No changes to data/permissions/finance calculations. Exact CI and review pending.

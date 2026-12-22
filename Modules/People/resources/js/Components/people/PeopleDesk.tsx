@@ -96,7 +96,7 @@ function Directory({ c, select }: Browse) {
     }
 
     return (
-        <div className="people-directory">
+        <div className="people-directory" data-workspace="people">
             <div className="people-directory-workspace">
                 <div
                     className="suite-stats people-directory-stats"
