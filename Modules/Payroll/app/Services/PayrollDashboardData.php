@@ -146,9 +146,9 @@ final class PayrollDashboardData
     }
 
     /**
-     * Pay breakdown rows: [label, amount, kind] where kind groups the line.
+     * The optional fourth field identifies a system label for display only.
      *
-     * @return list<array{0: string, 1: float, 2: string}>
+     * @return list<array{0: string, 1: float, 2: string, 3?: string}>
      */
     private function breakdown(Payslip $p): array
     {
@@ -161,7 +161,7 @@ final class PayrollDashboardData
             $amount = round((float) $line->amount, 2);
             $c = $line->component;
             if ($c->code === 'BASE') {
-                $rows[] = ['Monthly base', $amount, 'cash'];
+                $rows[] = ['Monthly base', $amount, 'cash', 'monthly_base'];
             } elseif ($c->code === 'BONUS') {
                 continue;
             } elseif ($c->category === 'earning') {
@@ -176,11 +176,11 @@ final class PayrollDashboardData
         return array_merge(
             $rows,
             $earnings,
-            [['Bonus', round((float) $p->bonus, 2), 'cash'], ['Gross cash', round((float) $p->gross, 2), 'cash']],
+            [['Bonus', round((float) $p->bonus, 2), 'cash', 'bonus'], ['Gross cash', round((float) $p->gross, 2), 'cash', 'gross_cash']],
             $deductions,
-            [['Net pay', round((float) $p->net, 2), 'cash']],
+            [['Net pay', round((float) $p->net, 2), 'cash', 'net_pay']],
             $employer,
-            [['Employer cost', round(max((float) $p->employer_cost, (float) $p->gross), 2), 'employer']],
+            [['Employer cost', round(max((float) $p->employer_cost, (float) $p->gross), 2), 'employer', 'employer_cost']],
         );
     }
 
