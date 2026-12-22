@@ -1,6 +1,7 @@
 import { router } from '@inertiajs/react';
 import { Download, Printer } from 'lucide-react';
 import { Button } from '@/components/v11/Button';
+import { CheckboxField } from '@/components/v11/Controls';
 import { DateField } from '@/components/v11/DateField';
 import { Panel } from '@/components/v11/Panel';
 import { useFormat } from '@/lib/format';
@@ -101,16 +102,13 @@ export function TrialBalanceSection({ shared, base, data }: Props) {
                             value={data.asAt}
                             onChange={(v) => go({ as_at: v })}
                         />
-                        <label className="fw-chip">
-                            <input
-                                type="checkbox"
-                                checked={data.hideEmpty}
-                                onChange={(e) =>
-                                    go({ hide_empty: e.target.checked ? 1 : 0 })
-                                }
-                            />{' '}
-                            {t('Hide empty accounts')}
-                        </label>
+                        <CheckboxField
+                            checked={data.hideEmpty}
+                            onChange={(checked) =>
+                                go({ hide_empty: checked ? 1 : 0 })
+                            }
+                            label={t('Hide empty accounts')}
+                        />
                         <a
                             className="v-button v-secondary v-size-md"
                             href={csv}
