@@ -2,9 +2,11 @@
 
 namespace Modules\Payroll\Providers;
 
+use App\Contracts\Calendar\AccountingYearEvidence;
 use App\Contracts\Payroll\PayrollLedger;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Modules\Payroll\Models\Payslip;
+use Modules\Payroll\Services\Contracts\PayrollAccountingYearEvidence;
 use Modules\Payroll\Services\Contracts\PayslipPayrollLedger;
 use Nwidart\Modules\Support\ModuleServiceProvider;
 
@@ -23,6 +25,12 @@ class PayrollServiceProvider extends ModuleServiceProvider
     protected array $providers = [
         RouteServiceProvider::class,
     ];
+
+    public function register(): void
+    {
+        parent::register();
+        $this->app->tag([PayrollAccountingYearEvidence::class], AccountingYearEvidence::TAG);
+    }
 
     public function boot(): void
     {

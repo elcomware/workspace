@@ -58,6 +58,10 @@ final class UpdateLegalEntity
                 ? $this->rules->fiscalYearStartMonth($data['fiscal_year_start_month'])
                 : $entity->fiscal_year_start_month;
 
+            if ($fiscalYearStartMonth !== $entity->fiscal_year_start_month) {
+                throw ValidationException::withMessages(['fiscal_year_start_month' => __('Existing accounting years cannot be edited in place.')]);
+            }
+
             $entity->fill([
                 'name' => $name,
                 'legal_form' => $legalForm,
