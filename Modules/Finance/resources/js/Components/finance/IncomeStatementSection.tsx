@@ -1,5 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { CalendarDays, Download } from 'lucide-react';
+import { CalendarDays } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '@/components/v11/Button';
 import { DateField } from '@/components/v11/DateField';
@@ -9,6 +9,10 @@ import { field } from '@/lib/form';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { financeUrl } from './books';
+import {
+    ManagementReportActions,
+    ManagementReportPrintHeader,
+} from './ManagementReportPrint';
 import '../../../css/income-statement.css';
 
 type Period = { from: string; to: string };
@@ -303,8 +307,29 @@ export function IncomeStatementSection({
           })
         : '';
     return (
-        <div className="income-statement" aria-busy={!response}>
+        <div
+            className="income-statement"
+            aria-busy={!response}
+            data-finance-print-report={report ? '' : undefined}
+        >
+            {report && (
+                <ManagementReportPrintHeader
+                    title={t('Management income statement')}
+                    context={t('Posted books only. Not a statutory statement.')}
+                    entity={report.entity.name}
+                    currency={report.entity.currency}
+                    period={{
+                        label: t('Current period'),
+                        value: rangeText(report.period),
+                    }}
+                    comparison={{
+                        label: t('Prior period'),
+                        value: rangeText(report.prior),
+                    }}
+                />
+            )}
             <Panel
+                className="finance-report-controls"
                 title={
                     <span className="income-statement-title">
                         {t('Management income statement')}
@@ -316,18 +341,7 @@ export function IncomeStatementSection({
                     </span>
                 }
                 description={t('Posted books only. Not a statutory statement.')}
-                actions={
-                    report && (
-                        <a
-                            className="v-button v-secondary v-size-md"
-                            href={csv}
-                            download
-                        >
-                            <Download size={15} aria-hidden="true" />{' '}
-                            {t('Download CSV')}
-                        </a>
-                    )
-                }
+                actions={report && <ManagementReportActions csv={csv} />}
             >
                 {failure !== 'access' && (
                     <form
