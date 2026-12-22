@@ -1,0 +1,139 @@
+.bank-import,
+.bank-import-form,
+.bank-import-fields {
+    display: grid;
+    min-inline-size: 0;
+    gap: var(--ws-gap, 10px);
+}
+.bank-import {
+    container: bank-import / inline-size;
+}
+.bank-import-heading,
+.bank-import-actions,
+.bank-import-confirm,
+.bank-import-counts {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    min-inline-size: 0;
+    gap: 0.45rem 0.7rem;
+}
+.bank-import-actions,
+.bank-import-confirm {
+    justify-content: space-between;
+}
+.bank-import-actions {
+    justify-content: flex-end;
+}
+/* The generic Operations form has dialog padding; this form already sits inside a panel. */
+.op .bank-import .bank-import-form {
+    padding: 0;
+    gap: 0.5rem;
+}
+.bank-import-controls {
+    gap: 0.55rem;
+}
+.bank-import-instructions,
+.bank-import-file {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.55rem;
+    min-inline-size: 0;
+}
+.bank-import-field {
+    display: grid;
+    gap: 0.2rem;
+    min-inline-size: 0;
+    align-content: start;
+}
+.bank-import-field > span:first-child {
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+}
+.bank-import-file {
+    position: relative;
+}
+.bank-import-file-input {
+    /* Keep the real input in the keyboard and assistive-technology order. */
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+.op .bank-import .bank-import-file-trigger {
+    display: inline-flex;
+    grid-template-columns: none;
+    justify-self: start;
+    flex: none;
+    cursor: pointer;
+}
+.bank-import-file-input:focus-visible + .bank-import-file-trigger {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+.bank-import-file-input:disabled + .bank-import-file-trigger {
+    opacity: 0.55;
+    cursor: default;
+}
+.bank-import-file-name {
+    flex: 1 1 7rem;
+    min-inline-size: 0;
+    color: var(--quiet);
+    overflow-wrap: anywhere;
+}
+.bank-import-columns {
+    background: var(--chip);
+    padding: 0.28rem 0.45rem;
+    border-radius: var(--r-sm);
+    overflow-wrap: anywhere;
+    justify-self: start;
+}
+.bank-import-counts {
+    margin: 0;
+    align-items: stretch;
+}
+.bank-import-counts > div {
+    padding: 0.35rem 0.6rem;
+    background: var(--chip);
+    border-radius: var(--r-sm);
+    min-inline-size: 0;
+}
+.bank-import-counts dt,
+.bank-import-phone-row {
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+}
+.bank-import-counts dd {
+    margin: 0;
+    font-size: var(--fs-md);
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+}
+.bank-import-errors {
+    margin: 0;
+    padding-inline-start: 1.5rem;
+}
+.bank-import-preview h3,
+.bank-import-controls h3,
+.bank-import-controls p {
+    margin: 0;
+}
+.bank-import-preview .fw-chip {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.bank-import-phone-row {
+    display: none;
+}
+@container bank-import (min-width: 565px) {
+    .bank-import-fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (max-width: 768px) {
+    .bank-import-phone-row {
+        display: inline;
+    }
+}
