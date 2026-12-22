@@ -2,6 +2,7 @@
 
 use App\Models\Membership;
 use App\Models\User;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
 use Modules\Access\Actions\BootstrapOrganization;
@@ -163,15 +164,36 @@ it('isolates external client portal access, enforces approval permissions, and h
     $this->get('/portal')->assertInertia(fn ($page) => $page->where('projects.0.pending', 0)->where('projects.0.openTickets', 1));
 
     Notification::fake();
+    $this->actingAs($founder)->post("/work/{$org->slug}/portal/grants", [
+        'project_id' => $project->id, 'contact_id' => $contact->id, 'user_id' => $clientUser->id,
+        'can_approve' => true, 'expires_at' => now()->addMonth()->toDateTimeString(), 'invite' => true,
+    ])->assertRedirect();
+    Notification::assertSentTo($clientUser, SpaceInvitation::class);
+    $queuedGrant = Notification::sent($clientUser, SpaceInvitation::class)->sole();
+    expect($queuedGrant->queue)->toBe('mail')
+        ->and($queuedGrant->afterCommit)->toBeTrue()
+        ->and($queuedGrant->shouldSend($clientUser, 'mail'))->toBeTrue();
+
+    Notification::fake();
     $endpoint = "/work/{$org->slug}/portal/grants/{$grant->id}";
     $this->actingAs($founder)->post($endpoint, ['action' => 'resend'])->assertRedirect();
     Notification::assertSentTo($clientUser, SpaceInvitation::class);
+    $invitation = Notification::sent($clientUser, SpaceInvitation::class)->sole();
+    expect($invitation)->toBeInstanceOf(ShouldQueue::class)
+        ->and($invitation->queue)->toBe('mail')
+        ->and($invitation->afterCommit)->toBeTrue()
+        ->and($invitation->shouldSend($clientUser, 'mail'))->toBeTrue()
+        ->and($invitation->shouldSend($viewerClient, 'mail'))->toBeFalse();
+    $grant->update(['expires_at' => now()->subMinute()]);
+    expect($invitation->shouldSend($clientUser, 'mail'))->toBeFalse();
+    $grant->update(['expires_at' => now()->addMonth()]);
     $this->post($endpoint, ['action' => 'role', 'can_approve' => false])->assertRedirect();
     expect($grant->refresh()->can_approve)->toBeFalse();
     $this->actingAs($clientUser)->post($endpoint, ['action' => 'role', 'can_approve' => true])->assertNotFound();
 
     // Revoking portal access immediately blocks access and future decisions
     app(RevokePortalAccess::class)->handle($org, $actor, $grant);
+    expect($invitation->shouldSend($clientUser, 'mail'))->toBeFalse();
     $this->get('/portal')->assertInertia(fn ($page) => $page->has('projects', 0));
     $this->actingAs($clientUser)->get("/portal/{$org->slug}/projects/{$project->id}")->assertForbidden();
 });

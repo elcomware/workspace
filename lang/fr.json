@@ -437,5 +437,6 @@
     "Zone": "Zone",
     "example": "exemple",
     "needs setup": "à configurer",
-    "{0} No accounts|{1} :count account|[2,*] :count accounts": "{0} Aucun compte|{1} :count compte|[2,*] :count comptes"
+    "{0} No accounts|{1} :count account|[2,*] :count accounts": "{0} Aucun compte|{1} :count compte|[2,*] :count comptes",
+    "Invitation queued.": "Invitation en attente d’envoi."
 }

@@ -437,5 +437,6 @@
     "Zone": "Zone",
     "example": "example",
     "needs setup": "needs setup",
-    "{0} No accounts|{1} :count account|[2,*] :count accounts": "{0} No accounts|{1} :count account|[2,*] :count accounts"
+    "{0} No accounts|{1} :count account|[2,*] :count accounts": "{0} No accounts|{1} :count account|[2,*] :count accounts",
+    "Invitation queued.": "Invitation queued."
 }
