@@ -58,6 +58,10 @@ function locate(href: string): { path: string; view: string } {
                       : '',
         };
     }
+    // Finance sections are sidebar peers; report view is a local subview.
+    if (/^\/work\/[^/]+\/finance$/.test(path)) {
+        return { path, view: params.get('section') ?? '' };
+    }
     return { path, view: params.get('view') ?? params.get('section') ?? '' };
 }
 

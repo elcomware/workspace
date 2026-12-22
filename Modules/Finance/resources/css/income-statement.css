@@ -1,0 +1,173 @@
+.income-statement {
+    container: income-statement / inline-size;
+    display: grid;
+    gap: var(--ws-gap, 10px);
+    min-inline-size: 0;
+}
+.income-statement-title,
+.income-statement-period,
+.income-statement-period-facts {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
+    min-inline-size: 0;
+}
+.income-statement-period > p,
+.income-statement-period-facts dd,
+.income-statement-period-facts {
+    margin: 0;
+}
+.income-statement-period-facts > div {
+    display: grid;
+    min-inline-size: 0;
+    gap: 0.15rem;
+    overflow-wrap: anywhere;
+}
+.income-statement-period-facts dt,
+.income-statement-table th small {
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+}
+.income-statement-table {
+    inline-size: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    text-align: start;
+}
+.income-statement-table :is(th, td) {
+    padding: 0.45rem 0.6rem;
+    border-block-end: 1px solid var(--rule);
+    overflow-wrap: anywhere;
+}
+.income-statement-table th {
+    text-align: inherit;
+}
+.income-statement-table th:first-child {
+    inline-size: 37%;
+}
+.income-statement-table :is(td, th:not(:first-child)) {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+}
+.income-statement-table thead th {
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+}
+.income-statement-table tbody th {
+    font-weight: 550;
+}
+.income-statement-table a {
+    color: var(--ws);
+    text-underline-offset: 0.16em;
+    text-decoration: underline;
+}
+.income-statement-table tr[data-total] > * {
+    background: var(--chip);
+    font-weight: 680;
+}
+.income-statement-phone-label {
+    display: none;
+}
+@container income-statement (max-width: 680px) {
+    .income-statement-table,
+    .income-statement-table tbody {
+        display: grid;
+        gap: 0.5rem;
+    }
+    .income-statement-table thead {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+    .income-statement-table tbody tr {
+        display: grid;
+        gap: 0.32rem;
+        background: var(--surface);
+        box-shadow: var(--cut-frame);
+        border-radius: var(--r-sm);
+        padding: 0.55rem 0.65rem;
+    }
+    .income-statement-table tbody tr[data-total] {
+        background: var(--chip);
+    }
+    .income-statement-table tbody tr > :is(th, td) {
+        padding: 0;
+        border: 0;
+        inline-size: auto;
+    }
+    .income-statement-table tbody td {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+        align-items: baseline;
+        gap: 0.45rem;
+    }
+    .income-statement-phone-label {
+        display: inline;
+        color: var(--quiet);
+        text-align: start;
+        font-size: var(--fs-sm);
+        font-weight: 500;
+    }
+}
+
+/* Compact report period controls; the date picker remains keyboard accessible. */
+html body .fw-reports .income-statement form.income-statement-period {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.5rem 0.75rem;
+}
+
+.income-statement-period > .income-date-field {
+    display: grid;
+    gap: 0.25rem;
+    min-inline-size: 8.5rem;
+    flex: 0 1 auto;
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+}
+
+html body .fw-reports .income-statement-period > button {
+    inline-size: auto;
+    flex: 0 1 auto;
+}
+
+.income-statement-period > svg {
+    align-self: center;
+    flex: none;
+}
+
+.income-report-phone-picker {
+    display: none;
+}
+
+@media (max-width: 760px) {
+    .fw-reports .income-report-picker > .vz-seg {
+        display: none;
+    }
+
+    .fw-reports .income-report-phone-picker {
+        display: block;
+        inline-size: 100%;
+        min-inline-size: 0;
+    }
+}
+
+@container income-statement (max-width: 480px) {
+    .income-statement-period > svg {
+        display: none;
+    }
+
+    .income-statement-period > .income-date-field {
+        flex: 1 1 8rem;
+        min-inline-size: 0;
+    }
+
+    .income-statement-period .vc-date {
+        inline-size: 100%;
+    }
+}
