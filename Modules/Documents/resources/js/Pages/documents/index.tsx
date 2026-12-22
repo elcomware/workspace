@@ -1,7 +1,7 @@
 import { useT, type Translate } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { MediaField } from '@/components/v11/MediaPicker';
-import { Head, router } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import type { Page } from '@inertiajs/core';
 import {
     BookOpen,
@@ -68,6 +68,12 @@ import {
     plainText,
 } from '../../Components/document-export';
 import { actionIcons } from '@/components/v11/actionIcons';
+import {
+    canRestoreDraft,
+    clearParkedDraft,
+    parkedDraft,
+    parkDraft,
+} from '../../Components/draft-history';
 
 type Props = {
     organization: { id: number; name: string; slug: string };
@@ -609,6 +615,10 @@ export default function DocumentsIndex(props: Props) {
     const { t, locale } = useT();
     const formatter = useFormat();
     const {
+        url,
+        props: { auth },
+    } = usePage();
+    const {
         organization,
         me,
         contact,
@@ -620,6 +630,7 @@ export default function DocumentsIndex(props: Props) {
         incoming: queryIncoming,
     } = props;
     const base = `/work/${organization.slug}/documents`;
+    const authUser = auth.user.id;
     const defaults = useMemo(
         () => standardBrands(contact, locale),
         [contact, locale],
@@ -682,9 +693,18 @@ export default function DocumentsIndex(props: Props) {
         };
     }
 
-    const [draft, setDraft] = useState<Draft>(() =>
-        create(starters[0], initialIncoming),
+    const [initialDraft] = useState(() => create(starters[0], initialIncoming));
+    const [draft, setDraft] = useState(initialDraft);
+    const [historyCandidate, setHistoryCandidate] = useState(() =>
+        canManage
+            ? parkedDraft({
+                  user: authUser,
+                  organization: organization.id,
+                  member: me.id,
+              })
+            : null,
     );
+    const [restoring, setRestoring] = useState(Boolean(historyCandidate));
     const [tab, setTab] = useState<(typeof tabs)[number]>('Compose');
     const [section, setSection] = useState(initialIncoming ? 1 : 0);
     const [history, toggleHistory] = useState(false);
@@ -712,6 +732,134 @@ export default function DocumentsIndex(props: Props) {
     const [busy, lock] = useState(false);
     const [checkDraftSave, setCheckDraftSave] = useState(false);
     const [templating, editTemplate] = useState(false);
+
+    useEffect(() => {
+        if (!historyCandidate) return;
+        let active = true;
+        let cancel: (() => void) | undefined;
+        router.reload({
+            only: ['auth', 'organization', 'me', 'canManage', 'records'],
+            onCancelToken: (token) => {
+                cancel = token.cancel;
+            },
+            onSuccess: (page) => {
+                if (!active) return;
+                if (
+                    parkedDraft(historyCandidate.scope) !== historyCandidate ||
+                    !canRestoreDraft(page, historyCandidate)
+                ) {
+                    clearParkedDraft();
+                    notify(
+                        t(
+                            'The unsaved draft could not be restored. Check the library.',
+                        ),
+                    );
+                    return;
+                }
+                clearParkedDraft();
+                setDraft(historyCandidate.draft);
+                selectRecord(historyCandidate.recordId);
+                setRevision(historyCandidate.revision);
+                createAttempt.current = historyCandidate.attempt;
+                setCheckDraftSave(historyCandidate.checkLibrary);
+                setSection(historyCandidate.section);
+                setSource(historyCandidate.source);
+                mark(true);
+                notify('');
+                if (initialIncoming && historyCandidate.route !== url) {
+                    setReplacement({
+                        draft: initialDraft,
+                        id: '',
+                        revision: 0,
+                    });
+                }
+            },
+            onNetworkError: () => {
+                if (active)
+                    notify(
+                        t(
+                            'The unsaved draft could not be restored. Check the library.',
+                        ),
+                    );
+                return false;
+            },
+            onFinish: () => {
+                if (!active) return;
+                setHistoryCandidate(null);
+                setRestoring(false);
+            },
+        });
+        return () => {
+            active = false;
+            cancel?.();
+        };
+        // Initial history restore only; the reload itself refreshes the page props.
+        // Values used for the validation come from that server response.
+    }, [historyCandidate, initialDraft, initialIncoming, t, url]);
+
+    useEffect(() => {
+        if (!dirty || !canManage || restoring) return;
+
+        const removeGuard = router.on('before', ({ detail: { visit } }) => {
+            if (visit.prefetch) return;
+            const inStudio =
+                visit.url.origin === window.location.origin &&
+                (visit.url.pathname.startsWith(base + '/studio/') ||
+                    (visit.url.pathname === base &&
+                        visit.preserveState &&
+                        visit.url.search === window.location.search));
+            if (inStudio) return;
+            if (!window.confirm(t('Leave and discard unsaved changes?')))
+                return false;
+            clearParkedDraft();
+        });
+        const protectUnload = (event: BeforeUnloadEvent) => {
+            event.preventDefault();
+            event.returnValue = '';
+        };
+        const retainForHistory = () => {
+            parkDraft({
+                scope: {
+                    user: authUser,
+                    organization: organization.id,
+                    member: me.id,
+                },
+                route: url,
+                draft,
+                recordId,
+                revision,
+                attempt: createAttempt.current,
+                checkLibrary: checkDraftSave || busy,
+                source,
+                section,
+            });
+        };
+
+        window.addEventListener('beforeunload', protectUnload);
+        window.addEventListener('popstate', retainForHistory);
+        return () => {
+            removeGuard();
+            window.removeEventListener('beforeunload', protectUnload);
+            window.removeEventListener('popstate', retainForHistory);
+        };
+    }, [
+        authUser,
+        base,
+        busy,
+        canManage,
+        checkDraftSave,
+        dirty,
+        draft,
+        me.id,
+        organization.id,
+        recordId,
+        restoring,
+        revision,
+        section,
+        source,
+        t,
+        url,
+    ]);
 
     const record = records.find((r) => r.id === recordId);
     const options = mergeGroups.flatMap((g) => g.rows);
@@ -784,7 +932,7 @@ export default function DocumentsIndex(props: Props) {
         setSection(nextId ? 1 : 0);
         toggleHistory(false);
         notify('');
-        mark(false);
+        mark(nextDraft.imported === true && !nextId);
     }
 
     function applySource() {
@@ -1253,6 +1401,14 @@ export default function DocumentsIndex(props: Props) {
             : tab === 'Letterheads'
               ? brand
               : draft.brand;
+
+    if (restoring) {
+        return (
+            <div className="suite ds-studio" role="status">
+                {t('Checking draft access…')}
+            </div>
+        );
+    }
 
     return (
         <div className="suite ds-studio">
