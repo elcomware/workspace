@@ -3,7 +3,7 @@
 namespace Modules\Operations\Http\Controllers;
 
 use App\Contracts\Access\AccessControl;
-use App\Contracts\Access\Approvals;
+use App\Contracts\Access\ProcurementApprovals;
 use App\Contracts\Delivery\ProjectPortfolio;
 use App\Contracts\Sales\ClientAccounts;
 use App\Models\Membership;
@@ -19,13 +19,14 @@ final class OperationsController
 {
     public function __construct(
         private readonly AccessControl $access,
-        private readonly Approvals $approvals,
+        private readonly ProcurementApprovals $approvals,
         private readonly ClientAccounts $accounts,
         private readonly ProjectPortfolio $portfolio,
     ) {}
 
     public function index(Request $request, Organization $organization): Response
     {
+        abort_unless($this->access->hasPermission($request->user(), $organization, 'operations.manage'), 403);
         /** @var Membership $membership */
         $membership = $request->attributes->get('active_membership');
         $orders = PurchaseOrder::query()
@@ -33,7 +34,7 @@ final class OperationsController
             ->with(['lines'])
             ->orderByDesc('ordered_on')
             ->get();
-        $approvalStatuses = $this->approvals->statuses($organization->id, $orders->pluck('approval_id')->all());
+        $approvalStatuses = $this->approvals->statuses($organization, $membership, array_values(array_filter($orders->map(static fn (PurchaseOrder $order): ?int => $order->approval_id)->all(), static fn (?int $id): bool => $id !== null)));
 
         $permissions = $this->access->effectivePermissionCodes($membership);
         $canManage = in_array('operations.manage', $permissions, true) || in_array('access.manage', $permissions, true);
@@ -64,13 +65,16 @@ final class OperationsController
                     'currency' => $po->currency,
                     'ordered_on' => $po->ordered_on->toDateString(),
                     'status' => $po->status,
-                    'approval_status' => $approvalStatuses[$po->approval_id] ?? 'pending',
+                    'approval_status' => $po->approval_id === null ? 'not_submitted' : ($approvalStatuses[$po->approval_id]['status'] ?? 'unknown'),
+                    'canSubmit' => $po->approval_id === null && $po->status === 'draft',
+                    'canReview' => $po->approval_id !== null && ($approvalStatuses[$po->approval_id]['assigned'] ?? false),
                     'total' => number_format($total, 2, '.', ''),
                 ];
             })->values()->all(),
             'vendors' => array_map(static fn (int $id, string $name): array => ['id' => $id, 'name' => $name], array_keys($vendors), array_values($vendors)),
             'projects' => array_map(static fn (int $id, string $name): array => ['id' => $id, 'name' => $name], array_keys($projects), array_values($projects)),
             'canManage' => $canManage,
+            'reviewerChoices' => $this->approvals->reviewerChoices($organization, $membership),
         ]);
     }
 
@@ -106,7 +110,7 @@ final class OperationsController
             ]],
         ]);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Purchase order submitted.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Purchase order draft saved.')]);
 
         return back();
     }

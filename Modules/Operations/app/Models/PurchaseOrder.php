@@ -13,7 +13,7 @@ use Illuminate\Support\Carbon;
  * @property int $vendor_id
  * @property int|null $project_id
  * @property string $reference
- * @property int $approval_id
+ * @property int|null $approval_id
  * @property string $status
  * @property string $currency
  * @property Carbon $ordered_on

@@ -16,7 +16,7 @@ final class ProcurementProcessHealth
         $counts = ['pending' => 0, 'approved' => 0, 'rejected' => 0, 'unknown' => 0];
         $oldestPending = [];
 
-        PurchaseOrder::query()->where('organization_id', $organizationId)
+        PurchaseOrder::query()->where('organization_id', $organizationId)->whereNotNull('approval_id')
             ->select(['id', 'reference', 'approval_id'])
             ->chunkById(250, function (Collection $orders) use ($organizationId, &$counts, &$oldestPending): void {
                 $timings = $this->approvals->timings($organizationId, $orders->pluck('approval_id')->all());

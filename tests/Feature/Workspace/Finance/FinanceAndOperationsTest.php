@@ -126,13 +126,13 @@ it('enforces double-entry balance, closed periods, reversals, payment allocation
     $alloc->handle($org, $actor, $rightPay, $invoice, 10000);
     expect($invoice->refresh()->status)->toBe('paid');
 
-    // PO creates linked approval request
+    // PO is saved as a draft; submission requires an explicit independent reviewer.
     $po = app(CreatePurchaseOrder::class)->handle($org, $actor, [
         'vendor_id' => $accountB->id, 'project_id' => null, 'reference' => 'PO-001',
         'currency' => 'XOF', 'ordered_on' => '2026-02-15',
         'lines' => [['description' => 'Servers', 'quantity' => 2, 'unit_price' => 250000]],
     ]);
-    expect($po->approval_id)->toBeGreaterThan(0);
+    expect($po->approval_id)->toBeNull();
 
     // Dashboards & cross-org isolation
     $this->actingAs($founder)->get("/work/{$org->slug}/finance")->assertOk();
