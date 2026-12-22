@@ -6,6 +6,7 @@ use App\Http\Controllers\FinancialConfigurationReviewController;
 use App\Support\FinancialConfigurationKind;
 use App\Support\FinancialConfigurationVersion;
 use Modules\Payroll\Models\PayrollEstimateParameterVersion;
+use Modules\Payroll\Services\PayrollReviewedVersions;
 
 final class PayrollParameterConfigurationReviewController extends FinancialConfigurationReviewController
 {
@@ -18,9 +19,6 @@ final class PayrollParameterConfigurationReviewController extends FinancialConfi
     {
         $source = PayrollEstimateParameterVersion::query()->where('organization_id', $organizationId)->where('legal_entity_id', $entityId)->whereKey($versionId)->first();
 
-        return $source === null ? null : new FinancialConfigurationVersion(
-            $source->recorded_by, $source->provenance, $source->source_reference, $source->effective_from->toDateString(),
-            $source->effective_to?->toDateString(), ['code' => $source->code, 'label' => $source->label, 'method' => $source->method, 'value' => $source->value, 'currency' => $source->currency],
-        );
+        return $source === null ? null : PayrollReviewedVersions::parameter($source);
     }
 }

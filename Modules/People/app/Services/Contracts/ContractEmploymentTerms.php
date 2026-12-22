@@ -6,6 +6,7 @@ use App\Contracts\People\EmploymentTerm;
 use App\Contracts\People\EmploymentTerms;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use LogicException;
 
 /** People's implementation of employment contracts for payroll. */
 final class ContractEmploymentTerms implements EmploymentTerms
@@ -25,6 +26,18 @@ final class ContractEmploymentTerms implements EmploymentTerms
         $row = $this->query($organizationId)->where('employment_contracts.id', $contractId)->first();
 
         return $row === null ? null : $this->term($row);
+    }
+
+    public function lock(int $organizationId, int $contractId): ?EmploymentTerm
+    {
+        if (DB::transactionLevel() === 0) {
+            throw new LogicException('An employment contract lock requires an active transaction.');
+        }
+        // Lock only the contract, not joined employee/optional position rows.
+        $contract = DB::table('employment_contracts')->where('organization_id', $organizationId)
+            ->where('id', $contractId)->lockForUpdate()->first(['id']);
+
+        return $contract === null ? null : $this->find($organizationId, $contractId);
     }
 
     public function estimateChoices(int $organizationId): array

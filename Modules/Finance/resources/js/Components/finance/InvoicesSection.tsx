@@ -39,7 +39,7 @@ export function InvoicesSection({
     entity,
 }: {
     ctx: Ctx;
-    entity: { id: number; name: string };
+    entity: { id: number; name: string; fiscalYearStartMonth: number };
 }) {
     const { t } = useT();
     const [tax, setTax] = useState<{ entityId: number; invoice?: Invoice }>();

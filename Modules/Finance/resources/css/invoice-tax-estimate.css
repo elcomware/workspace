@@ -122,3 +122,32 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+.inv-tax-activation-state,
+.inv-tax-history-filter.inv-tax-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.65rem;
+}
+
+.inv-tax-activation-state {
+    align-items: center;
+}
+
+.inv-tax-history-filter.inv-tax-form {
+    align-items: end;
+}
+
+.inv-tax-history-filter .inv-tax-fields {
+    display: block;
+}
+
+.inv-tax-compact-action {
+    justify-self: start;
+}
+
+.inv-tax-record h4 {
+    margin: 0;
+    font-size: inherit;
+    font-weight: 650;
+}

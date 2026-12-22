@@ -48,6 +48,7 @@ final class FinancialConfigurationReviews
             $entity = $this->entities->lock($org->id, $entityId);
             abort_if($entity === null, 404);
             $requester = $this->manager($org, $actor, $kind->permission());
+            self::requireActivePayrollEntity($kind, $entity);
             $version = $load($org->id, $entityId, $versionId);
             abort_if($version === null, 404);
             $this->validateVersion($version, $kind, $entity, $assessment);
@@ -89,6 +90,8 @@ final class FinancialConfigurationReviews
                 || ! $this->matches($kind, $entity, $version, $versionId, $snapshot, $fingerprint)) {
                 throw ValidationException::withMessages(['review' => __('The reviewed configuration or source has changed. Reopen the exact version.')]);
             }
+
+            self::requireActivePayrollEntity($kind, $entity);
 
             // Access takes its parent/step locks, re-reads verified active
             // membership and checks the protected purpose and required scope.
@@ -153,17 +156,21 @@ final class FinancialConfigurationReviews
             $member = $actor->id === (int) $record->reviewer_id ? Membership::query()->where('organization_id', $org->id)->whereKey($actor->id)->first() : null;
             $user = $member === null ? null : User::query()->find($member->user_id);
             unset($snapshot['version']['author']);
+            if ($kind === FinancialConfigurationKind::PayrollEmployer) {
+                unset($snapshot['version']['parameters']['termCommitment']);
+            }
             $review = [
                 'state' => $matches ? $decision : 'stale',
                 'decision' => $decision,
                 'decidedAt' => $approval['decidedAt'] ?? null,
                 'fingerprint' => $fingerprint,
                 'snapshot' => $snapshot,
-                'canDecide' => $matches && $decision === 'pending' && $user !== null && $this->access->hasPermission($user, $org, 'access.manage'),
+                'canDecide' => $matches && $decision === 'pending' && ($kind === FinancialConfigurationKind::Tax || $entity->status === 'active') && $user !== null && $this->access->hasPermission($user, $org, 'access.manage'),
             ];
         }
 
-        $canRequest = $record === null && $version->provenance === 'unverified';
+        $canRequest = $record === null && $version->provenance === 'unverified'
+            && ($kind === FinancialConfigurationKind::Tax || $entity->status === 'active');
         $author = $canRequest
             ? Membership::query()->where('organization_id', $org->id)->whereKey($version->authorId)->first(['user_id'])
             : null;
@@ -217,19 +224,32 @@ final class FinancialConfigurationReviews
         if ($version->provenance !== 'unverified') {
             throw ValidationException::withMessages(['review' => __('Synthetic settings cannot be submitted for configuration review.')]);
         }
-        if ($kind === FinancialConfigurationKind::Payroll && ($version->parameters['currency'] ?? null) !== $entity->currency) {
+        if ($kind !== FinancialConfigurationKind::Tax && ($version->parameters['currency'] ?? null) !== $entity->currency) {
             throw ValidationException::withMessages(['review' => __('The configuration currency does not match the selected legal entity.')]);
         }
         if ($assessment['assessment_date'] < $version->effectiveFrom || ($version->effectiveTo !== null && $assessment['assessment_date'] > $version->effectiveTo)) {
             throw ValidationException::withMessages(['assessment_date' => __('The assessment date must be within the version’s effective dates.')]);
         }
-        $requiredBasis = $kind === FinancialConfigurationKind::Tax ? 'exclusive_net'
-            : (($version->parameters['method'] ?? '') === 'fixed' ? 'fixed_amount' : 'contractual_base');
+        $requiredBasis = match ($kind) {
+            FinancialConfigurationKind::Tax => 'exclusive_net',
+            FinancialConfigurationKind::Payroll => ($version->parameters['method'] ?? '') === 'fixed' ? 'fixed_amount' : 'contractual_base',
+            FinancialConfigurationKind::PayrollEmployer => 'employment_relationship',
+        };
+        if ($kind === FinancialConfigurationKind::PayrollEmployer && $assessment['rounding_mode'] !== 'none') {
+            throw ValidationException::withMessages(['rounding_mode' => __('Employer review does not use a rounding rule.')]);
+        }
         if ($assessment['basis'] !== $requiredBasis) {
             throw ValidationException::withMessages(['basis' => __('Choose the assessment basis that matches this version.')]);
         }
         if (($assessment['rounding_mode'] === 'none') !== ($assessment['rounding_scale'] === null)) {
             throw ValidationException::withMessages(['rounding_scale' => __('Choose a scale only when recording a rounding method.')]);
+        }
+    }
+
+    private static function requireActivePayrollEntity(FinancialConfigurationKind $kind, LegalEntitySummary $entity): void
+    {
+        if ($kind !== FinancialConfigurationKind::Tax && $entity->status !== 'active') {
+            throw ValidationException::withMessages(['entity' => __('Choose an active legal entity.')]);
         }
     }
 

@@ -182,6 +182,15 @@ export function InvoiceRegister({
                               },
                           ]
                         : []),
+                    ...(i.status !== 'Draft' && ctx.canManage
+                        ? [
+                              {
+                                  icon: Calculator,
+                                  label: t('Estimate history'),
+                                  run: () => openTax(i),
+                              },
+                          ]
+                        : []),
                     ...(i.status === 'Issued' && ctx.canManage
                         ? [
                               {

@@ -9,6 +9,7 @@ use App\Contracts\People\EmploymentTerm;
 use App\Contracts\People\EmploymentTerms;
 use App\Models\Membership;
 use App\Models\Organization;
+use Illuminate\Support\Collection;
 use Modules\Payroll\Models\PayComponent;
 use Modules\Payroll\Models\PayRun;
 use Modules\Payroll\Models\Payslip;
@@ -89,6 +90,9 @@ final class PayrollDashboardData
         }
 
         $now = now();
+        $month = $now->format('Y-m');
+        $previews = $privileged ? $this->calculator->dashboardPreviews($organization->id, array_values($terms), $month.'-01', date('Y-m-t', (int) strtotime($month.'-01'))) : [];
+        $labels = $previews !== [] ? PayComponent::query()->where('organization_id', $organization->id)->get()->keyBy('id') : collect();
 
         return [
             'organization' => ['id' => $organization->id, 'name' => $organization->name, 'slug' => $organization->slug, 'currency' => $organization->currency],
@@ -131,7 +135,7 @@ final class PayrollDashboardData
                 'starts' => $t->starts,
                 'ends' => $t->ends,
                 'base' => $t->basePay,
-                'preview' => $this->preview($organization->id, $t, $now->format('Y-m')),
+                'preview' => $this->formatPreview($previews[$t->contractId], $labels),
             ], $terms)) : [],
             'me' => $membership->id,
             'stats' => [
@@ -184,11 +188,13 @@ final class PayrollDashboardData
         );
     }
 
-    /** @return array{gross: float, deductions: list<array{0: string, 1: float}>, net: float, employer: list<array{0: string, 1: float}>, cost: float} */
-    private function preview(int $organizationId, EmploymentTerm $term, string $month): array
+    /**
+     * @param  array{gross: float, deductions: float, net: float, contributions: float, cost: float, lines: list<array{component_id: int, rule_id: int|null, amount: float, base: float|null, rate: float|null}>}  $pay
+     * @param  Collection<int, PayComponent>  $labels
+     * @return array{gross: float, deductions: list<array{0: string, 1: float}>, net: float, employer: list<array{0: string, 1: float}>, cost: float}
+     */
+    private function formatPreview(array $pay, Collection $labels): array
     {
-        $pay = $this->calculator->calculate($organizationId, $term, $month.'-01', date('Y-m-t', (int) strtotime($month.'-01')));
-        $labels = PayComponent::query()->where('organization_id', $organizationId)->get()->keyBy('id');
         $deductions = [];
         $employer = [];
         foreach ($pay['lines'] as $line) {

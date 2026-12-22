@@ -38,7 +38,7 @@ abstract class FinancialConfigurationReviewController
             'reviewer_id' => ['required', 'integer', 'min:1'],
             'assessment_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:0001-01-01'],
             'source_revision' => ['required', 'string', 'max:160'],
-            'basis' => ['required', Rule::in(['exclusive_net', 'fixed_amount', 'contractual_base'])],
+            'basis' => ['required', Rule::in(['exclusive_net', 'fixed_amount', 'contractual_base', 'employment_relationship'])],
             'rounding_mode' => ['required', Rule::in(['none', 'toward_zero', 'half_up', 'half_even'])],
             'rounding_scale' => ['nullable', 'integer', 'between:0,4'],
         ]);
