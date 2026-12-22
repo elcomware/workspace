@@ -1,4 +1,5 @@
 import type { Posting } from '../../lib/finance-summary';
+import type { BillingReadTotal } from './billing-read-totals';
 
 export type Receipt = {
     id: string;
@@ -6,7 +7,22 @@ export type Receipt = {
     date: string;
     reference: string;
     author: string;
+    readAmount?:
+        | { state: 'exact'; amount: string; currency: string }
+        | { state: 'unavailable' };
 };
+export type BillingReadAmounts =
+    | {
+          source: 'issued_frozen' | 'legacy_calculated';
+          currency: string;
+          net: string;
+          tax: string;
+          gross: string;
+          received: string;
+          balance: string;
+      }
+    | { source: 'unavailable'; currency: string };
+
 export type Invoice = {
     id: string;
     reference: string;
@@ -16,6 +32,7 @@ export type Invoice = {
     client: string;
     amount: number;
     received: number;
+    billingAmounts?: BillingReadAmounts;
     due: string;
     issuedOn: string | null;
     status: string;
@@ -54,6 +71,7 @@ export type PaymentRow = {
     date: string;
     reference: string;
     author: string;
+    readAmount?: Receipt['readAmount'];
 };
 export type ProjectAccount = Project & {
     agreed: boolean;
@@ -62,6 +80,11 @@ export type ProjectAccount = Project & {
     open: number;
     billed: number;
     paid: number;
+    readTotals?: {
+        billed: BillingReadTotal;
+        open: BillingReadTotal;
+        paid: BillingReadTotal;
+    };
 };
 
 /** Entity, rules and period shared by every section. */

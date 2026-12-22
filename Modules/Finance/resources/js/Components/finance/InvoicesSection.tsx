@@ -1,5 +1,11 @@
+import '../../../css/finance-reviewed-read-totals.css';
 import { Button } from '@/components/v11/Button';
 import { useT } from '@/lib/i18n';
+import {
+    billingReadLabel,
+    billingReadTotal,
+    hasReviewedBilling,
+} from './billing-read-totals';
 import { InvoiceTaxEstimate } from './InvoiceTaxEstimate';
 import { Combobox } from '@/components/v11/Controls';
 import { InvoiceDialogs } from './InvoiceDialogs';
@@ -39,7 +45,12 @@ export function InvoicesSection({
     entity,
 }: {
     ctx: Ctx;
-    entity: { id: number; name: string; fiscalYearStartMonth: number };
+    entity: {
+        id: number;
+        name: string;
+        fiscalYearStartMonth: number;
+        currency: string;
+    };
 }) {
     const { t } = useT();
     const [tax, setTax] = useState<{ entityId: number; invoice?: Invoice }>();
@@ -77,6 +88,14 @@ export function InvoicesSection({
     const scoped = invoices.filter((i) => !scope || i.projectId === scope);
     const outstanding = (items: Invoice[]) =>
         sum(items.filter((i) => i.status === 'Issued').map(balance));
+    const readOutstanding = (items: Invoice[], forceExact?: boolean) =>
+        billingReadTotal(
+            items.filter((i) => i.status === 'Issued'),
+            'balance',
+            entity.currency,
+            () => outstanding(items),
+            forceExact,
+        );
     const rows = scoped.filter((i) => !bucket || ageing(i, today) === bucket);
     const client = (i: Invoice) => projects.find((p) => p.id === i.projectId);
     const payments = scoped
@@ -86,7 +105,9 @@ export function InvoicesSection({
                 id: i.id + '-' + p.id,
                 invoice: i,
             })),
-            ...(i.status === 'Paid' && !i.payments.length
+            ...(i.status === 'Paid' &&
+            !i.payments.length &&
+            !hasReviewedBilling([i])
                 ? [
                       {
                           id: 'historical-' + i.id,
@@ -114,6 +135,25 @@ export function InvoicesSection({
                 open: outstanding(list),
                 billed: invoiced(p.id),
                 paid: sum(list.map(received)),
+                ...(hasReviewedBilling(list)
+                    ? {
+                          readTotals: {
+                              billed: billingReadTotal(
+                                  list,
+                                  'gross',
+                                  entity.currency,
+                                  () => invoiced(p.id),
+                              ),
+                              open: readOutstanding(list, true),
+                              paid: billingReadTotal(
+                                  list,
+                                  'received',
+                                  entity.currency,
+                                  () => sum(list.map(received)),
+                              ),
+                          },
+                      }
+                    : {}),
             };
         });
     const goProject = (id: string) =>
@@ -243,6 +283,7 @@ export function InvoicesSection({
         printed,
         setPrinted,
         outstanding,
+        readOutstanding,
         client,
         goProject,
         open,
@@ -254,7 +295,13 @@ export function InvoicesSection({
     };
 
     return (
-        <div className="op">
+        <div
+            className={
+                hasReviewedBilling(scoped)
+                    ? 'op finance-reviewed-read-totals'
+                    : 'op'
+            }
+        >
             <Strip
                 title="Sales invoices"
                 caption="Bill in stages and reconcile receipts against each invoice. No bills or funds are sent."
@@ -321,23 +368,40 @@ export function InvoicesSection({
                 items={[
                     [
                         'Drafts',
-                        formatter.money(
-                            sum(
-                                scoped
-                                    .filter((i) => i.status === 'Draft')
-                                    .map((i) => i.amount),
+                        billingReadLabel(
+                            formatter,
+                            billingReadTotal(
+                                scoped.filter((i) => i.status === 'Draft'),
+                                'gross',
+                                entity.currency,
+                                () =>
+                                    sum(
+                                        scoped
+                                            .filter((i) => i.status === 'Draft')
+                                            .map((i) => i.amount),
+                                    ),
                             ),
+                            t,
                         ),
                         NotebookPen,
                     ],
                     [
                         'Outstanding',
-                        formatter.money(outstanding(scoped)),
+                        billingReadLabel(formatter, readOutstanding(scoped), t),
                         CircleDollarSign,
                     ],
                     [
                         'Received',
-                        formatter.money(sum(scoped.map(received))),
+                        billingReadLabel(
+                            formatter,
+                            billingReadTotal(
+                                scoped,
+                                'received',
+                                entity.currency,
+                                () => sum(scoped.map(received)),
+                            ),
+                            t,
+                        ),
                         HandCoins,
                     ],
                 ]}

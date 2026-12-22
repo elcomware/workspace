@@ -34,6 +34,8 @@ type Props = {
             detail: string;
             count: number;
             amount: string | null;
+            amountState?: 'exact' | 'unavailable' | 'mixed_currency';
+            currency?: string | null;
             section: string;
         }[];
         recent: {
@@ -147,19 +149,35 @@ export function OverviewSection({ shared, base, data }: Props) {
                                                     : a.title}
                                         </strong>
                                         <small>
-                                            {a.amount !== null
-                                                ? t('Amount due: :amount', {
-                                                      amount: money(a.amount),
-                                                  })
-                                                : a.kind === 'drafts'
-                                                  ? t(
-                                                        'Debits and credits must match before posting.',
-                                                    )
-                                                  : a.kind === 'periods'
-                                                    ? t(
-                                                          'Check the entries before closing the month.',
-                                                      )
-                                                    : a.detail}
+                                            {a.amountState === 'mixed_currency'
+                                                ? t('Currencies differ')
+                                                : a.amountState ===
+                                                    'unavailable'
+                                                  ? t('Amount unavailable')
+                                                  : a.amount !== null
+                                                    ? t('Amount due: :amount', {
+                                                          amount:
+                                                              a.amountState ===
+                                                                  'exact' &&
+                                                              a.currency
+                                                                  ? f.decimal(
+                                                                        a.amount,
+                                                                    ) +
+                                                                    ' ' +
+                                                                    a.currency
+                                                                  : money(
+                                                                        a.amount,
+                                                                    ),
+                                                      })
+                                                    : a.kind === 'drafts'
+                                                      ? t(
+                                                            'Debits and credits must match before posting.',
+                                                        )
+                                                      : a.kind === 'periods'
+                                                        ? t(
+                                                              'Check the entries before closing the month.',
+                                                          )
+                                                        : a.detail}
                                         </small>
                                     </div>
                                     <Link

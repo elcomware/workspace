@@ -67,7 +67,8 @@ final class FinanceDashboardData
     public function billing(Organization $organization, LegalEntitySummary $entity, array $permissions, bool $withPostings): array
     {
         $projects = $this->projects($organization);
-        $invoices = $this->book->invoices($organization->id, $entity->id);
+        $canReadFrozen = in_array('finance.manage', $permissions, true) || in_array('access.manage', $permissions, true);
+        $invoices = $this->book->invoices($organization->id, $entity->id, $canReadFrozen);
         $names = $this->clients->names($organization->id);
         foreach ($invoices as $n => $invoice) {
             $invoices[$n]['client'] = $names[$invoice['accountId']] ?? 'Unlinked';

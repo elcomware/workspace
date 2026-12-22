@@ -2,8 +2,11 @@ import type { BillingState } from './invoice-utils';
 import { DataTable } from '@/components/v11/DataTable';
 import { actionIcons } from '@/components/v11/actionIcons';
 import { router } from '@inertiajs/react';
+import { useT } from '@/lib/i18n';
+import { billingReadCell, billingReadLabel } from './billing-read-totals';
 
 export function ProjectBalances({ b }: { b: BillingState }) {
+    const { t } = useT();
     const {
         ctx,
         formatter,
@@ -15,6 +18,10 @@ export function ProjectBalances({ b }: { b: BillingState }) {
         goProject,
         open,
     } = b;
+
+    const hasReviewed = accounts.some(
+        (account) => account.readTotals !== undefined,
+    );
 
     return (
         <>
@@ -57,16 +64,31 @@ export function ProjectBalances({ b }: { b: BillingState }) {
                     },
                     {
                         key: 'billed',
+                        phone: hasReviewed ? ('meta' as const) : undefined,
                         label: 'Invoiced',
-                        value: (p) => p.billed,
-                        render: (p) => formatter.money(p.billed),
+                        value: (p) =>
+                            p.readTotals
+                                ? billingReadCell(p.readTotals.billed)
+                                : p.billed,
+                        sortable: !hasReviewed,
+                        render: (p) =>
+                            p.readTotals
+                                ? billingReadLabel(
+                                      formatter,
+                                      p.readTotals.billed,
+                                      t,
+                                  )
+                                : formatter.money(p.billed),
                     },
                     {
                         key: 'gap',
                         label: 'Remaining',
-                        value: (p) => p.remaining,
+                        value: (p) => (p.readTotals ? '' : p.remaining),
+                        sortable: !hasReviewed,
                         render: (p) =>
-                            p.agreed ? (
+                            p.readTotals && p.agreed ? (
+                                t('Exact proposal comparison unavailable')
+                            ) : p.agreed ? (
                                 <span
                                     className={
                                         p.remaining < 0 ? 'op-error' : ''
@@ -80,15 +102,39 @@ export function ProjectBalances({ b }: { b: BillingState }) {
                     },
                     {
                         key: 'open',
+                        phone: hasReviewed ? ('meta' as const) : undefined,
                         label: 'Outstanding',
-                        value: (p) => p.open,
-                        render: (p) => formatter.money(p.open),
+                        value: (p) =>
+                            p.readTotals
+                                ? billingReadCell(p.readTotals.open)
+                                : p.open,
+                        sortable: !hasReviewed,
+                        render: (p) =>
+                            p.readTotals
+                                ? billingReadLabel(
+                                      formatter,
+                                      p.readTotals.open,
+                                      t,
+                                  )
+                                : formatter.money(p.open),
                     },
                     {
                         key: 'paid',
+                        phone: hasReviewed ? ('meta' as const) : undefined,
                         label: 'Received',
-                        value: (p) => p.paid,
-                        render: (p) => formatter.money(p.paid),
+                        value: (p) =>
+                            p.readTotals
+                                ? billingReadCell(p.readTotals.paid)
+                                : p.paid,
+                        sortable: !hasReviewed,
+                        render: (p) =>
+                            p.readTotals
+                                ? billingReadLabel(
+                                      formatter,
+                                      p.readTotals.paid,
+                                      t,
+                                  )
+                                : formatter.money(p.paid),
                     },
                 ]}
                 actions={(p) => [

@@ -11,6 +11,9 @@ use Modules\Finance\Models\JournalLine;
 use Modules\Finance\Models\Payment;
 
 /**
+ * @phpstan-import-type ExactAmountRow from InvoiceBillingReadAmounts
+ * @phpstan-import-type UnavailableRow from InvoiceBillingReadAmounts
+ *
  * Billing documents and ledger postings in the shape the finance desk shows:
  * invoices with their receipts, and one posting row per economic event
  * (invoice, receipt, payroll accrual, manual journal entry).
@@ -20,6 +23,7 @@ final class BillingBook
     public function __construct(
         private readonly MemberDirectory $members,
         private readonly PayrollLedger $payroll,
+        private readonly InvoiceBillingReadAmounts $readAmounts,
     ) {}
 
     /** Total of an invoice's lines, tax included. */
@@ -56,14 +60,15 @@ final class BillingBook
     }
 
     /**
-     * @return list<array{id: string, reference: string, title: string, projectId: string, accountId: int, amount: float, tax: float, received: float, due: string, issuedOn: string|null, status: string, payments: list<array{id: string, amount: float, date: string, reference: string, author: string}>}>
+     * @return list<array{id: string, reference: string, title: string, projectId: string, accountId: int, amount: float, tax: float, received: float, due: string, issuedOn: string|null, status: string, billingAmounts?: ExactAmountRow|UnavailableRow, payments: list<array{id: string, amount: float, date: string, reference: string, author: string, readAmount?:array{state:'exact',amount:string,currency:string}|array{state:'unavailable'}}>}>
      */
-    public function invoices(int $organizationId, int $entityId): array
+    public function invoices(int $organizationId, int $entityId, bool $canReadFrozen = false): array
     {
         $names = $this->members->displayNames($organizationId);
         $invoices = Invoice::query()->ofEntity($organizationId, $entityId)->with(['lines', 'allocations'])->orderByDesc('due_on')->orderByDesc('id')->get();
         $paymentIds = $invoices->flatMap(fn (Invoice $i) => $i->allocations->pluck('payment_id'))->unique()->values()->all();
         $payments = Payment::query()->where('organization_id', $organizationId)->whereIn('id', $paymentIds)->get()->keyBy('id');
+        $displayAmounts = $this->readAmounts->forBillingList($organizationId, $invoices, $payments, $canReadFrozen);
 
         $rows = [];
         foreach ($invoices as $invoice) {
@@ -74,13 +79,20 @@ final class BillingBook
                 if (! $payment instanceof Payment) {
                     continue;
                 }
-                $receipts[] = [
+                $receipt = [
                     'id' => (string) $allocation->id,
                     'amount' => round((float) $allocation->amount, 2),
                     'date' => $payment->paid_on->toDateString(),
                     'reference' => $payment->reference,
                     'author' => $payment->recorded_by !== null ? ($names[$payment->recorded_by] ?? 'Finance') : 'Imported',
                 ];
+                $evidence = $displayAmounts[$invoice->id] ?? null;
+                if (($evidence['source'] ?? null) === 'issued_frozen') {
+                    $receipt['readAmount'] = ['state' => 'exact', 'amount' => $allocation->amount, 'currency' => $invoice->currency];
+                } elseif (($evidence['source'] ?? null) === 'unavailable') {
+                    $receipt['readAmount'] = ['state' => 'unavailable'];
+                }
+                $receipts[] = $receipt;
             }
             $first = $invoice->lines->first();
             $rows[] = [
@@ -96,7 +108,7 @@ final class BillingBook
                 'issuedOn' => $invoice->status === 'draft' ? null : $invoice->issued_on->toDateString(),
                 'status' => self::status($invoice),
                 'payments' => $receipts,
-            ];
+            ] + (isset($displayAmounts[$invoice->id]) ? ['billingAmounts' => $displayAmounts[$invoice->id]] : []);
         }
 
         return $rows;
