@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Modules\Finance\Http\Controllers\BankStatementImportController;
+use Modules\Finance\Http\Controllers\BankTransactionMatchController;
 use Modules\Finance\Http\Controllers\BooksController;
 use Modules\Finance\Http\Controllers\FinanceController;
 use Modules\Finance\Http\Controllers\ManagementBalanceSheetController;
@@ -30,6 +31,9 @@ Route::middleware(['auth', 'verified', 'org.member'])
         Route::post('/periods/{period}/reopen', [BooksController::class, 'reopenPeriod'])->whereNumber('period')->name('periods.reopen');
         Route::post('/bank-statements/preview', [BankStatementImportController::class, 'preview'])->name('bank-statements.preview');
         Route::post('/bank-statements/commit', [BankStatementImportController::class, 'commit'])->name('bank-statements.commit');
+        Route::get('/bank-matches/candidates', [BankTransactionMatchController::class, 'candidates'])->name('bank-matches.candidates');
+        Route::post('/bank-matches', [BankTransactionMatchController::class, 'store'])->name('bank-matches.store');
+        Route::delete('/bank-matches', [BankTransactionMatchController::class, 'destroy'])->name('bank-matches.destroy');
         Route::get('/reports/balance-sheet', [ManagementBalanceSheetController::class, 'show'])->name('reports.balance-sheet');
         Route::get('/export/balance-sheet', [ManagementBalanceSheetController::class, 'export'])->name('export.balance-sheet');
         Route::get('/reports/profit-and-loss', [ManagementProfitAndLossController::class, 'show'])->name('reports.profit-and-loss');
