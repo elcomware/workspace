@@ -22,5 +22,6 @@ final readonly class SupportRequest
         public ?int $ownerMemberId,
         public string $ownerName,
         public array $replies = [],
+        public ?string $reference = null,
     ) {}
 }

@@ -3,6 +3,7 @@
 namespace Modules\Support\Actions;
 
 use App\Contracts\Delivery\ClientProjects;
+use App\Contracts\Numbering\ReferenceNumbers;
 use App\Contracts\Portal\PortalGrants;
 use App\Models\Membership;
 use App\Models\Organization;
@@ -16,6 +17,7 @@ final class CreateTicket
     public function __construct(
         private readonly ClientProjects $projects,
         private readonly PortalGrants $grants,
+        private readonly ReferenceNumbers $numbers,
     ) {}
 
     /**
@@ -46,6 +48,7 @@ final class CreateTicket
         return DB::transaction(fn (): Ticket => Ticket::create([
             'organization_id' => $organization->id,
             'project_id' => $data['project_id'],
+            'reference' => $this->numbers->next($organization->id, 'support_ticket', now()->toDateString()),
             'access_id' => $data['access_id'],
             'assigned_to' => $data['assigned_to'],
             'subject' => trim($data['subject']),

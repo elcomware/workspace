@@ -16,6 +16,7 @@ use Illuminate\Support\Carbon;
  * @property int $project_id
  * @property int|null $access_id
  * @property int|null $assigned_to
+ * @property string|null $reference
  * @property string $subject
  * @property string $details
  * @property int $priority
@@ -30,6 +31,7 @@ use Illuminate\Support\Carbon;
     'project_id',
     'access_id',
     'assigned_to',
+    'reference',
     'subject',
     'details',
     'priority',

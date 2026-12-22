@@ -19,6 +19,7 @@ export type SharedFile = {
     comments: Activity[];
 };
 export type Ticket = {
+    reference?: string | null;
     id: string;
     title: string;
     body: string;

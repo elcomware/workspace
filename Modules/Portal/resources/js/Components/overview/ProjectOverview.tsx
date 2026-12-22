@@ -179,7 +179,15 @@ export function ProjectOverview(props: Props & { url: string }) {
                                         }
                                     >
                                         <span>
-                                            <strong>{ticket.title}</strong>
+                                            <strong>
+                                                {ticket.reference && (
+                                                    <small>
+                                                        {ticket.reference}{' '}
+                                                        ·{' '}
+                                                    </small>
+                                                )}
+                                                {ticket.title}
+                                            </strong>
                                             <small>
                                                 {ticket.status} ·{' '}
                                                 {f.date(ticket.at)}

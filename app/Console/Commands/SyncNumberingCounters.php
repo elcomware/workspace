@@ -12,13 +12,19 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-#[Signature('numbering:sync-counters {--organization= : Only this organisation id} {--dry-run : Show what would change without saving}')]
+#[Signature('numbering:sync-counters {--organization= : Only this organisation id} {--type= : Only this record type} {--dry-run : Show what would change without saving}')]
 #[Description('Makes every numbering counter continue after the references that already exist. Safe to run twice.')]
 final class SyncNumberingCounters extends Command
 {
     public function handle(NumberingSchemes $schemes, ReferenceNumbers $numbers): int
     {
         $dry = (bool) $this->option('dry-run');
+        $onlyType = $this->option('type');
+        if ($onlyType !== null && ! in_array($onlyType, $schemes->types(), true)) {
+            $this->error('Unknown record type.');
+
+            return self::FAILURE;
+        }
         $organizations = DB::table('organizations')
             ->when($this->option('organization'), fn ($q, $id) => $q->where('id', (int) $id))
             ->orderBy('id')
@@ -26,15 +32,21 @@ final class SyncNumberingCounters extends Command
 
         foreach ($organizations as $organizationId) {
             $organizationId = (int) $organizationId;
-            if (! $dry) {
+            if (! $dry && $onlyType === null) {
                 $schemes->ensureDefaults($organizationId);
             }
             $this->components->info("Organisation {$organizationId}");
-            if (! $dry) {
+            if (! $dry && $onlyType === null) {
                 $this->giveEntitiesTheirCode($organizationId);
             }
 
             foreach ($schemes->types() as $type) {
+                if ($onlyType !== null && $onlyType !== $type) {
+                    continue;
+                }
+                if (! $dry && $onlyType !== null) {
+                    $schemes->ensureType($organizationId, $type);
+                }
                 $definition = $schemes->definition($type);
                 $source = $definition['source'] ?? null;
                 if ($source === null || ! Schema::hasTable($source['table']) || ! Schema::hasColumn($source['table'], $source['column'])) {
@@ -45,8 +57,13 @@ final class SyncNumberingCounters extends Command
                     continue;
                 }
 
-                if (! $dry && $source['backfill']) {
-                    DB::transaction(fn () => $this->backfill($numbers, $organizationId, $type, $source));
+                if ($source['backfill']) {
+                    if ($dry) {
+                        $missing = DB::table($source['table'])->where('organization_id', $organizationId)->whereNull($source['column'])->count();
+                        $this->line(sprintf('  %-16s %d missing reference(s) would be assigned', $type, $missing));
+                    } else {
+                        DB::transaction(fn () => $this->backfill($numbers, $organizationId, $type, $source));
+                    }
                 }
 
                 $highest = $this->highestPerCounter($organizationId, $source, $scheme->pattern, $scheme->reset);
@@ -88,16 +105,19 @@ final class SyncNumberingCounters extends Command
      */
     private function backfill(ReferenceNumbers $numbers, int $organizationId, string $type, array $source): void
     {
-        $rows = DB::table($source['table'])
+        $query = DB::table($source['table'])
             ->where('organization_id', $organizationId)
             ->whereNull($source['column'])
             ->orderBy($source['date'])
-            ->orderBy('id')
-            ->get(['id', $source['date'].' as moment']);
+            ->orderBy('id');
+        if ($type === 'support_ticket') {
+            $query->lockForUpdate();
+        }
+        $rows = $query->get(['id', $source['date'].' as moment']);
 
         foreach ($rows as $row) {
             $date = substr((string) $row->moment, 0, 10);
-            DB::table($source['table'])->where('id', $row->id)->update([
+            DB::table($source['table'])->where('organization_id', $organizationId)->where('id', $row->id)->whereNull($source['column'])->update([
                 $source['column'] => $numbers->next($organizationId, $type, $date),
             ]);
         }

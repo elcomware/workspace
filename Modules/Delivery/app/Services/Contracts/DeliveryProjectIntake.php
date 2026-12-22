@@ -42,7 +42,7 @@ final class DeliveryProjectIntake implements ProjectIntake
         };
         $start = Carbon::parse($brief->start)->toImmutable();
         $project = $this->create->handle($org, $actor, [
-            'account_id' => $brief->accountId, 'contract_id' => $brief->contractId, 'code' => 'CTR-'.$brief->contractId,
+            'account_id' => $brief->accountId, 'contract_id' => $brief->contractId,
             'name' => Str::limit($brief->title, 180, ''), 'manager_id' => $brief->ownerId, 'status' => 'active', 'stage' => $brief->stage,
             'starts' => $brief->start, 'ends' => $start->addDays(42)->toDateString(), 'currency' => $brief->currency,
             'description' => implode("\n", array_filter([$brief->objective, 'Agreed scope', ...$brief->scope, $brief->notes])),

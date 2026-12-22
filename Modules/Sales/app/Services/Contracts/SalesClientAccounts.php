@@ -22,4 +22,9 @@ final class SalesClientAccounts implements ClientAccounts
     {
         return Account::query()->where('organization_id', $organizationId)->whereKey($accountId)->exists();
     }
+
+    public function shortCode(int $organizationId, int $accountId): ?string
+    {
+        return Account::query()->where('organization_id', $organizationId)->whereKey($accountId)->first(['short_code'])?->short_code;
+    }
 }

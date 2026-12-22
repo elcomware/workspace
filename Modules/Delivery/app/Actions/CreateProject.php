@@ -4,6 +4,7 @@ namespace Modules\Delivery\Actions;
 
 use App\Contracts\Access\AuditTrail;
 use App\Contracts\Media\MediaSpaces;
+use App\Contracts\Numbering\ReferenceNumbers;
 use App\Contracts\Sales\ClientAccounts;
 use App\Contracts\Sales\ClientContacts;
 use App\Models\Membership;
@@ -36,13 +37,14 @@ final class CreateProject
         private readonly ClientAccounts $accounts,
         private readonly ClientContacts $contacts,
         private readonly MediaSpaces $mediaSpaces,
+        private readonly ReferenceNumbers $numbers,
     ) {}
 
     /**
      * @param  array{
      *     account_id: int,
      *     contract_id: int|null,
-     *     code: string,
+     *     code?: string,
      *     name: string,
      *     manager_id: int,
      *     status: string,
@@ -76,11 +78,25 @@ final class CreateProject
         }
 
         return DB::transaction(function () use ($organization, $actor, $data, $starts, $ends): Project {
+            // Serialize generated and manually-authored codes, including ambiguous custom renderings.
+            // NO KEY UPDATE permits concurrent foreign-key readers while serializing creators.
+            $lock = Organization::query()->whereKey($organization->id);
+            if (DB::connection()->getDriverName() === 'pgsql') {
+                $lock->lock('for no key update')->firstOrFail();
+            } else {
+                $lock->lockForUpdate()->firstOrFail();
+            }
+            $code = array_key_exists('code', $data)
+                ? Str::upper(trim($data['code']))
+                : $this->numbers->next($organization->id, 'project', now()->toDateString(), null, $this->accounts->shortCode($organization->id, $data['account_id']) ?? '');
+            if (Project::query()->where('organization_id', $organization->id)->where('code', $code)->exists()) {
+                throw ValidationException::withMessages(['code' => __('This project reference is already in use.')]);
+            }
             $project = Project::create([
                 'organization_id' => $organization->id,
                 'account_id' => $data['account_id'],
                 'contract_id' => $data['contract_id'],
-                'code' => Str::upper(trim($data['code'])),
+                'code' => $code,
                 'name' => trim($data['name']),
                 'manager_id' => $data['manager_id'],
                 'status' => trim($data['status']),
@@ -114,11 +130,13 @@ final class CreateProject
                 }
             }
 
-            $this->mediaSpaces->ensureSpace(
-                $organization->id,
-                $project->manager_id,
-                DeliveryMediaSpaces::definitionFor($project),
-            );
+            $definition = DeliveryMediaSpaces::definitionFor($project);
+            foreach (Project::query()->where('organization_id', $organization->id)->whereKeyNot($project->id)->cursor() as $existing) {
+                if (DeliveryMediaSpaces::definitionFor($existing)->key === $definition->key) {
+                    throw ValidationException::withMessages(['code' => __('This project reference would reuse another project media space. Choose a different reference pattern.')]);
+                }
+            }
+            $this->mediaSpaces->ensureSpace($organization->id, $project->manager_id, $definition, true);
 
             $this->audit->record($organization, $actor, 'delivery.project.created', 'project', $project->id, [
                 'code' => $project->code,

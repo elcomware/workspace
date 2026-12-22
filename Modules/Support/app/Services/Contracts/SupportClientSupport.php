@@ -168,6 +168,7 @@ final class SupportClientSupport implements ClientSupport
             ownerMemberId: $ticket->assigned_to,
             ownerName: $ticket->assigned_to !== null ? ($names[$ticket->assigned_to] ?? 'Elcomware team') : 'Elcomware team',
             replies: $replies,
+            reference: $ticket->reference,
         );
     }
 

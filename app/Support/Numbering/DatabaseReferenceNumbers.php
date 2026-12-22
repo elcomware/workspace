@@ -7,6 +7,7 @@ use App\Contracts\Numbering\SchemeSummary;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use LogicException;
 
@@ -116,6 +117,9 @@ final class DatabaseReferenceNumbers implements ReferenceNumbers
             $code = (string) ($entity->code ?? '');
             $month = (int) ($entity->fiscal_year_start_month ?? 1);
             $scope = $definition['scope_label'] !== null ? 'ABC' : '';
+            if ($row->document_type === 'project' && ! NumberPattern::usesScope($row->pattern)) {
+                $scope = '';
+            }
 
             $sequence = function (CarbonImmutable $when) use ($row, $counters, $month, $scope): int {
                 $fiscalYear = NumberPattern::fiscalYear($when, $month);
@@ -182,7 +186,18 @@ final class DatabaseReferenceNumbers implements ReferenceNumbers
         $fiscalYear = NumberPattern::fiscalYear($when, $entity['fiscal_month']);
 
         $scope = trim($scope);
-        if (NumberPattern::usesScope($scheme->pattern) && $scope === '') {
+        $usesScope = NumberPattern::usesScope($scheme->pattern);
+        if ($documentType === 'project' && ! $usesScope) {
+            // An unscoped project pattern uses one common sequence, regardless of client.
+            $scope = '';
+        }
+        if ($usesScope && $scope === '') {
+            if ($documentType === 'project') {
+                throw ValidationException::withMessages(['account_id' => __('Set the client short code in the client settings.')]);
+            }
+            if ($documentType === 'support_ticket') {
+                throw ValidationException::withMessages(['reference' => __('Choose a support numbering pattern without a scope.')]);
+            }
             throw new InvalidArgumentException("A scope value is needed to number {$documentType}.");
         }
 

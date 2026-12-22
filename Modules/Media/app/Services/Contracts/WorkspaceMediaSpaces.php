@@ -7,18 +7,23 @@ use App\Contracts\Media\MediaSpaceProvider;
 use App\Contracts\Media\MediaSpaces;
 use App\Contracts\Media\MediaSpaceSummary;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Modules\Media\Models\MediaFolder;
 use Modules\Media\Models\MediaLibrary;
 
 final class WorkspaceMediaSpaces implements MediaSpaces
 {
-    public function ensureSpace(int $organizationId, int $ownerMemberId, MediaSpaceDefinition $definition): int
+    public function ensureSpace(int $organizationId, int $ownerMemberId, MediaSpaceDefinition $definition, bool $requireNew = false): int
     {
-        return DB::transaction(function () use ($organizationId, $ownerMemberId, $definition): int {
+        return DB::transaction(function () use ($organizationId, $ownerMemberId, $definition, $requireNew): int {
             $library = MediaLibrary::query()
                 ->where('organization_id', $organizationId)
                 ->where('code', $definition->key)
                 ->first();
+
+            if ($requireNew && $library instanceof MediaLibrary) {
+                throw ValidationException::withMessages(['code' => __('This project reference would reuse another project media space. Choose a different reference pattern.')]);
+            }
 
             $visibility = $definition->publicCapable ? 'public-capable' : 'private';
 
