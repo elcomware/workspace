@@ -2,7 +2,7 @@
 
 ## What I did
 
-- Promoted Invoices, Bank and cash, Journals, General ledger, Trial balance and Periods into the staff Finance menu, alongside the overview. Chart of accounts, Fixed assets and Reports retain their own links inside Finance. Active navigation uses the real section query and retains an explicitly selected legal entity when moving between Finance sections.
+- Promoted Invoices, Bank and cash, Journals, General ledger, Trial balance and Periods into the staff Finance menu, alongside the overview. The owner’s follow-up promotes Chart of accounts, Fixed assets and Reports too; all ten Finance destinations now live once in the main shell. Active navigation uses the real section query and retains an explicitly selected legal entity when moving between Finance sections.
 - Reproduced the T03 journal wrap at 1440. Journal numbers and amounts now remain readable on one line in tested rows; descriptions and draft instructions can still wrap.
 - Reproduced the squeezed trial-balance columns at 390. Replaced the narrow presentation with labeled opening, movement and closing debit/credit cards, starting with totals. Desktop and print retain the comparison table. Both presentations display the existing server totals and use the same formatting. No accounting calculation or route changed.
 - Localized the new staff links, Finance headings, date controls and trial-balance text. Extended the existing English/French key audit.
@@ -34,7 +34,7 @@ Evidence archive `Workspace-browser-verification.zip`, `Finance/index.html`, sha
 
 - 03: Existing workspace, buttons, panels, theme tokens and locale-aware formatter are reused. Small Finance-owned CSS rules for references and amounts and responsive trial-balance cards.
 - 04: Localized the changed shell and the trial balance; human-entered descriptions and names are unchanged. Existing journal form, other Finance page bodies and portal page content still have English text in French mode. These are separate localization slices.
-- 05: Destinations and context checked through actual controls. On desktop the inner Finance menu remains for secondary destinations and entity switching. No standalone new page, modal or business rule was invented.
+- 05: Destinations and context checked through actual controls. The duplicate inner Finance rail is removed at every width; entity switching moves into the shared header control, while section-specific actions and filters stay in their workspace. No standalone new page, modal or business rule was invented.
 
 ## Data
 
@@ -48,3 +48,17 @@ No indexes, request queries, queues or cache changes. The existing Finance query
 
 - This is the navigation and layout slice, not a complete Finance or hosting release.
 - Next: complete Finance localization in slices and use measured T14 query, index, cache and queue work before the heavier T04 reports. Accountant-approved values and production-hosting gates remain separate.
+
+## Independent review follow-up (22 Dec)
+
+A separate code review spotted a print-width regression. I reproduced it in the actual authenticated Trial Balance page at A4 portrait with 10 mm margins: the table's right edge was 750 px in a 718 px print viewport, and the PDF cut off the rightmost credit numbers and the closing heading. Scoped its 46 rem minimum width to screens. The final Finance shell removes the inner navigation at all widths; print uses the full report width, visible overflow and existing compact type token and cell padding.
+
+After rebuilding the actual app, Chromium printed the report with its table and rightmost column ending at 704 px in the same 718 px viewport. I visually checked the generated PDF and extracted both pages: all three column groups and both closing grand totals (demo F CFA 26,157,000) are present. The 390 px screen still shows the mobile cards with no horizontal page overflow, and the 1440 px desktop still shows the table. I also created a synthetic second legal entity in the disposable database, opened its Trial Balance, clicked the staff Journals shortcut and confirmed the URL remained `entity=2&section=journals`. No real records were changed. This is a print-layout fix, not a change to the ledger.
+
+Fresh local check results for the print follow-up: Pest 263 passed / 3,113 assertions / 1 skipped; PHPStan no errors; Pint passed; TypeScript exit 0; module isolation 0 refs; npm check 526 formatted and 367 linted, zero warnings or errors; token audit `TOTAL {} dry run`; production client/SSR build completed. The first local test invocation lacked the scratch application key; after setting an ephemeral key, the full run passed. No repository configuration was changed.
+
+## Owner correction: one navigation, contextual workspace controls
+
+The prior version still showed 11 inner menu links in Journals, including duplicates of staff sidebar destinations. The owner clarified on 22 Dec that every sidebar, Direction through Settings, follows one navigation rule: peer destinations belong to the main shell; workspace menus only contain genuinely contextual functions. Finance now shows all ten destinations in the main Finance group; Country rules remains once under Settings & tools. Journals, for example, retains New entry, search, columns, filters, CSV, row actions and its record-detail panel, without a second navigation rail. The legal-entity selector uses the existing shared Combobox in the workspace's header and retains the section. Its name remains visible in print.
+
+Rebuilt and exercised the real app in Chromium against seeded PostgreSQL: all ten distinct Finance links reached in two clicks at 1440 English and three taps at 390 French, with one active main navigation link per destination, no inner rail and no page horizontal overflow. Used the actual language switch and the legal-entity picker on the phone to select a synthetic secondary entity, then used the main Trial balance link; the selected entity remained in the URL. Both A4 pages still print completely. Code checks after the shell change: Pest 263 passed, 3,113 assertions, 1 skipped; TypeScript exit 0; npm check 526 files formatted and 367 linted without errors; module isolation 0 refs; token audit `TOTAL {} dry run`. Client and SSR production builds completed. This round does not change other workspace menus yet.

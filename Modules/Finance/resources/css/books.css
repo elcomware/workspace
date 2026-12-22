@@ -38,6 +38,10 @@
     align-items: center;
     gap: 0.5rem;
 }
+.fw-facts > * {
+    min-width: 0;
+    max-width: 100%;
+}
 .fw-scope small {
     color: var(--quiet);
 }
@@ -323,8 +327,10 @@
 .fw-trial-mobile {
     display: none;
 }
-.fw-trial-desktop table {
-    min-width: 46rem;
+@media screen {
+    .fw-trial-desktop table {
+        min-width: 46rem;
+    }
 }
 @media screen and (max-width: 768px) {
     .fw-trial-desktop {
@@ -408,6 +414,16 @@
     display: none;
 }
 @media print {
+    /* The comparison table needs the entire printable width, not a scroll pane. */
+    .fw-trial-desktop {
+        overflow: visible;
+    }
+    .fw-trial-desktop table {
+        font-size: var(--fs-xs);
+    }
+    .fw-trial-desktop :is(th, td) {
+        padding-inline: 0.25rem;
+    }
     .fw-print-only {
         display: block;
     }

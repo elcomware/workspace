@@ -40,6 +40,7 @@ import {
     UserRound,
     UsersRound,
     Wallet,
+    Wrench,
 } from 'lucide-react';
 import { dashboard } from '@/routes';
 import { index as media } from '@/routes/media';
@@ -260,10 +261,28 @@ function buildSections(
                     icon: Scale,
                 },
                 {
+                    key: 'finance-chart',
+                    label: t('Chart of accounts'),
+                    href: finance('chart'),
+                    icon: ListTree,
+                },
+                {
+                    key: 'finance-assets',
+                    label: t('Fixed assets'),
+                    href: finance('assets'),
+                    icon: Wrench,
+                },
+                {
                     key: 'finance-periods',
                     label: t('Periods'),
                     href: finance('periods'),
                     icon: CalendarDays,
+                },
+                {
+                    key: 'finance-reports',
+                    label: t('Reports'),
+                    href: finance('reports'),
+                    icon: ChartNoAxesCombined,
                 },
             ],
         },
