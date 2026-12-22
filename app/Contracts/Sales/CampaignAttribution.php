@@ -20,5 +20,8 @@ interface CampaignAttribution
     /** @return array<int,list<array{currency:string,contracts:int,value:?string}>> Signed proposal value before tax, not revenue. */
     public function signedByCampaign(int $organizationId): array;
 
+    /** @return array<int,int> Enquiries with a linked proposal, including drafts, counted once per campaign. */
+    public function proposalEnquiriesByCampaign(int $organizationId): array;
+
     public function totalEnquiries(int $organizationId): int;
 }

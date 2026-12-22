@@ -19,6 +19,11 @@ final class NullCampaignAttribution implements CampaignAttribution
         return [];
     }
 
+    public function proposalEnquiriesByCampaign(int $organizationId): array
+    {
+        return [];
+    }
+
     public function totalEnquiries(int $organizationId): int
     {
         return 0;
