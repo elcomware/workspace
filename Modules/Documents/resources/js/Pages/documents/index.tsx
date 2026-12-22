@@ -49,6 +49,7 @@ import {
     legacyStationery,
     markURL,
     officialLogoCrop,
+    officialWordmark,
     separateOrganisationName,
     standardBrands,
     starterContent,
@@ -442,21 +443,35 @@ function StudioPaper({
                                         officialLogoCrop.x,
                                         officialLogoCrop.y,
                                         officialLogoCrop.w,
-                                        officialLogoCrop.h,
+                                        officialWordmark.lockupHeight,
                                     ].join(' ')}
                                     role="img"
                                     aria-label="Elcomware"
+                                    aria-description={b.tagline ?? undefined}
                                 >
                                     <image
                                         href={markURL(b, b.layout === 'Band')}
                                         width={officialLogoCrop.width}
                                         height={officialLogoCrop.height}
                                     />
+                                    <text
+                                        x={officialWordmark.x}
+                                        y={officialWordmark.taglineBaseline}
+                                        textLength={
+                                            officialWordmark.taglineWidth
+                                        }
+                                        lengthAdjust="spacingAndGlyphs"
+                                        fill="currentColor"
+                                        fontFamily="Arial, sans-serif"
+                                        fontSize={110}
+                                        fontWeight={600}
+                                    >
+                                        {b.tagline}
+                                    </text>
                                 </svg>
                                 {organisation && (
                                     <strong dir="auto">{organisation}</strong>
                                 )}
-                                <span dir="auto">{b.tagline}</span>
                             </div>
                         ) : (
                             <div>

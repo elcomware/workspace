@@ -137,6 +137,18 @@ export const officialLogoCrop = {
     h: 228,
 };
 
+// Both horizontal assets use the same coordinate system. Their wordmark starts
+// at x=530; an inset accounts for the first letter's visible side bearing.
+export const officialWordmark = {
+    x: 538,
+    taglineWidth: 1030,
+    taglineBaseline: 432,
+    lockupHeight: 320,
+};
+
+export const officialWordmarkOffset =
+    (officialWordmark.x - officialLogoCrop.x) / officialLogoCrop.w;
+
 export const legacyStationery = (brand: Brand): Brand =>
     brand.tagline
         ? { ...brand, tagline: undefined, footer: standardFooter }

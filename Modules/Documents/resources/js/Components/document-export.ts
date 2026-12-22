@@ -9,6 +9,7 @@ import {
 import {
     markURL,
     officialLogoCrop,
+    officialWordmarkOffset,
     separateOrganisationName,
     usesOfficialLockup,
     type Draft,
@@ -114,8 +115,9 @@ export async function rasterLogo(
 export function emailDraft(formatter: Formatter, d: Draft, png: string) {
     const b = d.brand;
     const official = usesOfficialLockup(b);
+    const logoWidth = 192;
     const badge = png
-        ? `<img height="${official ? 25 : 42}" src="cid:studio-logo@elcomware.example" alt="${official ? 'Elcomware' : ''}" style="vertical-align:middle"> `
+        ? `<img ${official ? 'width="' + logoWidth + '"' : 'height="42"'} src="cid:studio-logo@elcomware.example" alt="${official ? 'Elcomware' : ''}" style="vertical-align:middle"> `
         : '';
     const organisation =
         official && png ? separateOrganisationName(b) : b.organisation;
@@ -123,7 +125,9 @@ export function emailDraft(formatter: Formatter, d: Draft, png: string) {
         ? '<strong>' + xml(organisation) + '</strong>'
         : '';
     const tagline =
-        official && b.tagline ? '<div>' + xml(b.tagline) + '</div>' : '';
+        official && b.tagline
+            ? `<div style="margin-left:${png ? Math.round(logoWidth * officialWordmarkOffset) : 0}px;white-space:nowrap;font:600 9px/1.3 Arial,sans-serif">${xml(b.tagline)}</div>`
+            : '';
     const rows = bodyHTML(d.body, 'email');
     const band = b.layout === 'Band';
     const html = `<!doctype html><html><body><div style="max-width:660px;color:${b.ink};font:16px/1.6 ${b.typeface},sans-serif"><div style="padding:12px;border-bottom:3px solid ${b.accent};${band ? 'background:' + b.ink + ';color:white' : ''}">${badge}${identity}${tagline}</div><p style="font-size:13px">${xml(d.reference)} &nbsp; ${xml(dateLabel(formatter, d.date))}</p>${rows}<p>${xml(d.closing)}<br><strong>${xml(d.signer)}</strong><br>${xml(d.role)}</p><div style="border-top:1px solid ${b.accent};padding-top:12px;font-size:13px">${[b.address, b.contact, b.footer].map(xml).join('<br>')}</div></div></body></html>`;
@@ -274,6 +278,7 @@ export function wordFile(formatter: Formatter, d: Draft, png: string) {
         );
     const official = usesOfficialLockup(b);
     let picture = '';
+    let pictureOffset = 0;
     const files: Record<string, string | Uint8Array> = {
         '[Content_Types].xml': root(
             'Types',
@@ -290,13 +295,14 @@ export function wordFile(formatter: Formatter, d: Draft, png: string) {
         const aspect = dv.getUint32(16) / dv.getUint32(20);
         const width = Math.round(Math.min(1490000, 450000 * aspect)),
             height = Math.round(width / aspect);
+        pictureOffset = Math.round((width / 635) * officialWordmarkOffset);
         const dim = 'cx="' + width + '" cy="' + height + '"';
         files['word/_rels/document.xml.rels'] = relationships(
             'image',
             'media/logo.png',
         );
         files['word/media/logo.png'] = bytes;
-        picture = `<w:r><w:drawing><wp:inline><wp:extent ${dim}/><wp:docPr id="1" name="Logo"${official ? ' descr="Elcomware"' : ''}/><a:graphic><a:graphicData uri="${ns}/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="2" name="logo.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${dim}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+        picture = `<w:r><w:drawing><wp:inline${official ? ' distT="0" distB="0" distL="0" distR="0"' : ''}><wp:extent ${dim}/><wp:docPr id="1" name="Logo"${official ? ' descr="Elcomware"' : ''}/><a:graphic><a:graphicData uri="${ns}/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="2" name="logo.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${dim}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
     }
     const para = (
         text: string,
@@ -305,8 +311,9 @@ export function wordFile(formatter: Formatter, d: Draft, png: string) {
         extra = '',
         pre = '',
         color = ink,
+        after = 105,
     ) =>
-        `<w:p><w:pPr>${bold ? '<w:keepNext/>' : ''}${extra}<w:spacing w:after="105" w:line="298" w:lineRule="auto"/></w:pPr>${pre}<w:r><w:rPr><w:rFonts w:ascii="${b.typeface}" w:hAnsi="${b.typeface}"/>${bold ? '<w:b/>' : ''}<w:color w:val="${color}"/><w:sz w:val="${size}"/></w:rPr><w:t xml:space="preserve">${xml(text).replace(/\r?\n/g, '</w:t><w:br/><w:t xml:space="preserve">')}</w:t></w:r></w:p>`;
+        `<w:p><w:pPr>${bold ? '<w:keepNext/>' : ''}${extra}<w:spacing w:after="${after}" w:line="298" w:lineRule="auto"/></w:pPr>${pre}<w:r><w:rPr><w:rFonts w:ascii="${b.typeface}" w:hAnsi="${b.typeface}"/>${bold ? '<w:b/>' : ''}<w:color w:val="${color}"/><w:sz w:val="${size}"/></w:rPr><w:t xml:space="preserve">${xml(text).replace(/\r?\n/g, '</w:t><w:br/><w:t xml:space="preserve">')}</w:t></w:r></w:p>`;
     const links: string[] = [];
     const run = (r: Inline, l: Line) => {
         const size =
@@ -374,6 +381,10 @@ export function wordFile(formatter: Formatter, d: Draft, png: string) {
     const organisation =
         official && picture ? separateOrganisationName(b) : b.organisation;
     const headerShading = band ? '<w:shd w:fill="' + ink + '"/>' : '';
+    const alignedTagline =
+        official && b.tagline
+            ? `<w:p><w:pPr>${rule('bottom')}${headerShading}${pictureOffset ? '<w:tabs><w:tab w:val="left" w:pos="' + pictureOffset + '"/></w:tabs>' : ''}<w:spacing w:after="105"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:b/><w:color w:val="${band ? 'FFFFFF' : ink}"/><w:w w:val="72"/><w:sz w:val="16"/></w:rPr>${pictureOffset ? '<w:tab/>' : ''}<w:t>${xml(b.tagline)}</w:t></w:r></w:p>`
+            : '';
     files['word/document.xml'] = root(
         'w:document',
         '<w:body>' +
@@ -386,17 +397,9 @@ export function wordFile(formatter: Formatter, d: Draft, png: string) {
                         headerShading,
                     picture,
                     band ? 'FFFFFF' : ink,
+                    official && b.tagline ? 25 : 105,
                 ),
-                official && b.tagline
-                    ? para(
-                          b.tagline,
-                          18,
-                          false,
-                          rule('bottom') + headerShading,
-                          '',
-                          band ? 'FFFFFF' : ink,
-                      )
-                    : '',
+                alignedTagline,
                 para(
                     [b.address, b.contact].filter(Boolean).join('   ·   '),
                     18,
