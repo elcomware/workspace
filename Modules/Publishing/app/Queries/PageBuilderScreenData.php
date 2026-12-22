@@ -4,7 +4,9 @@ namespace Modules\Publishing\Queries;
 
 use App\Models\Membership;
 use App\Models\Organization;
-use Illuminate\Support\Collection;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 use Modules\Publishing\Models\ContentBlock;
 use Modules\Publishing\Models\Page;
 use Modules\Publishing\Models\PageRoute;
@@ -30,9 +32,29 @@ final class PageBuilderScreenData
     /** @return array<string, mixed> */
     public function forOrganization(Organization $organization, Membership $membership): array
     {
+        // Rank only revision identifiers in SQL: historical block bodies and
+        // revision attributes are not needed by the builder.
+        $rankedVersions = PageVersion::query()
+            ->where('organization_id', $organization->id)
+            ->select(['id', 'revision'])
+            ->selectRaw('max(revision) over (partition by route_id) as latest_revision')
+            ->selectRaw("max(case when status = 'published' then revision end) over (partition by route_id) as published_revision")
+            ->selectRaw('max(updated_at) over (partition by route_id) as route_updated_at');
+        $selectedVersions = DB::query()->fromSub($rankedVersions, 'builder_versions')
+            ->select(['id', 'route_updated_at'])
+            ->where(static fn ($q) => $q->whereColumn('revision', 'latest_revision')
+                ->orWhereColumn('revision', 'published_revision'));
+
         $pages = Page::query()
             ->where('organization_id', $organization->id)
-            ->with(['routes.locale:id,tag', 'routes.versions.blocks'])
+            ->with([
+                'routes.locale:id,tag',
+                'routes.versions' => static fn (HasMany $versions) => $versions
+                    ->joinSub($selectedVersions, 'builder_selected', 'builder_selected.id', '=', 'page_versions.id')
+                    ->select(['page_versions.*', 'builder_selected.route_updated_at'])
+                    ->withCasts(['route_updated_at' => 'datetime'])
+                    ->with('blocks'),
+            ])
             ->orderBy('id')
             ->get();
 
@@ -98,8 +120,11 @@ final class PageBuilderScreenData
                 'fr' => $fr !== null ? ($fr->locale->tag ?? 'fr-TG') : null,
             ],
             'updated' => $page->routes
-                ->flatMap(fn (PageRoute $route): Collection => $route->versions)
-                ->max(fn (PageVersion $version): string => $version->updated_at->toISOString() ?? ''),
+                ->max(static function (PageRoute $route): ?string {
+                    $updated = $route->versions->first()?->getAttribute('route_updated_at');
+
+                    return $updated instanceof CarbonInterface ? $updated->toISOString() : null;
+                }),
             'summary' => [
                 'en' => ['title' => $liveEn->title ?? $draftEn->title ?? '', 'summary' => $liveEn->description ?? $draftEn->description ?? ''],
                 'fr' => ['title' => $published($fr)->title ?? $newest($fr)->title ?? '', 'summary' => $published($fr)->description ?? $newest($fr)->description ?? ''],
