@@ -83,9 +83,24 @@
         grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
     }
 }
-@container onboarding (max-width: 360px) {
+@container onboarding (max-width: 400px) {
+    .ob-workspace .ob-metrics {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.2rem;
+    }
     .ob-metrics > div {
-        flex-direction: column;
-        gap: 0.3rem;
+        align-items: center;
+        padding: 0.15rem 0.55rem;
+    }
+    .ob-metrics dl {
+        display: grid;
+        flex: 1;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    .ob-metrics dd {
+        margin: 0;
+        font-size: var(--fs-md);
     }
 }
