@@ -180,7 +180,9 @@ export default function FinanceIndex(props: Props) {
                         data={data as never}
                     />
                 )}
-                {section === 'invoices' && ctx && <InvoicesSection ctx={ctx} />}
+                {section === 'invoices' && ctx && (
+                    <InvoicesSection ctx={ctx} entity={entity} />
+                )}
                 {section === 'journals' && data && (
                     <JournalsSection
                         shared={props}

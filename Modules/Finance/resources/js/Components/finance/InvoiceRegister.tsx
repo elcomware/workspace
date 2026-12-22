@@ -1,10 +1,20 @@
+import { Calculator } from 'lucide-react';
+import { useT } from '@/lib/i18n';
+import type { Invoice } from './types';
 import type { BillingState } from './invoice-utils';
 import { DataTable } from '@/components/v11/DataTable';
 import { Tag } from '@/components/v11/OperationsKit';
 import { actionIcons } from '@/components/v11/actionIcons';
 import { invoiceNumber, balance, daysOverdue, ageing } from './invoice-utils';
 
-export function InvoiceRegister({ b }: { b: BillingState }) {
+export function InvoiceRegister({
+    b,
+    openTax,
+}: {
+    b: BillingState;
+    openTax: (invoice: Invoice) => void;
+}) {
+    const { t } = useT();
     const {
         ctx,
         formatter,
@@ -159,6 +169,11 @@ export function InvoiceRegister({ b }: { b: BillingState }) {
                                   icon: actionIcons.edit,
                                   label: 'Edit draft',
                                   run: () => open(i),
+                              },
+                              {
+                                  icon: Calculator,
+                                  label: t('Estimate tax'),
+                                  run: () => openTax(i),
                               },
                               {
                                   icon: actionIcons.send,
