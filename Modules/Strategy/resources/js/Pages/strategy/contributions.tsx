@@ -1259,7 +1259,8 @@ function DetailView({
                         {
                             key: 'target',
                             label: t('Target'),
-                            value: (r) =>
+                            value: (r) => r.target + ' ' + r.unit,
+                            render: (r) =>
                                 displayDecimal(fmt, r.target) + ' ' + r.unit,
                         },
                         {
