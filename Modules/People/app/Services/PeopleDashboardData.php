@@ -61,7 +61,12 @@ final class PeopleDashboardData
 
         $permissions = $this->access->effectivePermissionCodes($membership);
         $canManage = in_array('people.manage', $permissions, true) || in_array('access.manage', $permissions, true);
+        $canAssignTasks = $canManage || in_array('delivery.manage', $permissions, true);
         $me = $employees->firstWhere('member_id', $membership->id);
+
+        $fullPlanEmployees = $me === null ? [] : array_values($employees
+            ->filter(fn (Employee $employee): bool => $employee->id === $me->id || $employee->manager_id === $me->id)
+            ->map(fn (Employee $employee): int => $employee->id)->all());
 
         $staff = $employees->map(function (Employee $e) use ($positions, $unitNames, $locationNames, $organization): array {
             /** @var EmploymentContract|null $contract */
@@ -113,7 +118,7 @@ final class PeopleDashboardData
         return [
             'organization' => ['id' => $orgId, 'name' => $organization->name, 'slug' => $organization->slug, 'currency' => $organization->currency],
             'canManage' => $canManage,
-            'canAssignTasks' => $canManage || in_array('delivery.manage', $permissions, true),
+            'canAssignTasks' => $canAssignTasks,
             'currentMemberId' => $membership->id,
             'currentEmployeeId' => $me?->id,
             'members' => collect($memberNames)->map(fn (string $name, int $id): array => ['id' => $id, 'name' => $name])->values()->all(),
@@ -127,7 +132,7 @@ final class PeopleDashboardData
             'leaveTypes' => LeaveType::query()->where('organization_id', $orgId)->orderBy('name')->get(['id', 'name'])
                 ->map(fn (LeaveType $t): array => ['id' => $t->id, 'name' => $t->name])->values()->all(),
             ...$this->hiring($orgId, $positions, $unitNames, $locationNames, $memberNames, $canManage),
-            'onboarding' => $this->onboarding($orgId),
+            'onboarding' => $this->onboarding($orgId, $membership->id, $canManage, $fullPlanEmployees),
             'leave' => $leaveRequests->map(fn (LeaveRequest $l): array => [
                 'id' => $l->id,
                 'employee' => $l->employee_id,
@@ -150,7 +155,7 @@ final class PeopleDashboardData
                     'year' => (int) $group->first()->year,
                     'days' => (float) $group->sum(fn (LeaveBalance $b): float => (float) $b->granted + (float) $b->carried),
                 ])->values()->all(),
-            'tasks' => $this->tasks($orgId),
+            'tasks' => $canAssignTasks ? $this->tasks($orgId) : [],
         ];
     }
 
@@ -256,10 +261,17 @@ final class PeopleDashboardData
         return ['jobs' => $jobs, 'candidates' => $candidates];
     }
 
-    /** @return list<array<string, mixed>> */
-    private function onboarding(int $orgId): array
+    /**
+     * @param  list<int>  $fullPlanEmployees
+     * @return list<array<string, mixed>>
+     */
+    private function onboarding(int $orgId, int $memberId, bool $canManage, array $fullPlanEmployees): array
     {
         return array_values(OnboardingPlan::query()->where('organization_id', $orgId)
+            ->when(! $canManage, fn ($query) => $query->where(fn ($scope) => $scope
+                ->whereIn('employee_id', $fullPlanEmployees)
+                ->orWhere('owner_id', $memberId)
+                ->orWhereHas('tasks', fn ($tasks) => $tasks->where('owner_id', $memberId))))
             ->with(['tasks' => fn ($q) => $q->orderBy('due_on')->orderBy('id')])
             ->orderByDesc('starts')->get()
             ->map(fn (OnboardingPlan $plan): array => [
@@ -267,16 +279,19 @@ final class PeopleDashboardData
                 'employee' => $plan->employee_id,
                 'owner' => $plan->owner_id,
                 'starts' => $plan->starts->toDateString(),
-                'tasks' => $plan->tasks->map(fn (OnboardingTask $t): array => [
-                    'id' => $t->id,
-                    'title' => $t->title,
-                    'assignee' => $t->owner_id,
-                    'due' => $t->due_on->toDateString(),
-                    'status' => $t->status,
-                    'note' => (string) $t->note,
-                    'completedBy' => $t->completed_by_id,
-                    'completedOn' => $t->completed_at?->toDateString() ?? '',
-                ])->values()->all(),
+                'tasks' => $plan->tasks
+                    ->filter(fn (OnboardingTask $t): bool => $canManage || $plan->owner_id === $memberId
+                        || in_array($plan->employee_id, $fullPlanEmployees, true) || $t->owner_id === $memberId)
+                    ->map(fn (OnboardingTask $t): array => [
+                        'id' => $t->id,
+                        'title' => $t->title,
+                        'assignee' => $t->owner_id,
+                        'due' => $t->due_on->toDateString(),
+                        'status' => $t->status,
+                        'note' => (string) $t->note,
+                        'completedBy' => $t->completed_by_id,
+                        'completedOn' => $t->completed_at?->toDateString() ?? '',
+                    ])->values()->all(),
             ])->all());
     }
 
