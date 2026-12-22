@@ -13,4 +13,5 @@ Process death before a rollback callback or storage outage during restoration st
 ## Independent review correction
 
 Rollback protection now verifies both the private source and actual public copy against the authoritative asset size and normalized SHA-256 before unlinking. Equal-size corruption on both disks cannot pass simply because the files match each other. The exact reopened stream and written recovery bytes are verified again. New regressions cover private-only corruption and identical wrong data on both disks; move is rejected and metadata stays intact. Full isolated Media suite: 46 passed, one existing skip, 661 assertions; scoped Pint passed.
-\nStatic analysis follow-up: probe for file or directory at the write boundary, refusing overwrite of either. Scoped PHPStan/Pint passed; six focused rollback tests, 80 assertions.\n
+
+Static analysis follow-up: probe for file or directory at the write boundary, refusing overwrite of either. Scoped PHPStan/Pint passed; six focused rollback tests, 80 assertions.
