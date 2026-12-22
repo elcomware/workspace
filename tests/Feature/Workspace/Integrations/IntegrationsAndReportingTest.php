@@ -95,6 +95,7 @@ it('executes reports strictly against whitelisted server sources', function () {
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->component('reporting/index')
-            ->where('stats.reports', 1)
-            ->where('stats.runs', 1));
+            ->has('overview')
+            ->missing('reports')
+            ->missing('runs'));
 });
