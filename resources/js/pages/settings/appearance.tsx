@@ -1,7 +1,11 @@
 import { makeFormatter, useFormat } from '@/lib/format';
 import { Head, router, usePage } from '@inertiajs/react';
 import { Monitor, Moon, Sun } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useT } from '@/lib/i18n';
+import { Combobox } from '@/components/v11/Controls';
+import { Button } from '@/components/v11/Button';
+import { HelpTip } from '@/components/v11/HelpTip';
 import { useAppearance, type Appearance } from '@/hooks/use-appearance';
 
 type AccountPreferences = {
@@ -29,6 +33,7 @@ const localeLabels: Record<string, string> = {
 
 export default function AppearanceSettings() {
     const formatter = useFormat();
+    const { t } = useT();
     const { account, locales, timezones } = usePage<PageProps>().props;
     const { appearance, updateAppearance } = useAppearance();
 
@@ -38,11 +43,22 @@ export default function AppearanceSettings() {
     );
     const [timeFormat, setTimeFormat] = useState(account?.time_format || '24');
     const [inboxBadge, setInboxBadge] = useState(account?.inbox_badge || 'on');
-    const [theme, setTheme] = useState<Appearance>(
-        account?.theme || appearance,
-    );
+    const theme = appearance;
     const [saving, setSaving] = useState(false);
     const [error, report] = useState('');
+    // The account menu can save language while this page is open. Reflect
+    // that server value without discarding other unsaved preference fields.
+    useEffect(() => setLocale(account?.locale || 'en-GB'), [account?.locale]);
+    // A fresh browser may default to light even when the saved account theme
+    // is dark or system. Apply the saved value on entry/change, but let an
+    // explicit local selection preview without being reset on every render.
+    const syncedTheme = useRef<Appearance | undefined>(undefined);
+    useEffect(() => {
+        if (account?.theme && syncedTheme.current !== account.theme) {
+            syncedTheme.current = account.theme;
+            updateAppearance(account.theme);
+        }
+    }, [account?.theme, updateAppearance]);
 
     const previewDate = (() => {
         try {
@@ -52,24 +68,19 @@ export default function AppearanceSettings() {
                 formatter.currency,
             ).dateTime(new Date());
         } catch {
-            return 'Invalid timezone or locale';
+            return t('Invalid timezone or locale');
         }
     })();
 
-    const previewNumber = (() => {
+    const previewAmount = (() => {
         try {
-            return makeFormatter(locale, timezone, formatter.currency).number(
+            return makeFormatter(locale, timezone, formatter.currency).money(
                 1250000,
             );
         } catch {
-            return '1,250,000';
+            return '—';
         }
     })();
-
-    const selectTheme = (next: Appearance) => {
-        setTheme(next);
-        updateAppearance(next);
-    };
 
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -96,115 +107,139 @@ export default function AppearanceSettings() {
 
     const themeChoices: { key: Appearance; label: string; Icon: typeof Sun }[] =
         [
-            { key: 'light', label: 'Light', Icon: Sun },
-            { key: 'dark', label: 'Dark', Icon: Moon },
-            { key: 'system', label: 'System', Icon: Monitor },
+            { key: 'light', label: t('Light'), Icon: Sun },
+            { key: 'dark', label: t('Dark'), Icon: Moon },
+            { key: 'system', label: t('System'), Icon: Monitor },
         ];
 
     return (
         <>
-            <Head title="Preferences" />
-
-            <div>
-                <h2>Preferences</h2>
-                <p>Choose your theme, regional format and unread indicator.</p>
+            <Head title={t('Preferences')} />
+            <div className="suite-row">
+                <h2>{t('Preferences')}</h2>
+                <HelpTip
+                    label={t('Preferences')}
+                    ariaLabel={t('Help with :setting settings', {
+                        setting: t('Preferences'),
+                    })}
+                >
+                    {t(
+                        'Choose your theme, regional format and unread indicator.',
+                    )}
+                </HelpTip>
             </div>
-
-            <form onSubmit={submit}>
+            <form className="ac-preferences" onSubmit={submit}>
                 <div>
-                    <small>Appearance</small>
+                    <div className="suite-row">
+                        <strong>{t('Appearance')}</strong>
+                        <HelpTip
+                            label={t('Appearance')}
+                            ariaLabel={t('Help with :setting settings', {
+                                setting: t('Appearance'),
+                            })}
+                        >
+                            {t(
+                                'System follows your device theme. Save to keep your preference across sessions.',
+                            )}
+                        </HelpTip>
+                    </div>
                     <div
                         className="ac-photo account-themes"
                         role="group"
-                        aria-label="Theme preference"
-                        style={{ marginTop: '0.5rem' }}
+                        aria-label={t('Theme preference')}
                     >
                         {themeChoices.map(({ key, label, Icon }) => (
-                            <button
+                            <Button
                                 key={key}
-                                type="button"
                                 aria-pressed={theme === key}
-                                onClick={() => selectTheme(key)}
+                                onClick={() => updateAppearance(key)}
                             >
-                                <Icon size={15} />
-                                {label}
-                            </button>
+                                <Icon size={15} /> {label}
+                            </Button>
                         ))}
                     </div>
                 </div>
-
                 <div className="ac-fields">
-                    <label htmlFor="pref-locale">
-                        Regional format
-                        <select
-                            id="pref-locale"
+                    <div className="ac-pref-field">
+                        <span className="ac-pref-label">
+                            {t('Regional format')}
+                        </span>
+                        <Combobox
+                            label={t('Regional format')}
                             value={locale}
-                            onChange={(e) => setLocale(e.target.value)}
-                        >
-                            {locales.map((code) => (
-                                <option key={code} value={code}>
-                                    {localeLabels[code] ?? code} ({code})
-                                </option>
-                            ))}
-                        </select>
-                    </label>
-
-                    <label htmlFor="pref-timezone">
-                        Time zone
-                        <select
-                            id="pref-timezone"
+                            onChange={setLocale}
+                            options={locales.map((code) => ({
+                                value: code,
+                                label:
+                                    (localeLabels[code] ?? code) +
+                                    ' (' +
+                                    code +
+                                    ')',
+                            }))}
+                        />
+                    </div>
+                    <div className="ac-pref-field">
+                        <span className="ac-pref-label">{t('Time zone')}</span>
+                        <Combobox
+                            label={t('Time zone')}
                             value={timezone}
-                            onChange={(e) => setTimezone(e.target.value)}
-                        >
-                            {timezones.map((tz) => (
-                                <option key={tz} value={tz}>
-                                    {tz.replaceAll('_', ' ')}
-                                </option>
-                            ))}
-                        </select>
-                    </label>
-
-                    <label htmlFor="pref-time-format">
-                        Time format
-                        <select
-                            id="pref-time-format"
+                            onChange={setTimezone}
+                            options={timezones.map((tz) => ({
+                                value: tz,
+                                label: tz.replaceAll('_', ' '),
+                            }))}
+                        />
+                    </div>
+                    <div className="ac-pref-field">
+                        <span className="ac-pref-label">
+                            {t('Time format')}
+                        </span>
+                        <Combobox
+                            label={t('Time format')}
                             value={timeFormat}
-                            onChange={(e) => setTimeFormat(e.target.value)}
-                        >
-                            <option value="24">24-hour (14:30)</option>
-                            <option value="12">12-hour (2:30 PM)</option>
-                        </select>
-                    </label>
-
-                    <label htmlFor="pref-inbox-badge">
-                        Inbox unread badge
-                        <select
-                            id="pref-inbox-badge"
+                            onChange={setTimeFormat}
+                            options={[
+                                { value: '24', label: t('24-hour (14:30)') },
+                                { value: '12', label: t('12-hour (2:30 PM)') },
+                            ]}
+                        />
+                    </div>
+                    <div className="ac-pref-field">
+                        <span className="ac-pref-label">
+                            {t('Inbox unread badge')}
+                        </span>
+                        <Combobox
+                            label={t('Inbox unread badge')}
                             value={inboxBadge}
-                            onChange={(e) => setInboxBadge(e.target.value)}
-                        >
-                            <option value="on">Show unread indicator</option>
-                            <option value="off">Hide unread indicator</option>
-                        </select>
-                    </label>
+                            onChange={setInboxBadge}
+                            options={[
+                                {
+                                    value: 'on',
+                                    label: t('Show unread indicator'),
+                                },
+                                {
+                                    value: 'off',
+                                    label: t('Hide unread indicator'),
+                                },
+                            ]}
+                        />
+                    </div>
                 </div>
-
-                <div className="ac-note">
-                    <strong>Local time and number format</strong>
+                <div className="ac-note" aria-live="polite">
+                    <strong>{t('Local time and number format')}</strong>
                     <p>
-                        {previewDate} · {previewNumber} FCFA
+                        {previewDate} · {previewAmount}
                     </p>
                 </div>
-
                 {error && (
                     <p role="alert" className="ac-error">
                         {error}
                     </p>
                 )}
                 <footer>
-                    <button className="primary" type="submit" disabled={saving}>
-                        {saving ? 'Saving…' : 'Save preferences'}
-                    </button>
+                    <Button variant="primary" type="submit" loading={saving}>
+                        {saving ? t('Saving…') : t('Save preferences')}
+                    </Button>
                 </footer>
             </form>
         </>
