@@ -64,9 +64,9 @@ final class PortalController
         ]);
 
         if ($request->boolean('invite')) {
-            $grant->user->notify(new SpaceInvitation($organization->name));
+            $grant->user->notify(new SpaceInvitation($grant->id, $organization->id, $organization->name));
         }
-        Inertia::flash('toast', ['type' => 'success', 'message' => $request->boolean('invite') ? 'Invitation sent.' : 'Portal access granted.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $request->boolean('invite') ? __('Invitation queued.') : 'Portal access granted.']);
 
         return back();
     }
@@ -87,12 +87,12 @@ final class PortalController
         $request->validate(['action' => 'required|in:resend,role', 'can_approve' => 'required_if:action,role|boolean']);
         $resend = $request->input('action') === 'resend';
         if ($resend) {
-            $portalAccess->user->notify(new SpaceInvitation($organization->name));
+            $portalAccess->user->notify(new SpaceInvitation($portalAccess->id, $organization->id, $organization->name));
         } else {
             $portalAccess->update(['can_approve' => $request->boolean('can_approve')]);
         }
         $audit->record($organization, $request->attributes->get('active_membership'), $resend ? 'portal.access.resent' : 'portal.access.role', 'portal_access', $portalAccess->id, ['can_approve' => $portalAccess->can_approve]);
-        Inertia::flash('toast', ['type' => 'success', 'message' => $resend ? 'Invitation sent.' : 'Role updated.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $resend ? __('Invitation queued.') : 'Role updated.']);
 
         return back();
     }
