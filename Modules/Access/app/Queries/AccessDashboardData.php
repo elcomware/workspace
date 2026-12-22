@@ -8,6 +8,7 @@ use App\Contracts\Strategy\AnnualTargets;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Modules\Access\Models\ApprovalRequest;
 use Modules\Access\Models\ApprovalStep;
 use Modules\Access\Models\AuditEvent;
@@ -162,9 +163,18 @@ final class AccessDashboardData
                 ->all()
             : [];
 
+        // General Access membership and the ability to request or audit a
+        // decision do not grant access to the private approval queue.
         $approvals = ApprovalRequest::query()
             ->where('organization_id', $organization->id)
-            ->with(['steps' => fn ($q) => $q->orderBy('sequence')])
+            ->when(! in_array('access.manage', $codes, true), function (Builder $requests) use ($organization, $membership): void {
+                $requests->where(function (Builder $visible) use ($organization, $membership): void {
+                    $visible->where('requested_by', $membership->id)
+                        ->orWhereHas('steps', fn (Builder $steps) => $steps->where('organization_id', $organization->id)
+                            ->where('approver_id', $membership->id));
+                });
+            })
+            ->with(['steps' => fn ($q) => $q->where('organization_id', $organization->id)->orderBy('sequence')])
             ->orderByDesc('id')
             ->limit(50)
             ->get(['id', 'subject', 'requested_by', 'requested_at', 'status'])
