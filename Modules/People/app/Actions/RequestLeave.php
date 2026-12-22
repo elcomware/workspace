@@ -37,7 +37,22 @@ final class RequestLeave
             throw ValidationException::withMessages(['ends' => 'Leave end date must be on or after the start date.']);
         }
 
-        return DB::transaction(function () use ($organization, $actor, $employee, $data, $starts, $ends): LeaveRequest {
+        $span = Carbon::parse($starts)->diffInDays(Carbon::parse($ends)) + 1;
+        $days = number_format((float) $data['days'], 6, '.', '');
+        if ((float) $days <= 0 || (float) $days > $span) {
+            throw ValidationException::withMessages(['days' => 'Check the number of days between these dates.']);
+        }
+
+        return DB::transaction(function () use ($organization, $actor, $employee, $data, $starts, $ends, $days): LeaveRequest {
+            // Serialize overlapping requests for the same employee.
+            Employee::query()->where('organization_id', $organization->id)->whereKey($employee->id)->lockForUpdate()->firstOrFail();
+            $overlaps = LeaveRequest::query()->where('organization_id', $organization->id)
+                ->where('employee_id', $employee->id)->where('starts', '<=', $ends)->where('ends', '>=', $starts)->get(['approval_id']);
+            $statuses = $this->approvals->statuses($organization->id, $overlaps->pluck('approval_id')->all());
+            if ($overlaps->contains(fn (LeaveRequest $leave): bool => ! in_array($statuses[$leave->approval_id] ?? 'pending', ['rejected', 'declined', 'cancelled'], true))) {
+                throw ValidationException::withMessages(['starts' => 'There is already a leave request for these dates.']);
+            }
+
             $approvalId = $this->approvals->open($organization, $actor, 'Leave request: '.$employee->legal_name.' ('.$starts.' to '.$ends.')');
 
             $leave = LeaveRequest::create([
@@ -46,7 +61,7 @@ final class RequestLeave
                 'leave_type_id' => $data['leave_type_id'],
                 'starts' => $starts,
                 'ends' => $ends,
-                'days' => number_format((float) $data['days'], 6, '.', ''),
+                'days' => $days,
                 'approval_id' => $approvalId,
                 'letter_id' => null,
             ]);
