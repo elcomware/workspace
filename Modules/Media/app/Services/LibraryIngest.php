@@ -6,6 +6,7 @@ use App\Models\Membership;
 use App\Models\Organization;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use League\Flysystem\UnableToWriteFile;
 use Modules\Media\Actions\CreateMediaItem;
 use Modules\Media\Jobs\GenerateMediaRenditions;
 use Modules\Media\Models\Asset;
@@ -148,7 +149,22 @@ final class LibraryIngest
     {
         $ulid = (string) Str::ulid();
         $key = $this->storage->originalKey($org->id, $library->code, $ulid, $revision, $filename);
-        Storage::disk(MediaStorage::PRIVATE_DISK)->put($key, $bytes);
+        $disk = Storage::disk(MediaStorage::PRIVATE_DISK);
+        try {
+            if (! $disk->put($key, $bytes)) {
+                throw UnableToWriteFile::atLocation($key, 'Private media storage rejected the write');
+            }
+        } catch (UnableToWriteFile $error) {
+            // This is a fresh, private ULID key, never a prior version's file.
+            try {
+                if (! $disk->delete($key)) {
+                    report(new \RuntimeException('Could not clean up an incomplete private media file: '.$key));
+                }
+            } catch (\Throwable $cleanupError) {
+                report($cleanupError);
+            }
+            throw $error;
+        }
 
         return Asset::create([
             'organization_id' => $org->id,
