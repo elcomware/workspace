@@ -6,13 +6,15 @@ Extend the existing canonical sitemap rather than invent new page URL formats. T
 
 ## Checks
 
-| Check | Actual output |
-|---|---|
-| Targeted before | 2 regression failures: expected published URL missing |
-| Targeted SQLite | `tests:8, passed:8, assertions:324` |
+| Check               | Actual output                                                                                                     |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Targeted before     | 2 regression failures: expected published URL missing                                                             |
+| Targeted SQLite     | `tests:8, passed:8, assertions:324`                                                                               |
 | Targeted PostgreSQL | `Driver: pgsql; database: elcomware_freshcheck; server: PostgreSQL 17.12` and `tests:8, passed:8, assertions:324` |
-| Pint | `{"tool":"pint","result":"passed"}` |
-| PHPStan | `{"tool":"phpstan","result":"passed","errors":0}` |
+| Pint                | `{"tool":"pint","result":"passed"}`                                                                               |
+| PHPStan             | `{"tool":"phpstan","result":"passed","errors":0}`                                                                 |
+
+Full local Pest: `535 tests, 517 passed, 18 skipped, 10130 assertions`. First hosted run stopped on formatting of this Markdown report; corrected with the repository formatter, code unchanged.
 
 Independent source review against main found no blocking correctness issue; actual second-tenant and second-site fixtures would strengthen coverage. Exact PR Actions required.
 
