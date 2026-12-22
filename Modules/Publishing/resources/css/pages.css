@@ -1494,3 +1494,67 @@ html .ws-root .pg-studio .pg-save {
         padding: 0.6rem 0.4rem 1.2rem;
     }
 }
+
+/* Page-builder entry: page and saved state first; genuine actions beside it. */
+html .ws-root .pg-studio .pg-entry {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 0.65rem 0.8rem;
+    margin-block-end: 0.75rem;
+    padding: 0.75rem;
+    background: var(--surface);
+    color: var(--ink);
+    border-radius: var(--r-lg);
+    box-shadow: var(--cut-frame);
+}
+.pg-entry-context,
+.pg-entry-title,
+.pg-entry-picker {
+    min-width: 0;
+}
+.pg-entry-title,
+.pg-entry-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+.pg-entry-actions {
+    justify-content: flex-end;
+}
+.pg-entry h2 {
+    margin: 0;
+    font-size: var(--fs-xl);
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+.pg-entry-picker {
+    margin-block-start: 0.4rem;
+    max-width: 24rem;
+}
+.pg-entry-picker .vc-control {
+    width: 100%;
+}
+.pg-entry-picker .vc-control span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.pg-entry-empty p {
+    margin-block-start: 0.3rem;
+}
+@container page-builder (width < 660px) {
+    html .ws-root .pg-studio .pg-entry {
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+    .pg-entry-actions,
+    .pg-entry-empty > button {
+        grid-column: 2;
+        justify-content: flex-start;
+    }
+    .pg-entry-actions :is(a, button),
+    .pg-entry-empty > button {
+        min-height: 2.5rem;
+    }
+}
