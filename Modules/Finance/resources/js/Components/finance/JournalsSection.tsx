@@ -8,10 +8,11 @@ import { SplitPane } from '@/components/v11/SplitPane';
 import { StatusChip } from '@/components/v11/Controls';
 import { SectionAction } from '@/components/v11/WorkspaceNav';
 import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { EntryDialog } from './EntryDialog';
 import { EntryPanel } from './EntryPanel';
 import { financeUrl } from './books';
-import { STATE_LABEL, journalName } from './types';
+import { JOURNALS, STATE_LABEL, journalName } from './types';
 import type {
     AccountChoice,
     EntryDetail,
@@ -38,6 +39,14 @@ type Props = { shared: FinanceShared; base: string; data: JournalsData };
 
 export function JournalsSection({ shared, base, data }: Props) {
     const f = useFormat();
+    const { t } = useT();
+    const journalLabel = (code: string) => {
+        const journal = JOURNALS.find((item) => item.value === code);
+        return journal ? t(journal.label) : code;
+    };
+    const statusLabel = (state: string) =>
+        STATE_LABEL[state] ? t(STATE_LABEL[state]) : state;
+
     const [dialog, setDialog] = useState<'new' | 'edit' | null>(null);
     const open = data.entry;
     const url = financeUrl(base, shared.entity.id, 'journals', data.filters);
@@ -86,16 +95,18 @@ export function JournalsSection({ shared, base, data }: Props) {
     const table = (
         <DataTable
             id="finance-journal"
-            title="Journal entries"
-            help="Every entry keeps debits equal to credits. A posted entry is never edited: reverse it and post a corrected one."
-            empty="No entries match. Post the first one with New entry."
+            title={t('Journal entries')}
+            help={t(
+                'Every entry keeps debits equal to credits. A posted entry is never edited: reverse it and post a corrected one.',
+            )}
+            empty={t('No entries match. Post the first one with New entry.')}
             rows={data.table.rows}
             serverState={data.table.serverState}
             onQueryChange={query}
             columns={[
                 {
                     key: 'date',
-                    label: 'Date',
+                    label: t('Date'),
                     value: (r) => r.date,
                     render: (r) => f.date(r.date),
                     sortable: true,
@@ -104,11 +115,11 @@ export function JournalsSection({ shared, base, data }: Props) {
                 {
                     key: 'reference',
                     hidden: !!open,
-                    label: 'Number',
+                    label: t('Number'),
                     value: (r) => r.reference,
                     render: (r) =>
                         r.state === 'draft' ? (
-                            'Assigned when posted'
+                            t('Assigned when posted')
                         ) : (
                             <span className="fw-journal-value">
                                 {r.reference}
@@ -120,22 +131,24 @@ export function JournalsSection({ shared, base, data }: Props) {
                 {
                     key: 'journal',
                     hidden: !!open,
-                    label: 'Journal',
+                    label: t('Journal'),
                     value: (r) => journalName(r.journal),
+                    facetLabel: journalLabel,
+                    render: (r) => journalLabel(r.journal),
                     filter: true,
                     sortable: true,
                     phone: 'meta',
                 },
                 {
                     key: 'description',
-                    label: 'Description',
+                    label: t('Description'),
                     value: (r) => r.description,
                     sortable: true,
                     phone: 'title',
                 },
                 {
                     key: 'amount',
-                    label: 'Amount',
+                    label: t('Amount'),
                     value: (r) => r.amount + ' ' + r.currency,
                     render: (r) => (
                         <span className="fw-journal-amount">
@@ -148,18 +161,19 @@ export function JournalsSection({ shared, base, data }: Props) {
                 },
                 {
                     key: 'status',
-                    label: 'Status',
+                    label: t('Status'),
                     value: (r) => STATE_LABEL[r.state] ?? r.state,
+                    facetLabel: statusLabel,
                     filter: true,
                     sortable: true,
                     phone: 'meta',
                     render: (r) => (
                         <StatusChip
-                            label="Status"
+                            label={t('Status')}
                             options={[
                                 {
                                     value: r.state,
-                                    label: STATE_LABEL[r.state] ?? r.state,
+                                    label: statusLabel(r.state),
                                 },
                             ]}
                             value={r.state}
@@ -168,7 +182,9 @@ export function JournalsSection({ shared, base, data }: Props) {
                     ),
                 },
             ]}
-            actions={(r) => [{ label: 'Open entry', run: () => select(r.id) }]}
+            actions={(r) => [
+                { label: t('Open entry'), run: () => select(r.id) },
+            ]}
         />
     );
 
@@ -177,15 +193,15 @@ export function JournalsSection({ shared, base, data }: Props) {
             {shared.canManage && (
                 <SectionAction>
                     <Button variant="primary" onClick={() => setDialog('new')}>
-                        <Plus size={14} aria-hidden="true" /> New entry
+                        <Plus size={14} aria-hidden="true" /> {t('New entry')}
                     </Button>
                 </SectionAction>
             )}
             {open ? (
                 <SplitPane
                     id="finance-journal"
-                    startLabel="Entries"
-                    endLabel="Entry"
+                    startLabel={t('Entries')}
+                    endLabel={t('Entry')}
                     defaultSize={58}
                     start={table}
                     end={

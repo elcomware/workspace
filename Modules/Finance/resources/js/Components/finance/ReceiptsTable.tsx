@@ -14,42 +14,43 @@ export function ReceiptsTable({ b }: { b: BillingState }) {
     return (
         <DataTable
             rows={payments}
-            title="Payment ledger"
-            empty="No payments recorded in this view."
+            title={t('Payment ledger')}
+            empty={t('No payments recorded in this view.')}
             columns={[
                 {
                     key: 'ref',
-                    label: 'Reference',
+                    label: t('Reference'),
                     value: (r) => r.reference,
                 },
                 {
                     key: 'date',
-                    label: 'Received',
+                    label: t('Received'),
                     value: (r) => r.date,
                     render: (r) =>
-                        r.date ? formatter.date(r.date) : 'Before tracking',
+                        r.date ? formatter.date(r.date) : t('Before tracking'),
                 },
                 {
                     key: 'client',
-                    label: 'Client',
+                    label: t('Client'),
                     value: (r) => r.invoice.client || 'Unlinked',
+                    render: (r) => r.invoice.client || t('Unlinked'),
                     filter: true,
                 },
                 {
                     key: 'invoice',
-                    label: 'Invoice',
+                    label: t('Invoice'),
                     value: (r) => invoiceNumber(r.invoice.reference),
                 },
                 {
                     key: 'author',
-                    label: 'Recorded by',
+                    label: t('Recorded by'),
                     value: (r) => r.author,
                     filter: true,
                 },
                 {
                     key: 'amount',
                     phone: hasReviewed ? ('meta' as const) : undefined,
-                    label: 'Receipt',
+                    label: t('Receipt'),
                     value: (r) =>
                         r.readAmount
                             ? r.readAmount.state === 'exact'
@@ -71,7 +72,7 @@ export function ReceiptsTable({ b }: { b: BillingState }) {
             actions={(r) => [
                 {
                     icon: actionIcons.print,
-                    label: 'Print invoice and balance',
+                    label: t('Print invoice and balance'),
                     run: () => setPrinted(r.invoice),
                 },
             ]}

@@ -1,4 +1,5 @@
 import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { ArrowRight, BriefcaseBusiness, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { DataTable } from '@/components/v11/DataTable';
@@ -23,6 +24,13 @@ const candidateStatus = (j: Job) =>
 
 export function Hiring({ c, board }: { c: Ctx; board: boolean }) {
     const { hr } = c;
+    const { t } = useT();
+    const positionStatusLabel = (status: string) =>
+        status === 'Open'
+            ? t('Hiring status: Open')
+            : status === 'Closed'
+              ? t('Hiring status: Closed')
+              : t(status);
     const [page, setPage] = useState<'list' | 'role' | 'apply' | 'candidate'>(
         'list',
     );
@@ -46,20 +54,20 @@ export function Hiring({ c, board }: { c: Ctx; board: boolean }) {
     };
     const back = (
         <button className="suite-btn" onClick={() => visit('list')}>
-            Return to {board ? 'open roles' : 'hiring'}
+            {board ? t('Return to open roles') : t('Return to hiring')}
         </button>
     );
     if (hr && page === 'role')
         return (
             <section className="suite-card">
                 <div className="suite-head">
-                    <h2>{job ? 'Edit position' : 'Create a position'}</h2>
+                    <h2>{job ? t('Edit position') : t('Create a position')}</h2>
                     {back}
                 </div>
                 <p className="suite-muted">
-                    Name each stage and each assessment criterion on its own
-                    line. The interview plan locks when the first application
-                    arrives.
+                    {t(
+                        'Name each stage and each assessment criterion on its own line. The interview plan locks when the first application arrives.',
+                    )}
                 </p>
                 <form
                     className="suite-form"
@@ -99,7 +107,7 @@ export function Hiring({ c, board }: { c: Ctx; board: boolean }) {
                     }}
                 >
                     <label>
-                        Job title
+                        {t('Job title')}
                         <input
                             required
                             name="title"
@@ -108,13 +116,13 @@ export function Hiring({ c, board }: { c: Ctx; board: boolean }) {
                         />
                     </label>
                     <label>
-                        Department
+                        {t('Department')}
                         <select
                             required
                             name="unit"
                             defaultValue={job?.unit_id ?? ''}
                         >
-                            <option value="">Choose a department</option>
+                            <option value="">{t('Choose a department')}</option>
                             {c.units.map((u) => (
                                 <option key={u.id} value={u.id}>
                                     {u.name}
@@ -123,7 +131,7 @@ export function Hiring({ c, board }: { c: Ctx; board: boolean }) {
                         </select>
                     </label>
                     <label>
-                        Location
+                        {t('Location')}
                         <select
                             required
                             name="location"
@@ -139,7 +147,7 @@ export function Hiring({ c, board }: { c: Ctx; board: boolean }) {
                         </select>
                     </label>
                     <label>
-                        Closing date (optional)
+                        {t('Closing date (optional)')}
                         <input
                             type="date"
                             name="closing"
@@ -147,7 +155,7 @@ export function Hiring({ c, board }: { c: Ctx; board: boolean }) {
                         />
                     </label>
                     <label className="wide">
-                        Job description and essential requirements
+                        {t('Job description and essential requirements')}
                         <textarea
                             name="description"
                             rows={4}
@@ -156,7 +164,7 @@ export function Hiring({ c, board }: { c: Ctx; board: boolean }) {
                         />
                     </label>
                     <label>
-                        Interview stages
+                        {t('Interview stages')}
                         <textarea
                             required
                             name="stages"
@@ -172,7 +180,7 @@ export function Hiring({ c, board }: { c: Ctx; board: boolean }) {
                         />
                     </label>
                     <label>
-                        Assessment criteria
+                        {t('Assessment criteria')}
                         <textarea
                             required
                             name="criteria"
@@ -190,7 +198,7 @@ export function Hiring({ c, board }: { c: Ctx; board: boolean }) {
                     {error && <p role="alert">{error}</p>}
                     <div className="wide">
                         <button className="suite-btn primary">
-                            {job ? 'Save position' : 'Save draft'}
+                            {job ? t('Save position') : t('Save draft')}
                         </button>
                     </div>
                 </form>
@@ -302,9 +310,9 @@ export function Hiring({ c, board }: { c: Ctx; board: boolean }) {
         return (
             <>
                 <div className="suite-head">
-                    <h2>Open roles</h2>
+                    <h2>{t('Open roles')}</h2>
                     <a className="suite-btn" href="/en/careers/">
-                        View public careers <ArrowRight size={15} />
+                        {t('View public careers')} <ArrowRight size={15} />
                     </a>
                 </div>
                 {!c.jobs.some(openJob) && (
@@ -355,24 +363,26 @@ export function Hiring({ c, board }: { c: Ctx; board: boolean }) {
         <>
             <div className="suite-head">
                 <div className="suite-row">
-                    <h2>Hiring pipeline</h2>
-                    <HelpTip label="Hiring process">
-                        Publish a position, review applications and record
-                        interview evidence. On acceptance, choose the manager
-                        and onboarding owner before creating the employee
-                        record.
+                    <h2>{t('Hiring pipeline')}</h2>
+                    <HelpTip
+                        label={t('Hiring process')}
+                        ariaLabel={t('Help with Hiring process')}
+                    >
+                        {t(
+                            'Publish a position, review applications and record interview evidence. On acceptance, choose the manager and onboarding owner before creating the employee record.',
+                        )}
                     </HelpTip>
                 </div>
                 <div className="suite-row">
                     <a className="suite-btn" href="/en/careers/">
-                        View public careers <ArrowRight size={15} />
+                        {t('View public careers')} <ArrowRight size={15} />
                     </a>
                     <button
                         className="suite-btn primary"
                         onClick={() => visit('role')}
                     >
                         <Plus size={16} />
-                        New position
+                        {t('New position')}
                     </button>
                 </div>
             </div>
@@ -399,13 +409,14 @@ export function Hiring({ c, board }: { c: Ctx; board: boolean }) {
                     ] as const
                 ).map(([label, n]) => (
                     <div key={label}>
-                        <small>{label}</small>
+                        <small>{t(label)}</small>
                         <strong>{n}</strong>
                     </div>
                 ))}
             </div>
             <DataTable
                 title="Positions"
+                heading={<strong>{t('Positions')}</strong>}
                 rows={c.jobs}
                 columns={[
                     {
@@ -431,6 +442,9 @@ export function Hiring({ c, board }: { c: Ctx; board: boolean }) {
                         key: 'status',
                         label: 'Status',
                         value: candidateStatus,
+                        render: (job) =>
+                            positionStatusLabel(candidateStatus(job)),
+                        facetLabel: positionStatusLabel,
                         filter: true,
                     },
                     {
@@ -448,29 +462,29 @@ export function Hiring({ c, board }: { c: Ctx; board: boolean }) {
                 actions={(r) => [
                     {
                         icon: actionIcons.people,
-                        label: 'View applicants',
+                        label: t('View applicants'),
                         run: () => visit('list', r.id),
                     },
                     {
                         icon: actionIcons.edit,
-                        label: 'Edit position',
+                        label: t('Edit position'),
                         run: () => visit('role', r.id),
                     },
                     r.status === 'Published'
                         ? {
                               icon: actionIcons.close,
-                              label: 'Close position',
+                              label: t('Close position'),
                               run: () => publish([r], 'closed'),
                           }
                         : {
                               icon: actionIcons.publish,
-                              label: 'Publish on careers page',
+                              label: t('Publish on careers page'),
                               disabled: !!r.closing && r.closing < today(),
                               run: () => publish([r], 'open'),
                           },
                     {
                         icon: actionIcons.add,
-                        label: 'Record application',
+                        label: t('Record application'),
                         disabled: !openJob(r),
                         run: () => visit('apply', r.id),
                     },
@@ -478,24 +492,26 @@ export function Hiring({ c, board }: { c: Ctx; board: boolean }) {
                 bulk={[
                     {
                         icon: actionIcons.close,
-                        label: 'Close to applications',
+                        label: t('Close to applications'),
                         run: (rows) => publish(rows, 'closed'),
                     },
                 ]}
-                empty="Create your first job description to start recruiting."
+                empty={t(
+                    'Create your first job description to start recruiting.',
+                )}
             />
             {c.jobs.length > 0 && (
                 <>
                     <div className="suite-head">
                         <label>
-                            Applicant pipeline
+                            {t('Applicant pipeline')}
                             <select
                                 value={roleId ?? ''}
                                 onChange={(e) =>
                                     setRole(Number(e.target.value) || null)
                                 }
                             >
-                                <option value="">All positions</option>
+                                <option value="">{t('All positions')}</option>
                                 {c.jobs.map((r) => (
                                     <option key={r.id} value={r.id}>
                                         {r.title}
@@ -539,6 +555,7 @@ export function Hiring({ c, board }: { c: Ctx; board: boolean }) {
                     )}
                     <DataTable
                         title="Applications"
+                        heading={<strong>{t('Applications')}</strong>}
                         rows={applications}
                         columns={[
                             {
@@ -596,7 +613,7 @@ export function Hiring({ c, board }: { c: Ctx; board: boolean }) {
                         actions={(x) => [
                             {
                                 icon: actionIcons.review,
-                                label: 'Review application',
+                                label: t('Review application'),
                                 run: () => visit('candidate', x.job, x.id),
                             },
                         ]}
