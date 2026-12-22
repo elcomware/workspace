@@ -3,12 +3,15 @@ import {
     BookOpen,
     BriefcaseBusiness,
     Building2,
+    CalendarDays,
     Captions,
     ChartNoAxesCombined,
     CircleHelp,
+    ClipboardCheck,
     Contact,
     ContactRound,
     FileText,
+    FolderKanban,
     Images,
     Handshake,
     Hash,
@@ -51,6 +54,8 @@ function buildSections(
     org: string | null,
     unread: number,
     supportUnread: number,
+    canManagePeople: boolean,
+    canAssignTasks: boolean,
 ): NavSection[] {
     const work = (module: string, view?: string) =>
         org ? `/work/${org}/${module}${view ? `?view=${view}` : ''}` : '/work';
@@ -220,16 +225,55 @@ function buildSections(
             links: [
                 {
                     key: 'people',
-                    label: t('People & hiring'),
+                    label: t('People directory'),
                     href: work('people'),
                     icon: Contact,
                 },
+
                 {
-                    key: 'team',
-                    label: t('Team'),
-                    href: work('people', 'team'),
-                    icon: UsersRound,
+                    key: 'people-organisation',
+                    label: t('Organisation'),
+                    href: work('people', 'organisation'),
+                    icon: Network,
                 },
+                ...(canManagePeople
+                    ? [
+                          {
+                              key: 'people-hiring',
+                              label: t('Hiring'),
+                              href: work('people', 'hiring'),
+                              icon: FolderKanban,
+                          },
+                      ]
+                    : []),
+                {
+                    key: 'people-roles',
+                    label: t('Open roles'),
+                    href: work('people', 'roles'),
+                    icon: BriefcaseBusiness,
+                },
+                {
+                    key: 'people-onboarding',
+                    label: t('Onboarding'),
+                    href: work('people', 'onboarding'),
+                    icon: ClipboardCheck,
+                },
+                {
+                    key: 'people-leave',
+                    label: t('Annual leave'),
+                    href: work('people', 'leave'),
+                    icon: CalendarDays,
+                },
+                ...(canAssignTasks
+                    ? [
+                          {
+                              key: 'team',
+                              label: t('Team'),
+                              href: work('people', 'team'),
+                              icon: UsersRound,
+                          },
+                      ]
+                    : []),
                 {
                     key: 'payroll',
                     label: t('Payroll & slips'),
@@ -331,6 +375,8 @@ export function staffNavigation(
         org?.slug ?? null,
         workspace.unread,
         workspace.supportUnread ?? 0,
+        workspace.navigation?.canManagePeople ?? false,
+        workspace.navigation?.canAssignTasks ?? false,
     );
     if (!org)
         for (const section of sections)
