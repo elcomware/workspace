@@ -7,7 +7,6 @@ import { DateField } from '@/components/v11/DateField';
 import { DataTable } from '@/components/v11/DataTable';
 import { Segmented } from '@/components/v11/charts';
 import { actionIcons } from '@/components/v11/actionIcons';
-import { useView } from '@/hooks/use-view';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { financeSummary } from '../../lib/finance-summary';
@@ -42,12 +41,33 @@ const PERIODS = [
 export function ReportsSection({
     ctx,
     entity,
+    base,
+    today,
+    reportView,
 }: {
-    ctx: Ctx;
+    ctx: Ctx | null;
     entity: { id: number; name: string };
+    base: string;
+    today: string;
+    reportView: unknown;
 }) {
     const { t } = useT();
-    const [view, setView] = useView(VIEW_IDS, 'income');
+    const view = VIEW_IDS.find((id) => id === reportView) ?? 'income';
+    const setView = (next: (typeof VIEW_IDS)[number]) => {
+        const target = new URL(window.location.href);
+        // Remove malformed/duplicate view parameters so the next visit is canonical.
+        for (const key of Array.from(target.searchParams.keys())) {
+            if (key === 'view' || key.startsWith('view['))
+                target.searchParams.delete(key);
+        }
+        if (next !== 'income') target.searchParams.set('view', next);
+        // Fetch the authoritative view's props; never merge old legacy billing.
+        router.get(
+            target.pathname + target.search + target.hash,
+            {},
+            { preserveScroll: true },
+        );
+    };
     const switcher = (
         <div className="fw-bar income-report-picker">
             <Segmented
@@ -83,26 +103,26 @@ export function ReportsSection({
             {switcher}
             {view === 'income' ? (
                 <IncomeStatementSection
-                    key={ctx.entityId}
-                    entityId={ctx.entityId}
-                    base={ctx.base}
-                    today={ctx.billing.today}
+                    key={entity.id}
+                    entityId={entity.id}
+                    base={base}
+                    today={today}
                 />
             ) : view === 'balance' ? (
                 <ManagementBalanceSheetSection
-                    key={ctx.entityId}
-                    base={ctx.base}
+                    key={entity.id}
+                    base={base}
                     entity={entity}
-                    today={ctx.billing.today}
+                    today={today}
                 />
             ) : view === 'cash-flow' ? (
                 <PostedCashMovementsSection
-                    key={ctx.entityId}
-                    base={ctx.base}
+                    key={entity.id}
+                    base={base}
                     entity={entity}
-                    today={ctx.billing.today}
+                    today={today}
                 />
-            ) : (
+            ) : ctx ? (
                 <LegacyReports
                     ctx={ctx}
                     view={view}
@@ -114,7 +134,7 @@ export function ReportsSection({
                         else if (destination === 'Journal') setView('postings');
                     }}
                 />
-            )}
+            ) : null}
         </div>
     );
 }
