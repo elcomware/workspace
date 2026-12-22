@@ -138,6 +138,7 @@ return [
             'reset' => 'never',
             'per_entity' => false,
             'scope_label' => null,
+            'source' => ['table' => 'tickets', 'column' => 'reference', 'date' => 'created_at', 'backfill' => true],
         ],
         'document' => [
             'label' => 'Document or letter',

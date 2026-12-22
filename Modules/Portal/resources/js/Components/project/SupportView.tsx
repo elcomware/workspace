@@ -93,7 +93,9 @@ export function SupportView({
             ) : ticket ? (
                 <SharedPanel key={ticket.id} className="db-box cp-details">
                     <div className="cp-split">
-                        <span className="cp-eyebrow">Request #{ticket.id}</span>
+                        <span className="cp-eyebrow">
+                            {ticket.reference ?? `Request #${ticket.id}`}
+                        </span>
                         <span className="cp-status">{ticket.status}</span>
                     </div>
                     <div>

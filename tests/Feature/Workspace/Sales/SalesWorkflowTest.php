@@ -12,6 +12,7 @@ use Modules\Access\Models\Role;
 use Modules\Catalogue\Actions\AddOfferPrice;
 use Modules\Catalogue\Actions\CreateOffer;
 use Modules\Catalogue\Actions\CreateServiceGroup;
+use Modules\Delivery\Models\Project;
 use Modules\Marketing\Actions\CreateCampaign;
 use Modules\Publishing\Models\Locale;
 use Modules\Publishing\Models\Page;
@@ -304,6 +305,8 @@ it('captures a public brief with answers, converts idempotently, tracks stage hi
     ]);
 
     expect($contract2->id)->toBe($contract1->id);
+    $clientCode = Account::query()->where('organization_id', $org->id)->findOrFail($contract1->account_id)->short_code;
+    expect(Project::query()->where('organization_id', $org->id)->where('contract_id', $contract1->id)->sole()->code)->toBe($clientCode.'-01');
     expect(Contract::query()->where('organization_id', $org->id)->count())->toBe(1);
     expect(Proposal::query()->findOrFail($rev2->id)->status)->toBe('accepted');
     expect($oppFirst->refresh()->stage->name)->toBe('Won');

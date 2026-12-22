@@ -4,7 +4,7 @@ namespace App\Contracts\Media;
 
 final class NullMediaSpaces implements MediaSpaces
 {
-    public function ensureSpace(int $organizationId, int $ownerMemberId, MediaSpaceDefinition $definition): int
+    public function ensureSpace(int $organizationId, int $ownerMemberId, MediaSpaceDefinition $definition, bool $requireNew = false): int
     {
         return 0;
     }

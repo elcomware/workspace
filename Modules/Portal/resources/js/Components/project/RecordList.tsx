@@ -27,6 +27,7 @@ export function RecordList({
     const query = search.trim().toLowerCase();
     const list = records.filter((row) =>
         [
+            'reference' in row ? row.reference : null,
             row.title,
             row.status,
             'description' in row ? row.description : row.body,
@@ -86,7 +87,12 @@ export function RecordList({
                     }
                     aria-current={selected === row.id ? 'page' : undefined}
                 >
-                    <strong>{row.title}</strong>
+                    <strong>
+                        {'reference' in row && row.reference && (
+                            <small>{row.reference} · </small>
+                        )}
+                        {row.title}
+                    </strong>
                     <small>
                         {row.status} ·{' '}
                         {date(

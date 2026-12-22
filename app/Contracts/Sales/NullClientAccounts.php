@@ -13,4 +13,9 @@ final class NullClientAccounts implements ClientAccounts
     {
         return false;
     }
+
+    public function shortCode(int $organizationId, int $accountId): ?string
+    {
+        return null;
+    }
 }
