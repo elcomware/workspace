@@ -844,3 +844,69 @@
         padding: 4px 5px;
     }
 }
+
+/* Overview queue reads first in both tab order and visual order. */
+.dx .dx-premium-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+}
+
+.dx .dx-overview-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.dx .dx-counter {
+    border-radius: var(--r-pill);
+    padding: 0.1rem 0.45rem;
+    background: var(--ws-soft);
+    color: var(--ws);
+    font-size: var(--fs-xs);
+    font-variant-numeric: tabular-nums;
+}
+
+.dx .dx-premium-overview :is(.dx-risks, .dx-decisions) a {
+    flex-wrap: wrap;
+    border-radius: var(--r-sm);
+    padding: 0.45rem 0.55rem;
+    background: var(--ws-softer);
+    box-shadow: var(--cut-well);
+}
+
+.dx .dx-premium-overview :is(.dx-risks, .dx-decisions) a:hover {
+    background: var(--ws-soft);
+}
+
+.dx .dx-premium-overview :is(.dx-risks, .dx-decisions) a .dx-end,
+.dx .dx-overview-scope p,
+.dx .dx-overview-activity b {
+    overflow-wrap: anywhere;
+}
+
+.dx .dx-premium-overview .dx-overview-burn {
+    min-width: 0;
+}
+
+@container delivery (max-width:740px) {
+    .dx .dx-premium-overview {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .dx .dx-premium-overview :is(.dx-risks, .dx-decisions) {
+        order: 0;
+    }
+}
+
+.dx .dx-overview-kpis .vz-kpi > span:not(.vz-ring) {
+    overflow-wrap: anywhere;
+}
+
+.dx .dx-overview-kpis .vz-kpi > span:not(.vz-ring) > svg {
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    padding: 0.22rem;
+    color: var(--ws);
+    background: var(--ws-soft);
+    border-radius: var(--r-xs);
+}

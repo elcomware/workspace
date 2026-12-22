@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { Panel as SharedPanel } from '@/components/v11/Panel';
 import { Button } from '@/components/v11/Button';
@@ -11,7 +12,16 @@ import { PhaseStrip } from '@/components/v11/PhaseStrip';
 import { StatusChip } from '@/components/v11/Controls';
 import { Editor } from '@/components/v11/OperationsKit';
 import { Milestones, type Milestone } from './Milestones';
-import { CheckCheck, ClipboardList, Diamond, Flag } from 'lucide-react';
+import {
+    Activity,
+    AlertTriangle,
+    ChartNoAxesCombined,
+    CheckCheck,
+    ClipboardList,
+    Diamond,
+    Flag,
+    Gavel,
+} from 'lucide-react';
 import { segments } from '../gates/model';
 import { type Selected, cash } from './model';
 import { IndexBand } from './IndexBand';
@@ -40,6 +50,7 @@ function ActivityPerson({
 }
 export default function Overview(p: Selected) {
     const formatter = useFormat();
+    const { t } = useT();
     const { project, metrics: m, registers, gates } = p;
     const link = p.base + '?project=' + project.id + '&tab=';
     const rows = registers.records.filter((r) => r.kind !== 'Process');
@@ -92,7 +103,7 @@ export default function Overview(p: Selected) {
     const blocked = tasks.filter((t) => t.blocked && t.status !== 'Done');
     const milestones = (p.control as { milestones: Milestone[] }).milestones;
     const phases = segments(gates.phases);
-    const last = m.series[m.series.length - 1];
+    const last = m.series.at(-1);
     const [report, open] = useState(false);
     const activity = [
         ...rows.map((r) => ({
@@ -131,6 +142,7 @@ export default function Overview(p: Selected) {
             href: link + 'files',
         })),
     ]
+        .filter((a) => Boolean(a.at))
         .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
         .slice(0, 4);
     return (
@@ -142,55 +154,61 @@ export default function Overview(p: Selected) {
                     </Button>
                 </SectionAction>
             )}
-            <div className="dx-kpis">
+            <div className="dx-kpis dx-overview-kpis" data-workspace="delivery">
                 {(
                     [
                         [
-                            'Tasks done',
+                            t('Tasks done'),
                             CheckCheck,
                             done.length,
                             tasks.length,
                             link + 'work',
                         ],
                         [
-                            'Blocked',
+                            t('Blocked'),
                             Flag,
                             blocked.length,
                             tasks.length,
                             link + 'work&layout=board',
                         ],
                         [
-                            'Milestones',
+                            t('Milestones'),
                             Diamond,
                             milestones.filter((x) => x.done).length,
                             milestones.length,
                             '#milestones',
                         ],
                         [
-                            'Points earned',
+                            t('Points earned'),
                             ClipboardList,
-                            last.done,
-                            last.points,
+                            last?.done ?? 0,
+                            last?.points ?? 0,
                             link + 'budget',
                         ],
                     ] as const
-                ).map(([label, icon, value, total, href]) => (
-                    <KpiTile
-                        key={label}
-                        {...{
-                            label,
-                            icon,
-                            value,
-                            total,
-                            href: href.startsWith('#')
-                                ? link + 'overview' + href
-                                : href,
-                        }}
-                        percent={Math.round((value * 100) / Math.max(1, total))}
-                        noun={label.toLowerCase()}
-                        ringSize={39}
-                    />
-                ))}
+                )
+                    .filter(
+                        ([, , , , href]) => last || href !== link + 'budget',
+                    )
+                    .map(([label, icon, value, total, href]) => (
+                        <KpiTile
+                            key={label}
+                            {...{
+                                label,
+                                icon,
+                                value,
+                                total,
+                                href: href.startsWith('#')
+                                    ? link + 'overview' + href
+                                    : href,
+                            }}
+                            percent={Math.round(
+                                (value * 100) / Math.max(1, total),
+                            )}
+                            noun={label.toLowerCase()}
+                            ringSize={39}
+                        />
+                    ))}
             </div>
             <PhaseStrip
                 compact
@@ -198,18 +216,80 @@ export default function Overview(p: Selected) {
                 today={p.today}
                 onSelect={(id) => router.visit(link + 'gates&phase=' + id)}
             />
-            <div className="dx-overview">
-                <div className="dx-stack">
-                    <SharedPanel className="dx-card">
-                        <div className="dx-row">
-                            <h2 className="dx-end">Burn-up · points</h2>
-                            <IndexBand value={m.spi} label="SPI" />
-                            <IndexBand value={m.cpi} label="CPI" />
-                        </div>
+            <div
+                className="dx-overview dx-premium-overview"
+                data-workspace="delivery"
+            >
+                <SharedPanel className="dx-card dx-decisions">
+                    <h2 className="dx-overview-title">
+                        <span className="v-icon-tile is-sm tone-warning">
+                            <Gavel size={18} aria-hidden="true" />
+                        </span>
+                        {t('Decisions waiting')}
+                        <span className="dx-counter">
+                            {formatter.number(awaiting.length)}
+                        </span>
+                    </h2>
+                    {awaiting.map((a) => (
+                        <Link key={a.href} href={a.href} className="dx-row">
+                            <span className="dx-end">{a.title}</span>
+                            <StatusChip value={a.who} />
+                        </Link>
+                    ))}
+                    {!awaiting.length && <p>{t('No pending decisions.')}</p>}
+                </SharedPanel>
+                <SharedPanel className="dx-card dx-risks">
+                    <h2 className="dx-overview-title">
+                        <span className="v-icon-tile is-sm tone-warning">
+                            <AlertTriangle size={18} aria-hidden="true" />
+                        </span>
+                        {t('Risks, issues & decisions')}
+                        <span className="dx-counter">
+                            {formatter.number(active.length)}
+                        </span>
+                    </h2>
+                    {!active.length && <p>{t('No open items.')}</p>}
+                    {active.slice(0, 6).map((r) => (
+                        <Link
+                            key={r.id}
+                            className="dx-row"
+                            href={
+                                link +
+                                'registers&kind=' +
+                                r.kind +
+                                '&record=' +
+                                r.id
+                            }
+                        >
+                            <StatusChip value={r.kind} />
+                            <span className="dx-end">{r.title}</span>
+                            <small>
+                                {r.kind === 'Risk'
+                                    ? score(r) + ' / 25'
+                                    : r.status}
+                            </small>
+                        </Link>
+                    ))}
+                </SharedPanel>
+                <SharedPanel className="dx-card dx-overview-burn">
+                    <div className="dx-row">
+                        <h2 className="dx-end dx-overview-title">
+                            <span className="v-icon-tile is-sm">
+                                <ChartNoAxesCombined
+                                    size={18}
+                                    aria-hidden="true"
+                                />
+                            </span>
+                            {t('Burn-up · points')}
+                        </h2>
+                        <IndexBand value={m.spi} label="SPI" />
+                        <IndexBand value={m.cpi} label="CPI" />
+                    </div>
+                    {last ? (
                         <Chart
                             fitLabels
                             labelPeak={false}
-                            label="Completed and total points"
+                            label={t('Completed and total points')}
                             kind="area"
                             unit="pts"
                             height={165}
@@ -219,91 +299,63 @@ export default function Overview(p: Selected) {
                             ticks={m.series.map((s) => formatter.date(s.iso))}
                             series={[
                                 {
-                                    name: 'Scope',
+                                    name: t('Scope'),
                                     tone: 2,
                                     values: m.series.map((s) => s.points),
                                 },
                                 {
-                                    name: 'Complete',
+                                    name: t('Complete'),
                                     tone: 1,
                                     values: m.series.map((s) => s.done),
                                 },
                             ]}
                         />
-                        <Link href={link + 'budget'} className="dx-row">
-                            <span className="dx-end">Actual cost</span>
-                            <strong>{cash(formatter, m.ac, m.currency)}</strong>
-                            <small>
-                                of {cash(formatter, m.budget, m.currency)}
-                            </small>
-                        </Link>
-                    </SharedPanel>
-                    <SharedPanel className="dx-card dx-risks">
-                        <h2>Risks, issues &amp; decisions</h2>
-                        {!active.length && <p>No open items.</p>}
-                        {active.slice(0, 6).map((r) => (
-                            <Link
-                                key={r.id}
-                                className="dx-row"
-                                href={
-                                    link +
-                                    'registers&kind=' +
-                                    r.kind +
-                                    '&record=' +
-                                    r.id
-                                }
-                            >
-                                <StatusChip value={r.kind} />
-                                <span className="dx-end">{r.title}</span>
-                                <small>
-                                    {r.kind === 'Risk'
-                                        ? score(r) + ' / 25'
-                                        : r.status}
-                                </small>
-                            </Link>
-                        ))}
-                    </SharedPanel>
-                    {project.description && (
-                        <SharedPanel className="dx-card">
-                            <h2>Scope</h2>
-                            <p>{project.description}</p>
-                        </SharedPanel>
+                    ) : (
+                        <p>{t('No delivery history yet.')}</p>
                     )}
-                </div>
-                <div className="dx-stack">
-                    <SharedPanel className="dx-card dx-decisions">
-                        <h2>Decisions waiting · {awaiting.length}</h2>
-                        {awaiting.map((a) => (
-                            <Link key={a.href} href={a.href} className="dx-row">
-                                <span className="dx-end">{a.title}</span>
-                                <StatusChip value={a.who} />
-                            </Link>
-                        ))}
-                        {!awaiting.length && <p>No pending decisions.</p>}
+                    <Link href={link + 'budget'} className="dx-row">
+                        <span className="dx-end">{t('Actual cost')}</span>
+                        <strong>{cash(formatter, m.ac, m.currency)}</strong>
+                        <small>
+                            {t('Budget: :amount', {
+                                amount: cash(formatter, m.budget, m.currency),
+                            })}
+                        </small>
+                    </Link>
+                </SharedPanel>
+                <Milestones p={p} rows={milestones} />
+                <SharedPanel className="dx-card dx-overview-activity">
+                    <h2 className="dx-overview-title">
+                        <span className="v-icon-tile is-sm">
+                            <Activity size={18} aria-hidden="true" />
+                        </span>
+                        {t('Recent activity')}
+                    </h2>
+                    {activity.map((a) => (
+                        <Link
+                            key={a.href + a.at + a.title}
+                            href={a.href}
+                            className="dx-event"
+                        >
+                            <span>
+                                <ActivityPerson
+                                    actor={a.by}
+                                    members={p.members}
+                                />{' '}
+                                {a.action}
+                            </span>
+                            <b>{a.title}</b>
+                            <small>{formatter.date(a.at)}</small>
+                        </Link>
+                    ))}
+                    {!activity.length && <p>{t('No updates yet.')}</p>}
+                </SharedPanel>
+                {project.description && (
+                    <SharedPanel className="dx-card dx-overview-scope">
+                        <h2>{t('Scope')}</h2>
+                        <p>{project.description}</p>
                     </SharedPanel>
-                    <Milestones p={p} rows={milestones} />
-                    <SharedPanel className="dx-card">
-                        <h2>Recent activity</h2>
-                        {activity.map((a) => (
-                            <Link
-                                key={a.href + a.at + a.title}
-                                href={a.href}
-                                className="dx-event"
-                            >
-                                <span>
-                                    <ActivityPerson
-                                        actor={a.by}
-                                        members={p.members}
-                                    />{' '}
-                                    {a.action}
-                                </span>
-                                <b>{a.title}</b>
-                                <small>{formatter.date(a.at)}</small>
-                            </Link>
-                        ))}
-                        {!activity.length && <p>No updates yet.</p>}
-                    </SharedPanel>
-                </div>
+                )}
             </div>
             {report && (
                 <Editor
