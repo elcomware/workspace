@@ -75,6 +75,16 @@ final class CreateProposal
         $expiresOn = Carbon::parse($data['expires_on'])->toDateString();
 
         return DB::transaction(function () use ($organization, $actor, $opportunity, $data, $currency, $status, $expiresOn): Proposal {
+            // Revision numbers are organization + reference scoped, even across opportunities.
+            // Lock the stable parent before numbering or reading MAX; there may be no proposal yet.
+            $parent = Organization::query()->whereKey($organization->id);
+            if (DB::connection()->getDriverName() === 'pgsql') {
+                // Serialize revision allocation without blocking unrelated foreign-key reads.
+                $parent->lock('for no key update')->firstOrFail(['id']);
+            } else {
+                $parent->lockForUpdate()->firstOrFail(['id']);
+            }
+
             $reference = Str::upper(trim((string) ($data['reference'] ?? '')));
             if ($reference === '') {
                 $reference = $this->numbers->next($organization->id, 'proposal', now()->toDateString());
@@ -83,7 +93,6 @@ final class CreateProposal
             $maxRevision = Proposal::query()
                 ->where('organization_id', $organization->id)
                 ->where('reference', $reference)
-                ->lockForUpdate()
                 ->max('revision');
 
             $revision = (is_numeric($maxRevision) ? (int) $maxRevision : 0) + 1;
