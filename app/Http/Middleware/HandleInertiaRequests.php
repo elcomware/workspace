@@ -12,6 +12,7 @@ use App\Support\PublicSiteSlots;
 use App\Support\WorkspaceTranslations;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
+use Inertia\Inertia;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -124,7 +125,9 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             'name' => config('app.name'),
             'locale' => $locale,
-            'translations' => fn () => WorkspaceTranslations::forLocale($locale),
+            // Static public copy is reused across Inertia navigation, never across locale or file revisions.
+            'translations' => Inertia::once(fn () => WorkspaceTranslations::forLocale($locale))
+                ->as('workspace-translations:'.$locale.':'.WorkspaceTranslations::version($locale)),
             'auth' => [
                 'user' => $user ? [...$user->toArray(), 'avatar' => $user->avatar_path ? route('avatar.show', ['v' => PeopleDirectory::version($user)]) : null] : null,
             ],
