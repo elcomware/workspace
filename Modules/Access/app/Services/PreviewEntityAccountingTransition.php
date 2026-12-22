@@ -32,13 +32,16 @@ final class PreviewEntityAccountingTransition
     }
 
     /**
-     * @return array{candidate:AccountingYearWindow,confirmed:?AccountingYearWindow,current:?AccountingYearWindow,baselineConflict:bool,preview:?array{first:AccountingYearWindow,next:AccountingYearWindow,sameReferenceYear:bool,hasFutureEvidence:bool,hasFiscalCounters:bool}}
+     * @return array{candidate:AccountingYearWindow,confirmed:?AccountingYearWindow,current:?AccountingYearWindow,baselineConflict:bool,history:list<AccountingYearWindow>,scheduled:list<AccountingYearWindow>,preview:?array{first:AccountingYearWindow,next:AccountingYearWindow,sameReferenceYear:bool,hasFutureEvidence:bool,hasScheduledWindow:bool,hasFiscalCounters:bool}}
      */
     public function state(int $orgId, LegalEntitySummary $entity, string $today, ?int $startMonth): array
     {
-        $confirmed = $this->years->baseline($orgId, $entity->id);
+        $timeline = $this->years->timeline($orgId, $entity->id);
+        $confirmed = $timeline[0] ?? null;
         $candidate = DatabaseAccountingYears::project($today, $entity->fiscalYearStartMonth);
-        $current = $this->years->resolve($orgId, $entity->id, $today);
+        $current = $confirmed === null ? null : $this->years->resolve($orgId, $entity->id, $today);
+        $history = array_values(array_filter($timeline, static fn (AccountingYearWindow $window): bool => $window->end < $today));
+        $scheduled = array_values(array_filter($timeline, static fn (AccountingYearWindow $window): bool => $window->start > $today));
         $preview = null;
         if ($current !== null && $startMonth !== null && $startMonth !== $current->startMonth) {
             $firstDay = CarbonImmutable::parse($current->end)->addDay();
@@ -59,6 +62,7 @@ final class PreviewEntityAccountingTransition
                 'first' => $first, 'next' => $next,
                 'sameReferenceYear' => substr($first->start, 0, 4) === substr($next->start, 0, 4),
                 'hasFutureEvidence' => $hasFutureEvidence,
+                'hasScheduledWindow' => $scheduled !== [],
                 'hasFiscalCounters' => $this->references->hasCounter($orgId, $entity->id, [$first->start, $next->start]),
             ];
         }
@@ -67,6 +71,7 @@ final class PreviewEntityAccountingTransition
             'candidate' => $candidate,
             'confirmed' => $confirmed,
             'current' => $current,
+            'history' => $history, 'scheduled' => $scheduled,
             'baselineConflict' => $confirmed === null && $this->baselineConflict($orgId, $entity->id, $candidate),
             'preview' => $preview,
         ];

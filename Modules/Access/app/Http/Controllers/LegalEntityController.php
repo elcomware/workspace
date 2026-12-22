@@ -20,13 +20,16 @@ use Modules\Access\Actions\CreateLegalEntity;
 use Modules\Access\Actions\MakePrimaryLegalEntity;
 use Modules\Access\Actions\UpdateLegalEntity;
 use Modules\Access\Models\LegalEntity;
+use Modules\Access\Services\EntityAccountingCalendarReadModel;
 
 final class LegalEntityController
 {
-    public function index(Organization $organization, LegalEntities $entities, JurisdictionPacks $packs): Response
+    public function index(Organization $organization, LegalEntities $entities, JurisdictionPacks $packs, EntityAccountingCalendarReadModel $accounting): Response
     {
         Gate::authorize('manageEntities', $organization);
 
+        $active = $entities->forOrganization($organization->id);
+        $byEntity = $accounting->forEntities($organization->id, $active, now()->toDateString());
         $rows = array_map(fn (LegalEntitySummary $entity): array => [
             'id' => $entity->id,
             'name' => $entity->name,
@@ -35,11 +38,14 @@ final class LegalEntityController
             'currency' => $entity->currency,
             'pack_code' => $entity->packCode,
             'fiscal_year_start_month' => $entity->fiscalYearStartMonth,
+            'accounting_calendar' => [
+                'state' => $byEntity[$entity->id]['state'], 'current' => $byEntity[$entity->id]['current'],
+            ],
             'tax_id' => $entity->taxId,
             'registration_number' => $entity->registrationNumber,
             'is_primary' => $entity->isPrimary,
             'address' => $entity->address,
-        ], $entities->forOrganization($organization->id));
+        ], $active);
 
         $countries = array_map(fn (PackSummary $pack): array => [
             'code' => $pack->code,

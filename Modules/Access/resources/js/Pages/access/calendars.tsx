@@ -7,6 +7,10 @@ import { Panel } from '@/components/v11/Panel';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { MONTHS } from '../../Components/access/entity-helpers';
+import type {
+    AccountingWindow,
+    EntityAccountingSummary,
+} from '../../Components/access/types';
 import { EntityAccountingCalendar } from '../../Components/desk/EntityAccountingCalendar';
 import '../../Components/desk/calendars.css';
 
@@ -21,7 +25,14 @@ type Props = {
         scheduled: Window | null;
         history: Rule[];
     };
-    entities: Array<{ id: number; name: string } & Window>;
+    entities: Array<{
+        id: number;
+        name: string;
+        startMonth: number;
+        calendar: EntityAccountingSummary & {
+            scheduled: AccountingWindow | null;
+        };
+    }>;
 };
 
 function firstWindowEnd(date: string, month: number): string {
@@ -286,7 +297,29 @@ export default function Calendars({
                                     <div>
                                         <strong>{entity.name}</strong>
                                         <small>
-                                            {years(entity.start, entity.end)}
+                                            {entity.calendar.current
+                                                ? years(
+                                                      entity.calendar.current
+                                                          .start,
+                                                      entity.calendar.current
+                                                          .end,
+                                                  )
+                                                : entity.calendar.state ===
+                                                    'unconfirmed'
+                                                  ? `${t('Accounting year not confirmed')} · ${t(MONTHS[entity.startMonth - 1])}`
+                                                  : t(
+                                                        'Fiscal year not recorded',
+                                                    )}
+                                            {entity.calendar.state ===
+                                                'projected' && (
+                                                <>
+                                                    {' '}
+                                                    ·{' '}
+                                                    {t(
+                                                        'Projected accounting year',
+                                                    )}
+                                                </>
+                                            )}
                                         </small>
                                     </div>
                                     <div className="calendar-entity-actions">

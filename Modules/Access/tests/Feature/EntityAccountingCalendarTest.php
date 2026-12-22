@@ -104,6 +104,24 @@ final class EntityAccountingCalendarTest extends TestCase
         $this->assertDatabaseCount('entity_accounting_year_windows', 0);
     }
 
+    public function test_projection_uses_only_fiscal_windows_inside_supported_iso_years(): void
+    {
+        $this->seed(JurisdictionPackSeeder::class);
+        $this->travelTo(Carbon::parse('2026-08-12 12:00'));
+        $owner = User::factory()->create();
+        $org = app(BootstrapOrganization::class)->handle($owner, 'Calendar office', 'iso-calendar', 'XOF');
+        $actor = $org->memberships()->firstOrFail();
+        $entity = app(CreateLegalEntity::class)->handle($org, $actor, ['name' => 'July entity', 'legal_form' => 'SARL', 'country' => 'TG', 'fiscal_year_start_month' => 7]);
+        $url = "/work/{$org->slug}/access/calendars/entities/{$entity->id}";
+        $this->actingAs($owner)->postJson($url.'/confirm', ['starts_on' => '2026-07-01', 'ends_on' => '2027-06-30', 'confirmed' => true])->assertRedirect();
+
+        $resolver = app(AccountingYears::class);
+        self::assertSame('9999-06-30', $resolver->resolve($org->id, $entity->id, '9999-06-30')?->end);
+        self::assertNull($resolver->resolve($org->id, $entity->id, '9999-07-01'));
+        self::assertNull($resolver->resolve($org->id, $entity->id, '0000-01-01'));
+        self::assertNull($resolver->resolve($org->id, $entity->id, '2027-02-30'));
+    }
+
     public function test_postgres_rejects_overlapping_windows_and_resolver_does_not_fill_a_known_gap(): void
     {
         if (DB::getDriverName() !== 'pgsql') {

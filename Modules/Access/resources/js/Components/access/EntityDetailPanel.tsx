@@ -1,4 +1,5 @@
 import { Link } from '@inertiajs/react';
+import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { Archive, Building2, Check } from 'lucide-react';
 import { Button } from '@/components/v11/Button';
@@ -39,6 +40,8 @@ export function EntityDetailPanel({
     onOpenArchive: (entity: Entity) => void;
 }) {
     const { t } = useT();
+    const f = useFormat();
+    const accounting = selected.accounting_calendar;
     const selectedRule = countries.find((c) => c.code === selected.pack_code);
     const rulesVerified = selectedRule?.verified ?? false;
 
@@ -156,10 +159,25 @@ export function EntityDetailPanel({
                     </span>
                 </div>
                 <div className="le-field">
-                    <span>{t('Fiscal year starts')}</span>
+                    <span>
+                        {t(
+                            accounting.state === 'unconfirmed'
+                                ? 'Fiscal year start month'
+                                : accounting.state === 'projected'
+                                  ? 'Projected accounting year'
+                                  : 'Current accounting year',
+                        )}
+                    </span>
                     <strong>
-                        {t(MONTHS[selected.fiscal_year_start_month - 1])}
+                        {accounting.current
+                            ? `${f.date(accounting.current.start)} – ${f.date(accounting.current.end)}`
+                            : accounting.state === 'unconfirmed'
+                              ? t(MONTHS[selected.fiscal_year_start_month - 1])
+                              : t('Fiscal year not recorded')}
                     </strong>
+                    {accounting.state === 'unconfirmed' && (
+                        <small>{t('Accounting year not confirmed')}</small>
+                    )}
                     {calendarsHref && (
                         <Link href={calendarsHref}>{t('View calendars')}</Link>
                     )}

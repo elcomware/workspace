@@ -13,12 +13,17 @@ final class DatabaseAccountingYears implements AccountingYears
 {
     public function resolve(int $organizationId, int $entityId, string $date): ?AccountingYearWindow
     {
+        if (! self::validDate($date)) {
+            return null;
+        }
         $row = $this->windows($organizationId, $entityId)->where('starts_on', '<=', $date)->orderByDesc('starts_on')->first();
         if ($row === null) {
             return null;
         }
         if ($date <= $row->ends_on) {
-            return self::record($row);
+            $window = self::record($row);
+
+            return self::validDate($window->start) && self::validDate($window->end) ? $window : null;
         }
 
         // Only project after the last confirmed year, not into a gap within confirmed history.
@@ -26,7 +31,7 @@ final class DatabaseAccountingYears implements AccountingYears
             return null;
         }
 
-        return self::project($date, (int) $row->start_month);
+        return self::projectSupported($date, (int) $row->start_month);
     }
 
     public function timeline(int $organizationId, int $entityId): array
@@ -41,9 +46,54 @@ final class DatabaseAccountingYears implements AccountingYears
         return $row === null ? null : self::record($row);
     }
 
+    /**
+     * @param  list<int>  $entityIds
+     * @return array<int, array{past:?AccountingYearWindow, future:?AccountingYearWindow, hasFuture:bool}>
+     */
+    public function adjacent(int $organizationId, array $entityIds, string $date): array
+    {
+        if ($entityIds === []) {
+            return [];
+        }
+        $ranked = DB::table('entity_accounting_year_windows')->where('organization_id', $organizationId)
+            ->whereIntegerInRaw('legal_entity_id', $entityIds)
+            ->select(['legal_entity_id', 'starts_on', 'ends_on', 'start_month'])
+            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY legal_entity_id, CASE WHEN starts_on <= ? THEN 0 ELSE 1 END
+                ORDER BY CASE WHEN starts_on <= ? THEN starts_on END DESC, starts_on ASC) AS calendar_rank', [$date, $date]);
+        $adjacent = [];
+        foreach (DB::query()->fromSub($ranked, 'ranked_window')->where('calendar_rank', 1)->get() as $row) {
+            $id = (int) $row->legal_entity_id;
+            $adjacent[$id] ??= ['past' => null, 'future' => null, 'hasFuture' => false];
+            $side = $row->starts_on <= $date ? 'past' : 'future';
+            $adjacent[$id]['hasFuture'] = $adjacent[$id]['hasFuture'] || $side === 'future';
+            $window = self::record($row);
+            if (self::validDate($window->start) && self::validDate($window->end)) {
+                $adjacent[$id][$side] = $window;
+            }
+        }
+
+        return $adjacent;
+    }
+
     public function windows(int $organizationId, int $entityId): Builder
     {
         return DB::table('entity_accounting_year_windows')->where('organization_id', $organizationId)->where('legal_entity_id', $entityId);
+    }
+
+    public static function projectSupported(string $date, int $startMonth): ?AccountingYearWindow
+    {
+        if (! self::validDate($date)) {
+            return null;
+        }
+        $window = self::project($date, $startMonth);
+
+        return self::validDate($window->start) && self::validDate($window->end) ? $window : null;
+    }
+
+    private static function validDate(string $date): bool
+    {
+        return preg_match('/^\d{4}-\d{2}-\d{2}$/D', $date) === 1
+            && checkdate((int) substr($date, 5, 2), (int) substr($date, 8, 2), (int) substr($date, 0, 4));
     }
 
     public static function project(string $date, int $startMonth): AccountingYearWindow
