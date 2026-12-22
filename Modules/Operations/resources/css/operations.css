@@ -354,6 +354,85 @@
     max-width: none;
     padding: 0;
 }
+.op-editor-dialog:modal {
+    --op-border: var(--rule);
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    max-block-size: calc(100dvh - 24px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    width: min(460px, calc(100% - 24px));
+    max-inline-size: none;
+    padding: 0;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-lg);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow:
+        var(--cut-frame),
+        0 20px 100px #0008;
+    font-size: var(--fs-md);
+}
+.op-editor-dialog::backdrop {
+    background: #070c13c7;
+}
+.op-editor-dialog > form {
+    padding: clamp(16px, 4vw, 24px);
+    display: grid;
+    gap: 14px;
+    grid-template-columns: minmax(0, 1fr);
+}
+.op-editor-dialog > form :is(header, footer) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.op-editor-dialog > form header {
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--rule);
+}
+.op-editor-dialog > form footer {
+    padding-top: 12px;
+    border-top: 1px solid var(--rule);
+}
+.op-editor-dialog > form h2 {
+    margin: 0;
+    font-size: var(--fs-xl);
+    font-weight: 620;
+}
+.op-editor-dialog > form header button {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    color: var(--ink);
+}
+.op-editor-dialog > form label {
+    display: grid;
+    gap: 6px;
+    grid-template-columns: minmax(0, 1fr);
+}
+.op-editor-dialog
+    > form
+    :is(
+        input:not([type='checkbox'], [type='radio'], [type='hidden']),
+        textarea
+    ):not(.vc-date input) {
+    background: var(--field);
+    color: var(--ink);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    padding: 8px 12px;
+    min-height: 38px;
+    max-width: 100%;
+    box-shadow: var(--cut-frame);
+}
+.op-editor-dialog > form .op-error {
+    color: var(--danger);
+}
 .op dialog::backdrop {
     background: #070c13c7;
 }
