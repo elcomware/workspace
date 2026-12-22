@@ -7,20 +7,31 @@ import { Panel } from '@/components/v11/Panel';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { financeUrl, useMoney } from './books';
+import {
+    CurrencyReportNotice,
+    type CurrencyReportIssue,
+} from './CurrencyReportNotice';
 import type { FinanceShared, TrialData } from './types';
 
+export type TrialBalanceData = {
+    trial?: TrialData | null;
+    asAt: string;
+    yearStart: string;
+    hideEmpty: boolean;
+};
 type Props = {
     shared: FinanceShared;
     base: string;
-    data: {
-        trial: TrialData;
-        asAt: string;
-        yearStart: string;
-        hideEmpty: boolean;
-    };
+    data: TrialBalanceData;
+    reportIssue?: CurrencyReportIssue | null;
 };
 
-export function TrialBalanceSection({ shared, base, data }: Props) {
+export function TrialBalanceSection({
+    shared,
+    base,
+    data,
+    reportIssue,
+}: Props) {
     const f = useFormat();
     const { t } = useT();
     const cols = [
@@ -39,12 +50,64 @@ export function TrialBalanceSection({ shared, base, data }: Props) {
             }),
             {},
             {
-                only: ['data'],
+                only: ['data', 'reportIssue'],
                 preserveScroll: true,
                 preserveState: true,
                 replace: true,
             },
         );
+    const title = t('Trial balance at :date', { date: f.date(data.asAt) });
+    const description = t('Fiscal year from :date · :entity · :currency', {
+        date: f.date(data.yearStart),
+        entity: shared.entity.name,
+        currency: shared.entity.currency,
+    });
+    const csv = `${base}/export/trial-balance?entity=${shared.entity.id}&as_at=${data.asAt}&from=${data.yearStart}`;
+    const actions = (
+        <div className="fw-actions fw-noprint">
+            <DateField
+                label={t('As at')}
+                value={data.asAt}
+                onChange={(v) => go({ as_at: v })}
+            />
+            <CheckboxField
+                checked={data.hideEmpty}
+                onChange={(checked) => go({ hide_empty: checked ? 1 : 0 })}
+                label={t('Hide empty accounts')}
+            />
+            {!reportIssue && trial && (
+                <>
+                    <a
+                        className="v-button v-secondary v-size-md"
+                        href={csv}
+                        download
+                    >
+                        <Download size={14} aria-hidden="true" />{' '}
+                        {t('Download CSV')}
+                    </a>
+                    <Button onClick={() => window.print()}>
+                        <Printer size={14} aria-hidden="true" /> {t('Print')}
+                    </Button>
+                </>
+            )}
+        </div>
+    );
+    if (reportIssue)
+        return (
+            <div className="fw-page">
+                <Panel
+                    title={title}
+                    description={description}
+                    actions={actions}
+                />
+                <CurrencyReportNotice
+                    issue={reportIssue}
+                    base={base}
+                    entity={shared.entity}
+                />
+            </div>
+        );
+    if (!trial) return null;
     const cell = (row: Record<string, string | number>, key: string) =>
         Number(row[key]) ? money(row[key] as string) : '';
     const noActivity = t(
@@ -88,46 +151,10 @@ export function TrialBalanceSection({ shared, base, data }: Props) {
         </Panel>
     );
     const classTotal = (cls: number) => t('Class :class total', { class: cls });
-    const csv = `${base}/export/trial-balance?entity=${shared.entity.id}&as_at=${data.asAt}&from=${data.yearStart}`;
 
     return (
         <div className="fw-page">
-            <Panel
-                title={t('Trial balance at :date', { date: f.date(data.asAt) })}
-                description={t('Fiscal year from :date · :entity · :currency', {
-                    date: f.date(data.yearStart),
-                    entity: shared.entity.name,
-                    currency: shared.entity.currency,
-                })}
-                actions={
-                    <div className="fw-actions fw-noprint">
-                        <DateField
-                            label={t('As at')}
-                            value={data.asAt}
-                            onChange={(v) => go({ as_at: v })}
-                        />
-                        <CheckboxField
-                            checked={data.hideEmpty}
-                            onChange={(checked) =>
-                                go({ hide_empty: checked ? 1 : 0 })
-                            }
-                            label={t('Hide empty accounts')}
-                        />
-                        <a
-                            className="v-button v-secondary v-size-md"
-                            href={csv}
-                            download
-                        >
-                            <Download size={14} aria-hidden="true" />{' '}
-                            {t('Download CSV')}
-                        </a>
-                        <Button onClick={() => window.print()}>
-                            <Printer size={14} aria-hidden="true" />{' '}
-                            {t('Print')}
-                        </Button>
-                    </div>
-                }
-            >
+            <Panel title={title} description={description} actions={actions}>
                 {trial.balanced ? (
                     <p className="fw-notice">
                         <span className="fw-chip" data-tone="good">

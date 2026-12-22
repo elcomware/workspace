@@ -11,6 +11,7 @@ use Modules\Finance\Models\FiscalPeriod;
 use Modules\Finance\Models\FiscalPeriodEvent;
 use Modules\Finance\Models\JournalEntry;
 use Modules\Finance\Services\LedgerReports;
+use Modules\Finance\Services\ReportCurrencyMismatch;
 
 /** Closes a fiscal period once it is clean: no drafts left and the trial balance balances. */
 final class ClosePeriod
@@ -32,7 +33,11 @@ final class ClosePeriod
         if ($drafts > 0) {
             $problems[] = $drafts === 1 ? 'One draft entry is still waiting to be posted or discarded.' : $drafts.' draft entries are still waiting to be posted or discarded.';
         }
-        $trial = $this->reports->trialBalance($period->organization_id, $period->legal_entity_id, $period->ends->toDateString(), $period->starts->toDateString());
+        try {
+            $trial = $this->reports->trialBalance($period->organization_id, $period->legal_entity_id, $period->ends->toDateString(), $period->starts->toDateString());
+        } catch (ReportCurrencyMismatch $issue) {
+            return [...$problems, $issue->getMessage()];
+        }
         if (! $trial['balanced']) {
             $problems[] = 'The trial balance does not balance, so the books need to be checked before closing.';
         }

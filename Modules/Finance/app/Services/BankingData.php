@@ -11,9 +11,9 @@ final class BankingData
     public function __construct(private readonly LedgerReports $reports) {}
 
     /** @return array{accounts: list<array<string, mixed>>, transactions: array<int, array<string, mixed>>, total: string, importAccounts: list<array{id: int, name: string, currency: string, maskedNumber: string}>} */
-    public function forEntity(int $organizationId, int $entityId, string $asAt, ?string $importCurrency = null): array
+    public function forEntity(int $organizationId, int $entityId, string $asAt, ?string $importCurrency = null, ?string $expectedCurrency = null): array
     {
-        $sums = $this->reports->sums($organizationId, $entityId, '1900-01-01', $asAt);
+        $sums = $this->reports->sums($organizationId, $entityId, '1900-01-01', $asAt, $expectedCurrency);
         $balance = static function (int $id) use ($sums): string {
             $s = $sums[$id] ?? null;
 

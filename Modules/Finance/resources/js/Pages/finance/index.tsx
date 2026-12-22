@@ -6,14 +6,24 @@ import { useT } from '@/lib/i18n';
 import { AssetsSection } from '../../Components/finance/AssetsSection';
 import { BankingSection } from '../../Components/finance/BankingSection';
 import { ChartSection } from '../../Components/finance/ChartSection';
+import {
+    CurrencyReportNotice,
+    type CurrencyReportIssue,
+} from '../../Components/finance/CurrencyReportNotice';
 import { InvoicesSection } from '../../Components/finance/InvoicesSection';
 import { JournalsSection } from '../../Components/finance/JournalsSection';
 import type { JournalsData } from '../../Components/finance/JournalsSection';
-import { LedgerSection } from '../../Components/finance/LedgerSection';
+import {
+    LedgerSection,
+    type LedgerData,
+} from '../../Components/finance/LedgerSection';
 import { OverviewSection } from '../../Components/finance/OverviewSection';
 import { PeriodsSection } from '../../Components/finance/PeriodsSection';
 import { ReportsSection } from '../../Components/finance/ReportsSection';
-import { TrialBalanceSection } from '../../Components/finance/TrialBalanceSection';
+import {
+    TrialBalanceSection,
+    type TrialBalanceData,
+} from '../../Components/finance/TrialBalanceSection';
 import { financeUrl } from '../../Components/finance/books';
 import type {
     Billing,
@@ -23,7 +33,10 @@ import type {
 import '../../../css/books.css';
 import '../../../css/finance.css';
 
-type Props = FinanceShared & { data: Record<string, unknown> };
+type Props = FinanceShared & {
+    data?: Record<string, unknown> | null;
+    reportIssue?: CurrencyReportIssue | null;
+};
 
 export default function FinanceIndex(props: Props) {
     const f = useFormat();
@@ -40,10 +53,29 @@ export default function FinanceIndex(props: Props) {
         periods: t('Periods'),
         reports: t('Reports'),
     };
-    const { organization, entity, section, data } = props;
+    const { organization, entity, section, data, reportIssue } = props;
     const work = '/work/' + organization.slug;
     const base = work + '/finance';
-    const billing = (data as { billing?: Billing }).billing;
+    const billing = (data as { billing?: Billing } | null | undefined)?.billing;
+    const ledgerControls =
+        data &&
+        Array.isArray(data.accountChoices) &&
+        typeof data.from === 'string' &&
+        typeof data.to === 'string'
+            ? (data as LedgerData)
+            : null;
+    const trialControls =
+        data &&
+        typeof data.asAt === 'string' &&
+        typeof data.yearStart === 'string' &&
+        typeof data.hideEmpty === 'boolean'
+            ? (data as TrialBalanceData)
+            : null;
+    const blockedAggregate =
+        reportIssue &&
+        (['overview', 'banking', 'chart'].includes(section) ||
+            (section === 'ledger' && !ledgerControls) ||
+            (section === 'trial-balance' && !trialControls));
     const ctx: Ctx | null = billing
         ? {
               organization,
@@ -127,14 +159,21 @@ export default function FinanceIndex(props: Props) {
                     </div>
                     <div id="workspace-section-action" className="fw-actions" />
                 </div>
-                {section === 'overview' && (
+                {blockedAggregate && (
+                    <CurrencyReportNotice
+                        issue={reportIssue}
+                        base={base}
+                        entity={entity}
+                    />
+                )}
+                {section === 'overview' && data && !reportIssue && (
                     <OverviewSection
                         shared={props}
                         base={base}
                         data={data as never}
                     />
                 )}
-                {section === 'banking' && (
+                {section === 'banking' && data && !reportIssue && (
                     <BankingSection
                         shared={props}
                         base={base}
@@ -142,38 +181,40 @@ export default function FinanceIndex(props: Props) {
                     />
                 )}
                 {section === 'invoices' && ctx && <InvoicesSection ctx={ctx} />}
-                {section === 'journals' && (
+                {section === 'journals' && data && (
                     <JournalsSection
                         shared={props}
                         base={base}
                         data={data as unknown as JournalsData}
                     />
                 )}
-                {section === 'ledger' && (
+                {section === 'ledger' && ledgerControls && (
                     <LedgerSection
                         shared={props}
                         base={base}
-                        data={data as never}
+                        data={ledgerControls}
+                        reportIssue={reportIssue}
                     />
                 )}
-                {section === 'trial-balance' && (
+                {section === 'trial-balance' && trialControls && (
                     <TrialBalanceSection
                         shared={props}
                         base={base}
-                        data={data as never}
+                        data={trialControls}
+                        reportIssue={reportIssue}
                     />
                 )}
-                {section === 'chart' && (
+                {section === 'chart' && data && !reportIssue && (
                     <ChartSection
                         shared={props}
                         base={base}
                         data={data as never}
                     />
                 )}
-                {section === 'assets' && (
+                {section === 'assets' && data && (
                     <AssetsSection shared={props} data={data as never} />
                 )}
-                {section === 'periods' && (
+                {section === 'periods' && data && (
                     <PeriodsSection
                         shared={props}
                         base={base}

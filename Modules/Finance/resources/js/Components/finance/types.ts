@@ -117,6 +117,7 @@ export type EntryRow = {
     description: string;
     journal: string;
     amount: string;
+    currency: string;
     state: EntryState;
     postedBy: number | null;
     reversalOf: number | null;

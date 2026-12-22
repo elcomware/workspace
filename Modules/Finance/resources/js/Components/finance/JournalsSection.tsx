@@ -10,7 +10,7 @@ import { SectionAction } from '@/components/v11/WorkspaceNav';
 import { useFormat } from '@/lib/format';
 import { EntryDialog } from './EntryDialog';
 import { EntryPanel } from './EntryPanel';
-import { financeUrl, useMoney } from './books';
+import { financeUrl } from './books';
 import { STATE_LABEL, journalName } from './types';
 import type {
     AccountChoice,
@@ -38,10 +38,9 @@ type Props = { shared: FinanceShared; base: string; data: JournalsData };
 
 export function JournalsSection({ shared, base, data }: Props) {
     const f = useFormat();
-    const money = useMoney(shared.entity.currency);
     const [dialog, setDialog] = useState<'new' | 'edit' | null>(null);
     const open = data.entry;
-    const url = financeUrl(base, shared.entity.id, 'journals');
+    const url = financeUrl(base, shared.entity.id, 'journals', data.filters);
 
     function query(q: DataQuery) {
         const target = new URL(url, window.location.origin);
@@ -137,10 +136,10 @@ export function JournalsSection({ shared, base, data }: Props) {
                 {
                     key: 'amount',
                     label: 'Amount',
-                    value: (r) => Number(r.amount),
+                    value: (r) => r.amount + ' ' + r.currency,
                     render: (r) => (
-                        <span className="fw-journal-value">
-                            {money(r.amount)}
+                        <span className="fw-journal-amount">
+                            {f.decimal(r.amount)} {r.currency}
                         </span>
                     ),
                     align: 'right',

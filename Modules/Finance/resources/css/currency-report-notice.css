@@ -1,0 +1,40 @@
+.fw-currency-report-title,
+.fw-currency-report-facts {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.45rem 0.65rem;
+    min-inline-size: 0;
+}
+.fw-currency-report-title svg {
+    color: var(--warning);
+    flex: none;
+}
+.fw-currency-report > p,
+.fw-currency-report-facts,
+.fw-currency-report-facts dd {
+    margin: 0;
+}
+.fw-currency-report-facts {
+    align-items: stretch;
+}
+.fw-currency-report-facts > div {
+    min-inline-size: 0;
+    padding: 0.3rem 0.55rem;
+    border-radius: var(--r-sm);
+    background: var(--chip);
+    overflow-wrap: anywhere;
+}
+.fw-currency-report-facts dt {
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+}
+.fw-currency-report-facts dd {
+    font-weight: 640;
+}
+
+/* Original decimal amounts and ISO codes remain readable on narrow journal cards. */
+.fw-journal-amount {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}

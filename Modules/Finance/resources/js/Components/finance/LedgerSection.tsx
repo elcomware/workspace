@@ -5,32 +5,53 @@ import { Combobox } from '@/components/v11/Controls';
 import { DateField } from '@/components/v11/DateField';
 import { Panel } from '@/components/v11/Panel';
 import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
+import {
+    CurrencyReportNotice,
+    type CurrencyReportIssue,
+} from './CurrencyReportNotice';
 import { financeUrl, useMoney } from './books';
 import { journalName } from './types';
 import type { AccountChoice, FinanceShared, LedgerRow } from './types';
 
+export type LedgerData = {
+    accountChoices: AccountChoice[];
+    accountId: number | null;
+    from: string;
+    to: string;
+    ledger?: {
+        opening: string;
+        closing: string;
+        total: number;
+        page: number;
+        perPage: number;
+        rows: LedgerRow[];
+    } | null;
+};
 type Props = {
     shared: FinanceShared;
     base: string;
-    data: {
-        accountChoices: AccountChoice[];
-        accountId: number | null;
-        from: string;
-        to: string;
-        ledger: {
-            opening: string;
-            closing: string;
-            total: number;
-            page: number;
-            perPage: number;
-            rows: LedgerRow[];
-        } | null;
-    };
+    data: LedgerData;
+    reportIssue?: CurrencyReportIssue | null;
 };
 
+function dateInput(value: string): string {
+    if (
+        !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value) ||
+        value.startsWith('0000-')
+    )
+        return '';
+    const date = new Date(value + 'T12:00:00Z');
+    return Number.isFinite(date.getTime()) &&
+        date.toISOString().slice(0, 10) === value
+        ? value
+        : '';
+}
+
 /** One account's movements in date order with the balance after each line. */
-export function LedgerSection({ shared, base, data }: Props) {
+export function LedgerSection({ shared, base, data, reportIssue }: Props) {
     const f = useFormat();
+    const { t } = useT();
     const money = useMoney(shared.entity.currency);
     const { ledger } = data;
     const go = (patch: Record<string, string | number | null>) =>
@@ -43,7 +64,7 @@ export function LedgerSection({ shared, base, data }: Props) {
             }),
             {},
             {
-                only: ['data'],
+                only: ['data', 'reportIssue'],
                 preserveScroll: true,
                 preserveState: true,
                 replace: true,
@@ -52,20 +73,23 @@ export function LedgerSection({ shared, base, data }: Props) {
     const pages = ledger
         ? Math.max(1, Math.ceil(ledger.total / ledger.perPage))
         : 1;
-    const csv = data.accountId
-        ? `${base}/export/ledger?entity=${shared.entity.id}&account=${data.accountId}&from=${data.from}&to=${data.to}`
-        : null;
+    const csv =
+        !reportIssue && data.accountId
+            ? `${base}/export/ledger?entity=${shared.entity.id}&account=${data.accountId}&from=${data.from}&to=${data.to}`
+            : null;
 
     return (
         <div className="fw-page">
             <Panel
-                title="General ledger"
-                description="Pick an account to see every movement and the balance after each one."
+                title={t('General ledger')}
+                description={t(
+                    'Pick an account to see every movement and the balance after each one.',
+                )}
             >
                 <div className="fw-scope">
                     <Combobox
-                        label="Account"
-                        placeholder="Choose an account"
+                        label={t('Account')}
+                        placeholder={t('Choose an account')}
                         options={data.accountChoices.map((a) => ({
                             value: String(a.value),
                             label: a.label,
@@ -74,13 +98,13 @@ export function LedgerSection({ shared, base, data }: Props) {
                         onChange={(v) => go({ account: v, page: 1 })}
                     />
                     <DateField
-                        label="From"
-                        value={data.from}
+                        label={t('From')}
+                        value={dateInput(data.from)}
                         onChange={(v) => go({ from: v, page: 1 })}
                     />
                     <DateField
-                        label="To"
-                        value={data.to}
+                        label={t('To')}
+                        value={dateInput(data.to)}
                         onChange={(v) => go({ to: v, page: 1 })}
                     />
                     {csv && (
@@ -89,15 +113,26 @@ export function LedgerSection({ shared, base, data }: Props) {
                             href={csv}
                             download
                         >
-                            <Download size={14} aria-hidden="true" /> Download
-                            CSV
+                            <Download size={14} aria-hidden="true" />{' '}
+                            {t('Download CSV')}
                         </a>
                     )}
                 </div>
             </Panel>
-            {!ledger ? (
+            {reportIssue ? (
+                <CurrencyReportNotice
+                    issue={reportIssue}
+                    base={base}
+                    entity={shared.entity}
+                    accountLabel={
+                        data.accountChoices.find(
+                            (a) => a.value === reportIssue.accountId,
+                        )?.label
+                    }
+                />
+            ) : !ledger ? (
                 <p className="fw-notice">
-                    Choose an account to read its ledger.
+                    {t('Choose an account to read its ledger.')}
                 </p>
             ) : (
                 <Panel

@@ -2,6 +2,7 @@
 
 namespace Modules\Finance\Services;
 
+use App\Contracts\Access\LegalEntities;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +16,41 @@ use stdClass;
  */
 final class LedgerReports
 {
+    public function __construct(private readonly LegalEntities $entities) {}
+
+    private function expectedCurrency(int $organizationId, int $entityId): string
+    {
+        $entity = $this->entities->find($organizationId, $entityId);
+        abort_if($entity === null, 404);
+
+        return $entity->currency;
+    }
+
+    /** @param iterable<string> $currencies */
+    private function assertCurrency(iterable $currencies, string $expected, int $entityId, ?string $from, string $through, ?int $accountId = null): void
+    {
+        $different = [];
+        foreach ($currencies as $currency) {
+            if ($currency !== $expected) {
+                $different[] = $currency;
+            }
+        }
+        if ($different !== []) {
+            $different = array_values(array_unique($different));
+            sort($different);
+
+            throw new ReportCurrencyMismatch($entityId, $expected, $different, $from, $through, $accountId);
+        }
+    }
+
+    private function checkLedgerCurrency(int $organizationId, int $entityId, int $accountId, string $to, string $expected): void
+    {
+        $currencies = $this->lines($organizationId, $entityId)->where('l.ledger_account_id', $accountId)
+            ->where('e.transaction_date', '<', self::next($to))->distinct()->pluck('e.currency');
+
+        $this->assertCurrency($currencies, $expected, $entityId, null, $to, $accountId);
+    }
+
     /** Posted lines of one entity (drafts and discarded entries never count). */
     private function lines(int $organizationId, int $entityId): Builder
     {
@@ -39,14 +75,15 @@ final class LedgerReports
      *
      * @return array<int, array{open_debit: string, open_credit: string, move_debit: string, move_credit: string}> by account id
      */
-    public function sums(int $organizationId, int $entityId, string $from, string $to): array
+    public function sums(int $organizationId, int $entityId, string $from, string $to, ?string $expectedCurrency = null): array
     {
+        $expected = $expectedCurrency ?? $this->expectedCurrency($organizationId, $entityId);
         $after = self::next($to);
         $rows = $this->lines($organizationId, $entityId)
             ->where('e.transaction_date', '<', $after)
-            ->groupBy('l.ledger_account_id')
+            ->groupBy('l.ledger_account_id', 'e.currency')
             ->selectRaw(
-                'l.ledger_account_id as account_id,'
+                'l.ledger_account_id as account_id, e.currency,'
                 .' SUM(CASE WHEN e.transaction_date < ? THEN l.debit ELSE 0 END) as open_debit,'
                 .' SUM(CASE WHEN e.transaction_date < ? THEN l.credit ELSE 0 END) as open_credit,'
                 .' SUM(CASE WHEN e.transaction_date >= ? THEN l.debit ELSE 0 END) as move_debit,'
@@ -54,6 +91,8 @@ final class LedgerReports
                 [$from, $from, $from, $from],
             )
             ->get();
+
+        $this->assertCurrency($rows->pluck('currency'), $expected, $entityId, null, $to);
 
         $sums = [];
         foreach ($rows as $row) {
@@ -73,9 +112,9 @@ final class LedgerReports
      *
      * @return array{rows: list<array<string, mixed>>, classes: list<array<string, mixed>>, totals: array<string, string>, balanced: bool}
      */
-    public function trialBalance(int $organizationId, int $entityId, string $asAt, string $yearStart, bool $hideEmpty = true): array
+    public function trialBalance(int $organizationId, int $entityId, string $asAt, string $yearStart, bool $hideEmpty = true, ?string $expectedCurrency = null): array
     {
-        $sums = $this->sums($organizationId, $entityId, $yearStart, $asAt);
+        $sums = $this->sums($organizationId, $entityId, $yearStart, $asAt, $expectedCurrency);
         $accounts = LedgerAccount::query()->ofEntity($organizationId, $entityId)->orderBy('code')->get();
 
         $rows = [];
@@ -123,8 +162,10 @@ final class LedgerReports
      *
      * @return array{opening: string, closing: string, total: int, page: int, perPage: int, rows: list<array<string, mixed>>}
      */
-    public function ledger(int $organizationId, int $entityId, int $accountId, string $from, string $to, int $page = 1, int $perPage = 100): array
+    public function ledger(int $organizationId, int $entityId, int $accountId, string $from, string $to, int $page = 1, int $perPage = 100, ?string $expectedCurrency = null): array
     {
+        InvalidLedgerRange::check($entityId, $accountId, $from, $to);
+        $expected = $expectedCurrency ?? $this->expectedCurrency($organizationId, $entityId);
         $after = self::next($to);
         $openingRow = $this->ledgerOpening($organizationId, $entityId, $accountId, $from)->first();
         $opening = Money::sub(Money::of($openingRow->d ?? 0), Money::of($openingRow->c ?? 0));
@@ -141,6 +182,8 @@ final class LedgerReports
         }
         $closingRow = $this->lines($organizationId, $entityId)->where('l.ledger_account_id', $accountId)->where('e.transaction_date', '<', $after)
             ->selectRaw('COALESCE(SUM(l.debit), 0) as d, COALESCE(SUM(l.credit), 0) as c')->first();
+
+        $this->checkLedgerCurrency($organizationId, $entityId, $accountId, $to, $expected);
 
         return [
             'opening' => $opening,
@@ -160,27 +203,33 @@ final class LedgerReports
      */
     public function ledgerExportRows(int $organizationId, int $entityId, int $accountId, string $from, string $to): LazyCollection
     {
+        InvalidLedgerRange::check($entityId, $accountId, $from, $to);
+        $expected = $this->expectedCurrency($organizationId, $entityId);
+        $this->checkLedgerCurrency($organizationId, $entityId, $accountId, $to, $expected);
+
         return $this->orderedLedger($organizationId, $entityId, $accountId, $from, self::next($to))
             ->crossJoinSub($this->ledgerOpening($organizationId, $entityId, $accountId, $from), 'opening_balance')
-            ->select('w.*', 'opening_balance.d as opening_debit', 'opening_balance.c as opening_credit')
+            ->select('w.*', 'opening_balance.d as opening_debit', 'opening_balance.c as opening_credit', 'opening_balance.min_currency', 'opening_balance.max_currency')
             ->cursor()
-            ->map(static fn (stdClass $row): array => self::ledgerRow(
-                $row,
-                Money::sub(Money::of($row->opening_debit), Money::of($row->opening_credit)),
-            ));
+            ->map(function (stdClass $row) use ($expected, $entityId, $to, $accountId): array {
+                $currencies = array_filter([$row->currency, $row->min_currency, $row->max_currency], is_string(...));
+                $this->assertCurrency($currencies, $expected, $entityId, null, $to, $accountId);
+
+                return self::ledgerRow($row, Money::sub(Money::of($row->opening_debit), Money::of($row->opening_credit)));
+            });
     }
 
     private function ledgerOpening(int $organizationId, int $entityId, int $accountId, string $from): Builder
     {
         return $this->lines($organizationId, $entityId)->where('l.ledger_account_id', $accountId)->where('e.transaction_date', '<', $from)
-            ->selectRaw('COALESCE(SUM(l.debit), 0) as d, COALESCE(SUM(l.credit), 0) as c');
+            ->selectRaw('COALESCE(SUM(l.debit), 0) as d, COALESCE(SUM(l.credit), 0) as c, MIN(e.currency) as min_currency, MAX(e.currency) as max_currency');
     }
 
     private function orderedLedger(int $organizationId, int $entityId, int $accountId, string $from, string $after): Builder
     {
         $window = $this->lines($organizationId, $entityId)->where('l.ledger_account_id', $accountId)
             ->where('e.transaction_date', '>=', $from)->where('e.transaction_date', '<', $after)
-            ->selectRaw('l.id as line_id, e.id as entry_id, e.transaction_date, e.journal_code, e.reference, e.description, l.memo, l.debit, l.credit,'
+            ->selectRaw('l.id as line_id, e.id as entry_id, e.transaction_date, e.journal_code, e.reference, e.description, e.currency, l.memo, l.debit, l.credit,'
                 .' SUM(l.debit - l.credit) OVER (ORDER BY e.transaction_date, e.id, l.id) as running');
 
         return DB::query()->fromSub($window, 'w')->orderBy('w.transaction_date')->orderBy('w.entry_id')->orderBy('w.line_id');
@@ -208,9 +257,9 @@ final class LedgerReports
      *
      * @return array{cash: string, clients: string, suppliers: string, result: string}
      */
-    public function headline(int $organizationId, int $entityId, string $asAt, string $yearStart): array
+    public function headline(int $organizationId, int $entityId, string $asAt, string $yearStart, ?string $expectedCurrency = null): array
     {
-        $sums = $this->sums($organizationId, $entityId, $yearStart, $asAt);
+        $sums = $this->sums($organizationId, $entityId, $yearStart, $asAt, $expectedCurrency);
         $accounts = LedgerAccount::query()->ofEntity($organizationId, $entityId)->get(['id', 'code', 'class', 'category']);
         $cash = $clients = $suppliers = $result = '0.0000';
         foreach ($accounts as $account) {
@@ -242,7 +291,7 @@ final class LedgerReports
      *
      * @return list<array{month: string, in: string, out: string}>
      */
-    public function cashByMonth(int $organizationId, int $entityId, string $asAt, int $months = 6): array
+    public function cashByMonth(int $organizationId, int $entityId, string $asAt, int $months = 6, ?string $expectedCurrency = null): array
     {
         $end = Carbon::parse($asAt)->startOfMonth();
         $first = $end->copy()->subMonthsNoOverflow($months - 1);
@@ -254,11 +303,14 @@ final class LedgerReports
         if ($cashIds === []) {
             return array_values($result);
         }
+        $expected = $expectedCurrency ?? $this->expectedCurrency($organizationId, $entityId);
         $rows = $this->lines($organizationId, $entityId)->whereIn('l.ledger_account_id', $cashIds)
             ->where('e.transaction_date', '>=', $first->toDateString())->where('e.transaction_date', '<', self::next(Carbon::parse($asAt)->toDateString()))
-            ->groupByRaw('substr(CAST(e.transaction_date AS TEXT), 1, 7)')
-            ->selectRaw('substr(CAST(e.transaction_date AS TEXT), 1, 7) as month, SUM(l.debit) as money_in, SUM(l.credit) as money_out')
+            ->groupByRaw('substr(CAST(e.transaction_date AS TEXT), 1, 7), e.currency')
+            ->selectRaw('substr(CAST(e.transaction_date AS TEXT), 1, 7) as month, e.currency, SUM(l.debit) as money_in, SUM(l.credit) as money_out')
             ->get();
+        $this->assertCurrency($rows->pluck('currency'), $expected, $entityId, $first->toDateString(), $asAt);
+
         foreach ($rows as $row) {
             if (isset($result[$row->month])) {
                 $result[$row->month]['in'] = Money::of($row->money_in);
