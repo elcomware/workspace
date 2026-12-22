@@ -66,6 +66,7 @@ type BuilderBlock = PageBlock &
 
 type BuilderLayout = Omit<Layout, 'blocks'> & {
     blocks: BuilderBlock[];
+    description?: Record<Lang, string>;
 };
 
 type BuilderPage = {
@@ -127,7 +128,18 @@ const downloadFields = (
     },
 });
 
-const serial = (item: BuilderLayout) => JSON.stringify(item);
+const descriptionOf = (page: BuilderLayout, lang: Lang) =>
+    page.description?.[lang]?.trim() ?? '';
+
+const serial = ({ description: _description, ...layout }: BuilderLayout) => {
+    const description = {
+        en: descriptionOf({ ...layout, description: _description }, 'en'),
+        fr: descriptionOf({ ...layout, description: _description }, 'fr'),
+    };
+    return JSON.stringify(
+        description.en || description.fr ? { ...layout, description } : layout,
+    );
+};
 
 const fieldNames: Record<keyof PageCopy, string> = {
     title: 'Heading',
@@ -314,7 +326,7 @@ function NewPage({
     const [slug, setSlug] = useState('');
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
-    const [start, setStart] = useState<'text' | 'feature'>('text');
+    const [start, setStart] = useState<'text' | 'feature' | 'landing'>('text');
     const path = cleanSlug(slug || title);
     return (
         <Modal name={t('New page')} close={close}>
@@ -340,19 +352,36 @@ function NewPage({
                     }
                     setBusy(true);
                     setError('');
-                    const first = block(start);
+                    const first = block(start === 'landing' ? 'text' : start);
+                    const contact = block('callout');
+                    const sections =
+                        start === 'landing'
+                            ? [
+                                  first,
+                                  {
+                                      ...contact,
+                                      href: '/en/contact/',
+                                      en: {
+                                          ...contact.en,
+                                          action: 'Contact us',
+                                      },
+                                      fr: {
+                                          ...contact.fr,
+                                          action: 'Contactez-nous',
+                                      },
+                                  },
+                              ]
+                            : [first];
                     router.post(
                         createUrl,
                         {
                             title: title.trim(),
                             french: french.trim() || null,
                             slug: path,
-                            blocks: [
-                                {
-                                    ...first,
-                                    section: null,
-                                },
-                            ],
+                            blocks: sections.map((section) => ({
+                                ...section,
+                                section: null,
+                            })),
                         },
                         {
                             onSuccess: () => {
@@ -406,12 +435,22 @@ function NewPage({
                     {t('First section')}
                     <select
                         value={start}
-                        onChange={(e) =>
-                            setStart(e.target.value as 'text' | 'feature')
-                        }
+                        onChange={(e) => {
+                            const choice = e.target.value;
+                            if (
+                                choice === 'text' ||
+                                choice === 'feature' ||
+                                choice === 'landing'
+                            ) {
+                                setStart(choice);
+                            }
+                        }}
                     >
                         <option value="text">{t('Text')}</option>
                         <option value="feature">{t('Image and text')}</option>
+                        <option value="landing">
+                            {t('Landing page starter')}
+                        </option>
                     </select>
                 </label>
                 <p>
@@ -813,11 +852,27 @@ function Editor({
                   ? `${base}/page-builder/pages/${active.id}/unpublish`
                   : `${base}/page-builder/pages/${active.id}/draft`;
 
+        const description = Object.fromEntries(
+            (['en', 'fr'] as const)
+                .filter(
+                    (language) =>
+                        descriptionOf(draft, language) !==
+                        descriptionOf(saved, language),
+                )
+                .map((language) => [
+                    language,
+                    descriptionOf(draft, language) || null,
+                ]),
+        );
         const payload =
             how === 'unpublish'
                 ? {}
                 : {
                       title: template ? null : draft.title,
+                      ...(active.template === 'custom' &&
+                      Object.keys(description).length > 0
+                          ? { description }
+                          : {}),
                       blocks: draft.blocks.map((b) => ({
                           ...b,
                           section:
@@ -1346,7 +1401,7 @@ function Editor({
                     {!template && (
                         <div className="pg-form pg-titles">
                             <label>
-                                Page title
+                                {t('Page title')}
                                 <input
                                     lang={lang}
                                     value={draft.title[lang]}
@@ -1364,6 +1419,49 @@ function Editor({
                                 />
                             </label>
                             <span className="pg-path">{liveUrl(lang)}</span>
+                            {active.template === 'custom' &&
+                                (lang === 'en' || active.locales.fr) && (
+                                    <>
+                                        <div className="suite-row">
+                                            <label htmlFor="pg-search-description">
+                                                {t('Search description')}
+                                            </label>
+                                            <HelpTip
+                                                label={t('Search description')}
+                                                ariaLabel={t(
+                                                    'Help with search description',
+                                                )}
+                                            >
+                                                {t(
+                                                    'A short summary for search results. Leave blank to omit it for this language.',
+                                                )}
+                                            </HelpTip>
+                                        </div>
+                                        <textarea
+                                            id="pg-search-description"
+                                            lang={lang}
+                                            rows={2}
+                                            maxLength={320}
+                                            value={
+                                                draft.description?.[lang] ?? ''
+                                            }
+                                            onChange={(e) =>
+                                                change({
+                                                    ...draft,
+                                                    description: {
+                                                        en:
+                                                            draft.description
+                                                                ?.en ?? '',
+                                                        fr:
+                                                            draft.description
+                                                                ?.fr ?? '',
+                                                        [lang]: e.target.value,
+                                                    },
+                                                })
+                                            }
+                                        />
+                                    </>
+                                )}
                         </div>
                     )}
                     {chosen ? (

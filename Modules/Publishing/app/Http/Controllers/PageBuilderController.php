@@ -8,6 +8,7 @@ use App\Models\Organization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Publishing\Actions\CreateBuilderPage;
@@ -159,6 +160,9 @@ final class PageBuilderController
             'title' => ['nullable', 'array'],
             'title.en' => ['required_with:title', 'string', 'max:125'],
             'title.fr' => ['nullable', 'string', 'max:125'],
+            'description' => ['sometimes', 'array:en,fr'],
+            'description.en' => ['sometimes', 'nullable', 'string', 'max:320'],
+            'description.fr' => ['sometimes', 'nullable', 'string', 'max:320'],
             ...$this->sectionRules(),
         ]);
 
@@ -179,7 +183,12 @@ final class PageBuilderController
 
         /** @var array{en: string, fr?: string|null}|null $title */
         $title = $data['title'] ?? null;
-        $action->handle($organization, $this->membership($request), $page, $title, $blocks, $publish);
+        /** @var array{en?: string|null, fr?: string|null} $description */
+        $description = $data['description'] ?? [];
+        if ($description !== [] && $page->template !== 'custom') {
+            throw ValidationException::withMessages(['description' => __('Edit the search description of a custom page.')]);
+        }
+        $action->handle($organization, $this->membership($request), $page, $title, $blocks, $publish, $description);
 
         $name = $title['en'] ?? $page->internal_name;
 

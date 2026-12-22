@@ -36,10 +36,11 @@ final class SaveDraftRevision
         ?string $description,
         ?array $blocks,
         ?array $fields = null,
+        bool $preserveDescription = false,
     ): PageVersion {
         abort_unless($route->organization_id === $organization->id, 404);
 
-        return DB::transaction(function () use ($organization, $actor, $route, $title, $description, $blocks, $fields): PageVersion {
+        return DB::transaction(function () use ($organization, $actor, $route, $title, $description, $blocks, $fields, $preserveDescription): PageVersion {
             PageRoute::query()->lockForUpdate()->findOrFail($route->id);
 
             /** @var PageVersion|null $latest */
@@ -59,6 +60,7 @@ final class SaveDraftRevision
                 ])->values()->all();
             }
 
+            $description = $preserveDescription ? $latest?->description : $description;
             $description = $description !== null && trim($description) !== '' ? trim($description) : null;
             $fields ??= $latest?->fields;
             $media = app(MediaSelections::class);
