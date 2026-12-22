@@ -1,5 +1,8 @@
 <?php
 
+// An explicitly empty optional URL must not override the SMTP transport.
+$smtpUrl = env('MAIL_URL');
+
 return [
 
     /*
@@ -40,7 +43,7 @@ return [
         'smtp' => [
             'transport' => 'smtp',
             'scheme' => env('MAIL_SCHEME'),
-            'url' => env('MAIL_URL'),
+            'url' => $smtpUrl === '' ? null : $smtpUrl,
             'host' => env('MAIL_HOST', '127.0.0.1'),
             'port' => env('MAIL_PORT', 2525),
             'username' => env('MAIL_USERNAME'),
