@@ -168,7 +168,7 @@
 }
 
 /* A reordered homepage still needs clearance for the fixed mast. */
-#front .front:has(> :first-child:not(.fr-cover)) {
+#front[data-view='home'] .front:has(> :first-child:not(.fr-cover)) {
     padding-top: var(--bar);
 }
 #front .front > .fr-cover:not(:first-child) {
