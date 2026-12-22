@@ -151,6 +151,57 @@ final class ReviewedDraftInvoiceTaxEstimateTest extends TestCase
         $this->assertDatabaseCount('reviewed_invoice_tax_estimates', 1);
     }
 
+    public function test_postgres_archived_legal_entity_cannot_activate_or_calculate_but_keeps_history_and_can_revoke(): void
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Exact activated evidence requires PostgreSQL.');
+        }
+
+        [$owner, $org, $actor, $primary] = $this->fixture();
+        $sibling = app(CreateLegalEntity::class)->handle($org, $actor, ['name' => 'Fictional entity to archive', 'legal_form' => 'SARL', 'country' => $primary->country]);
+        $entity = app(LegalEntities::class)->find($org->id, $sibling->id);
+        $this->assertInstanceOf(LegalEntitySummary::class, $entity);
+        [, $authorMember] = $this->member($org, $actor, 'executive_director');
+        [$reviewer, $reviewerMember] = $this->member($org, $actor, 'executive_director');
+        $invoice = $this->invoice($org, $actor, $entity);
+        $policy = $this->tax($org, $entity, $authorMember);
+        $otherPolicy = $this->tax($org, $entity, $authorMember, '2026-05-01');
+        $base = "/work/{$org->slug}/finance";
+        $history = $base."/invoices/{$invoice->id}/reviewed-tax-estimates";
+        $activation = ['entity' => $entity->id, 'starts_on' => '2026-06-10', 'ends_on' => '2026-06-25'];
+        $estimate = ['entity' => $entity->id, 'treatment' => 'taxable', 'assessment_date' => '2026-06-10'];
+        $this->production();
+
+        foreach ([$policy, $otherPolicy] as $version) {
+            $review = $base."/tax-estimate-policies/{$version->id}/review";
+            $fingerprint = $this->actingAs($owner)->postJson($review, [
+                'entity' => $entity->id, 'reviewer_id' => $reviewerMember->id, 'assessment_date' => '2026-06-10',
+                'source_revision' => 'Fictional internal citation', 'basis' => 'exclusive_net', 'rounding_mode' => 'half_even', 'rounding_scale' => 4,
+            ])->assertCreated()->json('review.fingerprint');
+            $this->actingAs($reviewer)->postJson($review.'/decision', [
+                'entity' => $entity->id, 'fingerprint' => $fingerprint, 'decision' => 'approved',
+            ])->assertOk();
+        }
+
+        $active = $base."/tax-estimate-policies/{$policy->id}/internal-use";
+        $unactivated = $base."/tax-estimate-policies/{$otherPolicy->id}/internal-use";
+        $this->postJson($active.'/activate', $activation)->assertCreated();
+        $this->postJson($history, $estimate)->assertCreated()->assertJsonPath('estimate.estimatedTax', '17.1445');
+        $this->getJson($unactivated.'?entity='.$entity->id)->assertOk()->assertJsonPath('canActivate', true);
+        $this->actingAs($owner)->post("/work/{$org->slug}/access/entities/{$entity->id}/archive")->assertRedirect();
+        $this->assertDatabaseHas('legal_entities', ['id' => $entity->id, 'status' => 'archived']);
+
+        $this->actingAs($reviewer)->getJson($unactivated.'?entity='.$entity->id)->assertOk()->assertJsonPath('canActivate', false);
+        $this->postJson($unactivated.'/activate', $activation)->assertUnprocessable()->assertJsonValidationErrors('entity');
+        $this->postJson($history, $estimate)->assertUnprocessable()->assertJsonValidationErrors('entity');
+        $this->getJson($history.'?entity='.$entity->id)->assertOk()->assertJsonCount(1, 'estimates')
+            ->assertJsonPath('estimates.0.estimatedTax', '17.1445');
+        $this->postJson($active.'/revoke', ['entity' => $entity->id])->assertOk();
+        $this->assertDatabaseCount('reviewed_invoice_tax_activations', 1);
+        $this->assertDatabaseCount('reviewed_invoice_tax_revocations', 1);
+        $this->assertDatabaseCount('reviewed_invoice_tax_estimates', 1);
+    }
+
     private function production(): void
     {
         config(['app.env' => 'production', 'finance-estimates.reviewed_draft_tax_estimates' => true]);

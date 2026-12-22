@@ -61,7 +61,7 @@ final class ReviewedDraftInvoiceTaxEstimates
         $blocked = $this->blockedReason();
 
         return [
-            'canActivate' => $blocked === null && $activation === null && $authority !== null
+            'canActivate' => $entity->status === 'active' && $blocked === null && $activation === null && $authority !== null
                 && ! in_array($actor->user_id, [$authority['authorUserId'], $authority['requesterUserId']], true)
                 && ($policy->effective_to === null || $policy->effective_to->toDateString() >= now()->toDateString()),
             'reason' => $blocked,
@@ -76,6 +76,7 @@ final class ReviewedDraftInvoiceTaxEstimates
             $entity = $this->entity($org, $entityId, true);
             $actor = $this->manager($org, $actor, 'access.manage', true);
             $policy = $this->policy($org, $entityId, $versionId);
+            self::requireActiveEntity($entity);
             $this->requireEnabled();
             $authority = $this->authority($org, $entity, $policy);
             if ($authority === null || in_array($actor->user_id, [$authority['authorUserId'], $authority['requesterUserId']], true)) {
@@ -157,6 +158,7 @@ final class ReviewedDraftInvoiceTaxEstimates
             $invoice = $this->invoice($org, $entityId, $invoiceId, true);
             // Role assignments may have changed while this operation waited for the invoice.
             $this->manager($org, $actor, 'finance.manage');
+            self::requireActiveEntity($entity);
             $this->requireEnabled();
             if ($invoice->status !== 'draft' || $invoice->currency !== $entity->currency) {
                 throw ValidationException::withMessages(['invoice' => __('Select a saved draft in the legal entity’s currency.')]);
@@ -264,6 +266,13 @@ final class ReviewedDraftInvoiceTaxEstimates
         }
 
         return $authority;
+    }
+
+    private static function requireActiveEntity(LegalEntitySummary $entity): void
+    {
+        if ($entity->status !== 'active') {
+            throw ValidationException::withMessages(['entity' => __('Choose an active legal entity.')]);
+        }
     }
 
     private function requireEnabled(): void

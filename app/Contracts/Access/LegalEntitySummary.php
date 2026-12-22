@@ -15,6 +15,7 @@ final readonly class LegalEntitySummary
         public ?string $taxId,
         public ?string $registrationNumber,
         public bool $isPrimary,
+        public string $status,
         public ?string $address = null,
         public ?string $code = null,
     ) {}
