@@ -1,4 +1,4 @@
-import { brandMark } from '@/lib/media-slots';
+import { brandLogo, brandMark } from '@/lib/media-slots';
 
 export const formats = [
     'Letter',
@@ -48,6 +48,7 @@ export interface Brand {
     address: string;
     contact: string;
     footer: string;
+    tagline?: string | null;
     ink: string;
     accent: string;
     typeface: 'Georgia' | 'Arial' | 'Cambria';
@@ -103,6 +104,7 @@ export interface Template {
 }
 
 export interface StudioContact {
+    officialStationery: boolean;
     organisation: string;
     address: string;
     email: string;
@@ -121,15 +123,48 @@ export interface MergeGroup {
     rows: MergeSource[];
 }
 
-export function standardBrands(contact: StudioContact): Brand[] {
+const standardFooter =
+    'Building customised solutions that help people work better.';
+
+// The logo wordmark can extend wider when its preferred font is unavailable
+// inside the SVG image. Leave room past the final letter in all output formats.
+export const officialLogoCrop = {
+    width: 2000,
+    height: 520,
+    x: 90,
+    y: 140,
+    w: 1760,
+    h: 228,
+};
+
+export const legacyStationery = (brand: Brand): Brand =>
+    brand.tagline
+        ? { ...brand, tagline: undefined, footer: standardFooter }
+        : brand;
+
+export function standardBrands(
+    contact: StudioContact,
+    locale: string,
+): Brand[] {
     const letter: Brand = {
         id: 'classic',
         name: 'Stationery',
         organisation: contact.organisation || 'Elcomware',
         address: contact.address ?? '',
         contact: [contact.email, contact.phone].filter(Boolean).join('   ·   '),
-        footer: 'Building customised solutions that help people work better.',
+        footer:
+            contact.officialStationery && locale === 'fr'
+                ? 'Des solutions sur mesure pour mieux travailler.'
+                : standardFooter,
         logo: 'mark',
+        ...(contact.officialStationery
+            ? {
+                  tagline:
+                      locale === 'fr'
+                          ? 'Pensé pour votre métier'
+                          : 'Built for how you work',
+              }
+            : {}),
         ink: '#202932',
         accent: '#D4A853',
         typeface: 'Georgia',
@@ -233,5 +268,81 @@ export const starters: Template[] = [
     },
 ];
 
-export const markURL = (brand: Brand) =>
-    brand.logo === 'mark' ? brandMark() : brand.logo;
+type StarterContent = Pick<Template, 'title' | 'body' | 'closing'>;
+
+// Keep sample prose inside Document Studio instead of the shared UI translations.
+const frenchStarterContent = {
+    Letter: {
+        title: 'Confirmation de nos prochaines étapes',
+        body: 'Bonjour {{recipient}},\n\nMerci de nous avoir présenté le fonctionnement de votre équipe. Nous avons convenu de concentrer le travail sur la priorité suivante.\n\n{{objective}}\n\nMerci de nous indiquer qui pourra relire la première version et à quelle date.',
+        closing: 'Cordialement,',
+    },
+    Email: {
+        title: 'Suivi pour {{organisation}}',
+        body: 'Bonjour {{recipient}},\n\nJe reviens vers vous au sujet de votre demande.\n\n{{objective}}\n\nPour préparer notre échange, pourriez-vous nous transmettre un exemple de votre méthode actuelle ?',
+        closing: 'Bien cordialement,',
+    },
+    Report: {
+        title: '{{project}}',
+        body: '## Point sur le projet\n{{progress}}\n\n## Travaux réalisés\n{{completed}}\n\n## Risques et décisions\n{{risks}}\n\n## Prochaine étape\n{{next}}',
+        closing: 'Préparé par',
+    },
+    Publication: {
+        title: 'Comment tester un poste de travail partagé',
+        body: '## Commencez par une tâche courante\nDemandez à deux collègues travaillant à des horaires différents d’effectuer la même tâche au même poste. Observez ce que chacun déplace ou règle avant de commencer.\n\n## Notez les différences\n- Quelles commandes sont difficiles à atteindre ?\n- Chacun peut-il régler le siège et l’écran sans aide ?\n- L’un des deux doit-il demander un outil manquant ?\n\n## Essayez une amélioration\nModifiez un seul élément. Répétez l’essai avec les deux collègues et demandez-leur s’il faut conserver ce changement.',
+        closing: 'Rédigé par',
+    },
+    Proposal: {
+        title: 'Proposition pour {{organisation}}',
+        body: '## Vos besoins\n{{objective}}\n\n## Périmètre et honoraires\n{{items}}\n\n## Conditions et calendrier\n{{terms}}\n\n## Prochaine étape\nMerci de confirmer le périmètre proposé et de nous indiquer qui validera le travail.',
+        closing: 'Préparé par',
+    },
+    'Offer letter': {
+        title: 'Offre d’emploi',
+        body: 'Bonjour {{recipient}},\n\nNous avons le plaisir de vous proposer le poste de [role] dans [unit], à compter du [date].\n\n## Rémunération et avantages\n[Salaire de base, indemnités et avantages convenus.]\n\n## Réponse\nMerci de lire les conditions jointes et de nous transmettre votre réponse au plus tard le [date].',
+        closing: 'Sincères salutations,',
+    },
+    Contract: {
+        title: 'Conditions d’engagement',
+        body: '## Parties\n[Noms et adresses des deux parties.]\n\n## Périmètre et responsabilités\n[Services convenus, dates, modalités de relecture et critères d’achèvement.]\n\n## Conditions commerciales\n[Conditions approuvées.]\n\n## Signatures\n[Signataires autorisés, signatures et dates.]',
+        closing: 'Soumis à la relecture par',
+    },
+    Payslip: {
+        title: 'Bulletin de paie',
+        body: '## Période de paie\n[Dates de début et de fin.]\n\n## Gains\n[Salaire de base et indemnités.]\n\n## Retenues\n[Retenues détaillées.]\n\n## Net à payer\n[Montant approuvé et référence de paiement.]',
+        closing: 'Préparé par',
+    },
+} satisfies Record<Format, StarterContent>;
+
+/** Only built-in values seed a new draft; stored templates are always user content. */
+export function starterContent(
+    template: Template,
+    locale: string,
+): StarterContent {
+    const builtin = starters.find((starter) => starter === template);
+
+    if (locale === 'fr' && builtin) {
+        return frenchStarterContent[builtin.kind];
+    }
+
+    return {
+        title: template.title,
+        body: template.body,
+        closing: template.closing,
+    };
+}
+
+export const usesOfficialLockup = (brand: Brand) =>
+    brand.logo === 'mark' && Boolean(brand.tagline);
+
+export const separateOrganisationName = (brand: Brand) =>
+    brand.organisation.trim().toLowerCase() === 'elcomware'
+        ? ''
+        : brand.organisation;
+
+export const markURL = (brand: Brand, inverse = false) =>
+    usesOfficialLockup(brand)
+        ? brandLogo(inverse)
+        : brand.logo === 'mark'
+          ? brandMark()
+          : brand.logo;

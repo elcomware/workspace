@@ -46,9 +46,14 @@ import { escaped, plainBody } from '@/components/v11/documentMarkup';
 import {
     formats,
     formatPresentation,
+    legacyStationery,
     markURL,
+    officialLogoCrop,
+    separateOrganisationName,
     standardBrands,
+    starterContent,
     starters,
+    usesOfficialLockup,
     type Brand,
     type DocumentRecord,
     type Draft,
@@ -378,6 +383,10 @@ function StudioPaper({
     const formatter = useFormat();
     const { t } = useT();
     const b = d.brand;
+    const official = usesOfficialLockup(b);
+    const organisation = official
+        ? separateOrganisationName(b)
+        : b.organisation;
     const presentation = formatPresentation(d.kind);
     const sheets = d.body
         .split(
@@ -420,10 +429,35 @@ function StudioPaper({
                     key={index}
                 >
                     <header className="ds-letterhead">
-                        <div>
-                            {b.logo && <img alt="" src={markURL(b)} />}
-                            <strong dir="auto">{b.organisation}</strong>
-                        </div>
+                        {official ? (
+                            <div className="ds-official-identity">
+                                <svg
+                                    viewBox={[
+                                        officialLogoCrop.x,
+                                        officialLogoCrop.y,
+                                        officialLogoCrop.w,
+                                        officialLogoCrop.h,
+                                    ].join(' ')}
+                                    role="img"
+                                    aria-label="Elcomware"
+                                >
+                                    <image
+                                        href={markURL(b, b.layout === 'Band')}
+                                        width={officialLogoCrop.width}
+                                        height={officialLogoCrop.height}
+                                    />
+                                </svg>
+                                {organisation && (
+                                    <strong dir="auto">{organisation}</strong>
+                                )}
+                                <span dir="auto">{b.tagline}</span>
+                            </div>
+                        ) : (
+                            <div>
+                                {b.logo && <img alt="" src={markURL(b)} />}
+                                <strong dir="auto">{organisation}</strong>
+                            </div>
+                        )}
                         {b.address && <small dir="auto">{b.address}</small>}
                     </header>
                     <div className="ds-paper-heading">
@@ -572,7 +606,7 @@ function BrandChooser({
 
 /** Port of prototype office/DocumentStudio.tsx wired to DocumentsController. */
 export default function DocumentsIndex(props: Props) {
-    const { t } = useT();
+    const { t, locale } = useT();
     const formatter = useFormat();
     const {
         organization,
@@ -586,7 +620,10 @@ export default function DocumentsIndex(props: Props) {
         incoming: queryIncoming,
     } = props;
     const base = `/work/${organization.slug}/documents`;
-    const defaults = useMemo(() => standardBrands(contact), [contact]);
+    const defaults = useMemo(
+        () => standardBrands(contact, locale),
+        [contact, locale],
+    );
     const brands = useMemo(
         () => [...storedBrands, ...defaults],
         [storedBrands, defaults],
@@ -599,10 +636,12 @@ export default function DocumentsIndex(props: Props) {
     const defaultBrand = (key: string) =>
         brands.find((b) => b.id === key) ?? brands[0];
     const forTemplate = (t: Template) => {
-        const custom = starters.some((s) => s.id === t.id)
+        const builtin = starters.includes(t);
+        const custom = builtin
             ? storedBrands.find((b) => b.uses?.includes(t.kind))
             : undefined;
-        return custom ?? defaultBrand(t.brandId);
+        const choice = custom ?? defaultBrand(t.brandId);
+        return builtin ? choice : legacyStationery(choice);
     };
 
     const [initialIncoming] = useState<Incoming | undefined>(
@@ -612,12 +651,13 @@ export default function DocumentsIndex(props: Props) {
     function create(t: Template, input?: Incoming): Draft {
         const kind = input?.kind || t.kind;
         const fallback = starters.find((s) => s.kind === kind) ?? starters[0];
+        const sample = starterContent(input ? fallback : t, locale);
         return {
             kind,
             imported: !!input,
-            title: input?.title ?? t.title,
-            body: input ? escaped(input.body) : t.body,
-            closing: input ? fallback.closing : t.closing,
+            title: input?.title ?? sample.title,
+            body: input ? escaped(input.body) : sample.body,
+            closing: sample.closing,
             recipient: (input?.recipient ?? '').slice(0, 500),
             email: short(input?.email ?? '').replace(/[\r\n]/g, ''),
             date: today(),
@@ -633,9 +673,12 @@ export default function DocumentsIndex(props: Props) {
     ): Draft {
         const fallbackTemplate =
             starters.find((s) => s.kind === raw.kind) ?? starters[0];
+        const fallback = forTemplate(fallbackTemplate);
         return {
             ...raw,
-            brand: raw.brand ?? forTemplate(fallbackTemplate),
+            // Older revisions without a snapshot keep their original fallback
+            // letterhead rather than acquiring the new starter cover.
+            brand: raw.brand ?? legacyStationery(fallback),
         };
     }
 
@@ -873,6 +916,7 @@ export default function DocumentsIndex(props: Props) {
                     address: readyDraft.brand.address,
                     contact: readyDraft.brand.contact,
                     footer: readyDraft.brand.footer,
+                    tagline: readyDraft.brand.tagline,
                     ink: readyDraft.brand.ink,
                     accent: readyDraft.brand.accent,
                     typeface: readyDraft.brand.typeface,

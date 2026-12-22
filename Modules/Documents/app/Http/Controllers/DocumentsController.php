@@ -170,6 +170,7 @@ final class DocumentsController
             'draft.brand.address' => ['nullable', 'string', 'max:500'],
             'draft.brand.contact' => ['nullable', 'string', 'max:500'],
             'draft.brand.footer' => ['nullable', 'string', 'max:500'],
+            'draft.brand.tagline' => ['nullable', 'string', 'max:120', Rule::prohibitedIf($organization->slug !== config('app.public_site_organization', 'elcomware-studio'))],
             'draft.brand.ink' => ['required', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'draft.brand.accent' => ['required', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'draft.brand.typeface' => ['required', Rule::in(['Georgia', 'Arial', 'Cambria'])],
