@@ -216,6 +216,45 @@ final class IssuedInvoiceTaxBillingReadTest extends TestCase
         $this->assertSame(['state' => 'unavailable'], $row['payments'][0]['readAmount']);
     }
 
+    public function test_dashboard_reuses_the_authorized_billing_list_when_building_report_postings(): void
+    {
+        [, $org, $actor, $entity] = $this->fixture();
+        $frozen = $this->invoice($org, $actor, $entity);
+        $this->frozenFixture($org, $actor, $entity, $frozen);
+        $legacy = $this->invoice($org, $actor, $entity, 'TEST-LEGACY');
+        $payment = DB::table('payments')->insertGetId([
+            'organization_id' => $org->id, 'account_id' => $frozen->account_id, 'reference' => 'SYNTHETIC-REPORT-RECEIPT',
+            'currency' => $frozen->currency, 'paid_on' => '2026-06-10', 'method' => 'bank', 'amount' => '1.0001', 'recorded_by' => $actor->id,
+        ]);
+        DB::table('allocations')->insert(['organization_id' => $org->id, 'payment_id' => $payment, 'invoice_id' => $frozen->id, 'amount' => '1.0001']);
+        $book = app(BillingBook::class);
+        $expectedPostings = $book->postings($org->id, $entity->id, $entity->isPrimary, $book->invoices($org->id, $entity->id));
+        $this->assertTrue(collect($expectedPostings)->contains(fn (array $row): bool => $row['kind'] === 'Receipt' && $row['invoiceId'] === (string) $frozen->id));
+        foreach ([['finance.manage'], ['people.manage']] as $permissions) {
+            $expectedInvoices = $book->invoices($org->id, $entity->id, in_array('finance.manage', $permissions, true));
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            try {
+                $result = app(FinanceDashboardData::class)->billing($org, $entity, $permissions, true);
+                $queries = DB::getQueryLog();
+            } finally {
+                DB::disableQueryLog();
+            }
+            $this->assertSame($expectedPostings, $result['postings']);
+            $visible = array_map(static function (array $row): array {
+                unset($row['client']);
+
+                return $row;
+            }, $result['invoices']);
+            $this->assertSame($expectedInvoices, $visible);
+            $this->assertContains((string) $legacy->id, array_column($visible, 'id'));
+            $this->assertCount(1, array_filter($queries, static fn (array $query): bool => preg_match('/^select \\* from "invoices" /i', $query['query']) === 1));
+            $this->assertCount(1, array_filter($queries, static fn (array $query): bool => preg_match('/^select \\* from "invoice_lines" /i', $query['query']) === 1));
+            $this->assertCount(1, array_filter($queries, static fn (array $query): bool => preg_match('/^select \\* from "allocations" /i', $query['query']) === 1));
+            $this->assertCount(1, array_filter($queries, static fn (array $query): bool => preg_match('/^select \\* from "payments" /i', $query['query']) === 1));
+        }
+    }
+
     /** @return array{int,int} */
     private function frozenFixture(Organization $org, Membership $actor, LegalEntitySummary $entity, Invoice $invoice): array
     {

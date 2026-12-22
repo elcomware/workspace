@@ -10,7 +10,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 [$script,$repo,$path,$mode,$locale] = $argv;
-if (! is_dir($repo) || ! in_array($mode, ['html', 'inertia'], true) || ! in_array($locale, ['en', 'fr'], true) || ! preg_match('#^/(?:dashboard(?:\?view=(?:mine|notebook))?|work(?:/elcomware-studio/[a-z0-9/-]+)?(?:\?(?:view|section|tab)=[a-z-]+)?|media|settings/(?:profile|security|appearance))$#D', $path)) {
+$financeReport = preg_match('#^/work/elcomware-studio/finance\?section=reports&view=(?:health|projects|ratios|postings)$#D', $path) === 1;
+if (! is_dir($repo) || ! in_array($mode, ['html', 'inertia'], true) || ! in_array($locale, ['en', 'fr'], true) || (! $financeReport && ! preg_match('#^/(?:dashboard(?:\?view=(?:mine|notebook))?|work(?:/elcomware-studio/[a-z0-9/-]+)?(?:\?(?:view|section|tab)=[a-z-]+)?|media|settings/(?:profile|security|appearance))$#D', $path))) {
     exit(2);
 }
 if (getenv('APP_ENV') !== 'testing' || getenv('DB_DATABASE') !== 'elcomware_freshcheck') {
@@ -67,6 +68,10 @@ foreach ($props as $key => $value) {
 }arsort($fingerprints);
 arsort($propSizes);
 $result = ['path' => $path, 'mode' => $mode, 'locale' => $locale, 'status' => $response->getStatusCode(), 'component' => $data['component'] ?? null, 'queries' => $count, 'sql_ms' => round($sqlMs, 2), 'kernel_ms' => round($elapsed, 2), 'body_bytes' => is_string($body) ? strlen($body) : null, 'peak_delta_bytes' => max(0, memory_get_peak_usage(true) - $before), 'repeated_fingerprint_max' => $fingerprints ? max($fingerprints) : 0, 'prop_sizes' => $propSizes];
+if (($data['component'] ?? null) === 'finance/index') {
+    $result['resolved_section'] = $props['section'] ?? null;
+    $result['resolved_report_view'] = $props['data']['reportView'] ?? null;
+}
 echo json_encode($result, JSON_UNESCAPED_SLASHES).PHP_EOL;
 $kernel->terminate($request, $response);
 exit($result['status'] === 200 && ($mode !== 'inertia' || is_string($result['component'])) ? 0 : 6);
