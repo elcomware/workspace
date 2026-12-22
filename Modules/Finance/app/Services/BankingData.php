@@ -10,8 +10,8 @@ final class BankingData
 {
     public function __construct(private readonly LedgerReports $reports) {}
 
-    /** @return array{accounts: list<array<string, mixed>>, transactions: array<int, array<string, mixed>>, total: string} */
-    public function forEntity(int $organizationId, int $entityId, string $asAt): array
+    /** @return array{accounts: list<array<string, mixed>>, transactions: array<int, array<string, mixed>>, total: string, importAccounts: list<array{id: int, name: string, currency: string, maskedNumber: string}>} */
+    public function forEntity(int $organizationId, int $entityId, string $asAt, ?string $importCurrency = null): array
     {
         $sums = $this->reports->sums($organizationId, $entityId, '1900-01-01', $asAt);
         $balance = static function (int $id) use ($sums): string {
@@ -48,12 +48,19 @@ final class BankingData
             ->join('bank_accounts as b', fn ($j) => $j->on('b.id', '=', 't.bank_id')->on('b.organization_id', '=', 't.organization_id'))
             ->where('t.organization_id', $organizationId)->where('b.legal_entity_id', $entityId)->where('t.booked_on', '<=', $asAt)
             ->orderByDesc('t.booked_on')->orderByDesc('t.id')->limit(200)
-            ->get(['t.id', 't.booked_on', 't.reference', 't.amount', 't.entry_id', 'b.name as bank'])
+            ->get(['t.id', 't.booked_on', 't.reference', 't.amount', 't.entry_id', 'b.name as bank', 'b.currency', 'b.id as bank_id'])
             ->map(static fn (object $r): array => [
                 'id' => (int) $r->id, 'date' => substr((string) $r->booked_on, 0, 10), 'reference' => $r->reference, 'bank' => $r->bank,
-                'amount' => Money::of($r->amount), 'entryId' => $r->entry_id !== null ? (int) $r->entry_id : null,
+                'amount' => Money::of($r->amount), 'currency' => (string) $r->currency, 'bankId' => (int) $r->bank_id, 'entryId' => $r->entry_id !== null ? (int) $r->entry_id : null,
             ])->values()->all();
 
-        return ['accounts' => $accounts, 'transactions' => $transactions, 'total' => $total];
+        $importAccounts = $importCurrency !== null && preg_match('/^[A-Z]{3}$/D', $importCurrency) === 1
+            ? $banks->filter(static fn (object $bank): bool => $bank->currency === $importCurrency)
+                ->map(static fn (object $bank): array => [
+                    'id' => (int) $bank->id, 'name' => (string) $bank->name, 'currency' => (string) $bank->currency, 'maskedNumber' => (string) $bank->masked_number,
+                ])->values()->all()
+            : [];
+
+        return ['accounts' => $accounts, 'transactions' => $transactions, 'total' => $total, 'importAccounts' => array_values($importAccounts)];
     }
 }

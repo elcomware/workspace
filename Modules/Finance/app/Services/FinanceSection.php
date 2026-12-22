@@ -72,7 +72,10 @@ final class FinanceSection
 
         return match ($section) {
             'overview' => $this->overview->forEntity($org, $entity->id, $today, $entity->fiscalYearStartMonth),
-            'banking' => $this->banking->forEntity($org, $entity->id, $today),
+            'banking' => $this->banking->forEntity(
+                $org, $entity->id, $today,
+                in_array('finance.manage', $permissions, true) || in_array('access.manage', $permissions, true) ? $entity->currency : null,
+            ),
             'assets' => $this->assets->forEntity($org, $entity->id),
             'periods' => $this->periods->forEntity($org, $entity->id) + ['today' => $today],
             'chart' => ['accounts' => $this->chart->accounts($organization, $entity, $today), 'asAt' => $today],
