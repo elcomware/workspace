@@ -6,7 +6,13 @@ import {
     type Inline,
     type Line,
 } from '@/components/v11/documentMarkup';
-import { markURL, type Draft } from './document-brand';
+import {
+    markURL,
+    officialLogoCrop,
+    separateOrganisationName,
+    usesOfficialLockup,
+    type Draft,
+} from './document-brand';
 
 const encoder = new TextEncoder();
 function stripXmlControls(s: string): string {
@@ -45,6 +51,7 @@ export function plainText(formatter: Formatter, d: Draft) {
     const { brand } = d;
     return [
         brand.organisation,
+        ...(usesOfficialLockup(brand) && brand.tagline ? [brand.tagline] : []),
         brand.address,
         brand.contact,
         '',
@@ -75,24 +82,29 @@ export const downloadDraft = (title: string, ext: string, data: Blob) => {
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 };
 
-export async function rasterLogo(src: string): Promise<string> {
+export async function rasterLogo(
+    src: string,
+    official = false,
+): Promise<string> {
     if (!src) return '';
     const img = new Image();
     img.src = src;
     await img.decode();
     if (!img.naturalHeight || !img.naturalWidth) throw Error('Invalid image');
-    for (const w of [392, 240, 144, 96]) {
-        const scale = Math.min(
-            1,
-            w / img.naturalWidth,
-            Math.round(w * 0.5) / img.naturalHeight,
-        );
+    // Match the Studio's cropped official SVG, while leaving custom logos intact.
+    const { x, y, w, h, width, height } = officialLogoCrop;
+    const sx = official ? (x / width) * img.naturalWidth : 0;
+    const sy = official ? (y / height) * img.naturalHeight : 0;
+    const sw = official ? (w / width) * img.naturalWidth : img.naturalWidth;
+    const sh = official ? (h / height) * img.naturalHeight : img.naturalHeight;
+    for (const limit of [392, 240, 144, 96]) {
+        const scale = Math.min(1, limit / sw, Math.round(limit * 0.5) / sh);
         const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
-        canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        canvas.width = Math.max(1, Math.round(sw * scale));
+        canvas.height = Math.max(1, Math.round(sh * scale));
         canvas
             .getContext('2d')!
-            .drawImage(img, 0, 0, canvas.width, canvas.height);
+            .drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
         const data = canvas.toDataURL('image/png');
         if (data.length <= 32000) return data;
     }
@@ -101,12 +113,20 @@ export async function rasterLogo(src: string): Promise<string> {
 
 export function emailDraft(formatter: Formatter, d: Draft, png: string) {
     const b = d.brand;
+    const official = usesOfficialLockup(b);
     const badge = png
-        ? '<img height="42" src="cid:studio-logo@elcomware.example" alt="" style="vertical-align:middle"> '
+        ? `<img height="${official ? 25 : 42}" src="cid:studio-logo@elcomware.example" alt="${official ? 'Elcomware' : ''}" style="vertical-align:middle"> `
         : '';
+    const organisation =
+        official && png ? separateOrganisationName(b) : b.organisation;
+    const identity = organisation
+        ? '<strong>' + xml(organisation) + '</strong>'
+        : '';
+    const tagline =
+        official && b.tagline ? '<div>' + xml(b.tagline) + '</div>' : '';
     const rows = bodyHTML(d.body, 'email');
     const band = b.layout === 'Band';
-    const html = `<!doctype html><html><body><div style="max-width:660px;color:${b.ink};font:16px/1.6 ${b.typeface},sans-serif"><div style="padding:12px;border-bottom:3px solid ${b.accent};${band ? 'background:' + b.ink + ';color:white' : ''}">${badge}<strong>${xml(b.organisation)}</strong></div><p style="font-size:13px">${xml(d.reference)} &nbsp; ${xml(dateLabel(formatter, d.date))}</p>${rows}<p>${xml(d.closing)}<br><strong>${xml(d.signer)}</strong><br>${xml(d.role)}</p><div style="border-top:1px solid ${b.accent};padding-top:12px;font-size:13px">${[b.address, b.contact, b.footer].map(xml).join('<br>')}</div></div></body></html>`;
+    const html = `<!doctype html><html><body><div style="max-width:660px;color:${b.ink};font:16px/1.6 ${b.typeface},sans-serif"><div style="padding:12px;border-bottom:3px solid ${b.accent};${band ? 'background:' + b.ink + ';color:white' : ''}">${badge}${identity}${tagline}</div><p style="font-size:13px">${xml(d.reference)} &nbsp; ${xml(dateLabel(formatter, d.date))}</p>${rows}<p>${xml(d.closing)}<br><strong>${xml(d.signer)}</strong><br>${xml(d.role)}</p><div style="border-top:1px solid ${b.accent};padding-top:12px;font-size:13px">${[b.address, b.contact, b.footer].map(xml).join('<br>')}</div></div></body></html>`;
     const outer = 'rel_' + crypto.randomUUID(),
         alt = 'alt_' + crypto.randomUUID();
     const lines = [
@@ -252,6 +272,7 @@ export function wordFile(formatter: Formatter, d: Draft, png: string) {
                 '"/>',
             'xmlns="' + ns + '/package/2006/relationships"',
         );
+    const official = usesOfficialLockup(b);
     let picture = '';
     const files: Record<string, string | Uint8Array> = {
         '[Content_Types].xml': root(
@@ -275,7 +296,7 @@ export function wordFile(formatter: Formatter, d: Draft, png: string) {
             'media/logo.png',
         );
         files['word/media/logo.png'] = bytes;
-        picture = `<w:r><w:drawing><wp:inline><wp:extent ${dim}/><wp:docPr id="1" name="Logo"/><a:graphic><a:graphicData uri="${ns}/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="2" name="logo.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${dim}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+        picture = `<w:r><w:drawing><wp:inline><wp:extent ${dim}/><wp:docPr id="1" name="Logo"${official ? ' descr="Elcomware"' : ''}/><a:graphic><a:graphicData uri="${ns}/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="2" name="logo.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${dim}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
     }
     const para = (
         text: string,
@@ -350,19 +371,32 @@ export function wordFile(formatter: Formatter, d: Draft, png: string) {
     const rule = (side: string) =>
         `<w:pBdr><w:${side} w:val="single" w:sz="12" w:space="6" w:color="${accent}"/></w:pBdr>`;
     const band = b.layout === 'Band';
+    const organisation =
+        official && picture ? separateOrganisationName(b) : b.organisation;
+    const headerShading = band ? '<w:shd w:fill="' + ink + '"/>' : '';
     files['word/document.xml'] = root(
         'w:document',
         '<w:body>' +
             [
                 para(
-                    (picture ? '   ' : '') + b.organisation,
+                    (picture && organisation ? '   ' : '') + organisation,
                     28,
                     true,
-                    rule('bottom') +
-                        (band ? '<w:shd w:fill="' + ink + '"/>' : ''),
+                    (official && b.tagline ? '' : rule('bottom')) +
+                        headerShading,
                     picture,
                     band ? 'FFFFFF' : ink,
                 ),
+                official && b.tagline
+                    ? para(
+                          b.tagline,
+                          18,
+                          false,
+                          rule('bottom') + headerShading,
+                          '',
+                          band ? 'FFFFFF' : ink,
+                      )
+                    : '',
                 para(
                     [b.address, b.contact].filter(Boolean).join('   ·   '),
                     18,
@@ -407,7 +441,10 @@ export async function exportDraft(
     d: Draft,
     ext: 'docx' | 'eml',
 ) {
-    const png = await rasterLogo(markURL(d.brand));
+    const png = await rasterLogo(
+        markURL(d.brand, d.brand.layout === 'Band'),
+        usesOfficialLockup(d.brand),
+    );
     const blob =
         ext === 'docx'
             ? wordFile(formatter, d, png)

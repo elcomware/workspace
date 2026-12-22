@@ -90,6 +90,7 @@ final class DocumentsDashboardData
                 'role' => $this->roles->primaryRoleTitle($membership->user_id, $organization->id) ?? '',
             ],
             'contact' => [
+                'officialStationery' => $organization->slug === config('app.public_site_organization', 'elcomware-studio'),
                 'organisation' => $contact !== null && $contact->organisation !== '' ? $contact->organisation : $organization->name,
                 'address' => $contact->address ?? '',
                 'email' => $contact->email ?? '',

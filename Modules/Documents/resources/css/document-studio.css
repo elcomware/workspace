@@ -995,6 +995,26 @@ html .ws-root .ds-nav .suite-tabs button[aria-pressed='true'] {
     margin-block-end: 1.8em;
     padding-block-end: 1.15em;
 }
+.ds-paper header > .ds-official-identity {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.3em;
+}
+.ds-official-identity svg {
+    display: block;
+    inline-size: 10.5em;
+    max-inline-size: 100%;
+    block-size: auto;
+}
+.ds-official-identity span,
+.ds-paper .ds-official-identity strong {
+    font:
+        600 0.83em/1.32 Arial,
+        sans-serif;
+    letter-spacing: normal;
+    text-transform: none;
+}
 .ds-paper.ds-Band .ds-letterhead {
     padding: 1.15em 1.4em;
 }
