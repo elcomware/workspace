@@ -133,7 +133,7 @@ function field(data: FormData, name: string): string {
 
 function sourceData(data: FormData): Payload {
     return {
-        provenance: field(data, 'provenance'),
+        provenance: field(data, 'provenance') || 'unverified',
         source_reference: field(data, 'source_reference'),
         effective_from: field(data, 'effective_from'),
         effective_to: field(data, 'effective_to') || null,
@@ -157,15 +157,19 @@ function SourceFields({ setup }: { setup: Setup }) {
                 {t('Effective to (optional)')}
                 <input type="date" name="effective_to" />
             </label>
-            <label>
-                {t('Source type')}
-                <select name="provenance" required defaultValue="unverified">
-                    <option value="unverified">{t('Unverified')}</option>
-                    {setup.canUseSynthetic && (
-                        <option value="synthetic">{t('Synthetic')}</option>
-                    )}
-                </select>
-            </label>
+            {setup.canUseSynthetic && (
+                <label>
+                    {t('Source type')}
+                    <select
+                        name="provenance"
+                        required
+                        defaultValue="unverified"
+                    >
+                        <option value="unverified">{t('Cited source')}</option>
+                        <option value="synthetic">{t('Example')}</option>
+                    </select>
+                </label>
+            )}
             <label className="payroll-estimate-wide">
                 <span className="payroll-estimate-with-help">
                     {t('Source reference')}
@@ -319,7 +323,7 @@ function ParameterEditor({ setup, base, onSaved }: EditorProps) {
             description={
                 setup.parametersState === 'unconfigured'
                     ? t('No parameter is configured for this date.')
-                    : t('Configured for this date. Sources remain unverified.')
+                    : t('Settings effective on the selected date.')
             }
         >
             <form className="payroll-estimate-form" onSubmit={save}>
@@ -387,7 +391,7 @@ function ParameterHistory({
     const active = new Set(setup.activeParameters.map((p) => p.id));
     return (
         <details className="payroll-estimate-history">
-            <summary>{t('Recent parameter versions')}</summary>
+            <summary>{t('Version history')}</summary>
             <dl className="payroll-estimate-plain">
                 {setup.versions.map((parameter) => (
                     <div key={parameter.id}>
@@ -404,10 +408,8 @@ function ParameterHistory({
                             {parameter.effectiveTo
                                 ? ' – ' + f.date(parameter.effectiveTo)
                                 : ''}
-                            {' · '}
-                            {parameter.provenance === 'synthetic'
-                                ? t('Synthetic')
-                                : t('Unverified')}
+                            {parameter.provenance === 'synthetic' &&
+                                ' · ' + t('Example')}
                             {active.has(parameter.id) &&
                                 ' · ' + t('Effective on selected date')}
                         </dd>
@@ -469,15 +471,11 @@ function Preview({ setup, base }: { setup: Setup; base: string }) {
     return (
         <Panel
             title={t('Component estimate')}
-            description={t(
-                'One component only. Not net pay or statutory advice.',
-            )}
+            description={t('Review one pay component at a time.')}
         >
             {!setup.canPreview ? (
                 <p className="payroll-estimate-notice">
-                    {t(
-                        'Previews are blocked outside development. Recorded settings are not verified for live use.',
-                    )}
+                    {t('Payroll estimates are unavailable.')}
                 </p>
             ) : (
                 <form className="payroll-estimate-form" onSubmit={preview}>
@@ -586,20 +584,16 @@ function Preview({ setup, base }: { setup: Setup; base: string }) {
                             <dt>{t('Parameter source')}</dt>
                             <dd>
                                 {result.parameter.sourceReference}
-                                {' · '}
-                                {result.parameter.provenance === 'synthetic'
-                                    ? t('Synthetic')
-                                    : t('Unverified')}
+                                {result.parameter.provenance === 'synthetic' &&
+                                    ' · ' + t('Example')}
                             </dd>
                         </div>
                         <div>
                             <dt>{t('Employer assertion')}</dt>
                             <dd>
                                 #{result.employerAssertionId}
-                                {' · '}
-                                {result.employerProvenance === 'synthetic'
-                                    ? t('Synthetic')
-                                    : t('Unverified')}
+                                {result.employerProvenance === 'synthetic' &&
+                                    ' · ' + t('Example')}
                             </dd>
                         </div>
                     </dl>
@@ -687,9 +681,12 @@ export function EstimateDesk({
                 <div>
                     <h1>{t('Draft payroll estimates')}</h1>
                     <p>
-                        {t(
-                            'Separate from payroll vouchers and payments. Values are not verified for payroll.',
-                        )}
+                        {t('Plan pay components before preparing vouchers.')}{' '}
+                        <HelpTip label={t('About effective dates')}>
+                            {t(
+                                'New versions apply from their effective date. Saved estimates keep their original settings.',
+                            )}
+                        </HelpTip>
                     </p>
                 </div>
                 <Button variant="secondary" onClick={back}>

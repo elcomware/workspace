@@ -1,6 +1,7 @@
 import { Button } from '@/components/v11/Button';
 import { StatusChip } from '@/components/v11/Controls';
 import { FinancialConfigurationReview } from '@/components/v11/FinancialConfigurationReview';
+import { HelpTip } from '@/components/v11/HelpTip';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { X } from 'lucide-react';
@@ -176,8 +177,6 @@ export function InvoiceTaxEstimate({
         exempt: t('Exempt'),
         out_of_scope: t('Out of scope'),
     };
-    const provenanceLabel = (value: Provenance) =>
-        value === 'synthetic' ? t('Synthetic test data') : t('Unverified');
     const percent = (value: string) => `${f.decimal(value)} %`;
     const draft = loaded?.draft;
     const snapshot = draft?.estimate;
@@ -259,7 +258,12 @@ export function InvoiceTaxEstimate({
                             </h2>
                             <p>
                                 {entity.name}
-                                {invoice ? ' · ' + invoice.title : ''}
+                                {invoice ? ' · ' + invoice.title : ''}{' '}
+                                <HelpTip label={t('About tax estimates')}>
+                                    {t(
+                                        'Estimates do not change invoice totals.',
+                                    )}
+                                </HelpTip>
                             </p>
                         </div>
                         <Button
@@ -272,11 +276,6 @@ export function InvoiceTaxEstimate({
                             <X size={16} aria-hidden="true" />
                         </Button>
                     </header>
-                    <p className="inv-tax-note">
-                        {t(
-                            'For planning only. Does not change invoices, payments, or postings.',
-                        )}
-                    </p>
                     {loading && (
                         <p role="status">{t('Loading tax estimate data…')}</p>
                     )}
@@ -305,14 +304,14 @@ export function InvoiceTaxEstimate({
                         >
                             <div className="inv-tax-title-line">
                                 <h3>{t('Saved estimate')}</h3>
-                                <StatusChip
-                                    value={provenanceLabel(snapshot.provenance)}
-                                />
+                                {snapshot.provenance === 'synthetic' && (
+                                    <StatusChip value={t('Example')} />
+                                )}
                             </div>
                             {draft?.state === 'stale' && (
                                 <p>
                                     {t(
-                                        'This estimate is out of date. It does not reflect the current draft or setting.',
+                                        'The draft or its settings changed. Recalculate when ready.',
                                     )}
                                 </p>
                             )}
@@ -363,11 +362,7 @@ export function InvoiceTaxEstimate({
                         </p>
                     )}
                     {policies && !policies.canEstimate && (
-                        <p>
-                            {t(
-                                'Tax estimates are disabled in production. Recorded settings are not approved tax rules.',
-                            )}
-                        </p>
+                        <p>{t('Tax estimates are unavailable.')}</p>
                     )}
 
                     {policies &&
@@ -450,7 +445,7 @@ export function InvoiceTaxEstimate({
                                     from === policies.assessmentDate && (
                                         <p>
                                             {t(
-                                                'No setting applies to this treatment on this date. Missing setup is not a zero rate.',
+                                                'No setting applies on this date.',
                                             )}
                                         </p>
                                     )}
@@ -470,12 +465,10 @@ export function InvoiceTaxEstimate({
                                                     disabled={busy}
                                                 >
                                                     <option value="unverified">
-                                                        {t('Unverified')}
+                                                        {t('Cited source')}
                                                     </option>
                                                     <option value="synthetic">
-                                                        {t(
-                                                            'Synthetic test data',
-                                                        )}
+                                                        {t('Example')}
                                                     </option>
                                                 </select>
                                             </label>
@@ -525,13 +518,16 @@ export function InvoiceTaxEstimate({
 
                     {!draftUrl && policies && (
                         <details className="inv-tax-settings">
-                            <summary>
-                                {t('Current settings and history')}
-                            </summary>
+                            <summary>{t('Version history')}</summary>
                             <p>
                                 {t('Settings on :date', {
                                     date: f.date(policies.assessmentDate),
-                                })}
+                                })}{' '}
+                                <HelpTip label={t('About effective dates')}>
+                                    {t(
+                                        'New versions apply from their effective date. Saved estimates keep their original settings.',
+                                    )}
+                                </HelpTip>
                             </p>
                             <dl>
                                 {treatments.map((value) => {
@@ -542,7 +538,7 @@ export function InvoiceTaxEstimate({
                                             <dt>{labels[value]}</dt>
                                             <dd>
                                                 {policy
-                                                    ? `${percent(policy.rate)} · ${provenanceLabel(policy.provenance)}`
+                                                    ? `${percent(policy.rate)}${policy.provenance === 'synthetic' ? ' · ' + t('Example') : ''}`
                                                     : t('Not configured')}
                                             </dd>
                                         </div>
@@ -558,10 +554,10 @@ export function InvoiceTaxEstimate({
                                                 {percent(policy.rate)}
                                             </strong>
                                             <small>
-                                                {provenanceLabel(
-                                                    policy.provenance,
-                                                )}{' '}
-                                                · {f.date(policy.effectiveFrom)}
+                                                {policy.provenance ===
+                                                    'synthetic' &&
+                                                    t('Example') + ' · '}
+                                                {f.date(policy.effectiveFrom)}
                                                 {policy.effectiveTo
                                                     ? ' – ' +
                                                       f.date(policy.effectiveTo)
