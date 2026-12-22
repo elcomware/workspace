@@ -2,6 +2,7 @@
 
 namespace Modules\Access\Http\Controllers;
 
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -16,18 +17,13 @@ final class InvitationRedemptionController
     {
         $invitation = Invitation::query()
             ->where('token_hash', hash('sha256', $token))
-            ->with(['organization:id,name,slug', 'role:id,title'])
             ->first();
 
         $user = $request->user();
 
-        if (! $invitation || Str::lower($user->email) !== Str::lower($invitation->email)) {
-            return Inertia::render('access/invitation', [
-                'token' => '',
-                'status' => 'invalid',
-                'invitation' => null,
-                'emailMatches' => false,
-            ]);
+        if (! $user instanceof User || ! $user->hasVerifiedEmail() || ! $invitation
+            || Str::lower($user->email) !== Str::lower($invitation->email)) {
+            return $this->unavailable('invalid');
         }
 
         $status = match (true) {
@@ -36,9 +32,15 @@ final class InvitationRedemptionController
             default => 'valid',
         };
 
+        if ($status !== 'valid') {
+            return $this->unavailable($status);
+        }
+
+        $invitation->loadMissing(['organization:id,name', 'role:id,title']);
+
         return Inertia::render('access/invitation', [
             'token' => $token,
-            'status' => $status,
+            'status' => 'valid',
             'invitation' => [
                 'organization_name' => $invitation->organization->name,
                 'role_title' => $invitation->role->title,
@@ -46,6 +48,16 @@ final class InvitationRedemptionController
                 'expires_at' => $invitation->expires_at->toISOString(),
             ],
             'emailMatches' => true,
+        ]);
+    }
+
+    private function unavailable(string $status): Response
+    {
+        return Inertia::render('access/invitation', [
+            'token' => '',
+            'status' => $status,
+            'invitation' => null,
+            'emailMatches' => false,
         ]);
     }
 
