@@ -50,6 +50,8 @@ export type DataColumn<T> = {
     render?: (row: T) => ReactNode;
     /** Offer a tick-box value filter for this column. */
     filter?: boolean;
+    /** Display/search text for a filter option. Its canonical value is still used for selection and queries. */
+    facetLabel?: (value: string) => string;
     /** Allow sorting by this heading (default true). */
     sortable?: boolean;
     /** Start hidden until the user ticks it in the column chooser. */
@@ -301,20 +303,30 @@ function Popover({
 function FacetFilter({
     label,
     options,
+    facetLabel,
     selected,
     onChange,
 }: {
     label: string;
     options: { value: string; count?: number }[];
+    facetLabel?: (value: string) => string;
     selected: string[];
     onChange: (values: string[]) => void;
 }) {
     const { t } = useT();
     const [find, setFind] = useState('');
     const needle = norm(find);
+    const labeled = options.map((option) => ({
+        ...option,
+        label: facetLabel?.(option.value) ?? option.value,
+    }));
     const shown = needle
-        ? options.filter((o) => norm(o.value).includes(needle))
-        : options;
+        ? labeled.filter(
+              (option) =>
+                  norm(option.label).includes(needle) ||
+                  norm(option.value).includes(needle),
+          )
+        : labeled;
     const chosen = new Set(selected);
     return (
         <Popover
@@ -380,7 +392,7 @@ function FacetFilter({
                                     )
                                 }
                             />
-                            <span>{o.value}</span>
+                            <span>{o.label}</span>
                             {o.count !== undefined && <small>{o.count}</small>}
                         </label>
                     </li>
@@ -1026,6 +1038,7 @@ export function DataTable<T extends { id: RowId }>({
                             key={col.key}
                             label={col.label}
                             options={facets[col.key] ?? []}
+                            facetLabel={col.facetLabel}
                             selected={q.filters[col.key] ?? []}
                             onChange={(values) =>
                                 narrowed({
