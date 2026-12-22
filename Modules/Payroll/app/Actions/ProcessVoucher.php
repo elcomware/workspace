@@ -38,11 +38,12 @@ final class ProcessVoucher
         return DB::transaction(function () use ($organization, $actor, $term, $starts, $bonus, $notes, $submit): Payslip {
             $run = $this->runs->openRun($organization, $actor, $starts->toDateString(), $starts->copy()->endOfMonth()->toDateString(), $term->currency);
             $existing = Payslip::query()->where('organization_id', $organization->id)->where('run_id', $run->id)->where('contract_id', $term->contractId)->lockForUpdate()->first();
+            $this->runs->assertMayPrepare($organization, $actor);
             if ($existing !== null && ! in_array($existing->status, ['draft', 'returned'], true)) {
                 throw ValidationException::withMessages(['status' => 'This voucher is with Finance and can no longer be edited.']);
             }
             $status = $submit ? 'submitted' : 'draft';
-            $payslip = $this->runs->writePayslip($organization, $actor, $run, $term, $bonus, [
+            $payslip = $this->runs->writePayslip($organization, $actor, $run, $term, $existing, $bonus, [
                 'status' => $status,
                 'notes' => $notes !== '' ? $notes : null,
                 'comment' => null,

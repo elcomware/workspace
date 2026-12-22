@@ -2,6 +2,7 @@
 
 namespace Modules\Payroll\Actions;
 
+use App\Contracts\Access\AccessControl;
 use App\Contracts\Access\Approvals;
 use App\Contracts\Access\AuditTrail;
 use App\Contracts\Numbering\ReferenceNumbers;
@@ -26,6 +27,7 @@ final class PreparePayRun
         private readonly EmploymentTerms $terms,
         private readonly PayCalculator $calculator,
         private readonly ReferenceNumbers $numbers,
+        private readonly AccessControl $access,
     ) {}
 
     /**
@@ -49,13 +51,19 @@ final class PreparePayRun
                 $this->terms->forOrganization($organization->id),
                 static fn (EmploymentTerm $t): bool => $t->currency === $currency && $t->starts <= $ends && ($t->ends === null || $t->ends >= $starts),
             );
+            // Take child locks in a stable order. Never use an unlocked status
+            // predicate or replace a voucher submitted while this request waited.
+            $vouchers = Payslip::query()->where('organization_id', $organization->id)->where('run_id', $run->id)
+                ->whereIntegerInRaw('contract_id', array_map(static fn (EmploymentTerm $term): int => $term->contractId, $terms))
+                ->orderBy('id')->lockForUpdate()->get()->keyBy('contract_id');
+            $this->assertMayPrepare($organization, $actor);
+
             foreach ($terms as $term) {
-                $locked = Payslip::query()->where('organization_id', $organization->id)->where('run_id', $run->id)
-                    ->where('contract_id', $term->contractId)->whereNotIn('status', ['draft', 'returned'])->exists();
-                if ($locked) {
+                $voucher = $vouchers->get($term->contractId);
+                if ($voucher !== null && ! in_array($voucher->status, ['draft', 'returned'], true)) {
                     continue;
                 }
-                $this->writePayslip($organization, $actor, $run, $term, 0.0, ['status' => 'draft']);
+                $this->writePayslip($organization, $actor, $run, $term, $voucher, 0.0, ['status' => 'draft']);
             }
 
             $this->audit->record($organization, $actor, 'payroll.run.prepared', 'pay_run', $run->id, [
@@ -68,16 +76,38 @@ final class PreparePayRun
         });
     }
 
-    /** The organisation's pay run for the period, opened with an approval request when new. */
+    /** Lock the scoped pay run inside its caller's transaction, opening it if needed. */
     public function openRun(Organization $organization, Membership $actor, string $starts, string $ends, string $currency): PayRun
     {
-        $run = PayRun::query()->where('organization_id', $organization->id)
-            ->where('starts', $starts)->where('ends', $ends)->where('currency', $currency)->first();
+        $driver = DB::connection()->getDriverName();
+        $lock = $driver === 'pgsql' ? 'for no key update' : true;
+        $find = function () use ($organization, $starts, $ends, $currency, $driver, $lock): ?PayRun {
+            $query = PayRun::query()->where('organization_id', $organization->id)->where('currency', $currency);
+            // SQLite stores Eloquent date casts as text with a midnight time.
+            // PostgreSQL's DATE can use the indexed comparison directly.
+            if ($driver === 'sqlite') {
+                $query->whereDate('starts', $starts)->whereDate('ends', $ends);
+            } else {
+                $query->where('starts', $starts)->where('ends', $ends);
+            }
+
+            return $query->lock($lock)->first();
+        };
+        $run = $find();
         if ($run instanceof PayRun) {
             return $run;
         }
 
-        return DB::transaction(fn (): PayRun => PayRun::create([
+        // A nonexistent run cannot be locked. Serialize first creation on its
+        // stable parent, then check again before issuing a reference or approval.
+        Organization::query()->whereKey($organization->id)->lock($lock)->firstOrFail(['id']);
+        $this->assertMayPrepare($organization, $actor);
+        $run = $find();
+        if ($run instanceof PayRun) {
+            return $run;
+        }
+
+        return PayRun::create([
             'organization_id' => $organization->id,
             'reference' => $this->numbers->next($organization->id, 'pay_run', $starts),
             'starts' => $starts,
@@ -86,18 +116,25 @@ final class PreparePayRun
             'status' => 'draft',
             'prepared_by' => $actor->id,
             'approval_id' => $this->approvals->open($organization, $actor, 'Pay run '.$starts.' to '.$ends.' ('.$currency.')'),
-        ]));
+        ]);
+    }
+
+    public function assertMayPrepare(Organization $organization, Membership $actor): void
+    {
+        $user = $actor->user()->first();
+        abort_unless($actor->organization_id === $organization->id && $user !== null && $this->access->hasPermission($user, $organization, 'payroll.manage'), 403);
     }
 
     /**
-     * Creates or recalculates one contract's payslip in a run.
+     * Persist the locked, editable voucher and its lines, or create the first
+     * voucher for this contract while the parent run lock is held.
      *
      * @param  array<string, mixed>  $attributes  extra payslip columns (status, notes…)
      */
-    public function writePayslip(Organization $organization, Membership $actor, PayRun $run, EmploymentTerm $term, float $bonus, array $attributes): Payslip
+    public function writePayslip(Organization $organization, Membership $actor, PayRun $run, EmploymentTerm $term, ?Payslip $existing, float $bonus, array $attributes): Payslip
     {
         $pay = $this->calculator->calculate($organization->id, $term, $run->starts->toDateString(), $run->ends->toDateString(), $bonus);
-        $payslip = Payslip::query()->firstOrNew(['organization_id' => $organization->id, 'run_id' => $run->id, 'contract_id' => $term->contractId]);
+        $payslip = $existing ?? new Payslip(['organization_id' => $organization->id, 'run_id' => $run->id, 'contract_id' => $term->contractId]);
         $payslip->fill($attributes + [
             'gross' => number_format($pay['gross'], 4, '.', ''),
             'deductions' => number_format($pay['deductions'], 4, '.', ''),
@@ -106,12 +143,10 @@ final class PreparePayRun
             'employer_cost' => number_format($pay['cost'], 4, '.', ''),
             'prepared_by' => $actor->id,
         ]);
-        DB::transaction(function () use ($payslip, $organization, $run): void {
-            if ($payslip->reference === null) {
-                $payslip->reference = $this->numbers->next($organization->id, 'payslip', $run->starts->toDateString());
-            }
-            $payslip->save();
-        });
+        if ($payslip->reference === null) {
+            $payslip->reference = $this->numbers->next($organization->id, 'payslip', $run->starts->toDateString());
+        }
+        $payslip->save();
 
         PayslipLine::query()->where('organization_id', $organization->id)->where('payslip_id', $payslip->id)->delete();
         foreach ($pay['lines'] as $line) {
