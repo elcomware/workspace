@@ -72,6 +72,8 @@ final class LiveWebsite implements PublishedMenuIcons, PublishedWebsite
         }
         $home = $slug === '';
         $routes = PageRoute::query()->where('organization_id', $organizationId)->where('site_id', $site->id)
+            ->when(! $home, fn ($query) => $query->select('page_routes.*')
+                ->selectRaw('exists (select 1 from site_locales where site_locales.site_id = page_routes.site_id and site_locales.locale_id = page_routes.locale_id and site_locales.organization_id = page_routes.organization_id and site_locales.enabled) as seo_enabled'))
             ->whereIn('path', $home ? ['/'] : ['/'.$slug, '/'.$slug.'/', '/page/'.$slug])
             ->whereHas('page', fn ($query) => $query->whereIn('template', $home ? ['front', 'home', 'landing'] : ['custom']))
             ->with(['locale', 'versions' => fn ($query) => $query->where('status', 'published')->with('blocks')])
@@ -107,6 +109,15 @@ final class LiveWebsite implements PublishedMenuIcons, PublishedWebsite
             $blocks[] = $section;
         }
 
-        return new PublishedPage($version->title, $version->description, $blocks);
+        $publishedLanguages = [];
+        foreach ($home ? [] : ['en', 'fr'] as $language) {
+            // Respect the same first matching localized route as the reader.
+            $candidate = $routes->first(fn (PageRoute $item): bool => PageBuilderBlocks::language($item->locale->tag) === $language);
+            if ($candidate !== null && $candidate->page_id === $route->page_id && $candidate->getAttribute('seo_enabled') && $candidate->versions->isNotEmpty()) {
+                $publishedLanguages[] = $language;
+            }
+        }
+
+        return new PublishedPage($version->title, $version->description, $blocks, $publishedLanguages);
     }
 }

@@ -332,14 +332,6 @@ export function SiteLayout({
                 {description ? (
                     <meta name="description" content={description} />
                 ) : null}
-                {locales.map((l) => (
-                    <link
-                        key={l.id}
-                        rel="alternate"
-                        hrefLang={l.id}
-                        href={pairedPath(path, l.id)}
-                    />
-                ))}
             </Head>
             <>
                 <a href="#main" className="skip">

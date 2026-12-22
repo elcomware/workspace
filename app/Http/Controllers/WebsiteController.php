@@ -17,6 +17,7 @@ use App\Contracts\Sales\PublicEnquiry;
 use App\Contracts\Sales\PublicEnquiryAttribution;
 use App\Http\PublicEnquiryTracking;
 use App\Models\Organization;
+use App\Support\PublicSiteSeo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -106,13 +107,13 @@ final class WebsiteController
         return ['entries' => $id ? [...app(PublishedWebsite::class)->entries($id), ...app(PublishedOffers::class)->entries($id)] : []];
     }
 
-    public function home(string $lang = 'en'): Response
+    public function home(Request $request, string $lang = 'en'): Response
     {
         $id = (int) Organization::where('slug', $this->organizationSlug())->value('id');
 
         return Inertia::render('welcome', $this->props($lang, '') + [
             'homepage' => fn () => $id ? app(PublishedWebsite::class)->page($id, $lang, '') : null,
-        ]);
+        ])->withViewData('publicSeo', PublicSiteSeo::page($lang, '', $request->has('layout-preview')));
     }
 
     public function show(Request $request, OpenVacancies $vacancies, string $lang, string $path): Response|HttpResponse
@@ -124,10 +125,20 @@ final class WebsiteController
             $props = $this->props($lang, $path);
 
             if ($path === 'page') {
-                $slug = (string) $request->string('slug');
-                $props['article'] = preg_match('/^[a-z0-9_-]{1,120}$/iD', $slug)
+                $slug = $request->query('slug');
+                $valid = is_string($slug) && preg_match('/^[a-z0-9_-]{1,120}$/iD', $slug) === 1;
+                $article = $valid
                     ? app(PublishedWebsite::class)->page((int) Organization::where('slug', $this->organizationSlug())->value('id'), $lang, $slug)
                     : null;
+                $preview = $request->has('layout-preview');
+                $builder = Inertia::render(self::TOOLS[$path], $props + ['article' => $article])
+                    ->withViewData('publicSeo', PublicSiteSeo::page($lang, $path, $preview, $article?->publishedLanguages() ?? [], $valid ? $slug : null));
+
+                // Real misses are not soft 404s. The same-origin builder frame
+                // can still display a separately supplied draft via postMessage.
+                return $article === null && ! $preview
+                    ? $builder->toResponse($request)->setStatusCode(404)
+                    : $builder;
             }
             if ($path === 'careers') {
                 $props['vacancies'] = array_map(
@@ -146,17 +157,41 @@ final class WebsiteController
                 );
             }
 
-            return Inertia::render(self::TOOLS[$path], $props);
+            return Inertia::render(self::TOOLS[$path], $props)
+                ->withViewData('publicSeo', PublicSiteSeo::page($lang, $path, $request->has('layout-preview')));
         }
 
         [$section, $slug] = array_pad(explode('/', $path, 2), 2, null);
 
         if (in_array($path, self::INTERIOR, true)
             || ($slug !== null && in_array($slug, self::DETAILS[$section] ?? [], true))) {
-            return Inertia::render('site/interior', $this->props($lang, $path));
+            return Inertia::render('site/interior', $this->props($lang, $path))
+                ->withViewData('publicSeo', PublicSiteSeo::page($lang, $path, $request->has('layout-preview')));
         }
 
         return $this->missing($lang);
+    }
+
+    public function sitemap(): HttpResponse
+    {
+        $origin = PublicSiteSeo::origin();
+        abort_if($origin === null, 503);
+
+        $paths = ['', ...self::INTERIOR, ...array_diff(array_keys(self::TOOLS), ['page'])];
+        foreach (self::DETAILS as $section => $slugs) {
+            foreach ($slugs as $slug) {
+                $paths[] = $section.'/'.$slug;
+            }
+        }
+
+        $urls = [];
+        foreach ($paths as $path) {
+            foreach (PublicSiteSeo::LANGUAGES as $language) {
+                $urls[] = $origin.PublicSiteSeo::path($language, $path);
+            }
+        }
+
+        return response()->view('site.sitemap', ['urls' => $urls], 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
     }
 
     public function missing(string $lang = 'en'): HttpResponse
@@ -166,6 +201,7 @@ final class WebsiteController
         }
 
         return Inertia::render('site/not-found', $this->props($lang, '404'))
+            ->withViewData('publicSeo', new PublicSiteSeo($lang))
             ->toResponse(request())
             ->setStatusCode(404);
     }
