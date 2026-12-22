@@ -53,6 +53,7 @@ class HandleInertiaRequests extends Middleware
         $canAssignTasksInNavigation = false;
         $canManageControlsInNavigation = false;
         $canManageClientSpacesInNavigation = false;
+        $canReadFinanceInNavigation = false;
         $canViewProcessHealthInNavigation = false;
         $role = null;
         $unread = 0;
@@ -86,6 +87,11 @@ class HandleInertiaRequests extends Middleware
                         'currency' => $routeOrg->currency,
                     ];
                     $permissions = $access->effectivePermissionCodes($membership);
+                    $request->attributes->set('workspace.explicit_permission_snapshot', [
+                        'organization_id' => $routeOrg->id,
+                        'membership_id' => $membership->id,
+                        'codes' => $permissions,
+                    ]);
                 }
             }
 
@@ -100,6 +106,7 @@ class HandleInertiaRequests extends Middleware
             }
             $canManageControlsInNavigation = in_array('access.manage', $navigationPermissions, true);
             $canManageClientSpacesInNavigation = $canManageControlsInNavigation || in_array('portal.manage', $navigationPermissions, true);
+            $canReadFinanceInNavigation = $canManageControlsInNavigation || in_array('finance.manage', $navigationPermissions, true);
             $canViewProcessHealthInNavigation = $canManageControlsInNavigation || in_array('operations.manage', $navigationPermissions, true);
             $canManagePeopleInNavigation = in_array('people.manage', $navigationPermissions, true)
                 || $canManageControlsInNavigation;
@@ -133,6 +140,7 @@ class HandleInertiaRequests extends Middleware
                     'canAssignTasks' => $canAssignTasksInNavigation,
                     'canManageControls' => $canManageControlsInNavigation,
                     'canManageClientSpaces' => $canManageClientSpacesInNavigation,
+                    'canReadFinance' => $canReadFinanceInNavigation,
                     'canViewProcessHealth' => $canViewProcessHealthInNavigation,
                 ],
                 'role' => $role,

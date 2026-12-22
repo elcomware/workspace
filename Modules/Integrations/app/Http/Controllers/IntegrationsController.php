@@ -32,6 +32,7 @@ final class IntegrationsController extends Controller
         $user = $request->user();
         abort_unless($user instanceof User, 403);
         $canManage = $access->hasPermission($user, $organization, 'integrations.manage');
+        $canReadFinance = $access->hasPermission($user, $organization, 'finance.manage');
 
         $integrations = Integration::query()
             ->where('organization_id', $organization->id)
@@ -116,7 +117,7 @@ final class IntegrationsController extends Controller
             'tasks' => $tasks,
             'channels' => $channels->forOrganization($organization),
             'syncLogTable' => $syncEventTable->forOrganization($organization, $request),
-            'ecosystem' => fn (): array => $ecosystem->forOrganization($organization),
+            'ecosystem' => fn (): array => $ecosystem->forOrganization($organization, $canReadFinance),
             'stats' => [
                 'integrations' => count($integrations),
                 'active' => count(array_filter($integrations, static fn (array $i): bool => $i['status'] === 'active')),

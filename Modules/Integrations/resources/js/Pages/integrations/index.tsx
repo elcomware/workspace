@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { useFormat, type Formatter } from '@/lib/format';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
@@ -78,8 +79,8 @@ type Journey = {
         lead: string | null;
         tasksDone: number;
         tasksTotal: number;
-        invoiced: number;
-        received: number;
+        invoiced: number | null;
+        received: number | null;
         openTickets: number;
     } | null;
 };
@@ -108,6 +109,7 @@ type Props = {
     ecosystem: {
         published: number;
         sharedProjects: number;
+        canReadFinance: boolean;
         journeys: Journey[];
     };
 };
@@ -459,12 +461,17 @@ function Architecture({ organization, channels, ecosystem }: Props) {
                     <span>Laravel / Inertia / React</span>
                 </div>
                 <div className="eco-modules">
-                    {modules.map(([key, name, Icon]) => (
-                        <Link href={work(key)} key={name}>
-                            <Icon />
-                            {name}
-                        </Link>
-                    ))}
+                    {modules
+                        .filter(
+                            ([key]) =>
+                                key !== 'finance' || ecosystem.canReadFinance,
+                        )
+                        .map(([key, name, Icon]) => (
+                            <Link href={work(key)} key={name}>
+                                <Icon />
+                                {name}
+                            </Link>
+                        ))}
                 </div>
             </section>
             <Connections split />
@@ -547,6 +554,7 @@ type Stage = {
 
 function JourneyView({ organization, ecosystem }: Props) {
     const formatter = useFormat();
+    const { t } = useT();
     const work = (path: string) => `/work/${organization.slug}/${path}`;
     const leads = ecosystem.journeys;
     const [choice, setChoice] = useState(() => {
@@ -590,7 +598,7 @@ function JourneyView({ organization, ecosystem }: Props) {
     const projectLink = project ? job : next;
     const owner = lead.owner ?? 'Unassigned';
     const outstanding = project
-        ? Math.max(0, project.invoiced - project.received)
+        ? Math.max(0, (project.invoiced ?? 0) - (project.received ?? 0))
         : 0;
     const stages: Stage[] = [
         {
@@ -696,15 +704,25 @@ function JourneyView({ organization, ecosystem }: Props) {
         {
             name: 'Finance',
             icon: CircleDollarSign,
-            status: project?.invoiced ? 'Invoiced' : 'No invoices',
-            title: 'Invoices and payments',
-            body: 'Issue an invoice for agreed work. The client can see issued invoices and the team can record payment in Finance.',
-            facts: [
-                ['Invoiced', money(formatter, project?.invoiced ?? 0)],
-                ['Outstanding', money(formatter, outstanding)],
-                ['Paid', money(formatter, project?.received ?? 0)],
-            ],
-            links: [[work('finance'), 'Open finance'], projectLink],
+            status: ecosystem.canReadFinance
+                ? project?.invoiced
+                    ? 'Invoiced'
+                    : 'No invoices'
+                : t('Finance access required'),
+            title: t('Invoices and payments'),
+            body: ecosystem.canReadFinance
+                ? 'Issue an invoice for agreed work. The client can see issued invoices and the team can record payment in Finance.'
+                : t('Finance details are restricted.'),
+            facts: ecosystem.canReadFinance
+                ? [
+                      ['Invoiced', money(formatter, project?.invoiced ?? 0)],
+                      ['Outstanding', money(formatter, outstanding)],
+                      ['Paid', money(formatter, project?.received ?? 0)],
+                  ]
+                : [],
+            links: ecosystem.canReadFinance
+                ? [[work('finance'), 'Open finance'], projectLink]
+                : [projectLink],
         },
         {
             name: 'Support',

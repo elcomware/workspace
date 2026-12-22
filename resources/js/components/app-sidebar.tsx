@@ -177,11 +177,15 @@ export function AppSidebar() {
             defaultOpen: true,
             items: activeOrg
                 ? [
-                      {
-                          title: 'Finance & ledger',
-                          href: `/work/${activeOrg.slug}/finance`,
-                          icon: Landmark,
-                      },
+                      ...(workspace.navigation?.canReadFinance
+                          ? [
+                                {
+                                    title: 'Finance & ledger',
+                                    href: `/work/${activeOrg.slug}/finance`,
+                                    icon: Landmark,
+                                },
+                            ]
+                          : []),
                       {
                           title: 'Procurement',
                           href: `/work/${activeOrg.slug}/operations`,
