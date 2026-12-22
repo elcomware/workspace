@@ -25,7 +25,9 @@ final class SlotDirectory implements MediaSlots
     public function all(int $organizationId): array
     {
         /** @var array<string, array<string, mixed>> $raw */
-        $raw = Cache::remember($this->cacheKey($organizationId), self::TTL, fn (): array => $this->build($organizationId));
+        $raw = DB::transactionLevel() > 0
+            ? $this->build($organizationId)
+            : Cache::remember($this->cacheKey($organizationId), self::TTL, fn (): array => $this->build($organizationId));
 
         $out = (new NullMediaSlots)->all($organizationId);
         foreach ($raw as $key => $data) {
@@ -42,7 +44,8 @@ final class SlotDirectory implements MediaSlots
 
     public function forget(int $organizationId): void
     {
-        Cache::forget($this->cacheKey($organizationId));
+        $key = $this->cacheKey($organizationId);
+        DB::afterCommit(static fn () => Cache::forget($key));
     }
 
     /** Site-relative when the disk serves from this app, so a changed host never breaks pages. */
@@ -59,7 +62,7 @@ final class SlotDirectory implements MediaSlots
 
     private function cacheKey(int $organizationId): string
     {
-        return 'media:slots:v3:'.$organizationId;
+        return 'org:'.$organizationId.':media-slots:v3';
     }
 
     /** @return array<string, array<string, mixed>> */

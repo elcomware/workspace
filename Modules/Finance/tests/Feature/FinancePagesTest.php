@@ -3,7 +3,6 @@
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -19,9 +18,13 @@ use Tests\TestCase;
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\seed;
 
-uses(TestCase::class, RefreshDatabase::class);
+uses(TestCase::class);
 
 beforeEach(function () {
+    // Measure real committed requests, rather than bypassing caches in a test transaction.
+    expect(DB::connection()->getDriverName())->toBe('sqlite')
+        ->and(DB::connection()->getDatabaseName())->toBe(':memory:');
+    expect(Artisan::call('migrate', ['--no-interaction' => true]))->toBe(0);
     seed(JurisdictionPackSeeder::class);
 });
 

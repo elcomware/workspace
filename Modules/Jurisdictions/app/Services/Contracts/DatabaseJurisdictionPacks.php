@@ -8,6 +8,7 @@ use App\Contracts\Jurisdictions\PackSummary;
 use App\Contracts\Jurisdictions\TaxRate;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Modules\Jurisdictions\Models\JurisdictionPack;
 use Modules\Jurisdictions\Models\JurisdictionPackAccount;
 use Modules\Jurisdictions\Models\JurisdictionTaxRate;
@@ -20,7 +21,7 @@ final class DatabaseJurisdictionPacks implements JurisdictionPacks
 
     public function countries(): array
     {
-        $countries = Cache::remember(JurisdictionCache::COUNTRIES_KEY, 3600, function (): array {
+        $load = function (): array {
             return JurisdictionPack::query()
                 ->where('kind', 'country')
                 ->orderBy('name')
@@ -28,7 +29,8 @@ final class DatabaseJurisdictionPacks implements JurisdictionPacks
                 ->map(fn (JurisdictionPack $pack): array => $this->summaryRow($pack))
                 ->values()
                 ->all();
-        });
+        };
+        $countries = DB::transactionLevel() > 0 ? $load() : Cache::remember(JurisdictionCache::COUNTRIES_KEY, 3600, $load);
 
         return array_values(array_map(fn (array $row): PackSummary => $this->summaryFromRow($row), $countries));
     }
@@ -42,7 +44,8 @@ final class DatabaseJurisdictionPacks implements JurisdictionPacks
 
     public function chain(string $code): array
     {
-        if (array_key_exists($code, $this->chainMemo)) {
+        $memoize = DB::transactionLevel() === 0;
+        if ($memoize && array_key_exists($code, $this->chainMemo)) {
             return $this->chainMemo[$code];
         }
 
@@ -60,12 +63,12 @@ final class DatabaseJurisdictionPacks implements JurisdictionPacks
             $current = $pack->parent_code ?? '';
         }
 
-        return $this->chainMemo[$code] = $chain;
+        return $memoize ? ($this->chainMemo[$code] = $chain) : $chain;
     }
 
     public function accounts(string $code): array
     {
-        $accounts = Cache::remember(JurisdictionCache::accountsKey($code), 3600, function () use ($code): array {
+        $load = function () use ($code): array {
             $chain = $this->chain($code);
             if ($chain === []) {
                 return [];
@@ -93,7 +96,8 @@ final class DatabaseJurisdictionPacks implements JurisdictionPacks
             uksort($map, static fn (string $a, string $b): int => strnatcmp($a, $b));
 
             return array_values($map);
-        });
+        };
+        $accounts = DB::transactionLevel() > 0 ? $load() : Cache::remember(JurisdictionCache::accountsKey($code), 3600, $load);
 
         return array_map(fn (array $row): PackAccount => new PackAccount(
             code: (string) $row['code'],
