@@ -7,13 +7,13 @@ Campaign outcomes now distinguish actual signed contracts from enquiries and opp
 
 ## Checks
 
-| Check | Command | Real final output line |
-| --- | --- | --- |
-| SQLite | pest CampaignSignedResultsTest and CampaignResultsTest | 2 passed, 83 assertions |
-| PostgreSQL | same suite in fresh scratch database | 2 passed, 84 assertions |
-| Scoped PHPStan | changed PHP source | errors: 0 |
-| TypeScript/build | npm run types:check && npm run build:ssr | exit 0, build 17502 |
-| Chromium | real synthetic campaign dashboard | PASS actual campaign-attributed signed counts and separate exact ISO desktop and French mobile |
+| Check            | Command                                                | Real final output line                                                                         |
+| ---------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| SQLite           | pest CampaignSignedResultsTest and CampaignResultsTest | 2 passed, 83 assertions                                                                        |
+| PostgreSQL       | same suite in fresh scratch database                   | 2 passed, 84 assertions                                                                        |
+| Scoped PHPStan   | changed PHP source                                     | errors: 0                                                                                      |
+| TypeScript/build | npm run types:check && npm run build:ssr               | exit 0, build 17502                                                                            |
+| Chromium         | real synthetic campaign dashboard                      | PASS actual campaign-attributed signed counts and separate exact ISO desktop and French mobile |
 
 Repository-wide Actions gate pending at time of report.
 
