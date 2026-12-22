@@ -4,14 +4,22 @@ import { FinancialConfigurationReview } from '@/components/v11/FinancialConfigur
 import { HelpTip } from '@/components/v11/HelpTip';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
+import { usePage } from '@inertiajs/react';
 import { X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { Invoice } from './types';
+import {
+    entityUrl,
+    ReviewedTaxHistory,
+    taxRequest,
+    TaxVersionUse,
+    treatments,
+    type ReviewedHistory,
+    type Treatment,
+} from './ReviewedTaxEstimate';
 import { createPortal } from 'react-dom';
 import '../../../css/invoice-tax-estimate.css';
 
-const treatments = ['taxable', 'zero_rated', 'exempt', 'out_of_scope'] as const;
-type Treatment = (typeof treatments)[number];
 type Provenance = 'synthetic' | 'unverified';
 type Policy = {
     id: number;
@@ -58,49 +66,6 @@ type DraftEstimate = {
     estimate: Estimate | null;
 };
 
-function urlWithEntity(url: string, entity: number) {
-    return `${url}?entity=${entity}`;
-}
-
-async function request<T>(
-    url: string,
-    options: { signal: AbortSignal } | { payload: Record<string, unknown> },
-) {
-    const write = 'payload' in options;
-    const token = write
-        ? document.cookie
-              .split('; ')
-              .find((item) => item.startsWith('XSRF-TOKEN='))
-        : undefined;
-    const response = await fetch(url, {
-        method: write ? 'POST' : 'GET',
-        signal: write ? undefined : options.signal,
-        headers: {
-            Accept: 'application/json',
-            ...(write
-                ? {
-                      'Content-Type': 'application/json',
-                      'X-XSRF-TOKEN': decodeURIComponent(
-                          token?.slice(11) ?? '',
-                      ),
-                  }
-                : {}),
-        },
-        body: write ? JSON.stringify(options.payload) : undefined,
-        cache: 'no-store',
-    });
-    if (!response.ok) {
-        if (response.status === 422) {
-            const failure: { errors?: Record<string, string[]> } =
-                await response.json();
-            const first = Object.values(failure.errors ?? {}).flat()[0];
-            if (first) throw new Error(first);
-        }
-        throw new Error('Tax estimate request could not be completed.');
-    }
-    return (await response.json()) as T;
-}
-
 export function InvoiceTaxEstimate({
     base,
     entity,
@@ -109,7 +74,7 @@ export function InvoiceTaxEstimate({
     close,
 }: {
     base: string;
-    entity: { id: number; name: string };
+    entity: { id: number; name: string; fiscalYearStartMonth: number };
     today: string;
     invoice?: Invoice;
     close: () => void;
@@ -123,13 +88,24 @@ export function InvoiceTaxEstimate({
     const draftUrl = invoice
         ? base + '/invoices/' + encodeURIComponent(invoice.id) + '/tax-estimate'
         : null;
+    const reviewedUrl = invoice
+        ? base +
+          '/invoices/' +
+          encodeURIComponent(invoice.id) +
+          '/reviewed-tax-estimates'
+        : null;
+    const canActivate =
+        usePage().props.workspace.permissions.includes('access.manage');
+    const [useVersion, setUseVersion] = useState<Policy>();
     const [loaded, setLoaded] = useState<{
         policies: Settings;
         draft: DraftEstimate | null;
+        reviewed: ReviewedHistory | null;
     }>();
     const [retry, setRetry] = useState(0);
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
+    const [reviewedWriting, setReviewedWriting] = useState(false);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
     const [reviewVersion, setReviewVersion] = useState<Policy>();
@@ -148,19 +124,32 @@ export function InvoiceTaxEstimate({
 
     useEffect(() => {
         const abort = new AbortController();
-        void Promise.all([
-            request<Settings>(urlWithEntity(policiesUrl, entity.id), {
-                signal: abort.signal,
-            }),
-            draftUrl
-                ? request<DraftEstimate>(urlWithEntity(draftUrl, entity.id), {
-                      signal: abort.signal,
-                  })
-                : Promise.resolve(null),
-        ])
-            .then(([policies, draft]) => {
-                if (!abort.signal.aborted) setLoaded({ policies, draft });
-            })
+        void (async () => {
+            const options = { signal: abort.signal };
+            const policies = await taxRequest<Settings>(
+                entityUrl(policiesUrl, entity.id),
+                options,
+            );
+            const reviewed = reviewedUrl
+                ? await taxRequest<ReviewedHistory>(
+                      entityUrl(reviewedUrl, entity.id),
+                      options,
+                  )
+                : null;
+            const legacy =
+                !!draftUrl &&
+                policies.canUseSynthetic &&
+                policies.canEstimate &&
+                reviewed?.reason === 'requires_postgresql';
+            const draft =
+                legacy && draftUrl
+                    ? await taxRequest<DraftEstimate>(
+                          entityUrl(draftUrl, entity.id),
+                          options,
+                      )
+                    : null;
+            if (!abort.signal.aborted) setLoaded({ policies, draft, reviewed });
+        })()
             .catch(() => {
                 if (!abort.signal.aborted)
                     setError('Tax estimate data could not be loaded.');
@@ -169,7 +158,7 @@ export function InvoiceTaxEstimate({
                 if (!abort.signal.aborted) setLoading(false);
             });
         return () => abort.abort();
-    }, [draftUrl, entity.id, policiesUrl, retry]);
+    }, [draftUrl, entity.id, policiesUrl, reviewedUrl, retry]);
 
     const labels: Record<Treatment, string> = {
         taxable: t('Taxable'),
@@ -179,6 +168,8 @@ export function InvoiceTaxEstimate({
     };
     const percent = (value: string) => `${f.decimal(value)} %`;
     const draft = loaded?.draft;
+    const reviewed = loaded?.reviewed;
+    const useReviewed = !!reviewed && !draft;
     const snapshot = draft?.estimate;
     const policies = loaded?.policies;
     const sourcePolicy =
@@ -200,7 +191,7 @@ export function InvoiceTaxEstimate({
         setNotice('');
         try {
             if (draftUrl) {
-                await request<DraftEstimate>(draftUrl, {
+                await taxRequest<DraftEstimate>(draftUrl, {
                     payload: {
                         entity: entity.id,
                         treatment,
@@ -209,7 +200,7 @@ export function InvoiceTaxEstimate({
                 });
                 setNotice('Draft estimate recorded.');
             } else {
-                await request<{ policy: Policy }>(policiesUrl, {
+                await taxRequest<{ policy: Policy }>(policiesUrl, {
                     payload: {
                         entity: entity.id,
                         treatment,
@@ -246,14 +237,18 @@ export function InvoiceTaxEstimate({
                     className="inv-tax-dialog"
                     onCancel={(event) => {
                         event.preventDefault();
-                        if (!busy) close();
+                        if (!busy && !reviewedWriting) close();
                     }}
                 >
                     <header className="inv-tax-head">
                         <div>
                             <h2 id={titleId}>
                                 {draftUrl
-                                    ? t('Estimate tax')
+                                    ? t(
+                                          invoice?.status === 'Draft'
+                                              ? 'Estimate tax'
+                                              : 'Estimate history',
+                                      )
                                     : t('Tax estimate settings')}
                             </h2>
                             <p>
@@ -270,7 +265,7 @@ export function InvoiceTaxEstimate({
                             variant="icon"
                             size="sm"
                             aria-label={t('Close')}
-                            disabled={busy}
+                            disabled={busy || reviewedWriting}
                             onClick={close}
                         >
                             <X size={16} aria-hidden="true" />
@@ -297,296 +292,397 @@ export function InvoiceTaxEstimate({
                         </Button>
                     )}
                     {notice && <p role="status">{t(notice)}</p>}
-                    {snapshot && (
-                        <section
-                            className="inv-tax-record"
-                            aria-label={t('Saved estimate')}
-                        >
-                            <div className="inv-tax-title-line">
-                                <h3>{t('Saved estimate')}</h3>
-                                {snapshot.provenance === 'synthetic' && (
-                                    <StatusChip value={t('Example')} />
-                                )}
-                            </div>
-                            {draft?.state === 'stale' && (
-                                <p>
-                                    {t(
-                                        'The draft or its settings changed. Recalculate when ready.',
-                                    )}
-                                </p>
-                            )}
-                            <dl>
-                                <div>
-                                    <dt>{t('Net')}</dt>
-                                    <dd>
-                                        {f.decimal(snapshot.net)}{' '}
-                                        {snapshot.currency}
-                                    </dd>
-                                </div>
-                                <div>
-                                    <dt>{t('Estimated tax')}</dt>
-                                    <dd>
-                                        {f.decimal(snapshot.tax)}{' '}
-                                        {snapshot.currency}
-                                    </dd>
-                                </div>
-                                <div>
-                                    <dt>{t('Estimated total')}</dt>
-                                    <dd>
-                                        {f.decimal(snapshot.gross)}{' '}
-                                        {snapshot.currency}
-                                    </dd>
-                                </div>
-                            </dl>
-                            <small>
-                                {labels[snapshot.treatment]} ·{' '}
-                                {percent(snapshot.rate)} ·{' '}
-                                {f.date(snapshot.assessmentDate)}
-                            </small>
-                            {sourcePolicy && (
-                                <small>
-                                    {t('Source')}:{' '}
-                                    {sourcePolicy.sourceReference}
-                                </small>
-                            )}
-                        </section>
-                    )}
-                    {draft?.state === 'missing' && !snapshot && (
-                        <p>
-                            {t('No estimate has been recorded for this draft.')}
-                        </p>
-                    )}
-                    {draft?.state === 'not_draft' && (
-                        <p>
-                            {t('Only a saved draft can have a tax estimate.')}
-                        </p>
-                    )}
-                    {policies && !policies.canEstimate && (
-                        <p>{t('Tax estimates are unavailable.')}</p>
-                    )}
-
-                    {policies &&
-                        (!draftUrl ||
-                            (policies.canEstimate &&
-                                draft?.state !== 'disabled' &&
-                                draft?.state !== 'not_draft')) && (
-                            <form className="inv-tax-form" onSubmit={save}>
-                                <div className="inv-tax-fields">
-                                    <label>
-                                        {t('Tax treatment')}
-                                        <select
-                                            value={treatment}
-                                            onChange={(e) =>
-                                                setTreatment(
-                                                    e.target.value as Treatment,
-                                                )
-                                            }
-                                            disabled={busy}
-                                        >
-                                            {treatments.map((value) => (
-                                                <option
-                                                    key={value}
-                                                    value={value}
-                                                >
-                                                    {labels[value]}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </label>
-                                    {!draftUrl && treatment === 'taxable' && (
-                                        <label>
-                                            {t('Tax rate (%)')}
-                                            <input
-                                                type="number"
-                                                inputMode="decimal"
-                                                required
-                                                min="0.0001"
-                                                max="100"
-                                                step="0.0001"
-                                                value={rate}
-                                                onChange={(e) =>
-                                                    setRate(e.target.value)
-                                                }
-                                                disabled={busy}
-                                            />
-                                        </label>
-                                    )}
-                                    <label>
-                                        {draftUrl
-                                            ? t('Assessment date')
-                                            : t('Effective from')}
-                                        <input
-                                            type="date"
-                                            required
-                                            value={from}
-                                            onChange={(e) =>
-                                                setFrom(e.target.value)
-                                            }
-                                            disabled={busy}
-                                        />
-                                    </label>
-                                    {!draftUrl && (
-                                        <label>
-                                            {t('Effective to (optional)')}
-                                            <input
-                                                type="date"
-                                                min={from}
-                                                value={to}
-                                                onChange={(e) =>
-                                                    setTo(e.target.value)
-                                                }
-                                                disabled={busy}
-                                            />
-                                        </label>
-                                    )}
-                                </div>
-                                {draftUrl &&
-                                    !policies.settings[treatment]?.policy &&
-                                    from === policies.assessmentDate && (
+                    {useVersion ? (
+                        <TaxVersionUse
+                            key={useVersion.id}
+                            endpoint={
+                                policiesUrl +
+                                '/' +
+                                useVersion.id +
+                                '/internal-use'
+                            }
+                            entity={entity}
+                            policy={useVersion}
+                            today={today}
+                            done={() => setUseVersion(undefined)}
+                            writing={setReviewedWriting}
+                        />
+                    ) : useReviewed && reviewed && reviewedUrl ? (
+                        <ReviewedTaxHistory
+                            endpoint={reviewedUrl}
+                            entity={entity}
+                            initial={reviewed}
+                            today={today}
+                            draft={invoice?.status === 'Draft'}
+                            labels={labels}
+                            writing={setReviewedWriting}
+                        />
+                    ) : (
+                        <>
+                            {snapshot && (
+                                <section
+                                    className="inv-tax-record"
+                                    aria-label={t('Saved estimate')}
+                                >
+                                    <div className="inv-tax-title-line">
+                                        <h3>{t('Saved estimate')}</h3>
+                                        {snapshot.provenance ===
+                                            'synthetic' && (
+                                            <StatusChip value={t('Example')} />
+                                        )}
+                                    </div>
+                                    {draft?.state === 'stale' && (
                                         <p>
                                             {t(
-                                                'No setting applies on this date.',
+                                                'The draft or its settings changed. Recalculate when ready.',
                                             )}
                                         </p>
                                     )}
-                                {!draftUrl && (
-                                    <>
-                                        {policies.canUseSynthetic && (
+                                    <dl>
+                                        <div>
+                                            <dt>{t('Net')}</dt>
+                                            <dd>
+                                                {f.decimal(snapshot.net)}{' '}
+                                                {snapshot.currency}
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt>{t('Estimated tax')}</dt>
+                                            <dd>
+                                                {f.decimal(snapshot.tax)}{' '}
+                                                {snapshot.currency}
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt>{t('Estimated total')}</dt>
+                                            <dd>
+                                                {f.decimal(snapshot.gross)}{' '}
+                                                {snapshot.currency}
+                                            </dd>
+                                        </div>
+                                    </dl>
+                                    <small>
+                                        {labels[snapshot.treatment]} ·{' '}
+                                        {percent(snapshot.rate)} ·{' '}
+                                        {f.date(snapshot.assessmentDate)}
+                                    </small>
+                                    {sourcePolicy && (
+                                        <small>
+                                            {t('Source')}:{' '}
+                                            {sourcePolicy.sourceReference}
+                                        </small>
+                                    )}
+                                </section>
+                            )}
+                            {draft?.state === 'missing' && !snapshot && (
+                                <p>
+                                    {t(
+                                        'No estimate has been recorded for this draft.',
+                                    )}
+                                </p>
+                            )}
+                            {draft?.state === 'not_draft' && (
+                                <p>
+                                    {t(
+                                        'Only a saved draft can have a tax estimate.',
+                                    )}
+                                </p>
+                            )}
+
+                            {policies &&
+                                (!draftUrl ||
+                                    (policies.canEstimate &&
+                                        draft?.state !== 'disabled' &&
+                                        draft?.state !== 'not_draft')) && (
+                                    <form
+                                        className="inv-tax-form"
+                                        onSubmit={save}
+                                    >
+                                        <div className="inv-tax-fields">
                                             <label>
-                                                {t('Data source type')}
+                                                {t('Tax treatment')}
                                                 <select
-                                                    value={provenance}
+                                                    value={treatment}
                                                     onChange={(e) =>
-                                                        setProvenance(
+                                                        setTreatment(
                                                             e.target
-                                                                .value as Provenance,
+                                                                .value as Treatment,
                                                         )
                                                     }
                                                     disabled={busy}
                                                 >
-                                                    <option value="unverified">
-                                                        {t('Cited source')}
-                                                    </option>
-                                                    <option value="synthetic">
-                                                        {t('Example')}
-                                                    </option>
+                                                    {treatments.map((value) => (
+                                                        <option
+                                                            key={value}
+                                                            value={value}
+                                                        >
+                                                            {labels[value]}
+                                                        </option>
+                                                    ))}
                                                 </select>
                                             </label>
-                                        )}
-                                        <label>
-                                            {t('Source reference')}
-                                            <input
-                                                aria-describedby={sourceHelp}
-                                                required
-                                                maxLength={320}
-                                                value={source}
-                                                onChange={(e) =>
-                                                    setSource(e.target.value)
-                                                }
-                                                disabled={busy}
-                                            />
-                                            <small id={sourceHelp}>
-                                                {t(
-                                                    'Use a short citation or public source. Do not enter confidential details.',
+                                            {!draftUrl &&
+                                                treatment === 'taxable' && (
+                                                    <label>
+                                                        {t('Tax rate (%)')}
+                                                        <input
+                                                            type="number"
+                                                            inputMode="decimal"
+                                                            required
+                                                            min="0.0001"
+                                                            max="100"
+                                                            step="0.0001"
+                                                            value={rate}
+                                                            onChange={(e) =>
+                                                                setRate(
+                                                                    e.target
+                                                                        .value,
+                                                                )
+                                                            }
+                                                            disabled={busy}
+                                                        />
+                                                    </label>
                                                 )}
-                                            </small>
-                                        </label>
-                                    </>
-                                )}
-                                <footer className="inv-tax-actions">
-                                    <Button
-                                        size="sm"
-                                        variant="primary"
-                                        type="submit"
-                                        loading={busy}
-                                        disabled={
-                                            loading ||
-                                            (Boolean(draftUrl) &&
-                                                from ===
-                                                    policies.assessmentDate &&
-                                                !policies.settings[treatment]
-                                                    ?.policy)
-                                        }
-                                    >
-                                        {draftUrl
-                                            ? t('Record estimate')
-                                            : t('Save estimate setting')}
-                                    </Button>
-                                </footer>
-                            </form>
-                        )}
-
-                    {!draftUrl && policies && (
-                        <details className="inv-tax-settings">
-                            <summary>{t('Version history')}</summary>
-                            <p>
-                                {t('Settings on :date', {
-                                    date: f.date(policies.assessmentDate),
-                                })}{' '}
-                                <HelpTip label={t('About effective dates')}>
-                                    {t(
-                                        'New versions apply from their effective date. Saved estimates keep their original settings.',
-                                    )}
-                                </HelpTip>
-                            </p>
-                            <dl>
-                                {treatments.map((value) => {
-                                    const policy =
-                                        policies.settings[value]?.policy;
-                                    return (
-                                        <div key={value}>
-                                            <dt>{labels[value]}</dt>
-                                            <dd>
-                                                {policy
-                                                    ? `${percent(policy.rate)}${policy.provenance === 'synthetic' ? ' · ' + t('Example') : ''}`
-                                                    : t('Not configured')}
-                                            </dd>
-                                        </div>
-                                    );
-                                })}
-                            </dl>
-                            {!!policies.versions.length && (
-                                <ol>
-                                    {policies.versions.map((policy) => (
-                                        <li key={policy.id}>
-                                            <strong>
-                                                {labels[policy.treatment]} ·{' '}
-                                                {percent(policy.rate)}
-                                            </strong>
-                                            <small>
-                                                {policy.provenance ===
-                                                    'synthetic' &&
-                                                    t('Example') + ' · '}
-                                                {f.date(policy.effectiveFrom)}
-                                                {policy.effectiveTo
-                                                    ? ' – ' +
-                                                      f.date(policy.effectiveTo)
-                                                    : ''}
-                                            </small>
-                                            <small>
-                                                {policy.sourceReference}
-                                            </small>
-                                            {policy.provenance ===
-                                                'unverified' && (
-                                                <Button
-                                                    size="sm"
-                                                    variant="ghost"
-                                                    aria-label={t(
-                                                        'Review version :version',
-                                                        { version: policy.id },
-                                                    )}
-                                                    onClick={() =>
-                                                        setReviewVersion(policy)
+                                            <label>
+                                                {draftUrl
+                                                    ? t('Assessment date')
+                                                    : t('Effective from')}
+                                                <input
+                                                    type="date"
+                                                    required
+                                                    value={from}
+                                                    onChange={(e) =>
+                                                        setFrom(e.target.value)
                                                     }
-                                                >
-                                                    {t('Review version')}
-                                                </Button>
+                                                    disabled={busy}
+                                                />
+                                            </label>
+                                            {!draftUrl && (
+                                                <label>
+                                                    {t(
+                                                        'Effective to (optional)',
+                                                    )}
+                                                    <input
+                                                        type="date"
+                                                        min={from}
+                                                        value={to}
+                                                        onChange={(e) =>
+                                                            setTo(
+                                                                e.target.value,
+                                                            )
+                                                        }
+                                                        disabled={busy}
+                                                    />
+                                                </label>
                                             )}
-                                        </li>
-                                    ))}
-                                </ol>
+                                        </div>
+                                        {draftUrl &&
+                                            !policies.settings[treatment]
+                                                ?.policy &&
+                                            from ===
+                                                policies.assessmentDate && (
+                                                <p>
+                                                    {t(
+                                                        'No setting applies on this date.',
+                                                    )}
+                                                </p>
+                                            )}
+                                        {!draftUrl && (
+                                            <>
+                                                {policies.canUseSynthetic && (
+                                                    <label>
+                                                        {t('Data source type')}
+                                                        <select
+                                                            value={provenance}
+                                                            onChange={(e) =>
+                                                                setProvenance(
+                                                                    e.target
+                                                                        .value as Provenance,
+                                                                )
+                                                            }
+                                                            disabled={busy}
+                                                        >
+                                                            <option value="unverified">
+                                                                {t(
+                                                                    'Cited source',
+                                                                )}
+                                                            </option>
+                                                            <option value="synthetic">
+                                                                {t('Example')}
+                                                            </option>
+                                                        </select>
+                                                    </label>
+                                                )}
+                                                <label>
+                                                    {t('Source reference')}
+                                                    <input
+                                                        aria-describedby={
+                                                            sourceHelp
+                                                        }
+                                                        required
+                                                        maxLength={320}
+                                                        value={source}
+                                                        onChange={(e) =>
+                                                            setSource(
+                                                                e.target.value,
+                                                            )
+                                                        }
+                                                        disabled={busy}
+                                                    />
+                                                    <small id={sourceHelp}>
+                                                        {t(
+                                                            'Use a short citation or public source. Do not enter confidential details.',
+                                                        )}
+                                                    </small>
+                                                </label>
+                                            </>
+                                        )}
+                                        <footer className="inv-tax-actions">
+                                            <Button
+                                                size="sm"
+                                                variant="primary"
+                                                type="submit"
+                                                loading={busy}
+                                                disabled={
+                                                    loading ||
+                                                    (Boolean(draftUrl) &&
+                                                        from ===
+                                                            policies.assessmentDate &&
+                                                        !policies.settings[
+                                                            treatment
+                                                        ]?.policy)
+                                                }
+                                            >
+                                                {draftUrl
+                                                    ? t('Record estimate')
+                                                    : t(
+                                                          'Save estimate setting',
+                                                      )}
+                                            </Button>
+                                        </footer>
+                                    </form>
+                                )}
+
+                            {!draftUrl && policies && (
+                                <details className="inv-tax-settings">
+                                    <summary>{t('Version history')}</summary>
+                                    <p>
+                                        {t('Settings on :date', {
+                                            date: f.date(
+                                                policies.assessmentDate,
+                                            ),
+                                        })}{' '}
+                                        <HelpTip
+                                            label={t('About effective dates')}
+                                        >
+                                            {t(
+                                                'New versions apply from their effective date. Saved estimates keep their original settings.',
+                                            )}
+                                        </HelpTip>
+                                    </p>
+                                    <dl>
+                                        {treatments.map((value) => {
+                                            const policy =
+                                                policies.settings[value]
+                                                    ?.policy;
+                                            return (
+                                                <div key={value}>
+                                                    <dt>{labels[value]}</dt>
+                                                    <dd>
+                                                        {policy
+                                                            ? `${percent(policy.rate)}${policy.provenance === 'synthetic' ? ' · ' + t('Example') : ''}`
+                                                            : t(
+                                                                  'Not configured',
+                                                              )}
+                                                    </dd>
+                                                </div>
+                                            );
+                                        })}
+                                    </dl>
+                                    {!!policies.versions.length && (
+                                        <ol>
+                                            {policies.versions.map((policy) => (
+                                                <li key={policy.id}>
+                                                    <strong>
+                                                        {
+                                                            labels[
+                                                                policy.treatment
+                                                            ]
+                                                        }{' '}
+                                                        · {percent(policy.rate)}
+                                                    </strong>
+                                                    <small>
+                                                        {policy.provenance ===
+                                                            'synthetic' &&
+                                                            t('Example') +
+                                                                ' · '}
+                                                        {f.date(
+                                                            policy.effectiveFrom,
+                                                        )}
+                                                        {policy.effectiveTo
+                                                            ? ' – ' +
+                                                              f.date(
+                                                                  policy.effectiveTo,
+                                                              )
+                                                            : ''}
+                                                    </small>
+                                                    <small>
+                                                        {policy.sourceReference}
+                                                    </small>
+                                                    {policy.provenance ===
+                                                        'unverified' && (
+                                                        <Button
+                                                            size="sm"
+                                                            variant="ghost"
+                                                            aria-label={t(
+                                                                'Review version :version',
+                                                                {
+                                                                    version:
+                                                                        policy.id,
+                                                                },
+                                                            )}
+                                                            onClick={() =>
+                                                                setReviewVersion(
+                                                                    policy,
+                                                                )
+                                                            }
+                                                        >
+                                                            {t(
+                                                                'Review version',
+                                                            )}
+                                                        </Button>
+                                                    )}
+                                                    {canActivate &&
+                                                        policy.provenance ===
+                                                            'unverified' && (
+                                                            <Button
+                                                                size="sm"
+                                                                variant="ghost"
+                                                                aria-label={t(
+                                                                    'Use version :version for estimates',
+                                                                    {
+                                                                        version:
+                                                                            policy.id,
+                                                                    },
+                                                                )}
+                                                                onClick={() =>
+                                                                    setUseVersion(
+                                                                        policy,
+                                                                    )
+                                                                }
+                                                            >
+                                                                {t(
+                                                                    'Use for tax estimates',
+                                                                )}
+                                                            </Button>
+                                                        )}
+                                                </li>
+                                            ))}
+                                        </ol>
+                                    )}
+                                </details>
                             )}
-                        </details>
+                        </>
                     )}
                 </dialog>,
                 document.body,
