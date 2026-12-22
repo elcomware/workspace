@@ -285,12 +285,32 @@ const printableFooterLine = (value: string) =>
         .trim()
         .replace(/\S{36}(?=\S)/gu, '$&\u200b');
 
+// Older print engines discard nested page-margin boxes. Preserve the
+// previous in-flow footer there so custom stationery never vanishes.
+function supportsNativePageFooter(): boolean {
+    try {
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(
+            '@page { @bottom-center { content: "studio-footer-probe"; } }',
+        );
+        const rule = sheet.cssRules[0] as CSSPageRule | undefined;
+        return Boolean(
+            rule?.cssRules?.length &&
+            rule.cssRules[0]?.cssText.includes('@bottom-center'),
+        );
+    } catch {
+        return false;
+    }
+}
+
 function PrintedStudioPaper({ draft }: { draft: Draft }) {
     const { brand } = draft;
     const footerText = printableFooterLine(brand.footer);
     const contactText = printableFooterLine(brand.contact);
     const footer = useRef<HTMLElement | null>(null);
     const [footerHeight, setFooterHeight] = useState(0);
+    const [nativeFooter, setNativeFooter] = useState(false);
+    useLayoutEffect(() => setNativeFooter(supportsNativePageFooter()), []);
     const hasFooter = !!(footerText || contactText);
 
     useLayoutEffect(() => {
@@ -308,14 +328,15 @@ function PrintedStudioPaper({ draft }: { draft: Draft }) {
         return () => observer.disconnect();
     }, [hasFooter, footerText, contactText]);
 
-    const reserved = hasFooter ? footerHeight : 0;
+    const reserved = nativeFooter && hasFooter ? footerHeight : 0;
     const text = [footerText, contactText].filter(Boolean).join('\n');
     const ink = printColour(brand.ink, '#202932');
     const accent = printColour(brand.accent, '#D4A853');
     // Native page-margin boxes are positioned independently of body flow and
     // repeat on physical pages, including pages added by a manual break.
-    const footerRule = text
-        ? `@bottom-center {
+    const footerRule =
+        nativeFooter && text
+            ? `@bottom-center {
             content: ${printFooterText(text)};
             width: 174mm;
             min-width: 174mm;
@@ -328,7 +349,7 @@ function PrintedStudioPaper({ draft }: { draft: Draft }) {
             color: ${ink};
             border-top: 1px solid ${accent};
         }`
-        : '';
+            : '';
     return (
         <div
             className="ds-print"
@@ -338,7 +359,7 @@ function PrintedStudioPaper({ draft }: { draft: Draft }) {
                 margin-bottom: calc(17mm + ${reserved}px);
                 ${footerRule}
             } }`}</style>
-            <StudioPaper d={draft} />
+            <StudioPaper d={draft} printInlineFooter={!nativeFooter} />
             <StudioFooter
                 brand={{ ...brand, footer: footerText, contact: contactText }}
                 className="ds-print-footer"
@@ -353,10 +374,12 @@ function PrintedStudioPaper({ draft }: { draft: Draft }) {
 function StudioPaper({
     d,
     guides = false,
+    printInlineFooter = false,
     onPages,
 }: {
     d: Draft;
     guides?: boolean;
+    printInlineFooter?: boolean;
     onPages?: (pages: number) => void;
 }) {
     const formatter = useFormat();
@@ -453,7 +476,9 @@ function StudioPaper({
                                 {d.role && <span dir="auto">{d.role}</span>}
                             </div>
                         )}
-                    {guides && <StudioFooter brand={b} />}
+                    {(guides || printInlineFooter) && (
+                        <StudioFooter brand={b} />
+                    )}
                 </Sheet>
             ))}
         </div>
