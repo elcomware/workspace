@@ -1,6 +1,7 @@
 <?php
 
 use App\Contracts\Delivery\ClientProjects;
+use App\Contracts\Delivery\ClientReviews;
 use App\Models\Membership;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -70,6 +71,15 @@ it('isolates client gate revisions and locks agreed scope', function () {
     }
     $this->actingAs($clientUser)->get($portal)->assertInertia(fn ($page) => $page->where('updates.phases.0.0.items.0.title', 'Screen design')->missing('updates.phases.0.0.items.0.value')->has('updates.phases.0.0.items', 1)->has('updates.records', 1)->where('updates.records.0.title', 'Public risk')->missing('updates.records.0.data'))->assertDontSee('Secret notes')->assertDontSee('Team finances');
     $this->get('/portal')->assertInertia(fn ($p) => $p->where('projects.0.decisions.0.title', 'Discovery · exit gate'));
+    $previousLocale = app()->getLocale();
+    try {
+        app()->setLocale('fr');
+        $decision = app(ClientReviews::class)->decisions($org->id, [$project->id])[$project->id][0];
+        expect($decision['title'])->toBe('Discovery · validation d’étape')
+            ->and($decision['url'])->toBe('#gate-'.$gate->id);
+    } finally {
+        app()->setLocale($previousLocale);
+    }
     Storage::fake('local');
     $library = MediaLibrary::where('organization_id', $org->id)->where('code', 'project-prj-prt-01')->firstOrFail();
     $file = app(LibraryIngest::class)->file($org, $library, 'Deliverables', $actor, 'Screen design', 'design.pdf', '%PDF-1.4 Review')['item'];

@@ -1,3 +1,4 @@
+import { msg, useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { Combobox } from '@/components/v11/Controls';
 import { Link, usePage } from '@inertiajs/react';
@@ -51,9 +52,12 @@ type Row = {
     href: string;
 };
 
-const stages = ['Discover', 'Develop', 'Deploy', 'Complete'];
-const plural = (n: number, one: string, many: string) =>
-    n + ' ' + (n === 1 ? one : many);
+const stages = [
+    msg('Discover'),
+    msg('Develop'),
+    msg('Deploy'),
+    msg('Complete'),
+];
 
 function daysUntil(iso: string | null) {
     if (!iso) return null;
@@ -62,10 +66,11 @@ function daysUntil(iso: string | null) {
 }
 
 function Priorities({ rows: all }: { rows: Row[] }) {
+    const { t } = useT();
     const formatter = useFormat();
     const [filter, setFilter] = useState('All');
     const [expanded, setExpanded] = useState(false);
-    const kinds = ['Reviews', 'Support', 'Delivery'] as const;
+    const kinds = [msg('Reviews'), msg('Support'), msg('Delivery')];
     const rows = all.filter((r) => filter === 'All' || r.kind === filter);
     const limit = 4;
 
@@ -77,10 +82,14 @@ function Priorities({ rows: all }: { rows: Row[] }) {
         >
             <header className="vz-head">
                 <div className="db-caption">
-                    <h2 id="client-priorities">Priorities</h2>
-                    <HelpTip label="About priorities">
-                        Shared files awaiting feedback, open requests and
-                        upcoming delivery dates across your projects.
+                    <h2 id="client-priorities">{t('Priorities')}</h2>
+                    <HelpTip
+                        label={t('About priorities')}
+                        ariaLabel={t('About priorities')}
+                    >
+                        {t(
+                            'Shared files awaiting feedback, open requests and upcoming delivery dates across your projects.',
+                        )}
                     </HelpTip>
                 </div>
                 <time className="dpx-date">
@@ -92,17 +101,17 @@ function Priorities({ rows: all }: { rows: Row[] }) {
             </header>
             <div className="dpx-scroll">
                 <Segmented
-                    label="Filter priorities"
+                    label={t('Filter priorities')}
                     value={filter}
                     onChange={(id) => {
                         setFilter(id);
                         setExpanded(false);
                     }}
                     items={[
-                        { id: 'All', label: 'All', count: all.length },
+                        { id: 'All', label: t('All'), count: all.length },
                         ...kinds.map((k) => ({
                             id: k,
-                            label: k,
+                            label: k === 'Reviews' ? t('For review') : t(k),
                             count: all.filter((r) => r.kind === k).length,
                             urgent:
                                 k === 'Reviews' &&
@@ -138,7 +147,7 @@ function Priorities({ rows: all }: { rows: Row[] }) {
                 {!rows.length && (
                     <p className="dpx-empty">
                         <CircleCheck size={17} aria-hidden="true" />
-                        Nothing outstanding here.
+                        {t('Nothing outstanding here.')}
                     </p>
                 )}
             </div>
@@ -152,11 +161,14 @@ function Priorities({ rows: all }: { rows: Row[] }) {
                     >
                         {expanded ? (
                             <>
-                                Show less <ChevronUp size={14} />
+                                {t('Show less')} <ChevronUp size={14} />
                             </>
                         ) : (
                             <>
-                                Show all {rows.length} <ChevronDown size={14} />
+                                {t('Show all :count', {
+                                    count: formatter.number(rows.length),
+                                })}{' '}
+                                <ChevronDown size={14} />
                             </>
                         )}
                     </button>
@@ -175,6 +187,8 @@ function Delivery({
     query: string;
     setQuery: (v: string) => void;
 }) {
+    const { t, tc } = useT();
+    const formatter = useFormat();
     const visible = projects.filter((p) =>
         [p.code, p.name, p.client, p.organization]
             .join(' ')
@@ -190,19 +204,22 @@ function Delivery({
         >
             <header className="vz-head">
                 <div className="db-caption">
-                    <h2 id="client-delivery">Project delivery</h2>
-                    <HelpTip label="About project delivery">
-                        Completion is the share of finished tasks in each
-                        project. Open a project to see its files, messages and
-                        invoices.
+                    <h2 id="client-delivery">{t('Project delivery')}</h2>
+                    <HelpTip
+                        label={t('About project delivery')}
+                        ariaLabel={t('About project delivery')}
+                    >
+                        {t(
+                            'Completion is the share of finished tasks in each project. Open a project to see its files, messages and invoices.',
+                        )}
                     </HelpTip>
                 </div>
                 {projects.length > 1 && (
                     <input
                         type="search"
                         className="cpx-search"
-                        aria-label="Search projects"
-                        placeholder="Search projects"
+                        aria-label={t('Search projects')}
+                        placeholder={t('Search projects')}
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                     />
@@ -216,10 +233,9 @@ function Delivery({
                             key={p.url}
                             href={p.url}
                             className="dpx-item cpx-project"
-                            title={plural(
+                            title={tc(
+                                ':count task done|:count tasks done',
                                 p.tasksDone,
-                                'task done',
-                                'tasks done',
                             )}
                         >
                             <span className="dpx-icon">
@@ -232,45 +248,30 @@ function Delivery({
                                 </small>
                             </span>
                             <span className="cpx-stage" data-phase={p.stage}>
-                                {p.stage}
+                                {t(p.stage)}
                             </span>
                             <span className="cpx-pct">
                                 <span className="cpx-bar" aria-hidden="true">
                                     <i style={{ width: percent + '%' }} />
                                 </span>
-                                {p.tasksTotal ? percent + '%' : 'Planning'}
+                                {p.tasksTotal
+                                    ? formatter.percent(percent / 100)
+                                    : t('Planning')}
                             </span>
                             <ChevronRight size={15} aria-hidden="true" />
                         </Link>
                     );
                 })}
                 {!visible.length && (
-                    <p className="dpx-empty">No matching projects.</p>
+                    <p className="dpx-empty">{t('No matching projects.')}</p>
                 )}
             </div>
-            <footer className="dpx-foot cpx-links">
-                {(
-                    [
-                        ['Files', 'files'],
-                        ['Messages', 'messages'],
-                        ['Support', 'support'],
-                        ['Invoices', 'invoices'],
-                    ] as const
-                ).map(([label, view]) => (
-                    <Link
-                        key={view}
-                        className="vz-link"
-                        href={(visible[0] ?? projects[0]).url + '?view=' + view}
-                    >
-                        {label} <ChevronRight size={14} aria-hidden="true" />
-                    </Link>
-                ))}
-            </footer>
         </section>
     );
 }
 
 function DeliveryCard({ p }: { p: Shared }) {
+    const { t, tc } = useT();
     const formatter = useFormat();
     const percent = ratio(p.tasksDone, p.tasksTotal);
     const current = stages.indexOf(p.stage);
@@ -280,14 +281,18 @@ function DeliveryCard({ p }: { p: Shared }) {
         <section className="vz-card cpx-card" aria-labelledby="client-progress">
             <header className="vz-head">
                 <div className="db-caption">
-                    <h2 id="client-progress">Delivery</h2>
-                    <HelpTip label="About delivery progress">
-                        Completed tasks as a share of the project’s total tasks,
-                        and where the project is in its delivery stages.
+                    <h2 id="client-progress">{t('Delivery')}</h2>
+                    <HelpTip
+                        label={t('About delivery progress')}
+                        ariaLabel={t('About delivery progress')}
+                    >
+                        {t(
+                            'Completed tasks as a share of the project’s total tasks, and where the project is in its delivery stages.',
+                        )}
                     </HelpTip>
                 </div>
                 <Link className="vz-link" href={p.url}>
-                    Open <ChevronRight size={14} aria-hidden="true" />
+                    {t('Open')} <ChevronRight size={14} aria-hidden="true" />
                 </Link>
             </header>
             <div className="cpx-hero">
@@ -295,39 +300,47 @@ function DeliveryCard({ p }: { p: Shared }) {
                     value={p.tasksTotal ? percent : null}
                     size={76}
                     stroke={7}
-                    label={percent + '% of tasks complete'}
+                    label={t(':percent of tasks complete', {
+                        percent: formatter.percent(percent / 100),
+                    })}
                 >
-                    <strong>{p.tasksTotal ? percent + '%' : '–'}</strong>
+                    <strong>
+                        {p.tasksTotal ? formatter.percent(percent / 100) : '–'}
+                    </strong>
                 </Ring>
                 <div>
                     <strong className="cpx-name">{p.name}</strong>
                     <small>
                         {p.tasksTotal
-                            ? p.tasksDone +
-                              ' of ' +
-                              p.tasksTotal +
-                              ' tasks complete'
-                            : 'Planning under way'}
+                            ? t(':done of :total tasks complete', {
+                                  done: formatter.number(p.tasksDone),
+                                  total: formatter.number(p.tasksTotal),
+                              })
+                            : t('Planning under way')}
                     </small>
                     <span className="cpx-due">
                         <CalendarDays size={14} aria-hidden="true" />
                         {p.due
-                            ? 'Target ' + date(formatter, p.due)
-                            : 'Target to be agreed'}
+                            ? t('Target :date', {
+                                  date: date(formatter, p.due),
+                              })
+                            : t('Target to be agreed')}
                         {left !== null &&
                             left >= 0 &&
                             p.stage !== 'Complete' && (
                                 <b>
                                     {left === 0
-                                        ? 'today'
-                                        : plural(left, 'day', 'days') +
-                                          ' to go'}
+                                        ? t('today')
+                                        : tc(
+                                              ':count day to go|:count days to go',
+                                              left,
+                                          )}
                                 </b>
                             )}
                     </span>
                 </div>
             </div>
-            <ol className="cpx-stages" aria-label="Delivery stages">
+            <ol className="cpx-stages" aria-label={t('Delivery stages')}>
                 {stages.map((stage, i) => (
                     <li
                         key={stage}
@@ -347,7 +360,7 @@ function DeliveryCard({ p }: { p: Shared }) {
                                 i + 1
                             )}
                         </span>
-                        {stage}
+                        {t(stage)}
                     </li>
                 ))}
             </ol>
@@ -356,6 +369,8 @@ function DeliveryCard({ p }: { p: Shared }) {
 }
 
 function Decisions({ projects }: { projects: Shared[] }) {
+    const { t } = useT();
+    const formatter = useFormat();
     const waiting = projects.filter((p) => p.pending);
     const total = waiting.reduce((n, p) => n + p.pending, 0);
 
@@ -363,12 +378,21 @@ function Decisions({ projects }: { projects: Shared[] }) {
         <section className="vz-card cpx-card" aria-labelledby="client-decide">
             <header className="vz-head">
                 <div className="db-caption">
-                    <h2 id="client-decide">Awaiting your decision</h2>
-                    <HelpTip label="About decisions">
-                        Shared files, phase gates and change requests.
+                    <h2 id="client-decide">
+                        {waiting.length && waiting.every((p) => p.canApprove)
+                            ? t('Awaiting your decision')
+                            : t('Ready for review')}
+                    </h2>
+                    <HelpTip
+                        label={t('About decisions')}
+                        ariaLabel={t('About decisions')}
+                    >
+                        {t('Shared files, phase gates and change requests.')}
                     </HelpTip>
                 </div>
-                {total > 0 && <span className="cpx-count">{total}</span>}
+                {total > 0 && (
+                    <span className="cpx-count">{formatter.number(total)}</span>
+                )}
             </header>
             <div className="dpx-rows">
                 {waiting.flatMap((p) =>
@@ -387,7 +411,7 @@ function Decisions({ projects }: { projects: Shared[] }) {
                                 <small>{p.name}</small>
                             </span>
                             <span className="cpx-action">
-                                {p.canApprove ? 'Review' : 'Comment'}
+                                {p.canApprove ? t('Review') : t('Comment')}
                                 <ChevronRight size={14} aria-hidden="true" />
                             </span>
                         </Link>
@@ -396,7 +420,7 @@ function Decisions({ projects }: { projects: Shared[] }) {
                 {!waiting.length && (
                     <p className="dpx-empty">
                         <CircleCheck size={17} aria-hidden="true" />
-                        Nothing is waiting on you.
+                        {t('Nothing is waiting on you.')}
                     </p>
                 )}
             </div>
@@ -405,6 +429,7 @@ function Decisions({ projects }: { projects: Shared[] }) {
 }
 
 function Team({ projects }: { projects: Shared[] }) {
+    const { t } = useT();
     const people = new Map<
         string,
         { name: string; role: string; url: string }
@@ -415,7 +440,7 @@ function Team({ projects }: { projects: Shared[] }) {
         if (!known) {
             people.set(name, {
                 name,
-                role: p.owner ? 'Project lead' : 'Elcomware team',
+                role: p.owner ? t('Project lead') : t('Elcomware team'),
                 url: p.url,
             });
         }
@@ -424,7 +449,7 @@ function Team({ projects }: { projects: Shared[] }) {
     return (
         <section className="vz-card cpx-card" aria-labelledby="client-team">
             <header className="vz-head">
-                <h2 id="client-team">Project team</h2>
+                <h2 id="client-team">{t('Project team')}</h2>
             </header>
             <div className="dpx-rows">
                 {[...people.values()].map((m) => (
@@ -439,10 +464,10 @@ function Team({ projects }: { projects: Shared[] }) {
                         <Link
                             className="cpx-action"
                             href={m.url + '?view=messages'}
-                            aria-label={'Message ' + m.name}
+                            aria-label={t('Message :name', { name: m.name })}
                         >
                             <MessageSquare size={14} aria-hidden="true" />
-                            Message
+                            {t('Message')}
                         </Link>
                     </div>
                 ))}
@@ -452,11 +477,12 @@ function Team({ projects }: { projects: Shared[] }) {
 }
 
 function Access({ projects }: { projects: Shared[] }) {
+    const { t } = useT();
     const formatter = useFormat();
     return (
         <section className="vz-card cpx-card" aria-labelledby="client-access">
             <header className="vz-head">
-                <h2 id="client-access">Your access</h2>
+                <h2 id="client-access">{t('Your access')}</h2>
             </header>
             <div className="dbx-well">
                 {projects.map((p) => {
@@ -470,7 +496,9 @@ function Access({ projects }: { projects: Shared[] }) {
                             <ShieldCheck size={16} aria-hidden="true" />
                             <span className="dpx-text">
                                 <strong>
-                                    {p.canApprove ? 'Approver' : 'Reviewer'}
+                                    {p.canApprove
+                                        ? t('Approver')
+                                        : t('Reviewer')}
                                 </strong>
                                 <small>{p.name}</small>
                             </span>
@@ -479,8 +507,10 @@ function Access({ projects }: { projects: Shared[] }) {
                                 data-soon={left !== null && left <= 14}
                             >
                                 {p.expires
-                                    ? 'Until ' + date(formatter, p.expires)
-                                    : 'No expiry'}
+                                    ? t('Until :date', {
+                                          date: date(formatter, p.expires),
+                                      })
+                                    : t('No expiry')}
                             </small>
                         </Link>
                     );
@@ -491,6 +521,7 @@ function Access({ projects }: { projects: Shared[] }) {
 }
 
 export default function Home({ projects }: { projects: Shared[] }) {
+    const { t, tc, locale } = useT();
     const formatter = useFormat();
     const user = usePage().props.auth.user;
     const [query, setQuery] = useState('');
@@ -510,12 +541,17 @@ export default function Home({ projects }: { projects: Shared[] }) {
             key: 'r' + p.url,
             p,
             kind: 'Reviews' as const,
-            title: plural(p.pending, 'item', 'items') + ' ready for review',
+            title: tc(
+                ':count item ready for review|:count items ready for review',
+                p.pending,
+            ),
             detail:
                 p.name +
                 ' · ' +
-                (p.canApprove ? 'Review and decide' : 'Review and comment'),
-            when: 'Review',
+                (p.canApprove
+                    ? t('Review and decide')
+                    : t('Review and comment')),
+            when: t('Review'),
             Icon: FileCheck2,
             href: p.url + '?view=files&filter=pending',
         })),
@@ -523,9 +559,12 @@ export default function Home({ projects }: { projects: Shared[] }) {
             key: 's' + p.url,
             p,
             kind: 'Support' as const,
-            title: plural(p.openTickets, 'open request', 'open requests'),
-            detail: p.name + ' · Support',
-            when: 'Support',
+            title: tc(
+                ':count open request|:count open requests',
+                p.openTickets,
+            ),
+            detail: p.name + ' · ' + t('Support'),
+            when: t('Support'),
             Icon: LifeBuoy,
             href: p.url + '?view=support&filter=open',
         })),
@@ -537,7 +576,7 @@ export default function Home({ projects }: { projects: Shared[] }) {
                 p,
                 kind: 'Delivery' as const,
                 title: p.name,
-                detail: p.client + ' · Target delivery',
+                detail: p.client + ' · ' + t('Target delivery'),
                 when: date(formatter, p.due),
                 Icon: CalendarDays,
                 href: p.url,
@@ -546,19 +585,19 @@ export default function Home({ projects }: { projects: Shared[] }) {
 
     return (
         <ClientShell
-            title="Client dashboard"
+            title={t('Client dashboard')}
             projects={projects}
             project={target?.url}
             counts={{ files: target?.pending, support: target?.openTickets }}
         >
-            <div className="db-root client-dashboard">
+            <div className="db-root client-dashboard client-home">
                 <div className="db-row db-title">
-                    <h1>Project dashboard</h1>
+                    <h1>{t('Project dashboard')}</h1>
                     {target && (
                         <div className="db-actions">
                             {projects.length > 1 && (
                                 <Combobox
-                                    label="Project for quick actions"
+                                    label={t('Project for quick actions')}
                                     value={target.url}
                                     onChange={setSelected}
                                     options={projects.map((p) => ({
@@ -569,11 +608,11 @@ export default function Home({ projects }: { projects: Shared[] }) {
                             )}
                             <Link href={target.url + '?view=messages'}>
                                 <MessageSquare size={16} />
-                                Message team
+                                {t('Message team')}
                             </Link>
                             <Link href={target.url + '?view=support&open=new'}>
                                 <Plus size={17} />
-                                New request
+                                {t('New request')}
                             </Link>
                         </div>
                     )}
@@ -581,15 +620,23 @@ export default function Home({ projects }: { projects: Shared[] }) {
                 {!projects.length || !target ? (
                     <section className="vz-card">
                         <div className="vz-head">
-                            <h2>No projects shared yet</h2>
+                            <h2>{t('No projects shared yet')}</h2>
                         </div>
                         <p className="dpx-empty">
-                            Signed in as {user.email}. Ask your project lead to
-                            share a project with this email address or renew
-                            your access.
+                            {t(
+                                'Signed in as :email. Ask your project lead to share a project with this email address or renew your access.',
+                                { email: user.email },
+                            )}
                         </p>
-                        <Link className="vz-link" href="/en/contact/">
-                            Contact Elcomware
+                        <Link
+                            className="vz-link"
+                            href={
+                                locale === 'fr'
+                                    ? '/fr/contact/'
+                                    : '/en/contact/'
+                            }
+                        >
+                            {t('Contact Elcomware')}
                         </Link>
                     </section>
                 ) : (
@@ -599,15 +646,15 @@ export default function Home({ projects }: { projects: Shared[] }) {
                     >
                         <DashboardSwitch
                             mode
-                            label="Dashboard view"
+                            label={t('Dashboard view')}
                             choices={[
                                 {
-                                    label: 'Priorities',
+                                    label: t('Priorities'),
                                     icon: ListChecks,
                                     controls: id + '-work',
                                 },
                                 {
-                                    label: 'Project',
+                                    label: t('Project'),
                                     icon: FolderKanban,
                                     controls: id + '-aside',
                                 },
@@ -618,11 +665,11 @@ export default function Home({ projects }: { projects: Shared[] }) {
                         <div id={id + '-work'} className="db-main">
                             <div className="dbx-kpis">
                                 <KpiTile
-                                    label="Active projects"
+                                    label={t('Active projects')}
                                     icon={FolderKanban}
                                     value={active.length}
                                     total={projects.length}
-                                    noun="projects"
+                                    noun={t('projects')}
                                     href="#delivery"
                                     percent={ratio(
                                         active.length,
@@ -631,24 +678,29 @@ export default function Home({ projects }: { projects: Shared[] }) {
                                     ringSize={44}
                                 />
                                 <KpiTile
-                                    label="Tasks complete"
+                                    label={t('Tasks complete')}
                                     icon={ListChecks}
                                     value={done}
                                     total={total}
-                                    noun="tasks"
-                                    href={target.url}
+                                    noun={t('tasks')}
+                                    href="#delivery"
                                     percent={ratio(done, total)}
                                     ringSize={44}
                                 />
                                 <KpiTile
-                                    label="For review"
+                                    label={t('For review')}
                                     icon={FileCheck2}
                                     value={reviews.length}
                                     total={projects.length}
-                                    noun="projects"
+                                    noun={t('projects')}
                                     href={
-                                        target.url +
-                                        '?view=files&filter=pending'
+                                        (
+                                            reviews.find(
+                                                (p) => p.url === target.url,
+                                            ) ??
+                                            reviews[0] ??
+                                            target
+                                        ).url + '?view=files&filter=pending'
                                     }
                                     percent={ratio(
                                         reviews.length,
@@ -657,13 +709,19 @@ export default function Home({ projects }: { projects: Shared[] }) {
                                     ringSize={44}
                                 />
                                 <KpiTile
-                                    label="Open requests"
+                                    label={t('Open requests')}
                                     icon={LifeBuoy}
                                     value={requests.length}
                                     total={projects.length}
-                                    noun="projects"
+                                    noun={t('projects')}
                                     href={
-                                        target.url + '?view=support&filter=open'
+                                        (
+                                            requests.find(
+                                                (p) => p.url === target.url,
+                                            ) ??
+                                            requests[0] ??
+                                            target
+                                        ).url + '?view=support&filter=open'
                                     }
                                     percent={ratio(
                                         requests.length,
@@ -682,7 +740,7 @@ export default function Home({ projects }: { projects: Shared[] }) {
                         <aside
                             id={id + '-aside'}
                             className="db-aside"
-                            aria-label="Project summary"
+                            aria-label={t('Project summary')}
                         >
                             <DeliveryCard p={target} />
                             <Decisions projects={projects} />

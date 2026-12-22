@@ -81,7 +81,7 @@ final class PortalController
         $actor = $request->attributes->get('active_membership');
         $action->handle($organization, $actor, $portalAccess);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Portal access revoked.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Portal access revoked.')]);
 
         return back();
     }
@@ -213,7 +213,7 @@ final class PortalController
             'comment' => $request->filled('comment') ? $request->string('comment')->toString() : null,
         ]);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => $request->string('decision')->toString() === 'approved' ? 'Approved' : 'Changes requested']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $request->string('decision')->toString() === 'approved' ? __('Approved') : __('Changes requested')]);
 
         return back();
     }
@@ -228,7 +228,7 @@ final class PortalController
 
         abort_unless($this->projects->respond($organization->id, $found->id, $deliverableVersion, $found->client, $request->string('body')->toString()), 404);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Comment posted']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Comment posted')]);
 
         return back();
     }
@@ -246,7 +246,7 @@ final class PortalController
 
         $id = $this->support->openRequest($organization->id, $found->id, $grant->id, $request->string('subject')->toString(), $request->string('details')->toString());
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Support request opened']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Support request opened')]);
 
         return redirect('/portal/'.$organization->slug.'/projects/'.$found->id.'?view=support&open='.$id)->with('ticket', $id);
     }
@@ -290,7 +290,7 @@ final class PortalController
 
         abort_unless($this->support->reply($organization->id, $found->id, $ticket, $found->client, $request->string('body')->toString(), true, $grant->id), 404);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Support reply posted']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Support reply posted')]);
 
         return back();
     }
@@ -305,7 +305,7 @@ final class PortalController
 
         $this->support->postMessage($organization->id, $found->id, $user->id, $request->string('body')->toString());
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Message added to the team inbox']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Message added to the team inbox')]);
 
         return back();
     }

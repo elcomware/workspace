@@ -30,18 +30,18 @@ final class RecordClientDecision
                 ->first();
 
             if (! $locked instanceof PortalAccess || ! $locked->isActive()) {
-                abort(403, 'Portal access is missing, expired, or revoked.');
+                abort(403, __('Portal access is missing, expired, or revoked.'));
             }
 
             if (! $locked->can_approve) {
-                abort(403, 'Your portal grant does not allow deliverable approvals.');
+                abort(403, __('Your portal grant does not allow deliverable approvals.'));
             }
 
             $decision = in_array($data['decision'], ['approved', 'changes_requested'], true) ? $data['decision'] : 'changes_requested';
             $comment = $data['comment'] !== null && trim($data['comment']) !== '' ? trim($data['comment']) : null;
 
             if (! $this->projects->respond($organization->id, $locked->project_id, $versionId, $author, $comment ?? '', $decision)) {
-                throw ValidationException::withMessages(['version' => 'Only versions shared for client review can be decided.']);
+                throw ValidationException::withMessages(['version' => __('Only versions shared for client review can be decided.')]);
             }
 
             return ClientDecision::query()->updateOrCreate(

@@ -38,10 +38,10 @@ final class SharedReviewCounts implements ClientReviews
         $ids = $db::table('projects')->where('organization_id', $organizationId)->where('client_access', true)->whereIn('id', $projects)->pluck('id');
         $out = [];
         foreach ($db::table('deliverable_versions as v')->join('deliverables as d', 'v.deliverable_id', '=', 'd.id')->whereIn('d.project_id', $ids)->whereNotNull('v.published_at')->where('v.review_status', 'pending')->get(['d.project_id', 'd.title', 'v.revision', 'v.id']) as $row) {
-            $out[$row->project_id][] = ['title' => $row->title.' · version '.$row->revision, 'url' => '?view=files&open='.$row->id];
+            $out[$row->project_id][] = ['title' => __(':title · version :revision', ['title' => $row->title, 'revision' => $row->revision]), 'url' => '?view=files&open='.$row->id];
         }
         foreach ($db::table('phase_gates as g')->whereIn('project_id', $ids)->where('shared', true)->where('approval', true)->whereNull('response')->whereNotExists(fn ($q) => $q->from('phase_gates as newer')->whereColumn('newer.phase_id', 'g.phase_id')->whereColumn('newer.revision', '>', 'g.revision'))->get(['project_id', 'name', 'id']) as $row) {
-            $out[$row->project_id][] = ['title' => $row->name.' · exit gate', 'url' => '#gate-'.$row->id];
+            $out[$row->project_id][] = ['title' => __(':title · exit gate', ['title' => $row->name]), 'url' => '#gate-'.$row->id];
         }
         foreach ($db::table('delivery_records')->whereIn('project_id', $ids)->where('shared', true)->where('kind', 'Change')->where('status', 'Awaiting client')->get(['project_id', 'title', 'id']) as $row) {
             $out[$row->project_id][] = ['title' => $row->title, 'url' => '#change-'.$row->id];
