@@ -19,16 +19,18 @@ final class HubSpotConnectionController
 
     public function status(Request $request, Organization $organization): JsonResponse
     {
-        $this->manager($request, $organization);
+        $user = $this->manager($request, $organization);
 
-        return response()->json($this->hubspot->status($organization))->header('Cache-Control', 'private, no-store');
+        return response()->json($this->hubspot->status($organization, $user))->header('Cache-Control', 'private, no-store');
     }
 
     public function connect(Request $request, Organization $organization): JsonResponse
     {
         $user = $this->manager($request, $organization);
 
-        return response()->json(['authorizationUrl' => $this->hubspot->start($organization, $user, $request->session()->getId())])
+        $input = $request->validate(['companyPreview' => ['sometimes', 'boolean']]);
+
+        return response()->json(['authorizationUrl' => $this->hubspot->start($organization, $user, $request->session()->getId(), (bool) ($input['companyPreview'] ?? false))])
             ->header('Cache-Control', 'private, no-store');
     }
 
@@ -59,9 +61,10 @@ final class HubSpotConnectionController
 
     public function disconnect(Request $request, Organization $organization): JsonResponse
     {
-        $this->hubspot->disconnect($organization, $this->manager($request, $organization));
+        $user = $this->manager($request, $organization);
+        $this->hubspot->disconnect($organization, $user);
 
-        return response()->json($this->hubspot->status($organization))->header('Cache-Control', 'private, no-store');
+        return response()->json($this->hubspot->status($organization, $user))->header('Cache-Control', 'private, no-store');
     }
 
     private function manager(Request $request, Organization $organization): User

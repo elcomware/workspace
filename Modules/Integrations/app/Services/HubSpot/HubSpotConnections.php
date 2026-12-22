@@ -19,13 +19,18 @@ final class HubSpotConnections
         private readonly HubSpotOAuth $oauth,
     ) {}
 
-    /** @return array{provider: string, state: string, displayName: string|null, lastVerifiedAt: string|null, canDisconnect: bool} */
-    public function status(Organization $organization): array
+    /** @return array{provider: string, state: string, displayName: string|null, lastVerifiedAt: string|null, canDisconnect: bool, companyPreview: string, connectionRevision: int|null} */
+    public function status(Organization $organization, User $user): array
     {
         $current = HubSpotConnection::query()->where('organization_id', $organization->id)
-            ->first(['subject', 'account_label', 'verified_at', 'access_expires_at']);
+            ->first(['subject', 'account_label', 'verified_at', 'access_expires_at', 'company_read', 'generation']);
         $connected = $current?->subject !== null;
         $usable = $current?->access_expires_at?->isFuture() === true;
+
+        $previewAvailable = $this->oauth->companyPreviewEnabled() && $this->canPreview($organization, $user);
+        $previewUsable = $current?->access_expires_at?->greaterThan(now()->addSeconds(HubSpotCompanyPreview::MIN_TOKEN_SECONDS)) === true;
+        $preview = ! $previewAvailable ? 'not_available' : ($current?->company_read === true
+            ? ($previewUsable ? 'ready' : 'reconnect_required') : 'needs_consent');
 
         return [
             'provider' => 'hubspot',
@@ -33,17 +38,19 @@ final class HubSpotConnections
             'displayName' => $current?->account_label,
             'lastVerifiedAt' => $current?->verified_at?->toIso8601String(),
             'canDisconnect' => $connected,
+            'companyPreview' => $preview,
+            'connectionRevision' => $preview === 'ready' ? $current?->generation : null,
         ];
     }
 
-    public function start(Organization $organization, User $user, #[\SensitiveParameter] string $session): string
+    public function start(Organization $organization, User $user, #[\SensitiveParameter] string $session, bool $companyRead = false): string
     {
-        abort_unless($this->oauth->configured(), 409);
+        abort_unless($this->oauth->configured() && (! $companyRead || $this->oauth->companyPreviewEnabled()), 409);
 
-        return DB::transaction(function () use ($organization, $user, $session): string {
+        return DB::transaction(function () use ($organization, $user, $session, $companyRead): string {
             $connection = $this->locked($organization);
             $actor = $this->currentManager($organization, $user->id);
-            abort_if($actor === null, 403);
+            abort_if($actor === null || ($companyRead && ! $this->canPreview($organization, $actor->user)), 403);
 
             // Keep a single pending attempt per workspace. A newer start or local
             // disconnect invalidates an older callback, including one in flight.
@@ -54,12 +61,13 @@ final class HubSpotConnections
                 'organization_id' => $organization->id,
                 'membership_id' => $actor->id,
                 'generation' => $connection->generation,
+                'company_read' => $companyRead,
                 'state_digest' => hash('sha256', $state),
                 'session_digest' => hash('sha256', $session),
                 'expires_at' => now()->addMinutes(10),
             ]);
 
-            return $this->oauth->authorizationUrl($state);
+            return $this->oauth->authorizationUrl($state, $companyRead);
         });
     }
 
@@ -77,6 +85,7 @@ final class HubSpotConnections
             $actor = $this->currentManager($organization, $user->id);
             abort_unless($claim instanceof HubSpotOauthAttempt && $actor?->id === $claim->membership_id
                 && $claim->organization_id === $organization->id && $claim->expires_at->isFuture()
+                && (! $claim->company_read || ($this->oauth->companyPreviewEnabled() && $this->canPreview($organization, $actor->user)))
                 && $claim->generation === $connection->generation && $claim->consumed_at === null
                 && hash_equals($claim->session_digest, hash('sha256', $session)), 404);
             $claim->update(['consumed_at' => now()]);
@@ -85,8 +94,8 @@ final class HubSpotConnections
         if ($code === null) {
             return ['organization' => $organization, 'connected' => false];
         }
-        $grant = $this->oauth->exchange($code);
-        $identity = $grant !== null ? $this->oauth->identify($grant) : null;
+        $grant = $this->oauth->exchange($code, $attempt->company_read);
+        $identity = $grant !== null ? $this->oauth->identify($grant, $attempt->company_read) : null;
         if ($grant === null || $identity === null) {
             return ['organization' => $organization, 'connected' => false];
         }
@@ -94,9 +103,12 @@ final class HubSpotConnections
         $saved = DB::transaction(function () use ($organization, $attempt, $grant, $identity, $user): bool {
             $connection = $this->locked($organization);
             $actor = $this->currentManager($organization, $user->id);
-            abort_unless($connection->generation === $attempt->generation && $actor?->id === $attempt->membership_id, 404);
+            abort_unless($connection->generation === $attempt->generation && $actor?->id === $attempt->membership_id
+                && (! $attempt->company_read || ($this->oauth->companyPreviewEnabled() && $this->canPreview($organization, $actor->user))), 404);
 
             $connection->update([
+                'generation' => $connection->generation + 1,
+                'company_read' => $attempt->company_read,
                 'subject' => $identity['subject'],
                 'account_label' => $identity['label'],
                 'access_token' => $grant->accessToken,
@@ -122,6 +134,7 @@ final class HubSpotConnections
             $hadConnection = $connection->subject !== null;
             $connection->update([
                 'generation' => $connection->generation + 1,
+                'company_read' => false,
                 'subject' => null,
                 'account_label' => null,
                 'access_token' => null,
@@ -135,6 +148,12 @@ final class HubSpotConnections
                 $this->audit->record($organization, $actor, 'integration.hubspot_disconnected', 'hubspot_connection', $connection->id);
             }
         });
+    }
+
+    private function canPreview(Organization $organization, User $user): bool
+    {
+        return $this->access->hasPermission($user, $organization, 'integrations.manage')
+            && $this->access->hasPermission($user, $organization, 'sales.manage');
     }
 
     private function currentManager(Organization $organization, int $userId): ?Membership

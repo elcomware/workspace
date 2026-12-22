@@ -9,6 +9,7 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property int $organization_id
+ * @property bool $company_read
  * @property int $generation
  * @property string|null $subject
  * @property string|null $account_label
@@ -18,7 +19,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $verified_at
  * @property Carbon|null $disconnected_at
  */
-#[Fillable(['organization_id', 'generation', 'subject', 'account_label', 'access_token', 'refresh_token', 'access_expires_at', 'verified_at', 'disconnected_at'])]
+#[Fillable(['organization_id', 'generation', 'company_read', 'subject', 'account_label', 'access_token', 'refresh_token', 'access_expires_at', 'verified_at', 'disconnected_at'])]
 final class HubSpotConnection extends Model
 {
     protected $table = 'hubspot_connections';
@@ -27,7 +28,7 @@ final class HubSpotConnection extends Model
 
     protected function casts(): array
     {
-        return [
+        return ['company_read' => 'boolean',
             'access_token' => 'encrypted',
             'refresh_token' => 'encrypted',
             'access_expires_at' => 'immutable_datetime',
