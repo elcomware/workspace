@@ -91,10 +91,14 @@ final class ManagementBalanceSheetController
             return response(__('Workbook export is unavailable.'), 503, ['Cache-Control' => 'private, no-store']);
         }
 
-        return response()->download($path, sprintf('management-balance-sheet-entity-%d-%s.xlsx', $statement['entity']['id'], $statement['asAt']), [
+        $download = response()->download($path, sprintf('management-balance-sheet-entity-%d-%s.xlsx', $statement['entity']['id'], $statement['asAt']), [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'Cache-Control' => 'private, no-store',
         ])->deleteFileAfterSend(true);
+        // Symfony's download helper initially marks BinaryFileResponse public.
+        $download->headers->set('Cache-Control', 'private, no-store');
+
+        return $download;
     }
 
     /** @return Statement */

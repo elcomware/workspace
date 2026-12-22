@@ -245,6 +245,8 @@ final class ManagementBalanceSheetTest extends TestCase
         if (ManagementWorkbook::available()) {
             $book = $this->get($xlsx.$link)->assertOk()->assertDownload('management-balance-sheet-entity-'.$entity->id.'-2025-01-01.xlsx');
             $this->assertStringContainsString('no-store', (string) $book->headers->get('Cache-Control'));
+            $this->assertStringContainsString('private', (string) $book->headers->get('Cache-Control'));
+            $this->assertStringNotContainsString('public', (string) $book->headers->get('Cache-Control'));
             $this->assertInstanceOf(BinaryFileResponse::class, $book->baseResponse);
             $path = $book->baseResponse->getFile()->getPathname();
             try {

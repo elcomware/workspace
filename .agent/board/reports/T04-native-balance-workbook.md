@@ -38,3 +38,7 @@ Bounded rows and raw text size. Existing report computation reused, no new query
 ## Questions and gaps
 
 Future parity for P&L and cash-flow exports, and production platform extension compatibility remain separate. Existing browser PDF is not a server-signed statutory file.
+
+### Independent review correction
+
+Native download helper initially marks the binary response public; the final response now explicitly restores private and no-store after construction. Regression checks both final header directives and absence of public. SQLite rerun 5 passed / 141 assertions, 1 existing PG-only skip.
