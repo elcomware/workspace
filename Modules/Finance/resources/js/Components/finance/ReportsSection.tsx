@@ -12,11 +12,11 @@ import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { financeSummary } from '../../lib/finance-summary';
 import { Health } from './FinancialHealth';
-import { History } from './CashHistory';
 import { IncomeStatementSection } from './IncomeStatementSection';
 import { ManagementBalanceSheetSection } from './ManagementBalanceSheetSection';
 import { PostingsFeed } from './PostingsFeed';
-import { classes, lineMoney, lines, percent, Statement } from './report-lines';
+import { PostedCashMovementsSection } from './PostedCashMovementsSection';
+import { classes, lineMoney, lines, percent } from './report-lines';
 import type { Line } from './report-lines';
 import { prepareDocument } from './invoice-utils';
 import type { Ctx } from './types';
@@ -25,7 +25,7 @@ const VIEWS = [
     ['income', 'Income statement'],
     ['health', 'Financial health'],
     ['balance', 'Balance sheet'],
-    ['cash-flow', 'Cash flow'],
+    ['cash-flow', 'Posted cash movements'],
     ['projects', 'Project returns'],
     ['ratios', 'Ratios'],
     ['postings', 'Postings'],
@@ -95,6 +95,13 @@ export function ReportsSection({
                     entity={entity}
                     today={ctx.billing.today}
                 />
+            ) : view === 'cash-flow' ? (
+                <PostedCashMovementsSection
+                    key={ctx.entityId}
+                    base={ctx.base}
+                    entity={entity}
+                    today={ctx.billing.today}
+                />
             ) : (
                 <LegacyReports
                     ctx={ctx}
@@ -119,7 +126,10 @@ function LegacyReports({
     jump,
 }: {
     ctx: Ctx;
-    view: Exclude<(typeof VIEW_IDS)[number], 'income' | 'balance'>;
+    view: Exclude<
+        (typeof VIEW_IDS)[number],
+        'income' | 'balance' | 'cash-flow'
+    >;
     jump: (destination: string) => void;
 }) {
     const formatter = useFormat();
@@ -151,6 +161,10 @@ function LegacyReports({
         [postings, projects, from, to],
     );
     const reports = lines(s);
+    // These ratios are activity estimates. The old cash-flow proxies are not posted cash.
+    const activityRatios = s.ratios.filter(
+        (ratio) => !ratio.formula.startsWith('Operating cash flow'),
+    );
 
     const print = () =>
         prepareDocument(ctx.work, {
@@ -164,8 +178,6 @@ function LegacyReports({
                         ['Revenue and cost activity', reports.revenue],
                         ['Assets', reports.balance],
                         ['Liabilities and equity', reports.funds],
-                        ['Cash flow', reports.activities],
-                        ['Cash reconciliation', reports.cash],
                     ] as [string, Line[]][]
                 ).flatMap(([head, items]) => [
                     '## ' + head,
@@ -184,8 +196,8 @@ function LegacyReports({
                         ' · ROI ' +
                         percent(formatter, r.roi),
                 ),
-                '## Financial ratios',
-                ...s.ratios.map(
+                '## Activity ratios (estimates)',
+                ...activityRatios.map(
                     (r) => r.id + ' · ' + percent(formatter, r.value, r.unit),
                 ),
                 'Activity summary, not the posted management income statement. Returns reflect the selected period and recorded expenses. A dash means no positive denominator.',
@@ -240,21 +252,6 @@ function LegacyReports({
             ) : (
                 <>
                     {view === 'health' && <Health s={s} jump={jump} />}
-                    {view === 'cash-flow' && (
-                        <>
-                            <div className="suite-grid">
-                                <Statement
-                                    title="Cash reconciliation"
-                                    items={reports.cash}
-                                />
-                                <Statement
-                                    title="Net cash by activity"
-                                    items={reports.activities}
-                                />
-                            </div>
-                            <History s={s} />
-                        </>
-                    )}
                     {view === 'projects' && (
                         <>
                             <small className="suite-muted">
@@ -370,9 +367,11 @@ function LegacyReports({
                     )}
                     {view === 'ratios' && (
                         <DataTable
-                            title="Financial ratios"
-                            help="Ratios use activity in the selected period and balances at its close. Results are not annualised. A dash means the denominator is zero or negative."
-                            rows={s.ratios}
+                            title={t('Activity ratios (estimates)')}
+                            help={t(
+                                'These ratios use activity estimates, not posted cash movements. A dash means the denominator is zero or negative.',
+                            )}
+                            rows={activityRatios}
                             columns={[
                                 {
                                     key: 'id',
