@@ -7,6 +7,7 @@ use App\Contracts\Numbering\ReferenceNumbers;
 use App\Contracts\Portal\PortalGrants;
 use App\Models\Membership;
 use App\Models\Organization;
+use App\Support\Numbering\MissingNumberingScope;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -45,18 +46,22 @@ final class CreateTicket
             throw ValidationException::withMessages(['assigned_to' => 'Assigned colleague must belong to this organisation.']);
         }
 
-        return DB::transaction(fn (): Ticket => Ticket::create([
-            'organization_id' => $organization->id,
-            'project_id' => $data['project_id'],
-            'reference' => $this->numbers->next($organization->id, 'support_ticket', now()->toDateString()),
-            'access_id' => $data['access_id'],
-            'assigned_to' => $data['assigned_to'],
-            'subject' => trim($data['subject']),
-            'details' => trim($data['details']),
-            'priority' => max(1, min(5, $data['priority'])),
-            'status' => 'open',
-            'respond_by' => $data['respond_by'] !== null && trim($data['respond_by']) !== '' ? Carbon::parse($data['respond_by']) : null,
-            'resolved_at' => null,
-        ]));
+        try {
+            return DB::transaction(fn (): Ticket => Ticket::create([
+                'organization_id' => $organization->id,
+                'project_id' => $data['project_id'],
+                'reference' => $this->numbers->next($organization->id, 'support_ticket', now()->toDateString()),
+                'access_id' => $data['access_id'],
+                'assigned_to' => $data['assigned_to'],
+                'subject' => trim($data['subject']),
+                'details' => trim($data['details']),
+                'priority' => max(1, min(5, $data['priority'])),
+                'status' => 'open',
+                'respond_by' => $data['respond_by'] !== null && trim($data['respond_by']) !== '' ? Carbon::parse($data['respond_by']) : null,
+                'resolved_at' => null,
+            ]));
+        } catch (MissingNumberingScope) {
+            throw ValidationException::withMessages(['reference' => __('Choose a support numbering pattern without a scope.')]);
+        }
     }
 }

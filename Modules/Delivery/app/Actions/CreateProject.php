@@ -9,6 +9,7 @@ use App\Contracts\Sales\ClientAccounts;
 use App\Contracts\Sales\ClientContacts;
 use App\Models\Membership;
 use App\Models\Organization;
+use App\Support\Numbering\MissingNumberingScope;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -86,9 +87,13 @@ final class CreateProject
             } else {
                 $lock->lockForUpdate()->firstOrFail();
             }
-            $code = array_key_exists('code', $data)
-                ? Str::upper(trim($data['code']))
-                : $this->numbers->next($organization->id, 'project', now()->toDateString(), null, $this->accounts->shortCode($organization->id, $data['account_id']) ?? '');
+            try {
+                $code = array_key_exists('code', $data)
+                    ? Str::upper(trim($data['code']))
+                    : $this->numbers->next($organization->id, 'project', now()->toDateString(), null, $this->accounts->shortCode($organization->id, $data['account_id']) ?? '');
+            } catch (MissingNumberingScope) {
+                throw ValidationException::withMessages(['account_id' => __('Set the client short code in the client settings.')]);
+            }
             if (Project::query()->where('organization_id', $organization->id)->where('code', $code)->exists()) {
                 throw ValidationException::withMessages(['code' => __('This project reference is already in use.')]);
             }

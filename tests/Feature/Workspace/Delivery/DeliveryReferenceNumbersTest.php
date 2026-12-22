@@ -46,6 +46,15 @@ it('allocates board references from the stored client code and rolls allocation 
     expect(Ticket::query()->where('organization_id', $org->id)->count())->toBe(2);
     $legacy = Ticket::create(['organization_id' => $org->id, 'project_id' => $second->id, 'subject' => 'Existing request', 'details' => 'Original', 'priority' => 3, 'status' => 'open']);
     expect($legacy->reference)->toBeNull();
+    $this->artisan('numbering:sync-counters')->assertSuccessful();
+    expect($legacy->fresh()->reference)->toBeNull();
+    $this->artisan('numbering:sync-counters', ['--organization' => $org->id])->assertSuccessful();
+    expect($legacy->fresh()->reference)->toBeNull();
+    $this->artisan('numbering:sync-counters', ['--type' => 'support_ticket'])->assertSuccessful();
+    expect($legacy->fresh()->reference)->toBeNull();
+    $this->artisan('numbering:sync-counters', ['--organization' => 'invalid', '--type' => 'support_ticket'])->assertFailed();
+    $this->artisan('numbering:sync-counters', ['--organization' => $org->id + 10000, '--type' => 'support_ticket'])->assertFailed();
+    expect($legacy->fresh()->reference)->toBeNull();
     $this->artisan('numbering:sync-counters', ['--organization' => $org->id, '--type' => 'support_ticket', '--dry-run' => true])->assertSuccessful();
     expect($legacy->fresh()->reference)->toBeNull();
     $this->artisan('numbering:sync-counters', ['--organization' => $org->id, '--type' => 'support_ticket'])->assertSuccessful();
@@ -53,6 +62,10 @@ it('allocates board references from the stored client code and rolls allocation 
     $this->artisan('numbering:sync-counters', ['--organization' => $org->id, '--type' => 'support_ticket'])->assertSuccessful();
     expect($legacy->fresh()->reference)->toBe('SUP-00003');
     expect($one->fresh()->reference)->toBe('SUP-00001');
+    $schemeId = DB::table('numbering_schemes')->where('organization_id', $org->id)->where('document_type', 'support_ticket')->value('id');
+    DB::table('numbering_counters')->where('scheme_id', $schemeId)->update(['last_value' => 9]);
+    $this->artisan('numbering:sync-counters', ['--organization' => $org->id, '--type' => 'support_ticket'])->assertSuccessful();
+    expect((int) DB::table('numbering_counters')->where('scheme_id', $schemeId)->value('last_value'))->toBe(9);
     $this->actingAs($owner)->get("/work/{$org->slug}/support")->assertOk()->assertInertia(fn ($page) => $page->has('tickets', 3)->where('tickets', fn ($rows) => collect($rows)->pluck('reference')->sort()->values()->all() === ['SUP-00001', 'SUP-00002', 'SUP-00003']));
 });
 

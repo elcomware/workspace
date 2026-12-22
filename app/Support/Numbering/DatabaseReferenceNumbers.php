@@ -7,7 +7,6 @@ use App\Contracts\Numbering\SchemeSummary;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use LogicException;
 
@@ -192,13 +191,7 @@ final class DatabaseReferenceNumbers implements ReferenceNumbers
             $scope = '';
         }
         if ($usesScope && $scope === '') {
-            if ($documentType === 'project') {
-                throw ValidationException::withMessages(['account_id' => __('Set the client short code in the client settings.')]);
-            }
-            if ($documentType === 'support_ticket') {
-                throw ValidationException::withMessages(['reference' => __('Choose a support numbering pattern without a scope.')]);
-            }
-            throw new InvalidArgumentException("A scope value is needed to number {$documentType}.");
+            throw new MissingNumberingScope("A scope value is needed to number {$documentType}.");
         }
 
         return [
