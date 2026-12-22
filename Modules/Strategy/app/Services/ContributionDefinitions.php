@@ -2,12 +2,12 @@
 
 namespace Modules\Strategy\Services;
 
-use App\Contracts\Access\AccessControl;
 use App\Contracts\Access\AuditTrail;
 use App\Contracts\Access\ReviewScopeSnapshot;
 use App\Contracts\People\ReviewStaffMember;
 use App\Models\Membership;
 use App\Models\Organization;
+use Brick\Math\BigDecimal;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -22,14 +22,13 @@ final class ContributionDefinitions
 {
     public function __construct(
         private readonly ContributionScope $scopes,
-        private readonly AccessControl $access,
         private readonly AuditTrail $audit,
     ) {}
 
     /** @param array<string, mixed> $data */
     public function propose(Organization $organization, Membership $actor, array $data): StrategicContribution
     {
-        [$member, $admin] = $this->actor($organization, $actor);
+        [$member, $admin] = $this->scopes->actor($organization, $actor);
         if (array_diff(array_keys($data), ['objective_id', 'indicator_id', 'parent_id', 'scope', 'subject_id', 'relationship', 'definition']) !== []) {
             $this->invalid('Remove unsupported contribution fields.');
         }
@@ -72,7 +71,7 @@ final class ContributionDefinitions
 
     public function submit(Organization $organization, Membership $actor, int $id, int $revision): ContributionDefinition
     {
-        [$member,$admin] = $this->actor($organization, $actor);
+        [$member,$admin] = $this->scopes->actor($organization, $actor);
 
         return DB::transaction(function () use ($organization, $member, $admin, $id, $revision): ContributionDefinition {
             [$record,$definition] = $this->locked($organization, $id, $revision);
@@ -93,7 +92,7 @@ final class ContributionDefinitions
 
     public function decide(Organization $organization, Membership $actor, int $id, int $revision, string $decision, string $reason): ContributionDefinition
     {
-        [$member,$admin] = $this->actor($organization, $actor);
+        [$member,$admin] = $this->scopes->actor($organization, $actor);
         if (! in_array($decision, ['validated', 'returned'], true) || ($decision === 'returned' && trim($reason) === '') || mb_strlen($reason) > 1500) {
             $this->invalid('Choose a decision and explain a return.');
         }
@@ -127,7 +126,7 @@ final class ContributionDefinitions
     /** @param array<string,mixed> $data */
     public function revise(Organization $organization, Membership $actor, int $id, int $revision, array $data): ContributionDefinition
     {
-        [$member,$admin] = $this->actor($organization, $actor);
+        [$member,$admin] = $this->scopes->actor($organization, $actor);
 
         return DB::transaction(function () use ($organization, $member, $admin, $id, $revision, $data): ContributionDefinition {
             [$record,$previous] = $this->locked($organization, $id, $revision);
@@ -152,19 +151,6 @@ final class ContributionDefinitions
         });
     }
 
-    /** @return array{Membership,bool} */
-    private function actor(Organization $org, Membership $actor): array
-    {
-        $user = $actor->user()->firstOrFail();
-        $member = $this->access->activeMembership($user, $org);
-        if ($member === null || $member->id !== $actor->id) {
-            throw new AuthorizationException;
-        }
-        $permissions = $this->access->effectivePermissionCodes($member);
-
-        return [$member, in_array('strategy.manage', $permissions, true) || in_array('access.manage', $permissions, true)];
-    }
-
     private function objective(Organization $org, int $id): Objective
     {
         return Objective::query()->where('organization_id', $org->id)->whereNull('archived_at')->with('annualPlan.plan')->whereKey($id)->firstOrFail();
@@ -181,15 +167,19 @@ final class ContributionDefinitions
      */
     private function definition(Objective $objective, ?Indicator $indicator, string $relationship, array $data): array
     {
-        if (array_diff(array_keys($data), ['title', 'baseline', 'target', 'unit', 'direction', 'starts', 'ends', 'method']) !== []) {
+        if (array_diff(array_keys($data), ['title', 'baseline', 'target', 'unit', 'direction', 'starts', 'ends', 'method', 'measurement_kind']) !== []) {
             $this->invalid('Remove unsupported contribution fields.');
         }
         $number = ['required', 'string', 'regex:/^-?(?:0|[1-9][0-9]{0,13})(?:\.[0-9]{1,6})?$/D'];
         $valid = Validator::make($data, [
             'title' => ['required', 'string', 'max:200'], 'baseline' => $number, 'target' => $number, 'unit' => ['required', 'string', 'max:48'],
             'direction' => ['required', 'in:increase,decrease,maintain'], 'starts' => ['required', 'date_format:Y-m-d'],
-            'ends' => ['required', 'date_format:Y-m-d', 'after_or_equal:starts'], 'method' => ['required', 'string', 'max:1500'],
+            'ends' => ['required', 'date_format:Y-m-d', 'after_or_equal:starts'], 'method' => ['required', 'string', 'max:1500'], 'measurement_kind' => ['sometimes', 'in:scalar,ratio'],
         ])->validate();
+        $valid['measurement_kind'] ??= 'scalar';
+        if ($valid['measurement_kind'] === 'ratio' && ($valid['unit'] !== '%' || BigDecimal::of($valid['baseline'])->isNegative() || BigDecimal::of($valid['target'])->isNegative() || BigDecimal::of($valid['baseline'])->compareTo(100) > 0 || BigDecimal::of($valid['target'])->compareTo(100) > 0)) {
+            $this->invalid('Use percentage targets from zero to 100 for a ratio.');
+        }
         $annual = $objective->annualPlan;
         $plan = $annual->plan;
         if ($valid['starts'] < $annual->year.'-01-01' || $valid['ends'] > $annual->year.'-12-31' || $valid['starts'] < $plan->starts->toDateString() || $valid['ends'] > $plan->ends->toDateString() || $valid['ends'] > $objective->due_on->toDateString()) {
@@ -244,7 +234,7 @@ final class ContributionDefinitions
         $fresh = $this->definition($objective, $indicator, $record->relationship, [
             'title' => $version->title, 'baseline' => $version->baseline, 'target' => $version->target,
             'unit' => $version->unit, 'direction' => $version->direction, 'starts' => $starts,
-            'ends' => $ends, 'method' => $version->method,
+            'ends' => $ends, 'method' => $version->method, 'measurement_kind' => $version->measurement_kind,
         ]);
         $source = $fresh['source_definition'];
         $snapshot = $version->source_definition;

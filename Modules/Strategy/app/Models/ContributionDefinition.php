@@ -20,6 +20,7 @@ use LogicException;
  * @property string $unit
  * @property string $direction
  * @property string $method
+ * @property string $measurement_kind
  * @property string $pillar
  * @property Carbon $starts
  * @property Carbon $ends
@@ -28,7 +29,7 @@ use LogicException;
  * @property int|null $submitted_by
  * @property int $created_by
  */
-#[Fillable(['organization_id', 'contribution_id', 'revision', 'previous_id', 'parent_definition_id', 'title', 'pillar', 'baseline', 'target', 'unit', 'direction', 'starts', 'ends', 'method', 'source_definition', 'status', 'created_by', 'submitted_by', 'submitted_at', 'decided_by', 'decided_at', 'decision_reason'])]
+#[Fillable(['organization_id', 'contribution_id', 'revision', 'previous_id', 'parent_definition_id', 'title', 'pillar', 'baseline', 'target', 'unit', 'direction', 'starts', 'ends', 'method', 'measurement_kind', 'source_definition', 'status', 'created_by', 'submitted_by', 'submitted_at', 'decided_by', 'decided_at', 'decision_reason'])]
 final class ContributionDefinition extends Model
 {
     protected static function booted(): void

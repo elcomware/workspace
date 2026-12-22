@@ -19,6 +19,7 @@ use Modules\Strategy\Models\AnnualPlan;
 use Modules\Strategy\Models\Indicator;
 use Modules\Strategy\Models\Objective;
 use Modules\Strategy\Models\StrategicPlan;
+use Modules\Strategy\Services\ContributionCheckins;
 use Modules\Strategy\Services\ContributionDefinitions;
 
 it('cascades company, unit, team and cleaner goals without changing the authoritative indicator', function () {
@@ -64,6 +65,7 @@ it('cascades company, unit, team and cleaner goals without changing the authorit
     $cleaning = $service->propose($org, $founder, $base + ['scope' => 'team', 'subject_id' => $team->id, 'parent_id' => $department->id]);
     $personal = $service->propose($org, $cleanerAccount, $base + ['scope' => 'employee', 'subject_id' => $cleaner->id, 'parent_id' => $cleaning->id]);
     expect($personal->parent_id)->toBe($cleaning->id)->and($personal->employee_id)->toBe($cleaner->id);
+    expect(fn () => $service->propose($org, $founder, $base + ['scope' => 'employee', 'subject_id' => $noAccount->id, 'parent_id' => $cleaning->id]))->toThrow(ValidationException::class);
     $withoutAccount = $service->propose($org, $founder, $base + ['scope' => 'employee', 'subject_id' => $noAccount->id, 'parent_id' => $department->id]);
     expect(fn () => $service->submit($org, $lead, $department->id, 1))->toThrow(ValidationException::class);
     $service->submit($org, $founder, $company->id, 1);
@@ -72,7 +74,8 @@ it('cascades company, unit, team and cleaner goals without changing the authorit
     expect(fn () => $service->decide($org, $lead, $department->id, 1, 'validated', 'Self'))->toThrow(AuthorizationException::class);
     expect($service->decide($org, $director, $department->id, 1, 'validated', 'Agreed')->status)->toBe('validated');
     $service->submit($org, $lead, $cleaning->id, 1);
-    expect($service->decide($org, $director, $cleaning->id, 1, 'validated', 'Agreed')->status)->toBe('validated');
+    $cleaningVersion = $service->decide($org, $director, $cleaning->id, 1, 'validated', 'Agreed');
+    expect($cleaningVersion->status)->toBe('validated');
     $service->submit($org, $founder, $withoutAccount->id, 1);
     expect($service->decide($org, $lead, $withoutAccount->id, 1, 'validated', 'Agreed')->status)->toBe('validated');
     expect(fn () => $service->propose($org, $unrelated, $base + ['scope' => 'employee', 'subject_id' => $cleaner->id]))->toThrow(AuthorizationException::class);
@@ -111,5 +114,39 @@ it('cascades company, unit, team and cleaner goals without changing the authorit
         $precise = $service->propose($org, $founder, array_replace($base, ['definition' => array_replace($definition, ['target' => '12345678901234.123456'])]) + ['scope' => 'organization']);
         expect($precise->definitions()->firstOrFail()->target)->toBe('12345678901234.123456');
     }
+    $checkins = app(ContributionCheckins::class);
+    $entry = ['period_start' => '2026-12-01', 'period_end' => '2026-12-20', 'observed_on' => '2026-12-20', 'kind' => 'scalar', 'value' => '8.25', 'note' => 'Signed inspection records.'];
+    $paper = $checkins->submit($org, $lead, $cleaning->id, $cleaningVersion->id, 0, array_replace($entry, ['note' => 'Team paper checklist recorded by lead.']));
+    expect($paper->submitted_by)->toBe($lead->id)->and($checkins->decide($org, $director, $paper->id, 'validated', 'Independent paper record verification')->status)->toBe('validated');
+    $scalar = $checkins->submit($org, $cleanerAccount, $personal->id, $approved->id, 0, $entry);
+    expect($scalar->value)->toBe('8.250000')->and($checkins->decide($org, $lead, $scalar->id, 'validated', 'Checked')->status)->toBe('validated');
+    $new = $service->revise($org, $cleanerAccount, $personal->id, 2, array_replace($definition, ['target' => '12', 'starts' => '2026-12-21']));
+    $service->submit($org, $cleanerAccount, $personal->id, 3);
+    $service->decide($org, $lead, $personal->id, 3, 'validated', 'New period');
+    expect(fn () => $checkins->submit($org, $cleanerAccount, $personal->id, $new->id, 1, $entry))->toThrow(ValidationException::class);
+    $fixed = $checkins->submit($org, $cleanerAccount, $personal->id, $approved->id, 1, array_replace($entry, ['value' => '9']));
+    expect($fixed->definition_id)->toBe($approved->id)->and($fixed->previous_id)->toBe($scalar->id);
+    $checkins->decide($org, $lead, $fixed->id, 'validated', 'Corrected');
+    $ratio = $service->propose($org, $cleanerAccount, array_replace($base, ['relationship' => 'candidate_result', 'definition' => array_replace($definition, ['unit' => '%', 'target' => '65', 'measurement_kind' => 'ratio'])]) + ['scope' => 'employee', 'subject_id' => $cleaner->id]);
+    $service->submit($org, $cleanerAccount, $ratio->id, 1);
+    $ratioVersion = $service->decide($org, $lead, $ratio->id, 1, 'validated', 'Ratio metric');
+    $ratioEntry = ['period_start' => '2026-12-01', 'period_end' => '2026-12-20', 'observed_on' => '2026-12-20', 'kind' => 'ratio', 'numerator' => '9', 'denominator' => '10', 'note' => 'Nine compliant out of ten inspected.'];
+    expect(fn () => $checkins->submit($org, $cleanerAccount, $personal->id, $approved->id, 2, $ratioEntry))->toThrow(ValidationException::class);
+    $checkin = $checkins->submit($org, $cleanerAccount, $ratio->id, $ratioVersion->id, 0, $ratioEntry);
+    expect($checkin->status)->toBe('submitted')->and($checkin->numerator)->toBe('9.000000');
+    expect(fn () => $checkins->submit($org, $cleanerAccount, $ratio->id, $ratioVersion->id, 0, $ratioEntry))->toThrow(ValidationException::class);
+    expect(fn () => $checkins->decide($org, $cleanerAccount, $checkin->id, 'validated', 'Self'))->toThrow(AuthorizationException::class);
+    expect(fn () => $checkins->decide($org, $unrelated, $checkin->id, 'validated', 'Not assigned'))->toThrow(AuthorizationException::class);
+    expect(fn () => $checkins->decide($org, $foreignActor, $checkin->id, 'validated', 'Foreign'))->toThrow(AuthorizationException::class);
+    $validated = $checkins->decide($org, $lead, $checkin->id, 'validated', 'Checked source.');
+    expect($validated->status)->toBe('validated');
+    expect(fn () => $validated->update(['numerator' => '1']))->toThrow(LogicException::class);
+    expect(fn () => $checkins->submit($org, $cleanerAccount, $ratio->id, $ratioVersion->id, 1, array_replace($ratioEntry, ['numerator' => '11'])))->toThrow(ValidationException::class);
+    $correction = $checkins->submit($org, $cleanerAccount, $ratio->id, $ratioVersion->id, 1, array_replace($ratioEntry, ['numerator' => '8']));
+    expect($correction->revision)->toBe(2)->and($correction->previous_id)->toBe($validated->id)->and($validated->fresh()->status)->toBe('validated');
+    expect(fn () => $checkins->decide($org, $lead, $checkin->id, 'returned', 'Stale'))->toThrow(ValidationException::class);
+    $checkins->decide($org, $lead, $correction->id, 'returned', 'Reconcile checklist');
+    expect(fn () => $checkins->submit($org,$cleanerAccount,$ratio->id,$ratioVersion->id,0,array_replace($ratioEntry,['period_start' => '2026-12-19', 'period_end' => '2026-12-21', 'observed_on' => '2026-12-21'])))->toThrow(ValidationException::class);
+    expect(DB::table('measurements')->where('organization_id',$org->id)->count())->toBe(0);
     $this->travelBack();
 });
