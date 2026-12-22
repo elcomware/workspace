@@ -80,3 +80,18 @@ value "null" (which becomes PHP null). The explicit staging-discard channel uses
 NullHandler and the runtime guard verifies the effective config, not only the
 raw environment. This intentionally applies only to isolated staging until a
 safe operational log channel is implemented.
+
+The guard also now boots Laravel without making service connections and checks
+effective application identity, database name/URL/host/port/credentials/TLS,
+Redis URL/cache/queue namespaces, SMTP destination/credentials, and diagnostics
+against explicitly supplied staging environment values. This prevents a stale
+native config cache pointing to an unrelated target despite safe raw variables.
+A disposable process passed both uncached and cached synthetic settings; separate
+wrong cached database, Redis URL, SMTP host and logging channel were rejected
+with exit 2 before any network access. The staging-discard NullHandler was also
+verified with a unique synthetic marker, which was not persisted.
+
+FPM currently listens on its internal container TCP port; before actual container
+activation, verify backend-only reachability or use a protected shared Unix socket
+and explicit network segmentation. The private external data network is not proof
+that other service peers cannot reach FastCGI.

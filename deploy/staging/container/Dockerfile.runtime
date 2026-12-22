@@ -1,4 +1,4 @@
-# Build context: reviewed release.tar.gz, entrypoint, check-runtime, php-fpm.conf only.
+# Build context: reviewed release.tar.gz, entrypoint, check-runtime, workspace-check-effective.php, php-fpm.conf only.
 # Set PHP_RUNTIME_IMAGE to a reviewed, compatible image@sha256:<digest>; never use a mutable tag.
 ARG PHP_RUNTIME_IMAGE
 FROM ${PHP_RUNTIME_IMAGE}
@@ -15,6 +15,7 @@ RUN tar -xzf /tmp/release.tar.gz -C /app && rm /tmp/release.tar.gz \
     && php -r 'require "vendor/autoload.php"; foreach (["pdo_pgsql","bcmath","gd","intl","pcntl","openssl"] as $extension) { if (!extension_loaded($extension)) exit(1); } if (!function_exists("imagewebp")) exit(1);'
 COPY --chmod=755 entrypoint /usr/local/bin/workspace-entrypoint
 COPY --chmod=755 check-runtime /usr/local/bin/workspace-check-runtime
+COPY workspace-check-effective.php /usr/local/bin/workspace-check-effective.php
 COPY php-fpm.conf /etc/workspace/php-fpm.conf
 USER 10001:10001
 ENTRYPOINT ["/usr/local/bin/workspace-entrypoint"]

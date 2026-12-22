@@ -80,7 +80,7 @@ the required configuration contract; credentials, host and origin are intentiona
 | FILESYSTEM_DISK                                             | local                                                                           |
 | LOG_CHANNEL                                                 | staging-discard until a safe redacted application logging channel is approved   |
 
-The included guard refuses unexpected database, runtime, cache, transport and queue
+The included guard refuses unexpected raw and effective database, runtime, cache, transport and queue
 configuration, then calls the application's production preflight. The guard cannot
 validate actual TLS, enforce network ACLs, confirm mail sink isolation or identify a
 production host; operator verification is mandatory. The staging database name differs
@@ -193,6 +193,8 @@ the new writable storage/cache paths with their respective least-privilege owner
 after applying read-only code modes. Do not run these ownership changes on existing
 data or an unrelated host.
 
+Install both check-runtime (as workspace-check-runtime) and workspace-check-effective.php in /usr/local/libexec, root-owned, with only the executable guard writable by root. Include both in the container build context.
+
 Install verified PHP-FPM/CLI, nginx, PostgreSQL/Redis clients and PHP extensions with
 the same lock/platform requirements. Review OS-specific executable paths in the unit
 templates (FPM and PHP CLI may have versioned names); configure the private
@@ -245,3 +247,8 @@ No host or certificate was selected, no image digest assumed, no image build or
 deployment attempted in this preparation. Static syntax checks do not prove a
 running stack. M5 acceptance requires actual successful isolated rehearsals in both
 modes and the outstanding SSR/realtime/logging/host gates handled explicitly.
+
+Before container activation, prove that the FastCGI listener is reachable only by
+the intended edge service (via a protected shared socket or backend-interface
+firewall/segmentation); the web service's external private data-service network
+alone is not proof of this. Never expose FastCGI publicly.
