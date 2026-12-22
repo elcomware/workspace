@@ -32,6 +32,8 @@ it('ships English and French for the words on the converted screens', function (
         ...(glob($root.'/Modules/Access/resources/js/Components/access/*.{ts,tsx}', GLOB_BRACE) ?: []),
         ...(glob($root.'/Modules/Jurisdictions/resources/js/Components/jurisdictions/*.{ts,tsx}', GLOB_BRACE) ?: []),
         $root.'/Modules/Jurisdictions/resources/js/Pages/jurisdictions/index.tsx',
+        $root.'/Modules/Strategy/resources/js/Pages/strategy/index.tsx',
+        $root.'/Modules/Strategy/resources/js/Components/strategy/StatusPill.tsx',
     ];
     $en = File::json(lang_path('en.json'));
     $fr = File::json(lang_path('fr.json'));

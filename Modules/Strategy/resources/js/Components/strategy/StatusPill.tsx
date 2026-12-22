@@ -1,23 +1,26 @@
+import { msg, useT } from '@/lib/i18n';
+
 const LABELS: Record<string, string> = {
-    on_track: 'On track',
-    at_risk: 'At risk',
-    off_track: 'Off track',
-    achieved: 'Achieved',
-    completed: 'Completed',
-    missing: 'No data',
-    active: 'Active',
-    proposed: 'Proposed',
-    on_hold: 'On hold',
-    cancelled: 'Cancelled',
-    scheduled: 'Scheduled',
-    in_progress: 'In progress',
-    done: 'Done',
-    open: 'Open',
-    met: 'Met',
-    shortfall: 'Shortfall',
+    on_track: msg('On track'),
+    at_risk: msg('At risk'),
+    off_track: msg('Off track'),
+    achieved: msg('Achieved'),
+    completed: msg('Strategy status: completed'),
+    missing: msg('No data'),
+    active: msg('Strategy status: active'),
+    proposed: msg('Proposed'),
+    on_hold: msg('On hold'),
+    cancelled: msg('Cancelled'),
+    scheduled: msg('Strategy status: scheduled'),
+    in_progress: msg('In progress'),
+    done: msg('Done'),
+    open: msg('Strategy status: open'),
+    met: msg('Strategy status: met'),
+    shortfall: msg('Strategy status: shortfall'),
 };
 
 export function StatusPill({ status }: { status: string }) {
+    const { t } = useT();
     const key = status.toLowerCase();
     const tone =
         key === 'on_track' ||
@@ -34,7 +37,7 @@ export function StatusPill({ status }: { status: string }) {
     return (
         <span className={`dir-badge ${tone}`}>
             <i className="dir-dot" aria-hidden="true" />
-            {LABELS[key] ?? status.replace(/_/g, ' ')}
+            {LABELS[key] ? t(LABELS[key]) : status.replace(/_/g, ' ')}
         </span>
     );
 }

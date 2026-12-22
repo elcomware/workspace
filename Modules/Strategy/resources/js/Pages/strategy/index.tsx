@@ -14,7 +14,8 @@ import {
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/v11/Button';
 import { Panel } from '@/components/v11/Panel';
-import { useT } from '@/lib/i18n';
+import { msg, useT } from '@/lib/i18n';
+import { useFormat } from '@/lib/format';
 import {
     WorkspaceNav,
     type WorkspaceItem,
@@ -40,6 +41,13 @@ type Props = {
     organization: { id: number; name: string; slug: string; currency: string };
     choices: string[];
     direction: DirectionData;
+};
+
+const APPROACH_LABELS: Record<string, string> = {
+    Differentiation: msg('Differentiation'),
+    'Cost leadership': msg('Cost leadership'),
+    'Focused differentiation': msg('Focused differentiation'),
+    'Cost focus': msg('Cost focus'),
 };
 
 const VALID_SECTIONS: DirectionSection[] = [
@@ -75,6 +83,7 @@ export default function StrategyIndex({
     direction,
 }: Props) {
     const { t } = useT();
+    const formatter = useFormat();
     const base = `/work/${organization.slug}/strategy`;
     const activePlan: PlanInfo | null =
         direction.plans.find((p) => p.id === direction.activePlanId) ??
@@ -157,53 +166,53 @@ export default function StrategyIndex({
 
     const navItems: WorkspaceItem[] = [
         {
-            label: 'Overview',
+            label: t('Overview'),
             href: buildHref('overview'),
             icon: LayoutDashboard,
             active: section === 'overview',
         },
         {
-            label: 'Strategy map',
+            label: t('Strategy map'),
             href: buildHref('map'),
             icon: Network,
             active: section === 'map',
         },
         {
-            label: 'Objectives',
+            label: t('Objectives'),
             href: buildHref('okrs'),
             icon: Target,
             count: direction.objectives.length,
             active: section === 'okrs',
         },
         {
-            label: 'KPIs',
+            label: t('KPIs'),
             href: buildHref('kpis'),
             icon: ChartLine,
             count: direction.kpis.length,
             active: section === 'kpis',
         },
         {
-            label: 'Initiatives',
+            label: t('Initiatives'),
             href: buildHref('initiatives'),
             icon: Rocket,
             count: direction.initiatives.length,
             active: section === 'initiatives',
         },
         {
-            label: 'Annual plan',
+            label: t('Annual plan'),
             href: buildHref('annual'),
             icon: CalendarRange,
             active: section === 'annual',
         },
         {
-            label: 'Stakeholders',
+            label: t('Stakeholders'),
             href: buildHref('stakeholders'),
             icon: UsersRound,
             count: direction.stakeholderProfiles.length,
             active: section === 'stakeholders',
         },
         {
-            label: 'Reviews',
+            label: t('Reviews'),
             href: buildHref('reviews'),
             icon: CalendarCheck2,
             count: direction.reviews.length,
@@ -239,17 +248,24 @@ export default function StrategyIndex({
 
     return (
         <div className="dir-root">
-            <Head title={`Direction · ${activePlan?.name ?? 'Strategy'}`} />
+            <Head
+                title={
+                    t('Direction') + ' · ' + (activePlan?.name ?? t('Strategy'))
+                }
+            />
             <WorkspaceNav
                 storageKey={`dir-nav:${direction.me}:${organization.id}`}
-                label="Direction navigation"
+                label={t('Direction navigation')}
                 items={navItems}
                 switcher={
                     direction.plans.length > 0 && activePlan
                         ? {
-                              label: 'Switch strategic plan',
+                              label: t('Switch strategic plan'),
                               current: String(activePlan.id),
-                              all: { label: 'All plans overview', href: base },
+                              all: {
+                                  label: t('All plans overview'),
+                                  href: base,
+                              },
                               choices: direction.plans.map((p) => ({
                                   id: String(p.id),
                                   code: `${p.start}–${p.end}`,
@@ -265,18 +281,32 @@ export default function StrategyIndex({
                     <Panel className="dir-page-head">
                         <div className="dir-head-title">
                             <h1>
-                                {activePlan?.name ?? 'Direction & strategy'}
+                                {activePlan?.name ?? t('Direction & strategy')}
                             </h1>
                             {activePlan && (
                                 <span className="dir-badge">
                                     {activePlan.start}–{activePlan.end} ·{' '}
-                                    {activePlan.approach}
+                                    {APPROACH_LABELS[activePlan.approach]
+                                        ? t(
+                                              APPROACH_LABELS[
+                                                  activePlan.approach
+                                              ],
+                                          )
+                                        : activePlan.approach}
                                 </span>
                             )}
                             {activePlan && (
                                 <span className="dir-badge is-accent dir-num">
-                                    Year {yearIndex} of {totalYears} ·{' '}
-                                    {activePlan.elapsedPercent}% passed
+                                    {t('Year :year of :total', {
+                                        year: yearIndex,
+                                        total: totalYears,
+                                    })}{' '}
+                                    ·{' '}
+                                    {t(':progress elapsed', {
+                                        progress: formatter.percent(
+                                            activePlan.elapsedPercent / 100,
+                                        ),
+                                    })}
                                 </span>
                             )}
                         </div>
@@ -287,7 +317,8 @@ export default function StrategyIndex({
                                         size="sm"
                                         onClick={() => setPlanModal('edit')}
                                     >
-                                        <Pencil size={13} /> Edit plan
+                                        <Pencil size={13} />{' '}
+                                        {t('Edit strategic plan')}
                                     </Button>
                                 )}
                                 <Button
@@ -295,7 +326,7 @@ export default function StrategyIndex({
                                     size="sm"
                                     onClick={() => setPlanModal('create')}
                                 >
-                                    <Plus size={14} /> New plan
+                                    <Plus size={14} /> {t('New plan')}
                                 </Button>
                             </div>
                         )}
