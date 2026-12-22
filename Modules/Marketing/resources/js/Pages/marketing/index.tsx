@@ -51,24 +51,20 @@ type Props = {
 
 const date = (formatter: Formatter, iso: string) =>
     iso ? formatter.date(iso.slice(0, 10)) : '—';
-function Tag({ children }: { children: string }) {
-    const good = ['Approved', 'Paid', 'Published', 'Complete', 'Done'].includes(
-        children,
-    );
-    const warm = [
-        'Pending',
-        'Ready',
-        'Issued',
-        'Review',
-        'In progress',
-    ].includes(children);
-    return (
-        <span
-            className={'op-tag ' + (good ? 'op-good' : warm ? 'op-warm' : '')}
-        >
-            {children}
-        </span>
-    );
+function Tag({
+    state,
+    label,
+}: {
+    state: Campaign['status'] | 'Published' | 'Draft';
+    label: string;
+}) {
+    const tone =
+        state === 'Published' || state === 'Complete'
+            ? 'op-good'
+            : state === 'Ready'
+              ? 'op-warm'
+              : '';
+    return <span className={'op-tag ' + tone}>{label}</span>;
 }
 function Editor({
     current,
@@ -83,7 +79,8 @@ function Editor({
     base: string;
     close: () => void;
 }) {
-    const title = current.id ? 'Edit campaign' : 'New campaign';
+    const { t } = useT();
+    const title = current.id ? t('Edit campaign') : t('New campaign');
     const ref = useRef<HTMLDialogElement>(null);
     const form = useForm({
         name: current.name,
@@ -101,6 +98,7 @@ function Editor({
     }, []);
     return (
         <dialog
+            className="mk-plan-dialog"
             ref={ref}
             aria-label={title}
             onCancel={(e) => {
@@ -122,7 +120,7 @@ function Editor({
                     <h2>{title}</h2>
                     <button
                         type="button"
-                        aria-label="Close editor"
+                        aria-label={t('Close')}
                         disabled={pending}
                         onClick={close}
                     >
@@ -130,7 +128,7 @@ function Editor({
                     </button>
                 </header>
                 <label>
-                    Campaign name
+                    {t('Campaign name')}
                     <input
                         name="name"
                         required
@@ -140,7 +138,7 @@ function Editor({
                     />
                 </label>
                 <label>
-                    Journal article
+                    {t('Journal article')}
                     <select
                         name="article_id"
                         value={form.data.article_id}
@@ -152,13 +150,13 @@ function Editor({
                         {articles.map((e) => (
                             <option key={e.id} value={e.id}>
                                 {e.title}
-                                {!e.published ? ' (draft)' : ''}
+                                {!e.published ? ' (' + t('Draft') + ')' : ''}
                             </option>
                         ))}
                     </select>
                 </label>
                 <label>
-                    Channel
+                    {t('Channel')}
                     <select
                         required
                         name="channel"
@@ -173,7 +171,7 @@ function Editor({
                     </select>
                 </label>
                 <label>
-                    Target date
+                    {t('Target date')}
                     <input
                         type="date"
                         name="due"
@@ -183,8 +181,9 @@ function Editor({
                     />
                 </label>
                 <p>
-                    Saving sets the status to Planned. Publish the article in
-                    the CMS before marking a campaign ready.
+                    {t(
+                        'Saving sets the status to Planned. Publish the article in the CMS before marking a campaign ready.',
+                    )}
                 </p>
                 {error && (
                     <p className="op-error" role="alert">
@@ -198,14 +197,14 @@ function Editor({
                         onClick={close}
                         disabled={pending}
                     >
-                        Cancel
+                        {t('Cancel')}
                     </button>
                     <button
                         className="op-btn op-main"
                         disabled={pending}
                         type="submit"
                     >
-                        {pending ? 'Saving…' : 'Save plan'}
+                        {pending ? t('Saving…') : t('Save campaign')}
                     </button>
                 </footer>
             </form>
@@ -265,9 +264,21 @@ export default function MarketingIndex({
             preserveScroll: true,
             onError: (errors) =>
                 setError(
-                    Object.values(errors)[0] ?? 'Unable to update campaign.',
+                    Object.values(errors)[0] ?? t('Unable to update campaign.'),
                 ),
         });
+    };
+    const statusLabel = (value: string) => {
+        switch (value) {
+            case 'Planned':
+                return t('Campaign planned');
+            case 'Ready':
+                return t('Campaign ready');
+            case 'Complete':
+                return t('Campaign complete');
+            default:
+                return value;
+        }
     };
     const move = (c: Campaign, status: Campaign['status']) =>
         post('/' + c.id + '/status', { status: status.toLowerCase() });
@@ -385,11 +396,11 @@ export default function MarketingIndex({
                     'Enquiries attributed to each campaign and the opportunities they became.',
                 )}
                 rows={shown}
-                empty="Choose an article below and plan a campaign."
+                empty={t('Choose an article below and plan a campaign.')}
                 columns={[
                     {
                         key: 'name',
-                        label: 'Campaign',
+                        label: t('Campaign'),
                         value: (c) => c.name,
                         render: (c) => (
                             <div>
@@ -407,23 +418,29 @@ export default function MarketingIndex({
                     },
                     {
                         key: 'channel',
-                        label: 'Channel',
+                        label: t('Channel'),
                         value: (c) => c.channel,
                         filter: true,
                     },
                     {
                         key: 'date',
-                        label: 'Target date',
+                        label: t('Target date'),
                         value: (c) => c.starts,
                         render: (c) => date(formatter, c.starts),
                     },
                     {
                         key: 'stage',
-                        label: 'Status',
+                        label: t('Status'),
                         filter: true,
                         phone: 'meta',
                         value: (c) => c.status,
-                        render: (c) => <Tag>{c.status}</Tag>,
+                        facetLabel: statusLabel,
+                        render: (c) => (
+                            <Tag
+                                state={c.status}
+                                label={statusLabel(c.status)}
+                            />
+                        ),
                     },
                     {
                         key: 'enquiries_count',
@@ -445,7 +462,7 @@ export default function MarketingIndex({
                     },
                     {
                         key: 'article',
-                        label: 'Article',
+                        label: t('Article'),
                         value: (c) =>
                             (article(c)?.published && article(c)?.title) ||
                             'Draft',
@@ -455,7 +472,7 @@ export default function MarketingIndex({
                                 onClick={() => cms(c.article_id)}
                             >
                                 {(article(c)?.published && article(c)?.title) ||
-                                    'Review draft'}
+                                    t('Review draft')}
                             </button>
                         ),
                     },
@@ -470,7 +487,7 @@ export default function MarketingIndex({
                                       ? [
                                             {
                                                 icon: actionIcons.edit,
-                                                label: 'Edit campaign',
+                                                label: t('Edit campaign'),
                                                 run: () => setEdit(c),
                                             },
                                         ]
@@ -488,7 +505,7 @@ export default function MarketingIndex({
                                       ? [
                                             {
                                                 icon: actionIcons.open,
-                                                label: 'View article',
+                                                label: t('View article'),
                                                 run: () => {
                                                     window.open(
                                                         '/site/' +
@@ -507,7 +524,7 @@ export default function MarketingIndex({
                                             },
                                             {
                                                 icon: actionIcons.duplicate,
-                                                label: 'Create branded copy',
+                                                label: t('Create branded copy'),
                                                 run: () =>
                                                     post(
                                                         '/' + c.id + '/draft',
@@ -520,7 +537,7 @@ export default function MarketingIndex({
                                       ? [
                                             {
                                                 icon: actionIcons.reopen,
-                                                label: 'Reopen',
+                                                label: t('Reopen'),
                                                 run: () => move(c, 'Planned'),
                                             },
                                         ]
@@ -528,7 +545,7 @@ export default function MarketingIndex({
                                         ? [
                                               {
                                                   icon: actionIcons.review,
-                                                  label: 'Review article',
+                                                  label: t('Review article'),
                                                   run: () => cms(c.article_id),
                                               },
                                           ]
@@ -540,8 +557,12 @@ export default function MarketingIndex({
                                                           : actionIcons.close,
                                                   label:
                                                       c.status === 'Planned'
-                                                          ? 'Mark ready'
-                                                          : 'Mark complete',
+                                                          ? t(
+                                                                'Mark campaign ready',
+                                                            )
+                                                          : t(
+                                                                'Mark campaign complete',
+                                                            ),
                                                   run: () =>
                                                       move(
                                                           c,
@@ -560,7 +581,7 @@ export default function MarketingIndex({
                         : [
                               {
                                   icon: actionIcons.approve,
-                                  label: 'Mark published articles ready',
+                                  label: t('Mark published articles ready'),
                                   run: (rows) => {
                                       const ids = rows
                                           .filter(
@@ -596,22 +617,27 @@ export default function MarketingIndex({
                                     {e.title}
                                 </button>
                                 <small>
-                                    Updated {date(formatter, e.updated)}
+                                    {t('Updated :date', {
+                                        date: date(formatter, e.updated),
+                                    })}
                                 </small>
                             </div>
                         </div>
-                        <Tag>{e.published ? 'Published' : 'Draft'}</Tag>
+                        <Tag
+                            state={e.published ? 'Published' : 'Draft'}
+                            label={e.published ? t('Published') : t('Draft')}
+                        />
                         {canManage && (
                             <button className="op-btn" onClick={() => plan(e)}>
                                 <Plus size={14} />
-                                Plan campaign
+                                {t('Plan campaign')}
                             </button>
                         )}
                     </div>
                 ))}
                 {!articles.length && (
                     <p className="op-empty">
-                        Create an article in the CMS first.
+                        {t('Create an article in the CMS first.')}
                     </p>
                 )}
             </Panel>

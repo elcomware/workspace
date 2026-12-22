@@ -72,7 +72,7 @@ final class MarketingController
             'article_id' => $articleId,
         ]);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Campaign plan saved']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Campaign plan saved')]);
 
         return back();
     }
@@ -91,10 +91,10 @@ final class MarketingController
         ]);
 
         if ($request->has('version') && $campaign->planVersion() !== $request->input('version')) {
-            throw ValidationException::withMessages(['campaign' => 'This campaign changed. Reopen the latest plan before editing.']);
+            throw ValidationException::withMessages(['campaign' => __('This campaign changed. Reopen the latest plan before editing.')]);
         }
         if ($campaign->status === 'complete') {
-            throw ValidationException::withMessages(['campaign' => 'Reopen a completed campaign before editing it.']);
+            throw ValidationException::withMessages(['campaign' => __('Reopen a completed campaign before editing it.')]);
         }
 
         $due = Carbon::parse($request->string('due')->toString())->toDateString();
@@ -108,7 +108,7 @@ final class MarketingController
         ])->save();
 
         $this->audit->record($organization, $this->actor($request), 'marketing.campaign.updated', 'campaign', $campaign->id, ['name' => $campaign->name]);
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Campaign plan saved']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Campaign plan saved')]);
 
         return back();
     }
@@ -122,15 +122,15 @@ final class MarketingController
         $status = $request->string('status')->toString();
         $next = ['planned' => 'ready', 'ready' => 'complete', 'complete' => 'planned'];
         if (($next[$campaign->status] ?? null) !== $status) {
-            throw ValidationException::withMessages(['status' => 'This campaign changed. Reopen the latest plan before editing.']);
+            throw ValidationException::withMessages(['status' => __('This campaign changed. Reopen the latest plan before editing.')]);
         }
         if ($status !== 'planned' && ! $this->isPublished($organization, $campaign->article_id)) {
-            throw ValidationException::withMessages(['status' => 'Publish the article in the CMS before marking a campaign ready.']);
+            throw ValidationException::withMessages(['status' => __('Publish the article in the CMS before marking a campaign ready.')]);
         }
         $campaign->forceFill(['status' => $status])->save();
 
         $this->audit->record($organization, $this->actor($request), 'marketing.campaign.status_changed', 'campaign', $campaign->id, ['status' => $status]);
-        Inertia::flash('toast', ['type' => 'success', 'message' => $status === 'complete' ? 'Campaign marked complete' : 'Campaign status updated']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $status === 'complete' ? __('Campaign marked complete') : __('Campaign status updated')]);
 
         return back();
     }
@@ -187,7 +187,7 @@ final class MarketingController
             ->whereIn('article_id', $published)
             ->update(['status' => 'ready', 'updated_at' => now()]);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Marked '.$count.' campaigns ready']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice('Marked :count campaign ready|Marked :count campaigns ready', $count)]);
 
         return back();
     }
@@ -219,12 +219,12 @@ final class MarketingController
             $body = implode("\n\n", $parts);
             $version = $drafts->draft($organization, $this->actor($request), strtolower($campaign->channel) === 'email' ? 'Email' : 'Publication', $campaign->name, $body);
             if ($version === 0) {
-                throw ValidationException::withMessages(['campaign' => 'Document studio is unavailable.']);
+                throw ValidationException::withMessages(['campaign' => __('Document studio is unavailable.')]);
             }
 
             return redirect()->to('/work/'.$organization->slug.'/documents');
         }
-        throw ValidationException::withMessages(['campaign' => 'Publish the article before creating branded copy.']);
+        throw ValidationException::withMessages(['campaign' => __('Publish the article before creating branded copy.')]);
     }
 
     private function article(Request $request, Organization $organization): ?int
@@ -235,7 +235,7 @@ final class MarketingController
         $id = $request->integer('article_id');
         $known = array_map(static fn (ContentItem $c): int => $c->id, array_filter($this->siteContent->contentItems($organization->id), static fn (ContentItem $item): bool => $item->kind === 'article'));
         if (! in_array($id, $known, true)) {
-            throw ValidationException::withMessages(['article_id' => 'Choose an article from this organisation.']);
+            throw ValidationException::withMessages(['article_id' => __('Choose an article from this organisation.')]);
         }
 
         return $id;

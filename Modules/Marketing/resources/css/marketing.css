@@ -119,7 +119,11 @@
     font-size: var(--fs-sm);
 }
 
-.op dialog.mk-enquiry-dialog {
+.mk-overview .ew-table td[data-column='date'] {
+    white-space: nowrap;
+}
+
+.op dialog:is(.mk-enquiry-dialog, .mk-plan-dialog) {
     margin: auto;
 }
 
