@@ -34,10 +34,30 @@ export default function ProcessHealth({ health, procurementUrl }: Props) {
     const { t } = useT();
     const f = useFormat();
     const metrics = [
-        { key: 'pending', label: t('Pending'), icon: Clock3 },
-        { key: 'approved', label: t('Approved'), icon: BadgeCheck },
-        { key: 'rejected', label: t('Rejected'), icon: CircleX },
-        { key: 'unknown', label: t('Unknown'), icon: CircleHelp },
+        {
+            key: 'pending',
+            label: t('Pending'),
+            icon: Clock3,
+            tone: 'tone-warning',
+        },
+        {
+            key: 'approved',
+            label: t('Approved'),
+            icon: BadgeCheck,
+            tone: 'tone-success',
+        },
+        {
+            key: 'rejected',
+            label: t('Rejected'),
+            icon: CircleX,
+            tone: 'tone-danger',
+        },
+        {
+            key: 'unknown',
+            label: t('Unknown'),
+            icon: CircleHelp,
+            tone: 'tone-info',
+        },
     ] as const;
     return (
         <>
@@ -55,18 +75,22 @@ export default function ProcessHealth({ health, procurementUrl }: Props) {
                             )}
                         </HelpTip>
                     </div>
-                    <Link className="op-link" href={procurementUrl}>
+                    <Link
+                        className="v-button v-secondary v-size-sm"
+                        href={procurementUrl}
+                    >
                         <ShoppingCart size={16} aria-hidden="true" />
                         {t('Open procurement')}
                     </Link>
                 </header>
-                <div className="process-health-grid">
+                <div className="process-health-content">
                     <section aria-label={t('Procurement approvals')}>
-                        <h2>{t('Procurement approvals')}</h2>
                         <div className="procurement-metrics">
-                            {metrics.map(({ key, label, icon: Icon }) => (
+                            {metrics.map(({ key, label, icon: Icon, tone }) => (
                                 <div key={key} className="procurement-metric">
-                                    <span className="v-icon-tile is-sm">
+                                    <span
+                                        className={`v-icon-tile is-sm ${health.counts[key] ? tone : ''}`}
+                                    >
                                         <Icon size={17} aria-hidden="true" />
                                     </span>
                                     <div>
@@ -105,9 +129,15 @@ export default function ProcessHealth({ health, procurementUrl }: Props) {
                                 ))}
                             </ul>
                         ) : (
-                            <p className="op-empty">
-                                {t('No pending purchase approvals.')}
-                            </p>
+                            <div className="process-health-empty">
+                                <span className="v-icon-tile is-sm">
+                                    <ClipboardCheck
+                                        size={16}
+                                        aria-hidden="true"
+                                    />
+                                </span>
+                                <p>{t('No pending purchase approvals.')}</p>
+                            </div>
                         )}
                     </section>
                 </div>
