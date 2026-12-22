@@ -703,6 +703,11 @@ export default function PerformanceIndex(props: Props) {
                     {hr && (
                         <div className="suite-row">
                             <Button
+                                onClick={() => router.get(base + '/templates')}
+                            >
+                                {t('Review templates')}
+                            </Button>
+                            <Button
                                 onClick={() =>
                                     setQuery({
                                         roster: '1',
