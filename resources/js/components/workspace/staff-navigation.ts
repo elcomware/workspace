@@ -55,6 +55,7 @@ function buildSections(
     unread: number,
     supportUnread: number,
     canManagePeople: boolean,
+    canAssignTasks: boolean,
 ): NavSection[] {
     const work = (module: string, view?: string) =>
         org ? `/work/${org}/${module}${view ? `?view=${view}` : ''}` : '/work';
@@ -263,12 +264,16 @@ function buildSections(
                     href: work('people', 'leave'),
                     icon: CalendarDays,
                 },
-                {
-                    key: 'team',
-                    label: t('Team'),
-                    href: work('people', 'team'),
-                    icon: UsersRound,
-                },
+                ...(canAssignTasks
+                    ? [
+                          {
+                              key: 'team',
+                              label: t('Team'),
+                              href: work('people', 'team'),
+                              icon: UsersRound,
+                          },
+                      ]
+                    : []),
                 {
                     key: 'payroll',
                     label: t('Payroll & slips'),
@@ -371,6 +376,7 @@ export function staffNavigation(
         workspace.unread,
         workspace.supportUnread ?? 0,
         workspace.navigation?.canManagePeople ?? false,
+        workspace.navigation?.canAssignTasks ?? false,
     );
     if (!org)
         for (const section of sections)

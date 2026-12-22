@@ -50,6 +50,7 @@ class HandleInertiaRequests extends Middleware
         $currentOrganization = null;
         $permissions = [];
         $canManagePeopleInNavigation = false;
+        $canAssignTasksInNavigation = false;
         $role = null;
         $unread = 0;
 
@@ -96,6 +97,8 @@ class HandleInertiaRequests extends Middleware
             }
             $canManagePeopleInNavigation = in_array('people.manage', $navigationPermissions, true)
                 || in_array('access.manage', $navigationPermissions, true);
+            $canAssignTasksInNavigation = $canManagePeopleInNavigation
+                || in_array('delivery.manage', $navigationPermissions, true);
 
             $roleOrgId = $currentOrganization['id'] ?? ($organizations[0]['id'] ?? null);
             if ($roleOrgId !== null) {
@@ -119,7 +122,10 @@ class HandleInertiaRequests extends Middleware
                 'organizations' => $organizations,
                 'currentOrganization' => $currentOrganization,
                 'permissions' => $permissions,
-                'navigation' => ['canManagePeople' => $canManagePeopleInNavigation],
+                'navigation' => [
+                    'canManagePeople' => $canManagePeopleInNavigation,
+                    'canAssignTasks' => $canAssignTasksInNavigation,
+                ],
                 'role' => $role,
                 'unread' => $unread,
                 'supportUnread' => isset($membership) && in_array('support.manage', $permissions, true) ? app(ServiceDesk::class)->unread($membership->organization_id, $membership->id) : 0,

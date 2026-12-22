@@ -13,6 +13,7 @@ it('ships English and French for the words on the T15 screens', function () {
         $root.'/resources/js/components/workspace/staff-navigation.ts',
         $root.'/Modules/People/resources/js/Pages/people/index.tsx',
         $root.'/Modules/People/resources/js/Components/people/PeopleDesk.tsx',
+        $root.'/Modules/People/resources/js/Components/people/TeamDesk.tsx',
         $root.'/resources/js/components/v11/DataTable.tsx',
         $root.'/app/Support/JurisdictionLabels.php',
         $root.'/app/Support/Numbering/NumberPattern.php',

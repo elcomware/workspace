@@ -1,25 +1,20 @@
 import { useFormat, type Formatter } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import {
     ChartNoAxesColumn,
     CircleAlert,
     Columns3,
     ListChecks,
-    Network,
     Search,
     UsersRound,
 } from 'lucide-react';
 import { useState } from 'react';
 import { DataTable } from '@/components/v11/DataTable';
-import { Monogram, OrgChart } from './OrgChart';
+import { Monogram } from './OrgChart';
 import { today, type Ctx, type TeamTask } from './people-model';
 import { actionIcons } from '@/components/v11/actionIcons';
 
-const views = [
-    ['Assignments', ListChecks],
-    ['Workload', ChartNoAxesColumn],
-    ['Organisation', Network],
-] as const;
-type TeamView = (typeof views)[number][0];
+type TeamView = 'Assignments' | 'Workload';
 const matches = (value: string, term: string) =>
     value
         .normalize('NFKD')
@@ -31,18 +26,20 @@ const dueDate = (formatter: Formatter, date: string) =>
 
 export function TeamDesk({ c }: { c: Ctx }) {
     const formatter = useFormat();
+    const { t } = useT();
+    const views = [
+        ['Assignments', t('Assignments'), ListChecks],
+        ['Workload', t('Workload'), ChartNoAxesColumn],
+    ] as const;
     const assign = c.canAssignTasks;
     const initial = Number(c.open) || null;
-    const [view, setView] = useState<TeamView>(
-        assign ? 'Assignments' : 'Organisation',
-    );
+    const [view, setView] = useState<TeamView>('Assignments');
     const [choice, choose] = useState<number | null>(
         c.members.some((m) => m.id === initial) ? initial : null,
     );
     const [status, filter] = useState('Open');
     const [query, search] = useState('');
     const [saving, savingNow] = useState(false);
-    const [chartFocus, focus] = useState<number | null>(null);
     const open = c.tasks.filter((t) => t.status !== 'Done');
     const active = assign
         ? c.members
@@ -123,13 +120,13 @@ export function TeamDesk({ c }: { c: Ctx }) {
                 {assign ? (
                     <div
                         className="suite-tabs ws-view-strip"
-                        aria-label="Team view"
+                        aria-label={t('Team view')}
                     >
-                        {views.map(([label, Icon]) => (
+                        {views.map(([key, label, Icon]) => (
                             <button
-                                key={label}
-                                aria-pressed={view === label}
-                                onClick={() => setView(label)}
+                                key={key}
+                                aria-pressed={view === key}
+                                onClick={() => setView(key)}
                             >
                                 <Icon size={15} />
                                 {label}
@@ -142,24 +139,17 @@ export function TeamDesk({ c }: { c: Ctx }) {
                         onClick={() => c.go('people')}
                     >
                         <UsersRound size={16} />
-                        People directory
+                        {t('People directory')}
                     </button>
                 )}
                 {assign && (
                     <button className="suite-btn" onClick={() => c.go('board')}>
                         <Columns3 size={16} />
-                        Sprint board
+                        {t('Sprint board')}
                     </button>
                 )}
             </div>
-            {view === 'Organisation' ? (
-                <OrgChart
-                    c={c}
-                    select={(k) => c.go('people', k)}
-                    initial={chartFocus}
-                    onFocus={focus}
-                />
-            ) : view === 'Workload' ? (
+            {view === 'Workload' ? (
                 <>
                     <div className="suite-head">
                         <h2>Open work across sprints</h2>
@@ -243,11 +233,9 @@ export function TeamDesk({ c }: { c: Ctx }) {
                             },
                             {
                                 icon: actionIcons.open,
-                                label: 'View reporting line',
-                                run: () => {
-                                    focus(r.employee);
-                                    setView('Organisation');
-                                },
+                                label: t('View reporting line'),
+                                run: () =>
+                                    c.go('organisation', r.employee ?? ''),
                             },
                         ]}
                     />
