@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
+import { usePage } from '@inertiajs/react';
 import { Glyph } from './Glyph';
 import { icons } from '../lib/icons';
-import type { Lang } from '../lib/model';
+import type { Lang, PublicEntry } from '../lib/model';
 import {
+    catalogueOfferAction,
     imageURL,
     pageHref,
     type Layout,
@@ -17,16 +19,61 @@ export type Article = {
     blocks: PageBlock[];
 };
 
-export function Section({ block, lang }: { block: PageBlock; lang: Lang }) {
+export function Section({
+    block,
+    lang,
+    allowCatalogueOffer = false,
+}: {
+    block: PageBlock;
+    lang: Lang;
+    allowCatalogueOffer?: boolean;
+}) {
+    // Read the current tenant feed directly. useEntries() intentionally falls
+    // back to bundled demonstration entries and must not back live CTA links.
+    const live = usePage<{ entries?: PublicEntry[] }>().props.entries;
     if (!block.visible || block.kind === 'built-in') return null;
     const { en, icon, kind, tone, pattern, flipped } = block;
     const copy = block[lang];
     const marker = copy.marker || en.marker;
     const title = copy.title || en.title;
     const text = copy.text || en.text;
-    const action = copy.action || en.action;
+    const offerCode = block.offerCode;
+    const offer =
+        allowCatalogueOffer &&
+        kind === 'callout' &&
+        offerCode &&
+        /^[a-z0-9][a-z0-9-]{0,79}$/.test(offerCode)
+            ? live?.find(
+                  (entry) =>
+                      entry.kind === 'offer' &&
+                      entry.published &&
+                      entry.id === offerCode,
+              )?.published
+            : undefined;
+    const action =
+        copy.action || en.action || (offer ? catalogueOfferAction(lang) : '');
     const image = block.media?.[0]?.url || imageURL(block.image);
-    const link = pageHref(block.href, lang);
+    const service = offer?.service;
+    const link = offerCode
+        ? offer
+            ? '/' +
+              lang +
+              '/contact/?' +
+              new URLSearchParams({
+                  offers: offerCode,
+                  ...([
+                      'identity',
+                      'technology',
+                      'environment',
+                      'unsure',
+                  ].includes(service ?? '') && service
+                      ? { service }
+                      : {}),
+              }).toString()
+            : ''
+        : pageHref(block.href, lang);
+    if (offerCode && !link && !marker && !title && !text.trim() && !image)
+        return null;
     const download =
         link.startsWith('/downloads/') ||
         link.startsWith('/media/slot/site.download.');

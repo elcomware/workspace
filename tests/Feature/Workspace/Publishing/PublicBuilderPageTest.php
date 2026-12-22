@@ -2,7 +2,10 @@
 
 use App\Models\Membership;
 use App\Models\User;
+use Illuminate\Validation\ValidationException;
 use Modules\Access\Actions\BootstrapOrganization;
+use Modules\Catalogue\Actions\CreateOffer;
+use Modules\Catalogue\Actions\CreateServiceGroup;
 use Modules\Publishing\Actions\CreateBuilderPage;
 use Modules\Publishing\Actions\SavePageLayout;
 use Modules\Publishing\Models\Locale;
@@ -131,4 +134,72 @@ it('only advertises the same published and enabled builder page and keeps actual
     get('/fr/page?slug=seo-sample')->assertNotFound()
         ->assertSee('<meta name="robots" content="noindex">', false)
         ->assertDontSee('Exemple publié');
+});
+
+it('only permits active published Catalogue codes from the public site tenant in offer callouts', function () {
+    [$org, $actor] = publicBuilderStudio();
+    $other = app(BootstrapOrganization::class)->handle(User::factory()->create(), 'Other studio', 'foreign-cta', 'XOF');
+    $otherActor = Membership::query()->where('organization_id', $other->id)->firstOrFail();
+    $createOffer = function ($organization, $owner, string $code, bool $active = true, bool $published = true) {
+        $group = app(CreateServiceGroup::class)->handle($organization, $owner, [
+            'code' => $code, 'name' => $code, 'description' => 'Synthetic group', 'strategy' => 'independent',
+        ]);
+        $offer = app(CreateOffer::class)->handle($organization, $owner, [
+            'group_id' => $group->id, 'code' => $code, 'name' => $code, 'description' => 'Synthetic offer',
+            'before_sale' => '', 'after_sale' => '', 'delivery_kind' => 'project',
+        ]);
+        $offer->forceFill([
+            'active' => $active,
+            'published_content' => $published ? [
+                'service' => 'technology',
+                'en' => ['title' => 'Verified offer'],
+                'fr' => ['title' => 'Offre vérifiée'],
+            ] : null,
+        ])->save();
+
+        return $offer;
+    };
+    $active = $createOffer($org, $actor, 'local_verified');
+    $createOffer($org, $actor, 'inactive_offer', active: false);
+    $createOffer($org, $actor, 'unpublished_offer', published: false);
+    $createOffer($other, $otherActor, 'foreign_offer');
+
+    expect(app(PageBuilderScreenData::class)->forOrganization($org, $actor)['publishedOffers'])->toBe([
+        ['code' => 'local-verified', 'en' => 'Verified offer', 'fr' => 'Offre vérifiée'],
+    ]);
+    expect(app(PageBuilderScreenData::class)->forOrganization($other, $otherActor)['publishedOffers'])->toBe([]);
+
+    $action = app(CreateBuilderPage::class);
+    $save = app(SavePageLayout::class);
+    $section = [
+        'id' => 'catalogue-cta', 'kind' => 'callout', 'visible' => true, 'offerCode' => 'local-verified',
+        'en' => ['title' => 'Talk to our team'], 'fr' => ['title' => 'Parlons du projet'],
+    ];
+    foreach (['foreign-offer', 'inactive-offer', 'unpublished-offer', 'unknown-offer', 'bad?url'] as $code) {
+        expect(fn () => $action->handle($org, $actor, 'Rejected', null, 'rejected-cta', [array_replace($section, ['offerCode' => $code])]))
+            ->toThrow(ValidationException::class);
+    }
+    expect(fn () => $action->handle($org, $actor, 'Mixed CTA', null, 'mixed-cta', [array_replace($section, ['href' => 'https://outside.example.test'])]))
+        ->toThrow(ValidationException::class);
+    expect(fn () => $action->handle($org, $actor, 'Wrong section', null, 'wrong-cta', [array_replace($section, ['kind' => 'text'])]))
+        ->toThrow(ValidationException::class);
+
+    $page = $action->handle($org, $actor, 'Offer page', 'Page d’offre', 'offer-cta', [$section]);
+    expect(fn () => $save->handle($org, $actor, $page, null, [array_replace($section, ['offerCode' => 'foreign-offer'])], true))
+        ->toThrow(ValidationException::class);
+    $save->handle($org, $actor, $page, null, [$section], true);
+
+    get('/fr/page?slug=offer-cta')->assertOk()->assertInertia(fn ($view) => $view
+        ->where('article.blocks.0.offerCode', 'local-verified')
+        ->where('article.blocks.0.href', '')
+        ->where('article.blocks.0.fr.title', 'Parlons du projet')
+        ->has('entries', 1)
+        ->where('entries.0.id', 'local-verified'));
+    $active->forceFill(['active' => false])->save();
+    get('/fr/page?slug=offer-cta')->assertOk()->assertInertia(fn ($view) => $view
+        ->where('article.blocks.0.offerCode', 'local-verified')
+        ->has('entries', 0));
+    expect(fn () => $save->handle($org, $actor, $page, null, [$section], false))
+        ->toThrow(ValidationException::class);
+    $save->handle($org, $actor, $page, null, [array_replace($section, ['offerCode' => null])], false);
 });

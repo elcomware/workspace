@@ -13,6 +13,7 @@ use Modules\Publishing\Models\PageRoute;
 use Modules\Publishing\Models\Site;
 use Modules\Publishing\Models\SiteLocale;
 use Modules\Publishing\Support\PageBuilderBlocks;
+use Modules\Publishing\Support\PageBuilderOfferCta;
 
 /**
  * "New page" in the page builder: a custom page on the organisation's site
@@ -23,6 +24,7 @@ final class CreateBuilderPage
 {
     public function __construct(
         private readonly SaveDraftRevision $save,
+        private readonly PageBuilderOfferCta $offerCta,
         private readonly AuditTrail $audit,
     ) {}
 
@@ -35,6 +37,8 @@ final class CreateBuilderPage
         if (! $site instanceof Site) {
             throw ValidationException::withMessages(['title' => 'Create a website before adding pages.']);
         }
+
+        $this->offerCta->validate($organization, $site->id, 'custom', $sections);
 
         $path = '/'.trim($slug, '/');
         $taken = PageRoute::query()

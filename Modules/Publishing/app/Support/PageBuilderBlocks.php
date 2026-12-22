@@ -14,7 +14,7 @@ use Modules\Publishing\Models\ContentBlock;
  *   `band`, `story`, `intro`, …) and repeats it in `settings.section`.
  * - settings (identical in every locale): key (matches the section across
  *   locales), section, hidden, icon, image, href, pattern, tone, flipped,
- *   spacing (compact|normal|spacious), align (start|center), anchor (a
+ *   optional verified offerCode (callouts only), spacing (compact|normal|spacious), align (start|center), anchor (a
  *   lower-case slug that becomes the section's `id`).
  * - body (per locale): marker, heading, text, action, alt. Empty fields are
  *   left out, so a public renderer falls back to its template wording.
@@ -77,6 +77,9 @@ final class PageBuilderBlocks
             'spacing' => in_array($settings['spacing'] ?? null, self::SPACINGS, true) ? $settings['spacing'] : 'normal',
             'align' => in_array($settings['align'] ?? null, self::ALIGNMENTS, true) ? $settings['align'] : 'start',
             'anchor' => (string) ($settings['anchor'] ?? ''),
+            // Keep this optional client field last, matching the editor's
+            // append order without changing existing local draft snapshots.
+            ...(is_string($settings['offerCode'] ?? null) && $settings['offerCode'] !== '' ? ['offerCode' => $settings['offerCode']] : []),
         ];
     }
 
@@ -118,6 +121,7 @@ final class PageBuilderBlocks
                 'icon' => (string) ($section['icon'] ?? ''),
                 'media' => $section['media'] ?? [], 'image' => (string) ($section['image'] ?? ''),
                 'href' => trim((string) ($section['href'] ?? '')),
+                'offerCode' => $name === 'callout' && is_string($section['offerCode'] ?? null) ? $section['offerCode'] : null,
                 'pattern' => (string) ($section['pattern'] ?? 'none'),
                 'tone' => (string) ($section['tone'] ?? 'paper'),
                 'flipped' => (bool) ($section['flipped'] ?? false),
