@@ -1,17 +1,11 @@
 import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { router, usePage } from '@inertiajs/react';
-import { EditorContent, useEditor, type JSONContent } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
-import { BarChart } from 'echarts/charts';
-import { GridComponent, TooltipComponent } from 'echarts/components';
-import { init, use } from 'echarts/core';
-import { SVGRenderer } from 'echarts/renderers';
-import { useEffect, useRef, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { store } from '@/routes/notes';
+import type { JSONContent } from '@tiptap/react';
+import { useEffect, useState } from 'react';
+import { Button } from '@/components/v11/Button';
+import { Chart } from '@/components/v11/charts';
 import type { DashboardProps } from './types';
-
-use([BarChart, GridComponent, TooltipComponent, SVGRenderer]);
 
 function plain(node: JSONContent): string {
     return (
@@ -27,49 +21,33 @@ export function Notebook({
     notes,
 }: Pick<DashboardProps, 'week' | 'notes'>) {
     const formatter = useFormat();
+    const { t } = useT();
     const {
         auth: { user },
     } = usePage().props;
-    const chartRef = useRef<HTMLDivElement>(null);
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState('');
-    const editor = useEditor({
-        extensions: [StarterKit.configure({ link: false })],
-        immediatelyRender: false,
-        editorProps: {
-            attributes: { 'aria-label': 'Private note', role: 'textbox' },
-        },
-    });
+    const [Composer, setComposer] = useState<
+        | typeof import('@/components/workspace/NotebookComposer').NotebookComposer
+        | null
+    >(null);
+    const [loading, setLoading] = useState(false);
+    const [loadFailed, setLoadFailed] = useState(false);
+    const days = week.map((entry) => formatter.weekday(entry.day));
+    const notesPerDay = week.map((entry) => entry.count);
 
-    useEffect(() => {
-        if (!chartRef.current) return;
-        const element = chartRef.current;
-        const graph = init(element, undefined, { renderer: 'svg' });
-        graph.setOption({
-            grid: { left: 30, right: 14, top: 12, bottom: 32 },
-            tooltip: { trigger: 'axis' },
-            xAxis: {
-                type: 'category',
-                data: week.map((w) => formatter.weekday(w.day)),
-            },
-            yAxis: { type: 'value', minInterval: 1 },
-            series: [
-                {
-                    type: 'bar',
-                    data: week.map((w) => w.count),
-                    itemStyle: { color: '#bd9146', borderRadius: [4, 4, 0, 0] },
-                    barMaxWidth: 34,
-                },
-            ],
-        });
-        const watcher = new ResizeObserver(() => graph.resize());
-        watcher.observe(element);
-
-        return () => {
-            watcher.disconnect();
-            graph.dispose();
-        };
-    }, [week, formatter]);
+    async function openComposer() {
+        if (loading || Composer) return;
+        setLoading(true);
+        setLoadFailed(false);
+        try {
+            const { NotebookComposer } =
+                await import('@/components/workspace/NotebookComposer');
+            setComposer(() => NotebookComposer);
+        } catch {
+            setLoadFailed(true);
+        } finally {
+            setLoading(false);
+        }
+    }
 
     useEffect(() => {
         if (!import.meta.env.VITE_REVERB_APP_KEY) return;
@@ -92,58 +70,57 @@ export function Notebook({
     return (
         <div className="suite">
             <div className="grid gap-3 md:grid-cols-2">
-                <section className="suite-card grid gap-3">
-                    <h2>Your private notes this week</h2>
-                    <div
-                        ref={chartRef}
-                        className="h-56"
-                        role="img"
-                        aria-label="Number of personal notes saved each day over the last seven days"
-                    />
-                    <div className="grid gap-2 border-t border-[var(--rule)] pt-3">
-                        <EditorContent
-                            editor={editor}
-                            className="min-h-24 rounded-md border border-[var(--rule)] bg-[var(--field)] p-3 text-sm"
+                <section className="suite-card grid gap-3 self-start">
+                    <h2>{t('Your private notes this week')}</h2>
+                    {notesPerDay.some((count) => count > 0) ? (
+                        <Chart
+                            kind="bars"
+                            label={t('Notes saved each day')}
+                            categories={days}
+                            ticks={days}
+                            series={[
+                                {
+                                    name: t('Notes'),
+                                    values: notesPerDay,
+                                    tone: 1,
+                                },
+                            ]}
+                            unit=""
+                            height={180}
                         />
-                        {error && (
-                            <p
-                                role="alert"
-                                className="text-xs text-[var(--danger)]"
+                    ) : (
+                        <p className="suite-muted">
+                            {t('No private notes saved this week.')}
+                        </p>
+                    )}
+                    {Composer ? (
+                        <Composer />
+                    ) : (
+                        <div className="grid justify-items-start gap-2">
+                            <Button
+                                variant="primary"
+                                loading={loading}
+                                onClick={() => void openComposer()}
                             >
-                                {error}
-                            </p>
-                        )}
-                        <Button
-                            disabled={busy}
-                            onClick={() => {
-                                if (!editor) return;
-                                setBusy(true);
-                                setError('');
-                                router.post(
-                                    store.url(),
-                                    { content: editor.getJSON() },
-                                    {
-                                        preserveScroll: true,
-                                        onSuccess: () =>
-                                            editor.commands.clearContent(),
-                                        onError: (errors) =>
-                                            setError(
-                                                errors.content ??
-                                                    'Unable to save note.',
-                                            ),
-                                        onFinish: () => setBusy(false),
-                                    },
-                                );
-                            }}
-                        >
-                            Save private note
-                        </Button>
-                    </div>
+                                {t('Write a private note')}
+                            </Button>
+                            {loadFailed && (
+                                <p
+                                    className="text-xs text-[var(--danger)]"
+                                    role="alert"
+                                >
+                                    {t(
+                                        'The note editor could not load. Try again.',
+                                    )}
+                                </p>
+                            )}
+                        </div>
+                    )}
                 </section>
                 <section className="suite-card grid gap-2.5 self-start">
-                    <h2>Recent private notes</h2>
+                    <h2>{t('Recent private notes')}</h2>
                     {notes.length === 0 ? (
-                        <p className="suite-muted">No notes yet.</p>
+                        <p className="suite-muted">{t('No notes yet.')}</p>
                     ) : (
                         notes.map((note) => (
                             <article

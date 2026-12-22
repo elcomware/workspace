@@ -1,0 +1,92 @@
+.ctl-register {
+    display: grid;
+    container: controls / inline-size;
+    gap: 0.85rem;
+    min-inline-size: 0;
+}
+
+.ctl-header,
+.ctl-summary,
+.ctl-title {
+    display: flex;
+    align-items: start;
+    gap: 0.55rem;
+    min-inline-size: 0;
+}
+
+.ctl-header h1,
+.ctl-summary h2 {
+    margin: 0;
+    color: var(--ink);
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+.ctl-header h1 {
+    font-size: var(--fs-2xl);
+}
+
+.ctl-summary h2 {
+    font-size: var(--fs-lg);
+}
+
+.ctl-header p,
+.ctl-summary p,
+.ctl-receipt time {
+    margin: 0.15rem 0 0;
+    font-size: var(--fs-sm);
+    color: var(--quiet);
+    overflow-wrap: anywhere;
+}
+
+.ctl-list {
+    display: grid;
+    gap: 0.55rem;
+}
+
+.v-panel.ctl-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 11rem);
+    align-items: start;
+    gap: 0.8rem;
+    min-inline-size: 0;
+    padding: 0.7rem 0.85rem;
+}
+
+.ctl-receipt {
+    display: grid;
+    justify-items: start;
+    gap: 0.22rem;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+}
+
+.ctl-receipt strong {
+    font-size: var(--fs-sm);
+    color: var(--ink);
+}
+
+.ctl-state {
+    padding: 0.2rem 0.5rem;
+    border-radius: var(--r-pill);
+    background: var(--chip);
+    color: var(--ink);
+    font-size: var(--fs-xs);
+}
+
+.ctl-state[data-state='recorded'] {
+    background: var(--ws-soft);
+}
+
+.ctl-link {
+    justify-self: start;
+    max-inline-size: 100%;
+    white-space: normal;
+}
+
+@container controls (max-width: 44rem) {
+    .v-panel.ctl-row {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.6rem;
+    }
+}
