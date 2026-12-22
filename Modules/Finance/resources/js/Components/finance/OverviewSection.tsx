@@ -1,7 +1,17 @@
 import { Link } from '@inertiajs/react';
-import { Landmark, Scale, TrendingUp, Wallet } from 'lucide-react';
+import {
+    ArrowRight,
+    Bell,
+    ChartColumn,
+    Landmark,
+    Scale,
+    TrendingUp,
+    Wallet,
+} from 'lucide-react';
+import { DataTable } from '@/components/v11/DataTable';
 import { Panel } from '@/components/v11/Panel';
 import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { financeUrl, useMoney } from './books';
 import { journalName } from './types';
 import type { FinanceShared } from './types';
@@ -39,153 +49,272 @@ type Props = {
 
 export function OverviewSection({ shared, base, data }: Props) {
     const f = useFormat();
+    const { t, tc } = useT();
     const money = useMoney(shared.entity.currency);
     const tiles = [
+        { label: t('Cash and bank'), value: data.headline.cash, icon: Wallet },
         {
-            label: 'Cash and bank',
-            value: data.headline.cash,
-            icon: Wallet,
-            note: 'Bank, mobile money and cash today',
-        },
-        {
-            label: 'Owed by clients',
+            label: t('Owed by clients'),
             value: data.headline.clients,
             icon: Landmark,
-            note: 'Invoices not yet paid',
         },
         {
-            label: 'Owed to suppliers',
+            label: t('Owed to suppliers'),
             value: data.headline.suppliers,
             icon: Scale,
-            note: 'Bills not yet paid',
         },
         {
-            label: 'Result this year',
+            label: t('Result this year'),
             value: data.headline.result,
             icon: TrendingUp,
-            note: 'Since ' + f.date(data.yearStart),
+            note: t('Since :date', { date: f.date(data.yearStart) }),
         },
     ];
-    const top = Math.max(
-        1,
+    const maxAmount = Math.max(
+        0,
         ...data.cashByMonth.flatMap((m) => [Number(m.in), Number(m.out)]),
     );
+    const step = 10 ** Math.floor(Math.log10(maxAmount / 2 || 1));
+    const tick = Math.ceil(maxAmount / 2 / step) * step || 1;
+    const top = 2 * tick;
     const link = (section: string, extra = {}) =>
         financeUrl(base, shared.entity.id, section, extra);
+    const sectionLabels: Record<string, string> = {
+        invoices: t('Invoices'),
+        journals: t('Journals'),
+        periods: t('Periods'),
+    };
 
     return (
-        <div className="fw-page">
-            <div className="fw-tiles">
+        <div className="fw-page fw-overview">
+            <div className="fw-tiles fw-overview-tiles">
                 {tiles.map(({ label, value, icon: Icon, note }) => (
                     <div className="fw-tile" key={label}>
-                        <span>
-                            <Icon size={15} aria-hidden="true" />
-                            {label}
+                        <span className="v-icon-tile is-sm">
+                            <Icon size={19} aria-hidden="true" />
                         </span>
-                        <strong
-                            className={Number(value) < 0 ? 'fw-negative' : ''}
-                        >
-                            {money(value)}
-                        </strong>
-                        <small>{note}</small>
+                        <div className="fw-tile-copy">
+                            <p>{label}</p>
+                            <strong
+                                className={
+                                    Number(value) < 0 ? 'fw-negative' : ''
+                                }
+                            >
+                                {money(value)}
+                            </strong>
+                            {note && <small>{note}</small>}
+                        </div>
                     </div>
                 ))}
             </div>
             <div className="fw-grid">
                 <Panel
-                    title="Cash by month"
-                    description="Money in and money out of bank, mobile money and cash accounts."
+                    className="fw-overview-notices"
+                    title={
+                        <>
+                            <span className="v-icon-tile is-sm">
+                                <Bell size={16} aria-hidden="true" />
+                            </span>
+                            {t('Needs your attention')}
+                        </>
+                    }
                 >
-                    <div
-                        className="fw-bars"
-                        role="img"
-                        aria-label="Cash in and out for the last six months"
-                    >
-                        {data.cashByMonth.map((m) => (
-                            <div
-                                key={m.month}
-                                title={`${f.monthYear(m.month + '-01')} · in ${money(m.in)} · out ${money(m.out)}`}
-                            >
-                                <div className="fw-pair">
-                                    <i
-                                        data-kind="in"
-                                        style={{
-                                            height:
-                                                (Number(m.in) / top) * 100 +
-                                                '%',
-                                        }}
-                                    />
-                                    <i
-                                        data-kind="out"
-                                        style={{
-                                            height:
-                                                (Number(m.out) / top) * 100 +
-                                                '%',
-                                        }}
-                                    />
-                                </div>
-                                <span>{f.monthYear(m.month + '-01')}</span>
-                            </div>
-                        ))}
-                    </div>
-                    <div className="fw-legend">
-                        <span>Green: money in</span>
-                        <span>Red: money out</span>
-                    </div>
-                </Panel>
-                <Panel title="Needs your attention">
                     {data.attention.length === 0 ? (
                         <p className="fw-empty">
-                            Nothing needs attention. Invoices are on time,
-                            drafts are balanced and finished months are closed.
+                            {t('Nothing needs attention.')}
                         </p>
                     ) : (
                         <ul className="fw-list">
                             {data.attention.map((a) => (
-                                <li key={a.kind}>
+                                <li key={a.kind} data-kind={a.kind}>
                                     <div>
-                                        <strong>{a.title}</strong>
-                                        <small>{a.detail}</small>
+                                        <strong>
+                                            {a.kind === 'overdue'
+                                                ? tc(
+                                                      ':count overdue invoice|:count overdue invoices',
+                                                      a.count,
+                                                  )
+                                                : a.kind === 'drafts'
+                                                  ? tc(
+                                                        ':count unbalanced draft entry|:count unbalanced draft entries',
+                                                        a.count,
+                                                    )
+                                                  : a.kind === 'periods'
+                                                    ? tc(
+                                                          ':count finished month still open|:count finished months still open',
+                                                          a.count,
+                                                      )
+                                                    : a.title}
+                                        </strong>
+                                        <small>
+                                            {a.amount !== null
+                                                ? t('Amount due: :amount', {
+                                                      amount: money(a.amount),
+                                                  })
+                                                : a.kind === 'drafts'
+                                                  ? t(
+                                                        'Debits and credits must match before posting.',
+                                                    )
+                                                  : a.kind === 'periods'
+                                                    ? t(
+                                                          'Check the entries before closing the month.',
+                                                      )
+                                                    : a.detail}
+                                        </small>
                                     </div>
-                                    <Link href={link(a.section)}>Open</Link>
+                                    <Link
+                                        href={link(a.section)}
+                                        className="fw-overview-link"
+                                    >
+                                        {sectionLabels[a.section] ?? t('Open')}
+                                        <ArrowRight
+                                            size={14}
+                                            aria-hidden="true"
+                                        />
+                                    </Link>
                                 </li>
                             ))}
                         </ul>
                     )}
+                    <dl className="fw-owed">
+                        <div>
+                            <dt>{t('Owed by clients')}</dt>
+                            <dd>{money(data.headline.clients)}</dd>
+                        </div>
+                        <div>
+                            <dt>{t('Owed to suppliers')}</dt>
+                            <dd>{money(data.headline.suppliers)}</dd>
+                        </div>
+                    </dl>
+                </Panel>
+                <Panel
+                    className="fw-overview-cash"
+                    title={
+                        <>
+                            <span className="v-icon-tile is-sm">
+                                <ChartColumn size={16} aria-hidden="true" />
+                            </span>
+                            {t('Cash by month')}
+                        </>
+                    }
+                    description={t('Cash, bank and mobile money · :currency', {
+                        currency: shared.entity.currency,
+                    })}
+                >
+                    <div className="fw-cash-plot" aria-hidden="true">
+                        <div className="fw-cash-scale">
+                            {[top, tick, 0].map((value) => (
+                                <span key={value}>{f.number(value, 2)}</span>
+                            ))}
+                        </div>
+                        <div className="fw-bars">
+                            {data.cashByMonth.map((m) => (
+                                <div
+                                    key={m.month}
+                                    title={`${f.monthYear(m.month + '-01')} · ${t('Money in')}: ${money(m.in)} · ${t('Money out')}: ${money(m.out)}`}
+                                >
+                                    <div className="fw-pair">
+                                        <i
+                                            data-kind="in"
+                                            style={{
+                                                height:
+                                                    (Number(m.in) / top) * 100 +
+                                                    '%',
+                                            }}
+                                        />
+                                        <i
+                                            data-kind="out"
+                                            style={{
+                                                height:
+                                                    (Number(m.out) / top) *
+                                                        100 +
+                                                    '%',
+                                            }}
+                                        />
+                                    </div>
+                                    <span>{f.monthYear(m.month + '-01')}</span>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                    <div className="fw-legend">
+                        <span data-kind="in">{t('Money in')}</span>
+                        <span data-kind="out">{t('Money out')}</span>
+                    </div>
+                    <details className="fw-cash-data">
+                        <summary>{t('Monthly amounts')}</summary>
+                        <table className="fw-overview-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">{t('Month')}</th>
+                                    <th scope="col">{t('Money in')}</th>
+                                    <th scope="col">{t('Money out')}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {data.cashByMonth.map((m) => (
+                                    <tr key={m.month}>
+                                        <th scope="row">
+                                            {f.monthYear(m.month + '-01')}
+                                        </th>
+                                        <td>{money(m.in)}</td>
+                                        <td>{money(m.out)}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </details>
                 </Panel>
             </div>
-            <Panel
-                title="Recent activity"
-                description="The latest entries posted to the books."
-                actions={<Link href={link('journals')}>All entries</Link>}
-            >
-                {data.recent.length === 0 ? (
-                    <p className="fw-empty">
-                        No entries yet. Post the first one from Journals.
-                    </p>
-                ) : (
-                    <ul className="fw-list">
-                        {data.recent.map((r) => (
-                            <li key={r.id}>
-                                <div>
-                                    <Link
-                                        href={link('journals', { open: r.id })}
-                                    >
-                                        {r.description}
-                                    </Link>
-                                    <small>
-                                        {f.date(r.date)} ·{' '}
-                                        {journalName(r.journal)} · {r.reference}
-                                    </small>
-                                </div>
-                                <span className="fw-num">
-                                    {money(r.amount)}
-                                </span>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </Panel>
+            <DataTable
+                key={shared.entity.id}
+                id="finance-recent-postings"
+                title={t('Recently posted transactions')}
+                rows={data.recent}
+                empty={t('No posted entries yet.')}
+                tools={
+                    <Link href={link('journals')} className="fw-overview-link">
+                        {t('All journal entries')}
+                        <ArrowRight size={14} aria-hidden="true" />
+                    </Link>
+                }
+                columns={[
+                    {
+                        key: 'date',
+                        label: t('Date'),
+                        value: (r) => r.date,
+                        render: (r) => f.date(r.date),
+                    },
+                    {
+                        key: 'description',
+                        label: t('Description'),
+                        value: (r) => r.description,
+                        phone: 'title',
+                        render: (r) => (
+                            <Link
+                                href={link('journals', { open: r.id })}
+                                className="fw-posting-link"
+                            >
+                                <strong>{r.description}</strong>
+                                <small>{r.reference}</small>
+                            </Link>
+                        ),
+                    },
+                    {
+                        key: 'journal',
+                        label: t('Journal'),
+                        filter: true,
+                        value: (r) => journalName(r.journal),
+                    },
+                    {
+                        key: 'amount',
+                        label: t('Amount'),
+                        align: 'right',
+                        value: (r) => Number(r.amount),
+                        render: (r) => money(r.amount),
+                    },
+                ]}
+            />
         </div>
     );
 }

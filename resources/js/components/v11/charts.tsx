@@ -1,4 +1,5 @@
 import { useFormat, type Formatter } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { Link } from '@inertiajs/react';
 import { Table2, type LucideIcon } from 'lucide-react';
 import {
@@ -722,17 +723,16 @@ export function KpiTile({
     ringSize?: number;
 }) {
     const formatter = useFormat();
+    const { t } = useT();
     return (
         <Link
             href={href}
             className="vz vz-kpi"
-            title={
-                formatter.number(value) +
-                ' of ' +
-                formatter.number(total) +
-                ' ' +
-                noun
-            }
+            title={t(':value of :total :noun', {
+                value: formatter.number(value),
+                total: formatter.number(total),
+                noun,
+            })}
         >
             <span>
                 <Icon size={15} strokeWidth={1.7} aria-hidden="true" />
@@ -740,13 +740,18 @@ export function KpiTile({
             </span>
             <strong>
                 {formatter.number(value)}
-                <small>of {formatter.number(total)}</small>
+                <small>
+                    {t('of :total', { total: formatter.number(total) })}
+                </small>
             </strong>
             <Ring
                 value={percent}
                 size={ringSize}
                 stroke={ringSize < 46 ? 4 : 5}
-                label={formatter.percent(percent / 100) + ' of ' + noun}
+                label={t(':percent of :noun', {
+                    percent: formatter.percent(percent / 100),
+                    noun,
+                })}
             >
                 <small>{formatter.percent(percent / 100)}</small>
             </Ring>

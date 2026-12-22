@@ -1072,35 +1072,49 @@
 .db-root .db-aside > :last-child {
     align-self: stretch;
 }
+.dbx-heading,
+.dbx-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.45rem 0.8rem;
+    min-width: 0;
+}
+.dbx-summary {
+    grid-column: 1 / -1;
+    min-width: 0;
+}
 .dbx-kpis {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0.6rem;
 }
-/* The tiles sit in the main column: label on its own line, figure and ring below. */
 .dbx-kpis .vz-kpi {
-    grid-template-rows: auto auto;
-    padding: 0.6rem 0.7rem 0.55rem;
+    padding: 0.55rem 0.7rem;
 }
 .dbx-kpis .vz-kpi > span:not(.vz-ring) {
-    grid-column: 1 / -1;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    gap: 0.45rem;
+}
+.dbx-kpis .vz-kpi > span:not(.vz-ring) svg {
+    box-sizing: content-box;
+    padding: 0.25rem;
+    border-radius: var(--r-sm);
+    color: var(--dashboard-tone, var(--chart-2));
+    background: color-mix(
+        in srgb,
+        var(--dashboard-tone, var(--chart-2)) 13%,
+        var(--surface)
+    );
+}
+.dbx-kpis .vz-kpi:nth-child(2) {
+    --dashboard-tone: var(--success);
+}
+.dbx-kpis .vz-kpi:nth-child(3) {
+    --dashboard-tone: var(--chart-1);
 }
 .dbx-kpis .vz-kpi strong {
     grid-row: 2;
     font-size: var(--fs-2xl);
-}
-.dbx-kpis .vz-kpi .vz-ring {
-    grid-column: 2;
-    grid-row: 2;
-}
-/* Narrow main column: two by two keeps labels whole. */
-@container db (max-width: 1100px) {
-    .dbx-kpis {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
 }
 .dbx-kpis .vz-kpi .vz-ring small {
     font-size: var(--fs-2xs);
@@ -1139,19 +1153,15 @@
     color: var(--quiet);
     font-size: var(--fs-sm);
 }
-.dpx-scroll {
-    overflow-x: auto;
-    scrollbar-width: none;
-}
-.dpx-scroll .vz-seg {
+.dpx-filters .vz-seg {
     display: flex;
-    width: max-content;
-    min-width: 100%;
+    width: 100%;
+    flex-wrap: wrap;
 }
-.dpx-scroll .vz-seg button {
-    flex: 1;
+.dpx-filters .vz-seg button {
+    flex: 1 0 auto;
     justify-content: center;
-    white-space: nowrap;
+    min-width: 0;
 }
 .dpx-rows {
     display: grid;
@@ -1166,13 +1176,16 @@
 .dpx-item {
     --st: var(--quiet);
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 0.82fr) auto;
     align-items: center;
     gap: 0.65rem;
     padding: 0.45rem 0.5rem;
     border-radius: var(--r-sm);
     color: var(--ink);
     text-decoration: none;
+}
+.dpx-item + .dpx-item {
+    border-block-start: 1px solid var(--rule);
 }
 .dpx-item:hover,
 .dpx-item:focus-visible {
@@ -1205,9 +1218,31 @@
 }
 .dpx-text strong,
 .dpx-text small {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+}
+.dpx-meta,
+.dpx-status {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.45rem;
+    min-width: 0;
+}
+.dpx-meta {
+    justify-content: space-between;
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+}
+.dpx-status {
+    justify-content: flex-end;
+    margin-inline-start: auto;
+}
+.dpx-meta .v-person {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.dpx-meta .v-avatar {
+    flex: none;
 }
 .dpx-text strong {
     font-size: var(--fs-md);
@@ -1261,44 +1296,44 @@
     color: var(--quiet);
     font-size: var(--fs-sm);
 }
-.dpx-foot label {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-}
-.dpx-foot select {
-    border: 0;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    cursor: pointer;
-}
-.dpx-foot select option {
-    background: var(--field);
-    color: var(--ink);
-}
 
 /* Strategy */
 .dbx-pillars {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.6rem;
     margin: 0;
     padding: 0;
     list-style: none;
 }
 .dbx-pillars li {
+    --pillar: var(--chart-1);
     display: grid;
-    justify-items: center;
-    gap: 0.1rem;
-    text-align: center;
-    padding: 0.7rem 0.4rem;
-    border-radius: var(--r-md);
-    background: var(--canvas);
-    box-shadow: var(--cut-well);
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 0.85fr);
+    align-items: center;
+    gap: 0.35rem 0.65rem;
+    padding-block: 0.45rem;
 }
-.dbx-pillars .vz-ring {
-    margin-bottom: 0.35rem;
+.dbx-pillars li + li {
+    border-block-start: 1px solid var(--rule);
+}
+.dbx-pillars [data-pillar='people'] {
+    --pillar: var(--success);
+}
+.dbx-pillars [data-pillar='process'] {
+    --pillar: var(--chart-2);
+}
+.dbx-pillar-icon {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: var(--r-sm);
+    color: var(--pillar);
+    background: color-mix(in srgb, var(--pillar) 14%, var(--surface));
+}
+.dbx-pillar-name {
+    display: grid;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 .dbx-pillars strong {
     font-size: var(--fs-md);
@@ -1308,6 +1343,38 @@
     font-size: var(--fs-xs);
     color: var(--quiet);
     line-height: 1.35;
+}
+.dbx-pillar-progress {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    min-width: 0;
+}
+.dbx-pillar-track {
+    display: block;
+    flex: 1;
+    height: 0.45rem;
+    overflow: hidden;
+    border-radius: var(--r-pill);
+    background: var(--chip);
+    box-shadow: var(--cut-well);
+}
+.dbx-pillar-track span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--pillar);
+}
+.dbx-commitments .vz-stack {
+    height: 1.2rem;
+}
+.dbx-commitments .vz-stack > span {
+    flex-basis: 0;
+    overflow: hidden;
+}
+.dbx-commitments .vz-legend {
+    flex-wrap: wrap;
 }
 
 /* Portfolio */
@@ -1537,29 +1604,33 @@
     .dbx-kpis {
         gap: 0.5rem;
     }
-    .dbx-pillars,
+    .dbx-kpis .vz-kpi {
+        padding: 0.45rem 0.55rem;
+        grid-template-rows: auto auto;
+    }
+    .dbx-kpis .vz-kpi > span:not(.vz-ring) {
+        grid-column: 1 / -1;
+    }
+    .dbx-kpis .vz-kpi .vz-ring {
+        grid-row: 2;
+    }
+    .dbx-kpis .vz-kpi > span:not(.vz-ring) svg {
+        padding: 0.1rem;
+    }
     .dbx-ratios {
         grid-template-columns: minmax(0, 1fr);
-    }
-    .dbx-pillars li {
-        grid-template-columns: auto 1fr;
-        justify-items: start;
-        text-align: start;
-        column-gap: 0.75rem;
-    }
-    .dbx-pillars .vz-ring {
-        grid-row: 1 / 5;
-        margin: 0;
     }
     .dpx-item {
         grid-template-columns: auto minmax(0, 1fr) auto;
     }
-    .dpx-item .dpx-tag {
-        display: none;
-    }
-    .dpx-when {
-        grid-column: 2;
+    .dpx-meta {
         grid-row: 2;
+        grid-column: 2;
+        justify-content: flex-start;
+    }
+    .dpx-status {
+        margin-inline-start: 0;
+        justify-content: flex-start;
     }
     .dpx-item > svg {
         grid-row: 1 / 3;
@@ -1568,11 +1639,14 @@
     .dpx-icon {
         grid-row: 1 / 3;
     }
-    .dpx-text strong {
-        white-space: normal;
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
+    .dbx-pillars li {
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+    .dbx-pillar-icon {
+        grid-row: span 2;
+    }
+    .dbx-pillar-progress {
+        grid-column: 2;
     }
     .dbx-name {
         max-width: 9rem;

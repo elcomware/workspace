@@ -1,4 +1,5 @@
 import { Head, router } from '@inertiajs/react';
+import { ChartNoAxesCombined } from 'lucide-react';
 import { Combobox } from '@/components/v11/Controls';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
@@ -28,7 +29,7 @@ export default function FinanceIndex(props: Props) {
     const f = useFormat();
     const { t } = useT();
     const titles: Record<string, string> = {
-        overview: t('Overview'),
+        overview: t('Finance overview'),
         banking: t('Bank and cash'),
         invoices: t('Invoices'),
         journals: t('Journals'),
@@ -62,64 +63,66 @@ export default function FinanceIndex(props: Props) {
             />
             <div className="fw-page">
                 <div className="fw-head">
-                    <div>
-                        <h1>{titles[section] ?? titles.overview}</h1>
-                        <div className="fw-facts">
-                            {props.entities.length > 1 ? (
-                                <>
-                                    <span className="fw-noprint">
-                                        <Combobox
-                                            label={t('Switch legal entity')}
-                                            value={entity.id}
-                                            options={props.entities.map(
-                                                (e) => ({
-                                                    value: e.id,
-                                                    label: e.name,
-                                                }),
-                                            )}
-                                            onChange={(next) =>
-                                                router.get(
-                                                    financeUrl(
-                                                        base,
-                                                        Number(next),
-                                                        section,
-                                                    ),
-                                                )
-                                            }
-                                        />
+                    <div className="fw-heading">
+                        <span className="v-icon-tile fw-head-icon">
+                            <ChartNoAxesCombined size={23} aria-hidden="true" />
+                        </span>
+                        <div className="fw-heading-text">
+                            <h1>{titles[section] ?? titles.overview}</h1>
+                            <div className="fw-facts">
+                                {props.entities.length > 1 ? (
+                                    <>
+                                        <span className="fw-noprint">
+                                            <Combobox
+                                                label={t('Switch legal entity')}
+                                                value={entity.id}
+                                                options={props.entities.map(
+                                                    (e) => ({
+                                                        value: e.id,
+                                                        label: e.name,
+                                                    }),
+                                                )}
+                                                onChange={(next) =>
+                                                    router.get(
+                                                        financeUrl(
+                                                            base,
+                                                            Number(next),
+                                                            section,
+                                                        ),
+                                                    )
+                                                }
+                                            />
+                                        </span>
+                                        <span className="fw-print-only">
+                                            {entity.name}
+                                        </span>
+                                    </>
+                                ) : (
+                                    <span>{entity.name}</span>
+                                )}
+                                <span>{entity.country}</span>
+                                <span>{entity.currency}</span>
+                                <span>{props.rules.name}</span>
+                                {period ? (
+                                    <span
+                                        className="fw-chip"
+                                        data-tone={
+                                            period.status === 'open'
+                                                ? 'good'
+                                                : 'warn'
+                                        }
+                                    >
+                                        {f.monthYear(period.starts)} ·{' '}
+                                        {period.status === 'open'
+                                            ? t('Period open')
+                                            : t('Period closed')}
                                     </span>
-                                    <span className="fw-print-only">
-                                        {entity.name}
+                                ) : (
+                                    <span className="fw-chip" data-tone="warn">
+                                        {t('No open period today')}
                                     </span>
-                                </>
-                            ) : (
-                                <span>{entity.name}</span>
-                            )}
-                            <span>·</span>
-                            <span>{entity.country}</span>
-                            <span>·</span>
-                            <span>{entity.currency}</span>
-                            <span>·</span>
-                            <span>{props.rules.name}</span>
-                            {period ? (
-                                <span
-                                    className="fw-chip"
-                                    data-tone={
-                                        period.status === 'open'
-                                            ? 'good'
-                                            : 'warn'
-                                    }
-                                >
-                                    {f.monthYear(period.starts)} ·{' '}
-                                    {period.status === 'open'
-                                        ? t('Period open')
-                                        : t('Period closed')}
-                                </span>
-                            ) : (
-                                <span className="fw-chip" data-tone="warn">
-                                    {t('No open period today')}
-                                </span>
-                            )}
+                                )}
+                            </div>
                         </div>
                     </div>
                     <div id="workspace-section-action" className="fw-actions" />

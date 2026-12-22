@@ -1,85 +1,111 @@
-import { useFormat, type Formatter } from '@/lib/format';
+import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { Link } from '@inertiajs/react';
-import { ArrowRight } from 'lucide-react';
-import { Ring, StackBar } from '@/components/v11/charts';
+import { ArrowRight, Flag, Settings2, Target, UsersRound } from 'lucide-react';
+import { StackBar } from '@/components/v11/charts';
 import { HelpTip } from '@/components/v11/HelpTip';
 import { work, type Panel } from './types';
 
-const captions = [
-    'Capability and wellbeing',
-    'Reliability and delivery',
-    'Outcomes for stakeholders',
-];
-const number = (formatter: Formatter, n: number) => formatter.number(n, 1);
+const pillars = {
+    People: { Icon: UsersRound, color: 'people' },
+    Process: { Icon: Settings2, color: 'process' },
+    Purpose: { Icon: Flag, color: 'purpose' },
+};
 
 export function StrategyPulse(panel: Panel) {
     const formatter = useFormat();
+    const { t } = useT();
     const { scorecard, organization } = panel;
     const met = scorecard.commitmentsMet;
     const short = scorecard.commitmentsShortfall;
     const none = scorecard.commitmentsUnreported;
+    const title = t('Strategy · :year', { year: scorecard.year });
+    const commitments = t('Stakeholder commitments');
 
     return (
-        <section
-            className="vz-card dbx-strategy"
-            aria-label={'Strategy ' + scorecard.year}
-        >
+        <section className="vz-card dbx-strategy" aria-label={title}>
             <header className="vz-head">
-                <h3>
-                    Strategy · {scorecard.year}
-                    <HelpTip label="Strategy progress">
-                        Each ring averages reported objectives in that area.
-                        Progress runs from 0% at the baseline to 100% at the
-                        annual target. Each objective contributes at most 100%.
+                <div className="db-caption">
+                    <Target size={19} aria-hidden="true" />
+                    <h2>{title}</h2>
+                    <HelpTip label={t('Strategy progress')}>
+                        {t(
+                            'Progress averages reported objectives between baseline and annual target.',
+                        )}
                     </HelpTip>
-                </h3>
+                </div>
                 <Link
                     className="vz-link"
                     href={work(organization.slug, 'strategy')}
                 >
-                    Scorecard <ArrowRight size={14} aria-hidden="true" />
+                    {t('Scorecard')} <ArrowRight size={14} aria-hidden="true" />
                 </Link>
             </header>
             <ul className="dbx-pillars">
-                {scorecard.areas.map((area, i) => (
-                    <li key={area.name}>
-                        <Ring
-                            value={area.progress}
-                            size={72}
-                            stroke={7}
-                            color={
-                                i === 1 ? 'var(--chart-2)' : 'var(--chart-1)'
-                            }
-                            label={
-                                area.name +
-                                ': ' +
-                                (area.progress === null
-                                    ? 'no data'
-                                    : number(formatter, area.progress) +
-                                      '% of annual target')
-                            }
-                        >
-                            {area.progress === null
-                                ? '–'
-                                : Math.round(area.progress) + '%'}
-                        </Ring>
-                        <strong>{area.name}</strong>
-                        <small>{captions[i]}</small>
-                        <small>
-                            {area.reported}/{area.total} reported
-                            {area.commitmentsTotal > 0 &&
-                                ' · ' +
-                                    area.commitmentsMet +
-                                    '/' +
-                                    area.commitmentsTotal +
-                                    ' met'}
-                        </small>
-                    </li>
-                ))}
+                {scorecard.areas.map((area) => {
+                    const pillar = Object.hasOwn(pillars, area.name)
+                        ? pillars[area.name as keyof typeof pillars]
+                        : { Icon: Target, color: 'other' };
+                    const { Icon, color } = pillar;
+                    const progress =
+                        area.progress === null
+                            ? null
+                            : Math.max(0, Math.min(100, area.progress));
+
+                    return (
+                        <li key={area.name} data-pillar={color}>
+                            <span className="dbx-pillar-icon">
+                                <Icon size={17} aria-hidden="true" />
+                            </span>
+                            <div className="dbx-pillar-name">
+                                <strong>{t(area.name)}</strong>
+                                <small>
+                                    {t(':reported/:total reported', {
+                                        reported: formatter.number(
+                                            area.reported,
+                                        ),
+                                        total: formatter.number(area.total),
+                                    })}
+                                    {area.commitmentsTotal > 0 &&
+                                        ' · ' +
+                                            t(':met/:total met', {
+                                                met: formatter.number(
+                                                    area.commitmentsMet,
+                                                ),
+                                                total: formatter.number(
+                                                    area.commitmentsTotal,
+                                                ),
+                                            })}
+                                </small>
+                            </div>
+                            <div className="dbx-pillar-progress">
+                                {progress !== null ? (
+                                    <>
+                                        <span
+                                            className="dbx-pillar-track"
+                                            aria-hidden="true"
+                                        >
+                                            <span
+                                                style={{
+                                                    width: progress + '%',
+                                                }}
+                                            />
+                                        </span>
+                                        <strong>
+                                            {formatter.percent(progress / 100)}
+                                        </strong>
+                                    </>
+                                ) : (
+                                    <small>{t('Not reported')}</small>
+                                )}
+                            </div>
+                        </li>
+                    );
+                })}
             </ul>
-            <div className="dbx-well">
+            <div className="dbx-well dbx-commitments">
                 <div className="vz-head">
-                    <strong className="dbx-sub">Stakeholder commitments</strong>
+                    <strong className="dbx-sub">{commitments}</strong>
                     <Link
                         className="vz-link"
                         href={work(
@@ -88,26 +114,35 @@ export function StrategyPulse(panel: Panel) {
                             'stakeholders',
                         )}
                     >
-                        Review <ArrowRight size={14} aria-hidden="true" />
+                        {t('Review')}{' '}
+                        <ArrowRight size={14} aria-hidden="true" />
                     </Link>
                 </div>
-                <StackBar
-                    label="Stakeholder commitments"
-                    parts={[
-                        { label: 'Met', value: met, color: 'var(--success)' },
-                        {
-                            label: 'Shortfall',
-                            value: short,
-                            color: 'var(--danger)',
-                        },
-                        {
-                            label: 'Unreported',
-                            value: none,
-                            color: 'var(--quiet)',
-                            tone: 'muted',
-                        },
-                    ]}
-                />
+                {met + short + none > 0 ? (
+                    <StackBar
+                        label={commitments}
+                        parts={[
+                            {
+                                label: t('Met'),
+                                value: met,
+                                color: 'var(--success)',
+                            },
+                            {
+                                label: t('Shortfall'),
+                                value: short,
+                                color: 'var(--danger)',
+                            },
+                            {
+                                label: t('Unreported'),
+                                value: none,
+                                color: 'var(--quiet)',
+                                tone: 'muted',
+                            },
+                        ]}
+                    />
+                ) : (
+                    <p className="vz-note">{t('No commitments to report.')}</p>
+                )}
             </div>
         </section>
     );

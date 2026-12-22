@@ -1,9 +1,18 @@
 import { usePage } from '@inertiajs/react';
+import { Button } from '@/components/v11/Button';
 import { Panel } from '@/components/v11/Panel';
+import { PersonAvatar } from '@/components/v11/PersonAvatar';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
-import { Network } from 'lucide-react';
-import { useState } from 'react';
+import {
+    Building2,
+    CalendarDays,
+    MapPin,
+    Network,
+    UserRound,
+    UsersRound,
+} from 'lucide-react';
+import { useId, useRef, useState } from 'react';
 import { DataTable } from '@/components/v11/DataTable';
 import { field } from '@/lib/form';
 import { Hiring } from './Hiring';
@@ -59,129 +68,269 @@ type Browse = { c: Ctx; select: (id: number | string) => void };
 function Directory({ c, select }: Browse) {
     const { t } = useT();
     const { staff } = c;
+    const [selectedId, setSelectedId] = useState<number>();
+    const selected =
+        staff.find((person) => person.id === selectedId) ?? staff[0];
+    const detail = useRef<HTMLElement>(null);
+    const main = useRef<HTMLDivElement>(null);
+    const back = useRef<HTMLButtonElement>(null);
+    const detailId = useId();
+    const nameId = useId();
+    const manager =
+        selected && staff.find((person) => person.id === selected.manager);
+
+    function showSummary(person: Employee, trigger: HTMLButtonElement) {
+        setSelectedId(person.id);
+        back.current = trigger;
+        // At compact widths the summary follows the table, not beside it.
+        requestAnimationFrame(() => {
+            if (
+                detail.current &&
+                main.current &&
+                detail.current.getBoundingClientRect().top >
+                    main.current.getBoundingClientRect().top + 12
+            ) {
+                detail.current.focus();
+            }
+        });
+    }
+
     return (
-        <>
-            <div className="suite-stats">
+        <div className="people-directory">
+            <div
+                className="suite-stats people-directory-stats"
+                role="group"
+                aria-label={t('People directory')}
+            >
                 {(
                     [
-                        [t('People'), staff.length],
+                        [t('People'), staff.length, UsersRound],
                         [
                             t('Departments'),
-                            new Set(staff.map((o) => o.unit)).size,
+                            new Set(staff.map((o) => o.unit).filter(Boolean))
+                                .size,
+                            Building2,
                         ],
                         [
                             t('Locations'),
-                            new Set(staff.map((o) => o.location)).size,
+                            new Set(
+                                staff.map((o) => o.location).filter(Boolean),
+                            ).size,
+                            MapPin,
                         ],
                         [
                             t('Leave requests'),
                             c.leave.filter((l) => l.status === 'Requested')
                                 .length,
+                            CalendarDays,
                         ],
                     ] as const
-                ).map(([name, n]) => (
+                ).map(([name, n, Icon]) => (
                     <div key={name}>
-                        <small>{name}</small>
+                        <Icon size={17} aria-hidden="true" />
                         <strong>{n}</strong>
+                        <small>{name}</small>
                     </div>
                 ))}
             </div>
-            <DataTable
-                title={t('Team members and employees')}
-                heading={<h2>{t('People directory')}</h2>}
-                help={t(
-                    'Open a name to see the team and reporting line. An accepted offer creates an employee profile and a named onboarding owner. Workspace access is managed separately.',
-                )}
-                tools={
-                    c.currentEmployeeId !== null && (
-                        <button
-                            type="button"
-                            onClick={() => select(c.currentEmployeeId ?? '')}
+            <div className="people-directory-workspace">
+                <div
+                    ref={main}
+                    className="people-directory-table"
+                    tabIndex={-1}
+                >
+                    <DataTable
+                        title={t('Team members and employees')}
+                        heading={<h2>{t('Team members and employees')}</h2>}
+                        help={t(
+                            'Open a name to see the team and reporting line. An accepted offer creates an employee profile and a named onboarding owner. Workspace access is managed separately.',
+                        )}
+                        tools={
+                            c.currentEmployeeId !== null && (
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        select(c.currentEmployeeId ?? '')
+                                    }
+                                >
+                                    {t('My profile')}
+                                </button>
+                            )
+                        }
+                        rows={staff}
+                        columns={[
+                            {
+                                key: 'name',
+                                label: t('Name'),
+                                value: (e) => e.name,
+                                render: (e) => (
+                                    <button
+                                        type="button"
+                                        className="hr-link people-directory-name"
+                                        aria-controls={detailId}
+                                        aria-pressed={selected?.id === e.id}
+                                        onClick={(event) =>
+                                            showSummary(e, event.currentTarget)
+                                        }
+                                    >
+                                        <span aria-hidden="true">
+                                            <PersonAvatar
+                                                id={e.member_id ?? undefined}
+                                                name={e.name}
+                                                size={28}
+                                            />
+                                        </span>
+                                        <span>{e.name}</span>
+                                    </button>
+                                ),
+                            },
+                            {
+                                key: 'role',
+                                label: t('Position'),
+                                value: (e) => e.role,
+                            },
+                            {
+                                key: 'unit',
+                                label: t('Department'),
+                                value: (e) => e.unit,
+                                filter: true,
+                            },
+                            {
+                                key: 'team',
+                                hidden: true,
+                                label: t('Team'),
+                                value: (e) => e.team,
+                                filter: true,
+                            },
+                            {
+                                key: 'manager',
+                                hidden: true,
+                                label: t('Manager'),
+                                value: (e) =>
+                                    e.manager ? c.person(e.manager) : '—',
+                                filter: true,
+                            },
+                            {
+                                key: 'location',
+                                label: t('Location'),
+                                value: (e) => e.location,
+                                filter: true,
+                            },
+                        ]}
+                        actions={(e) => [
+                            {
+                                icon: actionIcons.profile,
+                                label: t('Open profile'),
+                                run: () => select(e.id),
+                            },
+                            ...(c.hr ||
+                            e.id === c.currentEmployeeId ||
+                            (c.currentEmployeeId !== null &&
+                                e.manager === c.currentEmployeeId)
+                                ? [
+                                      {
+                                          icon: actionIcons.review,
+                                          label: t('Performance reviews'),
+                                          run: () => c.go('reviews', e.id),
+                                      },
+                                  ]
+                                : []),
+                            ...(c.hr ||
+                            c.onboarding.some((plan) => plan.employee === e.id)
+                                ? [
+                                      {
+                                          icon: actionIcons.review,
+                                          label: t('Onboarding'),
+                                          run: () => c.go('onboarding', e.id),
+                                      },
+                                  ]
+                                : []),
+                            ...(c.hr
+                                ? [
+                                      {
+                                          icon: actionIcons.proposal,
+                                          label: t('Employment terms'),
+                                          run: () => select(e.id),
+                                      },
+                                  ]
+                                : []),
+                        ]}
+                    />
+                </div>
+                {selected && (
+                    <Panel
+                        className="people-directory-detail"
+                        id={detailId}
+                        ref={detail}
+                        tabIndex={-1}
+                        aria-labelledby={nameId}
+                    >
+                        <header className="people-directory-identity">
+                            <span aria-hidden="true">
+                                <PersonAvatar
+                                    id={selected.member_id ?? undefined}
+                                    name={selected.name}
+                                    size={54}
+                                />
+                            </span>
+                            <div>
+                                <h2 id={nameId}>{selected.name}</h2>
+                                {selected.role && <p>{selected.role}</p>}
+                            </div>
+                        </header>
+                        <Button
+                            variant="primary"
+                            onClick={() => select(selected.id)}
                         >
-                            {t('My profile')}
-                        </button>
-                    )
-                }
-                rows={staff}
-                columns={[
-                    {
-                        key: 'name',
-                        label: t('Name'),
-                        value: (e) => e.name,
-                        render: (e) => (
-                            <button
-                                className="hr-link"
-                                onClick={() => select(e.id)}
-                            >
-                                {e.name}
-                            </button>
-                        ),
-                    },
-                    { key: 'role', label: t('Position'), value: (e) => e.role },
-                    {
-                        key: 'unit',
-                        label: t('Department'),
-                        value: (e) => e.unit,
-                        filter: true,
-                    },
-                    {
-                        key: 'team',
-                        label: t('Team'),
-                        value: (e) => e.team,
-                        filter: true,
-                    },
-                    {
-                        key: 'manager',
-                        label: t('Manager'),
-                        value: (e) => (e.manager ? c.person(e.manager) : '—'),
-                        filter: true,
-                    },
-                    {
-                        key: 'location',
-                        label: t('Location'),
-                        value: (e) => e.location,
-                        filter: true,
-                    },
-                ]}
-                actions={(e) => [
-                    {
-                        icon: actionIcons.profile,
-                        label: t('Open profile'),
-                        run: () => select(e.id),
-                    },
-                    ...(c.hr ||
-                    e.id === c.currentEmployeeId ||
-                    e.manager === c.currentEmployeeId
-                        ? [
-                              {
-                                  icon: actionIcons.review,
-                                  label: t('Performance reviews'),
-                                  run: () => c.go('reviews', e.id),
-                              },
-                          ]
-                        : []),
-                    ...(c.hr ||
-                    c.onboarding.some((plan) => plan.employee === e.id)
-                        ? [
-                              {
-                                  icon: actionIcons.review,
-                                  label: t('Onboarding'),
-                                  run: () => c.go('onboarding', e.id),
-                              },
-                          ]
-                        : []),
-                    ...(c.hr
-                        ? [
-                              {
-                                  icon: actionIcons.proposal,
-                                  label: t('Employment terms'),
-                                  run: () => select(e.id),
-                              },
-                          ]
-                        : []),
-                ]}
-            />
-        </>
+                            <UserRound size={16} aria-hidden="true" />{' '}
+                            {t('Open profile')}
+                        </Button>
+                        <dl className="people-directory-facts">
+                            <div>
+                                <dt>
+                                    <Building2 size={15} aria-hidden="true" />
+                                    {t('Department')}
+                                </dt>
+                                <dd>{selected.unit || '—'}</dd>
+                            </div>
+                            <div>
+                                <dt>
+                                    <UsersRound size={15} aria-hidden="true" />
+                                    {t('Team')}
+                                </dt>
+                                <dd>{selected.team || '—'}</dd>
+                            </div>
+                            <div>
+                                <dt>
+                                    <MapPin size={15} aria-hidden="true" />
+                                    {t('Location')}
+                                </dt>
+                                <dd>{selected.location || '—'}</dd>
+                            </div>
+                            <div>
+                                <dt>
+                                    <Network size={15} aria-hidden="true" />
+                                    {t('Manager')}
+                                </dt>
+                                <dd>{manager?.name || '—'}</dd>
+                            </div>
+                        </dl>
+                        <Button
+                            className="people-directory-return"
+                            variant="ghost"
+                            onClick={() =>
+                                (back.current?.isConnected
+                                    ? back.current
+                                    : main.current
+                                )?.focus()
+                            }
+                        >
+                            {t('Back to directory')}
+                        </Button>
+                    </Panel>
+                )}
+            </div>
+        </div>
     );
 }
 
