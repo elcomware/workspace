@@ -2705,6 +2705,7 @@
     "The quantity or unit price exceeds the supported precision.": "La quantité ou le prix dépasse la précision autorisée.",
     "The reconciliation evidence changed or is incomplete.": "Les éléments ont changé ou sont incomplets.",
     "The reconciliation preview must be refreshed.": "Actualisez la vérification du rapprochement.",
+    "The recorded manager is suggested. If none is available, choose a reviewer explicitly.": "Le responsable enregistré est proposé. Sinon, choisissez un évaluateur.",
     "The recorded rate changed. Reopen its history.": "Le taux a changé. Rouvrez son historique.",
     "The reference rules changed after this review.": "Les règles de référence ont changé depuis cet examen.",
     "The report end date and as-at date must match.": "La date de fin doit correspondre à la date de situation.",

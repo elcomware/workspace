@@ -156,6 +156,15 @@ const formData = (event: FormEvent<HTMLFormElement>) => {
         ).trim();
 };
 let draftSeq = 0;
+// A missing/ineligible reporting line is a configuration gap, not a
+// reason to silently assign an arbitrary colleague.
+function suggestedManager(employee: Staff | undefined, staff: Staff[]): number {
+    const id = employee?.manager_id;
+    return id && id !== employee?.id && staff.some((person) => person.id === id)
+        ? id
+        : 0;
+}
+
 const newGoal = (): Draft => ({
     key: 'g' + ++draftSeq,
     goalId: null,
@@ -246,10 +255,8 @@ function Setup({ props, pick, onBack }: SetupProps) {
     const [busy, setBusy] = useState(false);
     const [objectives, setObjectives] = useState<Draft[]>(() => [newGoal()]);
     const available = targets.filter((g) => g.year === year);
-    const [manager, setManager] = useState<number>(
-        employee?.manager_id ??
-            staff.find((e) => e.id !== employee?.id)?.id ??
-            0,
+    const [manager, setManager] = useState<number>(() =>
+        suggestedManager(employee, staff),
     );
     const peers = staff.filter(
         (e) => e.id !== employee?.id && e.id !== manager,
@@ -294,6 +301,8 @@ function Setup({ props, pick, onBack }: SetupProps) {
             !f('name') ||
             labels.some((v) => !v) ||
             new Set(labels).size !== 5 ||
+            !manager ||
+            !f('peer') ||
             new Set([employee.id, manager, +f('peer')]).size !== 3
         ) {
             return setWarning(
@@ -369,12 +378,7 @@ function Setup({ props, pick, onBack }: SetupProps) {
                             const selected = staff.find((o) => o.id === +value);
                             if (!selected) return;
                             setEmployee(selected);
-                            setManager(
-                                selected.manager_id ??
-                                    staff.find((o) => o.id !== selected.id)
-                                        ?.id ??
-                                    0,
-                            );
+                            setManager(suggestedManager(selected, staff));
                         }}
                     />
                 </label>
@@ -415,9 +419,22 @@ function Setup({ props, pick, onBack }: SetupProps) {
                     />
                 </label>
                 <label>
-                    {t('Manager')}
+                    <span className="suite-row">
+                        {t('Manager')}
+                        <HelpTip
+                            label={t('Manager')}
+                            ariaLabel={t('Help with :setting settings', {
+                                setting: t('Manager'),
+                            })}
+                        >
+                            {t(
+                                'The recorded manager is suggested. If none is available, choose a reviewer explicitly.',
+                            )}
+                        </HelpTip>
+                    </span>
                     <Combobox
                         label={t('Manager')}
+                        name="manager"
                         placeholder={t('Choose')}
                         options={staff
                             .filter((m) => m.id !== employee?.id)
@@ -430,7 +447,7 @@ function Setup({ props, pick, onBack }: SetupProps) {
                 <label>
                     {t('Peer reviewer')}
                     <Combobox
-                        key={String(employee?.id) + manager}
+                        key={`${employee?.id}:${manager}`}
                         label={t('Peer reviewer')}
                         placeholder={t('Choose')}
                         required
@@ -439,7 +456,7 @@ function Setup({ props, pick, onBack }: SetupProps) {
                             value: m.id,
                             label: m.name,
                         }))}
-                        defaultValue={peers[0]?.id ?? ''}
+                        defaultValue=""
                     />
                 </label>
             </div>
