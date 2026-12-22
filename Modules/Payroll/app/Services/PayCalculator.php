@@ -48,7 +48,7 @@ final class PayCalculator
         if ($terms === []) {
             return [];
         }
-        $base = $this->base($organizationId);
+        $base = PayComponent::query()->where('organization_id', $organizationId)->where('code', 'BASE')->first();
         $employeeIds = array_values(array_unique(array_map(static fn (EmploymentTerm $term): int => $term->employeeId, $terms)));
         $byEmployeeCurrency = [];
         foreach ($this->benefits($organizationId, $employeeIds, $starts, $ends) as $benefit) {
@@ -104,13 +104,13 @@ final class PayCalculator
      * @param  iterable<PayRule>  $rules
      * @return array{gross: float, deductions: float, net: float, contributions: float, cost: float, lines: list<array{component_id: int, rule_id: int|null, amount: float, base: float|null, rate: float|null}>}
      */
-    private function evaluate(EmploymentTerm $term, PayComponent $base, ?PayComponent $bonusComponent, float $bonus, iterable $benefits, iterable $rules): array
+    private function evaluate(EmploymentTerm $term, ?PayComponent $base, ?PayComponent $bonusComponent, float $bonus, iterable $benefits, iterable $rules): array
     {
         $baseAmount = $term->basePay;
         $gross = $baseAmount + $bonus;
         $deductions = 0.0;
         $contributions = 0.0;
-        $lines = [['component_id' => $base->id, 'rule_id' => null, 'amount' => $baseAmount, 'base' => $baseAmount, 'rate' => null]];
+        $lines = $base === null ? [] : [['component_id' => $base->id, 'rule_id' => null, 'amount' => $baseAmount, 'base' => $baseAmount, 'rate' => null]];
         if ($bonusComponent !== null) {
             $lines[] = ['component_id' => $bonusComponent->id, 'rule_id' => null, 'amount' => $bonus, 'base' => null, 'rate' => null];
         }

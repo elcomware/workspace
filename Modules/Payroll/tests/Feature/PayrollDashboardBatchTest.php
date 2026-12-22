@@ -8,6 +8,7 @@ use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia;
 use Modules\Access\Actions\BootstrapOrganization;
 use Modules\Access\Models\Location;
 use Modules\Access\Models\Unit;
@@ -63,7 +64,7 @@ final class PayrollDashboardBatchTest extends TestCase
         $this->assertLessThanOrEqual(2, max($budgets) - min($budgets));
         $private = $dashboard->forOrganization($org, $member);
         $this->assertSame([], $private['contracts']);
-        $this->assertSame(1, PayComponent::query()->where('organization_id', $org->id)->where('code', 'BASE')->count());
+        $this->assertSame(0, PayComponent::query()->where('organization_id', $org->id)->where('code', 'BASE')->count());
         $this->assertSame(0, PayRun::query()->count());
         $this->assertSame(0, Payslip::query()->count());
     }
@@ -99,10 +100,12 @@ final class PayrollDashboardBatchTest extends TestCase
         }
         $terms = app(EmploymentTerms::class)->forOrganization($org->id);
         $calculator = app(PayCalculator::class);
-        $batch = $calculator->dashboardPreviews($org->id, $terms, '2026-06-01', '2026-06-30');
+        $official = [];
         foreach ($terms as $term) {
-            $this->assertSame($calculator->calculate($org->id, $term, '2026-06-01', '2026-06-30'), $batch[$term->contractId]);
+            $official[$term->contractId] = $calculator->calculate($org->id, $term, '2026-06-01', '2026-06-30');
         }
+        $batch = $calculator->dashboardPreviews($org->id, $terms, '2026-06-01', '2026-06-30');
+        $this->assertSame($official, $batch);
         $boundary = DB::connection()->getDriverName() === 'pgsql' ? 5.0 : 0.0;
         $this->assertSame(925.0 + $boundary, $batch[$xof->id]['net']);
         $this->assertSame(910.0, $batch[$usd->id]['net']);
@@ -110,6 +113,43 @@ final class PayrollDashboardBatchTest extends TestCase
         $this->assertSame(20.0, $batch[$xof->id]['contributions']);
         $this->assertSame(1045.0 + $boundary, $batch[$xof->id]['cost']);
         $this->assertSame([], $calculator->dashboardPreviews($org->id, [], '2026-06-01', '2026-06-30'));
+    }
+
+    public function test_opening_payroll_does_not_create_base_but_saving_a_draft_voucher_does(): void
+    {
+        $this->travelTo(now()->setDate(2026, 6, 10));
+        [$org, $owner, $location, $position] = $this->fixture('read-only-base');
+        $contract = $this->contract($org, $this->employee($org, $location, 'base'), $position, 'XOF');
+        $url = '/work/'.$org->slug.'/payroll';
+        $this->actingAs(User::findOrFail($owner->user_id));
+        for ($i = 0; $i < 2; $i++) {
+            $this->get($url)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('contracts.0.preview.net', 1000));
+            $this->assertDatabaseMissing('pay_components', ['organization_id' => $org->id, 'code' => 'BASE']);
+        }
+        $this->assertDatabaseCount('pay_runs', 0);
+        $this->assertDatabaseCount('payslips', 0);
+        $this->post($url.'/vouchers', ['contract' => $contract->id, 'period' => '2026-06', 'bonus' => 0, 'submit' => false])->assertSessionHasNoErrors()->assertRedirect();
+        $base = PayComponent::query()->where('organization_id', $org->id)->where('code', 'BASE')->sole();
+        $payslip = Payslip::query()->where('organization_id', $org->id)->where('contract_id', $contract->id)->sole();
+        $this->assertSame('1000.0000', $payslip->net);
+        $this->assertSame('1000.0000', $payslip->lines()->where('component_id', $base->id)->sole()->amount);
+        $this->get($url)->assertOk();
+        $this->assertSame($base->id, PayComponent::query()->where('organization_id', $org->id)->where('code', 'BASE')->sole()->id);
+    }
+
+    public function test_existing_custom_base_component_is_preserved_in_the_preview(): void
+    {
+        [$org, , $location, $position] = $this->fixture('existing-base');
+        $contract = $this->contract($org, $this->employee($org, $location, 'existing'), $position, 'XOF');
+        $base = $this->payComponent($org, 'BASE', 'deduction', 'employee');
+        $terms = app(EmploymentTerms::class)->forOrganization($org->id);
+        $calculator = app(PayCalculator::class);
+        $batch = $calculator->dashboardPreviews($org->id, $terms, '2026-06-01', '2026-06-30');
+        $this->assertSame($base->id, $batch[$contract->id]['lines'][0]['component_id']);
+        $this->assertSame($calculator->calculate($org->id, $terms[0], '2026-06-01', '2026-06-30'), $batch[$contract->id]);
+        $this->assertSame('deduction', $base->fresh()->category);
+        $this->assertDatabaseCount('pay_runs', 0);
+        $this->assertDatabaseCount('payslips', 0);
     }
 
     /** @return array{Organization, Membership, Location, Position} */
