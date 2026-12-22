@@ -470,7 +470,11 @@ export function BankStatementComparison({
                         ])}
                         base={base}
                         report={report}
-                        onPreview={setReport}
+                        onPreview={(fresh) =>
+                            setReport((current) =>
+                                current === report ? fresh : current,
+                            )
+                        }
                     />
                 </section>
             )}
