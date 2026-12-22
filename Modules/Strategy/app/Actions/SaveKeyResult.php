@@ -5,6 +5,9 @@ namespace Modules\Strategy\Actions;
 use App\Contracts\Access\AuditTrail;
 use App\Models\Membership;
 use App\Models\Organization;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Modules\Strategy\Models\IndicatorSourcePeriod;
 use Modules\Strategy\Models\KeyResult;
 use Modules\Strategy\Models\Objective;
 
@@ -46,8 +49,16 @@ final class SaveKeyResult
         ];
 
         if ($existing !== null) {
-            $existing->update($payload);
-            $kr = $existing->refresh();
+            $kr = DB::transaction(function () use ($organization, $existing, $payload): KeyResult {
+                $locked = KeyResult::query()->where('organization_id', $organization->id)->whereKey($existing->id)->lockForUpdate()->firstOrFail();
+                if (($locked->unit !== $payload['unit'] || $locked->direction !== $payload['direction'] || $locked->metric_type !== $payload['metric_type'])
+                    && IndicatorSourcePeriod::query()->where('organization_id', $organization->id)->where('key_result_id', $locked->id)->exists()) {
+                    throw ValidationException::withMessages(['unit' => __('This result is linked to a reporting source. Create a new result to change its measurement.')]);
+                }
+                $locked->update($payload);
+
+                return $locked->refresh();
+            });
             $event = 'strategy.kr.updated';
         } else {
             $kr = KeyResult::create([

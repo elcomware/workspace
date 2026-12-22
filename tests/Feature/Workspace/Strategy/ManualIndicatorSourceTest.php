@@ -1,0 +1,42 @@
+<?php
+
+use App\Models\Membership;
+use App\Models\User;
+use Illuminate\Validation\ValidationException;
+use Modules\Access\Actions\BootstrapOrganization;
+use Modules\Access\Models\Unit;
+use Modules\Strategy\Actions\ImportKpiMeasurementsCsv;
+use Modules\Strategy\Actions\RecordManualIndicatorReading;
+use Modules\Strategy\Models\AnnualPlan;
+use Modules\Strategy\Models\Indicator;
+use Modules\Strategy\Models\KeyResult;
+use Modules\Strategy\Models\Measurement;
+use Modules\Strategy\Models\Objective;
+use Modules\Strategy\Models\StrategicPlan;
+use Modules\Strategy\Services\IndicatorSourcePolicies;
+
+it('refuses manual writes through both routes or CSV for a configured source but preserves manual windows', function () {
+    $this->travelTo(now()->setDate(2026, 12, 22));
+    $user = User::factory()->create();
+    $org = app(BootstrapOrganization::class)->handle($user, 'Manual sources', 'manual-sources', 'XOF');
+    $founder = Membership::query()->where('organization_id', $org->id)->firstOrFail();
+    $root = Unit::create(['organization_id' => $org->id, 'name' => 'Direction', 'code' => 'DIR']);
+    $plan = StrategicPlan::create(['organization_id' => $org->id, 'name' => '2026 plan', 'starts' => '2026-01-01', 'ends' => '2026-12-31', 'purpose' => 'Better work', 'status' => 'active', 'owner_id' => $founder->id]);
+    $annual = AnnualPlan::create(['organization_id' => $org->id, 'plan_id' => $plan->id, 'year' => 2026, 'unit_id' => $root->id, 'owner_id' => $founder->id]);
+    $objective = Objective::create(['organization_id' => $org->id, 'annual_plan_id' => $annual->id, 'pillar' => 'process', 'title' => 'Safe workplace', 'owner_id' => $founder->id, 'weight' => '100', 'due_on' => '2026-12-31', 'level' => 'company', 'goal_key' => '127124e2-6cb8-4de2-a8c5-aa85319f5760']);
+    $indicator = Indicator::create(['organization_id' => $org->id, 'objective_id' => $objective->id, 'name' => 'Compliance', 'unit' => '%', 'baseline' => '30', 'target' => '65', 'direction' => 'increase', 'cadence' => 'monthly']);
+    $kr = KeyResult::create(['organization_id' => $org->id, 'objective_id' => $objective->id, 'title' => 'KR', 'unit' => '%', 'metric_type' => 'percent', 'target' => 65, 'current_value' => 99, 'direction' => 'increase']);
+    $source = app(IndicatorSourcePolicies::class);
+    $source->configure($org, $founder, $indicator->id, ['period_start' => '2026-12-01', 'period_end' => '2026-12-20', 'source' => 'key_result', 'reducer' => 'latest', 'key_result_id' => $kr->id, 'reason' => 'Use recorded KR']);
+    $writer = app(RecordManualIndicatorReading::class);
+    expect(fn () => $writer->handle($org, $founder, $indicator->id, '2026-12-01', '5', 'Start'))->toThrow(ValidationException::class);
+    expect(fn () => $writer->handle($org, $founder, $indicator->id, '2026-12-20', '5', 'End'))->toThrow(ValidationException::class);
+    $this->actingAs($user)->postJson('/work/'.$org->slug.'/strategy/kpis/'.$indicator->id.'/readings', ['date' => '2026-12-10', 'value' => 88, 'note' => 'Manual'])->assertUnprocessable()->assertJsonValidationErrors('date');
+    $this->postJson('/work/'.$org->slug.'/strategy/measurements', ['plan_id' => $plan->id, 'goal' => '127124e2-6cb8-4de2-a8c5-aa85319f5760', 'date' => '2026-12-15', 'value' => 90, 'note' => 'Manual'])->assertUnprocessable()->assertJsonValidationErrors('date');
+    $result = app(ImportKpiMeasurementsCsv::class)->handle($org, $founder, "indicator,date,value,note\n{$indicator->id},2026-12-20,99,Blocked\n{$indicator->id},2026-12-21,0,Allowed");
+    expect($result['imported'])->toBe(1)->and($result['skipped'])->toBe(1)->and($result['errors'][0])->toContain('configured result source');
+    expect(Measurement::query()->where('organization_id', $org->id)->count())->toBe(1);
+    expect($writer->handle($org, $founder, $indicator->id, '2026-12-21', '12.345678', 'Correction')->actual)->toBe('12.345678');
+    expect(fn () => $source->configure($org, $founder, $indicator->id, ['period_start' => '2026-12-21', 'period_end' => '2026-12-22', 'source' => 'key_result', 'reducer' => 'latest', 'key_result_id' => $kr->id, 'reason' => 'Blocked historical overlap']))->toThrow(ValidationException::class);
+    $this->travelBack();
+});

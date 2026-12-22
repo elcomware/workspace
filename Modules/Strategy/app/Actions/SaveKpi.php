@@ -5,13 +5,15 @@ namespace Modules\Strategy\Actions;
 use App\Contracts\Access\AuditTrail;
 use App\Models\Membership;
 use App\Models\Organization;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Strategy\Models\Indicator;
 use Modules\Strategy\Models\Objective;
+use Modules\Strategy\Services\IndicatorMetricGuard;
 
 final class SaveKpi
 {
-    public function __construct(private readonly AuditTrail $audit) {}
+    public function __construct(private readonly AuditTrail $audit, private readonly IndicatorMetricGuard $guard) {}
 
     /**
      * @param  array{
@@ -66,8 +68,13 @@ final class SaveKpi
         ];
 
         if ($existing !== null) {
-            $existing->update($payload);
-            $kpi = $existing->refresh();
+            $kpi = DB::transaction(function () use ($organization, $existing, $payload): Indicator {
+                $locked = Indicator::query()->where('organization_id', $organization->id)->whereKey($existing->id)->lockForUpdate()->firstOrFail();
+                $this->guard->ensureUnchanged($locked, $payload);
+                $locked->update($payload);
+
+                return $locked->refresh();
+            });
             $action = 'strategy.kpi.updated';
         } else {
             $kpi = Indicator::create(['organization_id' => $organization->id, ...$payload]);

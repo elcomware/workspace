@@ -15,10 +15,10 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Strategy\Actions\CreateObjective;
+use Modules\Strategy\Actions\RecordManualIndicatorReading;
 use Modules\Strategy\Actions\SaveGoal;
 use Modules\Strategy\Actions\SaveStake;
 use Modules\Strategy\Models\Indicator;
-use Modules\Strategy\Models\Measurement;
 use Modules\Strategy\Models\Objective;
 use Modules\Strategy\Models\OfferResult;
 use Modules\Strategy\Models\OfferStrategy;
@@ -127,7 +127,7 @@ final class StrategyController
     }
 
     /** Records one measurement against the objective of the year it was observed in. */
-    public function storeMeasurement(Request $request, Organization $organization, SaveGoal $goals): RedirectResponse
+    public function storeMeasurement(Request $request, Organization $organization, SaveGoal $goals, RecordManualIndicatorReading $readings): RedirectResponse
     {
         $data = $request->validate([
             'plan_id' => ['required', 'integer'],
@@ -150,16 +150,7 @@ final class StrategyController
             throw ValidationException::withMessages(['goal' => 'Define the measure for this objective first.']);
         }
 
-        Measurement::query()->updateOrCreate(
-            ['organization_id' => $organization->id, 'indicator_id' => $indicator->id, 'period_end' => (string) $data['date']],
-            [
-                'actual' => number_format((float) $data['value'], 6, '.', ''),
-                'note' => trim((string) $data['note']),
-                'recorded_by' => $actor->id,
-                'recorded_at' => now(),
-                'evidence_id' => null,
-            ],
-        );
+        $readings->handle($organization, $actor, $indicator->id, (string) $data['date'], number_format((float) $data['value'], 6, '.', ''), trim((string) $data['note']), true);
         $this->audit->record($organization, $actor, 'strategy.measurement.recorded', 'indicator', $indicator->id, ['date' => $data['date'], 'value' => $data['value']]);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Measurement recorded']);
