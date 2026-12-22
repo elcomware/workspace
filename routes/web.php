@@ -6,6 +6,7 @@ use App\Http\Controllers\WebsiteController;
 use Illuminate\Support\Facades\Route;
 
 // Public website (EN/FR). `/` is the English home page.
+Route::get('/sitemap.xml', [WebsiteController::class, 'sitemap'])->name('site.sitemap');
 Route::get('/', [WebsiteController::class, 'home'])->name('home');
 Route::get('{lang}', [WebsiteController::class, 'home'])->whereIn('lang', ['en', 'fr'])->name('site.home');
 Route::post('{lang}/contact', [WebsiteController::class, 'brief'])

@@ -90,3 +90,45 @@ it('renders the published home order and settings without leaking later drafts o
     $save->handle($org, $actor, $page, null, $blocks, true);
     get('/en/')->assertInertia(fn ($view) => $view->has('homepage.blocks', 9)->where('homepage.blocks.0.section', 'hero'));
 });
+
+it('only advertises the same published and enabled builder page and keeps actual misses out of search', function () {
+    [$org, $actor] = publicBuilderStudio();
+    config(['app.url' => 'https://official.example.test', 'inertia.ssr.enabled' => false]);
+    $blocks = [['id' => 'intro', 'kind' => 'text', 'visible' => true, 'en' => ['text' => 'Published sample'], 'fr' => ['text' => 'Exemple publié']]];
+    $page = app(CreateBuilderPage::class)->handle($org, $actor, 'SEO draft fixture', 'Brouillon de test', 'seo-sample', $blocks);
+    get('/en/page?slug=seo-sample')->assertNotFound()
+        ->assertSee('<meta name="robots" content="noindex">', false)
+        ->assertDontSee('Published sample');
+    get('/fr/page?slug=seo-sample&layout-preview=private-token')->assertOk()
+        ->assertSee('<meta name="robots" content="noindex">', false)
+        ->assertDontSee('<link rel="canonical"', false)
+        ->assertDontSee('Exemple publié');
+
+    app(SavePageLayout::class)->handle($org, $actor, $page, null, $blocks, true);
+    get('/fr/page?slug=seo-sample&campaign=opaque&something=private')->assertOk()
+        ->assertSee('<link rel="canonical" href="https://official.example.test/fr/page/?slug=seo-sample">', false)
+        ->assertSee('<link rel="alternate" hreflang="en" href="https://official.example.test/en/page/?slug=seo-sample">', false)
+        ->assertDontSee('/fr/page/?slug=seo-sample&amp;campaign=', false);
+    get('/en/page?slug=seo-sample&layout-preview=private-token')->assertOk()
+        ->assertSee('<meta name="robots" content="noindex">', false)
+        ->assertDontSee('<link rel="canonical"', false);
+
+    $english = Locale::where('organization_id', $org->id)->where('tag', 'en-GB')->firstOrFail();
+    $englishRoute = $page->routes()->where('locale_id', $english->id)->firstOrFail();
+    $englishRoute->versions()->where('status', 'published')->update(['status' => 'archived']);
+    get('/fr/page?slug=seo-sample')->assertOk()
+        ->assertSee('<link rel="canonical" href="https://official.example.test/fr/page/?slug=seo-sample">', false)
+        ->assertDontSee('<link rel="alternate"', false);
+
+    $french = Locale::where('organization_id', $org->id)->where('tag', 'fr-TG')->firstOrFail();
+    SiteLocale::where('organization_id', $org->id)->where('locale_id', $french->id)->update(['enabled' => false]);
+    get('/fr/page?slug=seo-sample')->assertOk()
+        ->assertSee('<meta name="robots" content="noindex">', false)
+        ->assertDontSee('<link rel="canonical"', false);
+    get('/sitemap.xml')->assertOk()->assertDontSee('seo-sample');
+
+    config(['app.public_site_organization' => 'another-studio']);
+    get('/fr/page?slug=seo-sample')->assertNotFound()
+        ->assertSee('<meta name="robots" content="noindex">', false)
+        ->assertDontSee('Exemple publié');
+});
