@@ -11,6 +11,7 @@ import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { financeUrl } from './books';
 import '../../../css/bank-statement-comparison.css';
+import { BankReconciliationPanel } from './BankReconciliationPanel';
 
 const MATCHES = {
     matched: 'Matched',
@@ -33,7 +34,7 @@ export type ComparisonAvailability = 'available' | 'requires_postgresql';
 
 export type ComparisonBank = { id: number; name: string; currency: string };
 
-type Preview = {
+export type Preview = {
     entityId: number;
     bank: { id: number; name: string; currency: string };
     from: string;
@@ -458,6 +459,23 @@ export function BankStatementComparison({
                             ])}
                         />
                     </section>
+                    <BankReconciliationPanel
+                        key={JSON.stringify([
+                            report.entityId,
+                            report.bank.id,
+                            report.from,
+                            report.through,
+                            s.opening,
+                            s.closing,
+                        ])}
+                        base={base}
+                        report={report}
+                        onPreview={(fresh) =>
+                            setReport((current) =>
+                                current === report ? fresh : current,
+                            )
+                        }
+                    />
                 </section>
             )}
         </Panel>
