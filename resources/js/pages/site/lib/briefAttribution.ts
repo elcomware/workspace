@@ -72,12 +72,16 @@ export function briefAttribution(
     try {
         const source = new URL(referrer);
         if (source.origin === siteOrigin) {
-            const match = /^\/(?:en|fr)(?:\/([^?#]*?))?\/?$/.exec(
+            const match = /^\/(en|fr)(?:\/([^?#]*?))?\/?$/.exec(
                 source.pathname,
             );
             if (match) {
-                const page = match[1] || 'home';
+                const page = match[2] || 'home';
                 if (knownSourcePaths.has(page)) tracking.sourcePage = page;
+                else if (/^offers\/[a-zA-Z0-9-]{1,48}$/.test(page)) {
+                    tracking.sourcePage = page;
+                    tracking.sourceLanguage = match[1];
+                }
             }
         } else if (
             ['https:', 'http:'].includes(source.protocol) &&

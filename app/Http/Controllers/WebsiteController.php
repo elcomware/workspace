@@ -270,15 +270,20 @@ final class WebsiteController
             $referrer = null;
         }
         $campaign = $request->input('campaignCode');
+        $sourcePage = PublicSiteRoutes::candidateBriefSource($request->input('sourcePage'));
+        $sourceLanguage = $request->input('sourceLanguage');
         $tracking = new PublicEnquiryAttribution(
             language: $lang,
             page: 'contact',
-            sourcePage: PublicSiteRoutes::knownBriefSource($request->input('sourcePage')),
+            sourcePage: $sourcePage,
             campaignCode: is_string($campaign) && strlen($campaign) === 36 && Str::isUuid($campaign, 4) ? strtolower($campaign) : null,
             utmSource: PublicEnquiryTracking::token($request->input('utmSource')),
             utmMedium: PublicEnquiryTracking::token($request->input('utmMedium')),
             utmCampaign: PublicEnquiryTracking::token($request->input('utmCampaign')),
             referrerOrigin: $referrer,
+            sourceLanguage: PublicSiteRoutes::offerAlias($sourcePage) !== null
+                ? (is_string($sourceLanguage) && in_array($sourceLanguage, PublicSiteSeo::LANGUAGES, true) ? $sourceLanguage : null)
+                : null,
         );
 
         try {

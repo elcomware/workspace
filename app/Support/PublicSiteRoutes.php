@@ -46,4 +46,20 @@ final class PublicSiteRoutes
     {
         return is_string($value) && strlen($value) <= 64 && in_array($value, self::knownBriefSources(), true) ? $value : null;
     }
+
+    /** A visitor hint is not trusted until the public Catalogue confirms it. */
+    public static function candidateBriefSource(mixed $value): ?string
+    {
+        return is_string($value) ? self::knownBriefSource($value) ?? (self::offerAlias($value) !== null ? $value : null) : null;
+    }
+
+    public static function offerAlias(mixed $value): ?string
+    {
+        if (! is_string($value) || ! str_starts_with($value, 'offers/')) {
+            return null;
+        }
+        $id = substr($value, strlen('offers/'));
+
+        return PublicOfferRoute::validId($id) ? $id : null;
+    }
 }

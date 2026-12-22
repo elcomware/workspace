@@ -26,6 +26,8 @@ final class WebsitePageResultsTest extends TestCase
         $known = $record($org, ['page' => 'contact', 'language' => 'en', 'source_page' => 'services/identity'], 'known');
         $record($org, ['page' => 'contact', 'language' => 'fr'], 'direct');
         $record($org, ['page' => 'contact', 'language' => 'fr', 'source_page' => 'private@example.invalid?secret=1', 'referrer_origin' => 'https://private.example.invalid'], 'invalid');
+        $record($org, ['page' => 'contact', 'language' => 'en', 'source_page' => 'offers/unverified'], 'raw-offer');
+        $record($org, ['page' => 'contact', 'language' => 'en', 'source_page' => 'offers/bad-marker', 'source_language' => 'en', 'source_offer_id' => '123'], 'raw-marker');
         $record($org, ['page' => 'other', 'language' => 'en', 'source_page' => 'services/identity'], 'other');
         $record($org, ['page' => 'contact', 'language' => 'zz', 'source_page' => 'services/identity'], 'language');
         $record($org, null, 'old');
@@ -33,7 +35,7 @@ final class WebsitePageResultsTest extends TestCase
         app(ConvertEnquiryToOpportunity::class)->handle($org, $member, $known, ['account_id' => null, 'account_name' => 'Synthetic account', 'stage_id' => null, 'owner_id' => null, 'title' => 'Synthetic opportunity', 'outputs' => null, 'forecast' => 0, 'currency' => null, 'expected_close' => null]);
         $this->assertSame([
             ['page' => 'services/identity', 'enquiries' => 1, 'opportunities' => 1],
-            ['page' => null, 'enquiries' => 2, 'opportunities' => 0],
+            ['page' => null, 'enquiries' => 4, 'opportunities' => 0],
         ], app(PageEnquiryAttribution::class)->contactSources($org->id));
         $url = '/work/'.$org->slug.'/marketing';
         $this->actingAs($owner)->get($url)->assertOk()->assertInertia(fn (AssertableInertia $p) => $p->has('pageResults', 2)->where('pageResults.0.page', 'services/identity')->where('pageResults.1.page', null));
