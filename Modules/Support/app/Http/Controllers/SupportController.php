@@ -11,6 +11,7 @@ use App\Contracts\Media\MediaSelections;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +26,7 @@ use Modules\Support\Actions\UpdateTicketStatus;
 use Modules\Support\Models\Thread;
 use Modules\Support\Models\Ticket;
 use Modules\Support\Services\SupportDashboardData;
+use Modules\Support\Services\SupportReplyHistory;
 
 final class SupportController
 {
@@ -39,6 +41,17 @@ final class SupportController
         $membership = $request->attributes->get('active_membership');
 
         return Inertia::render('support/index', $data->forOrganization($organization, $membership));
+    }
+
+    public function replyHistory(Request $request, Organization $organization, string $ticket, SupportReplyHistory $history): JsonResponse
+    {
+        $id = filter_var($ticket, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        abort_if($id === false, 404);
+        $record = Ticket::query()->where('organization_id', $organization->id)->whereKey($id)->firstOrFail();
+        $before = filter_var($request->query('before'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        abort_if($before === false, 422);
+
+        return response()->json($history->page($record, $before))->header('Cache-Control', 'private, no-store');
     }
 
     public function storeThread(Request $request, Organization $organization, CreateThread $action): RedirectResponse

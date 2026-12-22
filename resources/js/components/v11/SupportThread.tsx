@@ -41,6 +41,8 @@ export function SupportThread({
     space,
     staff = false,
     canReply = true,
+    historyEndpoint,
+    olderBefore,
 }: {
     ticket: Conversation;
     endpoint: string;
@@ -48,6 +50,8 @@ export function SupportThread({
     space?: string;
     staff?: boolean;
     canReply?: boolean;
+    historyEndpoint?: string;
+    olderBefore?: string | null;
 }) {
     const formatter = useFormat();
     const { t: translate } = useT();
@@ -60,10 +64,69 @@ export function SupportThread({
     const [picker, open] = useState(false);
     const [files, attach] = useState<PickedMedia[]>([]);
     const feed = useRef<HTMLDivElement>(null);
+    const [history, setHistory] = useState<{
+        replies: Conversation['replies'];
+        olderBefore: string | null;
+    } | null>(null);
+    const [historyLoading, setHistoryLoading] = useState(false);
+    const [historyError, setHistoryError] = useState(false);
+    const request = useRef<AbortController | null>(null);
+    const historyFocus = useRef(false);
+    const olderButton = useRef<HTMLButtonElement>(null);
+    const latestButton = useRef<HTMLButtonElement>(null);
+    const cursor = history ? history.olderBefore : olderBefore;
+    const replies = history?.replies ?? t.replies;
+    const latestId = history ? null : t.replies.at(-1)?.id;
+    useEffect(() => () => request.current?.abort(), []);
     useEffect(() => {
         const node = feed.current;
-        if (node) node.scrollTop = node.scrollHeight;
-    }, [t.replies.length]);
+        if (node) node.scrollTop = history ? 0 : node.scrollHeight;
+    }, [history, latestId]);
+    useEffect(() => {
+        if (!historyFocus.current || historyLoading) return;
+        historyFocus.current = false;
+        if (document.activeElement === document.body) {
+            (olderButton.current ?? latestButton.current)?.focus();
+        }
+    }, [history, historyLoading]);
+    const latest = () => {
+        request.current?.abort();
+        request.current = null;
+        setHistory(null);
+        setHistoryLoading(false);
+        setHistoryError(false);
+    };
+    const older = async () => {
+        if (!historyEndpoint || !cursor || historyLoading) return;
+        historyFocus.current = true;
+        const controller = new AbortController();
+        request.current?.abort();
+        request.current = controller;
+        setHistoryLoading(true);
+        setHistoryError(false);
+        try {
+            const response = await fetch(
+                historyEndpoint + '?before=' + encodeURIComponent(cursor),
+                {
+                    headers: { Accept: 'application/json' },
+                    signal: controller.signal,
+                },
+            );
+            if (!response.ok) throw new Error('History unavailable');
+            const page: {
+                replies: Conversation['replies'];
+                olderBefore: string | null;
+            } = await response.json();
+            if (request.current === controller && !controller.signal.aborted)
+                setHistory(page);
+        } catch {
+            if (request.current === controller && !controller.signal.aborted)
+                setHistoryError(true);
+        } finally {
+            if (request.current === controller && !controller.signal.aborted)
+                setHistoryLoading(false);
+        }
+    };
     const send = (resolve = false) => {
         if (!form.data.body.trim() || form.processing) return;
         form.transform((data) =>
@@ -76,6 +139,7 @@ export function SupportThread({
             onSuccess: () => {
                 form.reset();
                 attach([]);
+                latest();
             },
         });
     };
@@ -87,10 +151,48 @@ export function SupportThread({
             at: t.at,
             body: t.body,
         },
-        ...t.replies,
+        ...replies,
     ];
     return (
         <div className="st-thread">
+            {historyEndpoint && (cursor || history || historyError) && (
+                <div className="v-line st-history">
+                    {history && (
+                        <small role="status">
+                            {translate('Reading older replies')}
+                        </small>
+                    )}
+                    {cursor && (
+                        <Button
+                            size="sm"
+                            onClick={older}
+                            ref={olderButton}
+                            loading={historyLoading}
+                        >
+                            {translate('Older replies')}
+                        </Button>
+                    )}
+                    {history && (
+                        <Button
+                            size="sm"
+                            ref={latestButton}
+                            onClick={() => {
+                                historyFocus.current = true;
+                                latest();
+                            }}
+                        >
+                            {translate('Latest replies')}
+                        </Button>
+                    )}
+                    {historyError && (
+                        <small role="alert">
+                            {translate(
+                                'Could not load older replies. Try again.',
+                            )}
+                        </small>
+                    )}
+                </div>
+            )}
             <div className="st-feed" role="log" ref={feed}>
                 {items.map((m) => (
                     <div

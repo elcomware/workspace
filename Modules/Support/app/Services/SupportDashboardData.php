@@ -61,9 +61,12 @@ final class SupportDashboardData
         $rows = $rows->sortBy(fn (Ticket $ticket) => $positions[$ticket->id]);
         $selected = $native ? $page['state']['selected'] : null;
         foreach ($rows as $ticket) {
+            $olderBefore = null;
+            $lastPublic = null;
             if ($native) {
                 if ((string) $ticket->id === $selected) {
-                    $ticket->load('replies');
+                    $olderBefore = app(SupportReplyHistory::class)->load($ticket);
+                    $lastPublic = $ticket->replies()->where('internal', false)->reorder()->orderByDesc('created_at')->orderByDesc('id')->first(['id', 'from_client', 'created_at']);
                 } else {
                     $ticket->setRelation('replies', new Collection);
                 }
@@ -84,12 +87,10 @@ final class SupportDashboardData
                 'priority' => $ticket->priority, 'unread' => ! $reads->has($ticket->id) || $last->gt($reads->get($ticket->id)),
                 'space' => $projects[$ticket->project_id]['space'] ?? null,
                 'at' => $request->at,
-                'replies' => array_map(static fn ($reply): array => [
-                    'id' => (string) $reply->id,
-                    'author' => $reply->author,
-                    'body' => $reply->body,
-                    'at' => $reply->at, 'fromClient' => $reply->fromClient, 'internal' => $reply->internal, 'files' => $reply->files, 'memberId' => $reply->memberId,
-                ], $request->replies),
+                'lastPublicAt' => $lastPublic?->created_at->toIso8601String(),
+                'lastPublicFromClient' => $native ? ($lastPublic->from_client ?? true) : null,
+                'olderBefore' => $olderBefore,
+                'replies' => SupportReplyHistory::rows($request),
             ];
         }
 
