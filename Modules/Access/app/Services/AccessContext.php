@@ -82,6 +82,7 @@ final class AccessContext implements AccessControl
             && $actor->organization_id === $step->organization_id
             && $step->request_id === $request->id
             && $step->approver_id === $actor->id
+            && $request->status === 'pending'
             && $step->decision === 'pending'
             && $request->requested_by !== $actor->id;
     }

@@ -34,16 +34,16 @@ final class DecideApprovalStep
             throw ValidationException::withMessages(['decision' => 'You cannot approve or reject your own request.']);
         }
 
-        if (! $this->access->canDecideApprovalStep($actor, $request, $step)) {
-            throw ValidationException::withMessages(['decision' => 'This step cannot be decided by your membership.']);
-        }
-
         return DB::transaction(function () use ($organization, $actor, $request, $step, $decision, $reason): ApprovalRequest {
-            $lockedRequest = ApprovalRequest::query()->lockForUpdate()->findOrFail($request->id);
-            $lockedStep = ApprovalStep::query()->lockForUpdate()->findOrFail($step->id);
+            // Decide against the same locked request for every approver. A stale open
+            // step cannot add an approval once another approver has closed the request.
+            $lockedRequest = ApprovalRequest::query()->where('organization_id', $organization->id)
+                ->whereKey($request->id)->lockForUpdate()->firstOrFail();
+            $lockedStep = ApprovalStep::query()->where('organization_id', $organization->id)
+                ->where('request_id', $lockedRequest->id)->whereKey($step->id)->lockForUpdate()->firstOrFail();
 
-            if ($lockedStep->decision !== 'pending') {
-                throw ValidationException::withMessages(['decision' => 'This approval step has already been decided.']);
+            if (! $this->access->canDecideApprovalStep($actor, $lockedRequest, $lockedStep)) {
+                throw ValidationException::withMessages(['decision' => 'This step cannot be decided by your membership.']);
             }
 
             $lockedStep->update([
