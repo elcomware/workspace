@@ -1133,3 +1133,40 @@ button.dir-feed-row:hover {
     background: var(--ws-soft);
     border-radius: var(--r-xs);
 }
+
+/* Goal evidence remains a readable record, rather than a second navigation shell. */
+.objective-entry {
+    border-block-start: 1px solid var(--rule);
+    padding-block: 0.75rem;
+    overflow-wrap: anywhere;
+}
+
+/* Goal workbench: keep controls and action labels readable on compact screens. */
+.contribution-workspace .contribution-metrics > div {
+    display: grid;
+    gap: 0.2rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.contribution-workspace .contribution-metrics strong {
+    font-variant-numeric: tabular-nums;
+}
+.contribution-workspace .contribution-metrics small {
+    color: var(--quiet);
+}
+.contribution-create {
+    max-width: 66rem;
+}
+@media (max-width: 640px) {
+    .contribution-workspace .v-panel-head {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+    .contribution-workspace .v-panel-head > div {
+        min-width: 0;
+        width: 100%;
+    }
+    .contribution-workspace .v-panel-head .dir-row-actions {
+        justify-content: flex-start;
+    }
+}

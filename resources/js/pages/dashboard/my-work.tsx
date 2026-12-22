@@ -276,6 +276,16 @@ export function MyWork({ panel, focus }: { panel: WorkPanel; focus?: number }) {
                         ))}
                     </select>
                 </div>
+                <Link
+                    className="dl-btn"
+                    href={
+                        '/work/' +
+                        panel.organization.slug +
+                        '/strategy/contributions'
+                    }
+                >
+                    {t('My objectives')}
+                </Link>
                 {current ? (
                     <button
                         className="dl-btn dl-main"

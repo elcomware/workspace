@@ -312,6 +312,16 @@ export default function StrategyIndex({
                         </div>
                         {direction.canManage && (
                             <div className="dir-row-actions">
+                                <Button
+                                    size="sm"
+                                    onClick={() =>
+                                        router.get(base + '/contributions', {
+                                            view: 'all',
+                                        })
+                                    }
+                                >
+                                    {t('Contributions')}
+                                </Button>
                                 {activePlan && (
                                     <Button
                                         size="sm"
