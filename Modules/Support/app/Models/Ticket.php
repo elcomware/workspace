@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
@@ -25,6 +26,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $resolved_at
  * @property Carbon $created_at
  * @property Carbon $updated_at
+ * @property-read TicketReply|null $latestReply
  */
 #[Fillable([
     'organization_id',
@@ -67,5 +69,11 @@ class Ticket extends Model
     public function replies(): HasMany
     {
         return $this->hasMany(TicketReply::class)->orderBy('created_at')->orderBy('id');
+    }
+
+    /** @return HasOne<TicketReply, $this> */
+    public function latestReply(): HasOne
+    {
+        return $this->hasOne(TicketReply::class)->ofMany(['created_at' => 'max', 'id' => 'max']);
     }
 }

@@ -107,7 +107,9 @@ export function SupportThread({
                         <div>
                             <div className="v-line">
                                 <b>{m.author}</b>
-                                {m.internal && <b>Team note · private</b>}
+                                {m.internal && (
+                                    <b>{translate('Team note · private')}</b>
+                                )}
                                 <small>{sentAt(formatter, m.at)}</small>
                             </div>
                             <p>{m.body}</p>
@@ -136,24 +138,24 @@ export function SupportThread({
                                 aria-pressed={!form.data.internal}
                                 onClick={() => form.setData('internal', false)}
                             >
-                                Reply
+                                {translate('Reply')}
                             </Button>
                             <Button
                                 size="sm"
                                 aria-pressed={form.data.internal}
                                 onClick={() => form.setData('internal', true)}
                             >
-                                Team note
+                                {translate('Team note')}
                             </Button>
                             <Combobox
-                                label="Saved replies"
+                                label={translate('Saved replies')}
                                 value=""
-                                placeholder="Saved replies"
+                                placeholder={translate('Saved replies')}
                                 options={[
                                     'Thanks for the details. We’re looking into this and will follow up here.',
                                     'Could you share a screenshot and the steps that led to the problem?',
                                     'We’ve made the change. Please let us know if it works for you.',
-                                ]}
+                                ].map((value) => translate(value))}
                                 onChange={(v) => form.setData('body', v)}
                             />
                         </div>
@@ -161,13 +163,13 @@ export function SupportThread({
                     <textarea
                         rows={3}
                         value={form.data.body}
-                        aria-label={staff ? 'Message' : translate('Message')}
+                        aria-label={translate('Message')}
                         maxLength={1400}
                         placeholder={
                             form.data.internal
-                                ? 'Only your team will see this note'
+                                ? translate('Only your team will see this note')
                                 : staff
-                                  ? 'Reply to the client…'
+                                  ? translate('Reply to the client…')
                                   : translate('Reply to your project team…')
                         }
                         onChange={(e) => form.setData('body', e.target.value)}
@@ -202,15 +204,13 @@ export function SupportThread({
                                 onClick={() => open(true)}
                             >
                                 <Paperclip size={15} />
-                                Attach
+                                {translate('Attach')}
                             </Button>
                         )}
                         <small>
                             {form.data.internal
-                                ? 'Private to staff'
-                                : staff
-                                  ? 'Ctrl + Enter to send'
-                                  : translate('Ctrl + Enter to send')}
+                                ? translate('Private to staff')
+                                : translate('Ctrl + Enter to send')}
                         </small>
                         {staff && !form.data.internal && (
                             <Button
@@ -219,7 +219,7 @@ export function SupportThread({
                                     form.processing || !form.data.body.trim()
                                 }
                             >
-                                Send and resolve
+                                {translate('Send and resolve')}
                             </Button>
                         )}
                         <Button
@@ -230,12 +230,10 @@ export function SupportThread({
                         >
                             <Send size={14} />
                             {form.data.internal
-                                ? 'Save note'
+                                ? translate('Save note')
                                 : t.status === 'Resolved' && !staff
                                   ? translate('Reply and reopen')
-                                  : staff
-                                    ? 'Send'
-                                    : translate('Send')}
+                                  : translate('Send')}
                         </Button>
                     </div>
                 </form>

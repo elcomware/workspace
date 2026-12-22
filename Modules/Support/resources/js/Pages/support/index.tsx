@@ -1,10 +1,11 @@
 import { useFormat } from '@/lib/format';
-import { Head, router, usePage } from '@inertiajs/react';
+import { Head, router, usePage, usePoll } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
+import { Button } from '@/components/v11/Button';
+import { useT } from '@/lib/i18n';
 import { Panel } from '@/components/v11/Panel';
 import { PersonAvatar } from '@/components/v11/PersonAvatar';
 import {
-    ConversationPoll,
     SupportThread,
     sentAt,
     type Conversation,
@@ -13,6 +14,8 @@ import { MemberPicker, StatusChip } from '@/components/v11/Controls';
 import { Segmented } from '@/components/v11/charts';
 type Ticket = Conversation & {
     reference?: string | null;
+    summary?: string | null;
+    summaryAt?: string | null;
     owner: string;
     projectId: string;
     space: string;
@@ -27,6 +30,17 @@ type Props = {
     projects: (Item & { client: string })[];
     organization: { slug: string };
     canManage: boolean;
+    nativeInbox: boolean;
+    ticketState: {
+        selected?: string | null;
+        page: number;
+        perPage: number;
+        total: number;
+        statusCounts?: Record<string, number>;
+        status?: string;
+        assigned?: string;
+        search?: string;
+    };
 };
 const states = ['Open', 'Waiting on client', 'Resolved'];
 const priorities = ['Urgent', 'High', 'Normal', 'Low', 'Lowest'];
@@ -37,24 +51,61 @@ export default function Support({
     members,
     organization,
     canManage,
+    nativeInbox,
+    ticketState,
 }: Props) {
     const formatter = useFormat();
+    const { t: translate } = useT();
+    const statusLabel = (value: string) =>
+        translate(value === 'Open' ? 'Open status' : value);
     const base = '/work/' + organization.slug;
-    const query = new URL(usePage().url, 'http://localhost').searchParams;
+    const url = usePage().url;
+    const query = new URL(url, 'http://localhost').searchParams;
     const [q, search] = useState(
-        projects.find((p) => p.id === query.get('project'))?.name ?? '',
+        nativeInbox
+            ? (ticketState.search ?? '')
+            : (projects.find((p) => p.id === query.get('project'))?.name ?? ''),
     );
     const update = (key: string, value: string) => {
         query.set(key, value);
         if (key !== 'open') query.delete('open');
-        router.push({
-            url: base + '/support?' + query,
-            preserveScroll: true,
-            preserveState: true,
-        });
+        if (nativeInbox) {
+            if (key !== 'open' && key !== 'page') query.delete('page');
+            if (key === 'search') query.delete('project');
+            router.get(
+                base + '/support?' + query,
+                {},
+                {
+                    preserveScroll: true,
+                    preserveState: true,
+                    replace: true,
+                    only: ['tickets', 'ticketState', 'workspace'],
+                },
+            );
+        } else {
+            router.push({
+                url: base + '/support?' + query,
+                preserveScroll: true,
+                preserveState: true,
+            });
+        }
     };
-    const owner = query.get('assigned') || 'Everyone';
-    const status = query.get('state') || 'Open';
+    const owner = nativeInbox
+        ? (ticketState.assigned ?? 'Everyone')
+        : query.get('assigned') || 'Everyone';
+    const status = nativeInbox
+        ? (ticketState.status ?? 'Open')
+        : query.get('state') || 'Open';
+    useEffect(() => {
+        const normalized = q.trim().slice(0, 180);
+        if (!nativeInbox || normalized === (ticketState.search ?? '')) return;
+        const timer = window.setTimeout(
+            () => update('search', normalized),
+            350,
+        );
+        return () => window.clearTimeout(timer);
+    }, [q, ticketState.search, nativeInbox, url]);
+    usePoll(15000, { only: ['tickets', 'ticketState', 'workspace'] });
     const project = (t: Ticket) => projects.find((p) => p.id === t.projectId);
     const filtered = tickets.filter(
         (t) =>
@@ -75,8 +126,15 @@ export default function Support({
         s === 'Open'
             ? ['Open', 'In progress'].includes(t.status)
             : t.status === s;
-    const rows = filtered.filter((t) => matches(t, status));
-    const t = rows.find((t) => t.id === query.get('open')) ?? rows[0];
+    const rows = nativeInbox
+        ? tickets
+        : filtered.filter((t) => matches(t, status));
+    const t =
+        rows.find(
+            (t) =>
+                t.id ===
+                (nativeInbox ? ticketState.selected : query.get('open')),
+        ) ?? rows[0];
     const endpoint = base + '/support/tickets/' + t?.id;
     useEffect(() => {
         if (canManage && t?.unread)
@@ -86,7 +144,7 @@ export default function Support({
                 {
                     preserveScroll: true,
                     preserveState: true,
-                    only: ['tickets', 'workspace'],
+                    only: ['tickets', 'ticketState', 'workspace'],
                 },
             );
     }, [endpoint, t?.unread, canManage, t?.replies.length]);
@@ -100,25 +158,29 @@ export default function Support({
     );
     return (
         <>
-            <Head title="Support" />
-            <ConversationPoll />
+            <Head title={translate('Support')} />
             <div className="st-inbox">
-                <Panel title="Support" description="Conversations with clients">
+                <Panel
+                    title={translate('Support')}
+                    description={translate('Conversations with clients')}
+                >
                     <Segmented
-                        label="Conversation status"
+                        label={translate('Conversation status')}
                         items={states.map((s) => ({
                             id: s,
-                            label: s,
-                            count: filtered.filter((r) => matches(r, s)).length,
+                            label: statusLabel(s),
+                            count: nativeInbox
+                                ? (ticketState.statusCounts?.[s] ?? 0)
+                                : filtered.filter((r) => matches(r, s)).length,
                         }))}
                         value={status}
                         onChange={(s) => update('state', s)}
                     />
                     <Segmented
-                        label="Assignee"
+                        label={translate('Assignee')}
                         items={['Everyone', 'Mine', 'Unassigned'].map((id) => ({
                             id,
-                            label: id,
+                            label: translate(id),
                         }))}
                         value={owner}
                         onChange={(s) => update('assigned', s)}
@@ -126,7 +188,8 @@ export default function Support({
                     <div className="st-list">
                         <input
                             type="search"
-                            placeholder="Search conversations"
+                            maxLength={180}
+                            placeholder={translate('Search conversations')}
                             value={q}
                             onChange={(e) => search(e.target.value)}
                         />
@@ -141,7 +204,9 @@ export default function Support({
                                 <span>
                                     <b>
                                         {r.unread && (
-                                            <i aria-label="Unread">● </i>
+                                            <i aria-label={translate('Unread')}>
+                                                ●{' '}
+                                            </i>
                                         )}
                                         {r.reference && (
                                             <small>{r.reference} · </small>
@@ -153,14 +218,20 @@ export default function Support({
                                         {project(r)?.name}
                                     </small>
                                     <small>
-                                        {r.replies.at(-1)?.body || r.body}
+                                        {r.summary ||
+                                            r.replies.at(-1)?.body ||
+                                            r.body}
                                     </small>
                                     <span className="v-line">
-                                        <StatusChip value={r.status} />
+                                        <StatusChip
+                                            value={statusLabel(r.status)}
+                                        />
                                         <small>
                                             {sentAt(
                                                 formatter,
-                                                r.replies.at(-1)?.at || r.at,
+                                                r.summaryAt ||
+                                                    r.replies.at(-1)?.at ||
+                                                    r.at,
                                             )}
                                         </small>
                                     </span>
@@ -168,8 +239,52 @@ export default function Support({
                             </button>
                         ))}
                         {!rows.length && (
-                            <p>No conversations match these filters.</p>
+                            <p>
+                                {translate(
+                                    'No conversations match these filters.',
+                                )}
+                            </p>
                         )}
+                        {nativeInbox &&
+                            ticketState.total > ticketState.perPage && (
+                                <div className="v-line">
+                                    <Button
+                                        size="sm"
+                                        disabled={ticketState.page <= 1}
+                                        onClick={() =>
+                                            update(
+                                                'page',
+                                                String(ticketState.page - 1),
+                                            )
+                                        }
+                                    >
+                                        {translate('Previous')}
+                                    </Button>
+                                    <span>
+                                        {ticketState.page} /{' '}
+                                        {Math.ceil(
+                                            ticketState.total /
+                                                ticketState.perPage,
+                                        )}
+                                    </span>
+                                    <Button
+                                        size="sm"
+                                        disabled={
+                                            ticketState.page *
+                                                ticketState.perPage >=
+                                            ticketState.total
+                                        }
+                                        onClick={() =>
+                                            update(
+                                                'page',
+                                                String(ticketState.page + 1),
+                                            )
+                                        }
+                                    >
+                                        {translate('Next')}
+                                    </Button>
+                                </div>
+                            )}
                     </div>
                 </Panel>
                 {t ? (
@@ -182,25 +297,32 @@ export default function Support({
                         }
                         description={
                             t.status === 'Resolved'
-                                ? 'Resolved'
-                                : (last && !last.fromClient
-                                      ? 'Waiting on client'
-                                      : 'Waiting for a reply') +
+                                ? translate('Resolved')
+                                : translate(
+                                      last && !last.fromClient
+                                          ? 'Waiting on client'
+                                          : 'Waiting for a reply',
+                                  ) +
                                   ' · ' +
                                   (hours
-                                      ? hours + ' hours'
-                                      : 'Less than an hour')
+                                      ? translate(':count hours', {
+                                            count: hours,
+                                        })
+                                      : translate('Less than an hour'))
                         }
                         actions={
                             <StatusChip
-                                label="Status"
+                                label={translate('Status')}
                                 value={t.status}
                                 options={[
                                     'Open',
                                     'In progress',
                                     'Waiting on client',
                                     'Resolved',
-                                ]}
+                                ].map((value) => ({
+                                    value,
+                                    label: statusLabel(value),
+                                }))}
                                 onChange={
                                     canManage
                                         ? (s) =>
@@ -230,16 +352,20 @@ export default function Support({
                                 {project(t)?.name}
                             </a>
                             <MemberPicker
-                                label="Assigned to"
+                                label={translate('Assigned to')}
+                                placeholder={translate('Unassigned')}
                                 members={members}
                                 value={t.owner}
                                 disabled={!canManage}
                                 onChange={(v) => assign({ assigned_to: v })}
                             />
                             <StatusChip
-                                label="Priority"
+                                label={translate('Priority')}
                                 value={priorities[t.priority - 1] || 'Normal'}
-                                options={priorities}
+                                options={priorities.map((value) => ({
+                                    value,
+                                    label: translate(value),
+                                }))}
                                 onChange={
                                     canManage
                                         ? (v) =>
@@ -255,16 +381,17 @@ export default function Support({
                             key={t.id}
                             staff
                             canReply={canManage}
-                            client={project(t)?.client || 'Client'}
+                            client={project(t)?.client || translate('Client')}
                             ticket={t}
                             endpoint={endpoint + '/replies'}
                             space={t.space}
                         />
                     </Panel>
                 ) : (
-                    <Panel title="No conversation selected">
-                        Choose another filter or clear the search to find a
-                        conversation.
+                    <Panel title={translate('No conversation selected')}>
+                        {translate(
+                            'Choose another filter or clear the search to find a conversation.',
+                        )}
                     </Panel>
                 )}
             </div>
