@@ -8,6 +8,7 @@ use App\Contracts\Numbering\ReferenceNumbers;
 use App\Contracts\Sales\ClientAccounts;
 use App\Models\Membership;
 use App\Models\Organization;
+use App\Support\Seeding\DemoData;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Modules\Finance\Actions\ApplyChartOfAccounts;
@@ -38,6 +39,8 @@ class FinanceDemoSeeder extends Seeder
 
     public function run(): void
     {
+        DemoData::assertAllowed();
+
         $org = Organization::query()->where('slug', 'elcomware-studio')->first();
         $entity = $org !== null ? app(LegalEntities::class)->primary($org->id) : null;
         $actor = $org !== null ? Membership::query()->where('organization_id', $org->id)->orderBy('id')->first() : null;

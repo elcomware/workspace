@@ -3,6 +3,7 @@
 namespace Modules\Delivery\Database\Seeders;
 
 use App\Models\Organization;
+use App\Support\Seeding\DemoData;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Modules\Delivery\Models\Project;
@@ -11,6 +12,8 @@ final class GateSeeder extends Seeder
 {
     public function run(): void
     {
+        DemoData::assertAllowed();
+
         $org = Organization::where('slug', 'elcomware-studio')->firstOrFail();
         foreach (Project::where('organization_id', $org->id)->whereIn('code', ['LOM-01', 'SAV-02'])->with('phases')->get() as $project) {
             $academy = $project->code === 'LOM-01';

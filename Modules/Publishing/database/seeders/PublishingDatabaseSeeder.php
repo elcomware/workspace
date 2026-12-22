@@ -2,6 +2,7 @@
 
 namespace Modules\Publishing\Database\Seeders;
 
+use App\Support\Seeding\DemoData;
 use Illuminate\Database\Seeder;
 
 class PublishingDatabaseSeeder extends Seeder
@@ -11,6 +12,8 @@ class PublishingDatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        DemoData::assertAllowed();
+
         $this->call([
             LocalesDemoSeeder::class,
             CmsDemoSeeder::class,

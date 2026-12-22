@@ -6,6 +6,7 @@ use App\Contracts\Access\OrganizationProvisioning;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\Seeding\DemoData;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -15,6 +16,8 @@ class WorkspaceDemoSeeder extends Seeder
 {
     public function run(): void
     {
+        DemoData::assertAllowed();
+
         $director = $this->seedUser('Amina Mensah', 'test@example.com');
         $opsUser = $this->seedUser('Kofi Agbeko', 'kofi@elcomware.test');
         $peopleUser = $this->seedUser('Nadia Ouedraogo', 'nadia@elcomware.test');

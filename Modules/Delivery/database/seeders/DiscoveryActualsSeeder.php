@@ -2,6 +2,7 @@
 
 namespace Modules\Delivery\Database\Seeders;
 
+use App\Support\Seeding\DemoData;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Modules\Delivery\Actions\UpdateTask;
@@ -12,6 +13,8 @@ final class DiscoveryActualsSeeder extends Seeder
 {
     public function run(): void
     {
+        DemoData::assertAllowed();
+
         $project = Project::where('organization_id', DB::table('organizations')->where('slug', 'elcomware-studio')->value('id'))->where('code', 'LOM-01')->first();
         if (! $project || ! $project->tasks()->where('title', 'Audit stakeholder requirements')->exists()) {
             return;

@@ -3,6 +3,7 @@
 namespace Modules\Catalogue\Database\Seeders;
 
 use App\Models\Organization;
+use App\Support\Seeding\DemoData;
 use Illuminate\Database\Seeder;
 use Modules\Catalogue\Models\Offer;
 use Modules\Catalogue\Models\OfferPrice;
@@ -16,6 +17,8 @@ class CatalogueDatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        DemoData::assertAllowed();
+
         $organization = Organization::query()->where('slug', 'elcomware-studio')->first();
         if ($organization === null) {
             return;

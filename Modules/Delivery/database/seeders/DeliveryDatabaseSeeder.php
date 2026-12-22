@@ -4,6 +4,7 @@ namespace Modules\Delivery\Database\Seeders;
 
 use App\Models\Membership;
 use App\Models\Organization;
+use App\Support\Seeding\DemoData;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Modules\Delivery\Actions\EnsureStandardLanes;
@@ -61,6 +62,8 @@ class DeliveryDatabaseSeeder extends Seeder
 
     public function run(): void
     {
+        DemoData::assertAllowed();
+
         $lanes = new EnsureStandardLanes;
         foreach (Project::query()->select(['id', 'organization_id'])->lazyById() as $existing) {
             $lanes->handle($existing->organization_id, $existing->id);

@@ -4,6 +4,7 @@ namespace Modules\Sales\Database\Seeders;
 
 use App\Models\Membership;
 use App\Models\Organization;
+use App\Support\Seeding\DemoData;
 use Illuminate\Database\Seeder;
 use Modules\Sales\Actions\EnsureDefaultPipeline;
 use Modules\Sales\Models\Account;
@@ -27,6 +28,8 @@ class SalesDatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        DemoData::assertAllowed();
+
         $org = Organization::query()->where('slug', 'elcomware-studio')->first();
         if (! $org instanceof Organization) {
             return;
