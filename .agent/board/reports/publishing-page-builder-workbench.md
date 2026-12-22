@@ -58,6 +58,4 @@ site exists. No queries are added to other Publishing views.
 This is one Page Builder entry/empty-state slice, not a complete editor translation or Document
 Studio change. Existing outline/editor controls outside this entry slice retain their prior
 copy. A site without an English route cannot be initialized from this control; website setup is
-separate and no fake setup action is shown. Follow-up: selection still uses the existing page
-switch. If the browser cannot retain a draft in local storage, the pre-existing warning does not
-block switching, so unsaved edits can be lost. This slice adds no guard or recovery changes.
+separate and no fake setup action is shown. The separately reviewed page selector guard now warns before discarding unsaved edits, including when local draft storage is unavailable. See publishing-unsaved-switch.md for its evidence and scope. Browser Back, New page and leaving the workspace remain separate follow-ups.

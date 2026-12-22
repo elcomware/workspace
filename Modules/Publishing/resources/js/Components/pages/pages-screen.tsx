@@ -184,6 +184,7 @@ function Modal({
         const el = dialog.current;
         if (!el) return;
         el.showModal();
+        el.querySelector<HTMLButtonElement>('[data-initial-focus]')?.focus();
         return () => {
             if (el.open) el.close();
         };
@@ -569,6 +570,8 @@ function Editor({
     const [dialog, setDialog] = useState<
         '' | 'preview' | 'create' | 'discard' | 'unpublish' | 'reset' | 'remove'
     >('');
+    const pagePicker = useRef<HTMLDivElement>(null);
+    const [switchTarget, setSwitchTarget] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const [stored, setStored] = useState(true);
@@ -889,6 +892,30 @@ function Editor({
         );
     };
 
+    function switchPage(id: string) {
+        router.get(base, { view: 'pages', page: id });
+    }
+
+    function cancelSwitch() {
+        setSwitchTarget(null);
+        requestAnimationFrame(() => {
+            pagePicker.current
+                ?.querySelector<HTMLButtonElement>(
+                    'button[aria-haspopup=listbox]',
+                )
+                ?.focus();
+        });
+    }
+
+    function choosePage(id: string) {
+        if (id === active.id) return;
+        if (dirty) {
+            setSwitchTarget(id);
+        } else {
+            switchPage(id);
+        }
+    }
+
     const appLang = locale.startsWith('fr') ? 'fr' : 'en';
     const pageTitle = (item: BuilderPage) => {
         const title =
@@ -931,7 +958,7 @@ function Editor({
                             {t(status)}
                         </span>
                     </div>
-                    <div className="pg-entry-picker">
+                    <div className="pg-entry-picker" ref={pagePicker}>
                         <Combobox
                             label={t('Select page')}
                             value={active.id}
@@ -939,9 +966,7 @@ function Editor({
                                 label: `${pageTitle(item)} · ${item.path}`,
                                 value: item.id,
                             }))}
-                            onChange={(id) =>
-                                router.get(base, { view: 'pages', page: id })
-                            }
+                            onChange={choosePage}
                             required
                         />
                     </div>
@@ -2071,6 +2096,36 @@ function Editor({
                     </button>
                 </div>
             </div>
+            {switchTarget !== null && (
+                <Modal name={t('Switch pages?')} close={cancelSwitch}>
+                    <div className="pg-form">
+                        <p>
+                            {t(
+                                'This draft has unsaved changes. Switch without saving?',
+                            )}
+                        </p>
+                        <div className="pg-end">
+                            <Button
+                                type="button"
+                                data-initial-focus
+                                onClick={cancelSwitch}
+                            >
+                                {t('Keep editing')}
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="primary"
+                                onClick={() => {
+                                    setSwitchTarget(null);
+                                    switchPage(switchTarget);
+                                }}
+                            >
+                                {t('Switch page')}
+                            </Button>
+                        </div>
+                    </div>
+                </Modal>
+            )}
             {dialog === 'preview' && (
                 <Preview
                     pageId={active.id}
