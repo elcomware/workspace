@@ -11,3 +11,5 @@ Actual Chromium, disposable PostgreSQL: Strategy and Delivery at 1440, 1024, 390
 ## Boundaries
 
 No migration, query, lock, workflow, new permission, artificial metric or external service changes. The existing lower panels and plan/project-level menus remain contextual; this is the overview polish only, not comprehensive coverage of every internal workspace screen. Remaining localized dynamic status descriptions, alternate plan fixture, weekly report save and complete/read-only project cases deserve separate coverage. Production readiness remains separate.
+
+Independent review found an older pre-render four-KPI cap still limiting the expanded watchlist. Removed that cap; compact view remains two objectives/two KPIs while expansion includes every flagged item. Actual additional fixture created five flagged synthetic indicators in the disposable selected plan. The browser read the route's Inertia payload (13 flagged KPIs) and asserted every one appeared after expansion, including the fifth fixture. All 13 passed.

@@ -79,8 +79,7 @@ export function OverviewSection({
             (a, b) =>
                 (a.status === 'off_track' ? -1 : 1) -
                 (b.status === 'off_track' ? -1 : 1),
-        )
-        .slice(0, 4);
+        );
 
     const activeYear = data.activeYear ?? plan?.start ?? 0;
     const totalYears = plan ? Math.max(1, plan.end - plan.start + 1) : 1;
