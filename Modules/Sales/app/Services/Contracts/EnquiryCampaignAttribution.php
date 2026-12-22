@@ -9,6 +9,11 @@ use Modules\Sales\Models\Enquiry;
 
 final class EnquiryCampaignAttribution implements CampaignAttribution
 {
+    public function isAvailable(): bool
+    {
+        return true;
+    }
+
     public function byCampaign(int $organizationId): array
     {
         $rows = DB::table('enquiries')

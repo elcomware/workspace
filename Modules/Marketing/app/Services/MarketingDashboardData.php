@@ -30,7 +30,8 @@ final class MarketingDashboardData
             ->orderByDesc('id')
             ->get();
 
-        $results = $this->attribution->byCampaign($organization->id);
+        $attributionAvailable = $this->attribution->isAvailable();
+        $results = $attributionAvailable ? $this->attribution->byCampaign($organization->id) : [];
         $memberNames = $this->memberDirectory->displayNames($organization->id);
         $members = [];
         foreach ($memberNames as $id => $name) {
@@ -82,8 +83,8 @@ final class MarketingDashboardData
                 'ends' => $ends,
                 'active' => $isActive,
                 'canShareEnquiryLink' => $canSharePublicLinks && $campaign->acceptsPublicEnquiries($today),
-                'enquiries_count' => $attributed,
-                'converted_count' => $converted,
+                'enquiries_count' => $attributionAvailable ? $attributed : null,
+                'converted_count' => $attributionAvailable ? $converted : null,
             ];
         }
 
@@ -108,11 +109,12 @@ final class MarketingDashboardData
             'stats' => [
                 'active_campaigns' => $activeCount,
                 'total_budget' => number_format($totalBudget, 2, '.', ''),
-                'attributed_enquiries' => $totalAttributed,
-                'total_enquiries' => $this->attribution->totalEnquiries($organization->id),
-                'converted_opportunities' => $totalConverted,
+                'attributed_enquiries' => $attributionAvailable ? $totalAttributed : null,
+                'total_enquiries' => $attributionAvailable ? $this->attribution->totalEnquiries($organization->id) : null,
+                'converted_opportunities' => $attributionAvailable ? $totalConverted : null,
             ],
             'canManage' => $canManage,
+            'attributionAvailable' => $attributionAvailable,
             'currentMemberId' => $membership->id,
         ];
     }
