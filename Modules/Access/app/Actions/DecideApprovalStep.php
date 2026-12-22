@@ -4,6 +4,7 @@ namespace Modules\Access\Actions;
 
 use App\Models\Membership;
 use App\Models\Organization;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Access\Models\ApprovalRequest;
@@ -42,7 +43,11 @@ final class DecideApprovalStep
             $lockedStep = ApprovalStep::query()->where('organization_id', $organization->id)
                 ->where('request_id', $lockedRequest->id)->whereKey($step->id)->lockForUpdate()->firstOrFail();
 
-            if (! $this->access->canDecideApprovalStep($actor, $lockedRequest, $lockedStep)) {
+            $currentActor = Membership::query()->where('organization_id', $organization->id)->whereKey($actor->id)
+                ->where('user_id', $actor->user_id)->where('status', 'active')->lockForUpdate()->first();
+            if ($currentActor === null
+                || ! User::query()->whereKey($currentActor->user_id)->whereNotNull('email_verified_at')->exists()
+                || ! $this->access->canDecideApprovalStep($currentActor, $lockedRequest, $lockedStep)) {
                 throw ValidationException::withMessages(['decision' => 'This step cannot be decided by your membership.']);
             }
 
@@ -58,7 +63,7 @@ final class DecideApprovalStep
                 $lockedRequest->update(['status' => 'approved']);
             }
 
-            $this->audit->record($organization, $actor, 'approval.step_decided', 'approval_step', $lockedStep->id, [
+            $this->audit->record($organization, $currentActor, 'approval.step_decided', 'approval_step', $lockedStep->id, [
                 'request_id' => $lockedRequest->id,
                 'decision' => $decision,
                 'status' => $lockedRequest->status,
