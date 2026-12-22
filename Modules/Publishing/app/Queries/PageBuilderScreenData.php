@@ -10,6 +10,7 @@ use Modules\Publishing\Models\Page;
 use Modules\Publishing\Models\PageRoute;
 use Modules\Publishing\Models\PageVersion;
 use Modules\Publishing\Models\Site;
+use Modules\Publishing\Models\SiteLocale;
 use Modules\Publishing\Support\PageBuilderBlocks;
 use Modules\Publishing\Support\PageBuilderOfferCta;
 
@@ -35,9 +36,15 @@ final class PageBuilderScreenData
             ->orderBy('id')
             ->get();
 
-        $publicSiteId = $organization->slug === config('app.public_site_organization', 'elcomware-studio')
-            ? Site::query()->where('organization_id', $organization->id)->orderBy('id')->value('id')
-            : null;
+        $site = Site::query()->where('organization_id', $organization->id)->orderBy('id')->value('id');
+        $publicSiteId = $organization->slug === config('app.public_site_organization', 'elcomware-studio') ? $site : null;
+        $creationState = $site === null
+            ? 'no_site'
+            : (SiteLocale::query()->where('site_locales.organization_id', $organization->id)->where('site_id', $site)
+                ->where('enabled', true)
+                ->join('locales', fn ($join) => $join->on('locales.id', '=', 'site_locales.locale_id')->on('locales.organization_id', '=', 'site_locales.organization_id'))
+                ->pluck('locales.tag')->contains(fn (string $tag): bool => PageBuilderBlocks::language($tag) === 'en')
+                ? 'ready' : 'needs_english');
         $rows = [];
         foreach ($pages as $page) {
             $row = $this->pageRow($page);
@@ -51,6 +58,7 @@ final class PageBuilderScreenData
 
         return [
             'pages' => $rows,
+            'creationState' => $creationState,
             'publicBase' => '/site/'.$organization->slug,
             'publishedOffers' => $publicSiteId === null ? [] : $this->offerCta->options($organization),
         ];
