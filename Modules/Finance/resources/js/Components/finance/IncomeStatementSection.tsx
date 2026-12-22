@@ -334,13 +334,10 @@ export function IncomeStatementSection({
                     <span className="income-statement-title">
                         {t('Management income statement')}
                         <HelpTip label={t('About the income statement')}>
-                            {t(
-                                'Only posted journal entries count. Credits increase income; expense debits reduce the result. The comparison uses the same dates one year earlier.',
-                            )}
+                            {t('Posted entries only. For management use.')}
                         </HelpTip>
                     </span>
                 }
-                description={t('Posted books only. Not a statutory statement.')}
                 actions={report && <ManagementReportActions csv={csv} />}
             >
                 {failure !== 'access' && (
