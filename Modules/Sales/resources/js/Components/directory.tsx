@@ -1,6 +1,6 @@
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
-import { router, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import { tableVisit } from '@/components/v11/tableVisit';
 import type { DataServerState } from '@/components/v11/DataTable';
 import {
@@ -19,7 +19,7 @@ import {
     Upload,
     UsersRound,
 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useBoardCards } from '@/components/v11/BoardCards';
 import { DataTable } from '@/components/v11/DataTable';
 import { Button } from '@/components/v11/Button';
@@ -147,15 +147,45 @@ type DirectoryProps = {
         ids: string[];
         counts: Record<string, number>;
     };
-    duplicateChecks?: { about: string; objective: string }[];
 };
 
-function useDuplicateChecks(c: Ctx) {
-    const { props } = usePage<DirectoryProps>();
-    return (
-        props.duplicateChecks ??
-        c.leads.map((l) => ({ about: l.contact, objective: l.objective }))
-    );
+async function duplicateAdvisory(
+    base: string,
+    contacts: string[],
+    signal: AbortSignal,
+    brief?: string,
+): Promise<number[]> {
+    const csrf = document.cookie
+        .split('; ')
+        .find((x) => x.startsWith('XSRF-TOKEN='));
+    const response = await fetch(base + '/duplicate-advisory', {
+        method: 'POST',
+        credentials: 'same-origin',
+        signal,
+        headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            'X-XSRF-TOKEN': decodeURIComponent(csrf?.slice(11) ?? ''),
+        },
+        body: JSON.stringify({
+            contacts,
+            ...(brief === undefined ? {} : { brief }),
+        }),
+    });
+    if (!response.ok) throw Error('Duplicate advisory unavailable');
+    const result = (await response.json()) as { matches?: unknown };
+    if (
+        !Array.isArray(result.matches) ||
+        !result.matches.every(
+            (index) =>
+                Number.isInteger(index) &&
+                index >= 0 &&
+                index < contacts.length,
+        )
+    ) {
+        throw Error('Duplicate advisory unavailable');
+    }
+    return result.matches;
 }
 
 function ImportProspects({
@@ -167,6 +197,7 @@ function ImportProspects({
     close: () => void;
     done: (count: number) => void;
 }) {
+    const { t } = useT();
     const [text, setText] = useState('');
     const [rows, setRows] = useState<ImportRow[]>([]);
     const [error, setError] = useState('');
@@ -175,28 +206,57 @@ function ImportProspects({
     const [owner, setOwner] = useState(String(c.currentMemberId));
     const [service, setService] = useState('unsure');
     const [followUp, setFollowUp] = useState(offset(1));
-    const known = new Set(
-        useDuplicateChecks(c).map((l) => contactKey(l.about)),
-    );
-    const checked = rows.map((r) => {
-        const key = contactKey(r.contact);
-        const reason = r.reason || (known.has(key) ? 'Duplicate contact' : '');
-        if (!reason) known.add(key);
-        return { ...r, reason };
-    });
-    const ready = checked.filter((r) => !r.reason);
+    const [checking, setChecking] = useState(false);
+    const check = useRef<AbortController | null>(null);
+    useEffect(() => () => check.current?.abort(), []);
+    const ready = rows.filter((r) => !r.reason);
     function change(t: string) {
+        check.current?.abort();
+        check.current = null;
+        setChecking(false);
         setText(t);
         setRows([]);
         setError('');
     }
-    function inspect() {
+    async function inspect() {
+        check.current?.abort();
+        const controller = new AbortController();
+        check.current = controller;
+        setChecking(true);
+        setError('');
         try {
-            setRows(readSheet(text));
-            setError('');
-        } catch (err) {
-            setRows([]);
-            setError((err as Error).message);
+            let parsed: ImportRow[];
+            try {
+                parsed = readSheet(text);
+            } catch (err) {
+                setError((err as Error).message);
+                return;
+            }
+            const contacts = parsed
+                .filter((r) => !r.reason)
+                .map((r) => r.contact);
+            const matches = contacts.length
+                ? await duplicateAdvisory(c.base, contacts, controller.signal)
+                : [];
+            if (controller.signal.aborted) return;
+            const known = new Set(matches.map((i) => contactKey(contacts[i])));
+            setRows(
+                parsed.map((r) => {
+                    const key = contactKey(r.contact);
+                    const reason =
+                        r.reason || (known.has(key) ? 'Duplicate contact' : '');
+                    if (!reason) known.add(key);
+                    return { ...r, reason };
+                }),
+            );
+        } catch {
+            if (!controller.signal.aborted)
+                setError(t('Could not check for duplicates. Try again.'));
+        } finally {
+            if (check.current === controller) {
+                check.current = null;
+                setChecking(false);
+            }
         }
     }
     function add() {
@@ -321,7 +381,7 @@ function ImportProspects({
                             skipped
                         </strong>
                         <div role="list" className="sales-preview">
-                            {checked.map((r) => (
+                            {rows.map((r) => (
                                 <div
                                     role="listitem"
                                     className="sales-between"
@@ -372,10 +432,12 @@ function ImportProspects({
                     ) : (
                         <button
                             className="sales-btn sales-primary"
-                            disabled={!text.trim()}
+                            disabled={!text.trim() || checking}
                             onClick={inspect}
                         >
-                            Review import
+                            {checking
+                                ? t('Checking for duplicates…')
+                                : t('Review import')}
                         </button>
                     )}
                 </div>
@@ -397,7 +459,8 @@ export function EnquiryForm({
 }) {
     const formatter = useFormat();
     const { t } = useT();
-    const checks = useDuplicateChecks(c);
+    const check = useRef<AbortController | null>(null);
+    useEffect(() => () => check.current?.abort(), []);
     const edit = lead && !repeat;
     const [busy, setBusy] = useState(false);
     const [channel, setChannel] = useState<string>(lead?.preferred || 'email');
@@ -412,8 +475,9 @@ export function EnquiryForm({
     }));
     const agreed = !!edit && (lead.stage === 'Won' || !!current(c, lead));
     const [error, setError] = useState('');
-    function save(e: FormEvent<HTMLFormElement>) {
+    async function save(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
+        if (busy) return;
         const form = new FormData(e.currentTarget);
         const get = (name: string) => fieldText(form, name);
         if (!get('name') || !get('objective') || !get('contact'))
@@ -427,21 +491,6 @@ export function EnquiryForm({
             !/^\d{7,15}$/.test(get('contact').replace(/\D/g, ''))
         )
             return setError(t('Enter between 7 and 15 digits.'));
-        if (
-            !edit &&
-            !repeat &&
-            checks.some(
-                (l) =>
-                    contactKey(l.about) === contactKey(get('contact')) &&
-                    l.objective.trim().toLowerCase() ===
-                        get('objective').toLowerCase(),
-            )
-        )
-            return setError(
-                t(
-                    'This contact already has an identical brief. Open that enquiry or add a different need.',
-                ),
-            );
         const selected = form
             .getAll('catalogue')
             .filter((v): v is string => typeof v === 'string')
@@ -473,6 +522,36 @@ export function EnquiryForm({
             view: c.view,
         };
         setBusy(true);
+        if (!edit && !repeat) {
+            const controller = new AbortController();
+            check.current = controller;
+            setError('');
+            try {
+                const matches = await duplicateAdvisory(
+                    c.base,
+                    [data.contact],
+                    controller.signal,
+                    data.objective,
+                );
+                if (controller.signal.aborted) return;
+                if (matches.length) {
+                    setBusy(false);
+                    return setError(
+                        t(
+                            'This contact already has an identical brief. Open that enquiry or add a different need.',
+                        ),
+                    );
+                }
+            } catch {
+                if (!controller.signal.aborted) {
+                    setBusy(false);
+                    setError(t('Could not check for duplicates. Try again.'));
+                }
+                return;
+            } finally {
+                if (check.current === controller) check.current = null;
+            }
+        }
         c.post(
             edit ? '/leads/' + lead.id + '/brief' : '/leads',
             data,
@@ -498,7 +577,15 @@ export function EnquiryForm({
             closeLabel={t('Close')}
             close={close}
         >
-            <form onSubmit={save}>
+            <form
+                onSubmit={save}
+                onChange={() => {
+                    if (!check.current) return;
+                    check.current.abort();
+                    check.current = null;
+                    setBusy(false);
+                }}
+            >
                 <p className="sales-help">
                     {linked > 1
                         ? t(
@@ -1064,10 +1151,6 @@ export function Directory({ c }: { c: Ctx }) {
     const contacts = c.view === 'contacts';
     const [added, setAdded] = useState<Lead | true | false>(false);
     const [importing, setImporting] = useState(false);
-    function withDuplicateChecks(open: () => void) {
-        if (!contacts) return open();
-        router.reload({ only: ['duplicateChecks'], onSuccess: open });
-    }
     const [list, setList] = useSalesToggle(c, 'list');
     const [find, setFind] = useSalesFilter(c, 'find');
     const [owner, setOwner] = useSalesFilter(c, 'owner');
@@ -1250,11 +1333,7 @@ export function Directory({ c }: { c: Ctx }) {
                             <button
                                 className="sales-btn sales-import-btn"
                                 aria-label={t('Import prospects')}
-                                onClick={() =>
-                                    withDuplicateChecks(() =>
-                                        setImporting(true),
-                                    )
-                                }
+                                onClick={() => setImporting(true)}
                             >
                                 <Upload />
                                 <span>{t('Import prospects')}</span>
@@ -1262,11 +1341,7 @@ export function Directory({ c }: { c: Ctx }) {
                             {(contacts || c.leads.length > 0) && (
                                 <button
                                     className="sales-btn sales-primary"
-                                    onClick={() =>
-                                        withDuplicateChecks(() =>
-                                            setAdded(true),
-                                        )
-                                    }
+                                    onClick={() => setAdded(true)}
                                 >
                                     <Plus />
                                     {t(
@@ -1440,9 +1515,7 @@ export function Directory({ c }: { c: Ctx }) {
                             </p>
                             <Button
                                 variant="primary"
-                                onClick={() =>
-                                    withDuplicateChecks(() => setAdded(true))
-                                }
+                                onClick={() => setAdded(true)}
                             >
                                 <Plus size={14} aria-hidden="true" />
                                 {t('New enquiry')}
