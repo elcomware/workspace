@@ -148,8 +148,9 @@ final class PublicCopies
             throw $error;
         }
 
-        $this->removeWhere($superseded);
+        // New rows are committed even if retiring the old files fails.
         $this->slots->forget($item->organization_id);
+        $this->removeWhere($superseded);
 
         return $written;
     }
@@ -157,11 +158,8 @@ final class PublicCopies
     /** Removes every public copy of the item. Returns how many were removed. */
     public function withdraw(MediaItem $item): int
     {
-        $copies = MediaPublicCopy::query()->where('item_id', $item->id)->get();
+        $copies = MediaPublicCopy::query()->where('item_id', $item->id)->orderBy('id')->get();
         $this->removeWhere($copies);
-        if ($copies->isNotEmpty()) {
-            $this->slots->forget($item->organization_id);
-        }
 
         return $copies->count();
     }
@@ -172,11 +170,8 @@ final class PublicCopies
         if ($itemIds === []) {
             return;
         }
-        $copies = MediaPublicCopy::query()->whereIn('item_id', $itemIds)->get();
+        $copies = MediaPublicCopy::query()->whereIn('item_id', $itemIds)->orderBy('id')->get();
         $this->removeWhere($copies);
-        foreach ($copies->pluck('organization_id')->unique() as $orgId) {
-            $this->slots->forget((int) $orgId);
-        }
     }
 
     public function isPublished(MediaItem $item): bool
@@ -189,17 +184,27 @@ final class PublicCopies
     public function removeWhere(iterable $copies): void
     {
         $disk = Storage::disk(MediaStorage::PUBLIC_DISK);
-        foreach ($copies as $copy) {
-            if ($disk->exists($copy->public_path) && ! $disk->delete($copy->public_path)) {
-                throw new RuntimeException('Public media storage could not remove the published copy.');
-            }
-            $dir = dirname($copy->public_path);
-            if ($disk->exists($dir) && $disk->files($dir) === []) {
-                if (! $disk->deleteDirectory($dir)) {
-                    report(new RuntimeException('Could not remove an empty public media directory: '.$dir));
+        $attempted = [];
+        try {
+            foreach ($copies as $copy) {
+                $attempted[$copy->organization_id] = true;
+                if ($disk->exists($copy->public_path) && ! $disk->delete($copy->public_path)) {
+                    throw new RuntimeException('Public media storage could not remove the published copy.');
                 }
+                $dir = dirname($copy->public_path);
+                if ($disk->exists($dir) && $disk->files($dir) === []) {
+                    if (! $disk->deleteDirectory($dir)) {
+                        report(new RuntimeException('Could not remove an empty public media directory: '.$dir));
+                    }
+                }
+                $copy->delete();
             }
-            $copy->delete();
+        } finally {
+            // A failed delete can follow earlier successful removals, including
+            // callers of this lower-level method that bypass withdraw().
+            foreach (array_keys($attempted) as $organizationId) {
+                $this->slots->forget($organizationId);
+            }
         }
     }
 

@@ -1,11 +1,15 @@
 <?php
 
+use App\Contracts\Media\MediaSlot;
+use App\Contracts\Media\MediaSlots;
 use App\Contracts\Media\MediaSpaces;
 use App\Models\Membership;
 use App\Models\User;
 use Illuminate\Filesystem\Filesystem as LocalCleanup;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use League\Flysystem\Config;
 use League\Flysystem\Filesystem;
@@ -21,6 +25,7 @@ use Modules\Media\Models\MediaVersion;
 use Modules\Media\Services\LibraryIngest;
 use Modules\Media\Services\MediaStorage;
 use Modules\Media\Services\PublicCopies;
+use Modules\Media\Services\SlotAssignments;
 
 it('keeps private version state when the original write fails and can retry safely', function (bool $throw) {
     [$root, $disk, $adapter] = mediaPublicationTestDisk(MediaStorage::PRIVATE_DISK, $throw);
@@ -153,6 +158,71 @@ it('does not forget published metadata when a non-throwing disk rejects withdraw
     }
 });
 
+it('invalidates a warmed slot even when deleting a later public copy fails', function (string $operation) {
+    [$privateRoot] = mediaPublicationTestDisk(MediaStorage::PRIVATE_DISK, true);
+    [$publicRoot, $public, $adapter] = mediaPublicationTestDisk(MediaStorage::PUBLIC_DISK, false);
+    try {
+        [$org, $library, $member] = mediaPublicationTestLibrary();
+        $copies = app(PublicCopies::class);
+        $items = app(LibraryIngest::class);
+        $key = 'site.image.studio';
+        $cacheKey = 'org:'.$org->id.':media-slots:v3';
+        $item = $items->file($org, $library, 'Photos', $member, 'Team photo', 'photo.png', UploadedFile::fake()->image('photo.png', 1280, 800)->getContent())['item'];
+        $priorPaths = $copies->publish($item);
+        app(SlotAssignments::class)->put($item, $key, $member->id);
+        expect(mediaPublicationCachedSlot($org->id, $key)?->url)->toEndWith($priorPaths['original']);
+        expect(Cache::has($cacheKey))->toBeTrue();
+
+        // Original is deleted successfully before this later derivative fails.
+        $adapter->failDelete = true;
+        $adapter->failDeletePath = $priorPaths['thumb_640'];
+        if ($operation === 'replacement') {
+            $item = $items->file($org, $library, 'Photos', $member, 'Team photo', 'photo.png', UploadedFile::fake()->image('photo.png', 1300, 800)->getContent())['item'];
+        }
+        expect(fn () => match ($operation) {
+            'withdraw' => $copies->withdraw($item),
+            'bulk withdraw' => $copies->withdrawByItemIds([$item->id]),
+            'replacement' => $copies->publish($item),
+        })->toThrow(RuntimeException::class, 'Public media storage could not remove the published copy.');
+
+        $public->assertMissing($priorPaths['original']);
+        $public->assertExists($priorPaths['thumb_640']);
+        expect(Cache::has($cacheKey))->toBeFalse();
+        $resolved = mediaPublicationCachedSlot($org->id, $key);
+        if ($operation === 'replacement') {
+            $current = MediaPublicCopy::where('item_id', $item->id)->where('version_id', $item->current_version_id)->where('preset', 'original')->sole();
+            $public->assertExists($current->public_path);
+            expect($resolved?->url)->toEndWith($current->public_path);
+        } else {
+            expect($resolved)->toBeNull();
+        }
+    } finally {
+        (new LocalCleanup)->deleteDirectory($privateRoot);
+        (new LocalCleanup)->deleteDirectory($publicRoot);
+    }
+})->with(['withdraw', 'bulk withdraw', 'replacement']);
+
+// SlotDirectory bypasses its cache in transactions. Share the isolated test
+// PDO via a read-only connection view so actual slot resolution can warm and
+// read the cache without committing or escaping the test database transaction.
+function mediaPublicationCachedSlot(int $organizationId, string $key): ?MediaSlot
+{
+    $previous = DB::getDefaultConnection();
+    $readerName = 'media_publication_cache_reader';
+    config(['database.connections.'.$readerName => DB::connection($previous)->getConfig()]);
+    $reader = DB::connection($readerName);
+    $reader->setPdo(DB::connection($previous)->getPdo());
+    $reader->setReadPdo(DB::connection($previous)->getPdo());
+    DB::setDefaultConnection($readerName);
+
+    try {
+        return app(MediaSlots::class)->resolve($organizationId, $key);
+    } finally {
+        DB::setDefaultConnection($previous);
+        DB::purge($readerName);
+    }
+}
+
 function mediaPublicationTestDisk(string $name, bool $throw): array
 {
     $root = sys_get_temp_dir().'/workspace-media-write-'.bin2hex(random_bytes(8));
@@ -164,9 +234,11 @@ function mediaPublicationTestDisk(string $name, bool $throw): array
 
         public bool $failDelete = false;
 
+        public ?string $failDeletePath = null;
+
         public function delete(string $path): void
         {
-            if ($this->failDelete) {
+            if ($this->failDelete && ($this->failDeletePath === null || $this->failDeletePath === $path)) {
                 throw UnableToDeleteFile::atLocation($path, 'Synthetic delete failure');
             }
 
