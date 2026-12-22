@@ -225,8 +225,8 @@ function buildSections(
         },
         {
             name: t('Operations'),
-            links: [
-                ...(org && canViewProcessHealth
+            links:
+                org && canViewProcessHealth
                     ? [
                           {
                               key: 'procurement',
@@ -243,8 +243,7 @@ function buildSections(
                               ownHeading: true,
                           },
                       ]
-                    : []),
-            ],
+                    : [],
         },
         ...(org && canReadFinance
             ? [
