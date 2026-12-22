@@ -13,4 +13,9 @@ final class NullEmploymentTerms implements EmploymentTerms
     {
         return null;
     }
+
+    public function estimateChoices(int $organizationId): array
+    {
+        return [];
+    }
 }

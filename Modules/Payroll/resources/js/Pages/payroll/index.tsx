@@ -1,10 +1,15 @@
 import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
+import { useView } from '@/hooks/use-view';
+import { Button } from '@/components/v11/Button';
+import { Calculator } from 'lucide-react';
 import { Head, router } from '@inertiajs/react';
 import { useState } from 'react';
 import { DataTable } from '@/components/v11/DataTable';
 import { HelpTip } from '@/components/v11/HelpTip';
 import { field, submit } from '@/components/v11/OperationsKit';
 import { actionIcons } from '@/components/v11/actionIcons';
+import { EstimateDesk } from '../../Components/payroll/EstimateDesk';
 
 type TrailRow = {
     by: string;
@@ -248,6 +253,11 @@ export default function PayrollIndex({
     const work = `/work/${organization.slug}`;
     const base = `${work}/payroll`;
     const currentMonth = today.slice(0, 7);
+    const { t } = useT();
+    const [view, setView] = useView(
+        ['vouchers', 'estimates'] as const,
+        'vouchers',
+    );
 
     const [period, setPeriod] = useState(currentMonth);
     const [selectedId, setSelectedId] = useState('');
@@ -307,6 +317,19 @@ export default function PayrollIndex({
             `${work}/documents?title=${encodeURIComponent(title)}&kind=${kind}&body=${encodeURIComponent(body)}`,
         );
     };
+
+    if (hr && view === 'estimates') {
+        return (
+            <>
+                <Head title={t('Draft payroll estimates')} />
+                <EstimateDesk
+                    base={base}
+                    today={today}
+                    back={() => setView('vouchers')}
+                />
+            </>
+        );
+    }
 
     if (current || newContract) {
         const headerName = current ? current.name : (newContract?.name ?? '');
@@ -621,6 +644,15 @@ export default function PayrollIndex({
                     </label>
                 </div>
                 <div className="suite-row">
+                    {hr && (
+                        <Button
+                            variant="secondary"
+                            onClick={() => setView('estimates')}
+                        >
+                            <Calculator size={15} aria-hidden="true" />
+                            {t('Draft estimates')}
+                        </Button>
+                    )}
                     <button
                         type="button"
                         className="suite-btn"

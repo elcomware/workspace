@@ -15,4 +15,7 @@ interface EmploymentTerms
     public function forOrganization(int $organizationId): array;
 
     public function find(int $organizationId, int $contractId): ?EmploymentTerm;
+
+    /** @return list<array{id:int, name:string, starts:string, ends:?string, currency:string, frequency:string}> Estimate setup selectors without pay amounts. */
+    public function estimateChoices(int $organizationId): array;
 }

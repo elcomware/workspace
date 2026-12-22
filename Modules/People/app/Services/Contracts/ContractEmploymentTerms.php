@@ -27,6 +27,24 @@ final class ContractEmploymentTerms implements EmploymentTerms
         return $row === null ? null : $this->term($row);
     }
 
+    public function estimateChoices(int $organizationId): array
+    {
+        $choices = $this->query($organizationId)
+            ->select(['employment_contracts.id', 'employees.legal_name', 'employment_contracts.starts', 'employment_contracts.ends',
+                'employment_contracts.frequency', 'employment_contracts.currency'])
+            ->orderBy('employees.legal_name')->orderBy('employment_contracts.id')->get()
+            ->map(static fn (object $row): array => [
+                'id' => (int) $row->id,
+                'name' => (string) $row->legal_name,
+                'starts' => substr((string) $row->starts, 0, 10),
+                'ends' => $row->ends === null ? null : substr((string) $row->ends, 0, 10),
+                'currency' => (string) $row->currency,
+                'frequency' => (string) $row->frequency,
+            ])->all();
+
+        return array_values($choices);
+    }
+
     private function query(int $organizationId): Builder
     {
         return DB::table('employment_contracts')
@@ -55,6 +73,7 @@ final class ContractEmploymentTerms implements EmploymentTerms
             basePay: (float) $row->base_pay,
             frequency: (string) $row->frequency,
             currency: (string) $row->currency,
+            basePayExact: (string) $row->base_pay,
         );
     }
 }
