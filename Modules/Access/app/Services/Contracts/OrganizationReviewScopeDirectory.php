@@ -1,0 +1,48 @@
+<?php
+
+namespace Modules\Access\Services\Contracts;
+
+use App\Contracts\Access\ReviewScopeDirectory;
+use App\Contracts\Access\ReviewScopeSnapshot;
+use App\Contracts\Access\ReviewTeamScope;
+use App\Contracts\Access\ReviewUnitScope;
+use Illuminate\Support\Facades\DB;
+
+final class OrganizationReviewScopeDirectory implements ReviewScopeDirectory
+{
+    public function onDate(int $organizationId, string $date): ReviewScopeSnapshot
+    {
+        $active = DB::table('memberships')
+            ->where('organization_id', $organizationId)
+            ->where('status', 'active')
+            ->orderBy('id')
+            ->pluck('id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+        $activeSet = array_fill_keys($active, true);
+        $today = $date === now()->toDateString();
+        // No dated history of head/lead changes is stored. Never imply it exists.
+        $lead = static fn ($id): ?int => $today && $id !== null && isset($activeSet[(int) $id]) ? (int) $id : null;
+
+        $units = [];
+        foreach (DB::table('units')->where('organization_id', $organizationId)->orderBy('id')->get(['id', 'name', 'parent_id', 'lead_id']) as $unit) {
+            $units[(int) $unit->id] = new ReviewUnitScope((int) $unit->id, $unit->name, $unit->parent_id === null ? null : (int) $unit->parent_id, $lead($unit->lead_id));
+        }
+
+        $members = [];
+        foreach (DB::table('team_members')
+            ->where('organization_id', $organizationId)
+            ->where('starts', '<=', $date)
+            ->where(fn ($query) => $query->whereNull('ends')->orWhere('ends', '>=', $date))
+            ->select(['team_id', 'member_id'])->distinct()->orderBy('team_id')->orderBy('member_id')->get() as $row) {
+            $members[(int) $row->team_id][] = (int) $row->member_id;
+        }
+
+        $teams = [];
+        foreach (DB::table('teams')->where('organization_id', $organizationId)->orderBy('id')->get(['id', 'name', 'unit_id', 'lead_id']) as $team) {
+            $teams[(int) $team->id] = new ReviewTeamScope((int) $team->id, $team->name, (int) $team->unit_id, $lead($team->lead_id), $members[(int) $team->id] ?? []);
+        }
+
+        return new ReviewScopeSnapshot($units, $teams, array_values($active));
+    }
+}

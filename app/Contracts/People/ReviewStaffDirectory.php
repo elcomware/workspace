@@ -1,0 +1,19 @@
+<?php
+
+namespace App\Contracts\People;
+
+use Illuminate\Container\Attributes\Bind;
+
+/** Employment facts for a dated review roster, not reviewer authorization. */
+#[Bind(NullReviewStaffDirectory::class)]
+interface ReviewStaffDirectory
+{
+    /**
+     * Include employees whose start and last employment date bracket the date.
+     * An employee without a contract or account is still a potential subject.
+     *
+     * @param  string  $date  ISO local calendar date (YYYY-MM-DD)
+     * @return list<ReviewStaffMember>
+     */
+    public function onDate(int $organizationId, string $date): array;
+}
