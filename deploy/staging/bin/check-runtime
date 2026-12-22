@@ -1,0 +1,22 @@
+#!/bin/sh
+# Shared native/container admission guard. No network calls, no secrets printed.
+set -eu
+umask 077
+fail() { printf '%s\n' "$1" >&2; exit 2; }
+[ "${WORKSPACE_STAGING_GUARD:-}" = staging-only ] || fail 'Staging-only marker missing.'
+[ "${APP_ENV:-}" = production ] && [ "${APP_DEBUG:-}" = false ] || fail 'Production-mode staging required.'
+[ "${DB_CONNECTION:-}" = pgsql ] && [ "${DB_DATABASE:-}" = workspace_staging ] && [ -z "${DB_URL:-}" ] || fail 'Dedicated staging PostgreSQL database required.'
+[ "${DB_SSLMODE:-}" = verify-full ] || fail 'Verified PostgreSQL TLS required.'
+[ -n "${DB_HOST:-}" ] && [ -n "${DB_USERNAME:-}" ] && [ -n "${DB_PASSWORD:-}" ] || fail 'Explicit staging DB identity required.'
+[ "${REDIS_CLIENT:-}" = predis ] && [ "${CACHE_STORE:-}" = redis ] && [ "${QUEUE_CONNECTION:-}" = redis ] || fail 'Private Predis/cache/queue required.'
+case "${REDIS_URL:-}" in rediss://*) ;; *) fail 'Explicit TLS Redis URL required.';; esac
+case "${REDIS_PREFIX:-}" in workspace-staging:*) ;; *) fail 'Staging Redis namespace required.';; esac
+case "${CACHE_PREFIX:-}" in workspace-staging:*) ;; *) fail 'Staging cache namespace required.';; esac
+[ "${REDIS_QUEUE:-}" = default ] && [ "${REDIS_QUEUE_RETRY_AFTER:-}" = 90 ] || fail 'Queue reservation must exceed 60s worker limit.'
+[ "${MAIL_MAILER:-}" = smtp ] && [ "${STAGING_MAIL_SINK_CONFIRMED:-}" = yes ] || fail 'Approved private mail sink required.'
+[ "${BROADCAST_CONNECTION:-}" = null ] && [ "${INERTIA_SSR_ENABLED:-}" = false ] || fail 'SSR/live broadcasting require separate release gate.'
+[ "${LOG_CHANNEL:-}" = staging-discard ] || fail 'Staging raw application logs disabled until redaction verified.'
+[ -n "${APP_KEY:-}" ] && [ -n "${APP_URL:-}" ] || fail 'Configured staging key and origin required.'
+# Verify effective Laravel config as well as raw values (including after config:cache).
+php "$(dirname "$0")/workspace-check-effective.php"
+php artisan workspace:production-preflight --origin="$APP_URL" --topology=direct

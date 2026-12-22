@@ -1,0 +1,11 @@
+[Unit]
+Description=Workspace staging scheduler timer (leave disabled until tasks are approved)
+
+[Timer]
+OnCalendar=*-*-* *:*:00
+AccuracySec=1s
+Persistent=false
+Unit=workspace-staging-scheduler.service
+
+[Install]
+WantedBy=timers.target
