@@ -55,6 +55,7 @@ Route::middleware(['auth', 'verified', 'org.member'])
         Route::delete('/bank-matches', [BankTransactionMatchController::class, 'destroy'])->name('bank-matches.destroy');
         Route::get('/reports/balance-sheet', [ManagementBalanceSheetController::class, 'show'])->middleware(EnsureFinanceRead::class)->name('reports.balance-sheet');
         Route::get('/export/balance-sheet', [ManagementBalanceSheetController::class, 'export'])->middleware(EnsureFinanceRead::class)->name('export.balance-sheet');
+        Route::get('/export/balance-sheet.xlsx', [ManagementBalanceSheetController::class, 'exportWorkbook'])->middleware(EnsureFinanceRead::class)->name('export.balance-sheet.xlsx');
         Route::get('/reports/cash-movements', [PostedCashMovementsController::class, 'show'])->middleware(EnsureFinanceRead::class)->name('reports.cash-movements');
         Route::get('/export/cash-movements', [PostedCashMovementsController::class, 'export'])->middleware(EnsureFinanceRead::class)->name('export.cash-movements');
         Route::get('/reports/profit-and-loss', [ManagementProfitAndLossController::class, 'show'])->middleware(EnsureFinanceRead::class)->name('reports.profit-and-loss');
