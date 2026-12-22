@@ -81,9 +81,11 @@ function FloatingTip({
 
 export function HelpTip({
     label,
+    ariaLabel,
     children,
 }: {
     label: string;
+    ariaLabel?: string;
     children: ReactNode;
 }) {
     const trigger = useRef<HTMLButtonElement>(null);
@@ -140,7 +142,7 @@ export function HelpTip({
                 ref={trigger}
                 type="button"
                 className="ew-help-tip"
-                aria-label={'Help with ' + label}
+                aria-label={ariaLabel ?? 'Help with ' + label}
                 aria-expanded={opened}
                 aria-describedby={opened ? id : undefined}
                 onMouseEnter={open}

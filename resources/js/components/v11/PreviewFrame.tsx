@@ -16,6 +16,8 @@ import {
     GripHorizontal,
     RotateCcw,
 } from 'lucide-react';
+import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { HelpTip } from './HelpTip';
 import { ZoomControl } from './ZoomControl';
 
@@ -66,6 +68,8 @@ export function PreviewFrame({
     /** Height of one sheet in CSS px (A4: 1123), used by "Fit page". */
     sheetHeight?: number;
 }) {
+    const { t } = useT();
+    const formatter = useFormat();
     const key = 'ew-preview-v1-' + storageKey;
     const [saved, setSaved] = useState<Preferences>(() => restore(key));
     const [expanded, setExpanded] = useState<Preferences>({});
@@ -269,13 +273,17 @@ export function PreviewFrame({
                 role="separator"
                 tabIndex={0}
                 className={'pf-handle pf-' + axis}
-                aria-label={'Preview ' + axis}
+                aria-label={
+                    horizontal ? t('Preview width') : t('Preview height')
+                }
                 aria-controls={id}
                 aria-orientation={horizontal ? 'vertical' : 'horizontal'}
                 aria-valuemin={horizontal ? minWidth : 260}
                 aria-valuemax={horizontal ? maxWidth : 1440}
                 aria-valuenow={now}
-                aria-valuetext={now + ' pixels'}
+                aria-valuetext={t(':number pixels', {
+                    number: formatter.number(now),
+                })}
                 onKeyDown={keys}
                 onPointerDown={start}
                 onPointerMove={move}
@@ -324,7 +332,7 @@ export function PreviewFrame({
                 <div
                     className="pf-common"
                     role="group"
-                    aria-label="Preview size"
+                    aria-label={t('Preview size')}
                 >
                     <ZoomControl
                         mode={mode}
@@ -344,24 +352,38 @@ export function PreviewFrame({
                     <div className="pf-set">
                         <button
                             type="button"
-                            aria-label="Reset preview size"
+                            aria-label={t('Reset preview size')}
                             onClick={() => setPrefs({})}
                         >
                             <RotateCcw size={16} />
                         </button>
-                        <HelpTip label="preview size">
+                        <HelpTip
+                            label={t('Preview size')}
+                            ariaLabel={t('Help with preview size')}
+                        >
                             {paper
-                                ? 'Fit width fills the desk with the sheet; Fit page shows one whole sheet. Drag the slider or use its arrow keys for 5% steps, PageUp and PageDown for 25%.'
+                                ? t(
+                                      'Fit width fills the desk with the sheet; Fit page shows one whole sheet. Drag the slider or use its arrow keys for 5% steps, PageUp and PageDown for 25%.',
+                                  )
                                 : (full
-                                      ? 'Drag the right grip to change width. Restore returns to your saved size.'
-                                      : 'Drag the right or bottom grip to resize.') +
-                                  ' Use the arrow keys on a grip for smaller changes. Double-click a grip to reset it. Fit width keeps the entire page in view horizontally.'}
+                                      ? t(
+                                            'Drag the right grip to change width. Restore returns to your saved size.',
+                                        )
+                                      : t(
+                                            'Drag the right or bottom grip to resize.',
+                                        )) +
+                                  ' ' +
+                                  t(
+                                      'Use the arrow keys on a grip for smaller changes. Double-click a grip to reset it. Fit width keeps the entire page in view horizontally.',
+                                  )}
                         </HelpTip>
                         <button
                             type="button"
                             ref={expand}
                             aria-label={
-                                full ? 'Restore preview' : 'Expand preview'
+                                full
+                                    ? t('Restore preview')
+                                    : t('Expand preview')
                             }
                             onClick={() => {
                                 if (!full) setExpanded({});
@@ -373,7 +395,7 @@ export function PreviewFrame({
                             ) : (
                                 <Maximize2 size={17} />
                             )}
-                            <span>{full ? 'Restore' : 'Expand'}</span>
+                            <span>{full ? t('Restore') : t('Expand')}</span>
                         </button>
                     </div>
                 </div>
@@ -392,7 +414,7 @@ export function PreviewFrame({
                         id={id}
                         tabIndex={0}
                         role="group"
-                        aria-label={label + ' pages'}
+                        aria-label={t(':label pages', { label })}
                     >
                         <div
                             className="pf-size"

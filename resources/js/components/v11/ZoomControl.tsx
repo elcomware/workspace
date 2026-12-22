@@ -1,3 +1,5 @@
+import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { Combobox } from './Controls';
 import { Maximize, MoveHorizontal, ZoomIn, ZoomOut } from 'lucide-react';
 import { Slider } from './Slider';
@@ -32,34 +34,41 @@ export function ZoomControl({
     step?: number;
     presets?: number[];
 }) {
+    const { t } = useT();
+    const formatter = useFormat();
+    const formatPercent = (value: number) => formatter.percent(value / 100);
     const shown = Math.round(percent);
+    const fitWidthLabel = t('Fit width');
+    const fitPageLabel = t('Fit page');
+    const zoomLabel = t('Zoom');
+    const zoomLevelLabel = t('Zoom level');
     return (
-        <div className="kit-zoom" role="group" aria-label="Zoom">
-            <div className="kit-seg" role="group" aria-label="Fit">
+        <div className="kit-zoom" role="group" aria-label={zoomLabel}>
+            <div className="kit-seg" role="group" aria-label={t('Fit')}>
                 <button
                     type="button"
-                    aria-label="Fit width"
+                    aria-label={fitWidthLabel}
                     aria-pressed={mode === 'width'}
                     onClick={() => onMode('width')}
                 >
                     <MoveHorizontal size={15} aria-hidden="true" />
-                    <span>Fit width</span>
+                    <span>{fitWidthLabel}</span>
                 </button>
                 <button
                     type="button"
-                    aria-label="Fit page"
+                    aria-label={fitPageLabel}
                     aria-pressed={mode === 'page'}
                     onClick={() => onMode('page')}
                 >
                     <Maximize size={15} aria-hidden="true" />
-                    <span>Fit page</span>
+                    <span>{fitPageLabel}</span>
                 </button>
             </div>
             <div className="kit-zoom-steps">
                 <button
                     type="button"
                     className="kit-icon-btn"
-                    aria-label="Zoom out"
+                    aria-label={t('Zoom out')}
                     disabled={shown <= min}
                     onClick={() =>
                         onPercent(
@@ -71,21 +80,21 @@ export function ZoomControl({
                 </button>
                 <Slider
                     inline
-                    label="Zoom"
+                    label={zoomLabel}
                     min={min}
                     max={max}
                     step={step / 2}
                     largeStep={25}
                     value={shown}
                     marks={[100]}
-                    format={(v) => v + '%'}
+                    format={formatPercent}
                     showValue={false}
                     onChange={onPercent}
                 />
                 <button
                     type="button"
                     className="kit-icon-btn"
-                    aria-label="Zoom in"
+                    aria-label={t('Zoom in')}
                     disabled={shown >= max}
                     onClick={() =>
                         onPercent(
@@ -101,13 +110,19 @@ export function ZoomControl({
             </div>
             {modern ? (
                 <Combobox
-                    label="Zoom level"
+                    label={zoomLevelLabel}
                     value={mode === 'custom' ? shown : mode}
                     options={[
-                        { label: 'Fit width · ' + shown + '%', value: 'width' },
-                        { label: 'Fit page · ' + shown + '%', value: 'page' },
+                        {
+                            label: fitWidthLabel + ' · ' + formatPercent(shown),
+                            value: 'width',
+                        },
+                        {
+                            label: fitPageLabel + ' · ' + formatPercent(shown),
+                            value: 'page',
+                        },
                         ...[...new Set([...presets, shown])].map((v) => ({
-                            label: v + '%',
+                            label: formatPercent(v),
                             value: v,
                         })),
                     ]}
@@ -120,7 +135,7 @@ export function ZoomControl({
             ) : (
                 <select
                     className="kit-select kit-zoom-level"
-                    aria-label="Zoom level"
+                    aria-label={zoomLevelLabel}
                     value={
                         mode === 'custom' && presets.includes(shown)
                             ? String(shown)
@@ -134,16 +149,20 @@ export function ZoomControl({
                         else if (v !== 'custom') onPercent(Number(v));
                     }}
                 >
-                    <option value="width">Fit width · {shown}%</option>
-                    <option value="page">Fit page · {shown}%</option>
+                    <option value="width">
+                        {fitWidthLabel} · {formatPercent(shown)}
+                    </option>
+                    <option value="page">
+                        {fitPageLabel} · {formatPercent(shown)}
+                    </option>
                     {mode === 'custom' && !presets.includes(shown) && (
                         <option value="custom" disabled>
-                            {shown}%
+                            {formatPercent(shown)}
                         </option>
                     )}
                     {presets.map((p) => (
                         <option key={p} value={p}>
-                            {p}%
+                            {formatPercent(p)}
                         </option>
                     ))}
                 </select>

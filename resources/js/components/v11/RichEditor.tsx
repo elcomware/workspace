@@ -1,4 +1,5 @@
 import { useFormat } from '@/lib/format';
+import { msg, useT } from '@/lib/i18n';
 import {
     useId,
     useLayoutEffect,
@@ -153,21 +154,21 @@ export function readEditor(root: HTMLElement) {
 }
 
 const marks: [string, string, LucideIcon][] = [
-    ['bold', 'Bold', Bold],
-    ['italic', 'Italic', Italic],
-    ['underline', 'Underline', Underline],
-    ['strikeThrough', 'Strikethrough', Strikethrough],
-    ['hiliteColor', 'Highlight', Highlighter],
+    ['bold', msg('Bold'), Bold],
+    ['italic', msg('Italic'), Italic],
+    ['underline', msg('Underline'), Underline],
+    ['strikeThrough', msg('Strikethrough'), Strikethrough],
+    ['hiliteColor', msg('Highlight'), Highlighter],
 ];
 const alignments: [string, string, LucideIcon][] = [
-    ['justifyLeft', 'Align left', AlignLeft],
-    ['justifyCenter', 'Centre text', AlignCenter],
-    ['justifyRight', 'Align right', AlignRight],
-    ['justifyFull', 'Justify', AlignJustify],
+    ['justifyLeft', msg('Align left'), AlignLeft],
+    ['justifyCenter', msg('Centre text'), AlignCenter],
+    ['justifyRight', msg('Align right'), AlignRight],
+    ['justifyFull', msg('Justify'), AlignJustify],
 ];
 const lists: [string, string, LucideIcon][] = [
-    ['insertUnorderedList', 'Bulleted list', List],
-    ['insertOrderedList', 'Numbered list', ListOrdered],
+    ['insertUnorderedList', msg('Bulleted list'), List],
+    ['insertOrderedList', msg('Numbered list'), ListOrdered],
 ];
 const all = [...marks, ...lists, ...alignments];
 const shortcuts: Record<string, string> = {
@@ -179,10 +180,10 @@ const shortcuts: Record<string, string> = {
     'Insert link': 'Ctrl+K',
 };
 const styles = [
-    ['p', 'Paragraph'],
-    ['h3', 'Heading'],
-    ['h4', 'Subheading'],
-    ['blockquote', 'Quotation'],
+    ['p', msg('Paragraph')],
+    ['h3', msg('Heading')],
+    ['h4', msg('Subheading')],
+    ['blockquote', msg('Quotation')],
 ];
 const isMac =
     typeof navigator !== 'undefined' &&
@@ -202,13 +203,15 @@ export function RichEditor({
     value,
     onChange,
     heading,
-    label = 'Document text',
+    label,
     maxLength = 24000,
     mergeFields = [],
     typeface,
     pageBreaks = false,
 }: EditorProps) {
     const formatter = useFormat();
+    const { t, tc } = useT();
+    const editorLabel = label ?? t('Document text');
     const id = useId();
     const editor = useRef<HTMLDivElement>(null);
     const area = useRef<HTMLDivElement>(null);
@@ -225,6 +228,7 @@ export function RichEditor({
     const plain = plainBody(value);
     const countWords = (s: string) =>
         s.trim().split(/\s+/).filter(Boolean).length;
+    const words = countWords(plain);
     useLayoutEffect(() => {
         const root = area.current;
         if (!root) {
@@ -323,7 +327,9 @@ export function RichEditor({
         const next = readEditor(root);
         if (next.length > maxLength) {
             warn(
-                'That edit exceeds the character limit. Shorten the selection or paste less text.',
+                msg(
+                    'That edit exceeds the character limit. Shorten the selection or paste less text.',
+                ),
             );
             root.innerHTML = bodyHTML(value, 'edit');
             range.current = null;
@@ -369,7 +375,8 @@ export function RichEditor({
     }
     function applyLink() {
         const href = validLink(url ?? '');
-        if (!href) return warn('Enter a full http, https or mailto address.');
+        if (!href)
+            return warn(msg('Enter a full http, https or mailto address.'));
         restore();
         const sel = window.getSelection();
         if (!sel || sel.isCollapsed) {
@@ -382,18 +389,16 @@ export function RichEditor({
         sync();
     }
     function control(
-        title: string,
+        key: string,
         Icon: LucideIcon,
         fn: () => void,
         pressed?: boolean,
     ) {
-        const shortcut = shortcuts[title]?.replace(
-            'Ctrl',
-            isMac ? '⌘' : 'Ctrl',
-        );
+        const title = t(key);
+        const shortcut = shortcuts[key]?.replace('Ctrl', isMac ? '⌘' : 'Ctrl');
         return (
             <button
-                key={title}
+                key={key}
                 type="button"
                 aria-label={title}
                 aria-pressed={pressed}
@@ -433,7 +438,11 @@ export function RichEditor({
             ref={editor}
             role={expanded ? 'dialog' : undefined}
             aria-modal={expanded || undefined}
-            aria-label={expanded ? label + ' focus mode' : undefined}
+            aria-label={
+                expanded
+                    ? t(':label focus mode', { label: editorLabel })
+                    : undefined
+            }
             className={'ew-editor' + (expanded ? ' re-large' : '')}
             onKeyDown={(e) => {
                 if (expanded && e.key === 'Tab') {
@@ -458,10 +467,10 @@ export function RichEditor({
             }}
         >
             <div className="re-bar">
-                {heading ?? <span id={id}>{label}</span>}
+                {heading ?? <span id={id}>{editorLabel}</span>}
                 <div className="re-set">
                     {control(
-                        'Source mode',
+                        msg('Source mode'),
                         Code2,
                         () => {
                             showSource(!source);
@@ -471,7 +480,7 @@ export function RichEditor({
                         source,
                     )}
                     {control(
-                        expanded ? 'Exit focus mode' : 'Focus mode',
+                        expanded ? msg('Exit focus mode') : msg('Focus mode'),
                         expanded ? Minimize2 : Maximize2,
                         () => enlarge(!expanded),
                         expanded,
@@ -481,11 +490,12 @@ export function RichEditor({
             {source ? (
                 <div className="re-code">
                     <p>
-                        Use ## for headings, - for bullets and 1. for numbered
-                        lists. Supported tags include b, i, u, s, mark and a.
+                        {t(
+                            'Use ## for headings, - for bullets and 1. for numbered lists. Supported tags include b, i, u, s, mark and a.',
+                        )}
                     </p>
                     <textarea
-                        aria-label={label + ' source'}
+                        aria-label={t(':label source', { label: editorLabel })}
                         value={value}
                         maxLength={maxLength}
                         onChange={(e) => onChange(e.target.value)}
@@ -496,20 +506,20 @@ export function RichEditor({
                     <div
                         className="re-tools"
                         role="group"
-                        aria-label="Formatting"
+                        aria-label={t('Formatting')}
                     >
                         <div className="re-set">
-                            {control('Undo', Undo2, () => run('undo'))}
-                            {control('Redo', Redo2, () => run('redo'))}
+                            {control(msg('Undo'), Undo2, () => run('undo'))}
+                            {control(msg('Redo'), Redo2, () => run('redo'))}
                         </div>
                         <select
-                            aria-label="Paragraph style"
+                            aria-label={t('Paragraph style')}
                             value={style}
                             onChange={(e) => run('formatBlock', e.target.value)}
                         >
                             {styles.map(([tag, name]) => (
                                 <option value={tag} key={tag}>
-                                    {name}
+                                    {t(name)}
                                 </option>
                             ))}
                         </select>
@@ -518,25 +528,25 @@ export function RichEditor({
                         {tools(alignments)}
                         <div className="re-set">
                             {control(
-                                'Insert link',
+                                msg('Insert link'),
                                 Link2,
                                 linkPanel,
                                 url !== null || active.includes('createLink'),
                             )}
-                            {control('Remove link', Unlink, () =>
+                            {control(msg('Remove link'), Unlink, () =>
                                 run('unlink'),
                             )}
                             {pageBreaks &&
-                                control('Page break', FileDown, () =>
+                                control(msg('Page break'), FileDown, () =>
                                     run('insertHorizontalRule'),
                                 )}
-                            {control('Clear formatting', Eraser, () =>
+                            {control(msg('Clear formatting'), Eraser, () =>
                                 run('removeFormat'),
                             )}
                         </div>
                         {mergeFields.length > 0 && (
                             <select
-                                aria-label="Insert a merge field"
+                                aria-label={t('Insert a merge field')}
                                 value=""
                                 onChange={(e) => {
                                     if (e.target.value)
@@ -546,7 +556,7 @@ export function RichEditor({
                                         );
                                 }}
                             >
-                                <option value="">Insert field</option>
+                                <option value="">{t('Insert field')}</option>
                                 {mergeFields.map((k) => (
                                     <option key={k} value={k}>
                                         {k}
@@ -561,7 +571,7 @@ export function RichEditor({
                                 ref={urlInput}
                                 type="url"
                                 placeholder="https://…"
-                                aria-label="Link address"
+                                aria-label={t('Link address')}
                                 value={url}
                                 onKeyDown={(e) => {
                                     if (e.key === 'Enter') {
@@ -572,9 +582,9 @@ export function RichEditor({
                                 onChange={(e) => changeURL(e.target.value)}
                             />
                             <button type="button" onClick={applyLink}>
-                                Apply link
+                                {t('Apply link')}
                             </button>
-                            {control('Cancel link', X, linkPanel)}
+                            {control(msg('Cancel link'), X, linkPanel)}
                         </div>
                     )}
                     <div
@@ -585,7 +595,7 @@ export function RichEditor({
                         role="textbox"
                         aria-multiline="true"
                         aria-labelledby={heading ? undefined : id}
-                        aria-label={heading ? label : undefined}
+                        aria-label={heading ? editorLabel : undefined}
                         spellCheck
                         style={{ '--re-type': typeface } as CSSProperties}
                         onInput={sync}
@@ -614,15 +624,19 @@ export function RichEditor({
             )}
             {problem && (
                 <p className="re-warning" role="alert">
-                    {problem}
+                    {t(problem)}
                 </p>
             )}
             <div className="re-count">
                 <span>
                     {selectedCount && !source
-                        ? selectedCount + ' selected · '
+                        ? t(':count selected', {
+                              count: formatter.number(selectedCount),
+                          }) + ' · '
                         : ''}
-                    {countWords(plain)} words
+                    {tc(':number word|:number words', words, {
+                        number: formatter.number(words),
+                    })}
                 </span>
                 <span>
                     {formatter.number(value.length)} /{' '}
