@@ -82,6 +82,8 @@ html[data-theme='dark'] {
 
 /* Tinted icon tile: <span class="v-icon-tile"><Icon/></span>. Add a tone class for a fixed colour. */
 .v-icon-tile {
+    --ws-soft: color-mix(in srgb, var(--ws) 12%, var(--surface));
+    --ws-line: color-mix(in srgb, var(--ws) 35%, transparent);
     display: inline-grid;
     place-items: center;
     width: 2.25rem;
