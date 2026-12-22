@@ -34,6 +34,13 @@ const assigned = (c: Ctx, plan: Plan) =>
     plan.tasks.filter(
         (t) => t.status !== 'Done' && t.assignee === c.currentMemberId,
     ).length;
+const hasFullPlanAccess = (c: Ctx, plan: Plan) =>
+    c.hr ||
+    plan.owner === c.currentMemberId ||
+    (c.currentEmployeeId !== null &&
+        (plan.employee === c.currentEmployeeId ||
+            c.staff.find((m) => m.id === plan.employee)?.manager ===
+                c.currentEmployeeId));
 const stateName = (plan: Plan) =>
     plan.tasks.length > 0 && plan.tasks.every((t) => t.status === 'Done')
         ? 'Complete'
@@ -108,7 +115,11 @@ export function OnboardingSummary({
                     <ClipboardCheck size={19} />
                     <h3>Onboarding</h3>
                     {plan && (
-                        <span className="suite-pill">{stateName(plan)}</span>
+                        <span className="suite-pill">
+                            {hasFullPlanAccess(c, plan)
+                                ? stateName(plan)
+                                : 'Your assignments'}
+                        </span>
                     )}
                 </div>
                 {plan && <strong>Owner · {c.member(plan.owner)}</strong>}
@@ -420,10 +431,7 @@ function PlanDetail({ c, plan }: { c: Ctx; plan: Plan }) {
     const formatter = useFormat();
     const colleague = c.staff.find((m) => m.id === plan.employee);
     const manage = c.hr || plan.owner === c.currentMemberId;
-    const partial =
-        !manage &&
-        plan.employee !== c.currentEmployeeId &&
-        colleague?.manager !== c.currentEmployeeId;
+    const partial = !hasFullPlanAccess(c, plan);
     const [edit, setEdit] = useState<string>('');
     const [mine, setMine] = useState(false);
     const close = () => setEdit('');
@@ -648,12 +656,7 @@ export function Onboarding({ c, employee }: Props) {
     const all = plans.flatMap((r) => r.tasks);
     const rows = plans.map((r) => ({
         ...r,
-        full:
-            c.hr ||
-            r.employee === c.currentEmployeeId ||
-            r.owner === c.currentMemberId ||
-            c.staff.find((m) => m.id === r.employee)?.manager ===
-                c.currentEmployeeId,
+        full: hasFullPlanAccess(c, r),
     }));
     return (
         <>
