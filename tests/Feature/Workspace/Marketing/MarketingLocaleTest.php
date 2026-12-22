@@ -35,6 +35,10 @@ REGEX, File::get($source), $matches);
         ->and($french['Campaign planned'])->toBe('Planifiée')
         ->and($french['Campaign ready'])->toBe('Prête')
         ->and($french['Campaign complete'])->toBe('Terminée')
+        ->and($english['Campaign channel: Email'])->toBe('Email')
+        ->and($english['Campaign channel: Website'])->toBe('Website')
+        ->and($french['Campaign channel: Email'])->toBe('E-mail')
+        ->and($french['Campaign channel: Website'])->toBe('Site web')
         ->and(trans_choice('Marked :count campaign ready|Marked :count campaigns ready', 1, [], 'fr'))->toBe('1 campagne prête')
         ->and(trans_choice('Marked :count campaign ready|Marked :count campaigns ready', 2, [], 'fr'))->toBe('2 campagnes prêtes');
 });
