@@ -42,11 +42,14 @@ final class OrganizationController
 
         return Inertia::render('access/organizations', [
             'organizations' => $organizations,
+            'canCreateOrganization' => config('workspace.web_organization_creation') === true,
         ]);
     }
 
     public function store(Request $request, BootstrapOrganization $action): RedirectResponse
     {
+        abort_unless(config('workspace.web_organization_creation') === true, 403);
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:160'],
             'slug' => ['nullable', 'string', 'max:80', 'regex:/^[a-z0-9-]+$/', 'unique:organizations,slug'],
