@@ -36,23 +36,37 @@ const uuid =
     /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const token = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
 
+const acquisitionFields = [
+    ['utm_source', 'utmSource'],
+    ['utm_medium', 'utmMedium'],
+    ['utm_campaign', 'utmCampaign'],
+] as const;
+
+/** The same explicit, bounded fields used by the Contact brief submission. */
+export function briefAcquisitionQuery(search: URLSearchParams) {
+    const allowed = new URLSearchParams();
+    const campaign = search.get('campaign');
+    if (campaign && uuid.test(campaign))
+        allowed.set('campaign', campaign.toLowerCase());
+    for (const [query] of acquisitionFields) {
+        const value = search.get(query);
+        if (value && token.test(value)) allowed.set(query, value.toLowerCase());
+    }
+    return allowed;
+}
+
 export function briefAttribution(
     search: URLSearchParams,
     referrer: string,
     siteOrigin: string,
 ) {
     const tracking: Record<string, string> = {};
-    const campaign = search.get('campaign');
-    if (campaign && uuid.test(campaign))
-        tracking.campaignCode = campaign.toLowerCase();
-
-    for (const [query, key] of [
-        ['utm_source', 'utmSource'],
-        ['utm_medium', 'utmMedium'],
-        ['utm_campaign', 'utmCampaign'],
-    ]) {
-        const value = search.get(query);
-        if (value && token.test(value)) tracking[key] = value.toLowerCase();
+    const allowed = briefAcquisitionQuery(search);
+    const campaign = allowed.get('campaign');
+    if (campaign) tracking.campaignCode = campaign;
+    for (const [query, key] of acquisitionFields) {
+        const value = allowed.get(query);
+        if (value) tracking[key] = value;
     }
 
     try {
