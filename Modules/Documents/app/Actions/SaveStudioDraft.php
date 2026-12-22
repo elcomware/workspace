@@ -28,13 +28,51 @@ final class SaveStudioDraft
     /**
      * @param  array<string, mixed>  $draft  the complete draft (kind, title, body, recipient, brand…)
      */
-    public function handle(Organization $organization, Membership $actor, ?Document $document, array $draft, bool $ready, ?int $baseRevision = null): DocumentVersion
+    public function handle(Organization $organization, Membership $actor, ?Document $document, array $draft, bool $ready, ?int $baseRevision, ?string $createAttempt): DocumentVersion
     {
         $title = trim(is_string($draft['title'] ?? null) ? $draft['title'] : '');
         $kind = trim(is_string($draft['kind'] ?? null) ? $draft['kind'] : 'Letter');
         $status = $ready ? 'review' : 'draft';
 
-        return DB::transaction(function () use ($organization, $actor, $document, $draft, $ready, $baseRevision, $title, $kind, $status): DocumentVersion {
+        return DB::transaction(function () use ($organization, $actor, $document, $draft, $ready, $baseRevision, $createAttempt, $title, $kind, $status): DocumentVersion {
+            $fingerprint = null;
+            if ($document === null) {
+                if ($createAttempt === null) {
+                    throw ValidationException::withMessages(['create_attempt' => __('A save attempt is required to create a draft.')]);
+                }
+
+                // The creator row exists before the first document. A retry
+                // cannot inspect the attempt until the initial write commits
+                // or rolls back, even when its HTTP response was interrupted.
+                Membership::query()
+                    ->where('organization_id', $organization->id)
+                    ->whereKey($actor->id)
+                    ->where('status', 'active')
+                    ->lockForUpdate()
+                    ->firstOrFail(['id']);
+
+                $fingerprint = hash('sha256', json_encode(self::canonicalPayload([
+                    'ready' => $ready,
+                    'draft' => $draft,
+                ]), JSON_THROW_ON_ERROR));
+                $prior = Document::query()
+                    ->where('organization_id', $organization->id)
+                    ->where('owner_id', $actor->id)
+                    ->where('studio_create_attempt', $createAttempt)
+                    ->first();
+                if ($prior !== null) {
+                    if ($prior->studio_create_fingerprint !== $fingerprint) {
+                        throw ValidationException::withMessages(['create_attempt' => __('This save attempt already created a draft. Check the library before trying again.')]);
+                    }
+
+                    return DocumentVersion::query()
+                        ->where('organization_id', $organization->id)
+                        ->where('document_id', $prior->id)
+                        ->where('revision', 1)
+                        ->firstOrFail();
+                }
+            }
+
             $media = app(MediaSelections::class);
             $refs = [];
             if (! empty($draft['brand']['logoMedia']['id'])) {
@@ -63,21 +101,19 @@ final class SaveStudioDraft
                     ->where('document_id', $document->id)
                     ->orderByDesc('revision')
                     ->firstOrFail();
-                $document->forceFill(['status' => $status])->save();
+                $document->forceFill([
+                    'status' => $status,
+                    'studio_create_attempt' => $createAttempt,
+                    'studio_create_fingerprint' => $fingerprint,
+                ])->save();
             } else {
-                $latest = DocumentVersion::query()
-                    ->where('organization_id', $organization->id)
-                    ->where('document_id', $document->id)
-                    ->max('revision');
-                if ($baseRevision !== null && is_numeric($latest) && (int) $latest !== $baseRevision) {
-                    throw ValidationException::withMessages(['revision' => 'A newer version exists. Reopen it from the library or save a copy.']);
-                }
-                $document->forceFill(['title' => $title, 'kind' => $kind])->save();
                 $version = $this->version->handle($organization, $actor, $document, [
                     'content' => $draft,
                     'output_id' => null,
                     'status' => $status,
-                ]);
+                    'title' => $title,
+                    'kind' => $kind,
+                ], $baseRevision);
             }
 
             $media->sync($actor, 'document_version', $version->id, 'studio', $refs);
@@ -90,5 +126,17 @@ final class SaveStudioDraft
 
             return $version;
         });
+    }
+
+    private static function canonicalPayload(mixed $value): mixed
+    {
+        if (! is_array($value)) {
+            return $value;
+        }
+        if (! array_is_list($value)) {
+            ksort($value);
+        }
+
+        return array_map(self::canonicalPayload(...), $value);
     }
 }
