@@ -9,3 +9,6 @@ Records complete statement evidence only after explicitly confirmed, exact match
 
 ## Remaining verification
 Independent exact review, PostgreSQL competing confirmation and permission-revocation during lock race, full CI, no production data or live rates. This is one reconciliation evidence workflow, not an end-to-end bank import or accounting close.
+
+### Independent review correction
+The confirmation now replaces the prior comparison with the exact fresh receipt-bound report, before the confirmation becomes available. The existing report headings and rows display updated imported total/inflows/outflows, ledger and match facts; focus moves to updated heading and the confirmation notice directs review. Browser regression inserts an offsetting pair of fully matched synthetic posted rows between comparison and Check: old imported-row count 1, new count 3, unchanged opening/closing. Verified 3 shown before confirm, recorded one row, then viewed FR390 history without overflow or JS error. Whole types/SSR success, full hosted CI rerun pending. PostgreSQL lock races still pending.

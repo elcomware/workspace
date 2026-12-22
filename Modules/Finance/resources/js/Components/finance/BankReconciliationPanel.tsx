@@ -3,14 +3,8 @@ import { Button } from '@/components/v11/Button';
 import { HelpTip } from '@/components/v11/HelpTip';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
+import type { Preview } from './BankStatementComparison';
 
-type Compared = {
-    entityId: number;
-    bank: { id: number };
-    from: string;
-    through: string;
-    statement: { opening: string; closing: string };
-};
 type RecordRow = {
     id: number;
     from: string;
@@ -25,6 +19,7 @@ type Result = {
     eligible: boolean;
     reason: string | null;
     receipt: string | null;
+    report: Preview;
 };
 
 function csrf() {
@@ -37,9 +32,11 @@ function csrf() {
 export function BankReconciliationPanel({
     base,
     report,
+    onPreview,
 }: {
     base: string;
-    report: Compared;
+    report: Preview;
+    onPreview: (report: Preview) => void;
 }) {
     const { t } = useT(),
         f = useFormat();
@@ -117,12 +114,24 @@ export function BankReconciliationPanel({
                 return;
             }
             const data: Result = await res.json();
+            // Confirmation must show the exact freshly captured report, never an older comparison.
+            if (
+                data.report?.entityId !== report.entityId ||
+                data.report?.bank?.id !== report.bank.id ||
+                data.report.from !== report.from ||
+                data.report.through !== report.through ||
+                data.report.statement.opening !== report.statement.opening ||
+                data.report.statement.closing !== report.statement.closing ||
+                (data.eligible && data.report.ledger.state !== 'available')
+            )
+                throw new Error('review mismatch');
+            onPreview(data.report);
             setReceipt(
                 data.eligible && data.receipt ? data.receipt : undefined,
             );
             setNotice(
                 data.eligible
-                    ? t('Evidence ready to record.')
+                    ? t('Review the updated balances above before recording.')
                     : t(
                           data.reason === 'overlap'
                               ? 'A reconciliation already covers this period.'

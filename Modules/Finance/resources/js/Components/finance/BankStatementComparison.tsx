@@ -34,7 +34,7 @@ export type ComparisonAvailability = 'available' | 'requires_postgresql';
 
 export type ComparisonBank = { id: number; name: string; currency: string };
 
-type Preview = {
+export type Preview = {
     entityId: number;
     bank: { id: number; name: string; currency: string };
     from: string;
@@ -470,6 +470,7 @@ export function BankStatementComparison({
                         ])}
                         base={base}
                         report={report}
+                        onPreview={setReport}
                     />
                 </section>
             )}

@@ -1502,6 +1502,7 @@
     "Review submitted vouchers before recording a payment.": "Vérifiez les bordereaux soumis avant de saisir un paiement.",
     "Review the bonus and deductions. Values must be whole FCFA and net pay cannot be negative.": "Vérifiez la prime et les retenues : montants entiers en FCFA et net positif ou nul.",
     "Review the difference and unclassified accounts before relying on this comparison.": "Vérifiez l’écart et les comptes non classés avant d’utiliser cette comparaison.",
+    "Review the updated balances above before recording.": "Vérifiez les soldes actualisés ci-dessus avant d’enregistrer.",
     "Review unavailable": "Examen indisponible",
     "Review unfinished fields": "Vérifier les champs incomplets",
     "Review version": "Examiner la version",
