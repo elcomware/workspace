@@ -20,6 +20,7 @@ it('ships English and French for the words on the converted screens', function (
         $root.'/Modules/People/resources/js/Components/people/PeopleDesk.tsx',
         $root.'/Modules/People/resources/js/Components/people/TeamDesk.tsx',
         $root.'/resources/js/components/v11/DataTable.tsx',
+        $root.'/resources/js/components/v11/charts.tsx',
         $root.'/app/Support/JurisdictionLabels.php',
         $root.'/app/Support/Numbering/NumberPattern.php',
         $root.'/app/Support/Numbering/NumberingSchemes.php',
