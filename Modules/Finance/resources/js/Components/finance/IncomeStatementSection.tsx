@@ -29,6 +29,7 @@ type Line = Amounts & {
     ledger: { current: LedgerScope; prior: LedgerScope };
 };
 type Statement = {
+    xlsxAvailable?: boolean;
     entity: { id: number; name: string; currency: string };
     period: Period;
     prior: Period;
@@ -312,6 +313,15 @@ export function IncomeStatementSection({
               to: report.period.to,
           })
         : '';
+    const xlsx = report?.xlsxAvailable
+        ? base +
+          '/export/profit-and-loss.xlsx?' +
+          new URLSearchParams({
+              entity: String(report.entity.id),
+              from: report.period.from,
+              to: report.period.to,
+          })
+        : undefined;
     return (
         <div
             className="income-statement"
@@ -339,12 +349,25 @@ export function IncomeStatementSection({
                 title={
                     <span className="income-statement-title">
                         {t('Management income statement')}
-                        <HelpTip label={t('About the income statement')}>
+                        <HelpTip
+                            label={t('About the income statement')}
+                            ariaLabel={t('About the income statement')}
+                        >
                             {t('Posted entries only. For management use.')}
+                            {xlsx && (
+                                <>
+                                    {' '}
+                                    {t(
+                                        'Amounts are stored as text to preserve all decimal places.',
+                                    )}
+                                </>
+                            )}
                         </HelpTip>
                     </span>
                 }
-                actions={report && <ManagementReportActions csv={csv} />}
+                actions={
+                    report && <ManagementReportActions csv={csv} xlsx={xlsx} />
+                }
             >
                 {failure !== 'access' && (
                     <form

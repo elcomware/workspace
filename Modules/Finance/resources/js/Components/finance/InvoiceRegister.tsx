@@ -1,5 +1,5 @@
 import { Calculator } from 'lucide-react';
-import { useT } from '@/lib/i18n';
+import { useT, type Translate } from '@/lib/i18n';
 import type { Invoice } from './types';
 import type { BillingState } from './invoice-utils';
 import {
@@ -8,7 +8,6 @@ import {
     hasReviewedBilling,
 } from './billing-read-totals';
 import { DataTable } from '@/components/v11/DataTable';
-import { Tag } from '@/components/v11/OperationsKit';
 import { actionIcons } from '@/components/v11/actionIcons';
 import {
     invoiceNumber,
@@ -17,6 +16,20 @@ import {
     daysOverdue,
     ageing,
 } from './invoice-utils';
+
+function invoiceStatus(value: string, t: Translate): string {
+    switch (value) {
+        case 'Paid':
+            return t('Invoice status: Paid');
+        case 'Void':
+            return t('Invoice status: Void');
+        case 'Draft':
+        case 'Issued':
+            return t(value);
+        default:
+            return value;
+    }
+}
 
 export function InvoiceRegister({
     b,
@@ -62,7 +75,10 @@ export function InvoiceRegister({
 
     return (
         <>
-            <div className="op-aging" aria-label="Receivables by days overdue">
+            <div
+                className="op-aging"
+                aria-label={t('Receivables by days overdue')}
+            >
                 {['Current', '1–30 days', '31–60 days', '61+ days'].map((k) => {
                     const listed = scoped.filter((i) => ageing(i, today) === k);
                     const amount = readOutstanding(listed, frozenAgeing);
@@ -74,9 +90,11 @@ export function InvoiceRegister({
                             onClick={() => setBucket(bucket === k ? '' : k)}
                         >
                             <small>
-                                {k === 'Current'
-                                    ? 'Not yet overdue'
-                                    : k + ' overdue'}{' '}
+                                {t(
+                                    k === 'Current'
+                                        ? 'Not yet overdue'
+                                        : k + ' overdue',
+                                )}{' '}
                                 · {listed.length}
                             </small>
                             <strong>
@@ -105,26 +123,26 @@ export function InvoiceRegister({
                         className="op-link"
                         onClick={() => setIssueNote('')}
                     >
-                        Dismiss
+                        {t('Dismiss')}
                     </button>
                 </p>
             )}
             <DataTable
-                title="Invoices"
-                heading={<h2>Invoice register</h2>}
+                title={t('Invoices')}
+                heading={<h2>{t('Invoice register')}</h2>}
                 tools={
                     bucket && (
                         <button type="button" onClick={() => setBucket('')}>
-                            Show all invoices
+                            {t('Show all invoices')}
                         </button>
                     )
                 }
                 rows={rows}
-                empty="No invoices in this view."
+                empty={t('No invoices in this view.')}
                 columns={[
                     {
                         key: 'title',
-                        label: 'Work billed',
+                        label: t('Work billed'),
                         value: (i) => i.title,
                         render: (i) => (
                             <div>
@@ -144,13 +162,14 @@ export function InvoiceRegister({
                     },
                     {
                         key: 'client',
-                        label: 'Client',
+                        label: t('Client'),
                         value: (i) => i.client || 'Unlinked',
+                        render: (i) => i.client || t('Unlinked'),
                         filter: true,
                     },
                     {
                         key: 'amount',
-                        label: 'Invoice',
+                        label: t('Invoice'),
                         value: (i) => invoiceReadValue(i, 'gross'),
                         render: (i) => invoiceReadLabel(formatter, i, 'gross'),
                         sortable: !hasFrozenRead,
@@ -158,7 +177,7 @@ export function InvoiceRegister({
                     },
                     {
                         key: 'outstanding',
-                        label: 'Balance',
+                        label: t('Balance'),
                         value: (i) =>
                             i.status === 'Draft'
                                 ? ''
@@ -172,14 +191,18 @@ export function InvoiceRegister({
                     },
                     {
                         key: 'due',
-                        label: 'Due',
+                        label: t('Due'),
                         value: (i) => i.due,
                         render: (i) => (
                             <div>
                                 {formatter.date(i.due)}
                                 {daysOverdue(i, today) > 0 && (
                                     <small className="op-error">
-                                        {daysOverdue(i, today)} days overdue
+                                        {t(':count days overdue', {
+                                            count: formatter.number(
+                                                daysOverdue(i, today),
+                                            ),
+                                        })}
                                     </small>
                                 )}
                             </div>
@@ -187,10 +210,17 @@ export function InvoiceRegister({
                     },
                     {
                         key: 'status',
-                        label: 'Status',
+                        label: t('Status'),
                         filter: true,
                         value: (i) => i.status,
-                        render: (i) => <Tag>{i.status}</Tag>,
+                        facetLabel: (value) => invoiceStatus(value, t),
+                        render: (i) => (
+                            <span
+                                className={`op-tag ${i.status === 'Paid' ? 'op-good' : i.status === 'Issued' ? 'op-warm' : ''}`}
+                            >
+                                {invoiceStatus(i.status, t)}
+                            </span>
+                        ),
                     },
                 ]}
                 actions={(i) => [
@@ -198,7 +228,7 @@ export function InvoiceRegister({
                         ? [
                               {
                                   icon: actionIcons.edit,
-                                  label: 'Edit draft',
+                                  label: t('Edit draft'),
                                   run: () => open(i),
                               },
                               {
@@ -208,7 +238,7 @@ export function InvoiceRegister({
                               },
                               {
                                   icon: actionIcons.send,
-                                  label: 'Issue invoice',
+                                  label: t('Issue invoice'),
                                   run: () => setIssuing([i]),
                               },
                           ]
@@ -228,26 +258,26 @@ export function InvoiceRegister({
                         ? [
                               {
                                   icon: actionIcons.payment,
-                                  label: 'Record payment',
+                                  label: t('Record payment'),
                                   run: () => setPayment(i),
                               },
                               {
                                   icon: actionIcons.remind,
-                                  label: 'Draft reminder',
+                                  label: t('Draft reminder'),
                                   run: () => remind(i),
                               },
                           ]
                         : []),
                     {
                         icon: actionIcons.print,
-                        label: 'Print / save PDF',
+                        label: t('Print / save PDF'),
                         run: () => setPrinted(i),
                     },
                     ...(client(i) && billing.canProjects
                         ? [
                               {
                                   icon: actionIcons.project,
-                                  label: 'View project',
+                                  label: t('View project'),
                                   run: () => goProject(i.projectId),
                               },
                           ]
@@ -258,7 +288,7 @@ export function InvoiceRegister({
                         ? [
                               {
                                   icon: actionIcons.review,
-                                  label: 'Review selected drafts',
+                                  label: t('Review selected drafts'),
                                   run: (list) => {
                                       const drafts = list.filter(
                                           (i) => i.status === 'Draft',
@@ -266,7 +296,9 @@ export function InvoiceRegister({
                                       setIssueNote(
                                           drafts.length
                                               ? ''
-                                              : 'Select at least one draft to review.',
+                                              : t(
+                                                    'Select at least one draft to review.',
+                                                ),
                                       );
                                       setIssuing(drafts);
                                   },

@@ -14,12 +14,16 @@ final class ManagementWorkbook
     }
 
     /** @param iterable<list<string>> $rows */
-    public function build(iterable $rows): string
+    public function build(iterable $rows, string $sheetName = 'Balance sheet'): string
     {
         if (! self::available()) {
             throw new RuntimeException('Native workbook support is unavailable.');
         }
 
+        $sheetName = match ($sheetName) {
+            'Balance sheet', 'Income statement', 'Posted cash movements' => $sheetName,
+            default => throw new RuntimeException('Unsupported workbook sheet.'),
+        };
         $writer = new XMLWriter;
         $writer->openMemory();
         $writer->startDocument('1.0', 'UTF-8', 'yes');
@@ -76,7 +80,7 @@ final class ManagementWorkbook
             $parts = [
                 '[Content_Types].xml' => '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
                 '_rels/.rels' => '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
-                'xl/workbook.xml' => '<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Balance sheet" sheetId="1" r:id="rId1"/></sheets></workbook>',
+                'xl/workbook.xml' => '<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="'.$sheetName.'" sheetId="1" r:id="rId1"/></sheets></workbook>',
                 'xl/_rels/workbook.xml.rels' => '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
                 'xl/worksheets/sheet1.xml' => $sheet,
             ];

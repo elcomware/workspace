@@ -272,29 +272,38 @@ export function localeIssue(c: LocaleConfig): string {
 export function listIssue(
     list: LocaleConfig[],
     defaultLocaleId: string,
+    translate?: (key: string, values?: Record<string, string>) => string,
 ): string {
+    const copy = (key: string) => (translate ? translate(key) : key);
     if (!Array.isArray(list) || !list.length)
-        return 'Include at least one locale.';
+        return copy('Include at least one locale.');
     const ids = new Set<string>();
     const tags = new Set<string>();
     for (const c of list) {
         const issue = localeIssue(c);
-        if (issue) return issue;
+        if (issue) return copy(issue);
         const tag = Intl.getCanonicalLocales(c.tag)[0];
         if (ids.has(c.id) || tags.has(tag))
-            return 'Use different language tags for each locale.';
+            return copy('Use different language tags for each locale.');
         ids.add(c.id);
         tags.add(tag);
     }
     if (!list.some((c) => c.enabled))
-        return 'Keep at least one language visible to visitors.';
+        return copy('Keep at least one language visible to visitors.');
     if (!ids.has(defaultLocaleId))
-        return 'Keep the site’s default language in the list.';
+        return copy('Keep the site’s default language in the list.');
     for (const c of list) {
         if (c.id === defaultLocaleId && c.fallback !== '')
-            return 'The default language cannot fall back to another one.';
+            return copy(
+                'The default language cannot fall back to another one.',
+            );
         if (c.id !== defaultLocaleId && (!c.fallback || !ids.has(c.fallback)))
-            return `${c.label} needs a content fallback from this list.`;
+            return translate
+                ? translate(
+                      ':language needs a content fallback from this list.',
+                      { language: c.label },
+                  )
+                : `${c.label} needs a content fallback from this list.`;
     }
     return '';
 }

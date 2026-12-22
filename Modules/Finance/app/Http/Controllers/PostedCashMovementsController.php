@@ -7,9 +7,14 @@ use App\Models\Organization;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Modules\Finance\Services\AccountingYearNotRecorded;
+use Modules\Finance\Services\Exports\ManagementWorkbook;
 use Modules\Finance\Services\FinanceEntities;
 use Modules\Finance\Services\FiscalCalendar;
+use Modules\Finance\Services\InvalidLedgerRange;
 use Modules\Finance\Services\PostedCashMovements;
+use Modules\Finance\Services\ReportCurrencyMismatch;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** @phpstan-import-type Movement from PostedCashMovements */
@@ -19,7 +24,7 @@ final class PostedCashMovementsController
 
     public function show(Request $request, Organization $organization): JsonResponse
     {
-        return response()->json($this->movements($request, $organization), headers: ['Cache-Control' => 'private, no-store']);
+        return response()->json($this->movements($request, $organization) + ['xlsxAvailable' => ManagementWorkbook::available()], headers: ['Cache-Control' => 'private, no-store']);
     }
 
     public function export(Request $request, Organization $organization): StreamedResponse
@@ -39,6 +44,42 @@ final class PostedCashMovementsController
             }
             fclose($out);
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store']);
+    }
+
+    public function exportWorkbook(Request $request, Organization $organization, ManagementWorkbook $workbook): Response
+    {
+        try {
+            $report = $this->movements($request, $organization);
+        } catch (ValidationException $error) {
+            return response()->json(['message' => $error->getMessage(), 'errors' => $error->errors()], 422, ['Cache-Control' => 'private, no-store']);
+        } catch (ReportCurrencyMismatch|InvalidLedgerRange|AccountingYearNotRecorded $error) {
+            $response = $error->render($request);
+            $response->headers->set('Cache-Control', 'private, no-store');
+
+            return $response;
+        }
+        if (! ManagementWorkbook::available()) {
+            return response(__('Workbook export is unavailable.'), 503, ['Cache-Control' => 'private, no-store']);
+        }
+        try {
+            $rows = (function () use ($report): iterable {
+                yield ['Scope', 'Row type', 'Account code', 'Account name', 'Entity ID', 'Currency', 'From', 'Through', 'Gross inflow', 'Gross outflow', 'Net movement', 'Posted entries'];
+                yield from $this->csvRows($report, false);
+            })();
+            $path = $workbook->build($rows, 'Posted cash movements');
+        } catch (\RuntimeException $error) {
+            report($error);
+
+            return response(__('Workbook export is unavailable.'), 503, ['Cache-Control' => 'private, no-store']);
+        }
+
+        $download = response()->download($path, sprintf('posted-cash-movements-entity-%d-%s-to-%s.xlsx', $report['entityId'], $report['from'], $report['through']), [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Cache-Control' => 'private, no-store',
+        ])->deleteFileAfterSend(true);
+        $download->headers->set('Cache-Control', 'private, no-store');
+
+        return $download;
     }
 
     /** @return Movement */
@@ -65,15 +106,16 @@ final class PostedCashMovementsController
      * @param  Movement  $report
      * @return iterable<list<string>>
      */
-    private function csvRows(array $report): iterable
+    private function csvRows(array $report, bool $csv = true): iterable
     {
+        $cell = static fn (string $value): string => $csv ? self::safeCell($value) : $value;
         $context = [(string) $report['entityId'], $report['currency'], $report['from'], $report['through']];
         $scope = 'Posted cash-account movements (non-statutory)';
         foreach (['total' => $report['total']] + $report['breakdown'] as $kind => $values) {
             yield [$scope, $kind, '', '', ...$context, $values['inflow'], $values['outflow'], $values['net'], (string) $values['entries']];
         }
         foreach ($report['accounts'] as $account) {
-            yield [$scope, 'account', self::safeCell($account['code']), self::safeCell($account['name']), ...$context,
+            yield [$scope, 'account', $cell($account['code']), $cell($account['name']), ...$context,
                 $account['inflow'], $account['outflow'], $account['net'], (string) $account['entries']];
         }
     }
