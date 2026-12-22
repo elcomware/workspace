@@ -98,6 +98,46 @@ final class FinancialConfigurationReviews
         });
     }
 
+    /**
+     * Internal authority only. Call while holding the selected legal entity lock.
+     *
+     * @return array{approvalId:int,fingerprint:string,authorUserId:int,requesterUserId:int,assessment:Assessment}|null
+     */
+    public function approvedAuthority(Organization $org, FinancialConfigurationKind $kind, LegalEntitySummary $entity, int $versionId, FinancialConfigurationVersion $version): ?array
+    {
+        $record = $this->reviews($kind, $org->id, $entity->id, $versionId)->first();
+        if ($record === null) {
+            return null;
+        }
+        $approvalId = (int) $record->approval_id;
+        $fingerprint = (string) $record->fingerprint;
+        $snapshot = self::storedSnapshot((string) $record->snapshot);
+        $approval = $this->approvals->configurationState($org->id, $approvalId, $fingerprint);
+        if ($approval === null || $approval['status'] !== 'approved' || $approval['decidedAt'] === null
+            || $approval['reviewerId'] !== (int) $record->reviewer_id
+            || ! $this->matches($kind, $entity, $version, $versionId, $snapshot, $fingerprint)) {
+            return null;
+        }
+
+        $members = Membership::query()->where('organization_id', $org->id)
+            ->whereIn('id', [$version->authorId, $approval['requesterId'], $approval['reviewerId']])->get(['id', 'user_id'])->keyBy('id');
+        $author = $members->get($version->authorId)?->user_id;
+        $requester = $members->get($approval['requesterId'])?->user_id;
+        $reviewer = $members->get($approval['reviewerId'])?->user_id;
+        if ($author === null || $requester === null || $reviewer === null
+            || $author !== $approval['authorUserId'] || $reviewer === $author || $reviewer === $requester) {
+            return null;
+        }
+
+        /** @var Assessment $assessment */
+        $assessment = $snapshot['assessment'];
+
+        return [
+            'approvalId' => $approvalId, 'fingerprint' => $fingerprint,
+            'authorUserId' => $author, 'requesterUserId' => $requester, 'assessment' => $assessment,
+        ];
+    }
+
     /** @return array<string,mixed> */
     private function viewVersion(Organization $org, Membership $actor, FinancialConfigurationKind $kind, LegalEntitySummary $entity, int $versionId, FinancialConfigurationVersion $version): array
     {
