@@ -7,9 +7,7 @@ use App\Contracts\Access\LegalEntities;
 use App\Contracts\People\EmploymentTerms;
 use App\Models\Membership;
 use App\Models\Organization;
-use App\Support\FiscalYearBounds;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use Modules\Payroll\Models\PayrollEstimateEmployer;
 use Modules\Payroll\Models\PayrollEstimateParameterVersion;
 use stdClass;
@@ -23,6 +21,7 @@ final class ReviewedPayrollDiscovery
         private readonly LegalEntities $entities,
         private readonly EmploymentTerms $terms,
         private readonly ReviewedDraftPayrollEstimates $estimates,
+        private readonly ReviewedPayrollCalendar $calendar,
     ) {}
 
     /** @return array<string,mixed> */
@@ -31,15 +30,16 @@ final class ReviewedPayrollDiscovery
         $actor = $this->estimates->manager($org, $actor, 'payroll.manage');
         $entity = $this->entities->find($org->id, $entityId);
         abort_if($entity === null, 404);
-        $year = FiscalYearBounds::start($assessment, $entity->fiscalYearStartMonth);
-        $yearEnd = $year->copy()->addYear()->subDay();
-        if ($year->year < 1 || $yearEnd->year > 9999) {
-            throw ValidationException::withMessages(['assessment_date' => __('Choose an assessment date within the supported fiscal calendar.')]);
-        }
+        $year = $this->calendar->forDate($org->id, $entity, $assessment);
         $reason = $entity->status !== 'active' ? 'archived_entity' : $this->estimates->blockedReason();
         $today = now()->toDateString();
         $start = min($assessment, $today);
         $end = max($assessment, $today);
+        $reason ??= match (true) {
+            $year === null => 'fiscal_year_unavailable',
+            $start < $year->start || $end > $year->end => 'fiscal_year_boundary',
+            default => null,
+        };
         $assignments = DB::table('payroll_estimate_employers')->where('organization_id', $org->id)
             ->where('legal_entity_id', $entityId)->where('provenance', 'unverified');
         if ($selectedId !== null) {
@@ -65,13 +65,13 @@ final class ReviewedPayrollDiscovery
         $candidateVersions = DB::table('payroll_employer_activations')->where('organization_id', $org->id)->where('legal_entity_id', $entityId)
             ->whereIntegerInRaw('version_id', $activeEmployer->modelKeys())
             ->where('starts_on', '<=', $start)->where('ends_on', '>=', $end)->pluck('version_id')->flip();
-        $contracts = collect($this->terms->estimateChoices($org->id, $scopeIds))->keyBy('id')->map(function (array $choice) use ($org, $entity, $reason, $start, $end, $activeEmployer, $history, $candidateVersions): array {
+        $contracts = collect($this->terms->estimateChoices($org->id, $scopeIds))->keyBy('id')->map(function (array $choice) use ($org, $entity, $year, $reason, $start, $end, $activeEmployer, $history, $candidateVersions): array {
             $id = $choice['id'];
             $version = $activeEmployer->get($id);
-            $isCandidate = $reason === null && $version !== null && $candidateVersions->has($version->id)
+            $isCandidate = $reason === null && $year !== null && $version !== null && $candidateVersions->has($version->id)
                 && $choice['currency'] === $entity->currency && $choice['starts'] <= $start
                 && ($choice['ends'] === null || $choice['ends'] >= $end)
-                && $this->estimates->isEmployerCandidate($org, $entity, $version, $start, $end);
+                && $this->estimates->isEmployerCandidate($org, $entity, $version, $start, $end, $year);
             $hasHistory = $history->has($id);
 
             return [
@@ -102,13 +102,13 @@ final class ReviewedPayrollDiscovery
 
         return [
             'entityId' => $entityId, 'currency' => $entity->currency, 'assessmentDate' => $assessment,
-            'fiscalYearStartsOn' => $year->toDateString(), 'fiscalYearEndsOn' => $yearEnd->toDateString(), 'reason' => $reason,
+            'fiscalYearStartsOn' => $year?->start, 'fiscalYearEndsOn' => $year?->end, 'reason' => $reason,
             'contracts' => array_values($contracts->only($ids)->sortKeys()->all()),
             'selectedContract' => $selectedId === null ? null : $contracts->get($selectedId),
             'nextContractAfter' => $page->count() > self::PAGE ? $ids[self::PAGE - 1] : null,
             'parameters' => $parameters->take(self::PAGE)->map(fn (PayrollEstimateParameterVersion $version): array => [
                 'id' => $version->id, 'code' => $version->code, 'label' => $version->label,
-                'state' => $reason === null && $candidateParameters->has($version->id) && $this->estimates->isParameterCandidate($org, $entity, $version, $start, $end)
+                'state' => $reason === null && $year !== null && $candidateParameters->has($version->id) && $this->estimates->isParameterCandidate($org, $entity, $version, $start, $end, $year)
                     ? 'candidate' : 'not_active',
             ])->values()->all(),
             'nextParameterAfter' => $parameters->count() > self::PAGE ? $parameters[self::PAGE - 1]->code : null,

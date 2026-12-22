@@ -103,6 +103,9 @@ export function ReviewedPayrollDesk({
                 if (!cancel.signal.aborted)
                     setData((old) => ({
                         ...old,
+                        fiscalYearStartsOn: next.fiscalYearStartsOn,
+                        fiscalYearEndsOn: next.fiscalYearEndsOn,
+                        reason: next.reason,
                         selectedContract: next.selectedContract,
                         employerVersions: next.employerVersions,
                         nextEmployerBefore: next.nextEmployerBefore,
@@ -141,7 +144,9 @@ export function ReviewedPayrollDesk({
             });
             const next = await reviewedRequest<PayrollDiscovery>(
                 endpoint + query,
-                { signal: new AbortController().signal },
+                {
+                    signal: new AbortController().signal,
+                },
             );
             setData((old) =>
                 kind === 'contracts'
@@ -191,8 +196,10 @@ export function ReviewedPayrollDesk({
         <div className="payroll-estimate-stack">
             <Panel title={t('Component estimate')}>
                 <p>
-                    {t('Fiscal year')}: {f.date(initial.fiscalYearStartsOn)} –{' '}
-                    {f.date(initial.fiscalYearEndsOn)}{' '}
+                    {t('Fiscal year')}:{' '}
+                    {data.fiscalYearStartsOn && data.fiscalYearEndsOn
+                        ? `${f.date(data.fiscalYearStartsOn)} – ${f.date(data.fiscalYearEndsOn)}`
+                        : t('Fiscal year not recorded')}{' '}
                     <HelpTip label={t('About fiscal years')}>
                         {t(
                             'This follows the employer entity’s financial calendar, not a payroll run period.',
@@ -200,7 +207,15 @@ export function ReviewedPayrollDesk({
                     </HelpTip>
                 </p>
                 {data.reason && (
-                    <p>{t('Payroll estimates are unavailable.')}</p>
+                    <p>
+                        {t(
+                            data.reason === 'fiscal_year_unavailable'
+                                ? 'The fiscal year is not recorded for this date.'
+                                : data.reason === 'fiscal_year_boundary'
+                                  ? 'Choose an assessment date in the current fiscal year.'
+                                  : 'Payroll estimates are unavailable.',
+                        )}
+                    </p>
                 )}
                 {error && (
                     <div>

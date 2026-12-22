@@ -19,6 +19,7 @@ use Modules\Payroll\Models\PayrollEstimateParameterVersion;
 use Modules\People\Models\Employee;
 use Modules\People\Models\EmploymentContract;
 use Modules\People\Models\Position;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 final class ReviewedDraftPayrollEstimateTest extends TestCase
@@ -32,11 +33,27 @@ final class ReviewedDraftPayrollEstimateTest extends TestCase
         $this->travelTo(now()->setDate(2026, 6, 10));
     }
 
-    public function test_exact_fiscal_payroll_history_requires_two_independent_activations(): void
+    /** @return array<string, array{bool}> */
+    public static function calendarModes(): array
+    {
+        return ['legacy fiscal year' => [false], 'confirmed transition stub' => [true]];
+    }
+
+    #[DataProvider('calendarModes')]
+    public function test_exact_fiscal_payroll_history_requires_two_independent_activations(bool $confirmed): void
     {
         [$owner, $org, $actor, $entity] = $this->fixture('reviewed-payroll');
         $term = $this->term($org, $actor, 'PRIVATE-STAFF');
         DB::table('legal_entities')->where('id', $entity->id)->update(['fiscal_year_start_month' => 7]);
+        $yearStart = $confirmed ? '2026-01-01' : '2025-07-01';
+        if ($confirmed) {
+            foreach ([['2026-01-01', '2026-06-30'], ['2026-07-01', '2027-06-30']] as [$start, $end]) {
+                DB::table('entity_accounting_year_windows')->insert([
+                    'organization_id' => $org->id, 'legal_entity_id' => $entity->id, 'starts_on' => $start, 'ends_on' => $end,
+                    'start_month' => 7, 'confirmed_by' => $actor->id, 'confirmed_at' => now(),
+                ]);
+            }
+        }
         $estimate = "/work/{$org->slug}/payroll/reviewed-estimates/contracts/{$term->id}";
         $inputs = ['entity' => $entity->id, 'assessment_date' => '2026-06-10', 'code' => 'example'];
         $this->actingAs($owner);
@@ -86,21 +103,38 @@ final class ReviewedDraftPayrollEstimateTest extends TestCase
                 $this->postJson($url.'/internal-use/activate', $activation)->assertUnprocessable()->assertJsonValidationErrors('review');
                 $term->update(['frequency' => 'monthly']);
             }
+            $this->actingAs($reviewer)->getJson($url.'/internal-use?entity='.$entity->id.'&assessment_date=2025-12-01')->assertOk()
+                ->assertJsonPath('canActivate', true)->assertJsonPath('fiscalYear.start', $yearStart)
+                ->assertJsonPath('fiscalYear.end', '2026-06-30');
             $this->actingAs($reviewer)->postJson($url.'/internal-use/activate', array_replace($activation, ['ends_on' => '2026-07-01']))
                 ->assertUnprocessable()->assertJsonValidationErrors('ends_on');
             $this->postJson($url.'/internal-use/activate', $activation)->assertCreated()
-                ->assertJsonPath('activation.fiscalYearStartsOn', '2025-07-01');
+                ->assertJsonPath('activation.fiscalYearStartsOn', $yearStart)->assertJsonPath('activation.fiscalYearEndsOn', '2026-06-30');
         }
 
         $discovery = "/work/{$org->slug}/payroll/reviewed-estimates/discovery?entity={$entity->id}&assessment_date=2026-06-10&contract_id={$term->id}";
         $this->getJson($discovery)->assertOk()->assertJsonPath('contracts.0.state', 'candidate')
             ->assertJsonPath('parameters.0.state', 'candidate')->assertJsonPath('employerVersions.0.id', $employer->id)
-            ->assertJsonPath('fiscalYearStartsOn', '2025-07-01')->assertDontSee('100.1234')->assertDontSee('Restricted fictional source');
+            ->assertJsonPath('fiscalYearStartsOn', $yearStart)->assertDontSee('100.1234')->assertDontSee('Restricted fictional source');
         $created = $this->postJson($estimate, $inputs)->assertCreated()->assertJsonPath('estimate.base', '100.1234')
-            ->assertJsonPath('estimate.amount', '12.3608')->assertJsonPath('estimate.frequency', 'monthly');
+            ->assertJsonPath('estimate.amount', '12.3608')->assertJsonPath('estimate.frequency', 'monthly')
+            ->assertJsonPath('estimate.fiscalYearStartsOn', $yearStart)->assertJsonPath('estimate.fiscalYearEndsOn', '2026-06-30');
+        $this->postJson($estimate, array_replace($inputs, ['assessment_date' => '2026-07-01']))
+            ->assertUnprocessable()->assertJsonValidationErrors('assessment_date');
         $this->assertStringContainsString('no-store', (string) $created->headers->get('Cache-Control'));
         $this->assertSame($oldContract['base_pay'], $term->refresh()->getRawOriginal('base_pay'));
         $this->assertSame($oldContract['frequency'], $term->getRawOriginal('frequency'));
+
+        if (! $confirmed) {
+            // Simulate the pre-calendar legacy setting changing after both activation snapshots were recorded.
+            DB::table('legal_entities')->where('id', $entity->id)->update(['fiscal_year_start_month' => 1]);
+            $this->getJson($discovery)->assertOk()->assertJsonPath('contracts.0.state', 'history_only')
+                ->assertJsonPath('parameters.0.state', 'not_active');
+            $this->postJson($estimate, $inputs)->assertUnprocessable()->assertJsonValidationErrors('contract_id');
+            $this->getJson($estimate.'?entity='.$entity->id.'&fiscal_year_starts_on='.$yearStart)->assertOk()
+                ->assertJsonCount(1, 'estimates')->assertJsonPath('estimates.0.amount', '12.3608');
+            DB::table('legal_entities')->where('id', $entity->id)->update(['fiscal_year_start_month' => 7]);
+        }
 
         $term->update(['frequency' => 'weekly']);
         $this->postJson($estimate, $inputs)->assertUnprocessable()->assertJsonValidationErrors('contract_id');
@@ -134,7 +168,7 @@ final class ReviewedDraftPayrollEstimateTest extends TestCase
 
         // Changes to the current calendar do not refile old estimates.
         DB::table('legal_entities')->where('id', $entity->id)->update(['fiscal_year_start_month' => 1]);
-        $this->getJson($estimate.'?entity='.$entity->id.'&fiscal_year_starts_on=2026-01-01')->assertOk()->assertJsonCount(0, 'estimates');
+        $this->getJson($estimate.'?entity='.$entity->id.'&fiscal_year_starts_on=2025-12-01')->assertOk()->assertJsonCount(0, 'estimates');
         config(['payroll-estimates.reviewed_draft_estimates' => false]);
         $this->postJson($renewedUrl.'/internal-use/revoke', ['entity' => $entity->id])->assertOk();
         $this->postJson($estimate, $inputs)->assertConflict()->assertJsonPath('reason', 'disabled');
@@ -142,7 +176,7 @@ final class ReviewedDraftPayrollEstimateTest extends TestCase
         $this->postJson($estimate, $inputs)->assertUnprocessable()->assertJsonValidationErrors('contract_id');
         $this->getJson($discovery)->assertOk()->assertJsonPath('contracts.0.state', 'history_only')
             ->assertJsonPath('contracts.0.hasHistory', true);
-        $this->getJson($estimate.'?entity='.$entity->id.'&fiscal_year_starts_on=2025-07-01')->assertOk()
+        $this->getJson($estimate.'?entity='.$entity->id.'&fiscal_year_starts_on='.$yearStart)->assertOk()
             ->assertJsonCount(2, 'estimates')->assertJsonPath('estimates.1.amount', '12.3608')->assertDontSee('PRIVATE-STAFF');
         $this->actingAs($owner)->post("/work/{$org->slug}/access/entities/{$sibling->id}/primary")->assertRedirect();
         $this->post("/work/{$org->slug}/access/entities/{$entity->id}/archive")->assertRedirect();

@@ -443,7 +443,9 @@ function ParameterHistory({
                                         variant="ghost"
                                         aria-label={t(
                                             'Use version :version for estimates',
-                                            { version: parameter.id },
+                                            {
+                                                version: parameter.id,
+                                            },
                                         )}
                                         onClick={() => onUse(parameter)}
                                     >
@@ -932,10 +934,6 @@ export function EstimateDesk({
                         base={base}
                         entity={advocate}
                         today={today}
-                        year={{
-                            start: discovery.fiscalYearStartsOn,
-                            end: discovery.fiscalYearEndsOn,
-                        }}
                         version={activationVersion}
                         closed={(changed) => {
                             setActivationVersion(undefined);

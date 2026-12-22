@@ -14,6 +14,7 @@ export type Activation = {
 };
 export type ActivationState = {
     canActivate: boolean;
+    fiscalYear: { start: string; end: string; startsOn: string } | null;
     reason: ReviewReason;
     activation: Activation | null;
 };
@@ -43,9 +44,9 @@ export type PayrollDiscovery = {
     entityId: number;
     currency: string;
     assessmentDate: string;
-    fiscalYearStartsOn: string;
-    fiscalYearEndsOn: string;
-    reason: ReviewReason;
+    fiscalYearStartsOn: string | null;
+    fiscalYearEndsOn: string | null;
+    reason: ReviewReason | 'fiscal_year_unavailable' | 'fiscal_year_boundary';
     contracts: PayrollContract[];
     selectedContract: PayrollContract | null;
     nextContractAfter: number | null;
