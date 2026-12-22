@@ -4,7 +4,7 @@ import { DateField } from '@/components/v11/DateField';
 import { DataTable } from '@/components/v11/DataTable';
 import { HelpTip } from '@/components/v11/HelpTip';
 import { Panel } from '@/components/v11/Panel';
-import { useFormat } from '@/lib/format';
+import { useFormat, type Formatter } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import {
@@ -15,7 +15,7 @@ import {
     Workflow,
     Plus,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ComponentProps } from 'react';
 import '../../../css/strategy.css';
 
 type View = 'mine' | 'queue' | 'all';
@@ -103,6 +103,11 @@ const pillarKeys: Record<string, string> = {
     process: 'Process',
     purpose: 'Purpose',
 };
+function displayDecimal(fmt: Formatter, value: string | null) {
+    return value === null
+        ? '—'
+        : fmt.decimal(value.replace(/(\.\d*?[1-9])0+$|\.0+$/, '$1'));
+}
 function State({ value }: { value: string }) {
     const { t } = useT();
     return (
@@ -230,6 +235,7 @@ function RemoteChoice({
             <label className="dir-field">
                 {t('Find :name', { name: label })}
                 <input
+                    className="dir-input"
                     value={search}
                     disabled={!enabled}
                     onChange={(e) => {
@@ -239,7 +245,7 @@ function RemoteChoice({
                     maxLength={120}
                 />
             </label>
-            <Combobox
+            <LabelledChoice
                 label={label}
                 value={value}
                 options={choices}
@@ -275,6 +281,14 @@ function RemoteChoice({
                     </Button>
                 </div>
             )}
+        </div>
+    );
+}
+function LabelledChoice(props: ComponentProps<typeof Combobox>) {
+    return (
+        <div className="dir-field">
+            <span>{props.label}</span>
+            <Combobox {...props} />
         </div>
     );
 }
@@ -340,7 +354,7 @@ function NewContribution({
             )}
         >
             <form
-                className="dir-stack"
+                className="dir-stack contribution-create"
                 onSubmit={(e) => {
                     e.preventDefault();
                     form.transform((v) => ({
@@ -355,7 +369,7 @@ function NewContribution({
                     });
                 }}
             >
-                <Combobox
+                <LabelledChoice
                     label={t('Scope')}
                     value={data.scope}
                     options={scopes.result.scopes.map((s) => ({
@@ -413,7 +427,7 @@ function NewContribution({
                         })
                     }
                 />
-                <Combobox
+                <LabelledChoice
                     label={t('Contribution kind')}
                     options={[
                         {
@@ -480,6 +494,7 @@ function NewContribution({
                         <label key={key} className="dir-field">
                             {t(label)}
                             <input
+                                className="dir-input"
                                 value={definition[key]}
                                 required
                                 onChange={(e) => update(key, e.target.value)}
@@ -488,7 +503,7 @@ function NewContribution({
                     ))}
                 </div>
                 <div className="dir-form-row">
-                    <Combobox
+                    <LabelledChoice
                         label={t('Direction')}
                         value={definition.direction}
                         options={[
@@ -498,7 +513,7 @@ function NewContribution({
                         ]}
                         onChange={(v) => update('direction', v)}
                     />
-                    <Combobox
+                    <LabelledChoice
                         label={t('Measurement kind')}
                         value={definition.measurement_kind}
                         options={[
@@ -533,6 +548,7 @@ function NewContribution({
                 <label className="dir-field">
                     {t('Measurement method')}
                     <textarea
+                        className="dir-textarea"
                         value={definition.method}
                         required
                         maxLength={1500}
@@ -583,7 +599,7 @@ function Decision({
                 form.post(base, { preserveScroll: true, onSuccess: onCancel });
             }}
         >
-            <Combobox
+            <LabelledChoice
                 label={t('Decision')}
                 value={form.data.decision}
                 options={[
@@ -595,6 +611,7 @@ function Decision({
             <label className="dir-field">
                 {t('Reason')}
                 <textarea
+                    className="dir-textarea"
                     value={form.data.reason}
                     onChange={(e) => form.setData('reason', e.target.value)}
                     required={form.data.decision === 'returned'}
@@ -709,6 +726,7 @@ function CheckinForm({
                     <label className="dir-field">
                         {t('Numerator')}
                         <input
+                            className="dir-input"
                             inputMode="decimal"
                             value={form.data.entry.numerator}
                             required
@@ -720,6 +738,7 @@ function CheckinForm({
                     <label className="dir-field">
                         {t('Denominator')}
                         <input
+                            className="dir-input"
                             inputMode="decimal"
                             value={form.data.entry.denominator}
                             required
@@ -733,6 +752,7 @@ function CheckinForm({
                 <label className="dir-field">
                     {t('Observed value')} · {definition.unit}
                     <input
+                        className="dir-input"
                         inputMode="decimal"
                         value={form.data.entry.value}
                         required
@@ -743,6 +763,7 @@ function CheckinForm({
             <label className="dir-field">
                 {t('Evidence note')}
                 <textarea
+                    className="dir-textarea"
                     required
                     maxLength={2000}
                     value={form.data.entry.note}
@@ -830,6 +851,7 @@ function RevisionForm({
                             />
                         ) : (
                             <input
+                                className="dir-input"
                                 value={form.data.definition[key]}
                                 required
                                 onChange={(e) => change(key, e.target.value)}
@@ -839,7 +861,7 @@ function RevisionForm({
                 ))}
             </div>
             <div className="dir-form-row">
-                <Combobox
+                <LabelledChoice
                     label={t('Direction')}
                     value={form.data.definition.direction}
                     options={['increase', 'decrease', 'maintain'].map(
@@ -856,7 +878,7 @@ function RevisionForm({
                     )}
                     onChange={(v) => change('direction', v)}
                 />
-                <Combobox
+                <LabelledChoice
                     label={t('Measurement kind')}
                     value={form.data.definition.measurement_kind}
                     options={[
@@ -869,6 +891,7 @@ function RevisionForm({
             <label className="dir-field">
                 {t('Measurement method')}
                 <textarea
+                    className="dir-textarea"
                     required
                     maxLength={1500}
                     value={form.data.definition.method}
@@ -1030,17 +1053,17 @@ function DetailView({
                     </div>
                 }
             >
-                <div className="dir-form-row">
+                <div className="dir-form-row contribution-metrics">
                     <div>
                         <small>{t('Baseline')}</small>
                         <strong>
-                            {detail.baseline} {detail.unit}
+                            {displayDecimal(fmt, detail.baseline)} {detail.unit}
                         </strong>
                     </div>
                     <div>
                         <small>{t('Target')}</small>
                         <strong>
-                            {detail.target} {detail.unit}
+                            {displayDecimal(fmt, detail.target)} {detail.unit}
                         </strong>
                     </div>
                     <div>
@@ -1100,7 +1123,11 @@ function DetailView({
                     }
                 >
                     <p>
-                        {t('Target')}: {detail.validated_definition.target}{' '}
+                        {t('Target')}:{' '}
+                        {displayDecimal(
+                            fmt,
+                            detail.validated_definition.target,
+                        )}{' '}
                         {detail.validated_definition.unit} ·{' '}
                         {fmt.date(detail.validated_definition.starts)} –{' '}
                         {fmt.date(detail.validated_definition.ends)}
@@ -1133,8 +1160,10 @@ function DetailView({
                             </span>
                             <strong>
                                 {item.kind === 'ratio'
-                                    ? item.numerator + ' / ' + item.denominator
-                                    : item.value}{' '}
+                                    ? displayDecimal(fmt, item.numerator) +
+                                      ' / ' +
+                                      displayDecimal(fmt, item.denominator)
+                                    : displayDecimal(fmt, item.value)}{' '}
                                 {item.kind === 'scalar'
                                     ? item.definition.unit
                                     : ''}
@@ -1230,7 +1259,8 @@ function DetailView({
                         {
                             key: 'target',
                             label: t('Target'),
-                            value: (r) => r.target + ' ' + r.unit,
+                            value: (r) =>
+                                displayDecimal(fmt, r.target) + ' ' + r.unit,
                         },
                         {
                             key: 'status',
@@ -1274,7 +1304,7 @@ export default function Contributions({
     const fmt = useFormat();
     const [creating, setCreating] = useState(false);
     return (
-        <div className="dir-root dir-stack">
+        <div className="dir-root dir-stack contribution-workspace">
             <Head
                 title={t('Strategic objectives') + ' — ' + organization.name}
             />
@@ -1418,7 +1448,10 @@ export default function Contributions({
                             {
                                 key: 'target',
                                 label: t('Target'),
-                                value: (r) => r.target + ' ' + r.unit,
+                                value: (r) =>
+                                    displayDecimal(fmt, r.target) +
+                                    ' ' +
+                                    r.unit,
                                 sortable: false,
                             },
                             {

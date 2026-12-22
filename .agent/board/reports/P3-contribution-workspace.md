@@ -1,13 +1,13 @@
 # P3 · Objective workbench
 
-Role-scoped list and detail pages with private employee drafts, current independent reviewer controls, immutable goal and check-in versions, server-paginated search/history, and a scoped draft-creation selector. No authoritative strategic measurement is changed.
+Role-scoped goal and check-in workbench with private employee drafts, current independent reviewer controls, immutable versions, server-paginated search/history, and scoped draft creation. No authoritative strategic measurement is changed.
 
-## Verification so far
+## Verification
 
-- Focused SQLite actual 1 test / 122 assertions, including unauthorized draft publish and revise, shared employee team-parent disclosure, correction identity, paginated scope, bounded 25/500 query and payload, and protected routes.
-- PostgreSQL isolated test before final privacy correction: 1/119. PHPStan passed before final correction; TypeScript with Wayfinder form variants, Vite client/SSR build passed.
-- Actual synthetic browser on 1440 desktop and 390 phone: manager independently approved employee goal; employee saw validated definition, submitted check-in, no self-review control, phone no overflow. Creation picker opens. No actual customer data.
-- Final exact PostgreSQL, independent re-review, browser creation/save and EN/FR dark/light walkthrough and hosted CI remain gates. Do not mark ready yet.
+- Actual SQLite 1 test / 122 assertions; PostgreSQL 17 isolated 1/123; PHPStan 0 errors. Tests cover unauthorized draft publish and revise, shared employee team-parent disclosure, correction identity, paginated scope, bounded 25/500 query and payload, and protected routes.
+- Independent exact source review approved 0464ab1; hosted tests run 51193413833 succeeded.
+- Actual synthetic browser: manager independently approved an employee goal; employee saw validated definition and submitted check-in at 390, no self-review, no overflow. Employee then created a new goal with selected team parent through the rendered form, saved it, reopened it and switched to French dark mode at 390. Document width equalled viewport.
+- Visual inspection revealed joined captions, weak input outlines, missing visible select labels and squeezed phone title. This follow-up corrects those using shared controls and exact localized number formatting. Final screenshots and checks for this follow-up remain to be verified.
 
 ## Limits
 
