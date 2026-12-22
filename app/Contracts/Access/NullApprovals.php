@@ -39,6 +39,11 @@ final class NullApprovals implements Approvals
         return [];
     }
 
+    public function timings(int $organizationId, array $approvalIds): array
+    {
+        return [];
+    }
+
     public function exists(int $organizationId, int $approvalId): bool
     {
         return false;

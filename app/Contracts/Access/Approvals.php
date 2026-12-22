@@ -37,6 +37,14 @@ interface Approvals
      */
     public function statuses(int $organizationId, array $approvalIds): array;
 
+    /**
+     * Tenant-scoped approval states and original request creation times.
+     *
+     * @param  array<int, int|null>  $approvalIds
+     * @return array<int, array{status:string,createdAt:?string}>
+     */
+    public function timings(int $organizationId, array $approvalIds): array;
+
     /** True when the approval exists in the organisation. */
     public function exists(int $organizationId, int $approvalId): bool;
 }

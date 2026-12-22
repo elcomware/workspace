@@ -102,6 +102,21 @@ final class ApprovalDirectory implements Approvals
             ->all();
     }
 
+    public function timings(int $organizationId, array $approvalIds): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $approvalIds))));
+        if ($ids === []) {
+            return [];
+        }
+
+        return ApprovalRequest::query()->where('organization_id', $organizationId)->whereIn('id', $ids)
+            ->get(['id', 'status', 'created_at'])
+            ->mapWithKeys(static fn (ApprovalRequest $approval): array => [$approval->id => [
+                'status' => $approval->status,
+                'createdAt' => $approval->created_at->utc()->toIso8601String(),
+            ]])->all();
+    }
+
     public function exists(int $organizationId, int $approvalId): bool
     {
         return ApprovalRequest::query()

@@ -60,6 +60,7 @@ function buildSections(
     canManagePeople: boolean,
     canAssignTasks: boolean,
     canManageControls: boolean,
+    canViewProcessHealth: boolean,
     url: string,
 ): NavSection[] {
     const work = (module: string, view?: string) =>
@@ -221,10 +222,22 @@ function buildSections(
             links: [
                 {
                     key: 'procurement',
+                    exactOnly: true,
                     label: t('Procurement'),
                     href: work('operations'),
                     icon: ShoppingCart,
                 },
+                ...(org && canViewProcessHealth
+                    ? [
+                          {
+                              key: 'process-health',
+                              label: t('Process health'),
+                              href: work('operations/process-health'),
+                              icon: ClipboardCheck,
+                              ownHeading: true,
+                          },
+                      ]
+                    : []),
             ],
         },
         {
@@ -487,6 +500,7 @@ export function staffNavigation(
         workspace.navigation?.canManagePeople ?? false,
         workspace.navigation?.canAssignTasks ?? false,
         workspace.navigation?.canManageControls ?? false,
+        workspace.navigation?.canViewProcessHealth ?? false,
         url,
     );
     if (!org)
