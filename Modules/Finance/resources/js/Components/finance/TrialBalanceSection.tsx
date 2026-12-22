@@ -18,6 +18,7 @@ export type TrialBalanceData = {
     asAt: string;
     yearStart: string;
     hideEmpty: boolean;
+    explicitFrom: string;
 };
 type Props = {
     shared: FinanceShared;
@@ -45,6 +46,7 @@ export function TrialBalanceSection({
         router.get(
             financeUrl(base, shared.entity.id, 'trial-balance', {
                 as_at: data.asAt,
+                from: data.explicitFrom,
                 hide_empty: data.hideEmpty ? 1 : 0,
                 ...patch,
             }),
@@ -57,19 +59,39 @@ export function TrialBalanceSection({
             },
         );
     const title = t('Trial balance at :date', { date: f.date(data.asAt) });
-    const description = t('Fiscal year from :date · :entity · :currency', {
-        date: f.date(data.yearStart),
-        entity: shared.entity.name,
-        currency: shared.entity.currency,
-    });
-    const csv = `${base}/export/trial-balance?entity=${shared.entity.id}&as_at=${data.asAt}&from=${data.yearStart}`;
+    const description = data.yearStart
+        ? t(
+              data.explicitFrom
+                  ? 'From :date · :entity · :currency'
+                  : 'Fiscal year from :date · :entity · :currency',
+              {
+                  date: f.date(data.yearStart),
+                  entity: shared.entity.name,
+                  currency: shared.entity.currency,
+              },
+          )
+        : `${shared.entity.name} · ${shared.entity.currency}`;
+    const csv = `${base}/export/trial-balance?entity=${shared.entity.id}&as_at=${data.asAt}&from=${data.yearStart}&hide_empty=${data.hideEmpty ? 1 : 0}`;
     const actions = (
         <div className="fw-actions fw-noprint">
             <DateField
                 label={t('As at')}
+                emptyLabel={t('Select a date')}
+                clearLabel={t('Clear date: :label', { label: t('As at') })}
                 value={data.asAt}
                 onChange={(v) => go({ as_at: v })}
             />
+            {(data.explicitFrom ||
+                reportIssue?.code === 'accounting_year_not_recorded' ||
+                reportIssue?.code === 'invalid_ledger_range') && (
+                <DateField
+                    label={t('From')}
+                    emptyLabel={t('Select a date')}
+                    clearLabel={t('Clear date: :label', { label: t('From') })}
+                    value={data.explicitFrom}
+                    onChange={(v) => go({ from: v })}
+                />
+            )}
             <CheckboxField
                 checked={data.hideEmpty}
                 onChange={(checked) => go({ hide_empty: checked ? 1 : 0 })}

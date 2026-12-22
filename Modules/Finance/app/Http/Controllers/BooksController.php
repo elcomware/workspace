@@ -157,7 +157,10 @@ final class BooksController
         $this->viewer($request, $organization);
         $entity = $this->entities->current($request, $organization);
         $request->validate(['as_at' => ['required', 'date_format:Y-m-d'], 'from' => ['required', 'date_format:Y-m-d']]);
-        $trial = $this->reports->trialBalance($organization->id, $entity->id, $request->string('as_at')->toString(), $request->string('from')->toString(), $request->boolean('hide_empty', true));
+        $through = $request->string('as_at')->toString();
+        $from = $request->string('from')->toString();
+        InvalidLedgerRange::check($entity->id, null, $from, $through);
+        $trial = $this->reports->trialBalance($organization->id, $entity->id, $through, $from, $request->boolean('hide_empty', true));
 
         return $this->csv('trial-balance.csv', ['Account', 'Name', 'Opening debit', 'Opening credit', 'Movements debit', 'Movements credit', 'Closing debit', 'Closing credit'], array_map(
             static fn (array $r): array => [$r['code'], $r['name'], $r['open_debit'], $r['open_credit'], $r['move_debit'], $r['move_credit'], $r['close_debit'], $r['close_credit']],

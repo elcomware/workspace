@@ -6,6 +6,8 @@ use App\Contracts\Access\AccessControl;
 use App\Contracts\Access\AuditTrail;
 use App\Contracts\Access\LegalEntities;
 use App\Contracts\Access\LegalEntitySummary;
+use App\Contracts\Calendar\AccountingYears;
+use App\Contracts\Calendar\AccountingYearWindow;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
@@ -28,6 +30,8 @@ final class ReviewedDraftInvoiceTaxEstimates
         private readonly AccessControl $access,
         private readonly AuditTrail $audit,
         private readonly FinancialConfigurationReviews $reviews,
+        private readonly FiscalCalendar $calendar,
+        private readonly AccountingYears $years,
     ) {}
 
     public function blockedReason(): ?string
@@ -51,7 +55,7 @@ final class ReviewedDraftInvoiceTaxEstimates
     }
 
     /** @return array<string,mixed> */
-    public function policyState(Organization $org, Membership $actor, int $entityId, int $versionId): array
+    public function policyState(Organization $org, Membership $actor, int $entityId, int $versionId, ?string $calendarDate = null): array
     {
         $this->manager($org, $actor, 'access.manage');
         $entity = $this->entity($org, $entityId);
@@ -59,12 +63,14 @@ final class ReviewedDraftInvoiceTaxEstimates
         $activation = $this->activations($org, $entityId)->where('version_id', $versionId)->first();
         $authority = $this->authority($org, $entity, $policy);
         $blocked = $this->blockedReason();
+        $date = $calendarDate ?? max(now()->toDateString(), $policy->effective_from->toDateString());
 
         return [
             'canActivate' => $entity->status === 'active' && $blocked === null && $activation === null && $authority !== null
                 && ! in_array($actor->user_id, [$authority['authorUserId'], $authority['requesterUserId']], true)
                 && ($policy->effective_to === null || $policy->effective_to->toDateString() >= now()->toDateString()),
             'reason' => $blocked,
+            'fiscalYear' => $this->calendar->window($org->id, $entityId, $date, $entity->fiscalYearStartMonth),
             'activation' => $activation === null ? null : $this->activationState($org, $entityId, $activation),
         ];
     }
@@ -86,9 +92,8 @@ final class ReviewedDraftInvoiceTaxEstimates
                 || ($policy->effective_to !== null && $end > $policy->effective_to->toDateString())) {
                 throw ValidationException::withMessages(['starts_on' => __('Choose a prospective window within the reviewed version’s effective dates.')]);
             }
-            $fiscalStart = FiscalCalendar::yearStart($start, $entity->fiscalYearStartMonth);
-            $fiscalEnd = $fiscalStart->copy()->addYear()->subDay();
-            if ($end > $fiscalEnd->toDateString()) {
+            $fiscal = $this->calendar->window($org->id, $entityId, $start, $entity->fiscalYearStartMonth);
+            if ($fiscal === null || $end > $fiscal->end) {
                 throw ValidationException::withMessages(['ends_on' => __('The activation must end within one fiscal year.')]);
             }
             $activations = $this->activations($org, $entityId);
@@ -99,7 +104,7 @@ final class ReviewedDraftInvoiceTaxEstimates
                 'organization_id' => $org->id, 'legal_entity_id' => $entityId, 'version_id' => $versionId,
                 'approval_id' => $authority['approvalId'], 'fingerprint' => $authority['fingerprint'],
                 'starts_on' => $start, 'ends_on' => $end, 'activated_by' => $actor->id, 'activated_at' => now(),
-                'fiscal_year_starts_on' => $fiscalStart->toDateString(), 'fiscal_year_ends_on' => $fiscalEnd->toDateString(),
+                'fiscal_year_starts_on' => $fiscal->start, 'fiscal_year_ends_on' => $fiscal->end,
             ]);
             $this->audit->record($org, $actor, 'finance.reviewed_tax_activation.created', 'reviewed_invoice_tax_activation', $id, [
                 'entity_id' => $entityId, 'version_id' => $versionId, 'approval_id' => $authority['approvalId'],
@@ -149,6 +154,15 @@ final class ReviewedDraftInvoiceTaxEstimates
         ];
     }
 
+    public function invoiceCalendar(Organization $org, Membership $actor, int $entityId, int $invoiceId, string $date): ?AccountingYearWindow
+    {
+        $this->manager($org, $actor, 'finance.manage');
+        $entity = $this->entity($org, $entityId);
+        $this->invoice($org, $entityId, $invoiceId);
+
+        return $this->calendar->window($org->id, $entityId, $date, $entity->fiscalYearStartMonth);
+    }
+
     /** @return array<string,mixed> */
     public function estimate(Organization $org, Membership $actor, int $entityId, int $invoiceId, string $treatment, string $date): array
     {
@@ -178,6 +192,14 @@ final class ReviewedDraftInvoiceTaxEstimates
                 || ($policy->effective_to !== null && max($today, $date) > $policy->effective_to->toDateString())
                 || $this->revocations($org, $entityId, (int) $activation->id)->exists()) {
                 self::unavailablePolicy();
+            }
+
+            if ($this->years->baseline($org->id, $entityId) !== null) {
+                $window = $this->years->resolve($org->id, $entityId, min($today, $date));
+                if ($window === null || $window->start !== (string) $activation->fiscal_year_starts_on
+                    || $window->end !== (string) $activation->fiscal_year_ends_on || max($today, $date) > $window->end) {
+                    self::unavailablePolicy();
+                }
             }
 
             $lines = InvoiceLine::query()->where('organization_id', $org->id)->where('invoice_id', $invoiceId)
