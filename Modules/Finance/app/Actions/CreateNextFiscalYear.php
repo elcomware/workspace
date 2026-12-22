@@ -22,12 +22,11 @@ final class CreateNextFiscalYear
 
     public function handle(Organization $organization, Membership $actor, int $entityId): string
     {
-        $entity = $this->entities->find($organization->id, $entityId);
-        if ($entity === null) {
-            throw ValidationException::withMessages(['entity' => 'This legal entity was not found.']);
-        }
-
-        return DB::transaction(function () use ($organization, $actor, $entity): string {
+        return DB::transaction(function () use ($organization, $actor, $entityId): string {
+            $entity = $this->entities->lock($organization->id, $entityId);
+            if ($entity === null || $entity->status !== 'active') {
+                throw ValidationException::withMessages(['entity' => __('Choose an active legal entity.')]);
+            }
             $last = FiscalPeriod::query()->ofEntity($organization->id, $entity->id)->orderByDesc('ends')->first();
             $date = $last instanceof FiscalPeriod ? $last->ends->copy()->addDay()->toDateString() : now()->toDateString();
             $this->calendar->ensureYear($organization->id, $entity->id, $date, $entity->fiscalYearStartMonth);

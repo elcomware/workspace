@@ -43,7 +43,7 @@ type Report = {
 type Result = { key: string } & (
     | { state: 'ready'; report: Report }
     | { state: 'currency'; issue: CurrencyReportIssue }
-    | { state: 'range' | 'access' | 'unavailable' }
+    | { state: 'range' | 'access' | 'unavailable' | 'calendar' }
 );
 type Row = Amounts & { key: string | number; label: ReactNode };
 const columns = ['inflow', 'outflow', 'net', 'entries'] as const;
@@ -173,13 +173,21 @@ export function PostedCashMovementsSection({
                     return;
                 }
                 if (!response.ok) {
+                    const body: { reportIssue?: CurrencyReportIssue } | null =
+                        response.status === 422 ? await response.json() : null;
+                    if (abort.signal.aborted) return;
                     setResult({
                         key,
-                        state: [401, 403, 404].includes(response.status)
-                            ? 'access'
-                            : response.status === 422
-                              ? 'range'
-                              : 'unavailable',
+                        state:
+                            body?.reportIssue?.code ===
+                                'accounting_year_not_recorded' &&
+                            body.reportIssue.entityId === entity.id
+                                ? 'calendar'
+                                : [401, 403, 404].includes(response.status)
+                                  ? 'access'
+                                  : response.status === 422
+                                    ? 'range'
+                                    : 'unavailable',
                     });
                     return;
                 }
@@ -349,6 +357,13 @@ export function PostedCashMovementsSection({
                     <p role="alert" className="fw-notice" data-tone="bad">
                         {t(
                             'Choose valid dates with the start on or before the end, and no future dates.',
+                        )}
+                    </p>
+                )}
+                {current?.state === 'calendar' && (
+                    <p role="alert" className="fw-notice" data-tone="bad">
+                        {t(
+                            'No accounting year is recorded for this date. Choose a start date to run the report.',
                         )}
                     </p>
                 )}

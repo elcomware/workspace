@@ -17,6 +17,13 @@ type LedgerRangeIssue = {
 export type CurrencyReportIssue =
     | LedgerRangeIssue
     | {
+          code: 'accounting_year_not_recorded';
+          entityId: number;
+          accountId: number | null;
+          from: null;
+          through: string;
+      }
+    | {
           code: 'posted_currency_mismatch';
           entityId: number;
           expectedCurrency: string;
@@ -48,6 +55,20 @@ export function CurrencyReportNotice({
                 <p role="alert">
                     {t(
                         'Choose a valid start and end date, with the start no later than the end.',
+                    )}
+                </p>
+            </Panel>
+        );
+
+    if (issue.code === 'accounting_year_not_recorded')
+        return (
+            <Panel
+                className="fw-currency-report"
+                title={t('Accounting year not recorded')}
+            >
+                <p role="alert">
+                    {t(
+                        'No accounting year is recorded for this date. Choose a start date to run the report.',
                     )}
                 </p>
             </Panel>

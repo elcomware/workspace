@@ -18,6 +18,7 @@ export type LedgerData = {
     accountChoices: AccountChoice[];
     accountId: number | null;
     from: string;
+    explicitFrom: string;
     to: string;
     ledger?: {
         opening: string;
@@ -58,7 +59,7 @@ export function LedgerSection({ shared, base, data, reportIssue }: Props) {
         router.get(
             financeUrl(base, shared.entity.id, 'ledger', {
                 account: data.accountId,
-                from: data.from,
+                from: data.explicitFrom,
                 to: data.to,
                 ...patch,
             }),
@@ -99,11 +100,17 @@ export function LedgerSection({ shared, base, data, reportIssue }: Props) {
                     />
                     <DateField
                         label={t('From')}
+                        emptyLabel={t('Select a date')}
+                        clearLabel={t('Clear date: :label', {
+                            label: t('From'),
+                        })}
                         value={dateInput(data.from)}
                         onChange={(v) => go({ from: v, page: 1 })}
                     />
                     <DateField
                         label={t('To')}
+                        emptyLabel={t('Select a date')}
+                        clearLabel={t('Clear date: :label', { label: t('To') })}
                         value={dateInput(data.to)}
                         onChange={(v) => go({ to: v, page: 1 })}
                     />

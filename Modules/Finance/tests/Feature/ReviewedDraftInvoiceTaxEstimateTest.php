@@ -65,6 +65,10 @@ final class ReviewedDraftInvoiceTaxEstimateTest extends TestCase
         [$viewer] = $this->member($org, $actor, 'member');
         $invoice = $this->invoice($org, $actor, $entity);
         DB::table('legal_entities')->where('id', $entity->id)->update(['fiscal_year_start_month' => 7]);
+        DB::table('entity_accounting_year_windows')->insert([
+            'organization_id' => $org->id, 'legal_entity_id' => $entity->id, 'starts_on' => '2026-01-01',
+            'ends_on' => '2026-06-30', 'start_month' => 7, 'confirmed_by' => $actor->id, 'confirmed_at' => now(),
+        ]);
         $policy = $this->tax($org, $entity, $authorMember, to: '2026-07-31');
         $base = "/work/{$org->slug}/finance";
         $review = $base."/tax-estimate-policies/{$policy->id}/review";
@@ -100,9 +104,11 @@ final class ReviewedDraftInvoiceTaxEstimateTest extends TestCase
         DB::table('invoice_tax_policy_versions')->where('id', $policy->id)->update(['source_reference' => 'Fictional drift']);
         $this->postJson($internal.'/activate', $activation)->assertUnprocessable()->assertJsonValidationErrors('review');
         DB::table('invoice_tax_policy_versions')->where('id', $policy->id)->update(['source_reference' => $policy->source_reference]);
-        $this->getJson($internal.'?entity='.$entity->id)->assertOk()->assertJsonPath('canActivate', true);
+        $this->getJson($internal.'?entity='.$entity->id)->assertOk()->assertJsonPath('canActivate', true)
+            ->assertJsonPath('fiscalYear.start', '2026-01-01')->assertJsonPath('fiscalYear.end', '2026-06-30');
+        $this->getJson($internal.'?entity='.$entity->id.'&calendar_date=2025-12-31')->assertOk()->assertJsonPath('fiscalYear', null);
         $this->postJson($internal.'/activate', $activation)->assertCreated()->assertJsonPath('activation.revokedAt', null)
-            ->assertJsonPath('activation.fiscalYearStartsOn', '2025-07-01')->assertJsonPath('activation.fiscalYearEndsOn', '2026-06-30');
+            ->assertJsonPath('activation.fiscalYearStartsOn', '2026-01-01')->assertJsonPath('activation.fiscalYearEndsOn', '2026-06-30');
         $this->postJson($internal.'/activate', $activation)->assertUnprocessable()->assertJsonValidationErrors('review');
         $this->actingAs($finance)->postJson($history, array_replace($estimate, ['assessment_date' => '2026-06-09']))
             ->assertUnprocessable()->assertJsonValidationErrors('policy');
@@ -113,10 +119,13 @@ final class ReviewedDraftInvoiceTaxEstimateTest extends TestCase
             ->assertJsonPath('estimate.calculationBasis.review_fingerprint', $fingerprint);
         $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
         DB::table('legal_entities')->where('id', $entity->id)->update(['fiscal_year_start_month' => 1]);
-        $this->getJson($history.'?entity='.$entity->id.'&fiscal_year_starts_on=2025-07-01')
-            ->assertOk()->assertJsonCount(1, 'estimates')->assertJsonPath('estimates.0.fiscalYearEndsOn', '2026-06-30');
         $this->getJson($history.'?entity='.$entity->id.'&fiscal_year_starts_on=2026-01-01')
+            ->assertOk()->assertJsonCount(1, 'estimates')->assertJsonPath('estimates.0.fiscalYearEndsOn', '2026-06-30');
+        $this->getJson($history.'?entity='.$entity->id.'&fiscal_year_starts_on=2025-07-01')
             ->assertOk()->assertJsonCount(0, 'estimates');
+
+        $this->getJson($history.'?entity='.$entity->id.'&calendar_date=2026-06-10')->assertOk()
+            ->assertJsonPath('fiscalYear.end', '2026-06-30')->assertJsonMissingPath('estimates');
 
         DB::table('invoice_tax_policy_versions')->where('id', $policy->id)->update(['source_reference' => 'Fictional drift after activation']);
         $this->postJson($history, $estimate)->assertUnprocessable()->assertJsonValidationErrors('policy');

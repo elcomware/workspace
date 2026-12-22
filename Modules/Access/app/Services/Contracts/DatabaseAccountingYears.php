@@ -29,6 +29,11 @@ final class DatabaseAccountingYears implements AccountingYears
         return self::project($date, (int) $row->start_month);
     }
 
+    public function timeline(int $organizationId, int $entityId): array
+    {
+        return array_values($this->windows($organizationId, $entityId)->orderBy('starts_on')->get()->map(self::record(...))->all());
+    }
+
     public function baseline(int $organizationId, int $entityId): ?AccountingYearWindow
     {
         $row = $this->windows($organizationId, $entityId)->orderBy('starts_on')->first();

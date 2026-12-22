@@ -20,7 +20,12 @@ final class ReviewedDraftInvoiceTaxEstimateController
     {
         $actor = $this->actor($request, $organization, 'access.manage');
 
-        return self::respond($this->estimates->policyState($organization, $actor, $this->entity($request), $version));
+        $request->validate(['calendar_date' => ['sometimes', 'required', 'date_format:Y-m-d', 'after_or_equal:0002-01-01', 'before_or_equal:9998-12-31']]);
+
+        return self::respond($this->estimates->policyState(
+            $organization, $actor, $this->entity($request), $version,
+            $request->filled('calendar_date') ? $request->string('calendar_date')->toString() : null,
+        ));
     }
 
     public function activate(Request $request, Organization $organization, int $version): JsonResponse
@@ -49,8 +54,15 @@ final class ReviewedDraftInvoiceTaxEstimateController
         $actor = $this->actor($request, $organization, 'finance.manage');
         $request->validate([
             'before' => ['sometimes', 'required', 'integer', 'min:1'],
+            'calendar_date' => ['sometimes', 'required', 'date_format:Y-m-d', 'after_or_equal:0002-01-01', 'before_or_equal:9998-12-31'],
             'fiscal_year_starts_on' => ['sometimes', 'required', 'date_format:Y-m-d', 'after_or_equal:0001-01-01'],
         ]);
+
+        if ($request->filled('calendar_date')) {
+            return self::respond(['fiscalYear' => $this->estimates->invoiceCalendar(
+                $organization, $actor, $this->entity($request), $invoice, $request->string('calendar_date')->toString(),
+            )]);
+        }
 
         return self::respond($this->estimates->history(
             $organization, $actor, $this->entity($request), $invoice,

@@ -5,6 +5,7 @@ namespace Modules\Finance\Services;
 use App\Contracts\Access\LegalEntitySummary;
 use App\Models\Membership;
 use App\Models\Organization;
+use DateTimeImmutable;
 use Illuminate\Http\Request;
 use Modules\Finance\Models\FiscalPeriod;
 use Modules\Finance\Models\LedgerAccount;
@@ -25,6 +26,7 @@ final class FinanceSection
         private readonly JournalList $journals,
         private readonly EntryDetail $entryDetail,
         private readonly LedgerReports $reports,
+        private readonly FiscalCalendar $calendar,
     ) {}
 
     /** @return array<string, mixed> */
@@ -59,17 +61,27 @@ final class FinanceSection
 
         try {
             return $props + ['data' => $this->data($section, $request, $organization, $entity, $permissions, $today, $entry), 'reportIssue' => null];
-        } catch (ReportCurrencyMismatch|InvalidLedgerRange $issue) {
-            $yearStart = FiscalCalendar::yearStart($today, $entity->fiscalYearStartMonth)->toDateString();
+        } catch (ReportCurrencyMismatch|InvalidLedgerRange|AccountingYearNotRecorded $issue) {
+            $explicitFrom = $request->filled('from') ? InvalidLedgerRange::input($request->input('from')) : '';
+            $displayFrom = $issue->from ?? $explicitFrom;
+            if ($displayFrom === '' && $issue instanceof ReportCurrencyMismatch && in_array($section, ['ledger', 'trial-balance'], true)) {
+                $displayFrom = $this->calendar->window($organization->id, $entity->id, $issue->through, $entity->fiscalYearStartMonth)->start ?? '';
+            }
             $filters = match ($section) {
                 'ledger' => [
                     'accountChoices' => $this->accountChoices($organization->id, $entity->id, false),
                     'accountId' => $issue->accountId,
-                    'from' => InvalidLedgerRange::input($request->input('from', $yearStart)),
+                    'from' => $displayFrom,
+                    'explicitFrom' => $explicitFrom,
                     'to' => $issue->through,
                     'entry' => $entry,
                 ],
-                'trial-balance' => ['asAt' => $issue->through, 'yearStart' => $yearStart, 'hideEmpty' => $request->boolean('hide_empty', true)],
+                'trial-balance' => [
+                    'asAt' => $issue->through,
+                    'yearStart' => $displayFrom,
+                    'explicitFrom' => $explicitFrom,
+                    'hideEmpty' => $request->boolean('hide_empty', true),
+                ],
                 'banking' => $canManage ? [
                     'comparisonAccounts' => $this->banking->comparisonAccounts($organization->id, $entity->id),
                     'comparisonAvailability' => $this->banking->comparisonAvailability(),
@@ -89,7 +101,6 @@ final class FinanceSection
     private function data(string $section, Request $request, Organization $organization, LegalEntitySummary $entity, array $permissions, string $today, ?array $entry): array
     {
         $org = $organization->id;
-        $yearStart = FiscalCalendar::yearStart($today, $entity->fiscalYearStartMonth)->toDateString();
         $requestedView = $request->input('view');
         $reportView = is_string($requestedView) && in_array($requestedView, ['income', 'balance', 'cash-flow', 'health', 'projects', 'ratios', 'postings'], true) ? $requestedView : 'income';
 
@@ -101,15 +112,15 @@ final class FinanceSection
                 $entity->currency,
             ),
             'assets' => $this->assets->forEntity($org, $entity->id),
-            'periods' => $this->periods->forEntity($org, $entity->id) + ['today' => $today],
+            'periods' => $this->periods->forEntity($org, $entity->id, $entity->fiscalYearStartMonth) + ['today' => $today],
             'chart' => ['accounts' => $this->chart->accounts($organization, $entity, $today), 'asAt' => $today],
             'invoices' => ['billing' => $this->dashboard->billing($organization, $entity, $permissions, false)],
             'reports' => ['reportView' => $reportView] + (in_array($reportView, ['health', 'projects', 'ratios', 'postings'], true)
                 ? ['billing' => $this->dashboard->billing($organization, $entity, $permissions, true)]
                 : []),
             'journals' => $this->journalsData($request, $organization, $entity) + ['entry' => $entry],
-            'ledger' => $this->ledgerData($request, $organization, $entity, $yearStart, $today) + ['entry' => $entry],
-            'trial-balance' => $this->trialData($request, $org, $entity->id, $yearStart, $today, $entity->currency),
+            'ledger' => $this->ledgerData($request, $organization, $entity, $today) + ['entry' => $entry],
+            'trial-balance' => $this->trialData($request, $org, $entity, $today),
             default => [],
         };
     }
@@ -136,27 +147,36 @@ final class FinanceSection
     }
 
     /** @return array<string, mixed> */
-    private function ledgerData(Request $request, Organization $organization, LegalEntitySummary $entity, string $yearStart, string $today): array
+    private function ledgerData(Request $request, Organization $organization, LegalEntitySummary $entity, string $today): array
     {
-        $from = InvalidLedgerRange::input($request->input('from', $yearStart));
         $to = InvalidLedgerRange::input($request->input('to', $today));
         $accountId = $request->integer('account') ?: null;
+        InvalidLedgerRange::check($entity->id, $accountId, $to, $to);
+        $explicitFrom = $request->has('from') ? InvalidLedgerRange::input($request->input('from')) : null;
+        $from = $explicitFrom
+            ?? $this->calendar->reportStart($organization->id, $entity->id, $to, $entity->fiscalYearStartMonth, $accountId);
         InvalidLedgerRange::check($entity->id, $accountId, $from, $to);
         $ledger = null;
         if ($accountId !== null && LedgerAccount::query()->ofEntity($organization->id, $entity->id)->whereKey($accountId)->exists()) {
             $ledger = $this->reports->ledger($organization->id, $entity->id, $accountId, $from, $to, $request->integer('page', 1), 100, $entity->currency);
         }
 
-        return ['accountChoices' => $this->accountChoices($organization->id, $entity->id, false), 'accountId' => $accountId, 'from' => $from, 'to' => $to, 'ledger' => $ledger];
+        return ['accountChoices' => $this->accountChoices($organization->id, $entity->id, false), 'accountId' => $accountId, 'from' => $from, 'explicitFrom' => $explicitFrom ?? '', 'to' => $to, 'ledger' => $ledger];
     }
 
     /** @return array<string, mixed> */
-    private function trialData(Request $request, int $organizationId, int $entityId, string $yearStart, string $today, string $currency): array
+    private function trialData(Request $request, int $organizationId, LegalEntitySummary $entity, string $today): array
     {
         $asAt = $this->date($request->input('as_at'), $today);
         $hide = $request->boolean('hide_empty', true);
+        $from = $request->filled('from') ? InvalidLedgerRange::input($request->input('from')) : null;
+        $yearStart = $from ?? $this->calendar->reportStart($organizationId, $entity->id, $asAt, $entity->fiscalYearStartMonth);
+        InvalidLedgerRange::check($entity->id, null, $yearStart, $asAt);
 
-        return ['trial' => $this->reports->trialBalance($organizationId, $entityId, $asAt, $yearStart, $hide, $currency), 'asAt' => $asAt, 'yearStart' => $yearStart, 'hideEmpty' => $hide];
+        return [
+            'trial' => $this->reports->trialBalance($organizationId, $entity->id, $asAt, $yearStart, $hide, $entity->currency),
+            'asAt' => $asAt, 'yearStart' => $yearStart, 'explicitFrom' => $from ?? '', 'hideEmpty' => $hide,
+        ];
     }
 
     /** @return array<int, array{value: int, label: string, postable: bool, active: bool}> */
@@ -169,6 +189,11 @@ final class FinanceSection
 
     private function date(mixed $value, string $fallback): string
     {
-        return is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1 ? $value : $fallback;
+        if (! is_string($value) || preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) !== 1 || str_starts_with($value, '0000-')) {
+            return $fallback;
+        }
+        $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+
+        return $parsed !== false && $parsed->format('Y-m-d') === $value ? $value : $fallback;
     }
 }

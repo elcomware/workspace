@@ -7,12 +7,12 @@ use Illuminate\Support\Facades\DB;
 /** The overview of an entity's books: the four numbers, what needs attention, cash by month, latest entries. */
 final class OverviewData
 {
-    public function __construct(private readonly LedgerReports $reports) {}
+    public function __construct(private readonly LedgerReports $reports, private readonly FiscalCalendar $calendar) {}
 
     /** @return array<string, mixed> */
     public function forEntity(int $organizationId, int $entityId, string $today, int $fiscalStartMonth, ?string $expectedCurrency = null): array
     {
-        $yearStart = FiscalCalendar::yearStart($today, $fiscalStartMonth)->toDateString();
+        $yearStart = $this->calendar->reportStart($organizationId, $entityId, $today, $fiscalStartMonth);
 
         return [
             'headline' => $this->reports->headline($organizationId, $entityId, $today, $yearStart, $expectedCurrency),
