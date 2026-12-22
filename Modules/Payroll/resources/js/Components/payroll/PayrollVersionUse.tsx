@@ -18,14 +18,12 @@ export function PayrollVersionUse({
     base,
     entity,
     today,
-    year,
     version,
     closed,
 }: {
     base: string;
     entity: { id: number; name: string };
     today: string;
-    year: { start: string; end: string };
     version: VersionSelection;
     closed: (changed: boolean) => void;
 }) {
@@ -38,13 +36,10 @@ export function PayrollVersionUse({
         '/' +
         version.id +
         '/internal-use';
-    const first =
-        [today, year.start, version.effectiveFrom].sort().at(-1) ?? today;
-    const last = [year.end, version.effectiveTo ?? year.end].sort()[0];
     const dialog = useRef<HTMLDialogElement>(null);
     const id = useId();
     const [state, setState] = useState<ActivationState>();
-    const [start, setStart] = useState(first);
+    const [start, setStart] = useState('');
     const [end, setEnd] = useState('');
     const [confirm, setConfirm] = useState<'activate' | 'revoke'>();
     const [busy, setBusy] = useState(false);
@@ -60,10 +55,16 @@ export function PayrollVersionUse({
         const abort = new AbortController();
         void reviewedRequest<ActivationState>(
             target + params({ entity: entity.id }),
-            { signal: abort.signal },
+            {
+                signal: abort.signal,
+            },
         ).then(
             (next) => {
-                if (!abort.signal.aborted) setState(next);
+                if (!abort.signal.aborted) {
+                    setState(next);
+                    setStart(next.fiscalYear?.startsOn ?? '');
+                    setEnd('');
+                }
             },
             (cause: unknown) => {
                 if (!abort.signal.aborted)
@@ -77,8 +78,12 @@ export function PayrollVersionUse({
         return () => abort.abort();
     }, [target, entity.id, reload]);
     const activation = state?.activation;
-    const from = activation?.fiscalYearStartsOn ?? year.start;
-    const to = activation?.fiscalYearEndsOn ?? year.end;
+    const year = state?.fiscalYear;
+    const from = activation?.fiscalYearStartsOn ?? year?.start;
+    const to = activation?.fiscalYearEndsOn ?? year?.end;
+    const first = year?.startsOn;
+    const last = year && [year.end, version.effectiveTo ?? year.end].sort()[0];
+    const canSetDates = !!first && !!last && first <= last;
     async function save() {
         if (busy || !confirm) return;
         setBusy(true);
@@ -150,7 +155,10 @@ export function PayrollVersionUse({
                 </Button>
             </header>
             <p>
-                {t('Fiscal year')}: {f.date(from)} – {f.date(to)}
+                {t('Fiscal year')}:{' '}
+                {from && to
+                    ? `${f.date(from)} – ${f.date(to)}`
+                    : state && t('Fiscal year not recorded')}
             </p>
             {!error && !state && (
                 <p role="status">{t('Loading estimate settings…')}</p>
@@ -197,16 +205,16 @@ export function PayrollVersionUse({
                     )}
                 </div>
             )}
-            {!activation && state && (!state.canActivate || first > last) && (
+            {!activation && state && (!state.canActivate || !canSetDates) && (
                 <p>
                     {t(
-                        first > last
+                        year && !canSetDates
                             ? 'Select a fiscal year that covers this version.'
                             : 'Activation is not available for this version.',
                     )}
                 </p>
             )}
-            {!activation && state?.canActivate && first <= last && (
+            {!activation && state?.canActivate && canSetDates && (
                 <form
                     className="payroll-estimate-form"
                     onSubmit={(e) => {

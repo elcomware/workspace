@@ -67,6 +67,28 @@ final class ReviewedPayrollDiscoveryTest extends TestCase
             ->assertJsonPath('employerVersions.0.effectiveFrom', '2026-06-01')->assertDontSee('SYN-PRIVATE-CITATION');
     }
 
+    public function test_discovery_resolves_the_selected_entity_year_without_guessing_earlier_history(): void
+    {
+        [$owner, $org, $actor, $entity] = $this->fixture('calendar-payroll-discovery');
+        $this->travelTo(now()->setDate(2027, 6, 15));
+        config(['payroll-estimates.reviewed_draft_estimates' => true]);
+        foreach ([['2027-01-01', '2027-06-30'], ['2027-07-01', '2028-06-30']] as [$start, $end]) {
+            DB::table('entity_accounting_year_windows')->insert([
+                'organization_id' => $org->id, 'legal_entity_id' => $entity->id, 'starts_on' => $start, 'ends_on' => $end,
+                'start_month' => 7, 'confirmed_by' => $actor->id, 'confirmed_at' => now(),
+            ]);
+        }
+        $url = "/work/{$org->slug}/payroll/reviewed-estimates/discovery?entity={$entity->id}&assessment_date=";
+        $this->actingAs($owner)->getJson($url.'2027-06-30')->assertOk()->assertJsonPath('fiscalYearStartsOn', '2027-01-01')
+            ->assertJsonPath('fiscalYearEndsOn', '2027-06-30');
+        $this->getJson($url.'2027-07-01')->assertOk()->assertJsonPath('fiscalYearStartsOn', '2027-07-01')
+            ->assertJsonPath('fiscalYearEndsOn', '2028-06-30')
+            ->assertJsonPath('reason', DB::getDriverName() === 'pgsql' ? 'fiscal_year_boundary' : 'requires_postgresql');
+        $this->getJson($url.'2026-12-31')->assertOk()->assertJsonPath('fiscalYearStartsOn', null)
+            ->assertJsonPath('fiscalYearEndsOn', null)
+            ->assertJsonPath('reason', DB::getDriverName() === 'pgsql' ? 'fiscal_year_unavailable' : 'requires_postgresql');
+    }
+
     /** @return array{User, Organization, Membership, LegalEntitySummary} */
     private function fixture(string $slug): array
     {

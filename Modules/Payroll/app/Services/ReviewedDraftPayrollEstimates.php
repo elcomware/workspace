@@ -6,6 +6,7 @@ use App\Contracts\Access\AccessControl;
 use App\Contracts\Access\AuditTrail;
 use App\Contracts\Access\LegalEntities;
 use App\Contracts\Access\LegalEntitySummary;
+use App\Contracts\Calendar\AccountingYearWindow;
 use App\Contracts\People\EmploymentTerm;
 use App\Contracts\People\EmploymentTerms;
 use App\Models\Membership;
@@ -13,7 +14,6 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Support\FinancialConfigurationKind;
 use App\Support\FinancialConfigurationReviews;
-use App\Support\FiscalYearBounds;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -33,6 +33,7 @@ final class ReviewedDraftPayrollEstimates
         private readonly AccessControl $access,
         private readonly AuditTrail $audit,
         private readonly FinancialConfigurationReviews $reviews,
+        private readonly ReviewedPayrollCalendar $calendar,
     ) {}
 
     public function blockedReason(): ?string
@@ -56,20 +57,20 @@ final class ReviewedDraftPayrollEstimates
     }
 
     /** The caller provides the newest version after ranking the entire contract history. */
-    public function isEmployerCandidate(Organization $org, LegalEntitySummary $entity, PayrollEstimateEmployer $version, string $start, string $end): bool
+    public function isEmployerCandidate(Organization $org, LegalEntitySummary $entity, PayrollEstimateEmployer $version, string $start, string $end, AccountingYearWindow $year): bool
     {
         $term = $this->terms->find($org->id, $version->employment_contract_id);
 
         return $term !== null && self::covers($term, $start, $end)
             && $this->effectiveActivation($org, $entity->id, FinancialConfigurationKind::PayrollEmployer, $version,
-                $this->authority($org, $entity, $version, $term), $start, $end) !== null;
+                $this->authority($org, $entity, $version, $term), $start, $end, $year) !== null;
     }
 
     /** The caller provides the newest version after ranking the selected entity and code. */
-    public function isParameterCandidate(Organization $org, LegalEntitySummary $entity, PayrollEstimateParameterVersion $version, string $start, string $end): bool
+    public function isParameterCandidate(Organization $org, LegalEntitySummary $entity, PayrollEstimateParameterVersion $version, string $start, string $end, AccountingYearWindow $year): bool
     {
         return $this->effectiveActivation($org, $entity->id, FinancialConfigurationKind::Payroll, $version,
-            $this->authority($org, $entity, $version, null), $start, $end) !== null;
+            $this->authority($org, $entity, $version, null), $start, $end, $year) !== null;
     }
 
     /** @return array<string,mixed> */
@@ -82,12 +83,16 @@ final class ReviewedDraftPayrollEstimates
         $authority = $this->authority($org, $entity, $version, $term);
         $activation = $this->activations($org, $entityId, $kind)->where('version_id', $versionId)->first();
 
+        $startsOn = max(now()->toDateString(), $version->effective_from->toDateString(), $term->starts ?? '');
+        $year = $activation === null && $entity->status === 'active' ? $this->calendar->forDate($org->id, $entity, $startsOn) : null;
+
         return [
             'reason' => $this->blockedReason(),
-            'canActivate' => $entity->status === 'active' && $this->blockedReason() === null && $activation === null && $authority !== null
+            'fiscalYear' => $year === null ? null : ['start' => $year->start, 'end' => $year->end, 'startsOn' => $startsOn],
+            'canActivate' => $year !== null && $this->blockedReason() === null && $authority !== null
                 && ! in_array($actor->user_id, [$authority['authorUserId'], $authority['requesterUserId']], true)
-                && ($version->effective_to === null || $version->effective_to->toDateString() >= now()->toDateString())
-                && ($term === null || $term->ends === null || $term->ends >= now()->toDateString()),
+                && ($version->effective_to === null || $version->effective_to->toDateString() >= $startsOn)
+                && ($term === null || $term->ends === null || $term->ends >= $startsOn),
             'activation' => $activation === null ? null : $this->activationState($org, $entityId, $kind, $activation),
         ];
     }
@@ -112,9 +117,11 @@ final class ReviewedDraftPayrollEstimates
                 || ($term !== null && ! self::covers($term, $start, $end))) {
                 throw ValidationException::withMessages(['starts_on' => __('Choose a prospective window within the reviewed version’s effective dates.')]);
             }
-            $year = FiscalYearBounds::start($start, $entity->fiscalYearStartMonth);
-            $yearEnd = $year->copy()->addYear()->subDay();
-            if ($yearEnd->year > 9999 || $end > $yearEnd->toDateString()) {
+            $year = $this->calendar->forDate($org->id, $entity, $start);
+            if ($year === null) {
+                throw ValidationException::withMessages(['starts_on' => __('The fiscal year is not recorded for this date.')]);
+            }
+            if ($end > $year->end) {
                 throw ValidationException::withMessages(['ends_on' => __('The activation must end within one fiscal year.')]);
             }
             $query = $this->activations($org, $entityId, $kind);
@@ -124,8 +131,8 @@ final class ReviewedDraftPayrollEstimates
             $id = $query->insertGetId([
                 'organization_id' => $org->id, 'legal_entity_id' => $entityId, 'version_id' => $versionId,
                 'approval_id' => $authority['approvalId'], 'fingerprint' => $authority['fingerprint'],
-                'starts_on' => $start, 'ends_on' => $end, 'fiscal_year_starts_on' => $year->toDateString(),
-                'fiscal_year_ends_on' => $yearEnd->toDateString(), 'activated_by' => $actor->id, 'activated_at' => now(),
+                'starts_on' => $start, 'ends_on' => $end, 'fiscal_year_starts_on' => $year->start,
+                'fiscal_year_ends_on' => $year->end, 'activated_by' => $actor->id, 'activated_at' => now(),
             ]);
             $this->audit->record($org, $actor, 'payroll.reviewed_estimate_activation.created', 'reviewed_payroll_activation', $id, [
                 'kind' => $kind->value, 'entity_id' => $entityId, 'version_id' => $versionId, 'approval_id' => $authority['approvalId'],
@@ -191,6 +198,13 @@ final class ReviewedDraftPayrollEstimates
             $today = now()->toDateString();
             $start = min($today, $date);
             $end = max($today, $date);
+            $year = $this->calendar->forDate($org->id, $entity, $date);
+            if ($year === null) {
+                throw ValidationException::withMessages(['assessment_date' => __('The fiscal year is not recorded for this date.')]);
+            }
+            if ($start < $year->start || $end > $year->end) {
+                throw ValidationException::withMessages(['assessment_date' => __('Choose an assessment date in the current fiscal year.')]);
+            }
             // Employer precedence is contract-wide, including moves to other legal entities.
             $employer = PayrollEstimateEmployer::query()->where('organization_id', $org->id)->where('employment_contract_id', $contractId)
                 ->where('effective_from', '<=', $end)->orderByDesc('effective_from')->orderByDesc('id')->first();
@@ -198,7 +212,7 @@ final class ReviewedDraftPayrollEstimates
                 self::unavailable('contract_id');
             }
             $employerAuthority = $this->authority($org, $entity, $employer, $term);
-            $employerActivation = $this->effectiveActivation($org, $entityId, FinancialConfigurationKind::PayrollEmployer, $employer, $employerAuthority, $start, $end);
+            $employerActivation = $this->effectiveActivation($org, $entityId, FinancialConfigurationKind::PayrollEmployer, $employer, $employerAuthority, $start, $end, $year);
             if ($employerActivation === null || $employerAuthority === null) {
                 self::unavailable('contract_id');
             }
@@ -209,10 +223,8 @@ final class ReviewedDraftPayrollEstimates
                 self::unavailable('policy');
             }
             $parameterAuthority = $this->authority($org, $entity, $parameter, null);
-            $parameterActivation = $this->effectiveActivation($org, $entityId, FinancialConfigurationKind::Payroll, $parameter, $parameterAuthority, $start, $end);
-            if ($parameterActivation === null || $parameterAuthority === null
-                || $employerActivation->fiscal_year_starts_on !== $parameterActivation->fiscal_year_starts_on
-                || $employerActivation->fiscal_year_ends_on !== $parameterActivation->fiscal_year_ends_on) {
+            $parameterActivation = $this->effectiveActivation($org, $entityId, FinancialConfigurationKind::Payroll, $parameter, $parameterAuthority, $start, $end, $year);
+            if ($parameterActivation === null || $parameterAuthority === null) {
                 self::unavailable('policy');
             }
 
@@ -283,10 +295,11 @@ final class ReviewedDraftPayrollEstimates
     }
 
     /** @param Authority|null $authority */
-    private function effectiveActivation(Organization $org, int $entityId, FinancialConfigurationKind $kind, PayrollEstimateParameterVersion|PayrollEstimateEmployer $version, ?array $authority, string $start, string $end): ?stdClass
+    private function effectiveActivation(Organization $org, int $entityId, FinancialConfigurationKind $kind, PayrollEstimateParameterVersion|PayrollEstimateEmployer $version, ?array $authority, string $start, string $end, AccountingYearWindow $year): ?stdClass
     {
         $activation = $this->activations($org, $entityId, $kind)->where('version_id', $version->id)->first();
         if ($authority === null || $activation === null || (int) $activation->approval_id !== $authority['approvalId']
+            || (string) $activation->fiscal_year_starts_on !== $year->start || (string) $activation->fiscal_year_ends_on !== $year->end
             || ! hash_equals((string) $activation->fingerprint, $authority['fingerprint'])
             || $start < $version->effective_from->toDateString() || $start < (string) $activation->starts_on || $end > (string) $activation->ends_on
             || ($version->effective_to !== null && $end > $version->effective_to->toDateString())
