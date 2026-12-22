@@ -2,6 +2,7 @@
 
 namespace Modules\Publishing\Services;
 
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Modules\Publishing\Models\Page;
 use Modules\Publishing\Models\PageRoute;
@@ -21,6 +22,8 @@ final class CmsEntries
     public const KINDS = ['home', 'story', 'service', 'work', 'article'];
 
     public const LANGS = ['en', 'fr'];
+
+    public const HISTORY_LIMIT = 8;
 
     public const IMAGES = ['kit', 'console', 'atelier', 'school', 'studio', 'identity', 'technology', 'environment'];
 
@@ -68,9 +71,10 @@ final class CmsEntries
     /**
      * Prototype record for a page (routes.locale and routes.versions loaded), or null when it is not CMS content.
      *
+     * @param  array<int, CarbonInterface>  $routeUpdated  Full-history timestamps when revisions were prefiltered.
      * @return array<string, mixed>|null
      */
-    public static function entry(Page $page): ?array
+    public static function entry(Page $page, array $routeUpdated = []): ?array
     {
         $kind = self::kindOf($page);
         if ($kind === null) {
@@ -90,9 +94,16 @@ final class CmsEntries
             $archived[$lang] = $versions
                 ->filter(fn (PageVersion $v): bool => $v->status === 'archived' && $v->published_at !== null)
                 ->values();
-            foreach ($versions as $version) {
-                if ($version->updated_at->greaterThan($updated)) {
-                    $updated = $version->updated_at;
+            $historyUpdated = isset($routes[$lang]) ? ($routeUpdated[$routes[$lang]->id] ?? null) : null;
+            if ($historyUpdated !== null) {
+                if ($historyUpdated->greaterThan($updated)) {
+                    $updated = $historyUpdated;
+                }
+            } else {
+                foreach ($versions as $version) {
+                    if ($version->updated_at->greaterThan($updated)) {
+                        $updated = $version->updated_at;
+                    }
                 }
             }
         }
@@ -108,7 +119,7 @@ final class CmsEntries
 
         // Pair the archived publications of both languages by age (newest first).
         $history = [];
-        $count = min(8, max($archived['en']->count(), $archived['fr']->count()));
+        $count = min(self::HISTORY_LIMIT, max($archived['en']->count(), $archived['fr']->count()));
         for ($i = 0; $i < $count; $i++) {
             $en = $archived['en']->get($i);
             $fr = $archived['fr']->get($i);

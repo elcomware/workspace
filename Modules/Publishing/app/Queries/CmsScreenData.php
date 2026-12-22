@@ -4,8 +4,12 @@ namespace Modules\Publishing\Queries;
 
 use App\Models\Membership;
 use App\Models\Organization;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 use Modules\Publishing\Models\Page;
 use Modules\Publishing\Models\PageRoute;
+use Modules\Publishing\Models\PageVersion;
 use Modules\Publishing\Models\Site;
 use Modules\Publishing\Services\CmsEntries;
 
@@ -20,10 +24,36 @@ final class CmsScreenData
             return ['entries' => [], 'urls' => (object) [], 'home' => ['en' => null, 'fr' => null]];
         }
 
+        // Count only archived publications, not abandoned drafts, in revision order.
+        $rankedVersions = PageVersion::query()
+            ->where('organization_id', $organization->id)
+            ->whereIn('route_id', PageRoute::query()
+                ->where('organization_id', $organization->id)->where('site_id', $site->id)->select('id'))
+            ->select(['id', 'revision', 'status', 'published_at'])
+            ->selectRaw('max(revision) over (partition by route_id) as latest_revision')
+            ->selectRaw("max(case when status = 'published' then revision end) over (partition by route_id) as published_revision")
+            ->selectRaw('max(updated_at) over (partition by route_id) as route_updated_at')
+            ->selectRaw("count(case when status = 'archived' and published_at is not null then 1 end) over (partition by route_id order by revision desc rows unbounded preceding) as archive_rank");
+        $selectedVersions = DB::query()->fromSub($rankedVersions, 'cms_versions')
+            ->select(['id', 'route_updated_at'])
+            ->where(static fn ($versions) => $versions
+                ->whereColumn('revision', 'latest_revision')
+                ->orWhereColumn('revision', 'published_revision')
+                ->orWhere(static fn ($history) => $history
+                    ->where('status', 'archived')
+                    ->whereNotNull('published_at')
+                    ->where('archive_rank', '<=', CmsEntries::HISTORY_LIMIT)));
+
         $pages = Page::query()
             ->where('organization_id', $organization->id)
             ->where('site_id', $site->id)
-            ->with(['routes.locale:id,tag', 'routes.versions'])
+            ->with([
+                'routes.locale:id,tag',
+                'routes.versions' => static fn (HasMany $versions) => $versions
+                    ->joinSub($selectedVersions, 'cms_selected', 'cms_selected.id', '=', 'page_versions.id')
+                    ->select(['page_versions.*', 'cms_selected.route_updated_at'])
+                    ->withCasts(['route_updated_at' => 'datetime']),
+            ])
             ->orderBy('id')
             ->get();
 
@@ -31,7 +61,14 @@ final class CmsScreenData
         $urls = [];
         $home = ['en' => null, 'fr' => null];
         foreach ($pages as $page) {
-            $entry = CmsEntries::entry($page);
+            $routeUpdated = [];
+            foreach ($page->routes as $route) {
+                $updated = $route->versions->first()?->getAttribute('route_updated_at');
+                if ($updated instanceof CarbonInterface) {
+                    $routeUpdated[$route->id] = $updated;
+                }
+            }
+            $entry = CmsEntries::entry($page, $routeUpdated);
             if ($entry === null) {
                 continue;
             }
