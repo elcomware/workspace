@@ -7,7 +7,7 @@ import AuthLayout from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import type { ComponentType } from 'react';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+const appName = import.meta.env.VITE_APP_NAME || 'Elcomware Workspace';
 const pageModules = import.meta.glob<{ default: ComponentType }>([
     './pages/**/*.tsx',
     '../../Modules/*/resources/js/Pages/**/*.tsx',
@@ -31,7 +31,12 @@ void createInertiaApp({
 
         return (await load()).default;
     },
-    title: (title) => (title ? `${title} - ${appName}` : appName),
+    title: (title) =>
+        title
+            ? title.endsWith(' · Elcomware')
+                ? title
+                : `${title} - ${appName}`
+            : appName,
     layout: (name) => {
         switch (true) {
             case name === 'welcome' ||
