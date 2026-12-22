@@ -9,6 +9,7 @@ use App\Contracts\Sales\ClientContacts;
 use App\Contracts\Sales\ClientCorrespondence;
 use App\Contracts\Sales\DealJourneys;
 use App\Contracts\Sales\EnquiryIntake;
+use App\Contracts\Sales\PageEnquiryAttribution;
 use App\Contracts\Sales\PipelineSummary;
 use App\Contracts\Sales\QuotedWork;
 use App\Contracts\Sales\SalesFigures;
@@ -26,6 +27,7 @@ use Modules\Sales\Services\Contracts\SalesDealJourneys;
 use Modules\Sales\Services\Contracts\SalesPipelineSummary;
 use Modules\Sales\Services\Contracts\SalesStageFigures;
 use Modules\Sales\Services\Contracts\WebsiteEnquiryIntake;
+use Modules\Sales\Services\Contracts\WebsitePageEnquiryAttribution;
 use Nwidart\Modules\Support\ModuleServiceProvider;
 
 class SalesServiceProvider extends ModuleServiceProvider
@@ -45,6 +47,7 @@ class SalesServiceProvider extends ModuleServiceProvider
         QuotedWork::class => ProposalQuotedWork::class,
         PipelineSummary::class => SalesPipelineSummary::class,
         CampaignAttribution::class => EnquiryCampaignAttribution::class,
+        PageEnquiryAttribution::class => WebsitePageEnquiryAttribution::class,
         DealJourneys::class => SalesDealJourneys::class,
     ];
 

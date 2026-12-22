@@ -51,6 +51,9 @@ type Props = {
     canManage: boolean;
     attributionAvailable: boolean;
     canSeeSignedResults: boolean;
+    pageResults:
+        | { page: string | null; enquiries: number; opportunities: number }[]
+        | null;
 };
 
 const date = (formatter: Formatter, iso: string) =>
@@ -236,6 +239,7 @@ export default function MarketingIndex({
     canManage,
     attributionAvailable,
     canSeeSignedResults,
+    pageResults,
 }: Props) {
     const formatter = useFormat();
     const { t } = useT();
@@ -673,6 +677,96 @@ export default function MarketingIndex({
                           ]
                 }
             />
+            {canManage && (
+                <Panel
+                    className="mk-page-results op-panel"
+                    title={t('Website enquiries')}
+                    actions={
+                        <HelpTip label={t('About website enquiries')}>
+                            {t(
+                                'From submitted forms only. A referring page is recorded when available.',
+                            )}
+                        </HelpTip>
+                    }
+                >
+                    {pageResults === null ? (
+                        <p className="op-empty">
+                            {t('Website enquiry results are unavailable.')}
+                        </p>
+                    ) : pageResults.length === 0 ? (
+                        <p className="op-empty">
+                            {t('No Contact submissions recorded yet.')}
+                        </p>
+                    ) : (
+                        <>
+                            <div className="mk-page-summary">
+                                <div>
+                                    <span>{t('Submitted on Contact')}</span>
+                                    <strong>
+                                        {formatter.number(
+                                            pageResults.reduce(
+                                                (sum, row) =>
+                                                    sum + row.enquiries,
+                                                0,
+                                            ),
+                                        )}
+                                    </strong>
+                                </div>
+                                <div>
+                                    <span>{t('Converted opportunities')}</span>
+                                    <strong>
+                                        {formatter.number(
+                                            pageResults.reduce(
+                                                (sum, row) =>
+                                                    sum + row.opportunities,
+                                                0,
+                                            ),
+                                        )}
+                                    </strong>
+                                </div>
+                            </div>
+                            <table className="mk-page-breakdown">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">
+                                            {t('Recorded referring page')}
+                                        </th>
+                                        <th scope="col">{t('Enquiries')}</th>
+                                        <th scope="col">
+                                            {t('Opportunities')}
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {pageResults.map((row) => (
+                                        <tr key={row.page ?? 'not-recorded'}>
+                                            <th scope="row">
+                                                {row.page === null
+                                                    ? t(
+                                                          'Referring page not recorded',
+                                                      )
+                                                    : row.page === 'home'
+                                                      ? t('Home')
+                                                      : '/' + row.page}
+                                            </th>
+                                            <td>
+                                                {formatter.number(
+                                                    row.enquiries,
+                                                )}
+                                            </td>
+                                            <td>
+                                                {formatter.number(
+                                                    row.opportunities,
+                                                )}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </>
+                    )}
+                </Panel>
+            )}
             <Panel
                 className="mk-journal op-panel"
                 title={t('Journal content')}
