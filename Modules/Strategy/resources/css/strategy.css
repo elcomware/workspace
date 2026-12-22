@@ -1133,3 +1133,10 @@ button.dir-feed-row:hover {
     background: var(--ws-soft);
     border-radius: var(--r-xs);
 }
+
+/* Goal evidence remains a readable record, rather than a second navigation shell. */
+.objective-entry {
+    border-block-start: 1px solid var(--rule);
+    padding-block: 0.75rem;
+    overflow-wrap: anywhere;
+}

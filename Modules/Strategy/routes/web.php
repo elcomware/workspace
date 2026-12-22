@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\Strategy\Http\Controllers\ContributionController;
 use Modules\Strategy\Http\Controllers\InitiativeController;
 use Modules\Strategy\Http\Controllers\KpiController;
 use Modules\Strategy\Http\Controllers\ObjectiveController;
@@ -13,6 +14,13 @@ Route::middleware(['auth', 'verified', 'org.member'])
     ->name('strategy.')
     ->group(function (): void {
         Route::get('/', [StrategyController::class, 'index'])->name('index');
+        Route::get('/contributions', [ContributionController::class, 'index'])->name('contributions.index');
+        Route::post('/contributions', [ContributionController::class, 'store'])->name('contributions.store');
+        Route::post('/contributions/{contribution}/revise', [ContributionController::class, 'revise'])->whereNumber('contribution')->name('contributions.revise');
+        Route::post('/contributions/{contribution}/submit', [ContributionController::class, 'submit'])->whereNumber('contribution')->name('contributions.submit');
+        Route::post('/contributions/{contribution}/decide', [ContributionController::class, 'decide'])->whereNumber('contribution')->name('contributions.decide');
+        Route::post('/contributions/{contribution}/checkins', [ContributionController::class, 'checkin'])->whereNumber('contribution')->name('contributions.checkins.store');
+        Route::post('/contribution-checkins/{entry}/decide', [ContributionController::class, 'decideCheckin'])->whereNumber('entry')->name('contributions.checkins.decide');
         Route::post('/plans', [StrategyController::class, 'storePlan'])->name('plans.store');
         Route::put('/plans/{plan}', [StrategyController::class, 'updatePlan'])->whereNumber('plan')->name('plans.update');
 
