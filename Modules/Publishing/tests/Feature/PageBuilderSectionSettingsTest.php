@@ -135,3 +135,32 @@ it('gives the menu builder locale tags that map to public /{lang}/{path} links',
         ->has('menuBuilder.pages')
     );
 });
+
+it('only sends the selected publishing workspace data including CMS entries for pages', function () {
+    [$user, $org] = builderSite();
+    actingAs($user);
+    $base = "/work/{$org->slug}/publishing";
+    $screens = [
+        '' => ['cms'],
+        '?view=unknown' => ['cms'],
+        '?view=pages' => ['cms', 'pageBuilder'],
+        '?view=menus' => ['menuBuilder'],
+        '?view=locales' => ['localeBuilder'],
+    ];
+    foreach ($screens as $suffix => $present) {
+        get($base.$suffix)->assertOk()->assertInertia(function ($inertia) use ($org, $present) {
+            $inertia->where('organization.id', $org->id)
+                ->where('capabilities.manage', true)->where('capabilities.publish', true)
+                ->where('view', match ($present[0]) {
+                    'menuBuilder' => 'menus',
+                    'localeBuilder' => 'locales',
+                    default => count($present) === 2 ? 'pages' : 'cms',
+                });
+            foreach (['cms', 'pageBuilder', 'menuBuilder', 'localeBuilder', 'locales', 'sites', 'pages', 'menus'] as $prop) {
+                in_array($prop, $present, true) ? $inertia->has($prop) : $inertia->missing($prop);
+            }
+
+            return $inertia;
+        });
+    }
+});
