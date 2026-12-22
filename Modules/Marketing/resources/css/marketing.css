@@ -159,3 +159,19 @@
         display: none;
     }
 }
+
+.mk-signed-results {
+    display: grid;
+    gap: var(--ws-gap);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+}
+
+.mk-signed-phone {
+    display: none;
+}
+
+.et-card-title .mk-signed-phone {
+    display: grid;
+    gap: var(--ws-gap);
+}

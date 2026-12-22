@@ -40,6 +40,8 @@ final class MarketingDashboardData
 
         $permissions = $this->access->effectivePermissionCodes($membership);
         $canManage = in_array('marketing.manage', $permissions, true) || in_array('access.manage', $permissions, true);
+        $canSeeSignedResults = $attributionAvailable && (in_array('access.manage', $permissions, true) || in_array('sales.manage', $permissions, true) || in_array('finance.manage', $permissions, true));
+        $signedResults = $canSeeSignedResults ? $this->attribution->signedByCampaign($organization->id) : [];
 
         $publicOrganization = config('app.public_site_organization', 'elcomware-studio');
         $canSharePublicLinks = $canManage && $organization->slug === $publicOrganization;
@@ -85,6 +87,7 @@ final class MarketingDashboardData
                 'canShareEnquiryLink' => $canSharePublicLinks && $campaign->acceptsPublicEnquiries($today),
                 'enquiries_count' => $attributionAvailable ? $attributed : null,
                 'converted_count' => $attributionAvailable ? $converted : null,
+                'signed_results' => $canSeeSignedResults ? ($signedResults[$campaign->id] ?? []) : null,
             ];
         }
 
@@ -115,6 +118,7 @@ final class MarketingDashboardData
             ],
             'canManage' => $canManage,
             'attributionAvailable' => $attributionAvailable,
+            'canSeeSignedResults' => $canSeeSignedResults,
             'currentMemberId' => $membership->id,
         ];
     }

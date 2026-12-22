@@ -36,6 +36,35 @@ final class EnquiryCampaignAttribution implements CampaignAttribution
         return $results;
     }
 
+    public function signedByCampaign(int $organizationId): array
+    {
+        $query = DB::table('contracts as c')
+            ->join('proposals as p', fn ($j) => $j->on('c.proposal_id', '=', 'p.id')->on('c.organization_id', '=', 'p.organization_id'))
+            ->join('opportunities as o', fn ($j) => $j->on('p.opportunity_id', '=', 'o.id')->on('p.organization_id', '=', 'o.organization_id'))
+            ->join('enquiries as e', fn ($j) => $j->on('o.enquiry_id', '=', 'e.id')->on('o.organization_id', '=', 'e.organization_id'))
+            ->leftJoin('proposal_lines as l', fn ($j) => $j->on('p.id', '=', 'l.proposal_id')->on('p.organization_id', '=', 'l.organization_id'))
+            ->where('c.organization_id', $organizationId)
+            ->whereNotNull('c.signed_at')->whereNotNull('e.campaign_id')
+            ->groupBy('e.campaign_id', 'p.currency')->orderBy('e.campaign_id')->orderBy('p.currency')
+            ->select('e.campaign_id', 'p.currency')->selectRaw('COUNT(DISTINCT c.id) AS contract_count');
+        if (DB::connection()->getDriverName() === 'pgsql') {
+            $query->selectRaw('CASE WHEN COUNT(DISTINCT CASE WHEN l.id IS NULL THEN c.id END) = 0 THEN CAST(SUM(l.quantity * l.unit_price) AS TEXT) ELSE NULL END AS signed_value');
+        } else {
+            $query->selectRaw('NULL AS signed_value');
+        }
+
+        $result = [];
+        foreach ($query->get() as $row) {
+            $result[(int) $row->campaign_id][] = [
+                'currency' => (string) $row->currency,
+                'contracts' => (int) $row->contract_count,
+                'value' => is_string($row->signed_value) ? $row->signed_value : null,
+            ];
+        }
+
+        return $result;
+    }
+
     public function totalEnquiries(int $organizationId): int
     {
         return Enquiry::query()->where('organization_id', $organizationId)->count();

@@ -43,10 +43,14 @@ type Props = {
         id: number;
         enquiries_count: number | null;
         converted_count: number | null;
+        signed_results?:
+            | { currency: string; contracts: number; value: string | null }[]
+            | null;
     })[];
     articles: Article[];
     canManage: boolean;
     attributionAvailable: boolean;
+    canSeeSignedResults: boolean;
 };
 
 const date = (formatter: Formatter, iso: string) =>
@@ -231,9 +235,35 @@ export default function MarketingIndex({
     articles,
     canManage,
     attributionAvailable,
+    canSeeSignedResults,
 }: Props) {
     const formatter = useFormat();
     const { t } = useT();
+    const signedSummary = (
+        campaign: Pick<Props['campaigns'][number], 'signed_results'>,
+    ) => {
+        const rows = campaign.signed_results;
+        if (!rows?.length)
+            return (
+                <span>{formatter.number(rows?.length === 0 ? 0 : null)}</span>
+            );
+        return (
+            <div className="mk-signed-results">
+                <strong>
+                    {formatter.number(
+                        rows.reduce((count, row) => count + row.contracts, 0),
+                    )}
+                </strong>
+                {rows.map((row) => (
+                    <small key={row.currency}>
+                        {row.value === null
+                            ? `${row.currency} · ${t('Value unavailable')}`
+                            : `${formatter.decimal(row.value)} ${row.currency}`}
+                    </small>
+                ))}
+            </div>
+        );
+    };
     const root = '/work/' + organization.slug;
     const base = root + '/marketing/campaigns';
     const [edit, setEdit] = useState<Campaign>();
@@ -405,9 +435,15 @@ export default function MarketingIndex({
             )}
             <DataTable
                 title={t('Campaign schedule')}
-                help={t(
-                    'Enquiries attributed to each campaign and the opportunities they became.',
-                )}
+                help={
+                    canSeeSignedResults
+                        ? t(
+                              'Enquiries, opportunities and signed proposal values. Signed values exclude tax and are not payments.',
+                          )
+                        : t(
+                              'Enquiries attributed to each campaign and the opportunities they became.',
+                          )
+                }
                 rows={shown}
                 empty={t('Choose an article below and plan a campaign.')}
                 columns={[
@@ -422,6 +458,12 @@ export default function MarketingIndex({
                                     {channelLabel(c.channel, t)} ·{' '}
                                     {date(formatter, c.starts)}
                                 </span>
+                                {canSeeSignedResults && (
+                                    <div className="mk-signed-phone">
+                                        <small>{t('Signed contracts')}</small>
+                                        {signedSummary(c)}
+                                    </div>
+                                )}
                                 {isOverdue(c) && (
                                     <small className="op-error">
                                         {t('Overdue')}
@@ -476,6 +518,25 @@ export default function MarketingIndex({
                         phone: 'meta',
                         sortable: attributionAvailable,
                     },
+                    ...(canSeeSignedResults
+                        ? [
+                              {
+                                  key: 'signed_results',
+                                  label: t('Signed contracts'),
+                                  value: (c: (typeof shown)[number]) =>
+                                      c.signed_results
+                                          ?.map(
+                                              (row) =>
+                                                  `${row.contracts} · ${row.value ?? t('Value unavailable')} ${row.currency}`,
+                                          )
+                                          .join('; ') ?? '',
+                                  render: (c: (typeof shown)[number]) =>
+                                      signedSummary(c),
+                                  sortable: false,
+                                  phone: 'hide' as const,
+                              },
+                          ]
+                        : []),
                     {
                         key: 'article',
                         label: t('Article'),
