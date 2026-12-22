@@ -15,3 +15,7 @@ This bounds inbox ticket list fanout and query/payload growth, not the selected 
 ### Independent review correction
 
 Malformed numeric `open` values outside positive signed integer range now fall back to normal inbox without querying PostgreSQL BIGINT with overflow; added oversized deep-link regression. Search input has 180-character bound and normalized debounced value to avoid redundant requests. Final SQLite targeted 2/71, scoped PHPStan0, whole TypeScript/SSR. Full stable mixed SQLite suite (before final oversized guard) passed 472, 17 skipped, 9021 assertions; no failures. Final CI will use exact branch.
+
+### Hosted check and foreign-key audit
+
+Initial hosted PHPStan rejected an unresolved collection generic in the test; the test now explicitly verifies the JSON rows are an array and counts replies directly. No behavior change. Added separate additive composite indexes for the existing Slack test receipt's actor and connection foreign keys. Fresh disposable PostgreSQL migration + `db:index-audit`: `Missing foreign-key indexes: 0`. No existing migration edited. Exact hosted rerun pending.

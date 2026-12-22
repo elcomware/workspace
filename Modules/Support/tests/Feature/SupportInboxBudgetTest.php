@@ -57,7 +57,13 @@ it('bounds the default inbox and still finds old tickets by reference and reply 
     $largeBytes = strlen((string) $large->getContent());
     DB::disableQueryLog();
     expect($largeCount)->toBeLessThanOrEqual($smallCount + 2)->and($largeBytes)->toBeLessThan($smallBytes + 3000);
-    expect(collect($large->json('props.tickets'))->sum(fn (array $row): int => count($row['replies'])))->toBe(1);
+    $rows = $large->json('props.tickets');
+    $this->assertIsArray($rows);
+    $replyCount = 0;
+    foreach ($rows as $row) {
+        $replyCount += count($row['replies']);
+    }
+    expect($replyCount)->toBe(1);
     fwrite(STDOUT, "Support inbox 25/500: queries {$smallCount}/{$largeCount}, bytes {$smallBytes}/{$largeBytes}\n");
     $foreignOwner = User::factory()->create();
     $foreign = app(OrganizationProvisioning::class)->bootstrap($foreignOwner, 'Foreign budget', 'foreign-budget');
