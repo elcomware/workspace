@@ -399,9 +399,24 @@ function buildSections(
             links: [
                 {
                     key: 'settings',
-                    label: t('Settings'),
+                    label: t('Organisation settings'),
                     href: work('access'),
                     icon: Settings,
+                    preserveWithinPage: true,
+                },
+                {
+                    key: 'settings-team-access',
+                    label: t('Team access'),
+                    href: org ? `/work/${org}/access?tab=access` : '/work',
+                    icon: UsersRound,
+                    preserveWithinPage: true,
+                },
+                {
+                    key: 'settings-permissions',
+                    label: t('Permissions'),
+                    href: org ? `/work/${org}/access?tab=permissions` : '/work',
+                    icon: ShieldCheck,
+                    preserveWithinPage: true,
                 },
                 {
                     key: 'integrations',

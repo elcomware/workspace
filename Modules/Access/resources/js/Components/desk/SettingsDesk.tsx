@@ -1,19 +1,17 @@
 import './settings.css';
 import { DataTable } from '@/components/v11/DataTable';
-import { Link, router, usePage } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
+import { useT } from '@/lib/i18n';
 import {
     Building2,
     Plus,
     Trash2,
     ArrowUp,
     ArrowDown,
-    UserRound,
     Globe2,
-    ListChecks,
     Save,
     ShieldCheck,
     Undo2,
-    UsersRound,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 
@@ -26,11 +24,12 @@ const same = (a: PublicContact, b: PublicContact) =>
     a.phone === b.phone &&
     JSON.stringify(a.socials) === JSON.stringify(b.socials);
 
-const tabs = [
-    ['organisation', 'Organisation', Building2],
-    ['access', 'Team access', UsersRound],
-    ['permissions', 'Permissions', ListChecks],
-] as const;
+export type SettingsTab = 'organisation' | 'access' | 'permissions';
+
+export function settingsTab(url: string): SettingsTab {
+    const tab = new URL(url, 'http://localhost').searchParams.get('tab');
+    return tab === 'access' || tab === 'permissions' ? tab : 'organisation';
+}
 
 type Props = Pick<
     AccessPageProps,
@@ -45,35 +44,14 @@ type Props = Pick<
     | 'myMembershipId'
 >;
 
-export function SettingsDesk(props: Props) {
+export function SettingsDesk({
+    active,
+    ...props
+}: Props & { active: SettingsTab }) {
     const base = `/work/${props.organization.slug}/access`;
-    const initial = new URL(usePage().url, 'http://localhost').searchParams.get(
-        'tab',
-    );
-    const active = tabs.find((t) => t[0] === initial)?.[0] ?? 'organisation';
 
     return (
         <div className="ws-set org-settings">
-            <nav
-                aria-label="Settings sections"
-                className="suite-tabs ws-view-strip"
-            >
-                {tabs.map(([key, label, Icon]) => (
-                    <Link
-                        key={key}
-                        href={base + '?tab=' + key}
-                        preserveState
-                        aria-current={active === key ? 'page' : undefined}
-                    >
-                        <Icon size={16} />
-                        {label}
-                    </Link>
-                ))}
-                <Link href="/settings/profile">
-                    <UserRound size={16} />
-                    My profile
-                </Link>
-            </nav>
             <div className="ws-box ws-prefs">
                 <div hidden={active !== 'organisation'}>
                     <ContactSettings
@@ -100,6 +78,7 @@ function ContactSettings({
     contact: Props['contact'];
     can: boolean;
 }) {
+    const { t } = useT();
     const saved = contact.draft;
     const published = contact.published;
     const [edits, setEdits] = useState<PublicContact>();
@@ -153,7 +132,7 @@ function ContactSettings({
             <div className="org-heading">
                 <div>
                     <h2 id="ew-contact-title">
-                        <Building2 size={19} /> Organisation
+                        <Building2 size={19} /> {t('Organisation settings')}
                     </h2>
                     <p>
                         Choose what appears on the public website. Empty fields
@@ -361,6 +340,7 @@ function TeamAccess({
     capabilities,
     myMembershipId,
 }: Props & { base: string }) {
+    const { t } = useT();
     const [busy, setBusy] = useState(false);
     const pending = invitations.filter((i) => !i.accepted_at && !i.expired);
     const [error, setError] = useState('');
@@ -415,7 +395,7 @@ function TeamAccess({
         <section>
             <div className="org-heading">
                 <div>
-                    <h2>Team access</h2>
+                    <h2>{t('Team access')}</h2>
                     <p>
                         Manage organisation roles. Changes take effect
                         immediately.
@@ -537,6 +517,7 @@ function Permissions({
     memberRoles,
     myMembershipId,
 }: Props & { base: string }) {
+    const { t } = useT();
     const [search, setSearch] = useState('');
     const [selected, select] = useState(roles[0]?.id);
     const role = roles.find((r) => r.id === selected);
@@ -574,7 +555,7 @@ function Permissions({
         <section>
             <div className="org-heading">
                 <div>
-                    <h2>Role permissions</h2>
+                    <h2>{t('Permissions')}</h2>
                     <p>
                         Select a role to review its permissions across the
                         workspace.

@@ -1,6 +1,7 @@
-import { Head } from '@inertiajs/react';
+import { Head, usePage } from '@inertiajs/react';
+import { useT } from '@/lib/i18n';
 import { useView } from '@/hooks/use-view';
-import { SettingsDesk } from '../../Components/desk/SettingsDesk';
+import { SettingsDesk, settingsTab } from '../../Components/desk/SettingsDesk';
 import { UnitsDesk } from '../../Components/desk/UnitsDesk';
 import type { AccessPageProps } from '../../Components/types';
 
@@ -8,10 +9,20 @@ import type { AccessPageProps } from '../../Components/types';
 // Settings (default) and Business units (?view=units).
 export default function AccessIndex(props: AccessPageProps) {
     const [view] = useView(['settings', 'units'] as const, 'settings');
+    const { t } = useT();
+    const active = settingsTab(usePage().url);
+    const title =
+        view === 'units'
+            ? t('Business units')
+            : active === 'access'
+              ? t('Team access')
+              : active === 'permissions'
+                ? t('Permissions')
+                : t('Organisation settings');
 
     return (
         <>
-            <Head title={view === 'units' ? 'Business units' : 'Settings'} />
+            <Head title={title} />
             {view === 'units' ? (
                 <UnitsDesk
                     organization={props.organization}
@@ -22,6 +33,7 @@ export default function AccessIndex(props: AccessPageProps) {
                 />
             ) : (
                 <SettingsDesk
+                    active={active}
                     organization={props.organization}
                     invitations={props.invitations}
                     contact={props.contact}

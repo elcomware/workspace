@@ -8,6 +8,8 @@ it('ships English and French for the words on the converted screens', function (
     $root = base_path();
     $paths = [
         $root.'/Modules/Access/resources/js/Pages/access/entities.tsx',
+        $root.'/Modules/Access/resources/js/Pages/access/index.tsx',
+        $root.'/Modules/Access/resources/js/Components/desk/SettingsDesk.tsx',
         $root.'/Modules/Access/resources/js/Pages/access/numbering.tsx',
         $root.'/Modules/Finance/resources/js/Pages/finance/index.tsx',
         $root.'/Modules/Finance/resources/js/Components/finance/TrialBalanceSection.tsx',

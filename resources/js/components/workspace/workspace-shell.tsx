@@ -44,7 +44,18 @@ function initials(name: string): string {
 function locate(href: string): { path: string; view: string } {
     const [path, query = ''] = href.split('#')[0].split('?');
     const params = new URLSearchParams(query);
-    return { path, view: params.get('view') ?? params.get('section') ?? '' };
+    // Only Access has canonical tab-based peer routes; other tabs are local views.
+    const accessTab = /^\/work\/[^/]+\/access$/.test(path)
+        ? params.get('tab')
+        : null;
+    return {
+        path,
+        view:
+            params.get('view') ??
+            params.get('section') ??
+            (accessTab === 'organisation' ? '' : accessTab) ??
+            '',
+    };
 }
 
 export function WorkspaceShell({
@@ -86,6 +97,13 @@ export function WorkspaceShell({
     );
 
     const here = locate(url);
+    const preserveNavigationState = (item: {
+        href: string;
+        preserveWithinPage?: boolean;
+    }) =>
+        Boolean(
+            item.preserveWithinPage && locate(item.href).path === here.path,
+        );
     const current = useMemo(() => {
         const exact = flatItems.find((item) => {
             const target = locate(item.href);
@@ -313,10 +331,17 @@ export function WorkspaceShell({
                                                 href,
                                                 icon: Icon,
                                                 badge,
+                                                preserveWithinPage,
                                             }) => (
                                                 <Link
                                                     key={key}
                                                     href={href}
+                                                    preserveState={preserveNavigationState(
+                                                        {
+                                                            href,
+                                                            preserveWithinPage,
+                                                        },
+                                                    )}
                                                     onClick={() =>
                                                         setOpen(false)
                                                     }
@@ -437,7 +462,12 @@ export function WorkspaceShell({
                                         !e.nativeEvent.isComposing
                                     ) {
                                         e.preventDefault();
-                                        router.visit(searchMatches[0].href);
+                                        router.visit(searchMatches[0].href, {
+                                            preserveState:
+                                                preserveNavigationState(
+                                                    searchMatches[0],
+                                                ),
+                                        });
                                         setSearch('');
                                     }
                                 }}
@@ -453,7 +483,12 @@ export function WorkspaceShell({
                                                   type="button"
                                                   onClick={() => {
                                                       setSearch('');
-                                                      router.visit(item.href);
+                                                      router.visit(item.href, {
+                                                          preserveState:
+                                                              preserveNavigationState(
+                                                                  item,
+                                                              ),
+                                                      });
                                                   }}
                                               >
                                                   <small>
