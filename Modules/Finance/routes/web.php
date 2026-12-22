@@ -12,6 +12,7 @@ use Modules\Finance\Http\Controllers\InvoiceTaxConfigurationReviewController;
 use Modules\Finance\Http\Controllers\ManagementBalanceSheetController;
 use Modules\Finance\Http\Controllers\ManagementProfitAndLossController;
 use Modules\Finance\Http\Controllers\PostedCashMovementsController;
+use Modules\Finance\Http\Controllers\ReceivablesDueController;
 use Modules\Finance\Http\Controllers\RecordedBankReconciliationEvidenceController;
 use Modules\Finance\Http\Controllers\RecordedBankReconciliationHistoryController;
 use Modules\Finance\Http\Controllers\ReviewedDraftInvoiceTaxEstimateController;
@@ -22,6 +23,7 @@ Route::middleware(['auth', 'verified', 'org.member'])
     ->name('finance.')
     ->group(function (): void {
         Route::get('/', [FinanceController::class, 'index'])->middleware(EnsureFinanceRead::class)->name('index');
+        Route::get('/receivables-due', ReceivablesDueController::class)->middleware(EnsureFinanceRead::class)->name('receivables-due');
         Route::post('/invoices', [FinanceController::class, 'storeInvoice'])->name('invoices.store');
         Route::post('/invoices/issue', [FinanceController::class, 'issueInvoices'])->name('invoices.issue');
         Route::put('/invoices/{invoice}', [FinanceController::class, 'updateInvoice'])->whereNumber('invoice')->name('invoices.update');

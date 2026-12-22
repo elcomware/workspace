@@ -198,6 +198,16 @@ function BankingWorkspace({ shared, base, data }: Props) {
                 }
             >
                 <PostedCashPosition position={data.cashPosition} />
+                {shared.entities.some(
+                    (entity) => entity.id === shared.entity.id,
+                ) && (
+                    <Link
+                        href={`${base}/receivables-due?entity=${shared.entity.id}`}
+                        className="v-button v-secondary v-size-sm"
+                    >
+                        {t('Receivables due')}
+                    </Link>
+                )}
                 {data.accounts.length === 0 ? (
                     <p className="fw-empty">
                         {t('No treasury ledger accounts to show.')}
