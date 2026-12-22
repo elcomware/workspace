@@ -5,6 +5,7 @@ export type NavEntry = NavigationLink & {
     key: string;
     badge?: number;
     exactOnly?: boolean;
+    preserveWithinPage?: boolean;
     ownHeading?: boolean;
     heading?: string;
 };

@@ -44,6 +44,20 @@ function initials(name: string): string {
 function locate(href: string): { path: string; view: string } {
     const [path, query = ''] = href.split('#')[0].split('?');
     const params = new URLSearchParams(query);
+    // Match AccessIndex: only the legacy units view overrides Settings tabs.
+    // Other workspaces may use tab as a local view, not a canonical peer.
+    if (/^\/work\/[^/]+\/access$/.test(path)) {
+        const tab = params.get('tab');
+        return {
+            path,
+            view:
+                params.get('view') === 'units'
+                    ? 'units'
+                    : tab === 'access' || tab === 'permissions'
+                      ? tab
+                      : '',
+        };
+    }
     return { path, view: params.get('view') ?? params.get('section') ?? '' };
 }
 
@@ -86,6 +100,13 @@ export function WorkspaceShell({
     );
 
     const here = locate(url);
+    const preserveNavigationState = (item: {
+        href: string;
+        preserveWithinPage?: boolean;
+    }) =>
+        Boolean(
+            item.preserveWithinPage && locate(item.href).path === here.path,
+        );
     const current = useMemo(() => {
         const exact = flatItems.find((item) => {
             const target = locate(item.href);
@@ -313,10 +334,17 @@ export function WorkspaceShell({
                                                 href,
                                                 icon: Icon,
                                                 badge,
+                                                preserveWithinPage,
                                             }) => (
                                                 <Link
                                                     key={key}
                                                     href={href}
+                                                    preserveState={preserveNavigationState(
+                                                        {
+                                                            href,
+                                                            preserveWithinPage,
+                                                        },
+                                                    )}
                                                     onClick={() =>
                                                         setOpen(false)
                                                     }
@@ -437,7 +465,12 @@ export function WorkspaceShell({
                                         !e.nativeEvent.isComposing
                                     ) {
                                         e.preventDefault();
-                                        router.visit(searchMatches[0].href);
+                                        router.visit(searchMatches[0].href, {
+                                            preserveState:
+                                                preserveNavigationState(
+                                                    searchMatches[0],
+                                                ),
+                                        });
                                         setSearch('');
                                     }
                                 }}
@@ -453,7 +486,12 @@ export function WorkspaceShell({
                                                   type="button"
                                                   onClick={() => {
                                                       setSearch('');
-                                                      router.visit(item.href);
+                                                      router.visit(item.href, {
+                                                          preserveState:
+                                                              preserveNavigationState(
+                                                                  item,
+                                                              ),
+                                                      });
                                                   }}
                                               >
                                                   <small>
