@@ -48,6 +48,7 @@ final class PageBuilderScreenData
         $pages = Page::query()
             ->where('organization_id', $organization->id)
             ->with([
+                'routes' => static fn (HasMany $routes) => $routes->orderBy('page_routes.id'),
                 'routes.locale:id,tag',
                 'routes.versions' => static fn (HasMany $versions) => $versions
                     ->joinSub($selectedVersions, 'builder_selected', 'builder_selected.id', '=', 'page_versions.id')
@@ -142,6 +143,7 @@ final class PageBuilderScreenData
             $french[PageBuilderBlocks::key($block, $position)] = $block;
         }
 
+        $description = ['en' => $en->description ?? '', 'fr' => $fr->description ?? ''];
         $frTitle = $fr !== null && $fr->title !== $en->title ? $fr->title : '';
 
         return [
@@ -153,6 +155,9 @@ final class PageBuilderScreenData
 
                 return PageBuilderBlocks::toClient($block, $key, $french[$key] ?? null);
             })->all(),
+            ...($page->template === 'custom' && ($description['en'] !== '' || $description['fr'] !== '')
+                ? ['description' => $description]
+                : []),
         ];
     }
 }
