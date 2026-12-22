@@ -183,6 +183,8 @@
     "Calendar": "Calendrier",
     "Campaign": "Campagne",
     "Campaign budget cannot be negative.": "Le budget ne peut pas être négatif.",
+    "Campaign channel: Email": "E-mail",
+    "Campaign channel: Website": "Site web",
     "Campaign complete": "Terminée",
     "Campaign end date must be on or after the start date.": "La date de fin doit suivre ou égaler la date de début.",
     "Campaign marked complete": "Campagne clôturée",

@@ -183,6 +183,8 @@
     "Calendar": "Calendar",
     "Campaign": "Campaign",
     "Campaign budget cannot be negative.": "Campaign budget cannot be negative.",
+    "Campaign channel: Email": "Email",
+    "Campaign channel: Website": "Website",
     "Campaign complete": "Complete",
     "Campaign end date must be on or after the start date.": "Campaign end date must be on or after the start date.",
     "Campaign marked complete": "Campaign marked complete",

@@ -51,6 +51,17 @@ type Props = {
 
 const date = (formatter: Formatter, iso: string) =>
     iso ? formatter.date(iso.slice(0, 10)) : '—';
+const channelLabel = (channel: string, t: (key: string) => string) => {
+    switch (channel) {
+        case 'Email':
+            return t('Campaign channel: Email');
+        case 'Website':
+            return t('Campaign channel: Website');
+        default:
+            return channel;
+    }
+};
+
 function Tag({
     state,
     label,
@@ -166,7 +177,9 @@ function Editor({
                         }
                     >
                         {choices.map((c) => (
-                            <option key={c}>{c}</option>
+                            <option key={c} value={c}>
+                                {channelLabel(c, t)}
+                            </option>
                         ))}
                     </select>
                 </label>
@@ -361,7 +374,7 @@ export default function MarketingIndex({
                                             {c.name}
                                         </strong>
                                         <small>
-                                            {c.channel} ·{' '}
+                                            {channelLabel(c.channel, t)} ·{' '}
                                             {date(formatter, c.starts)}
                                         </small>
                                     </div>
@@ -406,7 +419,8 @@ export default function MarketingIndex({
                             <div>
                                 <strong>{c.name}</strong>
                                 <span className="mk-record-subtitle">
-                                    {c.channel} · {date(formatter, c.starts)}
+                                    {channelLabel(c.channel, t)} ·{' '}
+                                    {date(formatter, c.starts)}
                                 </span>
                                 {isOverdue(c) && (
                                     <small className="op-error">
@@ -421,6 +435,8 @@ export default function MarketingIndex({
                         label: t('Channel'),
                         value: (c) => c.channel,
                         filter: true,
+                        facetLabel: (value) => channelLabel(value, t),
+                        render: (c) => channelLabel(c.channel, t),
                     },
                     {
                         key: 'date',
