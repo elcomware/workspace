@@ -740,6 +740,8 @@ export function KpiTile({
     href,
     percent,
     ringSize = 50,
+    current = false,
+    tone,
 }: {
     label: string;
     icon: LucideIcon;
@@ -750,6 +752,8 @@ export function KpiTile({
     percent: number;
     /** Ring diameter in px; use a smaller ring when tiles sit in a narrow column. */
     ringSize?: number;
+    current?: boolean;
+    tone?: 'warning' | 'danger' | 'success' | 'info';
 }) {
     const formatter = useFormat();
     const { t } = useT();
@@ -757,6 +761,7 @@ export function KpiTile({
         <Link
             href={href}
             className="vz vz-kpi"
+            aria-current={current ? 'page' : undefined}
             title={t(':value of :total :noun', {
                 value: formatter.number(value),
                 total: formatter.number(total),
@@ -764,7 +769,13 @@ export function KpiTile({
             })}
         >
             <span>
-                <Icon size={15} strokeWidth={1.7} aria-hidden="true" />
+                <span
+                    className={
+                        'v-icon-tile is-sm' + (tone ? ' tone-' + tone : '')
+                    }
+                >
+                    <Icon size={15} strokeWidth={1.7} aria-hidden="true" />
+                </span>
                 {label}
             </span>
             <strong>
@@ -777,6 +788,7 @@ export function KpiTile({
                 value={percent}
                 size={ringSize}
                 stroke={ringSize < 46 ? 4 : 5}
+                color={tone ? `var(--${tone})` : 'var(--ws)'}
                 label={t(':percent of :noun', {
                     percent: formatter.percent(percent / 100),
                     noun,

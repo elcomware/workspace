@@ -22,6 +22,7 @@ import {
 import { useState, type FormEvent } from 'react';
 import { useBoardCards } from '@/components/v11/BoardCards';
 import { DataTable } from '@/components/v11/DataTable';
+import { Button } from '@/components/v11/Button';
 import { HelpTip } from '@/components/v11/HelpTip';
 import { Panel } from '@/components/v11/Panel';
 import {
@@ -1193,15 +1194,19 @@ export function Directory({ c }: { c: Ctx }) {
                                 <Upload />
                                 <span>Import prospects</span>
                             </button>
-                            <button
-                                className="sales-btn sales-primary"
-                                onClick={() =>
-                                    withDuplicateChecks(() => setAdded(true))
-                                }
-                            >
-                                <Plus />
-                                {contacts ? 'Add contact' : 'New enquiry'}
-                            </button>
+                            {(contacts || c.leads.length > 0) && (
+                                <button
+                                    className="sales-btn sales-primary"
+                                    onClick={() =>
+                                        withDuplicateChecks(() =>
+                                            setAdded(true),
+                                        )
+                                    }
+                                >
+                                    <Plus />
+                                    {contacts ? 'Add contact' : 'New enquiry'}
+                                </button>
+                            )}
                         </>
                     )}
                 </div>
@@ -1257,7 +1262,17 @@ export function Directory({ c }: { c: Ctx }) {
                     {dueInView.length > 0 && (
                         <Panel
                             className="sales-followups"
-                            title={t('Follow up next')}
+                            title={
+                                <>
+                                    <span className="v-icon-tile is-sm tone-warning">
+                                        <CalendarDays
+                                            size={16}
+                                            aria-hidden="true"
+                                        />
+                                    </span>
+                                    {t('Follow up next')}
+                                </>
+                            }
                         >
                             <ul>
                                 {dueInView.slice(0, 3).map((lead) => (
@@ -1328,20 +1343,42 @@ export function Directory({ c }: { c: Ctx }) {
                 </p>
             )}
             {!contacts && records.length === 0 ? (
-                <div className="sales-empty">
-                    <UsersRound />
+                <div className="sales-empty" data-workspace="sales">
+                    <span className="v-icon-tile">
+                        {c.leads.length ? (
+                            <Search size={19} aria-hidden="true" />
+                        ) : (
+                            <Inbox size={19} aria-hidden="true" />
+                        )}
+                    </span>
                     <h3>
-                        {c.leads.length ? 'No matches' : 'Start your pipeline'}
+                        {t(
+                            c.leads.length
+                                ? 'No matches'
+                                : 'Start your pipeline',
+                        )}
                     </h3>
                     {c.leads.length ? (
-                        <button className="sales-btn" onClick={reset}>
-                            Clear filters
-                        </button>
+                        <Button onClick={reset}>{t('Clear filters')}</Button>
+                    ) : c.canManage ? (
+                        <>
+                            <p>
+                                {t(
+                                    'Create an enquiry or use the website project brief.',
+                                )}
+                            </p>
+                            <Button
+                                variant="primary"
+                                onClick={() =>
+                                    withDuplicateChecks(() => setAdded(true))
+                                }
+                            >
+                                <Plus size={14} aria-hidden="true" />
+                                {t('New enquiry')}
+                            </Button>
+                        </>
                     ) : (
-                        <p>
-                            Create an enquiry here or complete the project brief
-                            on the site.
-                        </p>
+                        <p>{t('No enquiries have been recorded yet.')}</p>
                     )}
                 </div>
             ) : contacts || list ? (

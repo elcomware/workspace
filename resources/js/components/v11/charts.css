@@ -451,3 +451,8 @@
         transition: none !important;
     }
 }
+
+.vz-kpi[aria-current='page'] {
+    background: var(--ws-soft);
+    box-shadow: var(--cut-pressed);
+}

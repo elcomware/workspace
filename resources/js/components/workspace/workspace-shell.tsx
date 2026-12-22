@@ -300,83 +300,110 @@ export function WorkspaceShell({
                             area: model.label,
                         })}
                     >
-                        {sections.map(({ name, links }, index) => {
-                            const visible = expanded === name || !name;
-                            return (
-                                <div key={name || 'home'} className="ws-group">
-                                    {name && (
-                                        <button
-                                            type="button"
-                                            className="ws-group-toggle"
-                                            data-active={
-                                                (current?.group === name &&
-                                                    !visible) ||
-                                                undefined
-                                            }
-                                            aria-controls={'ws-group-' + index}
-                                            aria-expanded={visible}
-                                            onClick={() =>
-                                                setExpanded(visible ? '' : name)
+                        {sections.map(
+                            ({ name, links, icon: GroupIcon, tone }, index) => {
+                                const visible = expanded === name || !name;
+                                return (
+                                    <div
+                                        key={name || 'home'}
+                                        className="ws-group"
+                                    >
+                                        {name && (
+                                            <button
+                                                type="button"
+                                                className="ws-group-toggle"
+                                                data-active={
+                                                    (current?.group === name &&
+                                                        !visible) ||
+                                                    undefined
+                                                }
+                                                aria-controls={
+                                                    'ws-group-' + index
+                                                }
+                                                aria-expanded={visible}
+                                                onClick={() =>
+                                                    setExpanded(
+                                                        visible ? '' : name,
+                                                    )
+                                                }
+                                            >
+                                                <span className="ws-group-label">
+                                                    {GroupIcon && (
+                                                        <span
+                                                            className="ws-group-mark"
+                                                            data-workspace={
+                                                                tone
+                                                            }
+                                                            aria-hidden="true"
+                                                        >
+                                                            <GroupIcon
+                                                                size={15}
+                                                            />
+                                                        </span>
+                                                    )}
+                                                    {name}
+                                                </span>
+                                                <ChevronDown
+                                                    size={14}
+                                                    aria-hidden="true"
+                                                />
+                                            </button>
+                                        )}
+                                        <div
+                                            id={'ws-group-' + index}
+                                            className={
+                                                visible
+                                                    ? 'ws-group-links'
+                                                    : 'ws-group-links folded'
                                             }
                                         >
-                                            {name}
-                                            <ChevronDown size={14} />
-                                        </button>
-                                    )}
-                                    <div
-                                        id={'ws-group-' + index}
-                                        className={
-                                            visible
-                                                ? 'ws-group-links'
-                                                : 'ws-group-links folded'
-                                        }
-                                    >
-                                        {links.map(
-                                            ({
-                                                key,
-                                                label,
-                                                href,
-                                                icon: Icon,
-                                                badge,
-                                                preserveWithinPage,
-                                            }) => (
-                                                <Link
-                                                    key={key}
-                                                    href={href}
-                                                    preserveState={preserveNavigationState(
-                                                        {
-                                                            href,
-                                                            preserveWithinPage,
-                                                        },
-                                                    )}
-                                                    onClick={() =>
-                                                        setOpen(false)
-                                                    }
-                                                    data-tip={
-                                                        compact
-                                                            ? label
-                                                            : undefined
-                                                    }
-                                                    aria-label={label}
-                                                    aria-current={
-                                                        current?.key === key
-                                                            ? 'page'
-                                                            : undefined
-                                                    }
-                                                >
-                                                    <Icon size={17} />
-                                                    <span>{label}</span>
-                                                    {badge != null &&
-                                                        badge > 0 && (
-                                                            <b>{badge}</b>
+                                            {links.map(
+                                                ({
+                                                    key,
+                                                    label,
+                                                    href,
+                                                    icon: Icon,
+                                                    badge,
+                                                    preserveWithinPage,
+                                                }) => (
+                                                    <Link
+                                                        key={key}
+                                                        href={href}
+                                                        preserveState={preserveNavigationState(
+                                                            {
+                                                                href,
+                                                                preserveWithinPage,
+                                                            },
                                                         )}
-                                                </Link>
-                                            ),
-                                        )}
+                                                        onClick={() =>
+                                                            setOpen(false)
+                                                        }
+                                                        data-tip={
+                                                            compact
+                                                                ? label
+                                                                : undefined
+                                                        }
+                                                        aria-label={label}
+                                                        aria-current={
+                                                            current?.key === key
+                                                                ? 'page'
+                                                                : undefined
+                                                        }
+                                                    >
+                                                        <Icon size={17} />
+                                                        <span>{label}</span>
+                                                        {badge != null &&
+                                                            badge > 0 && (
+                                                                <b>{badge}</b>
+                                                            )}
+                                                    </Link>
+                                                ),
+                                            )}
+                                        </div>
                                     </div>
-                                </div>
-                            );
-                        })}
+                                );
+                            },
+                        )}
                     </nav>
                     <a
                         className="ws-site"

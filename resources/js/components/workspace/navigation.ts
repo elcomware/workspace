@@ -9,7 +9,23 @@ export type NavEntry = NavigationLink & {
     ownHeading?: boolean;
     heading?: string;
 };
-export type NavSection = { name: string; links: NavEntry[] };
+export type WorkspaceTone =
+    | 'direction'
+    | 'marketing'
+    | 'sales'
+    | 'delivery'
+    | 'operations'
+    | 'finance'
+    | 'people'
+    | 'publishing'
+    | 'governance'
+    | 'clients';
+export type NavSection = {
+    name: string;
+    links: NavEntry[];
+    icon?: LucideIcon;
+    tone?: WorkspaceTone;
+};
 
 /** A shell receives a complete navigation model. No implicit staff links are appended. */
 export type WorkspaceNavigation = {
