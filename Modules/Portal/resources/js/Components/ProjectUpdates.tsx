@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { Button } from '@/components/v11/Button';
 import { StatusChip } from '@/components/v11/Controls';
@@ -51,6 +52,7 @@ export function UpdateResponse({
     url: string;
     revision: number;
 }) {
+    const { t } = useT();
     const form = useForm({ comment: '', revision, decision: '' });
     function submit(decision: string) {
         form.transform((data) => ({ ...data, decision }));
@@ -61,12 +63,12 @@ export function UpdateResponse({
     return (
         <div className="cp-stack">
             <label>
-                Review comment
+                {t('Review comment')}
                 <textarea
                     rows={2}
                     value={form.data.comment}
                     onChange={(e) => form.setData('comment', e.target.value)}
-                    placeholder="Required for a change request"
+                    placeholder={t('Required for a change request')}
                 />
             </label>
             {Object.values(form.errors).map((message) => (
@@ -80,19 +82,20 @@ export function UpdateResponse({
                     disabled={form.processing}
                     onClick={() => submit('approved')}
                 >
-                    Approve
+                    {t('Approve')}
                 </Button>
                 <Button
                     disabled={form.processing}
                     onClick={() => submit('changes_requested')}
                 >
-                    Request changes
+                    {t('Request changes')}
                 </Button>
             </div>
         </div>
     );
 }
 export function GateScope({ gate: g }: { gate: Gate }) {
+    const { t } = useT();
     const formatter = useFormat();
     return (
         <div className="cp-gate-scope">
@@ -102,43 +105,49 @@ export function GateScope({ gate: g }: { gate: Gate }) {
                         <strong>
                             {i + 1}. {item.title}
                         </strong>
-                        <StatusChip value={item.status || 'Planned'} />
+                        <StatusChip value={t(item.status || 'Planned')} />
                     </div>
                     <small>
-                        {item.format} · Due {date(formatter, item.due)}
+                        {item.format} ·{' '}
+                        {t('Due :date', { date: date(formatter, item.due) })}
                     </small>
                     {item.description && <p>{item.description}</p>}
                     {item.criteria && (
                         <p>
-                            <b>Acceptance criteria</b> · {item.criteria}
+                            <b>{t('Acceptance criteria')}</b> · {item.criteria}
                         </p>
                     )}
                 </article>
             ))}
-            {!g.items.length && <p>No deliverables shared for this phase.</p>}
+            {!g.items.length && (
+                <p>{t('No deliverables shared for this phase.')}</p>
+            )}
         </div>
     );
 }
 
 export function GateReview({ gate: g }: { gate: Gate }) {
+    const { t } = useT();
     const formatter = useFormat();
     return (
         <>
             <div className="cp-split">
-                <strong>Client agreement</strong>
+                <strong>{t('Client agreement')}</strong>
                 <StatusChip
-                    value={
+                    value={t(
                         g.response ||
-                        (g.approval ? 'Awaiting client' : 'For information')
-                    }
+                            (g.approval
+                                ? 'Awaiting client'
+                                : 'For information'),
+                    )}
                 />
             </div>
             {g.responded_at && <p>{date(formatter, g.responded_at, true)}</p>}
             {g.comment && <p>{g.comment}</p>}
             {g.decision && (
                 <div className="cp-split">
-                    <strong>Gate decision</strong>
-                    <StatusChip value={g.decision} />
+                    <strong>{t('Gate decision')}</strong>
+                    <StatusChip value={t(g.decision)} />
                 </div>
             )}
             {g.conditions && <p>{g.conditions}</p>}

@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { Panel } from '@/components/v11/Panel';
 import { Button } from '@/components/v11/Button';
 import { Link } from '@inertiajs/react';
@@ -16,12 +17,15 @@ export function NeedsAction({
     url,
     active,
     onSelect,
+    canApprove,
 }: {
     items: ActionItem[];
     url: string;
     active: string | null;
     onSelect: (key: string | null) => void;
+    canApprove: boolean;
 }) {
+    const { t } = useT();
     const f = useFormat();
     return (
         <Panel
@@ -31,7 +35,7 @@ export function NeedsAction({
                     <span className="v-icon-tile">
                         <ClipboardCheck size={18} />
                     </span>
-                    Needs your action
+                    {t(canApprove ? 'Needs your action' : 'Files to view')}
                 </span>
             }
         >
@@ -58,9 +62,16 @@ export function NeedsAction({
                                 <div className="co-action-label">
                                     <strong>{item.title}</strong>
                                     <small>
-                                        {item.kind}
+                                        {t(
+                                            !canApprove && item.type === 'file'
+                                                ? 'Shared file'
+                                                : item.kind,
+                                        )}
                                         {item.due
-                                            ? ' · Due ' + f.date(item.due)
+                                            ? ' · ' +
+                                              t('Due :date', {
+                                                  date: f.date(item.due),
+                                              })
                                             : ''}
                                     </small>
                                 </div>
@@ -73,7 +84,12 @@ export function NeedsAction({
                                             item.file.id
                                         }
                                     >
-                                        Review file <ArrowUpRight size={14} />
+                                        {t(
+                                            canApprove
+                                                ? 'Review file'
+                                                : 'View file',
+                                        )}{' '}
+                                        <ArrowUpRight size={14} />
                                     </Link>
                                 ) : (
                                     <Button
@@ -84,7 +100,11 @@ export function NeedsAction({
                                             onSelect(expanded ? null : item.key)
                                         }
                                     >
-                                        {expanded ? 'Close review' : 'Review'}
+                                        {t(
+                                            expanded
+                                                ? 'Close review'
+                                                : 'Review',
+                                        )}
                                     </Button>
                                 )}
                                 {expanded && item.type !== 'file' && (
@@ -140,7 +160,7 @@ export function NeedsAction({
             ) : (
                 <p className="co-quiet co-up-to-date">
                     <CheckCheck size={18} />
-                    You're up to date
+                    {t("You're up to date")}
                 </p>
             )}
         </Panel>

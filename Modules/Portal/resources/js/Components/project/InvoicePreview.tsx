@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { PreviewFrame } from '@/components/v11/PreviewFrame';
 import { Combobox } from '@/components/v11/Controls';
@@ -23,6 +24,7 @@ export function InvoicePreview({
     project: Summary;
     base: string;
 }) {
+    const { t } = useT();
     const formatter = useFormat();
     const [payment, select] = useState(-1);
     const receipt = invoice.receipts[payment];
@@ -35,27 +37,28 @@ export function InvoicePreview({
         <section className="cp-stack">
             <div className="cp-split">
                 <h2>
-                    {invoice.reference} · {invoice.status}
+                    {invoice.reference} · {t(invoice.status)}
                 </h2>
                 <Link className="cp-text" href={base + '?view=invoices'}>
-                    All invoices <ArrowRight />
+                    {t('All invoices')} <ArrowRight />
                 </Link>
             </div>
             {invoice.receipts.length > 0 && (
                 <div className="db-actions">
                     <Combobox
-                        label="Billing document"
+                        label={t('Billing document')}
                         value={payment}
                         onChange={(value) => select(Number(value))}
                         options={[
                             {
                                 value: -1,
-                                label: 'Invoice · ' + invoice.reference,
+                                label: t('Invoice') + ' · ' + invoice.reference,
                             },
                             ...invoice.receipts.map((r, i) => ({
                                 value: i,
                                 label:
-                                    'Receipt · ' +
+                                    t('Receipt') +
+                                    ' · ' +
                                     r.reference +
                                     ' · ' +
                                     date(formatter, r.paid),
@@ -79,7 +82,7 @@ export function InvoicePreview({
                                 type="button"
                                 onClick={() => downloadPdf(pages, reference)}
                             >
-                                <Download size={16} /> Download PDF
+                                <Download size={16} /> {t('Download PDF')}
                             </Button>
                         </div>
                     }
@@ -107,19 +110,21 @@ export function InvoicePreview({
                 ) : (
                     <>
                         <p>
-                            Issued {date(formatter, invoice.issued)} · Due{' '}
-                            {date(formatter, invoice.due)}
+                            {t('Issued')} {date(formatter, invoice.issued)} ·{' '}
+                            {t('Due :date', {
+                                date: date(formatter, invoice.due),
+                            })}
                         </p>
                         {invoice.lines.map((line, i) => (
                             <p key={i}>
                                 {line.description} · {line.quantity} ×{' '}
-                                {line.price} · Tax {line.taxRate}%
+                                {line.price} · {t('Tax')} {line.taxRate}%
                             </p>
                         ))}
                         <p>
-                            Total{' '}
+                            {t('Total')}{' '}
                             {money(formatter, invoice.amount, invoice.currency)}{' '}
-                            · Balance{' '}
+                            · {t('Balance')}{' '}
                             {money(
                                 formatter,
                                 invoice.balance,

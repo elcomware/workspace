@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { Link } from '@inertiajs/react';
 import { RichText } from '@/components/v11/RichEditor';
 import type { SharedFile } from '../project/types';
@@ -15,13 +16,16 @@ export function WhatsNew({
     onReview,
     url,
     files,
+    canApprove,
 }: {
     items: FeedItem[];
     actions: ActionItem[];
     onReview: (key: string) => void;
     url: string;
     files: SharedFile[];
+    canApprove: boolean;
 }) {
+    const { t } = useT();
     const f = useFormat();
     const [all, showAll] = useState(false);
     const actionKeys = new Set(actions.map((a) => a.key));
@@ -34,7 +38,7 @@ export function WhatsNew({
                     <span className="v-icon-tile">
                         <Newspaper size={18} />
                     </span>
-                    What's new
+                    {t("What's new")}
                 </span>
             }
             actions={
@@ -45,7 +49,7 @@ export function WhatsNew({
                         aria-expanded={all}
                         onClick={() => showAll(!all)}
                     >
-                        {all ? 'Show recent' : 'See all'}
+                        {t(all ? 'Show recent' : 'See all')}
                     </Button>
                 )
             }
@@ -62,18 +66,18 @@ export function WhatsNew({
                         return (
                             <li key={key} className="co-feed-entry">
                                 <PersonAvatar
-                                    name={item.by || 'Project team'}
+                                    name={item.by || t('Project team')}
                                     size={28}
                                 />
                                 <div className="co-feed-content">
                                     <div className="co-feed-meta">
                                         <strong>
-                                            {item.by || 'Project team'}
+                                            {item.by || t('Project team')}
                                         </strong>
                                         <time dateTime={item.at}>
                                             {f.dateShort(item.at)}
                                         </time>
-                                        <span>{item.kind}</span>
+                                        <span>{t(item.kind)}</span>
                                     </div>
                                     {item.ref.type === 'file' ? (
                                         <Link
@@ -127,23 +131,26 @@ export function WhatsNew({
                                             ))}
                                     <div className="co-feed-footer">
                                         {meaningful && (
-                                            <StatusChip value={item.state} />
+                                            <StatusChip value={t(item.state)} />
                                         )}{' '}
-                                        {needsYou && (
+                                        {needsYou && canApprove && (
                                             <>
-                                                <StatusChip value="Needs you" />
+                                                <StatusChip
+                                                    value={t('Needs you')}
+                                                />
                                                 <Button
                                                     variant="ghost"
                                                     size="sm"
                                                     onClick={() =>
                                                         onReview(key)
                                                     }
-                                                    aria-label={
-                                                        'Review ' + item.title
-                                                    }
+                                                    aria-label={t(
+                                                        'Review :title',
+                                                        { title: item.title },
+                                                    )}
                                                 >
                                                     <ArrowUp size={13} />
-                                                    Review
+                                                    {t('Review')}
                                                 </Button>
                                             </>
                                         )}
@@ -155,9 +162,13 @@ export function WhatsNew({
                 </ol>
             ) : (
                 <p className="co-quiet">
-                    {items.length
-                        ? 'No other project news yet. Your reviews are listed above.'
-                        : 'The team will share project news here.'}
+                    {t(
+                        items.length
+                            ? canApprove
+                                ? 'No other project news yet. Your reviews are listed above.'
+                                : 'No other project news yet. Shared files are listed above.'
+                            : 'The team will share project news here.',
+                    )}
                 </p>
             )}
         </Panel>

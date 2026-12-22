@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { useState } from 'react';
 import { useFormat } from '@/lib/format';
 import { Form, Link } from '@inertiajs/react';
@@ -19,6 +20,7 @@ export function SupportView({
     current: string | null;
     filter: string | null;
 }) {
+    const { t } = useT();
     const formatter = useFormat();
     const [search, setSearch] = useState('');
     const filtered = filter === 'open';
@@ -48,9 +50,9 @@ export function SupportView({
                 >
                     {({ processing, errors }) => (
                         <>
-                            <h2>New support request</h2>
+                            <h2>{t('New support request')}</h2>
                             <label>
-                                Subject
+                                {t('Subject')}
                                 <input
                                     name="subject"
                                     required
@@ -58,13 +60,15 @@ export function SupportView({
                                 />
                             </label>
                             <label>
-                                Details
+                                {t('Details')}
                                 <textarea
                                     name="details"
                                     rows={6}
                                     required
                                     maxLength={10000}
-                                    placeholder="What happened, and what did you expect?"
+                                    placeholder={t(
+                                        'What happened, and what did you expect?',
+                                    )}
                                 />
                             </label>
                             {Object.values(errors).map((error) => (
@@ -78,13 +82,13 @@ export function SupportView({
                                     type="submit"
                                     disabled={processing}
                                 >
-                                    Submit request
+                                    {t('Submit request')}
                                 </Button>
                                 <Link
                                     href={path}
                                     className="v-button v-secondary"
                                 >
-                                    Cancel
+                                    {t('Cancel')}
                                 </Link>
                             </div>
                         </>
@@ -94,15 +98,16 @@ export function SupportView({
                 <SharedPanel key={ticket.id} className="db-box cp-details">
                     <div className="cp-split">
                         <span className="cp-eyebrow">
-                            {ticket.reference ?? `Request #${ticket.id}`}
+                            {ticket.reference ??
+                                t('Request #:id', { id: ticket.id })}
                         </span>
-                        <span className="cp-status">{ticket.status}</span>
+                        <span className="cp-status">{t(ticket.status)}</span>
                     </div>
                     <div>
                         <h2>{ticket.title}</h2>
                         <small>
                             {date(formatter, ticket.at, true)} ·{' '}
-                            {ticket.owner || 'Pending assignment'}
+                            {ticket.owner || t('Pending assignment')}
                         </small>
                     </div>
                     <SupportThread

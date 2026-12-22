@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { useEffect, useState } from 'react';
 import { useFormat } from '@/lib/format';
 import { Link } from '@inertiajs/react';
@@ -11,6 +12,7 @@ import { actionItems, newsItems, openPoints } from './model';
 import type { Props } from '../project/types';
 import './overview.css';
 export function ProjectOverview(props: Props & { url: string }) {
+    const { t } = useT();
     const { updates, project, invoices, tickets, url } = props;
     const f = useFormat();
     const actions = actionItems(props);
@@ -71,6 +73,7 @@ export function ProjectOverview(props: Props & { url: string }) {
                 url={url}
                 active={active}
                 onSelect={select}
+                canApprove={props.access.canApprove}
             />
             <div className="co-main-grid">
                 <div className="co-left-stack">
@@ -84,6 +87,7 @@ export function ProjectOverview(props: Props & { url: string }) {
                 </div>
                 <WhatsNew
                     items={news}
+                    canApprove={props.access.canApprove}
                     actions={actions}
                     onReview={review}
                     url={url}
@@ -97,7 +101,7 @@ export function ProjectOverview(props: Props & { url: string }) {
                             <span className="v-icon-tile">
                                 <ReceiptText size={18} />
                             </span>
-                            Invoices
+                            {t('Invoices')}
                         </span>
                     }
                     actions={
@@ -105,7 +109,7 @@ export function ProjectOverview(props: Props & { url: string }) {
                             href={url + '?view=invoices'}
                             className="v-button v-ghost v-size-sm"
                         >
-                            All invoices
+                            {t('All invoices')}
                         </Link>
                     }
                 >
@@ -125,9 +129,12 @@ export function ProjectOverview(props: Props & { url: string }) {
                                             <strong>{invoice.reference}</strong>
                                             <small>
                                                 {invoice.status === 'Paid'
-                                                    ? 'Paid'
-                                                    : 'Due ' +
-                                                      f.date(invoice.due)}
+                                                    ? t('Paid')
+                                                    : t('Due :date', {
+                                                          date: f.date(
+                                                              invoice.due,
+                                                          ),
+                                                      })}
                                             </small>
                                         </span>
                                         <strong>
@@ -143,7 +150,7 @@ export function ProjectOverview(props: Props & { url: string }) {
                         </ul>
                     ) : (
                         <p className="co-quiet">
-                            No invoices issued for this project.
+                            {t('No invoices issued for this project.')}
                         </p>
                     )}
                 </Panel>
@@ -153,7 +160,9 @@ export function ProjectOverview(props: Props & { url: string }) {
                             <span className="v-icon-tile">
                                 <LifeBuoy size={18} />
                             </span>
-                            Support · {f.number(open.length)} open
+                            {t('Support · :count open', {
+                                count: f.number(open.length),
+                            })}
                         </span>
                     }
                     actions={
@@ -162,7 +171,7 @@ export function ProjectOverview(props: Props & { url: string }) {
                             href={url + '?view=support&open=new'}
                         >
                             <Plus size={14} />
-                            New request
+                            {t('New request')}
                         </Link>
                     }
                 >
@@ -189,7 +198,7 @@ export function ProjectOverview(props: Props & { url: string }) {
                                                 {ticket.title}
                                             </strong>
                                             <small>
-                                                {ticket.status} ·{' '}
+                                                {t(ticket.status)} ·{' '}
                                                 {f.date(ticket.at)}
                                             </small>
                                         </span>
@@ -199,7 +208,9 @@ export function ProjectOverview(props: Props & { url: string }) {
                             ))}
                         </ul>
                     ) : (
-                        <p className="co-quiet">No open support requests.</p>
+                        <p className="co-quiet">
+                            {t('No open support requests.')}
+                        </p>
                     )}
                 </Panel>
             </div>

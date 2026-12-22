@@ -1,5 +1,11 @@
 import { useFormat } from '@/lib/format';
-import { ClientShell, projectView, date } from '../../Components/ClientShell';
+import { useT } from '@/lib/i18n';
+import {
+    ClientShell,
+    projectView,
+    date,
+    type StaffPreview,
+} from '../../Components/ClientShell';
 import { ConversationPoll } from '@/components/v11/SupportThread';
 import { Link, router, usePage } from '@inertiajs/react';
 import { MessageSquare, Plus, ShieldCheck, CalendarDays } from 'lucide-react';
@@ -19,6 +25,7 @@ export default function ClientProject(props: Props) {
         tickets,
     } = props;
     const formatter = useFormat();
+    const { t } = useT();
     const page = usePage();
     const params = new URL(page.url, 'http://localhost').searchParams;
     const base = '/portal/' + organization.slug + '/projects/';
@@ -27,9 +34,13 @@ export default function ClientProject(props: Props) {
     const current = params.get('open');
     const filter = params.get('filter');
     const readOnly = !!page.props.readOnly;
+    const staffPreview = readOnly
+        ? (page.props.staffPreview as StaffPreview | undefined)
+        : undefined;
     return (
         <ClientShell
             title={p.name}
+            preview={staffPreview}
             project={url}
             projects={projects.map((other) => ({
                 name: other.name,
@@ -41,6 +52,11 @@ export default function ClientProject(props: Props) {
                 invoices: props.invoices.filter((i) => i.balance > 0).length,
             }}
         >
+            {readOnly && (
+                <p role="status" className="v-panel">
+                    {t('Staff preview. Client actions are disabled.')}
+                </p>
+            )}
             <div
                 inert={readOnly}
                 className="db-root client-dashboard"
@@ -49,20 +65,22 @@ export default function ClientProject(props: Props) {
                 {view === 'support' && !readOnly && <ConversationPoll />}
                 <div className="db-row db-title">
                     <h1>{p.name}</h1>
-                    <div className="db-actions">
-                        <Link href={url + '?view=messages'}>
-                            <MessageSquare size={16} />
-                            Message team
-                        </Link>
-                        <button
-                            onClick={() =>
-                                router.get(url + '?view=support&open=new')
-                            }
-                        >
-                            <Plus size={17} />
-                            New request
-                        </button>
-                    </div>
+                    {!readOnly && (
+                        <div className="db-actions">
+                            <Link href={url + '?view=messages'}>
+                                <MessageSquare size={16} />
+                                {t('Message team')}
+                            </Link>
+                            <button
+                                onClick={() =>
+                                    router.get(url + '?view=support&open=new')
+                                }
+                            >
+                                <Plus size={17} />
+                                {t('New request')}
+                            </button>
+                        </div>
+                    )}
                 </div>
                 <div className="client-meta">
                     <span>
@@ -70,14 +88,21 @@ export default function ClientProject(props: Props) {
                     </span>
                     <span>
                         <ShieldCheck size={15} />
-                        {access.canApprove ? 'Approver' : 'Reviewer'}
                         {access.expires
-                            ? ' until ' + date(formatter, access.expires)
-                            : ''}
+                            ? t(':role until :date', {
+                                  role: t(
+                                      access.canApprove
+                                          ? 'Approver'
+                                          : 'Reviewer',
+                                  ),
+                                  date: date(formatter, access.expires),
+                              })
+                            : t(access.canApprove ? 'Approver' : 'Reviewer')}
                     </span>
                     <span>
                         <CalendarDays size={15} />
-                        Target delivery · {date(formatter, p.due)}
+                        {t('Target delivery')} ·{' '}
+                        {p.due ? date(formatter, p.due) : t('To be agreed')}
                     </span>
                 </div>
                 <div className="ewcp client-space">

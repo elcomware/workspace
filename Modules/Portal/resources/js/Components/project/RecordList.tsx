@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { Panel } from '@/components/v11/Panel';
 import { Link } from '@inertiajs/react';
@@ -23,6 +24,7 @@ export function RecordList({
     filter: string | null;
     selected: string | undefined;
 }) {
+    const { t } = useT();
     const formatter = useFormat();
     const query = search.trim().toLowerCase();
     const list = records.filter((row) =>
@@ -30,6 +32,7 @@ export function RecordList({
             'reference' in row ? row.reference : null,
             row.title,
             row.status,
+            t(row.status),
             'description' in row ? row.description : row.body,
         ]
             .join(' ')
@@ -40,7 +43,8 @@ export function RecordList({
         <Panel className="db-box cp-details">
             <div className="cp-split">
                 <h2>
-                    {fileView ? 'Shared files' : 'Requests'} · {list.length}
+                    {t(fileView ? 'Shared files' : 'Requests')} ·{' '}
+                    {formatter.number(list.length)}
                 </h2>
                 <Link
                     className="cp-text"
@@ -52,29 +56,37 @@ export function RecordList({
                               (fileView ? 'pending' : 'open')
                     }
                 >
-                    {filtered
-                        ? 'Show all'
-                        : fileView
-                          ? 'Pending only'
-                          : 'Open only'}
+                    {t(
+                        filtered
+                            ? 'Show all'
+                            : fileView
+                              ? 'Pending only'
+                              : 'Open only',
+                    )}
                 </Link>
             </div>
             {!fileView && (
                 <Link className="v-button v-primary" href={path + '&open=new'}>
                     <Plus />
-                    New request
+                    {t('New request')}
                 </Link>
             )}
             {records.length > 3 && (
                 <input
                     type="search"
                     value={search}
-                    aria-label={fileView ? 'Search files' : 'Search requests'}
-                    placeholder={fileView ? 'Search files' : 'Search requests'}
+                    aria-label={t(
+                        fileView ? 'Search files' : 'Search requests',
+                    )}
+                    placeholder={t(
+                        fileView ? 'Search files' : 'Search requests',
+                    )}
                     onChange={(e) => setSearch(e.target.value)}
                 />
             )}
-            {query && !list.length && <p role="status">No matching results.</p>}
+            {query && !list.length && (
+                <p role="status">{t('No matching results.')}</p>
+            )}
             {list.map((row) => (
                 <Link
                     className="client-choice"
@@ -94,7 +106,7 @@ export function RecordList({
                         {row.title}
                     </strong>
                     <small>
-                        {row.status} ·{' '}
+                        {t(row.status)} ·{' '}
                         {date(
                             formatter,
                             'created' in row ? row.created : row.at,

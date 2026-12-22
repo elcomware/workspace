@@ -1,16 +1,22 @@
+import { useT } from '@/lib/i18n';
 import { Button } from '@/components/v11/Button';
 import { useFormat, type Formatter } from '@/lib/format';
 import { Diamond } from 'lucide-react';
 import type { Gate, Updates } from '../ProjectUpdates';
-function phaseState(gate: Gate, canApprove: boolean, f: Formatter) {
-    if (gate.decision && gate.decision !== 'Go') return gate.decision;
+function phaseState(
+    gate: Gate,
+    canApprove: boolean,
+    f: Formatter,
+    t: ReturnType<typeof useT>['t'],
+) {
+    if (gate.decision && gate.decision !== 'Go') return t(gate.decision);
     if (gate.response === 'Approved')
         return gate.responded_at
-            ? 'Agreed ' + f.date(gate.responded_at)
-            : 'Agreed';
+            ? t('Agreed :date', { date: f.date(gate.responded_at) })
+            : t('Agreed');
     if (gate.approval && !gate.response)
-        return canApprove ? 'Awaiting you' : 'Awaiting approval';
-    return gate.response || gate.decision || 'For information';
+        return t(canApprove ? 'Awaiting you' : 'Awaiting approval');
+    return t(gate.response || gate.decision || 'For information');
 }
 // Keep the shared strip's existing scheduled-date rule for the current phase.
 function currentPhase(phases: Updates['phases']) {
@@ -34,13 +40,14 @@ export function ProjectPhases({
     onSelect: (id: number | null) => void;
     canApprove: boolean;
 }) {
+    const { t } = useT();
     const f = useFormat();
     const current = currentPhase(phases);
     return (
         <ul className="co-phases">
             {phases.flatMap(([gate]) => {
                 if (!gate) return [];
-                const state = phaseState(gate, canApprove, f);
+                const state = phaseState(gate, canApprove, f, t);
                 const tone =
                     gate.decision === 'Stop' ||
                     gate.response === 'Changes requested'
@@ -83,7 +90,7 @@ export function ProjectPhases({
                                 </small>
                                 {current === gate.id && (
                                     <small className="co-current-phase">
-                                        Current phase
+                                        {t('Current phase')}
                                     </small>
                                 )}
                             </span>

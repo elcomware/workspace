@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { Panel as SharedPanel } from '@/components/v11/Panel';
 import { Button } from '@/components/v11/Button';
@@ -16,6 +17,7 @@ export function FileReview({
     canApprove: boolean;
     url: string;
 }) {
+    const { t } = useT();
     const formatter = useFormat();
     const path = url + '/versions/' + file.id;
     const form = useForm({ decision: '', comment: '' });
@@ -25,7 +27,7 @@ export function FileReview({
         <SharedPanel className="db-box cp-details">
             <div className="cp-split">
                 <span className="cp-eyebrow">
-                    Shared {date(formatter, file.created)}
+                    {t('Shared :date', { date: date(formatter, file.created) })}
                 </span>
                 <span
                     className="cp-status"
@@ -37,7 +39,7 @@ export function FileReview({
                               : 'change'
                     }
                 >
-                    {file.status}
+                    {t(file.status)}
                 </span>
             </div>
             <h2>{file.title}</h2>
@@ -49,10 +51,12 @@ export function FileReview({
                     target="_blank"
                     rel="noopener noreferrer"
                 >
-                    Open file <ExternalLink />
+                    {t('Open file')} <ExternalLink />
                 </a>
             ) : (
-                <small>No link supplied. Ask the team for a copy below.</small>
+                <small>
+                    {t('No link supplied. Ask the team for a copy below.')}
+                </small>
             )}
             {canApprove && file.status !== 'Approved' ? (
                 form.data.decision ? (
@@ -67,9 +71,11 @@ export function FileReview({
                         }}
                     >
                         <label>
-                            {approve
-                                ? 'Approval note (optional)'
-                                : 'What needs to change?'}
+                            {t(
+                                approve
+                                    ? 'Approval note (optional)'
+                                    : 'What needs to change?',
+                            )}
                             <textarea
                                 name="comment"
                                 rows={3}
@@ -92,9 +98,11 @@ export function FileReview({
                                 variant="primary"
                                 type="submit"
                             >
-                                {approve
-                                    ? 'Confirm approval'
-                                    : 'Send change request'}
+                                {t(
+                                    approve
+                                        ? 'Confirm approval'
+                                        : 'Send change request',
+                                )}
                             </Button>
                             <Button
                                 type="button"
@@ -105,7 +113,7 @@ export function FileReview({
                                     form.clearErrors();
                                 }}
                             >
-                                Cancel
+                                {t('Cancel')}
                             </Button>
                         </div>
                     </form>
@@ -116,30 +124,33 @@ export function FileReview({
                             onClick={() => form.setData('decision', 'approved')}
                         >
                             <Check />
-                            Approve
+                            {t('Approve')}
                         </Button>
                         <Button
                             onClick={() =>
                                 form.setData('decision', 'changes_requested')
                             }
                         >
-                            Request changes
+                            {t('Request changes')}
                         </Button>
                     </div>
                 )
             ) : (
                 !canApprove && (
                     <small>
-                        You can comment here. Only an approver can record a
-                        decision.
+                        {t(
+                            'You can comment here. Only an approver can record a decision.',
+                        )}
                     </small>
                 )
             )}
-            <h2 className="client-foot">Feedback · {file.comments.length}</h2>
+            <h2 className="client-foot">
+                {t('Feedback')} · {formatter.number(file.comments.length)}
+            </h2>
             <Discussion
                 items={file.comments}
                 endpoint={path + '/comments'}
-                label="Add a comment"
+                label={t('Add a comment')}
             />
         </SharedPanel>
     );
