@@ -16,9 +16,11 @@ use Inertia\Testing\AssertableInertia;
 use Modules\Access\Actions\CreateLegalEntity;
 use Modules\Access\Models\AuditEvent;
 use Modules\Access\Services\ControlsEvidence;
+use Modules\Jurisdictions\Actions\RecordJurisdictionReview;
 use Modules\Jurisdictions\Database\Seeders\JurisdictionPackSeeder;
 use Modules\Jurisdictions\Models\JurisdictionPack;
 use Modules\Jurisdictions\Models\JurisdictionReview;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 final class JurisdictionReviewTest extends TestCase
@@ -129,6 +131,32 @@ final class JurisdictionReviewTest extends TestCase
         $this->post($url, array_replace($request, ['source_reference' => 'Synthetic later evidence', 'effective_from' => '2026-06-12', 'effective_to' => null]))->assertRedirect();
         $this->assertSame(2, JurisdictionReview::count());
         $this->assertSame('https://example.org/review-notice', JurisdictionReview::query()->oldest('id')->firstOrFail()->source_reference);
+    }
+
+    public function test_stale_membership_cannot_record_after_access_grant_or_verification_is_removed(): void
+    {
+        $action = app(RecordJurisdictionReview::class);
+        foreach (['role', 'membership', 'user'] as $case) {
+            [$owner, $org, $actor, $entity] = $this->fixture('review-stale-'.$case);
+            match ($case) {
+                'role' => DB::table('role_assignments')->where('organization_id', $org->id)->where('member_id', $actor->id)->delete(),
+                'membership' => Membership::query()->whereKey($actor->id)->update(['status' => 'suspended']),
+                'user' => User::query()->whereKey($owner->id)->update(['email_verified_at' => null]),
+            };
+
+            try {
+                $action->handle($org, $actor, $entity->packCode, [
+                    'legal_entity_id' => $entity->id, 'source_reference' => 'Synthetic changed access',
+                    'effective_from' => '2026-06-01', 'effective_to' => null,
+                ]);
+                $this->fail('The stale actor must not be able to record after losing access.');
+            } catch (HttpException $error) {
+                $this->assertSame(403, $error->getStatusCode(), $case);
+            }
+        }
+
+        $this->assertSame(0, JurisdictionReview::count());
+        $this->assertSame(0, AuditEvent::query()->where('action', 'jurisdiction_review.recorded')->count());
     }
 
     /** @return array{User, Organization, Membership, LegalEntitySummary} */
