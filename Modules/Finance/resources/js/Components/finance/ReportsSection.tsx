@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { BadgeCheck, CalendarDays, FileText } from 'lucide-react';
+import { CalendarDays, FileText } from 'lucide-react';
 import { router } from '@inertiajs/react';
 import { Button } from '@/components/v11/Button';
 import { Combobox } from '@/components/v11/Controls';
@@ -14,6 +14,7 @@ import { financeSummary } from '../../lib/finance-summary';
 import { Health } from './FinancialHealth';
 import { History } from './CashHistory';
 import { IncomeStatementSection } from './IncomeStatementSection';
+import { ManagementBalanceSheetSection } from './ManagementBalanceSheetSection';
 import { PostingsFeed } from './PostingsFeed';
 import { classes, lineMoney, lines, percent, Statement } from './report-lines';
 import type { Line } from './report-lines';
@@ -38,7 +39,13 @@ const PERIODS = [
     'Custom range',
 ];
 
-export function ReportsSection({ ctx }: { ctx: Ctx }) {
+export function ReportsSection({
+    ctx,
+    entity,
+}: {
+    ctx: Ctx;
+    entity: { id: number; name: string };
+}) {
     const { t } = useT();
     const [view, setView] = useView(VIEW_IDS, 'income');
     const switcher = (
@@ -81,6 +88,13 @@ export function ReportsSection({ ctx }: { ctx: Ctx }) {
                     base={ctx.base}
                     today={ctx.billing.today}
                 />
+            ) : view === 'balance' ? (
+                <ManagementBalanceSheetSection
+                    key={ctx.entityId}
+                    base={ctx.base}
+                    entity={entity}
+                    today={ctx.billing.today}
+                />
             ) : (
                 <LegacyReports
                     ctx={ctx}
@@ -105,7 +119,7 @@ function LegacyReports({
     jump,
 }: {
     ctx: Ctx;
-    view: Exclude<(typeof VIEW_IDS)[number], 'income'>;
+    view: Exclude<(typeof VIEW_IDS)[number], 'income' | 'balance'>;
     jump: (destination: string) => void;
 }) {
     const formatter = useFormat();
@@ -226,33 +240,6 @@ function LegacyReports({
             ) : (
                 <>
                     {view === 'health' && <Health s={s} jump={jump} />}
-                    {view === 'balance' && (
-                        <>
-                            <div className="suite-head">
-                                <small>
-                                    Balances at {to}, including all earlier
-                                    periods
-                                </small>
-                                <span className="suite-pill">
-                                    <BadgeCheck size={15} />
-                                    {Math.round(s.assets) ===
-                                    Math.round(s.liabilities + s.equity)
-                                        ? 'Assets equal liabilities and equity'
-                                        : 'Review the balance difference'}
-                                </span>
-                            </div>
-                            <div className="suite-grid">
-                                <Statement
-                                    title="Assets"
-                                    items={reports.balance}
-                                />
-                                <Statement
-                                    title="Liabilities and equity"
-                                    items={reports.funds}
-                                />
-                            </div>
-                        </>
-                    )}
                     {view === 'cash-flow' && (
                         <>
                             <div className="suite-grid">

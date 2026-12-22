@@ -221,7 +221,9 @@ export default function FinanceIndex(props: Props) {
                         data={data as never}
                     />
                 )}
-                {section === 'reports' && ctx && <ReportsSection ctx={ctx} />}
+                {section === 'reports' && ctx && (
+                    <ReportsSection ctx={ctx} entity={entity} />
+                )}
             </div>
         </div>
     );

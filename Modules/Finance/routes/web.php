@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\Finance\Http\Controllers\BankStatementImportController;
 use Modules\Finance\Http\Controllers\BooksController;
 use Modules\Finance\Http\Controllers\FinanceController;
+use Modules\Finance\Http\Controllers\ManagementBalanceSheetController;
 use Modules\Finance\Http\Controllers\ManagementProfitAndLossController;
 
 Route::middleware(['auth', 'verified', 'org.member'])
@@ -29,6 +30,8 @@ Route::middleware(['auth', 'verified', 'org.member'])
         Route::post('/periods/{period}/reopen', [BooksController::class, 'reopenPeriod'])->whereNumber('period')->name('periods.reopen');
         Route::post('/bank-statements/preview', [BankStatementImportController::class, 'preview'])->name('bank-statements.preview');
         Route::post('/bank-statements/commit', [BankStatementImportController::class, 'commit'])->name('bank-statements.commit');
+        Route::get('/reports/balance-sheet', [ManagementBalanceSheetController::class, 'show'])->name('reports.balance-sheet');
+        Route::get('/export/balance-sheet', [ManagementBalanceSheetController::class, 'export'])->name('export.balance-sheet');
         Route::get('/reports/profit-and-loss', [ManagementProfitAndLossController::class, 'show'])->name('reports.profit-and-loss');
         Route::get('/export/profit-and-loss', [ManagementProfitAndLossController::class, 'export'])->name('export.profit-and-loss');
         Route::get('/export/ledger', [BooksController::class, 'exportLedger'])->name('export.ledger');
