@@ -70,7 +70,6 @@ it('localizes the shipped reference labels without translating a custom name or 
     }
 });
 
-
 it('keeps the trial balance empty-state instruction aligned with the checkbox label', function () {
     foreach (['en', 'fr'] as $locale) {
         $catalog = File::json(lang_path($locale.'.json'));

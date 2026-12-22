@@ -229,23 +229,60 @@ span.vc-control.vc-status {
     cursor: pointer;
 }
 .vc-check-field > input[type='checkbox'] {
-    appearance: auto;
+    appearance: none;
+    display: inline-grid;
+    place-items: center;
     flex: none;
     inline-size: 1rem;
     block-size: 1rem;
     min-height: 0;
     padding: 0;
     margin: 0;
-    border: revert;
-    background: revert;
-    box-shadow: none;
-    accent-color: var(--accent);
+    border: 1px solid var(--quiet);
+    border-radius: var(--r-xs);
+    background: var(--field);
+    box-shadow: var(--cut-well);
+    color: var(--brand-action-ink);
+    accent-color: var(--brand-action-fill);
     color-scheme: inherit;
     cursor: pointer;
+}
+.vc-check-field > input[type='checkbox']:is(:checked, :indeterminate) {
+    background: var(--brand-action-fill);
+    border-color: var(--brand-action-edge);
+    box-shadow: var(--cut-pressed);
+}
+.vc-check-field > input[type='checkbox']:checked::before {
+    content: '';
+    inline-size: 0.3rem;
+    block-size: 0.55rem;
+    border-inline-end: 2px solid currentColor;
+    border-block-end: 2px solid currentColor;
+    transform: translateY(-0.05rem) rotate(45deg);
+}
+.vc-check-field > input[type='checkbox']:indeterminate::before {
+    content: '';
+    inline-size: 0.55rem;
+    block-size: 2px;
+    background: currentColor;
 }
 .vc-check-field > input[type='checkbox']:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+}
+@media (forced-colors: active) {
+    .vc-check-field > input[type='checkbox'],
+    .vc-check-field > input[type='checkbox']:is(:checked, :indeterminate) {
+        appearance: auto;
+        border: revert;
+        background: revert;
+        box-shadow: none;
+        accent-color: auto;
+        color: revert;
+    }
+    .vc-check-field > input[type='checkbox']::before {
+        display: none;
+    }
 }
 .vc-check-field:has(input:disabled) {
     color: var(--quiet);

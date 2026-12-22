@@ -108,8 +108,8 @@
     --card-foreground: #242925;
     --popover: #fffdf8;
     --popover-foreground: #242925;
-    --primary: #775019;
-    --primary-foreground: #fffdf6;
+    --primary: var(--brand-action-fill);
+    --primary-foreground: var(--brand-action-ink);
     --secondary: #e8e3d8;
     --secondary-foreground: #242925;
     --muted: #e5dfd1;
@@ -144,7 +144,7 @@
     --ew-surface: #f8f6f0;
     --ew-ink: #242925;
     --ew-quiet: #545b57;
-    --ew-accent: #775019;
+    --ew-accent: var(--brand-accent-text);
     --ew-field: #fffdf8;
     --ew-chip: #e8e3d8;
     --ew-rule: #c8c3b8;
@@ -190,8 +190,8 @@
     --card-foreground: #edf1f5;
     --popover: #18202b;
     --popover-foreground: #edf1f5;
-    --primary: #edc781;
-    --primary-foreground: #171c21;
+    --primary: var(--brand-action-fill);
+    --primary-foreground: var(--brand-action-ink);
     --secondary: #242f3e;
     --secondary-foreground: #edf1f5;
     --muted: #1e2836;
@@ -224,7 +224,7 @@
     --ew-surface: #19222d;
     --ew-ink: #edf1f5;
     --ew-quiet: #b2bcc9;
-    --ew-accent: #edc781;
+    --ew-accent: var(--brand-accent-text);
     --ew-field: #111922;
     --ew-chip: #242f3e;
     --ew-rule: #384451;
