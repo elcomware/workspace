@@ -10,12 +10,12 @@ import { useFormat } from '@/lib/format';
 import { PatternChips } from './NumberingColumns';
 import {
     expandPattern,
-    fiscalYearOf,
     insertableTokens,
     patternProblem,
     RESETS,
     resetName,
     type NumberingEntity,
+    type NumberingSample,
     type Scheme,
 } from './numbering-helpers';
 
@@ -24,25 +24,29 @@ function previewFor(
     pattern: string,
     reset: string,
     startAt: number,
-    entities: NumberingEntity[],
-    when: Date,
-    nextYear: boolean,
+    entity: NumberingEntity | undefined,
+    sample: NumberingSample | null,
 ): string {
-    const entity =
-        entities.find((e) => e.id === scheme.legal_entity_id) ??
-        entities.find((e) => e.is_primary);
-    const sequence = nextYear
-        ? reset === 'never'
-            ? scheme.next_sequence
-            : startAt
-        : reset === scheme.reset
-          ? scheme.next_sequence
-          : startAt;
+    if (
+        !sample ||
+        ((reset === 'fiscal_year' || pattern.includes('{FY}')) &&
+            sample.year === null)
+    )
+        return '—';
+    const sameScope =
+        scheme.document_type !== 'project' ||
+        scheme.pattern.includes('{SCOPE}') === pattern.includes('{SCOPE}');
+    const sequence =
+        reset === scheme.reset &&
+        sameScope &&
+        (scheme.used || startAt === scheme.start_at)
+            ? (sample.sequence ?? startAt)
+            : startAt;
     return expandPattern(
         pattern,
         sequence,
-        when,
-        fiscalYearOf(when, entity?.fiscal_year_start_month ?? 1),
+        sample.date,
+        sample.year ?? 0,
         entity?.code ?? '',
         scheme.scope_label ? 'ABC' : '',
     );
@@ -80,25 +84,29 @@ export function NumberingEditPanel({
         reset !== scheme.reset ||
         startNumber !== scheme.start_at;
 
-    const now = new Date();
-    const january = new Date(now.getFullYear() + 1, 0, 1);
+    const previewEntity =
+        scheme.legal_entity_id === null
+            ? entities.find((entity) => entity.is_primary)
+            : entities.find((entity) => entity.id === scheme.legal_entity_id);
+    const later =
+        reset === 'fiscal_year'
+            ? scheme.samples.fiscal
+            : scheme.samples.calendar;
     const today = previewFor(
         scheme,
         pattern,
         reset,
         startNumber,
-        entities,
-        now,
-        false,
+        previewEntity,
+        scheme.samples.today,
     );
     const nextYear = previewFor(
         scheme,
         pattern,
         reset,
         startNumber,
-        entities,
-        january,
-        true,
+        previewEntity,
+        later,
     );
 
     const taken = new Set(
@@ -294,10 +302,30 @@ export function NumberingEditPanel({
                 </div>
                 <div>
                     <span className="nm-muted">
-                        {t('On :date', { date: f.date(january) })}
+                        {later
+                            ? t('On :date', { date: f.date(later.date) })
+                            : t('Next fiscal year')}
                     </span>
                     <strong>{nextYear}</strong>
                 </div>
+                {scheme.legal_entity_id === null &&
+                    previewEntity &&
+                    (reset === 'fiscal_year' ||
+                        pattern.includes('{FY}') ||
+                        pattern.includes('{ENTITY}')) && (
+                        <span className="nm-muted nm-wide">
+                            {t('Example for :entity', {
+                                entity: previewEntity.name,
+                            })}
+                        </span>
+                    )}
+                {(today === '—' || nextYear === '—') && (
+                    <span className="nm-muted nm-wide">
+                        {t(
+                            'No accounting year is recorded for this reference date.',
+                        )}
+                    </span>
+                )}
                 {scheme.scope_label && (
                     <span className="nm-muted nm-wide">
                         {t('Example with :scope ABC.', {

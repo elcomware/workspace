@@ -7,6 +7,7 @@ use App\Contracts\Numbering\SchemeSummary;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use LogicException;
 
@@ -22,7 +23,7 @@ final class DatabaseReferenceNumbers implements ReferenceNumbers
     /** @var array<string, bool> which source columns exist (a fact about the schema, not about a request) */
     private array $sourceExists = [];
 
-    public function __construct(private readonly NumberingSchemes $schemes) {}
+    public function __construct(private readonly NumberingSchemes $schemes, private readonly FiscalReferenceCalendar $calendar) {}
 
     public function next(int $organizationId, string $documentType, string $date, ?int $legalEntityId = null, string $scope = ''): string
     {
@@ -92,7 +93,7 @@ final class DatabaseReferenceNumbers implements ReferenceNumbers
             ->where('numbering_schemes.active', true)
             ->get(['numbering_schemes.id', 'numbering_schemes.document_type', 'numbering_schemes.legal_entity_id', 'numbering_schemes.pattern', 'numbering_schemes.reset', 'numbering_schemes.start_at', 'legal_entities.name as entity_name']);
 
-        $entities = DB::table('legal_entities')->where('organization_id', $organizationId)->get(['id', 'code', 'fiscal_year_start_month', 'is_primary']);
+        $entities = DB::table('legal_entities')->where('organization_id', $organizationId)->where('status', 'active')->get(['id', 'code', 'fiscal_year_start_month', 'is_primary']);
         $primary = $entities->firstWhere('is_primary', true);
 
         /** @var array<string, int> $counters */
@@ -104,7 +105,7 @@ final class DatabaseReferenceNumbers implements ReferenceNumbers
         $order = array_flip($this->schemes->types());
         $summaries = [];
         $now = CarbonImmutable::now()->startOfDay();
-        $nextYear = $now->addYear()->startOfYear();
+        $calendarSamples = [];
 
         foreach ($rows as $row) {
             if (! isset($order[$row->document_type])) {
@@ -112,21 +113,40 @@ final class DatabaseReferenceNumbers implements ReferenceNumbers
             }
             $definition = $this->schemes->definition($row->document_type);
             $entityId = $row->legal_entity_id !== null ? (int) $row->legal_entity_id : null;
-            $entity = ($entityId !== null ? $entities->firstWhere('id', $entityId) : null) ?? $primary;
+            $entity = $entityId !== null ? $entities->firstWhere('id', $entityId) : $primary;
             $code = (string) ($entity->code ?? '');
             $month = (int) ($entity->fiscal_year_start_month ?? 1);
+            $calendarEntity = $entity === null ? null : (int) $entity->id;
+            $requiresFiscal = NumberPattern::needsFiscalCalendar($row->pattern, $row->reset);
+            $samples = $calendarSamples[$calendarEntity ?? 0] ??= $this->calendar->samples($organizationId, $calendarEntity, $month, $now);
             $scope = $definition['scope_label'] !== null ? 'ABC' : '';
             if ($row->document_type === 'project' && ! NumberPattern::usesScope($row->pattern)) {
                 $scope = '';
             }
 
-            $sequence = function (CarbonImmutable $when) use ($row, $counters, $month, $scope): int {
-                $fiscalYear = NumberPattern::fiscalYear($when, $month);
-                $key = $row->id.'|'.NumberPattern::periodKey($row->reset, $when, $fiscalYear).'|'.$scope;
+            $sequence = static function (CarbonImmutable $when, ?int $fiscalYear) use ($row, $counters, $scope, $requiresFiscal): ?int {
+                if ($requiresFiscal && $fiscalYear === null) {
+                    return null;
+                }
+                $key = $row->id.'|'.NumberPattern::periodKey($row->reset, $when, $fiscalYear ?? $when->year).'|'.$scope;
 
                 return max($counters[$key] ?? 0, (int) $row->start_at - 1) + 1;
             };
-            $upcoming = fn (CarbonImmutable $when): string => NumberPattern::expand($row->pattern, $sequence($when), $when, NumberPattern::fiscalYear($when, $month), $code, $scope);
+            $sample = static function (array $date) use ($sequence): array {
+                return ['date' => $date['date']->toDateString(), 'year' => $date['year'], 'sequence' => $sequence($date['date'], $date['year'])];
+            };
+            $upcoming = static function (?array $date) use ($row, $sequence, $code, $scope): string {
+                $count = $date === null ? null : $sequence($date['date'], $date['year']);
+
+                return $date === null || $count === null ? '—'
+                    : NumberPattern::expand($row->pattern, $count, $date['date'], $date['year'] ?? $date['date']->year, $code, $scope);
+            };
+            $next = $row->reset === 'fiscal_year' ? $samples['fiscal'] : $samples['calendar'];
+            $preview = [
+                'today' => $sample($samples['today']),
+                'calendar' => $sample($samples['calendar']),
+                'fiscal' => $samples['fiscal'] === null ? null : $sample($samples['fiscal']),
+            ];
 
             $isUsed = false;
             foreach ($counters as $key => $last) {
@@ -147,11 +167,12 @@ final class DatabaseReferenceNumbers implements ReferenceNumbers
                 legalEntityName: $row->entity_name,
                 perEntity: $definition['per_entity'],
                 scopeLabel: $definition['scope_label'],
-                nextNumber: $upcoming($now),
-                nextSequence: $sequence($now),
-                nextYearNumber: $upcoming($nextYear),
+                nextNumber: $upcoming($samples['today']),
+                nextSequence: $preview['today']['sequence'] ?? (int) $row->start_at,
+                nextYearNumber: $upcoming($next),
                 used: $isUsed,
                 isDefault: $entityId === null && $row->pattern === $definition['pattern'] && $row->reset === $definition['reset'],
+                samples: $preview,
             );
         }
 
@@ -165,24 +186,59 @@ final class DatabaseReferenceNumbers implements ReferenceNumbers
      *
      * @return array{scheme: NumberingScheme, date: CarbonImmutable, fiscal_year: int, entity_code: string, period: string, scope: string}
      */
-    private function context(int $organizationId, string $documentType, string $date, ?int $legalEntityId, string $scope, bool $createMissing = true): array
+    private function context(int $organizationId, string $documentType, string $date, ?int $legalEntityId, string $scope, bool $allocate = true): array
     {
         $definition = $this->schemes->definition($documentType);
-        $this->schemes->ensureType($organizationId, $documentType);
-
-        $scheme = null;
-        if ($legalEntityId !== null && $definition['per_entity']) {
-            $own = $this->schemes->find($organizationId, $documentType, $legalEntityId);
-            $scheme = $own !== null && $own->active ? $own : null;
-        }
-        $scheme ??= $this->schemes->find($organizationId, $documentType, null);
-        if ($scheme === null) {
-            throw new InvalidArgumentException("No numbering rule for {$documentType}.");
+        $own = $legalEntityId !== null && $definition['per_entity']
+            ? $this->schemes->find($organizationId, $documentType, $legalEntityId)
+            : null;
+        if ($own !== null && ! $own->active) {
+            $own = null;
         }
 
+        $default = $this->schemes->find($organizationId, $documentType, null);
+        $scheme = $own ?? $default ?? new NumberingScheme(0, $definition['pattern'], $definition['reset'], 1, null, true);
+        $context = $this->schemeContext($organizationId, $documentType, $date, $legalEntityId, $scope, $allocate, $scheme);
+        if ($default !== null) {
+            return $context;
+        }
+
+        // Lazy bootstrap is allowed only for valid requests. Reread the persisted rule in
+        // case another writer supplied it, and roll back this insert if revalidation fails.
+        return DB::transaction(function () use ($context, $own, $scheme, $organizationId, $documentType, $date, $legalEntityId, $scope, $allocate): array {
+            $this->schemes->ensureType($organizationId, $documentType);
+            if ($own !== null) {
+                return $context;
+            }
+            $stored = $this->schemes->find($organizationId, $documentType, null);
+            if ($stored === null) {
+                throw new InvalidArgumentException("No numbering rule for {$documentType}.");
+            }
+            if ($stored->pattern !== $scheme->pattern || $stored->reset !== $scheme->reset) {
+                return $this->schemeContext($organizationId, $documentType, $date, $legalEntityId, $scope, $allocate, $stored);
+            }
+
+            return [...$context, 'scheme' => $stored];
+        });
+    }
+
+    /** @return array{scheme: NumberingScheme, date: CarbonImmutable, fiscal_year: int, entity_code: string, period: string, scope: string} */
+    private function schemeContext(int $organizationId, string $documentType, string $date, ?int $legalEntityId, string $scope, bool $allocate, NumberingScheme $scheme): array
+    {
         $when = CarbonImmutable::parse($date)->startOfDay();
-        $entity = $this->entity($organizationId, $legalEntityId);
-        $fiscalYear = NumberPattern::fiscalYear($when, $entity['fiscal_month']);
+        $requiresFiscal = NumberPattern::needsFiscalCalendar($scheme->pattern, $scheme->reset);
+        $entity = $this->entity($organizationId, $legalEntityId, $requiresFiscal && $allocate);
+        if (($legalEntityId !== null && $entity === null) || ($requiresFiscal && ($entity === null || $entity['status'] !== 'active'))) {
+            throw ValidationException::withMessages(['legal_entity_id' => __('Choose an active legal entity for a fiscal reference.')]);
+        }
+        $fiscalYear = $when->year;
+        if ($requiresFiscal) {
+            $window = $this->calendar->window($organizationId, $entity['id'], $when, $entity['fiscal_month']);
+            if ($window === null) {
+                throw ValidationException::withMessages(['date' => __('No accounting year is recorded for this reference date.')]);
+            }
+            $fiscalYear = FiscalReferenceCalendar::label($window);
+        }
 
         $scope = trim($scope);
         $usesScope = NumberPattern::usesScope($scheme->pattern);
@@ -198,7 +254,7 @@ final class DatabaseReferenceNumbers implements ReferenceNumbers
             'scheme' => $scheme,
             'date' => $when,
             'fiscal_year' => $fiscalYear,
-            'entity_code' => $entity['code'],
+            'entity_code' => $entity['code'] ?? '',
             'period' => NumberPattern::periodKey($scheme->reset, $when, $fiscalYear),
             'scope' => substr($scope, 0, 40),
         ];
@@ -210,17 +266,22 @@ final class DatabaseReferenceNumbers implements ReferenceNumbers
         return NumberPattern::expand($context['scheme']->pattern, $value, $context['date'], $context['fiscal_year'], $context['entity_code'], $context['scope']);
     }
 
-    /** @return array{code: string, fiscal_month: int} the given entity, or the primary one, or neutral values */
-    private function entity(int $organizationId, ?int $legalEntityId): array
+    /** @return array{id:int,code:string,fiscal_month:int,status:string}|null */
+    private function entity(int $organizationId, ?int $legalEntityId, bool $lock): ?array
     {
         $query = DB::table('legal_entities')->where('organization_id', $organizationId);
-        $row = $legalEntityId !== null
-            ? $query->where('id', $legalEntityId)->first(['code', 'fiscal_year_start_month'])
-            : $query->where('is_primary', true)->first(['code', 'fiscal_year_start_month']);
+        $query = $legalEntityId !== null ? $query->where('id', $legalEntityId) : $query->where('is_primary', true);
+        if ($lock) {
+            $query->lockForUpdate();
+        }
+        $row = $query->first(['id', 'code', 'fiscal_year_start_month', 'status']);
+        if ($row === null) {
+            return null;
+        }
 
         return [
-            'code' => (string) ($row->code ?? ''),
-            'fiscal_month' => (int) ($row->fiscal_year_start_month ?? 1),
+            'id' => (int) $row->id, 'code' => (string) ($row->code ?? ''),
+            'fiscal_month' => (int) $row->fiscal_year_start_month, 'status' => (string) $row->status,
         ];
     }
 

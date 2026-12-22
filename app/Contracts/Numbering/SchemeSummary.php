@@ -5,6 +5,9 @@ namespace App\Contracts\Numbering;
 /** One numbering rule as the settings screen shows it. */
 final readonly class SchemeSummary
 {
+    /**
+     * @param  array{today:array{date:string,year:?int,sequence:?int},calendar:array{date:string,year:?int,sequence:?int},fiscal:?array{date:string,year:?int,sequence:?int}}  $samples
+     */
     public function __construct(
         public int $id,
         public string $documentType,
@@ -21,5 +24,6 @@ final readonly class SchemeSummary
         public string $nextYearNumber,
         public bool $used,
         public bool $isDefault,
+        public array $samples,
     ) {}
 }
