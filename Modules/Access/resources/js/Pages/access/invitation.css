@@ -1,0 +1,189 @@
+.staff-invite {
+    display: grid;
+    min-block-size: 100vh;
+    min-block-size: 100svh;
+    grid-template-columns: minmax(0, 1fr);
+    place-items: center;
+    padding: clamp(0.875rem, 4vw, 2rem);
+    background: var(--canvas);
+    color: var(--ink);
+}
+
+.staff-invite .staff-invite-card {
+    inline-size: min(100%, 31rem);
+    gap: clamp(0.75rem, 3vw, 1.15rem);
+    padding: clamp(1rem, 4vw, 1.65rem);
+}
+
+.staff-invite-mast {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.45rem 0.7rem;
+    min-inline-size: 0;
+    padding-block-end: 0.65rem;
+    border-block-end: 1px solid var(--rule);
+}
+
+.staff-invite-mast .ew-wordmark {
+    display: block;
+    inline-size: clamp(7rem, 30vw, 9rem);
+    block-size: auto;
+    flex: none;
+}
+
+.staff-invite .on-dark,
+.dark .staff-invite .on-light {
+    display: none;
+}
+
+.dark .staff-invite .on-dark {
+    display: block;
+}
+
+.staff-invite-verified {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.45rem;
+    border-radius: var(--r-xs);
+    background: color-mix(in srgb, var(--success) 12%, var(--surface));
+    color: var(--ink);
+    font-size: var(--fs-xs);
+    font-weight: 620;
+}
+
+.staff-invite-verified svg {
+    flex: none;
+    color: var(--success);
+}
+
+.staff-invite-heading {
+    display: grid;
+    gap: 0.2rem;
+    min-inline-size: 0;
+}
+
+.staff-invite-heading p,
+.staff-invite-recovery {
+    margin: 0;
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+}
+
+.staff-invite-heading h1 {
+    display: flex;
+    align-items: baseline;
+    gap: 0.45rem;
+    margin: 0;
+    color: var(--ink);
+    font-size: var(--fs-3xl);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.13;
+    overflow-wrap: anywhere;
+}
+
+.staff-invite-heading h1 svg {
+    flex: none;
+    align-self: center;
+    color: var(--danger);
+}
+
+.staff-invite-meta {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 0;
+    border-radius: var(--r-sm);
+    background: var(--canvas);
+    box-shadow: var(--cut-well);
+}
+
+.staff-invite-meta > div {
+    display: grid;
+    align-content: start;
+    gap: 0.3rem;
+    min-inline-size: 0;
+    padding: 0.55rem 0.65rem;
+}
+
+.staff-invite-meta > div:nth-child(2) {
+    border-inline-start: 1px solid var(--rule);
+}
+
+.staff-invite-meta > .staff-invite-recipient {
+    grid-column: 1 / -1;
+    border-block-start: 1px solid var(--rule);
+}
+
+.staff-invite-meta dt {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-inline-size: 0;
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+    font-weight: 640;
+}
+
+.staff-invite-meta dt svg {
+    flex: none;
+}
+
+.staff-invite-meta dd {
+    margin: 0;
+    font-size: var(--fs-md);
+    font-weight: 590;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.staff-invite-action {
+    display: grid;
+    gap: 0.45rem;
+}
+
+.staff-invite-action > button {
+    inline-size: 100%;
+}
+
+.staff-invite-action > p {
+    margin: 0;
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.staff-invite-action .staff-invite-error {
+    padding: 0.45rem 0.6rem;
+    border-radius: var(--r-xs);
+    background: color-mix(in srgb, var(--danger) 11%, var(--surface));
+    text-align: start;
+}
+
+.staff-invite-back {
+    display: inline-flex;
+    justify-self: start;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--ink);
+    font-size: var(--fs-sm);
+}
+
+.staff-invite-back:not(.v-button) {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}
+
+@media (max-width: 370px) {
+    .staff-invite-meta {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .staff-invite-meta > div:nth-child(2) {
+        border-inline-start: 0;
+        border-block-start: 1px solid var(--rule);
+    }
+}

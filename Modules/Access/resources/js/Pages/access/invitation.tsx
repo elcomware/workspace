@@ -1,7 +1,20 @@
-import { Head, Link, useForm } from '@inertiajs/react';
-import { MailCheck, ShieldAlert } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/v11/Button';
+import { ElcomwareLogo } from '@/components/v11/ElcomwareLogo';
+import { Panel } from '@/components/v11/Panel';
+import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
+import { Head, Link, useForm } from '@inertiajs/react';
+import {
+    ArrowLeft,
+    ArrowRight,
+    Clock3,
+    KeyRound,
+    Mail,
+    ShieldAlert,
+    ShieldCheck,
+} from 'lucide-react';
+import { useRef, useState, type FormEvent } from 'react';
+import './invitation.css';
 
 type Props = {
     token: string;
@@ -21,90 +34,172 @@ export default function Invitation({
     invitation,
     emailMatches,
 }: Props) {
+    const { locale, t } = useT();
+    const format = useFormat();
     const form = useForm({});
-    const { t } = useT();
+    const submitting = useRef(false);
+    const [failure, setFailure] = useState<'invitation' | 'connection'>();
+    const title = t('Staff invitation');
+    const offer =
+        status === 'valid' && emailMatches && token ? invitation : null;
+    const unavailable =
+        status === 'expired'
+            ? t('Invitation expired')
+            : status === 'accepted'
+              ? t('Invitation already accepted')
+              : t('Invitation unavailable');
+
+    function accept(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (!offer || submitting.current || form.processing) return;
+        submitting.current = true;
+        setFailure(undefined);
+        form.post(`/invitations/${encodeURIComponent(token)}/accept`, {
+            onError: () => setFailure('invitation'),
+            onHttpException: (response) => {
+                setFailure(
+                    response.status >= 500 ? 'connection' : 'invitation',
+                );
+                return false;
+            },
+            onNetworkError: () => {
+                setFailure('connection');
+                return false;
+            },
+            onFinish: () => {
+                submitting.current = false;
+            },
+        });
+    }
 
     return (
-        <>
-            <Head title={t('Organisation invitation')} />
-            <main className="mx-auto grid w-full max-w-xl gap-5 p-6 md:p-10">
-                <section className="ew-card grid gap-4">
-                    {status === 'valid' && invitation ? (
-                        <>
-                            <header className="flex items-center gap-3">
-                                <MailCheck
-                                    aria-hidden
-                                    className="size-7 text-primary"
-                                />
-                                <div>
-                                    <h1 className="text-xl font-semibold">
-                                        {t('Invitation to :organisation', {
-                                            organisation:
-                                                invitation.organization_name,
-                                        })}
-                                    </h1>
-                                    <p className="text-sm text-muted-foreground">
-                                        {t('Role')}:{' '}
-                                        <strong>{invitation.role_title}</strong>
-                                    </p>
-                                </div>
-                            </header>
-                            <p className="text-sm text-muted-foreground">
-                                {t('This invitation is reserved for :email.', {
-                                    email: invitation.email,
-                                })}
-                            </p>
-                            {emailMatches ? (
-                                <Button
-                                    type="button"
-                                    disabled={form.processing}
-                                    onClick={() =>
-                                        form.post(
-                                            `/invitations/${token}/accept`,
-                                        )
-                                    }
-                                >
-                                    {form.processing
-                                        ? t('Accepting…')
-                                        : t('Accept invitation')}
-                                </Button>
-                            ) : (
-                                <p className="rounded-md bg-[var(--ew-danger-tint)] px-3 py-2 text-xs text-[var(--ew-danger)]">
-                                    {t(
-                                        'Sign in with the invited email address to accept this invitation.',
-                                    )}
-                                </p>
-                            )}
-                            {Object.values(form.errors).length > 0 && (
-                                <p className="text-xs text-destructive">
-                                    {String(Object.values(form.errors)[0])}
-                                </p>
-                            )}
-                        </>
-                    ) : (
-                        <div className="grid gap-3">
-                            <div className="flex items-center gap-2.5 text-[var(--ew-danger)]">
-                                <ShieldAlert aria-hidden className="size-6" />
-                                <h1 className="text-lg font-semibold">
-                                    {status === 'expired'
-                                        ? t('Invitation expired')
-                                        : status === 'accepted'
-                                          ? t('Invitation already accepted')
-                                          : t('Invalid invitation')}
-                                </h1>
+        <main className="staff-invite">
+            <Head title={title} />
+            <Panel
+                className="staff-invite-card"
+                aria-labelledby="staff-invite-title"
+            >
+                <header className="staff-invite-mast">
+                    <ElcomwareLogo
+                        lang={locale === 'fr' ? 'fr' : 'en'}
+                        adaptive
+                    />
+                    {offer && (
+                        <span className="staff-invite-verified">
+                            <ShieldCheck size={16} aria-hidden="true" />
+                            {t('Verified email')}
+                        </span>
+                    )}
+                </header>
+
+                <div className="staff-invite-heading">
+                    <p>{title}</p>
+                    <h1 id="staff-invite-title">
+                        {!offer && <ShieldAlert size={22} aria-hidden="true" />}
+                        {offer ? offer.organization_name : unavailable}
+                    </h1>
+                </div>
+
+                {offer ? (
+                    <>
+                        <dl className="staff-invite-meta">
+                            <div>
+                                <dt>
+                                    <KeyRound size={16} aria-hidden="true" />
+                                    {t('Role')}
+                                </dt>
+                                <dd>{offer.role_title}</dd>
                             </div>
-                            <p className="text-sm text-muted-foreground">
+                            <div>
+                                <dt>
+                                    <Clock3 size={16} aria-hidden="true" />
+                                    {t('Link expires')}
+                                </dt>
+                                <dd>
+                                    <time dateTime={offer.expires_at}>
+                                        {format.dateTime(offer.expires_at)}
+                                    </time>
+                                </dd>
+                            </div>
+                            <div className="staff-invite-recipient">
+                                <dt>
+                                    <Mail size={16} aria-hidden="true" />
+                                    {t('Invited email address')}
+                                </dt>
+                                <dd>{offer.email}</dd>
+                            </div>
+                        </dl>
+
+                        <form
+                            className="staff-invite-action"
+                            onSubmit={accept}
+                            aria-busy={form.processing}
+                        >
+                            {failure && (
+                                <p
+                                    className="staff-invite-error"
+                                    id="staff-invite-error"
+                                    role="alert"
+                                >
+                                    {failure === 'connection'
+                                        ? t(
+                                              'We could not reach the workspace. Try again.',
+                                          )
+                                        : t(
+                                              'This invitation could not be accepted. Ask an administrator for a new link.',
+                                          )}
+                                </p>
+                            )}
+                            <Button
+                                type="submit"
+                                variant="primary"
+                                loading={form.processing}
+                                aria-describedby={
+                                    failure
+                                        ? 'staff-invite-next staff-invite-error'
+                                        : 'staff-invite-next'
+                                }
+                            >
+                                {form.processing
+                                    ? t('Accepting…')
+                                    : t('Accept invitation')}
+                                {!form.processing && (
+                                    <ArrowRight size={17} aria-hidden="true" />
+                                )}
+                            </Button>
+                            <p id="staff-invite-next">
                                 {t(
-                                    'This invitation cannot be accepted. Ask an organisation administrator for a fresh link.',
+                                    'Accepting opens this organisation’s workspace.',
                                 )}
                             </p>
-                            <Link href="/work" className="text-sm underline">
-                                {t('Back to organisations')}
-                            </Link>
-                        </div>
-                    )}
-                </section>
-            </main>
-        </>
+                        </form>
+                    </>
+                ) : (
+                    <p className="staff-invite-recovery">
+                        {status === 'expired' || status === 'accepted'
+                            ? t(
+                                  'If you still need access, ask an administrator for a new link.',
+                              )
+                            : t(
+                                  'Check that you’re using the invited account, or ask an administrator for a new link.',
+                              )}
+                    </p>
+                )}
+
+                <Link
+                    href="/work"
+                    className={
+                        offer
+                            ? 'staff-invite-back'
+                            : 'staff-invite-back v-button v-secondary v-size-md'
+                    }
+                >
+                    <ArrowLeft size={15} aria-hidden="true" />
+                    {t('Back to organisations')}
+                </Link>
+            </Panel>
+        </main>
     );
 }
+
+Invitation.layout = [] as never[];
