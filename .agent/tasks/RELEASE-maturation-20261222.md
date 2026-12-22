@@ -55,3 +55,7 @@ Container: reproducible production build, pinned compatible PHP/PostgreSQL/Redis
 ## Definition of done and reporting
 
 Each slice has scoped goal, failing/regression test first where relevant, complete repository checks, browser proof where visual, independent review and exact green PR, then merge if authorised. Record SHA, run links, checks, screenshots, timing/SQL evidence, test failures and deliberate limitations in the board reports. No claim of complete or green based on a draft, prior SHA, static screenshot or unrun check. Update the release ledger as each criterion closes. Final acceptance requires all actionable goals verified, all owner-dependent gates explicitly unresolved until supplied, and both staging modes actually rehearsed. A private staging package is not a production deployment.
+
+## Owner-approved extension · 22 December 21:27 UTC
+
+The owner approved a configurable evaluation system and asked for strategic objectives to cascade from company through departments/teams to each person's validated contribution, then roll up to strategic progress by People, Process and Purpose. Execute the linked [Performance and strategy cascade plan](RELEASE-performance-and-strategy-cascade-20261222.md) (P1–P7) as additional M1/M2/M4 acceptance before integrated M6 release. It does not replace or close any prior T01–T15, security, measured-performance or staging gates. Keep computed strategic actuals, employee performance grades and optional human-calibrated development matrix distinct.
