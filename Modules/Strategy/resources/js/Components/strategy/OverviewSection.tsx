@@ -1,6 +1,9 @@
 import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { Link } from '@inertiajs/react';
+import { useState } from 'react';
 import {
+    Activity,
     AlertTriangle,
     CheckCircle2,
     Clock,
@@ -26,13 +29,6 @@ import {
     type PlanInfo,
 } from './types';
 
-function decisionButtonLabel(section: DirectionSection): string {
-    if (section === 'okrs') return 'Review objective';
-    if (section === 'initiatives') return 'Review initiative';
-    if (section === 'reviews') return 'Open review';
-    return 'Open';
-}
-
 export function OverviewSection({
     data,
     plan,
@@ -45,6 +41,13 @@ export function OverviewSection({
     onOpenRecord: (section: DirectionSection, recordId: number) => void;
 }) {
     const formatter = useFormat();
+    const { t } = useT();
+    const [watchExpanded, setWatchExpanded] = useState(false);
+    const decisionLabels: Partial<Record<DirectionSection, string>> = {
+        okrs: t('Review objective'),
+        initiatives: t('Review initiative'),
+        reviews: t('Open review'),
+    };
     const planParam = plan ? `plan=${plan.id}&` : '';
     const linkTo = (sec: DirectionSection) =>
         `${base}?${planParam}section=${sec}`;
@@ -76,10 +79,9 @@ export function OverviewSection({
             (a, b) =>
                 (a.status === 'off_track' ? -1 : 1) -
                 (b.status === 'off_track' ? -1 : 1),
-        )
-        .slice(0, 4);
+        );
 
-    const activeYear = data.activeYear ?? plan?.start ?? 2026;
+    const activeYear = data.activeYear ?? plan?.start ?? 0;
     const totalYears = plan ? Math.max(1, plan.end - plan.start + 1) : 1;
     const yearNumber = plan
         ? Math.min(totalYears, Math.max(1, activeYear - plan.start + 1))
@@ -87,55 +89,14 @@ export function OverviewSection({
     const elapsed = plan?.elapsedPercent ?? 0;
 
     return (
-        <div className="dir-stack">
-            {plan && (plan.mission || plan.vision) && (
-                <Panel aria-label="Mission and vision">
-                    <div className="dir-mvv-strip">
-                        <div className="dir-mvv-col">
-                            <span className="dir-eyebrow">
-                                <Compass size={13} aria-hidden="true" /> Mission
-                                <HelpTip label="Mission">
-                                    Why this organisation exists and who it
-                                    serves every day.
-                                </HelpTip>
-                            </span>
-                            <p>{plan.mission || plan.intent}</p>
-                        </div>
-                        {plan.vision && (
-                            <div className="dir-mvv-col">
-                                <span className="dir-eyebrow">
-                                    Vision
-                                    <HelpTip label="Vision">
-                                        What success looks like at the end of
-                                        this multi-year plan.
-                                    </HelpTip>
-                                </span>
-                                <p>{plan.vision}</p>
-                            </div>
-                        )}
-                        {plan.values.length > 0 && (
-                            <div className="dir-mvv-col">
-                                <span className="dir-eyebrow">Values</span>
-                                <div className="dir-pills">
-                                    {plan.values.map((v) => (
-                                        <span key={v} className="dir-badge">
-                                            {v}
-                                        </span>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
-                    </div>
-                </Panel>
-            )}
-
+        <div className="dir-stack dir-overview" data-workspace="direction">
             <div className="dir-kpis">
                 <KpiTile
-                    label="Objectives on track"
+                    label={t('Objectives on track')}
                     icon={Target}
                     value={onTrackObjectives.length}
                     total={objs.length}
-                    noun="objectives"
+                    noun={t('objectives')}
                     href={linkTo('okrs')}
                     percent={
                         objs.length
@@ -147,22 +108,24 @@ export function OverviewSection({
                     }
                     ringSize={44}
                 />
+                {allKrs.length > 0 && (
+                    <Link href={linkTo('okrs')} className="dir-kpi-period">
+                        <span className="dir-eyebrow">
+                            <Compass size={14} aria-hidden="true" />{' '}
+                            {t('Average key result progress')}
+                        </span>
+                        <strong className="dir-num">
+                            {formatter.percent(avgKrProgress / 100)}
+                        </strong>
+                        <SegmentMeter value={avgKrProgress} color="var(--ws)" />
+                    </Link>
+                )}
                 <KpiTile
-                    label="Average key result progress"
-                    icon={Compass}
-                    value={avgKrProgress}
-                    total={100}
-                    noun="percent"
-                    href={linkTo('okrs')}
-                    percent={avgKrProgress}
-                    ringSize={44}
-                />
-                <KpiTile
-                    label="Initiatives needing attention"
+                    label={t('Initiatives needing attention')}
                     icon={Rocket}
                     value={atRiskInits}
                     total={data.initiatives.length}
-                    noun="initiatives"
+                    noun={t('initiatives')}
                     href={linkTo('initiatives')}
                     percent={
                         data.initiatives.length
@@ -173,18 +136,26 @@ export function OverviewSection({
                     }
                     ringSize={44}
                 />
-                <Link href={linkTo('annual')} className="dir-kpi-period">
-                    <span className="dir-eyebrow">
-                        <Clock size={14} aria-hidden="true" /> Plan period
-                    </span>
-                    <strong className="dir-num">
-                        Year {yearNumber} of {totalYears}
-                    </strong>
-                    <small className="dir-num">
-                        {elapsed}% of the plan period passed
-                    </small>
-                    <SegmentMeter value={elapsed} color="var(--accent)" />
-                </Link>
+                {plan && (
+                    <Link href={linkTo('annual')} className="dir-kpi-period">
+                        <span className="dir-eyebrow">
+                            <Clock size={14} aria-hidden="true" />{' '}
+                            {t('Plan period')}
+                        </span>
+                        <strong className="dir-num">
+                            {t('Year :year of :total', {
+                                year: yearNumber,
+                                total: totalYears,
+                            })}
+                        </strong>
+                        <small className="dir-num">
+                            {t(':progress of the plan period passed', {
+                                progress: formatter.percent(elapsed / 100),
+                            })}
+                        </small>
+                        <SegmentMeter value={elapsed} color="var(--accent)" />
+                    </Link>
+                )}
             </div>
 
             <div className="dir-bento">
@@ -193,7 +164,10 @@ export function OverviewSection({
                     className="dir-span-6"
                     title={
                         <span className="dir-title-with-tip">
-                            Needs a decision this week
+                            <span className="v-icon-tile is-sm tone-warning">
+                                <Gavel size={17} aria-hidden="true" />
+                            </span>
+                            {t('Needs a decision this week')}
                             <HelpTip label="Decisions needed">
                                 Items that are off track, paused, or scheduled
                                 for review so leadership knows what to address
@@ -201,18 +175,10 @@ export function OverviewSection({
                             </HelpTip>
                         </span>
                     }
-                    description="Start here: choose an item to review its details and agree the next step."
-                    actions={
-                        <Gavel
-                            size={16}
-                            aria-hidden="true"
-                            className="dir-icon-warn"
-                        />
-                    }
                 >
                     {data.decisionsNeeded.length === 0 ? (
                         <p className="dir-muted">
-                            Nothing requires escalation or a decision this week.
+                            {t('No decisions waiting this week.')}
                         </p>
                     ) : (
                         <div className="dir-feed">
@@ -239,7 +205,8 @@ export function OverviewSection({
                                                 )
                                             }
                                         >
-                                            {decisionButtonLabel(d.section)}
+                                            {decisionLabels[d.section] ??
+                                                t('Open')}
                                         </Button>
                                     </div>
                                 </div>
@@ -251,73 +218,100 @@ export function OverviewSection({
                 {/* 2. Off track & at risk watchlist */}
                 <Panel
                     className="dir-span-6"
-                    title="Off track and at risk"
-                    description="Objectives and performance indicators currently behind their expected path."
-                    actions={
-                        <AlertTriangle
-                            size={16}
-                            aria-hidden="true"
-                            className="dir-icon-warn"
-                        />
+                    title={
+                        <span className="dir-title-with-tip">
+                            <span className="v-icon-tile is-sm tone-warning">
+                                <AlertTriangle size={17} aria-hidden="true" />
+                            </span>
+                            {t('Off track and at risk')}
+                        </span>
                     }
                 >
                     {atRiskObjectives.length === 0 &&
                     atRiskKpis.length === 0 ? (
                         <p className="dir-muted">
-                            Every tracked objective and indicator is on track.
+                            {t('No objectives or indicators flagged.')}
                         </p>
                     ) : (
                         <div className="dir-feed">
-                            {atRiskObjectives.slice(0, 4).map((obj) => (
-                                <button
-                                    key={`o-${obj.id}`}
-                                    type="button"
-                                    className="dir-feed-row"
-                                    onClick={() => onOpenRecord('okrs', obj.id)}
-                                >
-                                    <PersonAvatar
-                                        id={obj.ownerId}
-                                        name={obj.ownerName}
-                                        size={24}
-                                    />
-                                    <div className="dir-feed-main">
-                                        <strong>{obj.title}</strong>
-                                        <small>
-                                            {obj.perspectiveName} ·{' '}
-                                            {obj.unitName} ·{' '}
-                                            {Math.round(obj.progress)}%
-                                        </small>
-                                    </div>
-                                    <StatusPill status={obj.status} />
-                                </button>
-                            ))}
-                            {atRiskKpis.slice(0, 3).map((kpi) => (
-                                <button
-                                    key={`k-${kpi.id}`}
-                                    type="button"
-                                    className="dir-feed-row"
-                                    onClick={() => onOpenRecord('kpis', kpi.id)}
-                                >
-                                    <div className="dir-feed-main">
-                                        <strong>{kpi.name}</strong>
-                                        <small>
-                                            Indicator ·{' '}
-                                            {fmtNum(
-                                                formatter,
-                                                kpi.actual,
-                                                kpi.unit,
-                                            )}{' '}
-                                            of{' '}
-                                            {fmtNum(
-                                                formatter,
-                                                kpi.target,
-                                                kpi.unit,
-                                            )}
-                                        </small>
-                                    </div>
-                                    <StatusPill status={kpi.status} />
-                                </button>
-                            ))}
+                            {atRiskObjectives
+                                .slice(0, watchExpanded ? undefined : 2)
+                                .map((obj) => (
+                                    <button
+                                        key={`o-${obj.id}`}
+                                        type="button"
+                                        className="dir-feed-row"
+                                        onClick={() =>
+                                            onOpenRecord('okrs', obj.id)
+                                        }
+                                    >
+                                        <PersonAvatar
+                                            id={obj.ownerId}
+                                            name={obj.ownerName}
+                                            size={24}
+                                        />
+                                        <div className="dir-feed-main">
+                                            <strong>{obj.title}</strong>
+                                            <small>
+                                                {obj.perspectiveName} ·{' '}
+                                                {obj.unitName} ·{' '}
+                                                {Math.round(obj.progress)}%
+                                            </small>
+                                        </div>
+                                        <StatusPill status={obj.status} />
+                                    </button>
+                                ))}
+                            {atRiskKpis
+                                .slice(0, watchExpanded ? undefined : 2)
+                                .map((kpi) => (
+                                    <button
+                                        key={`k-${kpi.id}`}
+                                        type="button"
+                                        className="dir-feed-row"
+                                        onClick={() =>
+                                            onOpenRecord('kpis', kpi.id)
+                                        }
+                                    >
+                                        <div className="dir-feed-main">
+                                            <strong>{kpi.name}</strong>
+                                            <small>
+                                                Indicator ·{' '}
+                                                {fmtNum(
+                                                    formatter,
+                                                    kpi.actual,
+                                                    kpi.unit,
+                                                )}{' '}
+                                                of{' '}
+                                                {fmtNum(
+                                                    formatter,
+                                                    kpi.target,
+                                                    kpi.unit,
+                                                )}
+                                            </small>
+                                        </div>
+                                        <StatusPill status={kpi.status} />
+                                    </button>
+                                ))}
+                            {(atRiskObjectives.length > 2 ||
+                                atRiskKpis.length > 2) && (
+                                <div className="dir-row-actions">
+                                    <Button
+                                        size="sm"
+                                        aria-expanded={watchExpanded}
+                                        onClick={() =>
+                                            setWatchExpanded(!watchExpanded)
+                                        }
+                                    >
+                                        {watchExpanded
+                                            ? t('Show less')
+                                            : t('Show all :count', {
+                                                  count:
+                                                      atRiskObjectives.length +
+                                                      atRiskKpis.length,
+                                              })}
+                                    </Button>
+                                </div>
+                            )}
                         </div>
                     )}
                 </Panel>
@@ -327,7 +321,10 @@ export function OverviewSection({
                     className="dir-span-7"
                     title={
                         <span className="dir-title-with-tip">
-                            Progress by perspective
+                            <span className="v-icon-tile is-sm">
+                                <CheckCircle2 size={17} aria-hidden="true" />
+                            </span>
+                            {t('Progress by perspective')}
                             <HelpTip label="Balanced Scorecard perspectives">
                                 We view the strategy from four connected angles:
                                 Financial (sustainability), Customer (value to
@@ -336,14 +333,9 @@ export function OverviewSection({
                             </HelpTip>
                         </span>
                     }
-                    description="Average progress across active objectives in each perspective."
-                    actions={
-                        <CheckCircle2
-                            size={16}
-                            aria-hidden="true"
-                            style={{ color: 'var(--success)' }}
-                        />
-                    }
+                    description={t(
+                        'Average progress across active objectives.',
+                    )}
                 >
                     <div className="dir-persp-list">
                         {data.perspectives.map((p) => (
@@ -411,8 +403,14 @@ export function OverviewSection({
                 {/* 4. Recent check-ins */}
                 <Panel
                     className="dir-span-5"
-                    title="Recent check-ins"
-                    description="Latest progress updates recorded against key results."
+                    title={
+                        <span className="dir-title-with-tip">
+                            <span className="v-icon-tile is-sm">
+                                <Activity size={17} aria-hidden="true" />
+                            </span>
+                            {t('Recent check-ins')}
+                        </span>
+                    }
                 >
                     {data.recentCheckins.length === 0 ? (
                         <p className="dir-muted">
@@ -459,6 +457,46 @@ export function OverviewSection({
                     )}
                 </Panel>
             </div>
+            {plan && (plan.mission || plan.vision) && (
+                <Panel aria-label="Mission and vision">
+                    <div className="dir-mvv-strip">
+                        <div className="dir-mvv-col">
+                            <span className="dir-eyebrow">
+                                <Compass size={13} aria-hidden="true" /> Mission
+                                <HelpTip label="Mission">
+                                    Why this organisation exists and who it
+                                    serves every day.
+                                </HelpTip>
+                            </span>
+                            <p>{plan.mission || plan.intent}</p>
+                        </div>
+                        {plan.vision && (
+                            <div className="dir-mvv-col">
+                                <span className="dir-eyebrow">
+                                    Vision
+                                    <HelpTip label="Vision">
+                                        What success looks like at the end of
+                                        this multi-year plan.
+                                    </HelpTip>
+                                </span>
+                                <p>{plan.vision}</p>
+                            </div>
+                        )}
+                        {plan.values.length > 0 && (
+                            <div className="dir-mvv-col">
+                                <span className="dir-eyebrow">Values</span>
+                                <div className="dir-pills">
+                                    {plan.values.map((v) => (
+                                        <span key={v} className="dir-badge">
+                                            {v}
+                                        </span>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </Panel>
+            )}
         </div>
     );
 }

@@ -1051,3 +1051,53 @@ button.dir-feed-row:hover {
     padding-top: 0.4rem;
     box-shadow: var(--cut-top);
 }
+
+/* Overview: decision queue and watchlist first, strategy context below. */
+.dir-overview .dir-kpis {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+.dir-overview .dir-bento {
+    align-items: start;
+}
+
+.dir-overview .dir-bento > * {
+    min-inline-size: 0;
+}
+
+.dir-overview .dir-feed,
+.dir-overview .dir-feed-main {
+    min-inline-size: 0;
+}
+
+.dir-overview .dir-decision-row {
+    background: var(--ws-softer);
+    box-shadow: var(--cut-well);
+}
+
+.dir-overview .dir-decision-row .dir-feed-main {
+    flex: 1 1 11rem;
+}
+
+.dir-overview .dir-feed-main :is(strong, small),
+.dir-overview .dir-mvv-col p {
+    overflow-wrap: anywhere;
+}
+
+.dir-overview .dir-decision-row .dir-row-actions {
+    max-inline-size: 100%;
+    flex-wrap: wrap;
+}
+
+.dir-overview .vz-kpi > span:not(.vz-ring) {
+    overflow-wrap: anywhere;
+}
+
+.dir-overview .vz-kpi > span:not(.vz-ring) > svg {
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    padding: 0.22rem;
+    color: var(--ws);
+    background: var(--ws-soft);
+    border-radius: var(--r-xs);
+}
