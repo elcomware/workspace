@@ -1,11 +1,6 @@
 import { useFormat } from '@/lib/format';
-import {
-    BriefcaseBusiness,
-    CalendarDays,
-    ClipboardCheck,
-    FolderKanban,
-    Network,
-} from 'lucide-react';
+import { useT } from '@/lib/i18n';
+import { Network } from 'lucide-react';
 import { useState } from 'react';
 import { DataTable } from '@/components/v11/DataTable';
 import { field } from '@/lib/form';
@@ -22,18 +17,7 @@ import {
 } from './people-model';
 import { actionIcons } from '@/components/v11/actionIcons';
 
-const tabs = [
-    ['Organisation', Network, 'organisation'],
-    ['Hiring', FolderKanban, 'hiring'],
-    ['Open roles', BriefcaseBusiness, 'roles'],
-    ['Onboarding', ClipboardCheck, 'onboarding'],
-    ['Annual leave', CalendarDays, 'leave'],
-] as const;
-
 export function PeopleDesk({ c, view }: { c: Ctx; view: string }) {
-    const available = tabs.filter(([key]) => key !== 'Hiring' || c.hr);
-    const tab =
-        available.find(([, , route]) => route === view)?.[0] ?? 'Directory';
     const person =
         view === 'people'
             ? c.staff.find((m) => String(m.id) === c.open)
@@ -42,34 +26,17 @@ export function PeopleDesk({ c, view }: { c: Ctx; view: string }) {
 
     return (
         <div className="suite people-desk">
-            <div className="suite-head hr-nav">
-                <nav
-                    className="suite-tabs ws-view-strip"
-                    aria-label="People views"
-                >
-                    {available.map(([key, Icon, route]) => (
-                        <button
-                            key={key}
-                            aria-pressed={tab === key}
-                            onClick={() => c.go(route)}
-                        >
-                            <Icon size={15} />
-                            {key}
-                        </button>
-                    ))}
-                </nav>
-            </div>
-            {tab === 'Hiring' || tab === 'Open roles' ? (
-                <Hiring key={tab} c={c} board={tab === 'Open roles'} />
-            ) : tab === 'Organisation' ? (
+            {(view === 'hiring' && c.hr) || view === 'roles' ? (
+                <Hiring key={view} c={c} board={view === 'roles'} />
+            ) : view === 'organisation' ? (
                 <OrgChart
                     c={c}
                     select={select}
                     initial={Number(c.open) || null}
                 />
-            ) : tab === 'Onboarding' ? (
+            ) : view === 'onboarding' ? (
                 <Onboarding c={c} employee={Number(c.open) || null} />
-            ) : tab === 'Annual leave' ? (
+            ) : view === 'leave' ? (
                 <Leave c={c} />
             ) : person ? (
                 <EmployeeCard
@@ -88,20 +55,24 @@ export function PeopleDesk({ c, view }: { c: Ctx; view: string }) {
 type Browse = { c: Ctx; select: (id: number | string) => void };
 
 function Directory({ c, select }: Browse) {
+    const { t } = useT();
     const { staff } = c;
     return (
         <>
             <div className="suite-stats">
                 {(
                     [
-                        ['People', staff.length],
-                        ['Departments', new Set(staff.map((o) => o.unit)).size],
+                        [t('People'), staff.length],
                         [
-                            'Locations',
+                            t('Departments'),
+                            new Set(staff.map((o) => o.unit)).size,
+                        ],
+                        [
+                            t('Locations'),
                             new Set(staff.map((o) => o.location)).size,
                         ],
                         [
-                            'Leave requests',
+                            t('Leave requests'),
                             c.leave.filter((l) => l.status === 'Requested')
                                 .length,
                         ],
@@ -114,16 +85,18 @@ function Directory({ c, select }: Browse) {
                 ))}
             </div>
             <DataTable
-                title="Team members and employees"
-                heading={<h2>People directory</h2>}
-                help="Open a name to see the team and reporting line. An accepted offer creates an employee profile and a named onboarding owner. Workspace access is managed separately."
+                title={t('Team members and employees')}
+                heading={<h2>{t('People directory')}</h2>}
+                help={t(
+                    'Open a name to see the team and reporting line. An accepted offer creates an employee profile and a named onboarding owner. Workspace access is managed separately.',
+                )}
                 tools={
                     c.currentEmployeeId !== null && (
                         <button
                             type="button"
                             onClick={() => select(c.currentEmployeeId ?? '')}
                         >
-                            My profile
+                            {t('My profile')}
                         </button>
                     )
                 }
@@ -131,7 +104,7 @@ function Directory({ c, select }: Browse) {
                 columns={[
                     {
                         key: 'name',
-                        label: 'Name',
+                        label: t('Name'),
                         value: (e) => e.name,
                         render: (e) => (
                             <button
@@ -142,28 +115,28 @@ function Directory({ c, select }: Browse) {
                             </button>
                         ),
                     },
-                    { key: 'role', label: 'Position', value: (e) => e.role },
+                    { key: 'role', label: t('Position'), value: (e) => e.role },
                     {
                         key: 'unit',
-                        label: 'Department',
+                        label: t('Department'),
                         value: (e) => e.unit,
                         filter: true,
                     },
                     {
                         key: 'team',
-                        label: 'Team',
+                        label: t('Team'),
                         value: (e) => e.team,
                         filter: true,
                     },
                     {
                         key: 'manager',
-                        label: 'Manager',
+                        label: t('Manager'),
                         value: (e) => (e.manager ? c.person(e.manager) : '—'),
                         filter: true,
                     },
                     {
                         key: 'location',
-                        label: 'Location',
+                        label: t('Location'),
                         value: (e) => e.location,
                         filter: true,
                     },
@@ -171,7 +144,7 @@ function Directory({ c, select }: Browse) {
                 actions={(e) => [
                     {
                         icon: actionIcons.profile,
-                        label: 'Open profile',
+                        label: t('Open profile'),
                         run: () => select(e.id),
                     },
                     ...(c.hr ||
@@ -180,7 +153,7 @@ function Directory({ c, select }: Browse) {
                         ? [
                               {
                                   icon: actionIcons.review,
-                                  label: 'Performance reviews',
+                                  label: t('Performance reviews'),
                                   run: () => c.go('reviews', e.id),
                               },
                           ]
@@ -190,7 +163,7 @@ function Directory({ c, select }: Browse) {
                         ? [
                               {
                                   icon: actionIcons.review,
-                                  label: 'Onboarding',
+                                  label: t('Onboarding'),
                                   run: () => c.go('onboarding', e.id),
                               },
                           ]
@@ -199,7 +172,7 @@ function Directory({ c, select }: Browse) {
                         ? [
                               {
                                   icon: actionIcons.proposal,
-                                  label: 'Employment terms',
+                                  label: t('Employment terms'),
                                   run: () => select(e.id),
                               },
                           ]

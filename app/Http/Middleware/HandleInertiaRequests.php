@@ -49,17 +49,19 @@ class HandleInertiaRequests extends Middleware
         $organizations = [];
         $currentOrganization = null;
         $permissions = [];
+        $canManagePeopleInNavigation = false;
         $role = null;
         $unread = 0;
 
         if ($user) {
-            $organizations = Organization::query()
+            $authorizedOrganizations = Organization::query()
                 ->whereHas('memberships', function ($query) use ($user): void {
                     $query->where('user_id', $user->id)
                         ->where('status', 'active');
                 })
                 ->orderBy('name')
-                ->get(['id', 'name', 'slug', 'currency'])
+                ->get(['id', 'name', 'slug', 'currency']);
+            $organizations = $authorizedOrganizations
                 ->map(fn (Organization $org): array => [
                     'id' => $org->id,
                     'name' => $org->name,
@@ -83,6 +85,18 @@ class HandleInertiaRequests extends Middleware
                 }
             }
 
+            // The sidebar uses the explicit authorised organisation, or the
+            // first authorised organisation on pages such as Dashboard.
+            // This flag only controls menu visibility; it does not grant access.
+            $navigationPermissions = $permissions;
+            if ($currentOrganization === null && ($default = $authorizedOrganizations->first()) instanceof Organization) {
+                $access = app(AccessControl::class);
+                $defaultMembership = $access->activeMembership($user, $default);
+                $navigationPermissions = $defaultMembership ? $access->effectivePermissionCodes($defaultMembership) : [];
+            }
+            $canManagePeopleInNavigation = in_array('people.manage', $navigationPermissions, true)
+                || in_array('access.manage', $navigationPermissions, true);
+
             $roleOrgId = $currentOrganization['id'] ?? ($organizations[0]['id'] ?? null);
             if ($roleOrgId !== null) {
                 $role = app(MembershipRoles::class)->primaryRoleTitle($user->id, $roleOrgId);
@@ -105,6 +119,7 @@ class HandleInertiaRequests extends Middleware
                 'organizations' => $organizations,
                 'currentOrganization' => $currentOrganization,
                 'permissions' => $permissions,
+                'navigation' => ['canManagePeople' => $canManagePeopleInNavigation],
                 'role' => $role,
                 'unread' => $unread,
                 'supportUnread' => isset($membership) && in_array('support.manage', $permissions, true) ? app(ServiceDesk::class)->unread($membership->organization_id, $membership->id) : 0,

@@ -1,5 +1,6 @@
 import { Head, usePage } from '@inertiajs/react';
 import { useView } from '@/hooks/use-view';
+import { useT } from '@/lib/i18n';
 import { Careers } from '../../Components/people/Careers';
 import { PeopleDesk } from '../../Components/people/PeopleDesk';
 import {
@@ -9,14 +10,19 @@ import {
 } from '../../Components/people/people-model';
 import { TeamDesk } from '../../Components/people/TeamDesk';
 
-const titles: Record<string, string> = {
-    team: 'Team',
-    careers: 'Careers',
-    onboarding: 'Onboarding',
-};
-
 export default function PeopleIndex(props: PeopleProps) {
     const [view] = useView(peopleViews, 'people');
+    const { t } = useT();
+    const titles: Record<string, string> = {
+        people: t('People directory'),
+        organisation: t('Organisation'),
+        hiring: props.canManage ? t('Hiring') : t('People directory'),
+        roles: t('Open roles'),
+        team: t('Team'),
+        careers: t('Careers'),
+        onboarding: t('Onboarding'),
+        leave: t('Annual leave'),
+    };
     const { url } = usePage();
     const query = new URLSearchParams(
         url.includes('?') ? url.slice(url.indexOf('?') + 1) : '',
@@ -26,7 +32,7 @@ export default function PeopleIndex(props: PeopleProps) {
 
     return (
         <>
-            <Head title={titles[view] ?? 'People & hiring'} />
+            <Head title={titles[view] ?? t('People directory')} />
             {view === 'team' ? (
                 <TeamDesk key={'team-' + open} c={c} />
             ) : view === 'careers' ? (
