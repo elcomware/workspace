@@ -58,7 +58,7 @@ export default function Spaces({
     open,
 }: Props) {
     const formatter = useFormat();
-    const { t } = useT();
+    const { t, tc } = useT();
     const base = '/work/' + organization.slug;
     const path = base + '/portal/grants';
     const [selected, choose] = useState('');
@@ -89,23 +89,26 @@ export default function Spaces({
     }
     return (
         <main className="cs-spaces op">
-            <Head title="Client spaces" />
+            <Head title={t('Client spaces')} />
             <header>
-                <h1>Client spaces</h1>
+                <h1>{t('Client spaces')}</h1>
                 <span>
-                    Manage who can read updates and approve work for each
-                    project.
+                    {t(
+                        'Manage who can read updates and approve work for each project.',
+                    )}
                 </span>
             </header>
             {brandingStatus && <p role="status">{brandingStatus}</p>}
             {!clients.size && (
                 <Panel
-                    title="No client projects yet"
-                    description="Connect a project to a client before inviting their contacts."
+                    title={t('No client projects yet')}
+                    description={t(
+                        'Connect a project to a client before inviting their contacts.',
+                    )}
                 />
             )}
             {Array.from(clients, ([id, name]) => (
-                <Panel key={id} title={name || 'No client linked'}>
+                <Panel key={id} title={name || t('No client linked')}>
                     {projects
                         .filter((p) => p.accountId === id)
                         .map((p) => {
@@ -131,8 +134,11 @@ export default function Spaces({
                                                 </Link>
                                             </h3>
                                             <span>
-                                                {waiting.length} awaiting the
-                                                client ·{' '}
+                                                {tc(
+                                                    ':count item awaiting the client|:count items awaiting the client',
+                                                    waiting.length,
+                                                )}{' '}
+                                                ·{' '}
                                                 <Link
                                                     href={
                                                         base +
@@ -140,8 +146,10 @@ export default function Spaces({
                                                         p.id
                                                     }
                                                 >
-                                                    {count} open conversation
-                                                    {count === 1 ? '' : 's'}
+                                                    {tc(
+                                                        ':count open conversation|:count open conversations',
+                                                        count,
+                                                    )}
                                                 </Link>
                                             </span>
                                         </div>
@@ -200,15 +208,16 @@ export default function Spaces({
                                     )}
                                     {!p.clientAccess ? (
                                         <p>
-                                            Sharing is off. Enable client access
-                                            in the project settings.
+                                            {t(
+                                                'Sharing is off. Enable client access in the project settings.',
+                                            )}
                                         </p>
                                     ) : (
                                         !people.some((g) => g.active) && (
                                             <p>
-                                                No one has access. Invite a
-                                                contact to share project
-                                                updates.
+                                                {t(
+                                                    'No contact has project access yet.',
+                                                )}
                                             </p>
                                         )
                                     )}
@@ -296,35 +305,56 @@ export default function Spaces({
                                                 <StatusChip
                                                     value={
                                                         g.revoked
-                                                            ? 'Revoked'
+                                                            ? t('Revoked')
                                                             : !g.active
-                                                              ? 'Expired'
+                                                              ? t('Expired')
                                                               : g.canApprove
-                                                                ? 'Approver'
-                                                                : 'Reader'
+                                                                ? t('Approver')
+                                                                : t('Reader')
                                                     }
                                                 />
                                                 <span>
                                                     {g.lastVisit
-                                                        ? 'Last visit ' +
-                                                          formatter.date(
-                                                              g.lastVisit,
+                                                        ? t(
+                                                              'Last visit :date',
+                                                              {
+                                                                  date: formatter.date(
+                                                                      g.lastVisit,
+                                                                  ),
+                                                              },
                                                           )
-                                                        : 'No visits yet'}{' '}
+                                                        : t(
+                                                              'No visits yet',
+                                                          )}{' '}
                                                     ·{' '}
                                                     {g.revoked
-                                                        ? 'Access ended ' +
-                                                          formatter.date(
-                                                              g.revoked,
+                                                        ? t(
+                                                              'Access ended :date',
+                                                              {
+                                                                  date: formatter.date(
+                                                                      g.revoked,
+                                                                  ),
+                                                              },
                                                           )
                                                         : g.expires
-                                                          ? (g.active
-                                                                ? 'Expires '
-                                                                : 'Expired ') +
-                                                            formatter.date(
-                                                                g.expires,
-                                                            )
-                                                          : 'No expiry'}
+                                                          ? g.active
+                                                              ? t(
+                                                                    'Expires :date',
+                                                                    {
+                                                                        date: formatter.date(
+                                                                            g.expires,
+                                                                        ),
+                                                                    },
+                                                                )
+                                                              : t(
+                                                                    'Expired :date',
+                                                                    {
+                                                                        date: formatter.date(
+                                                                            g.expires,
+                                                                        ),
+                                                                    },
+                                                                )
+                                                          : t('No expiry')}
                                                 </span>
                                             </div>
                                             {canManage && g.active && (
@@ -339,8 +369,9 @@ export default function Spaces({
                                                                     )
                                                                 }
                                                             >
-                                                                Preview as this
-                                                                client
+                                                                {t(
+                                                                    'Preview as this client',
+                                                                )}
                                                             </Button>
                                                             <Button
                                                                 size="sm"
@@ -359,7 +390,9 @@ export default function Spaces({
                                                                     )
                                                                 }
                                                             >
-                                                                Resend invite
+                                                                {t(
+                                                                    'Resend invite',
+                                                                )}
                                                             </Button>
                                                         </>
                                                     )}
@@ -369,13 +402,21 @@ export default function Spaces({
                                                         onClick={() => {
                                                             if (
                                                                 confirm(
-                                                                    'Change ' +
-                                                                        g.contact +
-                                                                        ' to ' +
-                                                                        (g.canApprove
-                                                                            ? 'reader'
-                                                                            : 'approver') +
-                                                                        '?',
+                                                                    g.canApprove
+                                                                        ? t(
+                                                                              'Change :contact to reader?',
+                                                                              {
+                                                                                  contact:
+                                                                                      g.contact,
+                                                                              },
+                                                                          )
+                                                                        : t(
+                                                                              'Change :contact to approver?',
+                                                                              {
+                                                                                  contact:
+                                                                                      g.contact,
+                                                                              },
+                                                                          ),
                                                                 )
                                                             )
                                                                 router.post(
@@ -393,7 +434,7 @@ export default function Spaces({
                                                                 );
                                                         }}
                                                     >
-                                                        Change role
+                                                        {t('Change role')}
                                                     </Button>
                                                     <Button
                                                         size="sm"
@@ -401,9 +442,13 @@ export default function Spaces({
                                                         onClick={() => {
                                                             if (
                                                                 confirm(
-                                                                    'End access for ' +
-                                                                        g.contact +
-                                                                        '?',
+                                                                    t(
+                                                                        'End access for :contact?',
+                                                                        {
+                                                                            contact:
+                                                                                g.contact,
+                                                                        },
+                                                                    ),
                                                                 )
                                                             )
                                                                 router.post(
@@ -418,14 +463,15 @@ export default function Spaces({
                                                                 );
                                                         }}
                                                     >
-                                                        Revoke
+                                                        {t('Revoke')}
                                                     </Button>
                                                 </div>
                                             )}
                                             {!g.active && (
                                                 <span>
-                                                    Invite again to restore
-                                                    access.
+                                                    {t(
+                                                        'Invite again to restore access.',
+                                                    )}
                                                 </span>
                                             )}
                                         </div>
@@ -546,20 +592,27 @@ export default function Spaces({
             {preview && (
                 <dialog
                     className="cs-preview"
+                    aria-label={t('Preview for :contact', {
+                        contact: preview.contact,
+                    })}
                     ref={(el) => {
                         if (el && !el.open) el.showModal();
                     }}
                     onCancel={() => setPreview(undefined)}
                 >
                     <div className="cs-row">
-                        <strong>Preview for {preview.contact}</strong>
+                        <strong>
+                            {t('Preview for :contact', {
+                                contact: preview.contact,
+                            })}
+                        </strong>
                         <Button onClick={() => setPreview(undefined)}>
-                            Close
+                            {t('Close')}
                         </Button>
                     </div>
                     <iframe
                         className="v-preview"
-                        title="Client preview"
+                        title={t('Client preview')}
                         src={
                             base +
                             '/portal/preview/' +

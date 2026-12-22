@@ -2,11 +2,10 @@ import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { Button } from '@/components/v11/Button';
 import { PersonChip } from '@/components/v11/PersonChip';
-import { PortfolioToolbar } from './PortfolioToolbar';
+import { PortfolioToolbar, portfolioStageLabel } from './PortfolioToolbar';
 import { RecordFinder } from './RecordFinder';
 import { tableVisit } from '@/components/v11/tableVisit';
 import { IndexBand } from './IndexBand';
-import { StatusChip } from '@/components/v11/Controls';
 import { Link, router, usePage } from '@inertiajs/react';
 import { DataTable } from '@/components/v11/DataTable';
 
@@ -31,12 +30,14 @@ export default function Portfolio(p: Workspace) {
     const all = p.projects.map((project) => {
         const tasks = p.tasks.filter((t) => t.projectId === project.id);
         const metrics = p.performance[project.id];
+        const lead = p.members.find(
+            (member) => member.id === project.owner,
+        )?.name;
         return {
             ...project,
             metrics,
-            lead:
-                p.members.find((m) => m.id === project.owner)?.name ||
-                'Unassigned',
+            lead: lead || 'Unassigned',
+            leadLabel: lead || t('Unassigned'),
             progress: tasks.length
                 ? Math.round(
                       (tasks.filter((t) => t.status === 'Done').length * 100) /
@@ -90,13 +91,13 @@ export default function Portfolio(p: Workspace) {
     return (
         <>
             <div className="dx-row">
-                <h1>Portfolio</h1>
+                <h1>{t('Portfolio')}</h1>
                 <span className="dx-end" />
                 <RecordFinder {...p} />
                 {p.canManage && (
                     <Button variant="primary" onClick={() => set('new', '1')}>
-                        <icons.add size={16} />
-                        New project
+                        <icons.add size={16} aria-hidden="true" />
+                        {t('New project')}
                     </Button>
                 )}
             </div>
@@ -155,7 +156,7 @@ export default function Portfolio(p: Workspace) {
                     />
                 ))}
             </div>
-            {mode !== 'list' && toolbar}
+            {toolbar}
             {mode === 'capacity' ? (
                 <Capacity {...p} projects={rows} />
             ) : mode === 'timeline' ? (
@@ -163,7 +164,6 @@ export default function Portfolio(p: Workspace) {
             ) : (
                 <div className="dx-portfolio">
                     <DataTable
-                        heading={toolbar}
                         id="portfolio"
                         title="Projects"
                         serverState={page?.state}
@@ -205,7 +205,7 @@ export default function Portfolio(p: Workspace) {
                                                     r.metrics.topRisk.id
                                                 }
                                             >
-                                                Top risk ·{' '}
+                                                {t('Top risk')} ·{' '}
                                                 {r.metrics.topRisk.title}
                                             </Link>
                                         )}
@@ -218,8 +218,12 @@ export default function Portfolio(p: Workspace) {
                                                     r.overdue[0].id
                                                 }
                                             >
-                                                {r.overdue.length} overdue ·{' '}
-                                                {r.overdue[0].title}
+                                                {t(':count overdue', {
+                                                    count: formatter.number(
+                                                        r.overdue.length,
+                                                    ),
+                                                })}{' '}
+                                                · {r.overdue[0].title}
                                             </Link>
                                         )}
                                     </div>
@@ -242,7 +246,23 @@ export default function Portfolio(p: Workspace) {
                                 label: 'Stage',
                                 filter: true,
                                 value: (r) => r.stage,
-                                render: (r) => <StatusChip value={r.stage} />,
+                                facetLabel: (value) =>
+                                    portfolioStageLabel(t, value),
+                                render: (r) => (
+                                    <span
+                                        title={portfolioStageLabel(t, r.stage)}
+                                        className="vc-control vc-status"
+                                        data-tone={
+                                            r.stage === 'Complete'
+                                                ? 'good'
+                                                : 'neutral'
+                                        }
+                                    >
+                                        <span>
+                                            {portfolioStageLabel(t, r.stage)}
+                                        </span>
+                                    </span>
+                                ),
                             },
                             {
                                 key: 'lead',
@@ -251,7 +271,10 @@ export default function Portfolio(p: Workspace) {
                                 filter: true,
                                 value: (r) => r.lead,
                                 render: (r) => (
-                                    <PersonChip id={r.owner} name={r.lead} />
+                                    <PersonChip
+                                        id={r.owner}
+                                        name={r.leadLabel}
+                                    />
                                 ),
                             },
                             {
@@ -310,8 +333,22 @@ export default function Portfolio(p: Workspace) {
                                             <small>
                                                 {[
                                                     r.gate.awaiting
-                                                        ? 'Awaiting client'
-                                                        : r.gate.decision,
+                                                        ? t('Awaiting client')
+                                                        : r.gate.decision &&
+                                                          ([
+                                                              'Go',
+                                                              'Go with conditions',
+                                                              'Hold',
+                                                              'Stop',
+                                                          ].includes(
+                                                              r.gate.decision,
+                                                          )
+                                                              ? t(
+                                                                    r.gate
+                                                                        .decision,
+                                                                )
+                                                              : r.gate
+                                                                    .decision),
                                                     r.gate.end &&
                                                         formatter.date(
                                                             r.gate.end,

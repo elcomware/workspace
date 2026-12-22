@@ -1,4 +1,5 @@
 import { useFormat, type Formatter } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { MediaField } from '@/components/v11/MediaPicker';
 import { EditorTabs } from './EditorTabs';
 import { HelpTip } from './HelpTip';
@@ -174,6 +175,9 @@ function remember(key: string, data: LocalCopy | null) {
 
 export function CMS(props: PanelProps) {
     const formatter = useFormat();
+    const { t, locale } = useT();
+    const primaryLanguage: Lang = locale === 'fr' ? 'fr' : 'en';
+    const secondaryLanguage: Lang = primaryLanguage === 'fr' ? 'en' : 'fr';
     const { entries, view, id, member, go } = props;
     const pricing = view === 'offers';
     const [query, setQuery] = useState('');
@@ -202,6 +206,7 @@ export function CMS(props: PanelProps) {
     const filtered = all.filter((item) => {
         const words = [
             names[item.kind],
+            t(names[item.kind]),
             item.draft.en.title,
             item.draft.fr.title,
             item.draft.en.summary,
@@ -236,7 +241,7 @@ export function CMS(props: PanelProps) {
     return (
         <section
             className="cms-area"
-            aria-label={pricing ? 'Offers' : 'Content manager'}
+            aria-label={t(pricing ? 'Offers' : 'Content manager')}
         >
             <div className="cms-head">
                 <div>
@@ -244,7 +249,7 @@ export function CMS(props: PanelProps) {
                         <Globe2 size={17} />
                         <span>
                             <b>{all.filter((item) => item.published).length}</b>{' '}
-                            live
+                            {t('Live on site')}
                         </span>
                         <span>
                             <b>
@@ -254,16 +259,22 @@ export function CMS(props: PanelProps) {
                                     ).length
                                 }
                             </b>{' '}
-                            with drafts
+                            {t('With drafts')}
                         </span>
                         <span>
-                            {pricing
-                                ? 'Illustrative prices in FCFA'
-                                : 'English & French'}
+                            {t(
+                                pricing
+                                    ? 'Illustrative prices in FCFA'
+                                    : 'English & French',
+                            )}
                         </span>
-                        <HelpTip label="Publishing help">
-                            Save a draft to keep changes private. Publish to
-                            replace the version visitors see in both languages.
+                        <HelpTip
+                            label={t('Publishing help')}
+                            ariaLabel={t('Publishing help')}
+                        >
+                            {t(
+                                'Save a draft to keep changes private. Publish to replace the version visitors see in both languages.',
+                            )}
                         </HelpTip>
                     </p>
                 </div>
@@ -277,8 +288,8 @@ export function CMS(props: PanelProps) {
                             >
                                 <Plus size={17} />
                                 {readCopy(keyFor(member, 'new-offer'))
-                                    ? 'Resume offer'
-                                    : 'New offer'}
+                                    ? t('Resume offer')
+                                    : t('New offer')}
                             </button>
                             <a
                                 href={props.offersUrl}
@@ -286,7 +297,7 @@ export function CMS(props: PanelProps) {
                                 rel="noreferrer"
                                 className="cms-button"
                             >
-                                <ExternalLink size={16} /> View offers
+                                <ExternalLink size={16} /> {t('View offers')}
                             </a>
                         </>
                     ) : (
@@ -298,8 +309,8 @@ export function CMS(props: PanelProps) {
                             >
                                 <FolderPlus size={17} />{' '}
                                 {readCopy(keyFor(member, 'new-work'))
-                                    ? 'Resume showcase'
-                                    : 'New showcase'}
+                                    ? t('Resume showcase')
+                                    : t('New showcase')}
                             </button>
                             <button
                                 type="button"
@@ -308,8 +319,8 @@ export function CMS(props: PanelProps) {
                             >
                                 <Plus size={18} />{' '}
                                 {readCopy(keyFor(member, 'new-article'))
-                                    ? 'Resume article'
-                                    : 'New article'}
+                                    ? t('Resume article')
+                                    : t('New article')}
                             </button>
                         </>
                     )}
@@ -325,8 +336,8 @@ export function CMS(props: PanelProps) {
                         <Search size={17} />
                         <input
                             type="search"
-                            aria-label="Search both languages"
-                            placeholder="Search both languages"
+                            aria-label={t('Search both languages')}
+                            placeholder={t('Search both languages')}
                             value={query}
                             onChange={(event) => setQuery(event.target.value)}
                         />
@@ -334,40 +345,44 @@ export function CMS(props: PanelProps) {
                     {!pricing && (
                         <label className="cms-select">
                             <select
-                                aria-label="Content type"
+                                aria-label={t('Content type')}
                                 value={kind}
                                 onChange={(event) =>
                                     setKind(event.target.value)
                                 }
                             >
-                                <option value="all">All content</option>
-                                <option value="page">Pages</option>
-                                <option value="service">Services</option>
-                                <option value="work">Showcases</option>
-                                <option value="article">Articles</option>
+                                <option value="all">{t('All content')}</option>
+                                <option value="page">{t('Pages')}</option>
+                                <option value="service">{t('Services')}</option>
+                                <option value="work">{t('Showcases')}</option>
+                                <option value="article">{t('Articles')}</option>
                             </select>
                             <ChevronDown size={16} />
                         </label>
                     )}
                     <label className="cms-select">
                         <select
-                            aria-label="Publication status"
+                            aria-label={t('Publication status')}
                             value={visibility}
                             onChange={(event) =>
                                 setVisibility(event.target.value)
                             }
                         >
-                            <option value="all">All statuses</option>
-                            <option value="live">Live on site</option>
-                            <option value="draft">With drafts</option>
+                            <option value="all">{t('All statuses')}</option>
+                            <option value="live">{t('Live on site')}</option>
+                            <option value="draft">{t('With drafts')}</option>
                         </select>
                         <ChevronDown size={16} />
                     </label>
-                    <div className="cms-view" role="group" aria-label="Layout">
+                    <div
+                        className="cms-view"
+                        role="group"
+                        aria-label={t('Layout')}
+                    >
                         <button
                             type="button"
-                            title="List view"
-                            aria-label="List view"
+                            title={t('List view')}
+                            aria-label={t('List view')}
                             aria-pressed={!gallery}
                             onClick={() => setGallery(false)}
                         >
@@ -375,8 +390,8 @@ export function CMS(props: PanelProps) {
                         </button>
                         <button
                             type="button"
-                            title="Gallery view"
-                            aria-label="Gallery view"
+                            title={t('Gallery view')}
+                            aria-label={t('Gallery view')}
                             aria-pressed={gallery}
                             onClick={() => setGallery(true)}
                         >
@@ -385,16 +400,34 @@ export function CMS(props: PanelProps) {
                     </div>
                 </div>
                 <div className="cms-row cms-row-head" aria-hidden="true">
-                    <span>{pricing ? 'Offer' : 'Title'}</span>
-                    <span>{pricing ? 'Starting price' : 'Type'}</span>
-                    <span>Status</span>
-                    <span>Last edited</span>
+                    <span>{t(pricing ? 'Offer' : 'Title')}</span>
+                    <span>{t(pricing ? 'Starting price' : 'Type')}</span>
+                    <span>{t('Status')}</span>
+                    <span>{t('Last edited')}</span>
                     <span></span>
                 </div>
                 <div className="cms-records">
                     {filtered.map((item) => {
                         const working = readCopy(keyFor(member, item.id));
                         const live = item.published;
+                        const primaryTitle =
+                            item.draft[primaryLanguage].title.trim();
+                        const secondaryTitle =
+                            item.draft[secondaryLanguage].title.trim();
+                        const displayedLanguage = primaryTitle
+                            ? primaryLanguage
+                            : secondaryTitle
+                              ? secondaryLanguage
+                              : primaryLanguage;
+                        const alternateLanguage =
+                            displayedLanguage === 'fr' ? 'en' : 'fr';
+                        const alternateTitle =
+                            item.draft[alternateLanguage].title.trim();
+                        const summaryLanguage = item.draft[
+                            primaryLanguage
+                        ].summary.trim()
+                            ? primaryLanguage
+                            : secondaryLanguage;
                         return (
                             <button
                                 className="cms-row cms-record"
@@ -414,14 +447,34 @@ export function CMS(props: PanelProps) {
                                         loading="lazy"
                                     />
                                     <span>
-                                        <strong>{heading(item.draft)}</strong>
-                                        <small lang="fr">
-                                            {item.draft.fr.title.trim() ||
-                                                'French title pending'}
+                                        <strong lang={displayedLanguage}>
+                                            {primaryTitle ||
+                                                secondaryTitle ||
+                                                t('Untitled')}
+                                        </strong>
+                                        <small
+                                            lang={
+                                                alternateTitle
+                                                    ? alternateLanguage
+                                                    : primaryLanguage
+                                            }
+                                        >
+                                            {alternateTitle ||
+                                                t(
+                                                    alternateLanguage === 'fr'
+                                                        ? 'French title pending'
+                                                        : 'English title pending',
+                                                )}
                                         </small>
                                         {gallery && (
-                                            <span className="cms-abstract">
-                                                {item.draft.en.summary}
+                                            <span
+                                                className="cms-abstract"
+                                                lang={summaryLanguage}
+                                            >
+                                                {
+                                                    item.draft[summaryLanguage]
+                                                        .summary
+                                                }
                                             </span>
                                         )}
                                     </span>
@@ -439,7 +492,7 @@ export function CMS(props: PanelProps) {
                                                 live.price !==
                                                     item.draft.price && (
                                                     <small>
-                                                        Live ·{' '}
+                                                        {t('Live on site')} ·{' '}
                                                         {money(
                                                             formatter,
                                                             live.price,
@@ -448,7 +501,7 @@ export function CMS(props: PanelProps) {
                                                 )}
                                         </>
                                     ) : (
-                                        names[item.kind]
+                                        t(names[item.kind])
                                     )}
                                 </span>
                                 <span className="cms-stamp">
@@ -460,11 +513,11 @@ export function CMS(props: PanelProps) {
                                                 : '')
                                         }
                                     >
-                                        {status(item)}
+                                        {t(status(item))}
                                     </span>
                                     {working &&
                                         !same(working.content, item.draft) && (
-                                            <small>Unsaved edits</small>
+                                            <small>{t('Unsaved edits')}</small>
                                         )}
                                 </span>
                                 <time dateTime={item.updated}>
@@ -478,18 +531,21 @@ export function CMS(props: PanelProps) {
                 {filtered.length === 0 ? (
                     <div className="cms-empty">
                         <Search size={24} />
-                        <strong>No matching content</strong>
+                        <strong>{t('No matching content')}</strong>
                         <button
                             type="button"
                             className="cms-link"
                             onClick={clear}
                         >
-                            Clear filters
+                            {t('Clear filters')}
                         </button>
                     </div>
                 ) : (
                     <div className="cms-count" aria-live="polite">
-                        {filtered.length} of {all.length} items
+                        {t(':shown of :total items', {
+                            shown: formatter.number(filtered.length),
+                            total: formatter.number(all.length),
+                        })}
                     </div>
                 )}
             </div>
