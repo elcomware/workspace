@@ -101,11 +101,15 @@ export function AppSidebar() {
                           href: `/work/${activeOrg.slug}/delivery`,
                           icon: FolderKanban,
                       },
-                      {
-                          title: 'Client portal',
-                          href: `/work/${activeOrg.slug}/portal`,
-                          icon: Globe,
-                      },
+                      ...(workspace.navigation?.canManageClientSpaces
+                          ? [
+                                {
+                                    title: 'Client portal',
+                                    href: `/work/${activeOrg.slug}/portal`,
+                                    icon: Globe,
+                                },
+                            ]
+                          : []),
                       {
                           title: 'Support desk',
                           href: `/work/${activeOrg.slug}/support`,

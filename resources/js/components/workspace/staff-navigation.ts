@@ -60,6 +60,7 @@ function buildSections(
     canManagePeople: boolean,
     canAssignTasks: boolean,
     canManageControls: boolean,
+    canManageClientSpaces: boolean,
     canViewProcessHealth: boolean,
     url: string,
 ): NavSection[] {
@@ -202,12 +203,16 @@ function buildSections(
                     href: work('delivery'),
                     icon: Layers3,
                 },
-                {
-                    key: 'portal',
-                    label: t('Client spaces'),
-                    href: work('portal'),
-                    icon: Handshake,
-                },
+                ...(org && canManageClientSpaces
+                    ? [
+                          {
+                              key: 'portal',
+                              label: t('Client spaces'),
+                              href: work('portal'),
+                              icon: Handshake,
+                          },
+                      ]
+                    : []),
                 {
                     key: 'support',
                     badge: supportUnread,
@@ -500,6 +505,7 @@ export function staffNavigation(
         workspace.navigation?.canManagePeople ?? false,
         workspace.navigation?.canAssignTasks ?? false,
         workspace.navigation?.canManageControls ?? false,
+        workspace.navigation?.canManageClientSpaces ?? false,
         workspace.navigation?.canViewProcessHealth ?? false,
         url,
     );

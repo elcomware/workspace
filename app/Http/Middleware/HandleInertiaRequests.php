@@ -52,6 +52,7 @@ class HandleInertiaRequests extends Middleware
         $canManagePeopleInNavigation = false;
         $canAssignTasksInNavigation = false;
         $canManageControlsInNavigation = false;
+        $canManageClientSpacesInNavigation = false;
         $canViewProcessHealthInNavigation = false;
         $role = null;
         $unread = 0;
@@ -98,6 +99,7 @@ class HandleInertiaRequests extends Middleware
                 $navigationPermissions = $defaultMembership ? $access->effectivePermissionCodes($defaultMembership) : [];
             }
             $canManageControlsInNavigation = in_array('access.manage', $navigationPermissions, true);
+            $canManageClientSpacesInNavigation = $canManageControlsInNavigation || in_array('portal.manage', $navigationPermissions, true);
             $canViewProcessHealthInNavigation = $canManageControlsInNavigation || in_array('operations.manage', $navigationPermissions, true);
             $canManagePeopleInNavigation = in_array('people.manage', $navigationPermissions, true)
                 || $canManageControlsInNavigation;
@@ -130,6 +132,7 @@ class HandleInertiaRequests extends Middleware
                     'canManagePeople' => $canManagePeopleInNavigation,
                     'canAssignTasks' => $canAssignTasksInNavigation,
                     'canManageControls' => $canManageControlsInNavigation,
+                    'canManageClientSpaces' => $canManageClientSpacesInNavigation,
                     'canViewProcessHealth' => $canViewProcessHealthInNavigation,
                 ],
                 'role' => $role,

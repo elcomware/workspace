@@ -11,7 +11,7 @@ Route::middleware(['auth', 'verified', 'org.member'])
     ->group(function (): void {
         Route::get('/', [PortalController::class, 'index'])->name('index');
         Route::get('/preview/{project}', [PortalController::class, 'preview'])->whereNumber('project')->name('preview');
-        Route::get('/grants/{portalAccess}/avatar/{version}', [PortalController::class, 'avatar'])->name('avatar');
+        Route::get('/grants/{portalAccess}/avatar/{version}', [PortalController::class, 'avatar'])->whereNumber('portalAccess')->name('avatar');
         Route::post('/grants/{portalAccess}', [PortalController::class, 'manage'])->name('manage');
         Route::post('/grants', [PortalInvitationController::class, 'disabledDirectGrant'])->name('grants.store');
         Route::post('/invitations', [PortalInvitationController::class, 'store'])->middleware('throttle:10,1')->name('invitations.store');

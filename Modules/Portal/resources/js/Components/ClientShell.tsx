@@ -44,7 +44,12 @@ export const initials = (name: string) =>
         .join('')
         .toUpperCase();
 
-export type StaffPreview = { url: string; back: string; grant: string };
+export type StaffPreview = {
+    url: string;
+    back: string;
+    grant: string;
+    backToDelivery?: boolean;
+};
 
 type ProjectLink = { url: string; name: string };
 const sections = [
@@ -95,7 +100,11 @@ export function ClientShell({
                         exactOnly: true,
                         href: preview?.back ?? '/portal',
                         label: t(
-                            preview ? 'Back to client spaces' : 'Dashboard',
+                            preview
+                                ? preview.backToDelivery
+                                    ? 'Back to Delivery'
+                                    : 'Back to client spaces'
+                                : 'Dashboard',
                         ),
                         icon: LayoutDashboard,
                         ownHeading: true,
