@@ -31,7 +31,12 @@ export default function StudioPage({
                             <h1>{page.title}</h1>
                         </div>
                         {page.blocks.map((block) => (
-                            <Section key={block.id} block={block} lang={lang} />
+                            <Section
+                                key={block.id}
+                                block={block}
+                                lang={lang}
+                                allowCatalogueOffer
+                            />
                         ))}
                     </>
                 ) : (

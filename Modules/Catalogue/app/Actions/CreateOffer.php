@@ -5,10 +5,12 @@ namespace Modules\Catalogue\Actions;
 use App\Contracts\Access\AuditTrail;
 use App\Models\Membership;
 use App\Models\Organization;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Catalogue\Models\Offer;
 use Modules\Catalogue\Models\ServiceGroup;
+use Modules\Catalogue\Support\PublicOfferCode;
 
 final class CreateOffer
 {
@@ -32,23 +34,31 @@ final class CreateOffer
             throw ValidationException::withMessages(['group_id' => 'Service group must belong to this organisation.']);
         }
 
-        $offer = Offer::create([
-            'organization_id' => $organization->id,
-            'group_id' => $data['group_id'],
-            'code' => Str::snake(trim($data['code'])),
-            'name' => trim($data['name']),
-            'description' => trim($data['description']),
-            'before_sale' => trim($data['before_sale']),
-            'after_sale' => trim($data['after_sale']),
-            'delivery_kind' => trim($data['delivery_kind']),
-            'active' => $data['active'] ?? true,
-        ]);
+        return DB::transaction(function () use ($organization, $actor, $data): Offer {
+            $code = Str::snake(trim($data['code']));
+            PublicOfferCode::lock($organization);
+            if (PublicOfferCode::inUse($organization, $code)) {
+                throw ValidationException::withMessages(['code' => __('This public offer code is already reserved.')]);
+            }
 
-        $this->audit->record($organization, $actor, 'offer.created', 'offer', $offer->id, [
-            'code' => $offer->code,
-            'name' => $offer->name,
-        ]);
+            $offer = Offer::create([
+                'organization_id' => $organization->id,
+                'group_id' => $data['group_id'],
+                'code' => $code,
+                'name' => trim($data['name']),
+                'description' => trim($data['description']),
+                'before_sale' => trim($data['before_sale']),
+                'after_sale' => trim($data['after_sale']),
+                'delivery_kind' => trim($data['delivery_kind']),
+                'active' => $data['active'] ?? true,
+            ]);
 
-        return $offer;
+            $this->audit->record($organization, $actor, 'offer.created', 'offer', $offer->id, [
+                'code' => $offer->code,
+                'name' => $offer->name,
+            ]);
+
+            return $offer;
+        });
     }
 }

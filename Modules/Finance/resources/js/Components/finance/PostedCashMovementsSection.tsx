@@ -293,14 +293,12 @@ export function PostedCashMovementsSection({
                         {title}
                         <HelpTip label={t('About posted cash movements')}>
                             {t(
-                                'Gross amounts include both sides of an internal transfer. Clearing, overdrafts and entries that cannot be separated safely remain unresolved.',
+                                'Gross totals include transfers. Classification is not included.',
                             )}
                         </HelpTip>
                     </span>
                 }
-                description={t(
-                    'Posted cash accounts only. Not a statutory cash-flow statement.',
-                )}
+                description={t('Cash accounts only')}
                 actions={report && <ManagementReportActions csv={csv} />}
             >
                 {current?.state !== 'access' && (

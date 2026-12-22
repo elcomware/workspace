@@ -13,6 +13,7 @@ use Modules\Catalogue\Models\OfferPrice;
 use Modules\Catalogue\Models\OfferPublication;
 use Modules\Catalogue\Models\ServiceGroup;
 use Modules\Catalogue\Services\OfferEntries;
+use Modules\Catalogue\Support\PublicOfferCode;
 
 /**
  * Offers & pricing editor: saves the bilingual draft, publishes it (the
@@ -75,8 +76,9 @@ final class SaveOfferEntry
     {
         $name = trim($content['en']['title'] ?: $content['fr']['title']) ?: 'Untitled offer';
         $base = Str::limit(Str::snake(Str::slug($name, ' ')) ?: 'offer', 40, '');
+        PublicOfferCode::lock($organization);
         $code = $base;
-        for ($n = 2; Offer::query()->where('organization_id', $organization->id)->where('code', $code)->exists(); $n++) {
+        for ($n = 2; PublicOfferCode::inUse($organization, $code); $n++) {
             $code = $base.'_'.$n;
         }
 

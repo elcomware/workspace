@@ -218,13 +218,17 @@ export function BankStatementComparison({
         <Panel
             className="bank-compare"
             title={
-                <span tabIndex={-1} ref={title}>
+                <span
+                    className="bank-compare-match-heading"
+                    tabIndex={-1}
+                    ref={title}
+                >
                     {t('Statement comparison')}
+                    <HelpTip label={t('About statement comparison')}>
+                        {t('Preview only. No entries or matches change.')}
+                    </HelpTip>
                 </span>
             }
-            description={t(
-                'Review only. Nothing is posted or marked reconciled.',
-            )}
             actions={
                 <Button variant="ghost" disabled={pending} onClick={close}>
                     {t('Close')}
@@ -305,7 +309,7 @@ export function BankStatementComparison({
                     </Button>
                     <span id={startId} className="bank-compare-hint">
                         {t(
-                            'Use the balances printed on your statement. Up to four decimals; no grouping separators.',
+                            'Statement balances: up to 4 decimals, no thousands separators.',
                         )}
                     </span>
                 </div>
@@ -498,9 +502,6 @@ export function BankComparisonOnly({
     ) : (
         <Panel
             title={t('Statement comparison')}
-            description={t(
-                'Review only. Nothing is posted or marked reconciled.',
-            )}
             actions={
                 <Button ref={action} onClick={() => setOpen(true)}>
                     <Scale size={16} aria-hidden="true" />
