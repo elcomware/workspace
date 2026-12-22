@@ -3,6 +3,7 @@
 namespace Tests\Feature\Workspace;
 
 use Illuminate\Support\Facades\Artisan;
+use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
 use Tests\TestCase;
 
 class ProductionPreflightTest extends TestCase
@@ -91,5 +92,41 @@ class ProductionPreflightTest extends TestCase
         $origin = 'https://work.example.invalid:8443';
         config(['app.url' => $origin, 'filesystems.disks.public.url' => $origin.'/storage']);
         $this->assertSame(0, Artisan::call('workspace:production-preflight', ['--origin' => $origin, '--topology' => 'direct']));
+    }
+
+    public function test_empty_mail_url_does_not_override_the_configured_smtp_transport(): void
+    {
+        $oldEnv = $_ENV['MAIL_URL'] ?? null;
+        $oldServer = $_SERVER['MAIL_URL'] ?? null;
+        $oldProcess = getenv('MAIL_URL');
+        try {
+            $_ENV['MAIL_URL'] = $_SERVER['MAIL_URL'] = '';
+            putenv('MAIL_URL=');
+            $mail = require config_path('mail.php');
+            config(['mail.mailers.smtp' => $mail['mailers']['smtp']]);
+            config(['mail.mailers.smtp.host' => '127.0.0.1', 'mail.mailers.smtp.port' => 2526]);
+            app('mail.manager')->purge('smtp');
+            $transport = app('mail.manager')->mailer('smtp')->getSymfonyTransport();
+            $this->assertInstanceOf(EsmtpTransport::class, $transport);
+            $this->assertNull(config('mail.mailers.smtp.url'));
+
+            $_ENV['MAIL_URL'] = $_SERVER['MAIL_URL'] = 'smtp://127.0.0.1:2526';
+            putenv('MAIL_URL=smtp://127.0.0.1:2526');
+            $mail = require config_path('mail.php');
+            $this->assertSame('smtp://127.0.0.1:2526', $mail['mailers']['smtp']['url']);
+        } finally {
+            app('mail.manager')->purge('smtp');
+            if ($oldEnv === null) {
+                unset($_ENV['MAIL_URL']);
+            } else {
+                $_ENV['MAIL_URL'] = $oldEnv;
+            }
+            if ($oldServer === null) {
+                unset($_SERVER['MAIL_URL']);
+            } else {
+                $_SERVER['MAIL_URL'] = $oldServer;
+            }
+            putenv($oldProcess === false ? 'MAIL_URL' : 'MAIL_URL='.$oldProcess);
+        }
     }
 }
