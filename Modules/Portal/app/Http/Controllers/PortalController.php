@@ -92,7 +92,14 @@ final class PortalController
         $props = $data->clientProjection($organization, $found, $grant, $grant->user);
         $props['projects'] = array_values(array_filter($props['projects'], fn ($p) => (int) $p['id'] === $project));
 
-        return Inertia::render('portal/project', $props + ['readOnly' => true]);
+        return Inertia::render('portal/project', $props + [
+            'readOnly' => true,
+            'staffPreview' => [
+                'url' => route('portal.staff.preview', [$organization, $project], false),
+                'back' => route('portal.staff.index', [$organization], false),
+                'grant' => (string) $grant->id,
+            ],
+        ]);
     }
 
     public function showProject(Request $request, Organization $organization, int $project, PortalProjectData $data): Response

@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { Panel as SharedPanel } from '@/components/v11/Panel';
 import { Discussion } from './Discussion';
 import type { Props } from './types';
@@ -6,18 +7,21 @@ export function MessagesView({
     project: p,
     url,
 }: Pick<Props, 'messages' | 'project'> & { url: string }) {
+    const { t } = useT();
     return (
         <SharedPanel className="db-box cp-details">
-            <h2>Project messages</h2>
+            <h2>{t('Project messages')}</h2>
             {!messages.length && (
                 <p>
-                    Start a conversation with {p.owner || 'the project team'}{' '}
-                    about {p.name}.
+                    {t('Start a conversation with :owner about :project.', {
+                        owner: p.owner || t('Project team'),
+                        project: p.name,
+                    })}
                 </p>
             )}
             <Discussion
                 key={url}
-                label="New message"
+                label={t('New message')}
                 endpoint={url + '/messages'}
                 items={messages}
                 limit={10000}

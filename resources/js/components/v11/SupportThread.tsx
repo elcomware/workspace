@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useForm, usePoll } from '@inertiajs/react';
 import { Paperclip, Send } from 'lucide-react';
@@ -49,6 +50,7 @@ export function SupportThread({
     canReply?: boolean;
 }) {
     const formatter = useFormat();
+    const { t: translate } = useT();
     const form = useForm({
         body: '',
         internal: false,
@@ -159,14 +161,14 @@ export function SupportThread({
                     <textarea
                         rows={3}
                         value={form.data.body}
-                        aria-label="Message"
+                        aria-label={staff ? 'Message' : translate('Message')}
                         maxLength={1400}
                         placeholder={
                             form.data.internal
                                 ? 'Only your team will see this note'
                                 : staff
                                   ? 'Reply to the client…'
-                                  : 'Reply to your project team…'
+                                  : translate('Reply to your project team…')
                         }
                         onChange={(e) => form.setData('body', e.target.value)}
                         onKeyDown={(e) => {
@@ -206,7 +208,9 @@ export function SupportThread({
                         <small>
                             {form.data.internal
                                 ? 'Private to staff'
-                                : 'Ctrl + Enter to send'}
+                                : staff
+                                  ? 'Ctrl + Enter to send'
+                                  : translate('Ctrl + Enter to send')}
                         </small>
                         {staff && !form.data.internal && (
                             <Button
@@ -228,8 +232,10 @@ export function SupportThread({
                             {form.data.internal
                                 ? 'Save note'
                                 : t.status === 'Resolved' && !staff
-                                  ? 'Reply and reopen'
-                                  : 'Send'}
+                                  ? translate('Reply and reopen')
+                                  : staff
+                                    ? 'Send'
+                                    : translate('Send')}
                         </Button>
                     </div>
                 </form>

@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { useState } from 'react';
 import { useFormat } from '@/lib/format';
 import { Panel } from '@/components/v11/Panel';
@@ -21,6 +22,7 @@ export function ProjectProgress({
     url: string;
     canApprove: boolean;
 }) {
+    const { t } = useT();
     const f = useFormat();
     const [selected, select] = useState<number | null>(() =>
         typeof window === 'undefined'
@@ -46,10 +48,10 @@ export function ProjectProgress({
                     <span className="v-icon-tile">
                         <Flag size={18} />
                     </span>
-                    Where the project is
+                    {t('Where the project is')}
                 </span>
             }
-            actions={<StatusChip value={project.stage} />}
+            actions={<StatusChip value={t(project.stage)} />}
         >
             <ProjectPhases
                 phases={updates.phases}
@@ -59,28 +61,31 @@ export function ProjectProgress({
             />
             {!updates.phases.length && (
                 <p className="co-quiet">
-                    The team will share project phases here.
+                    {t('The team will share project phases here.')}
                 </p>
             )}
             <div className="co-progress-line">
                 <span>
-                    {f.number(project.tasksDone)} of{' '}
-                    {f.number(project.tasksTotal)} tasks complete
+                    {t(':done of :total tasks complete', {
+                        done: f.number(project.tasksDone),
+                        total: f.number(project.tasksTotal),
+                    })}
                 </span>
                 <strong>{f.percent(progress)}</strong>
             </div>
             <div
                 className="co-meter"
                 role="meter"
-                aria-label="Tasks complete"
+                aria-label={t('Tasks complete')}
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={Math.round(progress * 100)}
                 aria-valuetext={
-                    f.number(project.tasksDone) +
-                    ' of ' +
-                    f.number(project.tasksTotal) +
-                    ' tasks complete · ' +
+                    t(':done of :total tasks complete', {
+                        done: f.number(project.tasksDone),
+                        total: f.number(project.tasksTotal),
+                    }) +
+                    ' · ' +
                     f.percent(progress)
                 }
             >
@@ -88,28 +93,28 @@ export function ProjectProgress({
             </div>
             <div className="co-lead">
                 <PersonAvatar
-                    name={project.owner || 'Project team'}
+                    name={project.owner || t('Project team')}
                     size={32}
                 />
                 <span>
-                    <small>Project lead</small>
-                    <strong>{project.owner || 'Project team'}</strong>
+                    <small>{t('Project lead')}</small>
+                    <strong>{project.owner || t('Project team')}</strong>
                 </span>
                 <Link
                     href={url + '?view=messages'}
                     className="v-button v-secondary v-size-sm"
                 >
                     <MessageSquare size={15} />
-                    Message team
+                    {t('Message team')}
                 </Link>
             </div>
             {!!updates.milestones?.length && (
                 <div className="co-milestones">
-                    <strong>Milestones</strong>
+                    <strong>{t('Milestones')}</strong>
                     {updates.milestones.map((m) => (
                         <p key={m.id}>
                             {m.name} · {f.date(m.due_on)} ·{' '}
-                            {m.done_at ? 'Complete' : 'Planned'}
+                            {t(m.done_at ? 'Complete' : 'Planned')}
                         </p>
                     ))}
                 </div>
@@ -121,22 +126,26 @@ export function ProjectProgress({
                 >
                     <div className="co-progress-line">
                         <strong>
-                            {history[0].name} · Version{' '}
-                            {f.number(history[0].revision)}
+                            {history[0].name} ·{' '}
+                            {t('Version :version', {
+                                version: f.number(history[0].revision),
+                            })}
                         </strong>
                         <Button
                             variant="ghost"
                             size="sm"
                             onClick={() => choose(null)}
                         >
-                            Close details
+                            {t('Close details')}
                         </Button>
                     </div>
                     {history.map((gate, i) => (
                         <div className="co-readonly-scope" key={gate.id}>
                             {i > 0 && (
                                 <strong>
-                                    Version {f.number(gate.revision)}
+                                    {t('Version :version', {
+                                        version: f.number(gate.revision),
+                                    })}
                                 </strong>
                             )}
                             <GateScope gate={gate} />

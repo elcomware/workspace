@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { useState } from 'react';
 import { Panel } from '@/components/v11/Panel';
 import { Button } from '@/components/v11/Button';
@@ -5,6 +6,7 @@ import { StatusChip } from '@/components/v11/Controls';
 import { CircleAlert } from 'lucide-react';
 import type { Updates } from '../ProjectUpdates';
 export function OpenPoints({ items }: { items: Updates['records'] }) {
+    const { t } = useT();
     const [all, showAll] = useState(false);
     return (
         <Panel
@@ -13,7 +15,7 @@ export function OpenPoints({ items }: { items: Updates['records'] }) {
                     <span className="v-icon-tile">
                         <CircleAlert size={18} />
                     </span>
-                    Open points
+                    {t('Open points')}
                 </span>
             }
             actions={
@@ -24,7 +26,7 @@ export function OpenPoints({ items }: { items: Updates['records'] }) {
                         aria-expanded={all}
                         onClick={() => showAll(!all)}
                     >
-                        {all ? 'Show fewer' : 'See all'}
+                        {t(all ? 'Show fewer' : 'See all')}
                     </Button>
                 )
             }
@@ -34,7 +36,7 @@ export function OpenPoints({ items }: { items: Updates['records'] }) {
                     {(all ? items : items.slice(0, 4)).map((item) => (
                         <li key={item.id}>
                             <div className="co-point-heading">
-                                <StatusChip value={item.kind} />
+                                <StatusChip value={t(item.kind)} />
                                 <strong>{item.title}</strong>
                             </div>
                             {item.summary && (
@@ -46,7 +48,9 @@ export function OpenPoints({ items }: { items: Updates['records'] }) {
                     ))}
                 </ul>
             ) : (
-                <p className="co-quiet">No open risks, issues or decisions.</p>
+                <p className="co-quiet">
+                    {t('No open risks, issues or decisions.')}
+                </p>
             )}
         </Panel>
     );
