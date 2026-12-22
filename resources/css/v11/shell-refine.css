@@ -319,11 +319,8 @@ html:not([data-theme='light']) .ws-logo .ws-brand img {
         font-weight: 640;
     }
     html .ws-root .ws-nav nav a[aria-current]::before {
-        content: '';
-        left: auto;
-        inset-inline-start: 0;
-        border-radius: var(--r-xs);
-        background: var(--ws-gold);
+        /* Owner preference: the pressed recess is the selection, not an edge bar. */
+        content: none;
     }
     html .ws-root .ws-heading {
         border-bottom: 0;
@@ -339,7 +336,7 @@ html:not([data-theme='light']) .ws-logo .ws-brand img {
         scrollbar-color: var(--rule) transparent;
     }
     html[data-theme='light'] .ws-root :is(.ws-logo, .ws-header, .ws-clientbar) {
-        background: var(--surface);
+        background: var(--workspace-nav);
     }
     html[data-theme='light'] .ws-root .ws-nav nav a[aria-current],
     html[data-theme='light'] .ws-root .ws-nav nav a[aria-current]:hover {
