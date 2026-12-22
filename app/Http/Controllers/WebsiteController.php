@@ -168,6 +168,16 @@ final class WebsiteController
             }
         }
 
+        $organizationId = (int) Organization::where('slug', $this->organizationSlug())->value('id');
+        if ($organizationId) {
+            foreach (app(PublishedWebsite::class)->sitemapPages($organizationId) as $published) {
+                $canonical = PublicSiteSeo::page($published['language'], 'page', false, [$published['language']], $published['slug'])->canonical;
+                if ($canonical !== null) {
+                    $urls[] = $canonical;
+                }
+            }
+        }
+
         return response()->view('site.sitemap', ['urls' => $urls], 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
     }
 

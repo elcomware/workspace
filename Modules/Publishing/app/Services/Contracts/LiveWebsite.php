@@ -16,6 +16,8 @@ use Modules\Publishing\Support\PageBuilderBlocks;
 
 final class LiveWebsite implements PublishedMenuIcons, PublishedWebsite
 {
+    private const SEO_ENABLED_SQL = 'exists (select 1 from site_locales where site_locales.site_id = page_routes.site_id and site_locales.locale_id = page_routes.locale_id and site_locales.organization_id = page_routes.organization_id and site_locales.enabled) as seo_enabled';
+
     public function forSite(int $organizationId): array
     {
         $siteId = Site::where('organization_id', $organizationId)->orderBy('id')->value('id');
@@ -64,6 +66,43 @@ final class LiveWebsite implements PublishedMenuIcons, PublishedWebsite
         return $result;
     }
 
+    public function sitemapPages(int $organizationId): array
+    {
+        $siteId = Site::query()->where('organization_id', $organizationId)->orderBy('id')->value('id');
+        if (! $siteId) {
+            return [];
+        }
+
+        $routes = PageRoute::query()->where('organization_id', $organizationId)->where('site_id', $siteId)
+            ->select('page_routes.*')->selectRaw(self::SEO_ENABLED_SQL)
+            ->whereHas('page', fn ($query) => $query->where('template', 'custom'))
+            ->with('locale')
+            ->withExists(['versions as has_published_version' => fn ($query) => $query->where('status', 'published')])
+            ->lazyById(200);
+
+        $seen = [];
+        $pages = [];
+        foreach ($routes as $route) {
+            // Exactly the aliases accepted by page(); preserve case and first matching ID.
+            if (! preg_match('~^/([a-zA-Z0-9_-]{1,120})/?$~D', $route->path, $matches)
+                && ! preg_match('~^/page/([a-zA-Z0-9_-]{1,120})$~D', $route->path, $matches)) {
+                continue;
+            }
+            $slug = $matches[1];
+            $language = PageBuilderBlocks::language($route->locale->tag);
+            if ($language === null || isset($seen[$language][$slug])) {
+                continue;
+            }
+            // A first matching draft/disabled route masks a later published alias just as in page().
+            $seen[$language][$slug] = true;
+            if ($route->getAttribute('seo_enabled') && $route->getAttribute('has_published_version')) {
+                $pages[] = ['slug' => $slug, 'language' => $language];
+            }
+        }
+
+        return $pages;
+    }
+
     public function page(int $organizationId, string $lang, string $slug): ?PublishedPage
     {
         $site = Site::query()->where('organization_id', $organizationId)->orderBy('id')->first();
@@ -73,7 +112,7 @@ final class LiveWebsite implements PublishedMenuIcons, PublishedWebsite
         $home = $slug === '';
         $routes = PageRoute::query()->where('organization_id', $organizationId)->where('site_id', $site->id)
             ->when(! $home, fn ($query) => $query->select('page_routes.*')
-                ->selectRaw('exists (select 1 from site_locales where site_locales.site_id = page_routes.site_id and site_locales.locale_id = page_routes.locale_id and site_locales.organization_id = page_routes.organization_id and site_locales.enabled) as seo_enabled'))
+                ->selectRaw(self::SEO_ENABLED_SQL))
             ->whereIn('path', $home ? ['/'] : ['/'.$slug, '/'.$slug.'/', '/page/'.$slug])
             ->whereHas('page', fn ($query) => $query->whereIn('template', $home ? ['front', 'home', 'landing'] : ['custom']))
             ->with(['locale', 'versions' => fn ($query) => $query->where('status', 'published')->with('blocks')])

@@ -99,6 +99,7 @@ it('only advertises the same published and enabled builder page and keeps actual
     config(['app.url' => 'https://official.example.test', 'inertia.ssr.enabled' => false]);
     $blocks = [['id' => 'intro', 'kind' => 'text', 'visible' => true, 'en' => ['text' => 'Published sample'], 'fr' => ['text' => 'Exemple publié']]];
     $page = app(CreateBuilderPage::class)->handle($org, $actor, 'SEO draft fixture', 'Brouillon de test', 'seo-sample', $blocks);
+    get('/sitemap.xml')->assertOk()->assertDontSee('seo-sample');
     get('/en/page?slug=seo-sample')->assertNotFound()
         ->assertSee('<meta name="robots" content="noindex">', false)
         ->assertDontSee('Published sample');
@@ -108,6 +109,7 @@ it('only advertises the same published and enabled builder page and keeps actual
         ->assertDontSee('Exemple publié');
 
     app(SavePageLayout::class)->handle($org, $actor, $page, null, $blocks, true);
+    get('/sitemap.xml')->assertOk()->assertSee('https://official.example.test/en/page/?slug=seo-sample')->assertSee('https://official.example.test/fr/page/?slug=seo-sample');
     get('/fr/page?slug=seo-sample&campaign=opaque&something=private')->assertOk()
         ->assertSee('<link rel="canonical" href="https://official.example.test/fr/page/?slug=seo-sample">', false)
         ->assertSee('<link rel="alternate" hreflang="en" href="https://official.example.test/en/page/?slug=seo-sample">', false)
@@ -119,6 +121,7 @@ it('only advertises the same published and enabled builder page and keeps actual
     $english = Locale::where('organization_id', $org->id)->where('tag', 'en-GB')->firstOrFail();
     $englishRoute = $page->routes()->where('locale_id', $english->id)->firstOrFail();
     $englishRoute->versions()->where('status', 'published')->update(['status' => 'archived']);
+    get('/sitemap.xml')->assertOk()->assertDontSee('https://official.example.test/en/page/?slug=seo-sample')->assertSee('https://official.example.test/fr/page/?slug=seo-sample');
     get('/fr/page?slug=seo-sample')->assertOk()
         ->assertSee('<link rel="canonical" href="https://official.example.test/fr/page/?slug=seo-sample">', false)
         ->assertDontSee('<link rel="alternate"', false);
@@ -202,4 +205,20 @@ it('only permits active published Catalogue codes from the public site tenant in
     expect(fn () => $save->handle($org, $actor, $page, null, [$section], false))
         ->toThrow(ValidationException::class);
     $save->handle($org, $actor, $page, null, [array_replace($section, ['offerCode' => null])], false);
+});
+
+it('does not list a later published alias when an earlier matching route is still a draft', function () {
+    [$org, $actor] = publicBuilderStudio();
+    config(['app.url' => 'https://official.example.test', 'inertia.ssr.enabled' => false]);
+    $blocks = [['id' => 'intro', 'kind' => 'text', 'visible' => true, 'en' => ['text' => 'Alias proof'], 'fr' => ['text' => 'Exemple']]];
+    app(CreateBuilderPage::class)->handle($org, $actor, 'Earlier draft', 'Brouillon', 'alias-sample', $blocks);
+    $later = app(CreateBuilderPage::class)->handle($org, $actor, 'Later published', 'Publié', 'other-sample', $blocks);
+    app(SavePageLayout::class)->handle($org, $actor, $later, null, $blocks, true);
+    $english = Locale::where('organization_id', $org->id)->where('tag', 'en-GB')->firstOrFail();
+    $later->routes()->where('locale_id', $english->id)->update(['path' => '/page/alias-sample']);
+    get('/en/page?slug=alias-sample')->assertNotFound();
+    get('/sitemap.xml')->assertOk()->assertDontSee('https://official.example.test/en/page/?slug=alias-sample')
+        ->assertSee('https://official.example.test/fr/page/?slug=other-sample');
+    config(['app.public_site_organization' => 'missing-tenant']);
+    get('/sitemap.xml')->assertOk()->assertDontSee('other-sample')->assertDontSee('alias-sample');
 });
