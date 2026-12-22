@@ -3,7 +3,7 @@ import type { BillingState } from './invoice-utils';
 import { Editor, sum } from '@/components/v11/OperationsKit';
 import { brandLogo } from '@/lib/media-slots';
 import { createPortal } from 'react-dom';
-import { invoiceNumber, received, balance } from './invoice-utils';
+import { invoiceNumber, invoiceReadLabel, balance } from './invoice-utils';
 
 export function InvoiceDialogs({ b }: { b: BillingState }) {
     const {
@@ -198,11 +198,13 @@ export function InvoiceDialogs({ b }: { b: BillingState }) {
                         </p>
                         <hr />
                         <h2>{printed.title}</h2>
-                        <h2>{formatter.money(printed.amount)}</h2>
+                        <h2>{invoiceReadLabel(formatter, printed, 'gross')}</h2>
                         <p>
-                            Received · {formatter.money(received(printed))}
+                            Received ·{' '}
+                            {invoiceReadLabel(formatter, printed, 'received')}
                             <br />
-                            Balance · {formatter.money(balance(printed))}
+                            Balance ·{' '}
+                            {invoiceReadLabel(formatter, printed, 'balance')}
                         </p>
                         <hr />
                         <p>{ctx.organization.name}</p>

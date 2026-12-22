@@ -104,7 +104,10 @@ final class FinanceSection
         $reportView = is_string($requestedView) && in_array($requestedView, ['income', 'balance', 'cash-flow', 'health', 'projects', 'ratios', 'postings'], true) ? $requestedView : 'income';
 
         return match ($section) {
-            'overview' => $this->overview->forEntity($org, $entity->id, $today, $entity->fiscalYearStartMonth, $entity->currency),
+            'overview' => $this->overview->forEntity(
+                $org, $entity->id, $today, $entity->fiscalYearStartMonth, $entity->currency,
+                in_array('finance.manage', $permissions, true) || in_array('access.manage', $permissions, true),
+            ),
             'banking' => $this->banking->forEntity(
                 $org, $entity->id, $today,
                 in_array('finance.manage', $permissions, true) || in_array('access.manage', $permissions, true) ? $entity->currency : null,

@@ -2,9 +2,14 @@ import type { BillingState } from './invoice-utils';
 import { DataTable } from '@/components/v11/DataTable';
 import { actionIcons } from '@/components/v11/actionIcons';
 import { invoiceNumber } from './invoice-utils';
+import { useT } from '@/lib/i18n';
 
 export function ReceiptsTable({ b }: { b: BillingState }) {
     const { formatter, payments, setPrinted } = b;
+    const { t } = useT();
+    const hasReviewed = payments.some(
+        (receipt) => receipt.readAmount !== undefined,
+    );
 
     return (
         <DataTable
@@ -43,9 +48,23 @@ export function ReceiptsTable({ b }: { b: BillingState }) {
                 },
                 {
                     key: 'amount',
+                    phone: hasReviewed ? ('meta' as const) : undefined,
                     label: 'Receipt',
-                    value: (r) => r.amount,
-                    render: (r) => formatter.money(r.amount),
+                    value: (r) =>
+                        r.readAmount
+                            ? r.readAmount.state === 'exact'
+                                ? r.readAmount.amount
+                                : ''
+                            : r.amount,
+                    sortable: !hasReviewed,
+                    render: (r) =>
+                        r.readAmount
+                            ? r.readAmount.state === 'exact'
+                                ? formatter.decimal(r.readAmount.amount) +
+                                  ' ' +
+                                  r.readAmount.currency
+                                : t('Amount unavailable')
+                            : formatter.money(r.amount),
                     align: 'right',
                 },
             ]}

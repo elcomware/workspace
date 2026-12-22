@@ -1,0 +1,21 @@
+.finance-reviewed-read-totals :is(.op-metrics, .op-aging) strong {
+    overflow-wrap: anywhere;
+}
+
+.op.finance-reviewed-read-totals .op-aging button {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    align-items: start;
+}
+
+.finance-reviewed-read-totals .op-aging small {
+    overflow-wrap: normal;
+}
+
+.finance-reviewed-read-totals td:has(> .op-tag) {
+    white-space: nowrap;
+}
+
+.finance-reviewed-read-totals td > .op-tag {
+    max-width: none;
+}

@@ -2,10 +2,21 @@ import { Calculator } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import type { Invoice } from './types';
 import type { BillingState } from './invoice-utils';
+import {
+    billingReadLabel,
+    billingReadShare,
+    hasReviewedBilling,
+} from './billing-read-totals';
 import { DataTable } from '@/components/v11/DataTable';
 import { Tag } from '@/components/v11/OperationsKit';
 import { actionIcons } from '@/components/v11/actionIcons';
-import { invoiceNumber, balance, daysOverdue, ageing } from './invoice-utils';
+import {
+    invoiceNumber,
+    invoiceReadValue,
+    invoiceReadLabel,
+    daysOverdue,
+    ageing,
+} from './invoice-utils';
 
 export function InvoiceRegister({
     b,
@@ -29,19 +40,32 @@ export function InvoiceRegister({
         setIssueNote,
         setPayment,
         setPrinted,
-        outstanding,
+        readOutstanding,
         client,
         goProject,
         open,
         remind,
     } = b;
 
+    // The generic table compares mixed decimal strings/numbers as text. Do
+    // not offer misleading money sorts once frozen/unavailable evidence appears.
+    const hasFrozenRead = rows.some(
+        (row) =>
+            row.billingAmounts?.source === 'issued_frozen' ||
+            row.billingAmounts?.source === 'unavailable',
+    );
+
+    const frozenAgeing = hasReviewedBilling(
+        scoped.filter((i) => i.status === 'Issued'),
+    );
+    const totalOutstanding = readOutstanding(scoped, frozenAgeing);
+
     return (
         <>
             <div className="op-aging" aria-label="Receivables by days overdue">
                 {['Current', '1–30 days', '31–60 days', '61+ days'].map((k) => {
                     const listed = scoped.filter((i) => ageing(i, today) === k);
-                    const amount = outstanding(listed);
+                    const amount = readOutstanding(listed, frozenAgeing);
 
                     return (
                         <button
@@ -55,15 +79,17 @@ export function InvoiceRegister({
                                     : k + ' overdue'}{' '}
                                 · {listed.length}
                             </small>
-                            <strong>{formatter.money(amount)}</strong>
+                            <strong>
+                                {billingReadLabel(formatter, amount, t)}
+                            </strong>
                             <span>
                                 <i
                                     style={{
                                         width:
-                                            (outstanding(scoped)
-                                                ? (amount * 100) /
-                                                  outstanding(scoped)
-                                                : 0) + '%',
+                                            billingReadShare(
+                                                amount,
+                                                totalOutstanding,
+                                            ) + '%',
                                     }}
                                 />
                             </span>
@@ -125,18 +151,23 @@ export function InvoiceRegister({
                     {
                         key: 'amount',
                         label: 'Invoice',
-                        value: (i) => i.amount,
-                        render: (i) => formatter.money(i.amount),
+                        value: (i) => invoiceReadValue(i, 'gross'),
+                        render: (i) => invoiceReadLabel(formatter, i, 'gross'),
+                        sortable: !hasFrozenRead,
                         align: 'right',
                     },
                     {
                         key: 'outstanding',
                         label: 'Balance',
-                        value: (i) => (i.status === 'Draft' ? '' : balance(i)),
+                        value: (i) =>
+                            i.status === 'Draft'
+                                ? ''
+                                : invoiceReadValue(i, 'balance'),
+                        sortable: !hasFrozenRead,
                         render: (i) =>
                             i.status === 'Draft'
                                 ? '—'
-                                : formatter.money(balance(i)),
+                                : invoiceReadLabel(formatter, i, 'balance'),
                         align: 'right',
                     },
                     {

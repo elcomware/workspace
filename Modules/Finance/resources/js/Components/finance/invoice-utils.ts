@@ -1,4 +1,5 @@
 import type { Formatter } from '@/lib/format';
+import type { BillingReadTotal } from './billing-read-totals';
 import type {
     Invoice,
     Project,
@@ -16,6 +17,38 @@ export const invoiceNumber = (reference: string) =>
 export const received = (i: Invoice) =>
     i.status === 'Paid' ? i.amount : i.received;
 export const balance = (i: Invoice) => Math.max(0, i.amount - received(i));
+type BillingReadField = 'gross' | 'received' | 'balance';
+
+/** Read-only display / CSV; no settlement uses this presentation helper. */
+export function invoiceReadValue(
+    invoice: Invoice,
+    field: BillingReadField,
+): string | number {
+    const evidence = invoice.billingAmounts;
+    if (evidence?.source === 'unavailable') return '';
+    if (evidence?.source === 'issued_frozen') return evidence[field];
+
+    return field === 'gross'
+        ? invoice.amount
+        : field === 'received'
+          ? received(invoice)
+          : balance(invoice);
+}
+
+export function invoiceReadLabel(
+    formatter: Formatter,
+    invoice: Invoice,
+    field: BillingReadField,
+): string {
+    const evidence = invoice.billingAmounts;
+    if (evidence?.source === 'issued_frozen') {
+        return formatter.decimal(evidence[field]) + ' ' + evidence.currency;
+    }
+    const value = invoiceReadValue(invoice, field);
+
+    return typeof value === 'number' ? formatter.money(value) : '—';
+}
+
 export const daysOverdue = (i: Invoice, today: string) =>
     i.status === 'Issued'
         ? Math.max(
@@ -83,6 +116,10 @@ export type BillingState = {
     printed: Invoice | undefined;
     setPrinted: (invoice: Invoice | undefined) => void;
     outstanding: (items: Invoice[]) => number;
+    readOutstanding: (
+        items: Invoice[],
+        forceExact?: boolean,
+    ) => BillingReadTotal;
     client: (invoice: Invoice) => Project | undefined;
     goProject: (id: string) => void;
     open: (invoice?: Invoice, projectId?: string) => void;

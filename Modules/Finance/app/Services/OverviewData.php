@@ -7,10 +7,14 @@ use Illuminate\Support\Facades\DB;
 /** The overview of an entity's books: the four numbers, what needs attention, cash by month, latest entries. */
 final class OverviewData
 {
-    public function __construct(private readonly LedgerReports $reports, private readonly FiscalCalendar $calendar) {}
+    public function __construct(
+        private readonly LedgerReports $reports,
+        private readonly FiscalCalendar $calendar,
+        private readonly InvoiceBillingReadAmounts $billingAmounts,
+    ) {}
 
     /** @return array<string, mixed> */
-    public function forEntity(int $organizationId, int $entityId, string $today, int $fiscalStartMonth, ?string $expectedCurrency = null): array
+    public function forEntity(int $organizationId, int $entityId, string $today, int $fiscalStartMonth, ?string $expectedCurrency = null, bool $canReadFrozen = false): array
     {
         $yearStart = $this->calendar->reportStart($organizationId, $entityId, $today, $fiscalStartMonth);
 
@@ -18,13 +22,13 @@ final class OverviewData
             'headline' => $this->reports->headline($organizationId, $entityId, $today, $yearStart, $expectedCurrency),
             'yearStart' => $yearStart,
             'cashByMonth' => $this->reports->cashByMonth($organizationId, $entityId, $today, expectedCurrency: $expectedCurrency),
-            'attention' => $this->attention($organizationId, $entityId, $today),
+            'attention' => $this->attention($organizationId, $entityId, $today, $canReadFrozen, $expectedCurrency),
             'recent' => $this->recent($organizationId, $entityId),
         ];
     }
 
-    /** @return list<array{kind: string, title: string, detail: string, count: int, amount: string|null, section: string}> */
-    public function attention(int $organizationId, int $entityId, string $today): array
+    /** @return list<array{kind: string, title: string, detail: string, count: int, amount: string|null, section: string, amountState?:'exact'|'unavailable'|'mixed_currency',currency?:string|null}> */
+    public function attention(int $organizationId, int $entityId, string $today, bool $canReadFrozen = false, ?string $expectedCurrency = null): array
     {
         $items = [];
 
@@ -34,11 +38,23 @@ final class OverviewData
                 .' (SELECT COALESCE(SUM(a.amount), 0) FROM allocations a WHERE a.invoice_id = i.id AND a.organization_id = i.organization_id) as paid')
             ->get();
         if ($overdue->isNotEmpty()) {
-            $owed = '0.0000';
-            foreach ($overdue as $row) {
-                $owed = Money::add($owed, Money::sub(Money::of($row->total), Money::of($row->paid)));
+            $ids = array_values($overdue->pluck('id')->map(static fn (mixed $id): int => (int) $id)->all());
+            $evidence = $canReadFrozen ? $this->billingAmounts->forReviewedSelection($organizationId, $ids) : [];
+            if ($evidence !== []) {
+                $aggregate = $this->billingAmounts->balanceOf($ids, $evidence, $expectedCurrency);
+                $owed = $aggregate['amount'];
+                $metadata = ['amountState' => $aggregate['state'], 'currency' => $aggregate['currency']];
+            } elseif (! $canReadFrozen && $this->billingAmounts->markedInvoiceIds($organizationId)->whereIntegerInRaw('invoice_id', $ids)->exists()) {
+                $owed = null;
+                $metadata = ['amountState' => 'unavailable', 'currency' => null];
+            } else {
+                $owed = '0.0000';
+                foreach ($overdue as $row) {
+                    $owed = Money::add($owed, Money::sub(Money::of($row->total), Money::of($row->paid)));
+                }
+                $metadata = [];
             }
-            $items[] = ['kind' => 'overdue', 'title' => $overdue->count() === 1 ? '1 invoice is overdue' : $overdue->count().' invoices are overdue', 'detail' => 'Clients still owe this. Send a reminder or record the payment.', 'count' => $overdue->count(), 'amount' => $owed, 'section' => 'invoices'];
+            $items[] = ['kind' => 'overdue', 'title' => $overdue->count() === 1 ? '1 invoice is overdue' : $overdue->count().' invoices are overdue', 'detail' => 'Clients still owe this. Send a reminder or record the payment.', 'count' => $overdue->count(), 'amount' => $owed, 'section' => 'invoices'] + $metadata;
         }
 
         $unbalanced = DB::table('journal_entries as e')
