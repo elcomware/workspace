@@ -12,6 +12,7 @@ import {
     type ReactNode,
 } from 'react';
 import { HelpTip } from './HelpTip';
+import { useT } from '@/lib/i18n';
 
 export const money = (n: number) =>
     new Intl.NumberFormat(
@@ -179,6 +180,7 @@ export function Editor({
     save: (f: FormData) => Promise<boolean>;
     close: () => void;
 }) {
+    const { t } = useT();
     const ref = useRef<HTMLDialogElement>(null);
     const [pending, setPending] = useState(false),
         [error, setError] = useState('');
@@ -196,18 +198,19 @@ export function Editor({
         }
 
         setPending(true);
+        setError('');
 
         try {
             if (await save(new FormData(e.currentTarget))) {
                 close();
             } else {
-                setError(
-                    'Could not save this change. Check the workspace and try again.',
-                );
+                setError(t('Could not save.'));
             }
         } catch (err) {
             setError(
-                err instanceof Error ? err.message : 'Check your entries.',
+                err instanceof Error && err.message !== 'Check your entries.'
+                    ? err.message
+                    : t('Check your entries.'),
             );
         } finally {
             setPending(false);
@@ -217,6 +220,7 @@ export function Editor({
     return (
         <dialog
             ref={ref}
+            className="op-editor-dialog"
             aria-label={title}
             onCancel={(e) => {
                 e.preventDefault();
@@ -231,7 +235,7 @@ export function Editor({
                     <h2>{title}</h2>
                     <button
                         type="button"
-                        aria-label="Close editor"
+                        aria-label={t('Close')}
                         disabled={pending}
                         onClick={close}
                     >
@@ -246,10 +250,10 @@ export function Editor({
                 )}
                 <footer>
                     <Button type="button" onClick={close} disabled={pending}>
-                        Cancel
+                        {t('Cancel')}
                     </Button>
                     <Button variant="primary" disabled={pending} type="submit">
-                        {pending ? 'Saving…' : button}
+                        {pending ? t('Saving…') : button}
                     </Button>
                 </footer>
             </form>
