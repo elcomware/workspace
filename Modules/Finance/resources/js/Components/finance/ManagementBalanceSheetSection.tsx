@@ -45,6 +45,7 @@ type Group =
     | 'untransferredResult'
     | 'unclassified';
 type Position = {
+    xlsxAvailable?: boolean;
     entity: { id: number; name: string; currency: string };
     asAt: string;
     priorAsAt: string;
@@ -326,6 +327,15 @@ export function ManagementBalanceSheetSection({
           })
         : '';
 
+    const xlsx = position?.xlsxAvailable
+        ? base +
+          '/export/balance-sheet.xlsx?' +
+          new URLSearchParams({
+              entity: String(entity.id),
+              as_at: position.asAt,
+          })
+        : undefined;
+
     return (
         <div
             className="income-statement management-balance-sheet"
@@ -354,11 +364,19 @@ export function ManagementBalanceSheetSection({
                     <span className="income-statement-title">
                         {t('Management balance sheet')}
                         <HelpTip label={t('About the balance sheet')}>
-                            {t('Posted entries only. For management use.')}
+                            {t('Posted entries only. For management use.')}{' '}
+                            {xlsx &&
+                                t(
+                                    'Amounts are stored as text to preserve all decimal places.',
+                                )}
                         </HelpTip>
                     </span>
                 }
-                actions={position && <ManagementReportActions csv={csv} />}
+                actions={
+                    position && (
+                        <ManagementReportActions csv={csv} xlsx={xlsx} />
+                    )
+                }
             >
                 {result?.state !== 'access' && (
                     <form

@@ -18,10 +18,13 @@ use Modules\Finance\Actions\PostJournalEntry;
 use Modules\Finance\Actions\ReverseJournalEntry;
 use Modules\Finance\Models\JournalEntry;
 use Modules\Finance\Models\LedgerAccount;
+use Modules\Finance\Services\Exports\ManagementWorkbook;
 use Modules\Finance\Services\ManagementBalanceSheet;
 use Modules\Finance\Services\ReportCurrencyMismatch;
 use Modules\Jurisdictions\Database\Seeders\JurisdictionPackSeeder;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Tests\TestCase;
+use ZipArchive;
 
 final class ManagementBalanceSheetTest extends TestCase
 {
@@ -195,14 +198,17 @@ final class ManagementBalanceSheetTest extends TestCase
         $params = ['entity' => $entity->id, 'as_at' => '2025-01-01'];
         $json = $base.'/reports/balance-sheet';
         $csv = $base.'/export/balance-sheet';
+        $xlsx = $base.'/export/balance-sheet.xlsx';
         $link = '?'.http_build_query($params);
 
         $this->getJson($json.$link)->assertUnauthorized();
         $this->actingAs($reader)->getJson("/work/{$otherOrg->slug}/finance/reports/balance-sheet")->assertNotFound();
         $this->getJson($json.$link)->assertForbidden();
+        $this->get($xlsx.$link)->assertForbidden()->assertHeaderMissing('Content-Disposition');
         $this->actingAs(User::query()->findOrFail($actor->user_id));
         $this->getJson($json.'?'.http_build_query(['entity' => $otherEntity->id]))->assertNotFound();
         $this->getJson($csv.'?'.http_build_query(['entity' => $otherEntity->id]))->assertNotFound()->assertHeaderMissing('Content-Disposition');
+        $this->get($xlsx.'?'.http_build_query(['entity' => $otherEntity->id]))->assertNotFound()->assertHeaderMissing('Content-Disposition');
         $this->get($base.'?'.http_build_query(['section' => 'reports', 'view' => 'balance', 'entity' => $entity->id]))->assertInertia(
             fn (AssertableInertia $page) => $page->where('section', 'reports')->where('entity.id', $entity->id),
         );
@@ -236,6 +242,29 @@ final class ManagementBalanceSheetTest extends TestCase
             "'+Synthetic, \"label\"", 'XOF', '2025-01-01', '2024-01-01', '1.1251', '1.1250', '0.0001',
         ], $found);
 
+        if (ManagementWorkbook::available()) {
+            $book = $this->get($xlsx.$link)->assertOk()->assertDownload('management-balance-sheet-entity-'.$entity->id.'-2025-01-01.xlsx');
+            $this->assertStringContainsString('no-store', (string) $book->headers->get('Cache-Control'));
+            $this->assertStringContainsString('private', (string) $book->headers->get('Cache-Control'));
+            $this->assertStringNotContainsString('public', (string) $book->headers->get('Cache-Control'));
+            $this->assertInstanceOf(BinaryFileResponse::class, $book->baseResponse);
+            $path = $book->baseResponse->getFile()->getPathname();
+            try {
+                $zip = new ZipArchive;
+                $this->assertTrue($zip->open($path));
+                $xml = $zip->getFromName('xl/worksheets/sheet1.xml');
+                $this->assertIsString($xml);
+                $this->assertStringContainsString(' =1+1', $xml);
+                $this->assertStringContainsString('1.1251', $xml);
+                $this->assertStringNotContainsString('<f>', $xml);
+                $zip->close();
+            } finally {
+                unlink($path);
+            }
+        } else {
+            $this->get($xlsx.$link)->assertStatus(503)->assertHeaderMissing('Content-Disposition');
+        }
+
         DB::table('journal_entries')->where('id', $later->id)->update(['currency' => 'XAF']);
         // An older explicit report date remains independent of later anomalous records.
         $this->getJson($json.$link)->assertOk()->assertJsonPath('totals.assets.current', '1.1251');
@@ -243,10 +272,12 @@ final class ManagementBalanceSheetTest extends TestCase
         $this->getJson($json.$blocked)->assertConflict()->assertJsonPath('reportIssue.through', '2025-01-02')
             ->assertJsonPath('reportIssue.currencies.0', 'XAF')->assertJsonMissingPath('totals');
         $this->get($csv.$blocked)->assertConflict()->assertHeaderMissing('Content-Disposition');
+        $this->get($xlsx.$blocked)->assertConflict()->assertHeaderMissing('Content-Disposition');
         foreach (['2026-06-11', '2025-02-29', ['2025-01-01']] as $invalid) {
             $bad = '?'.http_build_query(['entity' => $entity->id, 'as_at' => $invalid]);
             $this->getJson($json.$bad)->assertUnprocessable()->assertJsonValidationErrors('as_at');
             $this->get($csv.$bad)->assertUnprocessable()->assertHeaderMissing('Content-Disposition');
+            $this->get($xlsx.$bad)->assertUnprocessable()->assertHeaderMissing('Content-Disposition');
         }
     }
 

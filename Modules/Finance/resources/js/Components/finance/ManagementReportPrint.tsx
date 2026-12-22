@@ -3,7 +3,13 @@ import { Button } from '@/components/v11/Button';
 import { useT } from '@/lib/i18n';
 import '../../../css/management-report-print.css';
 
-export function ManagementReportActions({ csv }: { csv: string }) {
+export function ManagementReportActions({
+    csv,
+    xlsx,
+}: {
+    csv: string;
+    xlsx?: string;
+}) {
     const { t } = useT();
     return (
         <div className="finance-report-actions">
@@ -15,6 +21,16 @@ export function ManagementReportActions({ csv }: { csv: string }) {
                 <Download size={15} aria-hidden="true" />
                 {t('Download CSV')}
             </a>
+            {xlsx && (
+                <a
+                    className="v-button v-secondary v-size-md"
+                    href={xlsx}
+                    download
+                >
+                    <Download size={15} aria-hidden="true" />
+                    {t('Download XLSX')}
+                </a>
+            )}
         </div>
     );
 }
