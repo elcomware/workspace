@@ -3,8 +3,10 @@
 namespace App\Providers;
 
 use App\Models\Membership;
+use App\Models\Organization;
 use App\Models\User;
 use App\Support\PeopleDirectory;
+use App\Support\PublicSiteSlots;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -34,6 +36,8 @@ class AppServiceProvider extends ServiceProvider
         Membership::deleted([PeopleDirectory::class, 'forget']);
         User::updated([PeopleDirectory::class, 'changed']);
         User::deleting([PeopleDirectory::class, 'changed']);
+        Organization::saved([PublicSiteSlots::class, 'forget']);
+        Organization::deleted([PublicSiteSlots::class, 'forget']);
 
         // Polymorphic columns store aliases, never class names. Core maps its own
         // models here; each module maps its records in its own service provider.
