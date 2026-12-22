@@ -59,6 +59,7 @@ function buildSections(
     supportUnread: number,
     canManagePeople: boolean,
     canAssignTasks: boolean,
+    canManageControls: boolean,
     url: string,
 ): NavSection[] {
     const work = (module: string, view?: string) =>
@@ -428,6 +429,17 @@ function buildSections(
                     icon: ShieldCheck,
                     preserveWithinPage: true,
                 },
+                ...(org && canManageControls
+                    ? [
+                          {
+                              key: 'settings-controls',
+                              ownHeading: true,
+                              label: t('Controls & evidence'),
+                              href: work('access/controls'),
+                              icon: ClipboardCheck,
+                          },
+                      ]
+                    : []),
                 {
                     key: 'integrations',
                     label: t('Integrations'),
@@ -474,6 +486,7 @@ export function staffNavigation(
         workspace.supportUnread ?? 0,
         workspace.navigation?.canManagePeople ?? false,
         workspace.navigation?.canAssignTasks ?? false,
+        workspace.navigation?.canManageControls ?? false,
         url,
     );
     if (!org)

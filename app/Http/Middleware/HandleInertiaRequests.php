@@ -51,6 +51,7 @@ class HandleInertiaRequests extends Middleware
         $permissions = [];
         $canManagePeopleInNavigation = false;
         $canAssignTasksInNavigation = false;
+        $canManageControlsInNavigation = false;
         $role = null;
         $unread = 0;
 
@@ -95,8 +96,9 @@ class HandleInertiaRequests extends Middleware
                 $defaultMembership = $access->activeMembership($user, $default);
                 $navigationPermissions = $defaultMembership ? $access->effectivePermissionCodes($defaultMembership) : [];
             }
+            $canManageControlsInNavigation = in_array('access.manage', $navigationPermissions, true);
             $canManagePeopleInNavigation = in_array('people.manage', $navigationPermissions, true)
-                || in_array('access.manage', $navigationPermissions, true);
+                || $canManageControlsInNavigation;
             $canAssignTasksInNavigation = $canManagePeopleInNavigation
                 || in_array('delivery.manage', $navigationPermissions, true);
 
@@ -125,6 +127,7 @@ class HandleInertiaRequests extends Middleware
                 'navigation' => [
                     'canManagePeople' => $canManagePeopleInNavigation,
                     'canAssignTasks' => $canAssignTasksInNavigation,
+                    'canManageControls' => $canManageControlsInNavigation,
                 ],
                 'role' => $role,
                 'unread' => $unread,
