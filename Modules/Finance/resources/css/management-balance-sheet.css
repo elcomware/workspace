@@ -1,0 +1,26 @@
+/* This date control is already inside a panel, not a separate dialog. */
+.op .management-balance-sheet .income-statement-period {
+    padding: 0;
+    gap: 0.45rem 0.65rem;
+}
+.management-balance-sheet .income-statement-period-facts dd {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.45rem;
+}
+
+/* Keep an exact amount together. It moves below the label only when both cannot fit. */
+@container income-statement (max-width: 680px) {
+    .management-balance-sheet .income-statement-table tbody td {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.15rem 0.45rem;
+    }
+    .management-balance-sheet .income-statement-table tbody td > :last-child {
+        margin-inline-start: auto;
+        white-space: nowrap;
+    }
+}
