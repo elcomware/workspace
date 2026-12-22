@@ -103,8 +103,8 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
             ),
         ],
         work: [
-            t('Design concepts', 'Études fictives'),
-            t('Explore our work', 'Découvrez nos projets'),
+            t('Design concepts', 'Concepts de design'),
+            t('Explore our design concepts', 'Découvrez nos concepts'),
             t(
                 'See how a school, a library, a grants team and a reception desk could work. Each example explains the problem, the design and how to test it.',
                 'École, bibliothèque, gestion de subventions ou accueil. Chaque étude présente le besoin, la solution proposée et les essais avec les utilisateurs.',
@@ -144,10 +144,10 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
         ],
         privacy: [
             t('Site information', 'À propos du site'),
-            t('Privacy in this prototype', 'Confidentialité du prototype'),
+            t('Your information', 'Vos informations'),
             t(
-                'This is a demonstration of the Elcomware website. Use fictional details whenever you try the project form.',
-                'Ce site est une démonstration du futur site d’Elcomware. Utilisez des données fictives pour essayer le formulaire de projet.',
+                'Learn what the website does with the details you submit and the files you download.',
+                'Découvrez comment le site utilise les informations transmises et les fichiers téléchargés.',
             ),
         ],
     };
@@ -218,24 +218,24 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
     };
     const privacyNotes = [
         [
-            t('Sending a test brief', 'Envoi d’une demande fictive'),
+            t('Submitting a project brief', 'Envoi d’une demande de projet'),
             t(
-                'Submitting a brief saves your answers in the demo CRM and creates a conversation in the team inbox. The records remain in this workspace until its owner resets the demo. Use only fictional names, organisations and contact details.',
-                'L’envoi enregistre vos réponses dans le CRM de démonstration et ouvre une conversation dans la messagerie de l’équipe. Les données y restent jusqu’à la réinitialisation par le propriétaire. Utilisez uniquement des noms, des organisations et des coordonnées fictifs.',
+                'When you submit a project brief, the details you enter are saved as an enquiry for the team to review. Include only the information needed to describe your project.',
+                'Lorsque vous envoyez une demande, les informations saisies sont enregistrées pour que l’équipe puisse étudier votre projet. Indiquez uniquement les éléments utiles à votre demande.',
             ),
         ],
         [
-            t('Who can see the demo', 'Accès à la démonstration'),
+            t('Contact preferences', 'Préférences de contact'),
             t(
-                'Anyone with access to this demo can switch between the team and client views. Leave out confidential information. Choosing a preferred contact method does not send an email, a text or a WhatsApp message.',
-                'Toute personne ayant accès à la démonstration peut passer de la vue équipe à la vue client. Évitez toute donnée confidentielle. Le choix du mode de contact ne déclenche aucun envoi par e-mail, SMS ou WhatsApp.',
+                'Your chosen contact method tells the team how you prefer to be contacted. Avoid entering unnecessary confidential information.',
+                'Le mode de contact choisi indique à l’équipe comment vous préférez être contacté. Évitez de transmettre des informations confidentielles inutiles.',
             ),
         ],
         [
             t('Downloading a brief', 'Téléchargement de la demande'),
             t(
-                'If you download a copy, it contains the details you entered. You control that file. Remove it from your downloads after testing on a shared device.',
-                'La copie téléchargée contient les données que vous avez saisies. Si vous utilisez un appareil partagé, supprimez le fichier après votre essai.',
+                'If you download a copy, it contains the details you entered. You control that file. Remove it from your downloads after use on a shared device.',
+                'La copie téléchargée contient les données saisies. Sur un appareil partagé, supprimez le fichier après utilisation.',
             ),
         ],
         [
@@ -315,7 +315,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
           ? t('Back to projects', 'Retour aux projets')
           : t('All articles', 'Tous les articles');
     const start = t('Start a project', 'Présenter un projet');
-    const concept = t('Design concept', 'Étude fictive');
+    const concept = t('Design concept', 'Concept de design');
     const offersFor = (serviceId: string) =>
         entries.filter(
             (entry) =>
@@ -404,7 +404,10 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                         <div className="compare">
                             <a className="text-link" href={href('work')}>
                                 <Glyph name="briefcase" size={20} />
-                                {t('Explore our work', 'Découvrez nos projets')}
+                                {t(
+                                    'Explore our design concepts',
+                                    'Découvrez nos concepts',
+                                )}
                             </a>
                             <a className="text-link" href={href('products')}>
                                 {t(

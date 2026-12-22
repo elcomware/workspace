@@ -206,9 +206,9 @@ export const stageCopy = {
         'مثال — سيختبر فريق العمليات التسليم يوم الجمعة.',
     ],
     note: [
-        'This plan stays in your browser. Download it before leaving. Use fictional details for demo enquiries.',
-        'Ce plan reste dans le navigateur. Téléchargez-le avant de partir. Utilisez des données fictives pour la démo.',
-        'تبقى الخطة في المتصفح. نزّلوها قبل المغادرة واستخدموا بيانات وهمية للطلبات التجريبية.',
+        'This plan stays in your browser. Download it before leaving.',
+        'Ce plan reste dans le navigateur. Téléchargez-le avant de partir.',
+        'تبقى الخطة في المتصفح. نزّلوها قبل المغادرة.',
     ],
     save: [
         'Download plan (.txt)',
