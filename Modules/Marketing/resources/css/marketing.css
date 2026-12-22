@@ -175,3 +175,64 @@
     display: grid;
     gap: var(--ws-gap);
 }
+
+.mk-page-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ws-gap);
+    margin-block: 8px 14px;
+}
+.mk-page-summary > div {
+    flex: 1 1 160px;
+    min-inline-size: 0;
+    display: grid;
+    gap: 4px;
+    padding: 10px 12px;
+    background: var(--canvas);
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-well);
+}
+.mk-page-summary strong {
+    font-size: var(--fs-xl);
+}
+.mk-page-breakdown {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0;
+    table-layout: fixed;
+}
+.mk-page-breakdown th,
+.mk-page-breakdown td {
+    margin: 0;
+    padding: 8px 6px;
+    border-bottom: 1px solid var(--rule);
+    overflow-wrap: anywhere;
+    text-align: start;
+    font-weight: 400;
+}
+.mk-page-breakdown th:first-child {
+    width: 48%;
+}
+.mk-page-breakdown th:not(:first-child),
+.mk-page-breakdown td {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+}
+.mk-page-breakdown thead th {
+    color: var(--quiet);
+    font-weight: 550;
+}
+.mk-page-breakdown th:first-child {
+    padding-inline-start: 0;
+}
+.mk-page-breakdown td:last-child,
+.mk-page-breakdown th:last-child {
+    padding-inline-end: 0;
+}
+
+.mk-page-breakdown thead th:not(:first-child) {
+    width: 26%;
+    overflow-wrap: normal;
+    word-break: normal;
+    font-size: var(--fs-sm);
+}

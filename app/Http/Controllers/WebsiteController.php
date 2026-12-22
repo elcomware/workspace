@@ -17,6 +17,7 @@ use App\Contracts\Sales\PublicEnquiry;
 use App\Contracts\Sales\PublicEnquiryAttribution;
 use App\Http\PublicEnquiryTracking;
 use App\Models\Organization;
+use App\Support\PublicSiteRoutes;
 use App\Support\PublicSiteSeo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -32,30 +33,6 @@ use Symfony\Component\HttpFoundation\Response as HttpResponse;
  */
 final class WebsiteController
 {
-    /** Editorial records that have their own detail page. */
-    private const DETAILS = [
-        'services' => ['identity', 'technology', 'environment'],
-        'work' => ['school', 'library', 'ngo', 'reception'],
-        'insights' => ['brand-guide', 'handoffs', 'shared-desk'],
-    ];
-
-    /** Paths rendered by the editorial interior page. */
-    private const INTERIOR = ['services', 'work', 'insights', 'about', 'products', 'sectors', 'privacy'];
-
-    /** Paths that render a dedicated tool page. */
-    private const TOOLS = [
-        'concepts' => 'site/concepts', 'concepts/studio' => 'site/concepts', 'concepts/work' => 'site/concepts', 'concepts/institution' => 'site/concepts',
-        'pricing' => 'site/pricing',
-        'resources' => 'site/resources',
-        'discover' => 'site/discover',
-        'develop' => 'site/stage',
-        'deploy' => 'site/stage',
-        'letterhead' => 'site/letterhead',
-        'contact' => 'site/contact',
-        'careers' => 'site/careers',
-        'page' => 'site/studio-page',
-    ];
-
     public function __construct(private readonly OrganizationContactDetails $contacts) {}
 
     public function portal(Request $request, ClientLanding $landing): HttpResponse|Response
@@ -121,7 +98,7 @@ final class WebsiteController
         $path = trim($path, '/');
 
         $path = ['story' => 'about', 'showcases' => 'work', 'brief' => 'contact'][$path] ?? $path;
-        if (isset(self::TOOLS[$path])) {
+        if (isset(PublicSiteRoutes::TOOLS[$path])) {
             $props = $this->props($lang, $path);
 
             if ($path === 'page') {
@@ -131,7 +108,7 @@ final class WebsiteController
                     ? app(PublishedWebsite::class)->page((int) Organization::where('slug', $this->organizationSlug())->value('id'), $lang, $slug)
                     : null;
                 $preview = $request->has('layout-preview');
-                $builder = Inertia::render(self::TOOLS[$path], $props + ['article' => $article])
+                $builder = Inertia::render(PublicSiteRoutes::TOOLS[$path], $props + ['article' => $article])
                     ->withViewData('publicSeo', PublicSiteSeo::page($lang, $path, $preview, $article?->publishedLanguages() ?? [], $valid ? $slug : null));
 
                 // Real misses are not soft 404s. The same-origin builder frame
@@ -157,14 +134,14 @@ final class WebsiteController
                 );
             }
 
-            return Inertia::render(self::TOOLS[$path], $props)
+            return Inertia::render(PublicSiteRoutes::TOOLS[$path], $props)
                 ->withViewData('publicSeo', PublicSiteSeo::page($lang, $path, $request->has('layout-preview')));
         }
 
         [$section, $slug] = array_pad(explode('/', $path, 2), 2, null);
 
-        if (in_array($path, self::INTERIOR, true)
-            || ($slug !== null && in_array($slug, self::DETAILS[$section] ?? [], true))) {
+        if (in_array($path, PublicSiteRoutes::INTERIOR, true)
+            || ($slug !== null && in_array($slug, PublicSiteRoutes::DETAILS[$section] ?? [], true))) {
             return Inertia::render('site/interior', $this->props($lang, $path))
                 ->withViewData('publicSeo', PublicSiteSeo::page($lang, $path, $request->has('layout-preview')));
         }
@@ -177,8 +154,8 @@ final class WebsiteController
         $origin = PublicSiteSeo::origin();
         abort_if($origin === null, 503);
 
-        $paths = ['', ...self::INTERIOR, ...array_diff(array_keys(self::TOOLS), ['page'])];
-        foreach (self::DETAILS as $section => $slugs) {
+        $paths = ['', ...PublicSiteRoutes::INTERIOR, ...array_diff(array_keys(PublicSiteRoutes::TOOLS), ['page'])];
+        foreach (PublicSiteRoutes::DETAILS as $section => $slugs) {
             foreach ($slugs as $slug) {
                 $paths[] = $section.'/'.$slug;
             }
@@ -238,7 +215,7 @@ final class WebsiteController
         $tracking = new PublicEnquiryAttribution(
             language: $lang,
             page: 'contact',
-            sourcePage: self::knownBriefSource($request->input('sourcePage')),
+            sourcePage: PublicSiteRoutes::knownBriefSource($request->input('sourcePage')),
             campaignCode: is_string($campaign) && strlen($campaign) === 36 && Str::isUuid($campaign, 4) ? strtolower($campaign) : null,
             utmSource: PublicEnquiryTracking::token($request->input('utmSource')),
             utmMedium: PublicEnquiryTracking::token($request->input('utmMedium')),
@@ -273,19 +250,6 @@ final class WebsiteController
         }
 
         return response()->json(['received' => true], 201)->header('Cache-Control', 'no-store');
-    }
-
-    private static function knownBriefSource(mixed $value): ?string
-    {
-        if (! is_string($value) || strlen($value) > 64) {
-            return null;
-        }
-        if ($value === 'home' || in_array($value, self::INTERIOR, true) || (isset(self::TOOLS[$value]) && $value !== 'page')) {
-            return $value;
-        }
-        [$section, $slug] = array_pad(explode('/', $value, 2), 2, null);
-
-        return $slug !== null && in_array($slug, self::DETAILS[$section] ?? [], true) ? $value : null;
     }
 
     public function apply(Request $request, OpenVacancies $vacancies, string $lang): JsonResponse

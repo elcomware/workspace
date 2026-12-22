@@ -8,6 +8,7 @@ use App\Contracts\Publishing\ContentItem;
 use App\Contracts\Publishing\SiteContent;
 use App\Contracts\Sales\CampaignAttribution;
 use App\Contracts\Sales\CampaignResult;
+use App\Contracts\Sales\PageEnquiryAttribution;
 use App\Models\Membership;
 use App\Models\Organization;
 use Modules\Marketing\Models\Campaign;
@@ -19,6 +20,7 @@ final class MarketingDashboardData
         private readonly MemberDirectory $memberDirectory,
         private readonly CampaignAttribution $attribution,
         private readonly SiteContent $siteContent,
+        private readonly PageEnquiryAttribution $pageAttribution,
     ) {}
 
     /** @return array<string, mixed> */
@@ -117,6 +119,7 @@ final class MarketingDashboardData
                 'converted_opportunities' => $attributionAvailable ? $totalConverted : null,
             ],
             'canManage' => $canManage,
+            'pageResults' => $canManage ? $this->pageAttribution->contactSources($organization->id) : null,
             'attributionAvailable' => $attributionAvailable,
             'canSeeSignedResults' => $canSeeSignedResults,
             'currentMemberId' => $membership->id,
