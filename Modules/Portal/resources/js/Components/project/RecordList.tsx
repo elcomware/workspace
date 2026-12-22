@@ -32,7 +32,7 @@ export function RecordList({
             'reference' in row ? row.reference : null,
             row.title,
             row.status,
-            t(row.status),
+            t(row.status === 'Open' ? 'Open status' : row.status),
             'description' in row ? row.description : row.body,
         ]
             .join(' ')
@@ -106,7 +106,8 @@ export function RecordList({
                         {row.title}
                     </strong>
                     <small>
-                        {t(row.status)} ·{' '}
+                        {t(row.status === 'Open' ? 'Open status' : row.status)}{' '}
+                        ·{' '}
                         {date(
                             formatter,
                             'created' in row ? row.created : row.at,

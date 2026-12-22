@@ -96,7 +96,7 @@ final class PortalController
         if (! $grant) {
             return Inertia::render('portal/no-preview');
         }
-        $props = $data->clientProjection($organization, $found, $grant, $grant->user);
+        $props = $data->clientProjection($organization, $found, $grant, $grant->user, staffPreview: true);
         $props['projects'] = array_values(array_filter($props['projects'], fn ($p) => (int) $p['id'] === $project));
 
         return Inertia::render('portal/project', $props + [
@@ -129,7 +129,11 @@ final class PortalController
             $this->projects->markUpdatesSeen($organization->id, $project);
         }
 
-        return Inertia::render('portal/project', $data->clientProjection($organization, $found, $grant, $user) + [
+        return Inertia::render('portal/project', $data->clientProjection(
+            $organization, $found, $grant, $user, staffPreview: false,
+            supportOpen: $request->query('view') === 'support' ? $request->query->getString('open') : null,
+            openOnly: $request->query('filter') === 'open',
+        ) + [
             'branding' => $branding->urls($organization->id, $project, fn (string $slot): string => route('portal.client.branding.image', [$organization, $project, $slot], false)),
         ]);
     }
@@ -247,19 +251,33 @@ final class PortalController
         return redirect('/portal/'.$organization->slug.'/projects/'.$found->id.'?view=support&open='.$id)->with('ticket', $id);
     }
 
-    public function ticketAsset(Request $request, Organization $organization, int $project, int $ticket, int $asset, MediaAssets $assets): HttpResponse
+    public function ticketAsset(Request $request, Organization $organization, string $project, string $ticket, string $asset, MediaAssets $assets): HttpResponse
     {
+        $project = filter_var($project, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $ticket = filter_var($ticket, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $asset = filter_var($asset, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        abort_if($project === false || $ticket === false || $asset === false, 404);
         [, $grant] = $this->resolve($organization, $project, $request->user());
-        foreach ($this->support->requests($organization->id, $project, $grant->id) as $t) {
-            if ($t->id === $ticket) {
-                foreach ($t->replies as $r) {
-                    if (in_array($asset, array_column($r->files, 'asset'), true)) {
-                        return $assets->download($organization->id, $asset);
-                    }
-                }
-            }
-        }
-        abort(404);
+        abort_unless($this->support->hasVisibleTicketAsset($organization->id, $project, $grant->id, $ticket, $asset), 404);
+
+        return $assets->download($organization->id, $asset);
+    }
+
+    public function ticketReplyHistory(Request $request, Organization $organization, string $project, string $ticket): JsonResponse
+    {
+        $request->headers->set('Accept', 'application/json');
+        $project = filter_var($project, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $ticket = filter_var($ticket, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        abort_if($project === false || $ticket === false, 404);
+        [, $grant] = $this->resolve($organization, $project, $request->user());
+        $request->validate(['before' => ['required', 'integer', 'min:1']]);
+        $page = $this->support->visibleReplyPage($organization->id, $project, $grant->id, $ticket, $request->integer('before'));
+        abort_if($page === null, 404);
+
+        return response()->json([
+            'replies' => PortalProjectData::replyRows($organization, $project, $ticket, $page['replies']),
+            'olderBefore' => $page['olderBefore'],
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function storeTicketReply(Request $request, Organization $organization, int $project, int $ticket): RedirectResponse

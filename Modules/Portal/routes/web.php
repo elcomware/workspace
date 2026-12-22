@@ -43,6 +43,7 @@ Route::middleware(['auth', 'verified'])
         Route::get('/versions/{id}/asset', [PortalController::class, 'asset'])->whereNumber('id')->name('asset');
         Route::post('/versions/{deliverableVersion}/decide', [PortalController::class, 'decide'])->whereNumber('deliverableVersion')->name('decide');
         Route::post('/versions/{deliverableVersion}/comments', [PortalController::class, 'storeComment'])->whereNumber('deliverableVersion')->name('comments.store');
+        Route::get('/tickets/{ticket}/reply-history', [PortalController::class, 'ticketReplyHistory'])->whereNumber('ticket')->name('tickets.replies.history');
         Route::get('/tickets/{ticket}/assets/{asset}', [PortalController::class, 'ticketAsset'])->whereNumber(['ticket', 'asset'])->name('tickets.assets');
         Route::post('/tickets', [PortalController::class, 'storeClientTicket'])->name('tickets.store');
         Route::post('/tickets/{ticket}/replies', [PortalController::class, 'storeTicketReply'])->whereNumber('ticket')->name('tickets.replies.store');

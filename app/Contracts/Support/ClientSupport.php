@@ -22,6 +22,14 @@ interface ClientSupport
     /** @return list<SupportRequest> The project's requests, newest first. */
     public function requests(int $organizationId, int $projectId, ?int $accessId = null): array;
 
+    /** @return list<SupportRequest> Ticket summaries without replies. */
+    public function requestSummaries(int $organizationId, int $projectId, int $accessId): array;
+
+    /** @return array{replies:list<ConversationMessage>,olderBefore:?string}|null */
+    public function visibleReplyPage(int $organizationId, int $projectId, int $accessId, int $ticketId, ?int $before = null): ?array;
+
+    public function hasVisibleTicketAsset(int $organizationId, int $projectId, int $accessId, int $ticketId, int $assetId): bool;
+
     /** Opens a request for the project on behalf of a portal grant; returns its id. */
     public function openRequest(int $organizationId, int $projectId, ?int $accessId, string $title, string $body): int;
 

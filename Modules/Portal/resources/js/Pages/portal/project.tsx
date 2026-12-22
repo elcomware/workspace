@@ -95,14 +95,18 @@ export default function ClientProject(props: Props) {
                                 <MessageSquare size={16} />
                                 {t('Message team')}
                             </Link>
-                            <button
-                                onClick={() =>
-                                    router.get(url + '?view=support&open=new')
-                                }
-                            >
-                                <Plus size={17} />
-                                {t('New request')}
-                            </button>
+                            {view !== 'support' && (
+                                <button
+                                    onClick={() =>
+                                        router.get(
+                                            url + '?view=support&open=new',
+                                        )
+                                    }
+                                >
+                                    <Plus size={17} />
+                                    {t('New request')}
+                                </button>
+                            )}
                         </div>
                     )}
                 </div>
@@ -157,6 +161,7 @@ export default function ClientProject(props: Props) {
                             url={url}
                             current={current}
                             filter={filter}
+                            readOnly={readOnly}
                         />
                     )}{' '}
                     {view === 'invoices' && (

@@ -15,10 +15,12 @@ export function SupportView({
     url,
     current,
     filter,
+    readOnly,
 }: Pick<Props, 'tickets' | 'project'> & {
     url: string;
     current: string | null;
     filter: string | null;
+    readOnly?: boolean;
 }) {
     const { t } = useT();
     const formatter = useFormat();
@@ -101,7 +103,13 @@ export function SupportView({
                             {ticket.reference ??
                                 t('Request #:id', { id: ticket.id })}
                         </span>
-                        <span className="cp-status">{t(ticket.status)}</span>
+                        <span className="cp-status">
+                            {t(
+                                ticket.status === 'Open'
+                                    ? 'Open status'
+                                    : ticket.status,
+                            )}
+                        </span>
                     </div>
                     <div>
                         <h2>{ticket.title}</h2>
@@ -114,6 +122,15 @@ export function SupportView({
                         ticket={ticket}
                         client={p.client}
                         endpoint={url + '/tickets/' + ticket.id + '/replies'}
+                        historyEndpoint={
+                            readOnly
+                                ? undefined
+                                : url +
+                                  '/tickets/' +
+                                  ticket.id +
+                                  '/reply-history'
+                        }
+                        olderBefore={ticket.olderBefore}
                     />
                 </SharedPanel>
             ) : (
