@@ -354,13 +354,10 @@ export function ManagementBalanceSheetSection({
                     <span className="income-statement-title">
                         {t('Management balance sheet')}
                         <HelpTip label={t('About the balance sheet')}>
-                            {t(
-                                'Balances include posted history through each date. The comparison uses the same date one year earlier. Income and expenses not yet transferred to equity are shown separately.',
-                            )}
+                            {t('Posted entries only. For management use.')}
                         </HelpTip>
                     </span>
                 }
-                description={t('Posted books only. Not a statutory statement.')}
                 actions={position && <ManagementReportActions csv={csv} />}
             >
                 {result?.state !== 'access' && (
