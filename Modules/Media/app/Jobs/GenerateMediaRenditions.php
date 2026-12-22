@@ -9,6 +9,7 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use League\Flysystem\UnableToWriteFile;
 use Modules\Media\Models\Asset;
 use Modules\Media\Models\MediaItem;
 use Modules\Media\Models\MediaLibrary;
@@ -31,6 +32,14 @@ final class GenerateMediaRenditions implements ShouldQueue
         'thumb_640' => 640,
         'web_1024' => 1024,
     ];
+
+    public int $tries = 3;
+
+    // Keep the job timeout below the queue's default 90-second reservation.
+    public int $timeout = 60;
+
+    /** @var list<int> */
+    public array $backoff = [10, 30];
 
     public function __construct(public int $versionId) {}
 
@@ -128,7 +137,12 @@ final class GenerateMediaRenditions implements ShouldQueue
             }
 
             $key = $storage->renditionKey($version->organization_id, $spaceKey, $ulid, $preset, $yyyy, $mm);
-            $privateDisk->put($key, $webpBytes);
+            // Disks configured with throw=false report failed writes as false.
+            // Do not register an asset or mark a preset ready until its bytes
+            // have been accepted. A retry skips any completed earlier presets.
+            if (! $privateDisk->put($key, $webpBytes)) {
+                throw UnableToWriteFile::atLocation($key, 'Rendition storage rejected the write');
+            }
 
             if ($existing instanceof MediaRendition && $existing->asset !== null) {
                 $existing->asset->forceFill([
