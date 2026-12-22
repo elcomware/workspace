@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use Modules\Finance\Http\Controllers\BooksController;
 use Modules\Finance\Http\Controllers\FinanceController;
+use Modules\Finance\Http\Controllers\ManagementProfitAndLossController;
 
 Route::middleware(['auth', 'verified', 'org.member'])
     ->prefix('/work/{organization:slug}/finance')
@@ -25,6 +26,8 @@ Route::middleware(['auth', 'verified', 'org.member'])
         Route::post('/periods/next-year', [BooksController::class, 'nextYear'])->name('periods.next-year');
         Route::post('/periods/{period}/close', [BooksController::class, 'closePeriod'])->whereNumber('period')->name('periods.close');
         Route::post('/periods/{period}/reopen', [BooksController::class, 'reopenPeriod'])->whereNumber('period')->name('periods.reopen');
+        Route::get('/reports/profit-and-loss', [ManagementProfitAndLossController::class, 'show'])->name('reports.profit-and-loss');
+        Route::get('/export/profit-and-loss', [ManagementProfitAndLossController::class, 'export'])->name('export.profit-and-loss');
         Route::get('/export/ledger', [BooksController::class, 'exportLedger'])->name('export.ledger');
         Route::get('/export/trial-balance', [BooksController::class, 'exportTrialBalance'])->name('export.trial-balance');
     });

@@ -1,0 +1,17 @@
+# T04a · Posted-ledger management income statement
+
+The existing Reports income view previously summarized billing operations. The new management income statement uses only posted journal movements for the selected legal entity and explicit period, with an aligned prior-year range. It uses exact decimal arithmetic, includes historically inactive and zero-net moving accounts, maps income/expense from the chart's stored class and category, and visibly separates unclassified amounts from the classified result. Different posted currencies in the period are rejected, not merged or relabelled. This is an internal management statement, not a statutory SYSCOHADA statement or a declaration. The other existing activity summary views remain separately labelled as operational rather than posted books.
+
+Each current and prior account amount links to the actual entity/account/period ledger. The CSV uses the same canonical query and includes the entity ID and formula-safe name, ISO denomination, both ranges and exact signed four-decimal amounts; unclassified rows remain separate. The exact-decimal UI does not convert amounts to floating point. Finance navigation respects the canonical section even when Reports has its own view; no duplicate controls are introduced.
+
+## Verified
+
+Red test before the endpoint returned 404. Actual isolated PostgreSQL 17 targeted tests exercised full numeric(20,4) precision (1234567890123456.1234 + 0.0001), actual reversal, date limits, draft/cross-entity exclusions, inactive account, category 8 both directions and fail-closed differing currency. Four tests passed; broader isolated SQLite Finance 39 passed/362 assertions with one explicit PG-only precision skip, which passed in PostgreSQL. CSV entity/ranges and formula neutralization follow-up targeted three passed/70 assertions/one PG-only skip. Scoped PHPStan/Pint, type checks, lint and seven exact formatter assertions passed.
+
+Actual synthetic PostgreSQL/Chromium showed a posted XOF 11,525,000.0000 current result, zero prior and exact variance, real ledger account/entity/period drilldown, same scoped entity/currency CSV, valid selected period/prior range, 1440/1024/390/320 and French dark mobile without viewport overflow or JavaScript errors. Visual inspection corrected overlarge desktop date fields and fractured mobile report tabs. Final actual compact date and mobile picker retest passed; canonical sidebar selection is being checked separately.
+
+No statutory classification, tax rates, FX conversion, production accounting records or external export were introduced. Balance sheet, formal cash-flow statement, XLSX/PDF outputs and further comparison/reconciliation are separate tasks.
+
+## Final navigation and hosted static check correction
+
+Actual Chromium navigation verified Finance overview, Reports with its local income view and period parameters, General ledger and Bank and cash each select their own canonical sidebar entry. Hosted PHPStan identified dynamic test method and resource type assumptions, not statement calculation failures. The regression was converted to a typed PHPUnit test with checked CSV resource/header and typed fixture; it retains the original pre-currency-guard historical anomaly fixture. Explicit PHPStan and Pint passed, targeted SQLite three passed/71 assertions with one PG-only case. No production statement or import behavior changed by this correction.

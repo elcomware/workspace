@@ -1,17 +1,19 @@
 import { useMemo, useState } from 'react';
-import { CalendarDays, ChevronRight, FileText } from 'lucide-react';
+import { BadgeCheck, CalendarDays, FileText } from 'lucide-react';
 import { router } from '@inertiajs/react';
-import { BadgeCheck } from 'lucide-react';
 import { Button } from '@/components/v11/Button';
 import { Combobox } from '@/components/v11/Controls';
 import { DateField } from '@/components/v11/DateField';
 import { DataTable } from '@/components/v11/DataTable';
 import { Segmented } from '@/components/v11/charts';
 import { actionIcons } from '@/components/v11/actionIcons';
+import { useView } from '@/hooks/use-view';
 import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { financeSummary } from '../../lib/finance-summary';
 import { Health } from './FinancialHealth';
 import { History } from './CashHistory';
+import { IncomeStatementSection } from './IncomeStatementSection';
 import { PostingsFeed } from './PostingsFeed';
 import { classes, lineMoney, lines, percent, Statement } from './report-lines';
 import type { Line } from './report-lines';
@@ -19,14 +21,15 @@ import { prepareDocument } from './invoice-utils';
 import type { Ctx } from './types';
 
 const VIEWS = [
-    'Financial health',
-    'Income statement',
-    'Balance sheet',
-    'Cash flow',
-    'Project returns',
-    'Ratios',
-    'Postings',
-];
+    ['income', 'Income statement'],
+    ['health', 'Financial health'],
+    ['balance', 'Balance sheet'],
+    ['cash-flow', 'Cash flow'],
+    ['projects', 'Project returns'],
+    ['ratios', 'Ratios'],
+    ['postings', 'Postings'],
+] as const;
+const VIEW_IDS = VIEWS.map(([id]) => id);
 const PERIODS = [
     'All activity',
     'This month',
@@ -35,10 +38,78 @@ const PERIODS = [
     'Custom range',
 ];
 
-/** Management reports built from the postings feed: statements, project returns, ratios. */
 export function ReportsSection({ ctx }: { ctx: Ctx }) {
+    const { t } = useT();
+    const [view, setView] = useView(VIEW_IDS, 'income');
+    const switcher = (
+        <div className="fw-bar income-report-picker">
+            <Segmented
+                label={t('Report')}
+                value={view}
+                items={VIEWS.map(([id, label]) => ({ id, label: t(label) }))}
+                onChange={(id) => {
+                    const next = VIEW_IDS.find((candidate) => candidate === id);
+                    if (next) setView(next);
+                }}
+            />
+            <select
+                className="income-report-phone-picker"
+                aria-label={t('Report')}
+                value={view}
+                onChange={(event) => {
+                    const next = VIEW_IDS.find(
+                        (candidate) => candidate === event.target.value,
+                    );
+                    if (next) setView(next);
+                }}
+            >
+                {VIEWS.map(([id, label]) => (
+                    <option key={id} value={id}>
+                        {t(label)}
+                    </option>
+                ))}
+            </select>
+        </div>
+    );
+    return (
+        <div className="suite fin-desk fw-reports">
+            {switcher}
+            {view === 'income' ? (
+                <IncomeStatementSection
+                    key={ctx.entityId}
+                    entityId={ctx.entityId}
+                    base={ctx.base}
+                    today={ctx.billing.today}
+                />
+            ) : (
+                <LegacyReports
+                    ctx={ctx}
+                    view={view}
+                    jump={(destination) => {
+                        const next = VIEWS.find(
+                            ([, label]) => label === destination,
+                        );
+                        if (next) setView(next[0]);
+                        else if (destination === 'Journal') setView('postings');
+                    }}
+                />
+            )}
+        </div>
+    );
+}
+
+/** Existing activity summaries remain separate from the posted management statement. */
+function LegacyReports({
+    ctx,
+    view,
+    jump,
+}: {
+    ctx: Ctx;
+    view: Exclude<(typeof VIEW_IDS)[number], 'income'>;
+    jump: (destination: string) => void;
+}) {
     const formatter = useFormat();
-    const [view, setView] = useState('Financial health');
+    const { t } = useT();
     const [period, setPeriod] = useState(PERIODS[0]);
     const cutoff = ctx.billing.today;
     const [start, setStart] = useState(cutoff.slice(0, 7) + '-01');
@@ -66,19 +137,17 @@ export function ReportsSection({ ctx }: { ctx: Ctx }) {
         [postings, projects, from, to],
     );
     const reports = lines(s);
-    const jump = (destination: string) =>
-        setView(destination === 'Journal' ? 'Postings' : destination);
 
     const print = () =>
         prepareDocument(ctx.work, {
             kind: 'Report',
-            title: 'Financial review · ' + to,
+            title: 'Activity summary · ' + to,
             recipient: ctx.organization.name + ' · Executive office',
             body: [
                 'Period · ' + (from || 'Opening') + ' to ' + to + ' · FCFA',
                 ...(
                     [
-                        ['Income statement', reports.revenue],
+                        ['Revenue and cost activity', reports.revenue],
                         ['Assets', reports.balance],
                         ['Liabilities and equity', reports.funds],
                         ['Cash flow', reports.activities],
@@ -105,20 +174,17 @@ export function ReportsSection({ ctx }: { ctx: Ctx }) {
                 ...s.ratios.map(
                     (r) => r.id + ' · ' + percent(formatter, r.value, r.unit),
                 ),
-                'Management illustration. Returns reflect the selected period and recorded expenses. A dash means no positive denominator.',
+                'Activity summary, not the posted management income statement. Returns reflect the selected period and recorded expenses. A dash means no positive denominator.',
             ].join('\n'),
         });
 
     return (
-        <div className="suite fin-desk fw-reports">
-            <div className="fw-bar">
-                <Segmented
-                    label="Report"
-                    value={view}
-                    items={VIEWS.map((v) => ({ id: v, label: v }))}
-                    onChange={setView}
-                />
-            </div>
+        <>
+            <p className="fw-notice">
+                {t(
+                    'Activity summary from invoices, payments and recorded operations. Separate from the posted books.',
+                )}
+            </p>
             <div className="fw-scope">
                 <CalendarDays size={16} aria-hidden="true" />
                 <Combobox
@@ -149,7 +215,7 @@ export function ReportsSection({ ctx }: { ctx: Ctx }) {
                 )}
                 <Button disabled={invalid} onClick={print}>
                     <FileText size={15} aria-hidden="true" />
-                    Draft report
+                    {t('Draft activity summary')}
                 </Button>
             </div>
             {invalid ? (
@@ -159,44 +225,8 @@ export function ReportsSection({ ctx }: { ctx: Ctx }) {
                 </p>
             ) : (
                 <>
-                    {view === 'Financial health' && (
-                        <Health s={s} jump={jump} />
-                    )}
-                    {view === 'Income statement' && (
-                        <div className="suite-grid">
-                            <Statement
-                                title="Income statement"
-                                items={reports.revenue}
-                            />
-                            <section className="suite-card">
-                                <h3>Performance notes</h3>
-                                <p>
-                                    Invoiced services count as earned on issue.
-                                    Receipts reduce amounts due. Drafts and
-                                    unbilled proposals are excluded.
-                                </p>
-                                <p>
-                                    Approved vouchers recognise staff costs
-                                    once. Payment clears net salaries payable.
-                                    Employer benefits, contributions and
-                                    deductions remain in provisions until
-                                    recorded as settled.
-                                </p>
-                                <p>
-                                    Gross profit reflects costs assigned to
-                                    projects. Tax is included only when entered
-                                    in the journal.
-                                </p>
-                                <button
-                                    className="suite-btn"
-                                    onClick={() => jump('Postings')}
-                                >
-                                    Trace entries <ChevronRight size={15} />
-                                </button>
-                            </section>
-                        </div>
-                    )}
-                    {view === 'Balance sheet' && (
+                    {view === 'health' && <Health s={s} jump={jump} />}
+                    {view === 'balance' && (
                         <>
                             <div className="suite-head">
                                 <small>
@@ -223,7 +253,7 @@ export function ReportsSection({ ctx }: { ctx: Ctx }) {
                             </div>
                         </>
                     )}
-                    {view === 'Cash flow' && (
+                    {view === 'cash-flow' && (
                         <>
                             <div className="suite-grid">
                                 <Statement
@@ -238,7 +268,7 @@ export function ReportsSection({ ctx }: { ctx: Ctx }) {
                             <History s={s} />
                         </>
                     )}
-                    {view === 'Project returns' && (
+                    {view === 'projects' && (
                         <>
                             <small className="suite-muted">
                                 Direct project costs only. Shared overheads and
@@ -351,7 +381,7 @@ export function ReportsSection({ ctx }: { ctx: Ctx }) {
                             />
                         </>
                     )}
-                    {view === 'Ratios' && (
+                    {view === 'ratios' && (
                         <DataTable
                             title="Financial ratios"
                             help="Ratios use activity in the selected period and balances at its close. Results are not annualised. A dash means the denominator is zero or negative."
@@ -400,7 +430,7 @@ export function ReportsSection({ ctx }: { ctx: Ctx }) {
                             ]}
                         />
                     )}
-                    {view === 'Postings' && <PostingsFeed s={s} ctx={ctx} />}
+                    {view === 'postings' && <PostingsFeed s={s} ctx={ctx} />}
                     {s.estimates > 0 && (
                         <small className="fin-legacy">
                             * {s.estimates} estimated posting{' '}
@@ -411,6 +441,6 @@ export function ReportsSection({ ctx }: { ctx: Ctx }) {
                     )}
                 </>
             )}
-        </div>
+        </>
     );
 }
