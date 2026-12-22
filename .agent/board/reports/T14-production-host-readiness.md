@@ -50,11 +50,11 @@ neither creates a login. Separately, `POST /work/organizations` is currently
 `auth,verified` and throttled, so any verified account (including an external
 client) may bootstrap a **new** organization, not enter an existing one.
 
-| Policy | Behavior and launch implications |
-| --- | --- |
-| Invite-only identities (recommended for a staff/client launch) | Close public GET/POST registration in production, leave local/testing defaults unchanged, and retain login, password setup/reset and email verification. First provide operator provisioning; otherwise new staff and client invites only work for people who already have accounts. |
-| Public signup, private tenant creation | Verified users can create identities but cannot bootstrap organizations without a separate platform permission or operator action. Staff and client access still requires existing authorization. Define what a signed-in user without access sees; explain awaiting access rather than offering tenant creation. |
-| Public self-service tenants | Explicitly allow verified signup **and** tenant creation. This is a different service model requiring abuse controls, quotas/support/retention rules and separate owner approval. Do not infer it from a client portal or contact form. |
+| Policy                                                         | Behavior and launch implications                                                                                                                                                                                                                                                                                  |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Invite-only identities (recommended for a staff/client launch) | Close public GET/POST registration in production, leave local/testing defaults unchanged, and retain login, password setup/reset and email verification. First provide operator provisioning; otherwise new staff and client invites only work for people who already have accounts.                              |
+| Public signup, private tenant creation                         | Verified users can create identities but cannot bootstrap organizations without a separate platform permission or operator action. Staff and client access still requires existing authorization. Define what a signed-in user without access sees; explain awaiting access rather than offering tenant creation. |
+| Public self-service tenants                                    | Explicitly allow verified signup **and** tenant creation. This is a different service model requiring abuse controls, quotas/support/retention rules and separate owner approval. Do not infer it from a client portal or contact form.                                                                           |
 
 **Provisioning proposal, not implemented.** Establish a documented,
 deployment-operator-only path (a minimal CLI command or an approved identity
