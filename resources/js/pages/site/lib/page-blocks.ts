@@ -21,6 +21,7 @@ export type PageBlock = {
     media?: import('@/components/v11/MediaPicker').MediaRef[];
     image: string;
     href: string;
+    offerCode?: string;
     pattern: 'none' | 'grid' | 'lines' | 'dots';
     tone: 'paper' | 'ink' | 'soft' | 'gold';
     flipped: boolean;
@@ -41,6 +42,10 @@ export const images: Record<string, string> = {
     technology: 'Digital tools',
     studio: 'Studio',
 };
+export function catalogueOfferAction(language: 'en' | 'fr') {
+    return language === 'fr' ? 'Demander cette offre' : 'Request this offer';
+}
+
 export function imageURL(key: string, small = false) {
     if (!Object.hasOwn(images, key)) return '';
     if (['atelier', 'kit', 'console'].includes(key)) return siteImage(key);

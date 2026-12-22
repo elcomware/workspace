@@ -10,6 +10,7 @@ use Modules\Publishing\Models\Page;
 use Modules\Publishing\Models\PageRoute;
 use Modules\Publishing\Models\PageVersion;
 use Modules\Publishing\Support\PageBuilderBlocks;
+use Modules\Publishing\Support\PageBuilderOfferCta;
 
 /**
  * Saves the page builder's layout as a draft revision of every locale route
@@ -22,6 +23,7 @@ final class SavePageLayout
 {
     public function __construct(
         private readonly SaveDraftRevision $save,
+        private readonly PageBuilderOfferCta $offerCta,
         private readonly PublishPageVersion $publish,
     ) {}
 
@@ -39,6 +41,7 @@ final class SavePageLayout
         bool $publish,
     ): array {
         abort_unless($page->organization_id === $organization->id, 404);
+        $this->offerCta->validate($organization, $page->site_id, $page->template, $sections);
 
         return DB::transaction(function () use ($organization, $actor, $page, $title, $sections, $publish): array {
             $routes = PageRoute::query()

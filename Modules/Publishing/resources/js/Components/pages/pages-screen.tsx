@@ -1,4 +1,5 @@
 import { MediaField } from '@/components/v11/MediaPicker';
+import { useT } from '@/lib/i18n';
 import { router, usePage } from '@inertiajs/react';
 import {
     ArrowDown,
@@ -81,9 +82,12 @@ type BuilderPage = {
     live: BuilderLayout | null;
 };
 
+type PublishedOfferOption = { code: string; en: string; fr: string };
+
 type PageBuilderProp = {
     pages: BuilderPage[];
     publicBase: string;
+    publishedOffers?: PublishedOfferOption[];
 };
 
 type CmsProp = {
@@ -461,6 +465,7 @@ export function PagesScreen({ organization, capabilities }: Props) {
             saved={active.draft}
             live={active.live ?? undefined}
             entries={cms.entries}
+            publishedOffers={pageBuilder.publishedOffers ?? []}
             publicBase={pageBuilder.publicBase}
             base={base}
             member={String(page.props.auth.user.id)}
@@ -476,6 +481,7 @@ function Editor({
     saved,
     live,
     entries,
+    publishedOffers,
     base,
     member,
 }: {
@@ -486,10 +492,15 @@ function Editor({
     saved: BuilderLayout;
     live?: BuilderLayout;
     entries: Entry[];
+    publishedOffers: PublishedOfferOption[];
     publicBase: string;
     base: string;
     member: string;
 }) {
+    const { t } = useT();
+    const canLinkOffer = Boolean(active.publicSlug);
+    const isPublishedOffer = (code: string) =>
+        publishedOffers.some((offer) => offer.code === code);
     const key = 'ew-editor:layout:' + member + ':' + saved.id;
     const [local] = useState(() => readLocal(key));
     const [draft, setDraft] = useState<BuilderLayout>(local?.page ?? saved);
@@ -676,7 +687,17 @@ function Editor({
             for (const item of draft.blocks) {
                 if (item.kind === 'built-in') continue;
                 let problem = '';
-                if (item.href.trim() && !pageHref(item.href, lang))
+                if (item.offerCode) {
+                    if (
+                        !canLinkOffer ||
+                        item.kind !== 'callout' ||
+                        item.href.trim() ||
+                        !isPublishedOffer(item.offerCode)
+                    )
+                        problem = t(
+                            'Choose an offer that is active and published in this catalogue.',
+                        );
+                } else if (item.href.trim() && !pageHref(item.href, lang))
                     problem = 'Enter a link beginning with /, # or https://.';
                 else if (
                     item.kind === 'download' &&
@@ -1165,6 +1186,9 @@ function Editor({
                         names={label}
                         editable={(b) => !info(b)}
                         atLimit={draft.blocks.length >= 60}
+                        hasLiveOffer={(code) =>
+                            canLinkOffer && isPublishedOffer(code)
+                        }
                         onSelect={focusBlock}
                         onMove={nudge}
                         onDuplicate={duplicate}
@@ -1633,35 +1657,102 @@ function Editor({
                                         ? field('alt')
                                         : null}
                                     {field('action')}
-                                    <label>
-                                        {chosen.kind === 'download'
-                                            ? 'File link'
-                                            : 'Button link'}
-                                        <input
-                                            value={chosen.href}
-                                            maxLength={1790}
-                                            list={
-                                                chosen.kind === 'download'
-                                                    ? undefined
-                                                    : 'pg-links'
-                                            }
-                                            placeholder={
-                                                chosen.kind === 'download'
-                                                    ? 'https://example.org/guide.pdf'
-                                                    : '/en/contact/'
-                                            }
-                                            onChange={(e) =>
-                                                changeBlock(chosen, {
-                                                    href: e.target.value,
-                                                })
-                                            }
-                                        />
-                                        <small>
+                                    {chosen.kind === 'callout' &&
+                                        canLinkOffer && (
+                                            <div>
+                                                <label htmlFor="pg-catalogue-offer">
+                                                    {t('Catalogue offer')}
+                                                </label>
+                                                <select
+                                                    id="pg-catalogue-offer"
+                                                    value={
+                                                        chosen.offerCode ?? ''
+                                                    }
+                                                    onChange={(e) =>
+                                                        changeBlock(chosen, {
+                                                            offerCode:
+                                                                e.target
+                                                                    .value ||
+                                                                undefined,
+                                                            ...(e.target.value
+                                                                ? { href: '' }
+                                                                : {}),
+                                                        })
+                                                    }
+                                                >
+                                                    <option value="">
+                                                        {t(
+                                                            'Use a regular link',
+                                                        )}
+                                                    </option>
+                                                    {chosen.offerCode &&
+                                                        !isPublishedOffer(
+                                                            chosen.offerCode,
+                                                        ) && (
+                                                            <option
+                                                                value={
+                                                                    chosen.offerCode
+                                                                }
+                                                                disabled
+                                                            >
+                                                                {t(
+                                                                    'Offer no longer available',
+                                                                )}
+                                                            </option>
+                                                        )}
+                                                    {publishedOffers.map(
+                                                        (offer) => (
+                                                            <option
+                                                                key={offer.code}
+                                                                value={
+                                                                    offer.code
+                                                                }
+                                                            >
+                                                                {offer[lang]}
+                                                            </option>
+                                                        ),
+                                                    )}
+                                                </select>
+                                                <HelpTip
+                                                    label={t('Catalogue offer')}
+                                                >
+                                                    {t(
+                                                        'Prefills the project brief using a published offer. The button hides if the offer is withdrawn.',
+                                                    )}
+                                                </HelpTip>
+                                            </div>
+                                        )}
+                                    {!chosen.offerCode && (
+                                        <label>
                                             {chosen.kind === 'download'
-                                                ? 'For a custom document, paste a public HTTPS link. All languages will use that file.'
-                                                : 'Choose a page, enter a site path or paste an HTTPS link. Site links follow the visitor’s language.'}
-                                        </small>
-                                    </label>
+                                                ? 'File link'
+                                                : 'Button link'}
+                                            <input
+                                                value={chosen.href}
+                                                maxLength={1790}
+                                                list={
+                                                    chosen.kind === 'download'
+                                                        ? undefined
+                                                        : 'pg-links'
+                                                }
+                                                placeholder={
+                                                    chosen.kind === 'download'
+                                                        ? 'https://example.org/guide.pdf'
+                                                        : '/en/contact/'
+                                                }
+                                                onChange={(e) =>
+                                                    changeBlock(chosen, {
+                                                        href: e.target.value,
+                                                    })
+                                                }
+                                            />
+                                            <small>
+                                                {chosen.kind === 'download'
+                                                    ? 'For a custom document, paste a public HTTPS link. All languages will use that file.'
+                                                    : 'Choose a page, enter a site path or paste an HTTPS link. Site links follow the visitor’s language.'}
+                                            </small>
+                                        </label>
+                                    )}
                                     <datalist id="pg-links">
                                         {pageLinks.map((p) => (
                                             <option key={p.href} value={p.href}>

@@ -22,6 +22,7 @@ use Modules\Publishing\Models\PageRoute;
 use Modules\Publishing\Models\PageVersion;
 use Modules\Publishing\Models\Site;
 use Modules\Publishing\Support\PageBuilderBlocks;
+use Modules\Publishing\Support\PageBuilderOfferCta;
 
 /** Writes of the page builder screen (publishing?view=pages). */
 final class PageBuilderController
@@ -208,6 +209,7 @@ final class PageBuilderController
             'blocks.*.media.*.id' => 'required|integer|min:1',
             'blocks.*.image' => ['nullable', 'string', 'max:40'],
             'blocks.*.href' => ['nullable', 'string', 'max:1790'],
+            'blocks.*.offerCode' => ['nullable', 'string', 'max:80', 'regex:'.PageBuilderOfferCta::CODE],
             'blocks.*.pattern' => ['nullable', Rule::in(['none', 'grid', 'lines', 'dots'])],
             'blocks.*.tone' => ['nullable', Rule::in(['paper', 'ink', 'soft', 'gold'])],
             'blocks.*.flipped' => ['nullable', 'boolean'],

@@ -11,6 +11,7 @@ use Modules\Publishing\Models\PageRoute;
 use Modules\Publishing\Models\PageVersion;
 use Modules\Publishing\Models\Site;
 use Modules\Publishing\Support\PageBuilderBlocks;
+use Modules\Publishing\Support\PageBuilderOfferCta;
 
 /**
  * Inertia props for the page builder (prototype office/Pages.tsx).
@@ -23,6 +24,8 @@ use Modules\Publishing\Support\PageBuilderBlocks;
  */
 final class PageBuilderScreenData
 {
+    public function __construct(private readonly PageBuilderOfferCta $offerCta) {}
+
     /** @return array<string, mixed> */
     public function forOrganization(Organization $organization, Membership $membership): array
     {
@@ -49,6 +52,7 @@ final class PageBuilderScreenData
         return [
             'pages' => $rows,
             'publicBase' => '/site/'.$organization->slug,
+            'publishedOffers' => $publicSiteId === null ? [] : $this->offerCta->options($organization),
         ];
     }
 

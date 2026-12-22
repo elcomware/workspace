@@ -16,7 +16,7 @@ import {
     type CSSProperties,
     type MouseEvent,
 } from 'react';
-import { imageURL } from './site-pages';
+import { catalogueOfferAction, imageURL } from './site-pages';
 import type { PageBlock, PageCopy, SectionSettings } from './site-pages';
 
 export type CanvasBlock = PageBlock &
@@ -76,6 +76,7 @@ export function PageCanvas({
     names,
     editable,
     atLimit,
+    hasLiveOffer,
     onSelect,
     onMove,
     onDuplicate,
@@ -93,6 +94,7 @@ export function PageCanvas({
     /** Custom sections can be duplicated or removed; template sections cannot. */
     editable: (block: CanvasBlock) => boolean;
     atLimit: boolean;
+    hasLiveOffer: (code: string) => boolean;
     onSelect: (id: string) => void;
     onMove: (id: string, direction: -1 | 1) => void;
     onDuplicate: (id: string) => void;
@@ -166,11 +168,17 @@ export function PageCanvas({
                         </p>
                     )}
                     {blocks.map((b, i) => {
+                        const authoredAction = b[lang].action || b.en.action;
+                        const action = b.offerCode
+                            ? b.kind === 'callout' && hasLiveOffer(b.offerCode)
+                                ? authoredAction || catalogueOfferAction(lang)
+                                : ''
+                            : authoredAction;
                         const copy: PageCopy = {
                             marker: b[lang].marker || b.en.marker,
                             title: b[lang].title || b.en.title,
                             text: b[lang].text || b.en.text,
-                            action: b[lang].action || b.en.action,
+                            action,
                             alt: b[lang].alt || b.en.alt,
                         };
                         const custom = editable(b);
