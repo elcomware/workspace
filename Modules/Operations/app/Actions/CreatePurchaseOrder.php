@@ -2,7 +2,6 @@
 
 namespace Modules\Operations\Actions;
 
-use App\Contracts\Access\Approvals;
 use App\Contracts\Access\AuditTrail;
 use App\Contracts\Numbering\ReferenceNumbers;
 use App\Contracts\Sales\ClientAccounts;
@@ -19,7 +18,6 @@ final class CreatePurchaseOrder
 {
     public function __construct(
         private readonly AuditTrail $audit,
-        private readonly Approvals $approvals,
         private readonly ClientAccounts $accounts,
         private readonly ReferenceNumbers $numbers,
     ) {}
@@ -48,39 +46,54 @@ final class CreatePurchaseOrder
             $reference = isset($data['reference']) && trim($data['reference']) !== ''
                 ? Str::upper(trim($data['reference']))
                 : $this->numbers->next($organization->id, 'purchase_order', $orderedOn);
-            $approvalId = $this->approvals->open($organization, $actor, 'Purchase order '.$reference);
 
             $order = PurchaseOrder::create([
                 'organization_id' => $organization->id,
                 'vendor_id' => $data['vendor_id'],
                 'project_id' => $data['project_id'],
                 'reference' => $reference,
-                'approval_id' => $approvalId,
+                'approval_id' => null,
                 'status' => 'draft',
                 'currency' => Str::upper(trim($data['currency'])),
                 'ordered_on' => $orderedOn,
             ]);
 
             foreach ($data['lines'] as $line) {
-                $qty = (float) $line['quantity'];
-                if ($qty <= 0) {
-                    throw ValidationException::withMessages(['lines' => 'Quantity must be greater than zero.']);
+                $qty = self::fixedDecimal($line['quantity'], 14, 6);
+                $price = self::fixedDecimal($line['unit_price'], 16, 4);
+                if (! preg_match('/[1-9]/', $qty)) {
+                    throw ValidationException::withMessages(['lines' => __('Quantity must be greater than zero.')]);
                 }
                 PurchaseLine::create([
                     'organization_id' => $organization->id,
                     'order_id' => $order->id,
                     'description' => trim($line['description']),
-                    'quantity' => number_format($qty, 6, '.', ''),
-                    'unit_price' => number_format(max(0.0, (float) $line['unit_price']), 4, '.', ''),
+                    'quantity' => $qty,
+                    'unit_price' => $price,
                 ]);
             }
 
             $this->audit->record($organization, $actor, 'operations.po.created', 'purchase_order', $order->id, [
                 'reference' => $reference,
-                'approval_id' => $approvalId,
+                'approval_id' => null,
             ]);
 
             return $order;
         });
+    }
+
+    private static function fixedDecimal(string|float|int $value, int $wholeDigits, int $scale): string
+    {
+        $raw = trim((string) $value);
+        if (! preg_match('/^(\d+)(?:\.(\d+))?$/D', $raw, $parts)) {
+            throw ValidationException::withMessages(['lines' => __('Enter a valid non-negative decimal.')]);
+        }
+        $whole = ltrim($parts[1], '0') ?: '0';
+        $fraction = $parts[2] ?? '';
+        if (strlen($whole) > $wholeDigits || strlen($fraction) > $scale) {
+            throw ValidationException::withMessages(['lines' => __('The quantity or unit price exceeds the supported precision.')]);
+        }
+
+        return $whole.'.'.str_pad($fraction, $scale, '0');
     }
 }

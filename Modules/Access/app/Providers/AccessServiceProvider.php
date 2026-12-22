@@ -14,6 +14,7 @@ use App\Contracts\Access\OrganizationLocations;
 use App\Contracts\Access\OrganizationProvisioning;
 use App\Contracts\Access\OrganizationUnits;
 use App\Contracts\Access\PendingApprovals;
+use App\Contracts\Access\ProcurementApprovals;
 use App\Contracts\Calendar\AccountingYears;
 use App\Contracts\Calendar\CompanyReportingYears;
 use App\Models\Organization;
@@ -33,6 +34,7 @@ use Modules\Access\Services\Contracts\LegalEntityDirectory;
 use Modules\Access\Services\Contracts\LocationDirectory;
 use Modules\Access\Services\Contracts\OrganizationProvisioner;
 use Modules\Access\Services\Contracts\OrganizationUnitDirectory;
+use Modules\Access\Services\Contracts\ProcurementApprovalDirectory;
 use Modules\Access\Services\Contracts\ProfileMemberDirectory;
 use Modules\Access\Services\MembershipRoleDirectory;
 use Nwidart\Modules\Support\ModuleServiceProvider;
@@ -69,6 +71,7 @@ class AccessServiceProvider extends ModuleServiceProvider
         AccessControl::class => AccessContext::class,
         AuditTrail::class => AuditLogger::class,
         Approvals::class => ApprovalDirectory::class,
+        ProcurementApprovals::class => ProcurementApprovalDirectory::class,
         OrganizationUnits::class => OrganizationUnitDirectory::class,
         OrganizationLocations::class => LocationDirectory::class,
         ApprovalDecisions::class => ApprovalDecisionDesk::class,

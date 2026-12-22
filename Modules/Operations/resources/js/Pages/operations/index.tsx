@@ -1,7 +1,8 @@
-import { Head } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { BadgeCheck, CircleDollarSign, Plus, ShoppingCart } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/v11/Button';
+import { Combobox } from '@/components/v11/Controls';
 import { HelpTip } from '@/components/v11/HelpTip';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
@@ -23,6 +24,8 @@ type Order = {
     status: string;
     approval_status: string;
     total: string;
+    canSubmit: boolean;
+    canReview: boolean;
 };
 
 type Props = {
@@ -31,6 +34,7 @@ type Props = {
     vendors: { id: number; name: string }[];
     projects: { id: number; name: string }[];
     canManage: boolean;
+    reviewerChoices: { id: number; name: string }[];
 };
 
 const statusLabel = (s: string) =>
@@ -42,11 +46,13 @@ export default function OperationsIndex({
     vendors,
     projects,
     canManage,
+    reviewerChoices,
 }: Props) {
     const formatter = useFormat();
     const { t } = useT();
     const base = `/work/${organization.slug}/operations`;
     const [creating, setCreating] = useState(false);
+    const [reviewOrder, setReviewOrder] = useState<string | null>(null);
 
     const approvedCount = orders.filter(
         (o) =>
@@ -93,8 +99,8 @@ export default function OperationsIndex({
             currency: field(d, 'currency') || organization.currency,
             ordered_on: field(d, 'ordered_on') || today(),
             description,
-            quantity: Number(field(d, 'quantity')) || 1,
-            unit_price: Number(field(d, 'unit_price')) || 0,
+            quantity: field(d, 'quantity'),
+            unit_price: field(d, 'unit_price'),
         });
     };
 
@@ -168,6 +174,27 @@ export default function OperationsIndex({
                     title={t('Order register')}
                     rows={orders.map((o) => ({ ...o, id: String(o.id) }))}
                     empty={t('No purchase orders recorded yet.')}
+                    actions={(row) => [
+                        ...(row.canSubmit
+                            ? [
+                                  {
+                                      label: t('Submit for review'),
+                                      run: () => setReviewOrder(row.id),
+                                  },
+                              ]
+                            : []),
+                        ...(row.canReview
+                            ? [
+                                  {
+                                      label: t('Review order'),
+                                      run: () =>
+                                          router.visit(
+                                              `${base}/orders/${row.id}/review`,
+                                          ),
+                                  },
+                              ]
+                            : []),
+                    ]}
                     columns={[
                         {
                             key: 'reference',
@@ -228,10 +255,54 @@ export default function OperationsIndex({
                     ]}
                 />
 
+                {reviewOrder !== null && (
+                    <Editor
+                        title={t('Submit for review')}
+                        button={t('Submit for review')}
+                        close={() => setReviewOrder(null)}
+                        save={async (d) => {
+                            const reviewer = field(d, 'reviewer_id');
+                            if (!reviewer)
+                                throw new Error(
+                                    t(
+                                        'Choose an independent eligible reviewer.',
+                                    ),
+                                );
+                            return submit(
+                                'post',
+                                `${base}/orders/${reviewOrder}/submit-for-review`,
+                                { reviewer_id: Number(reviewer) },
+                            );
+                        }}
+                    >
+                        <label>
+                            {t('Reviewer')}
+                            <Combobox
+                                name="reviewer_id"
+                                label={t('Reviewer')}
+                                required
+                                defaultValue=""
+                                placeholder={t('Choose reviewer')}
+                                options={reviewerChoices.map((reviewer) => ({
+                                    label: reviewer.name,
+                                    value: String(reviewer.id),
+                                }))}
+                            />
+                        </label>
+                        {!reviewerChoices.length && (
+                            <p>
+                                {t(
+                                    'No independent reviewer is available. Ask an access administrator.',
+                                )}
+                            </p>
+                        )}
+                    </Editor>
+                )}
+
                 {creating && (
                     <Editor
                         title={t('New purchase order')}
-                        button={t('Submit purchase order')}
+                        button={t('Save draft')}
                         save={saveOrder}
                         close={() => setCreating(false)}
                     >

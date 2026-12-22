@@ -225,16 +225,16 @@ function buildSections(
         },
         {
             name: t('Operations'),
-            links: [
-                {
-                    key: 'procurement',
-                    exactOnly: true,
-                    label: t('Procurement'),
-                    href: work('operations'),
-                    icon: ShoppingCart,
-                },
-                ...(org && canViewProcessHealth
+            links:
+                org && canViewProcessHealth
                     ? [
+                          {
+                              key: 'procurement',
+                              exactOnly: true,
+                              label: t('Procurement'),
+                              href: work('operations'),
+                              icon: ShoppingCart,
+                          },
                           {
                               key: 'process-health',
                               label: t('Process health'),
@@ -243,8 +243,7 @@ function buildSections(
                               ownHeading: true,
                           },
                       ]
-                    : []),
-            ],
+                    : [],
         },
         ...(org && canReadFinance
             ? [

@@ -186,11 +186,15 @@ export function AppSidebar() {
                                 },
                             ]
                           : []),
-                      {
-                          title: 'Procurement',
-                          href: `/work/${activeOrg.slug}/operations`,
-                          icon: ShoppingCart,
-                      },
+                      ...(workspace.navigation?.canViewProcessHealth
+                          ? [
+                                {
+                                    title: 'Procurement',
+                                    href: `/work/${activeOrg.slug}/operations`,
+                                    icon: ShoppingCart,
+                                },
+                            ]
+                          : []),
                   ]
                 : [],
         },
