@@ -1,18 +1,23 @@
 import { useFormat, type Formatter } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { Head, router, useForm } from '@inertiajs/react';
 import {
     CalendarDays,
+    Clock,
     Check,
     Globe,
+    Megaphone,
     Plus,
     Send,
     X,
-    type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Button } from '@/components/v11/Button';
+import { Panel } from '@/components/v11/Panel';
 import { DataTable } from '@/components/v11/DataTable';
 import { HelpTip } from '@/components/v11/HelpTip';
 import { actionIcons } from '@/components/v11/actionIcons';
+import '../../../css/marketing.css';
 
 type Article = {
     id: number;
@@ -39,42 +44,6 @@ type Props = {
 
 const date = (formatter: Formatter, iso: string) =>
     iso ? formatter.date(iso.slice(0, 10)) : '—';
-function Metrics({
-    items,
-}: {
-    items: [string, number | string, LucideIcon][];
-}) {
-    return (
-        <div className="op-metrics">
-            {items.map(([label, n, Icon]) => (
-                <div key={label}>
-                    <Icon size={19} />
-                    <span>{label}</span>
-                    <strong>{n}</strong>
-                </div>
-            ))}
-        </div>
-    );
-}
-function Strip({
-    children,
-    caption,
-    title,
-}: {
-    children: ReactNode;
-    caption: string;
-    title: string;
-}) {
-    return (
-        <div className="op-strip">
-            <p>
-                <strong>{title}</strong>{' '}
-                <HelpTip label={title}>{caption}</HelpTip>
-            </p>
-            {children}
-        </div>
-    );
-}
 function Tag({ children }: { children: string }) {
     const good = ['Approved', 'Paid', 'Published', 'Complete', 'Done'].includes(
         children,
@@ -94,42 +63,6 @@ function Tag({ children }: { children: string }) {
         </span>
     );
 }
-function Panel({
-    title,
-    tools,
-    children,
-}: {
-    title: string;
-    tools?: ReactNode;
-    children: ReactNode;
-}) {
-    return (
-        <section className="op-panel">
-            <header>
-                <h2>{title}</h2>
-                {tools}
-            </header>
-            {children}
-        </section>
-    );
-}
-function Action({
-    onClick,
-    icon: Icon,
-    children,
-}: {
-    onClick: () => void;
-    icon: LucideIcon;
-    children: string;
-}) {
-    return (
-        <button className="op-btn op-main" onClick={onClick}>
-            <Icon size={16} />
-            {children}
-        </button>
-    );
-}
-
 function Editor({
     current,
     articles,
@@ -280,6 +213,7 @@ export default function MarketingIndex({
     canManage,
 }: Props) {
     const formatter = useFormat();
+    const { t } = useT();
     const root = '/work/' + organization.slug;
     const base = root + '/marketing/campaigns';
     const [edit, setEdit] = useState<Campaign>();
@@ -297,6 +231,9 @@ export default function MarketingIndex({
     const shown = campaigns
         .map((c) => ({ ...c, id: String(c.id) }))
         .sort((a, b) => a.starts.localeCompare(b.starts));
+    const isOverdue = (campaign: Campaign) =>
+        campaign.status !== 'Complete' && campaign.starts < today;
+    const overdue = shown.filter(isOverdue);
     const byId = new Map(articles.map((a) => [a.id, a]));
     const article = (c: Campaign) => byId.get(c.article_id ?? 0);
     const cms = (id?: number | null) =>
@@ -326,49 +263,106 @@ export default function MarketingIndex({
     const move = (c: Campaign, status: Campaign['status']) =>
         post('/' + c.id + '/status', { status: status.toLowerCase() });
     return (
-        <div className="op">
-            <Head title={`Marketing — ${organization.name}`} />
-            <Strip
-                title="Campaign planning"
-                caption="Plan campaigns around journal articles. Updating a campaign here does not publish it on another platform."
-            >
+        <div className="op mk-overview" data-workspace="marketing">
+            <Head title={`${t('Marketing')} — ${organization.name}`} />
+            <header className="mk-head">
+                <div>
+                    <span className="v-icon-tile">
+                        <Megaphone size={22} aria-hidden="true" />
+                    </span>
+                    <h1>{t('Campaign planning')}</h1>
+                    <HelpTip label={t('Campaign planning')}>
+                        {t(
+                            'Plan campaigns around journal articles. Updating a campaign here does not publish it on another platform.',
+                        )}
+                    </HelpTip>
+                </div>
                 {canManage && articles.length ? (
-                    <Action icon={Plus} onClick={() => plan()}>
-                        New campaign
-                    </Action>
+                    <Button variant="primary" onClick={() => plan()}>
+                        <Plus size={16} aria-hidden="true" />{' '}
+                        {t('New campaign')}
+                    </Button>
                 ) : (
-                    <Action icon={Plus} onClick={() => cms()}>
-                        Open CMS
-                    </Action>
+                    <Button onClick={() => cms()}>{t('Open CMS')}</Button>
                 )}
-            </Strip>
-            <Metrics
-                items={[
-                    [
-                        'Planned',
-                        campaigns.filter((c) => c.status === 'Planned').length,
-                        CalendarDays,
-                    ],
-                    [
-                        'Ready to publish',
-                        campaigns.filter((c) => c.status === 'Ready').length,
-                        Send,
-                    ],
-                    [
-                        'Completed',
-                        campaigns.filter((c) => c.status === 'Complete').length,
-                        Check,
-                    ],
-                ]}
-            />
-            <h2>Campaign schedule</h2>
+            </header>
+            <div className="mk-metrics" aria-live="polite">
+                {[
+                    {
+                        label: t('Overdue campaigns'),
+                        icon: Clock,
+                        count: overdue.length,
+                        tone: overdue.length ? 'tone-warning' : '',
+                    },
+                    {
+                        label: t('Planned'),
+                        icon: CalendarDays,
+                        count: campaigns.filter((c) => c.status === 'Planned')
+                            .length,
+                    },
+                    {
+                        label: t('Ready to publish'),
+                        icon: Send,
+                        count: campaigns.filter((c) => c.status === 'Ready')
+                            .length,
+                    },
+                    {
+                        label: t('Completed'),
+                        icon: Check,
+                        count: campaigns.filter((c) => c.status === 'Complete')
+                            .length,
+                        tone: 'tone-success',
+                    },
+                ].map(({ label, icon: Icon, count, tone }) => (
+                    <div className="mk-metric" key={label}>
+                        <span className={`v-icon-tile is-sm ${tone ?? ''}`}>
+                            <Icon size={17} aria-hidden="true" />
+                        </span>
+                        <div>
+                            <p>{label}</p>
+                            <strong>{formatter.number(count)}</strong>
+                        </div>
+                    </div>
+                ))}
+            </div>
+            {overdue.length > 0 && (
+                <Panel
+                    className="mk-attention"
+                    title={t('Review overdue campaigns')}
+                >
+                    <ul>
+                        {overdue.slice(0, 3).map((c) => (
+                            <li key={c.id}>
+                                <div>
+                                    <strong id={`mk-overdue-${c.id}`}>
+                                        {c.name}
+                                    </strong>
+                                    <small>
+                                        {c.channel} ·{' '}
+                                        {date(formatter, c.starts)}
+                                    </small>
+                                </div>
+                                {canManage && (
+                                    <Button
+                                        size="sm"
+                                        aria-describedby={`mk-overdue-${c.id}`}
+                                        onClick={() => setEdit(c)}
+                                    >
+                                        {t('Edit campaign')}
+                                    </Button>
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+                </Panel>
+            )}
             {error && (
                 <p role="alert" className="op-error">
                     {error}
                 </p>
             )}
             <DataTable
-                title="Campaigns"
+                title={t('Campaign schedule')}
                 rows={shown}
                 empty="Choose an article below and plan a campaign."
                 columns={[
@@ -379,12 +373,11 @@ export default function MarketingIndex({
                         render: (c) => (
                             <div>
                                 <strong>{c.name}</strong>
-                                {c.status !== 'Complete' &&
-                                    c.starts < today && (
-                                        <small className="op-error">
-                                            Overdue
-                                        </small>
-                                    )}
+                                {isOverdue(c) && (
+                                    <small className="op-error">
+                                        {t('Overdue')}
+                                    </small>
+                                )}
                             </div>
                         ),
                     },
@@ -531,10 +524,11 @@ export default function MarketingIndex({
                 }
             />
             <Panel
-                title="Journal content"
-                tools={
+                className="mk-journal op-panel"
+                title={t('Journal content')}
+                actions={
                     <button className="op-link" onClick={() => cms()}>
-                        Open content manager
+                        {t('Open content manager')}
                     </button>
                 }
             >

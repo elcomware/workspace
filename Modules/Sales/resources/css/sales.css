@@ -1209,3 +1209,132 @@
         min-height: 40px;
     }
 }
+
+.sales-root .sales-overview-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-inline-size: 0;
+}
+
+.sales-root .sales-overview-heading h1 {
+    margin: 0;
+    font-size: calc(var(--fs-xl) * 1.2);
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+}
+
+.sales-overview,
+.sales-overview-metrics {
+    display: grid;
+    gap: 0.65rem;
+    min-inline-size: 0;
+}
+
+.sales-overview-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.sales-overview-metric {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding: 0.7rem;
+    border-radius: var(--r-md);
+    background: var(--surface);
+    box-shadow: var(--cut-frame);
+}
+
+.sales-overview-metric > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.sales-overview-metric p {
+    margin: 0 0 0.15rem;
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+}
+
+.sales-overview-metric strong {
+    display: block;
+    font-size: var(--fs-lg);
+    font-variant-numeric: tabular-nums;
+}
+
+.sales-followups ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: 0.4rem;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.sales-followup {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    height: 100%;
+    padding: 0.5rem 0.65rem;
+    border-radius: var(--r-sm);
+    background: var(--ws-softer);
+    box-shadow: var(--cut-well);
+    color: var(--ink);
+    text-align: start;
+}
+
+.sales-followup:hover {
+    background: var(--ws-soft);
+}
+
+.sales-followup > span {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.sales-followup small,
+.sales-followup time {
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+}
+
+.sales-followup small {
+    display: block;
+}
+
+.sales-followup svg {
+    flex: none;
+    color: var(--ws);
+}
+
+@container (max-width: 780px) {
+    .sales-overview-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@container (max-width: 370px) {
+    .sales-overview-metric {
+        flex-direction: column;
+        gap: 0.3rem;
+    }
+}
+
+.sales-root
+    .sales-pipeline-head:has(.sales-overview-heading)
+    .sales-toggle
+    .sales-icon[aria-pressed='true'] {
+    background: var(--chip);
+    box-shadow: var(--cut-pressed);
+    color: var(--ink);
+}
+
+/* The pipeline has a visible semantic heading; retain the shell heading for record details. */
+@media screen {
+    .ws-root .ws-canvas:has(.sales-overview-heading) > .ws-heading {
+        display: none;
+    }
+}

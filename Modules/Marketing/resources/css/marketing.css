@@ -1,0 +1,108 @@
+.mk-overview {
+    container-type: inline-size;
+}
+
+.mk-head,
+.mk-head > div {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+    min-width: 0;
+}
+
+.mk-head {
+    justify-content: space-between;
+}
+
+.op.mk-overview .mk-head h1 {
+    font-size: calc(var(--fs-xl) * 1.2);
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+    margin: 0;
+}
+
+.mk-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.65rem;
+}
+
+.mk-metric {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding: 0.7rem;
+    min-width: 0;
+    background: var(--surface);
+    border-radius: var(--r-md);
+    box-shadow: var(--cut-frame);
+}
+
+.mk-metric p {
+    margin: 0 0 0.15rem;
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+    overflow-wrap: anywhere;
+}
+
+.mk-metric strong {
+    font-size: var(--fs-lg);
+    font-variant-numeric: tabular-nums;
+}
+
+.mk-attention ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 0.45rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.mk-attention li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.6rem;
+    padding: 0.55rem 0.65rem;
+    background: var(--ws-softer);
+    box-shadow: var(--cut-well);
+    border-radius: var(--r-sm);
+}
+
+.mk-attention li > div {
+    display: grid;
+    gap: 0.1rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.mk-attention small {
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+}
+
+.mk-journal .op-row {
+    flex-wrap: wrap;
+}
+
+@container (max-width: 710px) {
+    .mk-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@container (max-width: 355px) {
+    .mk-metric {
+        flex-direction: column;
+    }
+}
+
+/* Campaign planning already renders its visible semantic page title. */
+@media screen {
+    .ws-root .ws-canvas:has(> .mk-overview) > .ws-heading {
+        display: none;
+    }
+}
