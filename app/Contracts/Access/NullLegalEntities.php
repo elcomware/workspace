@@ -18,4 +18,9 @@ final class NullLegalEntities implements LegalEntities
     {
         return null;
     }
+
+    public function lock(int $organizationId, ?int $id): ?LegalEntitySummary
+    {
+        return null;
+    }
 }

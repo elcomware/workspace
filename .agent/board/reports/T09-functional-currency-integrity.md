@@ -1,0 +1,11 @@
+# T09 · Protect an entity's functional currency
+
+Changing an entity's functional currency directly or through a country change can previously relabel historic amounts and allow new postings in a different denomination. A scoped Finance evidence contract now blocks changes after any journal history (including drafts/void), invoice, fixed asset or configured bank account exists. An empty chart or fiscal calendar alone does not freeze the functional currency. Same-currency changes remain valid, and empty entities can still change. Settings audit includes previous and new ISO codes.
+
+Settings change, posting, new invoice draft and issuance serialize on the same tenant legal-entity row. Entity locks precede journal period and invoice/draft locks; multi-entity issue acquires them in ascending order. New draft uses the locked entity currency, not organisation defaults; legacy mismatched drafts/history deny new recording or issue rather than alter or relabel prior records. No data is migrated, converted or erased.
+
+## Verified
+
+Actual isolated PostgreSQL 17: 11 tests passed, 126 assertions (T09 plus P&L). Two independently running app processes exercised both race directions. A first uncommitted XOF posting held the entity lock; PostgreSQL wait_event_type=Lock observed for concurrent currency change, then the edit correctly rejected financial evidence after commit. An empty-entity XAF currency change held the lock; concurrent stale XOF post waited and then rejected after reading committed currency. Temporary cluster was stopped and removed. Broad SQLite Finance and Access legal entities: 64 passed, 671 assertions, one intentional PG-only skip. Scoped PHPStan and Pint passed.
+
+Existing P&L legacy mismatch test now deliberately seeds a synthetic inconsistent historical record directly, because the ordinary settings route can no longer produce that condition. No production P&L code was changed. Existing combined readers outside the management statement need additional visible legacy integrity checks; no guarantee about raw SQL or seeders bypassing these application locks. FX conversion/group consolidation, verified rates and statutory disclosures remain separate. No production data or rate invented.

@@ -5,6 +5,7 @@ namespace Modules\Finance\Actions;
 use App\Contracts\Access\AuditTrail;
 use App\Contracts\Access\LegalEntities;
 use App\Contracts\Access\LegalEntitySummary;
+use App\Contracts\Finance\EntityMonetaryEvidence;
 use App\Contracts\Numbering\ReferenceNumbers;
 use App\Models\Membership;
 use App\Models\Organization;
@@ -43,6 +44,7 @@ final class PostJournalEntry
         private readonly ReferenceNumbers $numbers,
         private readonly LegalEntities $entities,
         private readonly FiscalCalendar $calendar,
+        private readonly EntityMonetaryEvidence $evidence,
     ) {}
 
     /**
@@ -67,15 +69,11 @@ final class PostJournalEntry
             throw ValidationException::withMessages(['entry' => 'Only a draft entry can be changed.']);
         }
 
-        $entity = $this->entity($organization, $data['legal_entity_id'] ?? $draft?->legal_entity_id);
         $journal = Str::upper(trim((string) ($data['journal'] ?? 'OD')));
         if (! in_array($journal, self::JOURNALS, true)) {
             throw ValidationException::withMessages(['journal' => 'Choose a journal: sales, purchases, bank, cash or miscellaneous.']);
         }
         $currency = Str::upper(trim($data['currency']));
-        if ($currency !== $entity->currency) {
-            throw ValidationException::withMessages(['currency' => 'This entry is in '.$currency.' but '.$entity->name.' keeps its books in '.$entity->currency.'.']);
-        }
         $description = trim($data['description']);
         if ($description === '') {
             throw ValidationException::withMessages(['description' => 'Describe the entry in a few words.']);
@@ -89,12 +87,21 @@ final class PostJournalEntry
             $credits = Money::add($credits, $line['credit']);
         }
         if (! $asDraft && Money::cmp($debits, $credits) !== 0) {
-            throw ValidationException::withMessages(['lines' => 'Debits and credits must be equal. The difference is '.Money::words(Money::abs(Money::sub($debits, $credits)), $entity->currency).'.']);
+            throw ValidationException::withMessages(['lines' => 'Debits and credits must be equal. The difference is '.Money::words(Money::abs(Money::sub($debits, $credits)), $currency).'.']);
         }
 
         $txDate = Carbon::parse($data['transaction_date'])->toDateString();
 
-        return DB::transaction(function () use ($organization, $actor, $data, $draft, $entity, $journal, $currency, $description, $lines, $txDate, $asDraft): JournalEntry {
+        return DB::transaction(function () use ($organization, $actor, $data, $draft, $journal, $currency, $description, $lines, $txDate, $asDraft): JournalEntry {
+            // Lock entity before the fiscal period/draft, then validate against
+            // the currency observed after any concurrent settings change.
+            $entity = $this->lockedEntity($organization, $data['legal_entity_id'] ?? $draft?->legal_entity_id);
+            if ($currency !== $entity->currency) {
+                throw ValidationException::withMessages(['currency' => 'This entry is in '.$currency.' but '.$entity->name.' keeps its books in '.$entity->currency.'.']);
+            }
+            if ($this->evidence->hasCurrencyMismatch($organization->id, $entity->id, $entity->currency)) {
+                throw ValidationException::withMessages(['currency' => __('Existing financial records use another currency. Review this entity’s books before recording new amounts.')]);
+            }
             $period = $this->period($organization, $entity, $data['period_id'] ?? null, $txDate);
             $this->checkAccounts($organization, $entity, $lines);
 
@@ -153,9 +160,9 @@ final class PostJournalEntry
         });
     }
 
-    private function entity(Organization $organization, ?int $entityId): LegalEntitySummary
+    private function lockedEntity(Organization $organization, ?int $entityId): LegalEntitySummary
     {
-        $entity = $entityId !== null ? $this->entities->find($organization->id, $entityId) : $this->entities->primary($organization->id);
+        $entity = $this->entities->lock($organization->id, $entityId);
         if (! $entity instanceof LegalEntitySummary) {
             throw ValidationException::withMessages(['entity' => 'Choose the legal entity this entry belongs to.']);
         }

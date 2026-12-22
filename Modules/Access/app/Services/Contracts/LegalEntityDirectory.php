@@ -4,6 +4,8 @@ namespace Modules\Access\Services\Contracts;
 
 use App\Contracts\Access\LegalEntities;
 use App\Contracts\Access\LegalEntitySummary;
+use Illuminate\Support\Facades\DB;
+use LogicException;
 use Modules\Access\Models\LegalEntity;
 
 final class LegalEntityDirectory implements LegalEntities
@@ -38,6 +40,19 @@ final class LegalEntityDirectory implements LegalEntities
             ->where('organization_id', $organizationId)
             ->whereKey($id)
             ->first();
+
+        return $entity instanceof LegalEntity ? $this->summary($entity) : null;
+    }
+
+    public function lock(int $organizationId, ?int $id): ?LegalEntitySummary
+    {
+        if (DB::transactionLevel() === 0) {
+            throw new LogicException('A legal entity lock requires an active transaction.');
+        }
+
+        $query = LegalEntity::query()->where('organization_id', $organizationId);
+        $entity = ($id === null ? $query->where('is_primary', true) : $query->whereKey($id))
+            ->lockForUpdate()->first();
 
         return $entity instanceof LegalEntity ? $this->summary($entity) : null;
     }

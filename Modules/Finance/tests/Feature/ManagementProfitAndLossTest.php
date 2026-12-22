@@ -144,7 +144,8 @@ final class ManagementProfitAndLossTest extends TestCase
     {
         [$owner, $org, $actor, $entity, $ids] = $this->pnlBooks();
         $this->pnlPost($org, $actor, $entity, $ids['521'], $ids['706'], '2025-02-01', '80');
-        app(UpdateLegalEntity::class)->handle($org, $actor, LegalEntity::query()->whereKey($entity)->firstOrFail(), ['currency' => 'XAF']);
+        // Simulate a persisted pre-guard currency mismatch without using current settings.
+        DB::table('legal_entities')->where('id', $entity)->update(['currency' => 'XAF']);
 
         $base = "/work/{$org->slug}/finance";
         $query = '?from=2026-02-01&to=2026-02-28';
