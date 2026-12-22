@@ -10,14 +10,14 @@ final class OverviewData
     public function __construct(private readonly LedgerReports $reports) {}
 
     /** @return array<string, mixed> */
-    public function forEntity(int $organizationId, int $entityId, string $today, int $fiscalStartMonth): array
+    public function forEntity(int $organizationId, int $entityId, string $today, int $fiscalStartMonth, ?string $expectedCurrency = null): array
     {
         $yearStart = FiscalCalendar::yearStart($today, $fiscalStartMonth)->toDateString();
 
         return [
-            'headline' => $this->reports->headline($organizationId, $entityId, $today, $yearStart),
+            'headline' => $this->reports->headline($organizationId, $entityId, $today, $yearStart, $expectedCurrency),
             'yearStart' => $yearStart,
-            'cashByMonth' => $this->reports->cashByMonth($organizationId, $entityId, $today),
+            'cashByMonth' => $this->reports->cashByMonth($organizationId, $entityId, $today, expectedCurrency: $expectedCurrency),
             'attention' => $this->attention($organizationId, $entityId, $today),
             'recent' => $this->recent($organizationId, $entityId),
         ];

@@ -31,7 +31,7 @@ final class JournalList
                 ->whereColumn('f.entry_id', 'e.id')->whereColumn('f.organization_id', 'e.organization_id')->where('f.ledger_account_id', $accountId)));
 
         $rowsSql = (clone $base)->selectRaw(
-            'e.id, e.reference, e.transaction_date as date, e.description, e.journal_code as journal, e.posted_by, e.period_id, e.reversal_of_id,'
+            'e.id, e.reference, e.transaction_date as date, e.description, e.journal_code as journal, e.currency, e.posted_by, e.period_id, e.reversal_of_id,'
             ." CASE WHEN e.status = 'void' THEN 'discarded'"
             ." WHEN e.status = 'posted' AND EXISTS (SELECT 1 FROM journal_entries r WHERE r.organization_id = e.organization_id AND r.reversal_of_id = e.id AND r.status = 'posted') THEN 'reversed'"
             .' ELSE e.status END as state,'
@@ -75,6 +75,7 @@ final class JournalList
                 'description' => $item->description,
                 'journal' => $item->journal,
                 'amount' => Money::of($item->amount),
+                'currency' => $item->currency,
                 'state' => $item->state,
                 'postedBy' => $item->posted_by !== null ? (int) $item->posted_by : null,
                 'reversalOf' => $item->reversal_of_id !== null ? (int) $item->reversal_of_id : null,

@@ -24,8 +24,13 @@ final class ChartData
     public function accounts(Organization $organization, LegalEntitySummary $entity, string $asAt): array
     {
         $accounts = LedgerAccount::query()->ofEntity($organization->id, $entity->id)->orderBy('code')->get();
-        $sums = $this->reports->sums($organization->id, $entity->id, '1900-01-01', $asAt);
-        $blockers = $this->active->blockers($organization, $entity->id);
+        $sums = $this->reports->sums($organization->id, $entity->id, '1900-01-01', $asAt, $entity->currency);
+        try {
+            $blockers = $this->active->blockers($organization, $entity->id);
+        } catch (ReportCurrencyMismatch $issue) {
+            // Future mismatches can block deactivation without invalidating today's balances.
+            $blockers = array_fill_keys($accounts->modelKeys(), $issue->getMessage());
+        }
 
         // Net debit per account, rolled up into the accounts above it.
         $net = [];

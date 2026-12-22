@@ -10,6 +10,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\Finance\Models\LedgerAccount;
 use Modules\Finance\Services\LedgerReports;
 use Modules\Finance\Services\Money;
+use Modules\Finance\Services\ReportCurrencyMismatch;
 
 /** Deactivates an account that is not used, or activates it again. */
 final class SetAccountActive
@@ -55,8 +56,15 @@ final class SetAccountActive
         if (! $account instanceof LedgerAccount) {
             throw ValidationException::withMessages(['account' => 'The account was not found.']);
         }
-        if (! $active && ($why = $this->blockers($organization, $entityId)[$account->id] ?? null) !== null) {
-            throw ValidationException::withMessages(['account' => 'This account cannot be deactivated. '.$why]);
+        if (! $active) {
+            try {
+                $why = $this->blockers($organization, $entityId)[$account->id] ?? null;
+            } catch (ReportCurrencyMismatch $issue) {
+                throw ValidationException::withMessages(['account' => $issue->getMessage()]);
+            }
+            if ($why !== null) {
+                throw ValidationException::withMessages(['account' => 'This account cannot be deactivated. '.$why]);
+            }
         }
         $account->forceFill(['active' => $active])->save();
         $this->audit->record($organization, $actor, $active ? 'finance.account.activated' : 'finance.account.deactivated', 'ledger_account', $account->id, ['code' => $account->code]);

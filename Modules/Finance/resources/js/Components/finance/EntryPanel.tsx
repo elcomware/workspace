@@ -5,7 +5,7 @@ import { Button } from '@/components/v11/Button';
 import { DateField } from '@/components/v11/DateField';
 import { Panel } from '@/components/v11/Panel';
 import { useFormat } from '@/lib/format';
-import { financeUrl, useMoney, useSend } from './books';
+import { financeUrl, useSend } from './books';
 import { STATE_LABEL, journalName } from './types';
 import type { EntryDetail, FinanceShared } from './types';
 
@@ -21,7 +21,7 @@ type Props = {
 /** One entry: its lines, where it came from, what happened to it, and what can be done next. */
 export function EntryPanel({ entry, shared, base, close, edit, open }: Props) {
     const f = useFormat();
-    const money = useMoney(shared.entity.currency);
+    const money = (value: string) => f.decimal(value);
     const { send, busy, error } = useSend(base, shared.entity.id);
     const [reversing, setReversing] = useState(false);
     const [date, setDate] = useState(shared.today);
@@ -32,7 +32,7 @@ export function EntryPanel({ entry, shared, base, close, edit, open }: Props) {
     return (
         <Panel
             title={entry.isDraft ? 'Draft entry' : entry.reference}
-            description={`${f.date(entry.date)} · ${journalName(entry.journal)} · ${STATE_LABEL[entry.state] ?? entry.state}`}
+            description={`${f.date(entry.date)} · ${journalName(entry.journal)} · ${STATE_LABEL[entry.state] ?? entry.state} · ${entry.currency}`}
             actions={
                 <Button variant="icon" aria-label="Close entry" onClick={close}>
                     <X size={16} />

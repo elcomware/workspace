@@ -21,6 +21,7 @@ use Modules\Finance\Actions\SetAccountActive;
 use Modules\Finance\Models\FiscalPeriod;
 use Modules\Finance\Models\JournalEntry;
 use Modules\Finance\Services\FinanceEntities;
+use Modules\Finance\Services\InvalidLedgerRange;
 use Modules\Finance\Services\LedgerReports;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -137,15 +138,15 @@ final class BooksController
     {
         $this->viewer($request, $organization);
         $entity = $this->entities->current($request, $organization);
-        $request->validate(['account' => ['required', 'integer'], 'from' => ['required', 'date_format:Y-m-d'], 'to' => ['required', 'date_format:Y-m-d']]);
+        $request->validate(['account' => ['required', 'integer']]);
         $code = DB::table('ledger_accounts')->where('organization_id', $organization->id)->where('legal_entity_id', $entity->id)->where('id', $request->integer('account'))->value('code');
         abort_if($code === null, 404);
         $rows = $this->reports->ledgerExportRows(
             $organization->id,
             $entity->id,
             $request->integer('account'),
-            $request->string('from')->toString(),
-            $request->string('to')->toString(),
+            InvalidLedgerRange::input($request->input('from')),
+            InvalidLedgerRange::input($request->input('to')),
         )->map(static fn (array $r): array => [$r['date'], $r['journal'], $r['reference'], $r['description'], $r['debit'], $r['credit'], $r['balance']]);
 
         return $this->csv('general-ledger-'.$code.'.csv', ['Date', 'Journal', 'Reference', 'Description', 'Debit', 'Credit', 'Balance'], $rows);

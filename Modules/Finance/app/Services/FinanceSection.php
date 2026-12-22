@@ -57,7 +57,24 @@ final class FinanceSection
         $open = $request->integer('open') ?: null;
         $entry = $open !== null && in_array($section, ['journals', 'ledger'], true) ? $this->entryDetail->find($organization->id, $entity->id, $open) : null;
 
-        return $props + ['data' => $this->data($section, $request, $organization, $entity, $permissions, $today, $entry)];
+        try {
+            return $props + ['data' => $this->data($section, $request, $organization, $entity, $permissions, $today, $entry), 'reportIssue' => null];
+        } catch (ReportCurrencyMismatch|InvalidLedgerRange $issue) {
+            $yearStart = FiscalCalendar::yearStart($today, $entity->fiscalYearStartMonth)->toDateString();
+            $filters = match ($section) {
+                'ledger' => [
+                    'accountChoices' => $this->accountChoices($organization->id, $entity->id, false),
+                    'accountId' => $issue->accountId,
+                    'from' => InvalidLedgerRange::input($request->input('from', $yearStart)),
+                    'to' => $issue->through,
+                    'entry' => $entry,
+                ],
+                'trial-balance' => ['asAt' => $issue->through, 'yearStart' => $yearStart, 'hideEmpty' => $request->boolean('hide_empty', true)],
+                default => [],
+            };
+
+            return $props + ['data' => (object) $filters, 'reportIssue' => $issue->state()];
+        }
     }
 
     /**
@@ -71,10 +88,11 @@ final class FinanceSection
         $yearStart = FiscalCalendar::yearStart($today, $entity->fiscalYearStartMonth)->toDateString();
 
         return match ($section) {
-            'overview' => $this->overview->forEntity($org, $entity->id, $today, $entity->fiscalYearStartMonth),
+            'overview' => $this->overview->forEntity($org, $entity->id, $today, $entity->fiscalYearStartMonth, $entity->currency),
             'banking' => $this->banking->forEntity(
                 $org, $entity->id, $today,
                 in_array('finance.manage', $permissions, true) || in_array('access.manage', $permissions, true) ? $entity->currency : null,
+                $entity->currency,
             ),
             'assets' => $this->assets->forEntity($org, $entity->id),
             'periods' => $this->periods->forEntity($org, $entity->id) + ['today' => $today],
@@ -83,7 +101,7 @@ final class FinanceSection
             'reports' => ['billing' => $this->dashboard->billing($organization, $entity, $permissions, true)],
             'journals' => $this->journalsData($request, $organization, $entity) + ['entry' => $entry],
             'ledger' => $this->ledgerData($request, $organization, $entity, $yearStart, $today) + ['entry' => $entry],
-            'trial-balance' => $this->trialData($request, $org, $entity->id, $yearStart, $today),
+            'trial-balance' => $this->trialData($request, $org, $entity->id, $yearStart, $today, $entity->currency),
             default => [],
         };
     }
@@ -112,24 +130,25 @@ final class FinanceSection
     /** @return array<string, mixed> */
     private function ledgerData(Request $request, Organization $organization, LegalEntitySummary $entity, string $yearStart, string $today): array
     {
-        $from = $this->date($request->input('from'), $yearStart);
-        $to = $this->date($request->input('to'), $today);
+        $from = InvalidLedgerRange::input($request->input('from', $yearStart));
+        $to = InvalidLedgerRange::input($request->input('to', $today));
         $accountId = $request->integer('account') ?: null;
+        InvalidLedgerRange::check($entity->id, $accountId, $from, $to);
         $ledger = null;
         if ($accountId !== null && LedgerAccount::query()->ofEntity($organization->id, $entity->id)->whereKey($accountId)->exists()) {
-            $ledger = $this->reports->ledger($organization->id, $entity->id, $accountId, $from, $to, $request->integer('page', 1), 100);
+            $ledger = $this->reports->ledger($organization->id, $entity->id, $accountId, $from, $to, $request->integer('page', 1), 100, $entity->currency);
         }
 
         return ['accountChoices' => $this->accountChoices($organization->id, $entity->id, false), 'accountId' => $accountId, 'from' => $from, 'to' => $to, 'ledger' => $ledger];
     }
 
     /** @return array<string, mixed> */
-    private function trialData(Request $request, int $organizationId, int $entityId, string $yearStart, string $today): array
+    private function trialData(Request $request, int $organizationId, int $entityId, string $yearStart, string $today, string $currency): array
     {
         $asAt = $this->date($request->input('as_at'), $today);
         $hide = $request->boolean('hide_empty', true);
 
-        return ['trial' => $this->reports->trialBalance($organizationId, $entityId, $asAt, $yearStart, $hide), 'asAt' => $asAt, 'yearStart' => $yearStart, 'hideEmpty' => $hide];
+        return ['trial' => $this->reports->trialBalance($organizationId, $entityId, $asAt, $yearStart, $hide, $currency), 'asAt' => $asAt, 'yearStart' => $yearStart, 'hideEmpty' => $hide];
     }
 
     /** @return array<int, array{value: int, label: string, postable: bool, active: bool}> */
