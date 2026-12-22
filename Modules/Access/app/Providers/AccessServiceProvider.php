@@ -15,6 +15,7 @@ use App\Contracts\Access\OrganizationProvisioning;
 use App\Contracts\Access\OrganizationUnits;
 use App\Contracts\Access\PendingApprovals;
 use App\Contracts\Access\ProcurementApprovals;
+use App\Contracts\Access\ReviewScopeDirectory;
 use App\Contracts\Calendar\AccountingYears;
 use App\Contracts\Calendar\CompanyReportingYears;
 use App\Models\Organization;
@@ -33,6 +34,7 @@ use Modules\Access\Services\Contracts\DatabaseCompanyReportingYears;
 use Modules\Access\Services\Contracts\LegalEntityDirectory;
 use Modules\Access\Services\Contracts\LocationDirectory;
 use Modules\Access\Services\Contracts\OrganizationProvisioner;
+use Modules\Access\Services\Contracts\OrganizationReviewScopeDirectory;
 use Modules\Access\Services\Contracts\OrganizationUnitDirectory;
 use Modules\Access\Services\Contracts\ProcurementApprovalDirectory;
 use Modules\Access\Services\Contracts\ProfileMemberDirectory;
@@ -73,6 +75,7 @@ class AccessServiceProvider extends ModuleServiceProvider
         Approvals::class => ApprovalDirectory::class,
         ProcurementApprovals::class => ProcurementApprovalDirectory::class,
         OrganizationUnits::class => OrganizationUnitDirectory::class,
+        ReviewScopeDirectory::class => OrganizationReviewScopeDirectory::class,
         OrganizationLocations::class => LocationDirectory::class,
         ApprovalDecisions::class => ApprovalDecisionDesk::class,
         MemberDirectory::class => ProfileMemberDirectory::class,
