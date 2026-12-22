@@ -39,9 +39,14 @@ type Campaign = {
 };
 type Props = {
     organization: { slug: string; name: string };
-    campaigns: (Omit<Campaign, 'id'> & { id: number })[];
+    campaigns: (Omit<Campaign, 'id'> & {
+        id: number;
+        enquiries_count: number | null;
+        converted_count: number | null;
+    })[];
     articles: Article[];
     canManage: boolean;
+    attributionAvailable: boolean;
 };
 
 const date = (formatter: Formatter, iso: string) =>
@@ -213,6 +218,7 @@ export default function MarketingIndex({
     campaigns,
     articles,
     canManage,
+    attributionAvailable,
 }: Props) {
     const formatter = useFormat();
     const { t } = useT();
@@ -368,8 +374,16 @@ export default function MarketingIndex({
                     {error}
                 </p>
             )}
+            {!attributionAvailable && (
+                <p className="mk-results-unavailable">
+                    {t('Sales results unavailable.')}
+                </p>
+            )}
             <DataTable
                 title={t('Campaign schedule')}
+                help={t(
+                    'Enquiries attributed to each campaign and the opportunities they became.',
+                )}
                 rows={shown}
                 empty="Choose an article below and plan a campaign."
                 columns={[
@@ -380,6 +394,9 @@ export default function MarketingIndex({
                         render: (c) => (
                             <div>
                                 <strong>{c.name}</strong>
+                                <span className="mk-record-subtitle">
+                                    {c.channel} · {date(formatter, c.starts)}
+                                </span>
                                 {isOverdue(c) && (
                                     <small className="op-error">
                                         {t('Overdue')}
@@ -404,8 +421,27 @@ export default function MarketingIndex({
                         key: 'stage',
                         label: 'Status',
                         filter: true,
+                        phone: 'meta',
                         value: (c) => c.status,
                         render: (c) => <Tag>{c.status}</Tag>,
+                    },
+                    {
+                        key: 'enquiries_count',
+                        label: t('Enquiries'),
+                        value: (c) => c.enquiries_count ?? '',
+                        render: (c) => formatter.number(c.enquiries_count),
+                        align: 'right',
+                        phone: 'meta',
+                        sortable: attributionAvailable,
+                    },
+                    {
+                        key: 'converted_count',
+                        label: t('Opportunities'),
+                        value: (c) => c.converted_count ?? '',
+                        render: (c) => formatter.number(c.converted_count),
+                        align: 'right',
+                        phone: 'meta',
+                        sortable: attributionAvailable,
                     },
                     {
                         key: 'article',

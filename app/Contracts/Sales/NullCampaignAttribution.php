@@ -4,6 +4,11 @@ namespace App\Contracts\Sales;
 
 final class NullCampaignAttribution implements CampaignAttribution
 {
+    public function isAvailable(): bool
+    {
+        return false;
+    }
+
     public function byCampaign(int $organizationId): array
     {
         return [];

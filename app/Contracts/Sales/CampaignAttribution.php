@@ -11,6 +11,9 @@ use Illuminate\Container\Attributes\Bind;
 #[Bind(NullCampaignAttribution::class)]
 interface CampaignAttribution
 {
+    /** True when Sales is installed and can provide authoritative counts. */
+    public function isAvailable(): bool;
+
     /** @return array<int, CampaignResult> Keyed by campaign id; campaigns without enquiries are omitted. */
     public function byCampaign(int $organizationId): array;
 
