@@ -1,0 +1,111 @@
+<?php
+
+namespace Modules\Access\Actions;
+
+use App\Contracts\Access\AccessControl;
+use App\Contracts\Access\AuditTrail;
+use App\Contracts\Access\LegalEntities;
+use App\Models\Membership;
+use App\Models\Organization;
+use App\Models\User;
+use DateTimeImmutable;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+final class ManageGovernanceReview
+{
+    public function __construct(private readonly LegalEntities $entities, private readonly AccessControl $access, private readonly AuditTrail $audit) {}
+
+    public function create(Organization $org, Membership $actor, int $entity, string $title, string $effective, string $due, ?string $source): int
+    {
+        return DB::transaction(function () use ($org, $actor, $entity, $title, $effective, $due, $source): int {
+            $this->authorizeAndLock($org, $actor, $entity);
+            $this->dates($effective, $due);
+            $id = (int) DB::table('governance_review_items')->insertGetId(['organization_id' => $org->id, 'legal_entity_id' => $entity, 'title' => trim($title), 'created_by' => $actor->id, 'created_at' => now()]);
+            $this->append($org, $actor, $entity, $id, 1, $effective, $due, $source);
+            $this->audit->record($org, $actor, 'governance.review.created', 'governance_review_item', $id, ['entity_id' => $entity, 'due_on' => $due]);
+
+            return $id;
+        });
+    }
+
+    public function reschedule(Organization $org, Membership $actor, int $entity, int $itemId, int $base, string $effective, string $due, ?string $source): void
+    {
+        DB::transaction(function () use ($org, $actor, $entity, $itemId, $base, $effective, $due, $source): void {
+            $this->authorizeAndLock($org, $actor, $entity);
+            $this->lockItem($org, $entity, $itemId);
+            $latest = $this->revisions($org, $entity, $itemId)->orderByDesc('version')->first();
+            if ($latest === null || (int) $latest->id !== $base || $this->completed($org, $entity, $itemId)) {
+                throw ValidationException::withMessages(['base_revision_id' => __('The review changed or is already complete.')]);
+            }
+            $this->dates($effective, $due);
+            if ($latest->effective_on > today()->toDateString() || $effective <= $latest->effective_on) {
+                throw ValidationException::withMessages(['effective_on' => __('Choose a later effective date; resolve the scheduled revision first.')]);
+            }
+            $this->append($org, $actor, $entity, $itemId, (int) $latest->version + 1, $effective, $due, $source);
+            $this->audit->record($org, $actor, 'governance.review.rescheduled', 'governance_review_item', $itemId, ['entity_id' => $entity, 'due_on' => $due]);
+        });
+    }
+
+    public function complete(Organization $org, Membership $actor, int $entity, int $itemId, int $revisionId): void
+    {
+        DB::transaction(function () use ($org, $actor, $entity, $itemId, $revisionId): void {
+            $this->authorizeAndLock($org, $actor, $entity);
+            $this->lockItem($org, $entity, $itemId);
+            $effective = $this->revisions($org, $entity, $itemId)->where('effective_on', '<=', today()->toDateString())->orderByDesc('version')->first();
+            if ($effective === null || (int) $effective->id !== $revisionId || $this->completed($org, $entity, $itemId)) {
+                throw ValidationException::withMessages(['revision_id' => __('The effective review changed or is already complete.')]);
+            }
+            DB::table('governance_review_completions')->insert(['organization_id' => $org->id, 'legal_entity_id' => $entity, 'item_id' => $itemId, 'revision_id' => $revisionId, 'completed_by' => $actor->id, 'completed_at' => now()]);
+            $this->audit->record($org, $actor, 'governance.review.completed', 'governance_review_item', $itemId, ['entity_id' => $entity, 'revision_id' => $revisionId]);
+        });
+    }
+
+    private function authorizeAndLock(Organization $org, Membership $actor, int $entity): void
+    {
+        $user = User::findOrFail($actor->user_id);
+        abort_unless($actor->organization_id === $org->id && $user->hasVerifiedEmail() && $this->access->hasPermission($user, $org, 'access.manage'), 403);
+        $row = $this->entities->lock($org->id, $entity);
+        abort_unless($row !== null && $row->id === $entity, 404);
+        if ($row->status !== 'active') {
+            throw ValidationException::withMessages(['entity' => __('Choose an active legal entity.')]);
+        }
+    }
+
+    private function lockItem(Organization $org, int $entity, int $item): void
+    {
+        abort_unless(DB::table('governance_review_items')->where('organization_id', $org->id)->where('legal_entity_id', $entity)->where('id', $item)->lockForUpdate()->first() !== null, 404);
+    }
+
+    private function dates(string $effective, string $due): void
+    {
+        foreach (['effective_on' => $effective, 'due_on' => $due] as $key => $value) {
+            $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+            if ($date === false || $date->format('Y-m-d') !== $value || $value < '0001-01-01' || $value > '9999-12-31') {
+                throw ValidationException::withMessages([$key => __('Enter a valid date.')]);
+            }
+        }
+        if ($effective < today()->toDateString()) {
+            throw ValidationException::withMessages(['effective_on' => __('Choose today or a future effective date.')]);
+        }
+        if ($due < $effective) {
+            throw ValidationException::withMessages(['due_on' => __('Due date must not precede the effective date.')]);
+        }
+    }
+
+    private function revisions(Organization $org, int $entity, int $item): Builder
+    {
+        return DB::table('governance_review_revisions')->where('organization_id', $org->id)->where('legal_entity_id', $entity)->where('item_id', $item);
+    }
+
+    private function completed(Organization $org, int $entity, int $item): bool
+    {
+        return DB::table('governance_review_completions')->where('organization_id', $org->id)->where('legal_entity_id', $entity)->where('item_id', $item)->exists();
+    }
+
+    private function append(Organization $org, Membership $actor, int $entity, int $item, int $version, string $effective, string $due, ?string $source): void
+    {
+        DB::table('governance_review_revisions')->insert(['organization_id' => $org->id, 'legal_entity_id' => $entity, 'item_id' => $item, 'version' => $version, 'effective_on' => $effective, 'due_on' => $due, 'source_reference' => $source, 'recorded_by' => $actor->id, 'recorded_at' => now()]);
+    }
+}

@@ -428,6 +428,29 @@ function buildSections(
                 },
             ],
         },
+        ...(org && canManageControls
+            ? [
+                  {
+                      name: t('Governance'),
+                      links: [
+                          {
+                              key: 'settings-controls',
+                              ownHeading: true,
+                              label: t('Controls & evidence'),
+                              href: work('access/controls'),
+                              icon: ClipboardCheck,
+                          },
+                          {
+                              key: 'governance-review-calendar',
+                              ownHeading: true,
+                              label: t('Review calendar'),
+                              href: work('access/review-calendar'),
+                              icon: CalendarDays,
+                          },
+                      ],
+                  },
+              ]
+            : []),
         {
             name: t('Settings & tools'),
             links: [
@@ -452,17 +475,6 @@ function buildSections(
                     icon: ShieldCheck,
                     preserveWithinPage: true,
                 },
-                ...(org && canManageControls
-                    ? [
-                          {
-                              key: 'settings-controls',
-                              ownHeading: true,
-                              label: t('Controls & evidence'),
-                              href: work('access/controls'),
-                              icon: ClipboardCheck,
-                          },
-                      ]
-                    : []),
                 {
                     key: 'integrations',
                     label: t('Integrations'),

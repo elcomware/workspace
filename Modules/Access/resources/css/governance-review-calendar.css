@@ -1,0 +1,118 @@
+.governance-calendar {
+    display: grid;
+    gap: var(--ws-gap);
+    min-inline-size: 0;
+}
+
+.governance-calendar-header,
+.governance-calendar-header > div,
+.governance-calendar-scope,
+.governance-calendar-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--ws-gap);
+    justify-content: space-between;
+}
+
+.governance-calendar-header h1 {
+    font-size: var(--fs-xl);
+    margin: 0;
+}
+
+.governance-calendar-scope {
+    color: var(--quiet);
+}
+
+.governance-calendar-scope label {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ws-gap);
+    align-items: center;
+}
+
+.governance-review-history {
+    display: grid;
+    gap: var(--ws-gap);
+}
+
+.governance-history-row {
+    background: var(--canvas);
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-well);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--ws-gap);
+    padding: var(--ws-gap);
+    overflow-wrap: anywhere;
+}
+
+.governance-history-row > div {
+    display: grid;
+    gap: var(--ws-gap);
+}
+
+.governance-history-row small {
+    color: var(--quiet);
+}
+
+.governance-review-list {
+    display: grid;
+    gap: var(--ws-gap);
+}
+
+.governance-history-row .governance-calendar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-self: center;
+}
+
+.governance-entity {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--ws-gap);
+}
+.governance-calendar-scope form {
+    justify-content: flex-start;
+    flex: 1 1 230px;
+    max-inline-size: 340px;
+}
+.governance-calendar-scope input {
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    padding: 8px 10px;
+    flex: 1 1 120px;
+    min-inline-size: 0;
+}
+.governance-history-row.governance-review-entry {
+    display: grid;
+    grid-template-columns: minmax(160px, 1fr) minmax(150px, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+}
+.governance-review-entry > div {
+    gap: 4px;
+}
+@media (max-width: 900px) {
+    .governance-history-row.governance-review-entry {
+        grid-template-columns: 1fr 1fr;
+    }
+    .governance-review-entry .governance-calendar-actions {
+        grid-column: 1 / -1;
+        justify-content: flex-start;
+    }
+}
+@media (max-width: 480px) {
+    .governance-calendar-header {
+        align-items: flex-start;
+    }
+    .governance-calendar-scope form {
+        max-inline-size: none;
+    }
+    .governance-history-row.governance-review-entry {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
