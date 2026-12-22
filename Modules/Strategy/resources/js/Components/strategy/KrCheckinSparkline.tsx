@@ -1,4 +1,5 @@
 import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { fmtConfidence, fmtDate, fmtNum, type KrCheckin } from './types';
 
 export function KrCheckinSparkline({
@@ -9,6 +10,7 @@ export function KrCheckinSparkline({
     unit: string;
 }) {
     const formatter = useFormat();
+    const { t } = useT();
     if (checkins.length === 0) return null;
 
     // Sort chronologically for the trend curve.
@@ -97,7 +99,7 @@ export function KrCheckinSparkline({
                         <title>
                             {fmtDate(formatter, c.date)}:{' '}
                             {fmtNum(formatter, c.value, unit)} ·{' '}
-                            {fmtConfidence(formatter, c.confidence)} · {c.by}
+                            {fmtConfidence(formatter, c.confidence, t)} · {c.by}
                             {c.comment ? ` — ${c.comment}` : ''}
                         </title>
                     </circle>
@@ -106,7 +108,7 @@ export function KrCheckinSparkline({
             <div className="dir-spark-meta">
                 <span>
                     Latest: <b>{fmtNum(formatter, latest.value, unit)}</b> ·{' '}
-                    {fmtConfidence(formatter, latest.confidence)}
+                    {fmtConfidence(formatter, latest.confidence, t)}
                 </span>
                 <span>{latest.by}</span>
             </div>

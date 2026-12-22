@@ -9,6 +9,7 @@ import {
     Clock,
     Compass,
     Gavel,
+    FileText,
     Rocket,
     Target,
 } from 'lucide-react';
@@ -178,10 +179,10 @@ export function OverviewSection({
                                 <Gavel size={17} aria-hidden="true" />
                             </span>
                             {t('Needs a decision this week')}
-                            <HelpTip label="Decisions needed">
-                                Items that are off track, paused, or scheduled
-                                for review so leadership knows what to address
-                                next.
+                            <HelpTip label={t('Decisions needed')}>
+                                {t(
+                                    'Items that are off track, paused, or scheduled for review.',
+                                )}
                             </HelpTip>
                         </span>
                     }
@@ -426,8 +427,9 @@ export function OverviewSection({
                 >
                     {data.recentCheckins.length === 0 ? (
                         <p className="dir-muted">
-                            Record a key result check-in to start the activity
-                            feed.
+                            {t(
+                                'Record a key result check-in to start the activity feed.',
+                            )}
                         </p>
                     ) : (
                         <div className="dir-feed">
@@ -457,6 +459,7 @@ export function OverviewSection({
                                             {fmtConfidence(
                                                 formatter,
                                                 ci.confidence,
+                                                t,
                                             )}
                                         </small>
                                     </div>
@@ -468,16 +471,96 @@ export function OverviewSection({
                         </div>
                     )}
                 </Panel>
+                {data.companyQuotedWork && (
+                    <Panel
+                        className="dir-company-quotes dir-span-7"
+                        title={
+                            <span className="dir-title-with-tip">
+                                <span className="v-icon-tile is-sm">
+                                    <FileText size={17} aria-hidden="true" />
+                                </span>
+                                {t('Company reporting period · Quoted work')}
+                                <HelpTip label={t('Quoted work')}>
+                                    {t(
+                                        'Includes non-draft proposals with quoted lines created in these dates. Values exclude tax.',
+                                    )}
+                                </HelpTip>
+                            </span>
+                        }
+                        description={
+                            data.companyQuotedWork.period
+                                ? `${formatter.date(data.companyQuotedWork.period.start)} – ${formatter.date(data.companyQuotedWork.period.end)}`
+                                : t('Reporting year not set')
+                        }
+                        actions={
+                            !data.companyQuotedWork.period &&
+                            data.companyQuotedWork.setupHref ? (
+                                <Link
+                                    className="dir-link"
+                                    href={data.companyQuotedWork.setupHref}
+                                >
+                                    {t('Set reporting year')}
+                                </Link>
+                            ) : undefined
+                        }
+                    >
+                        {data.companyQuotedWork.period &&
+                            (data.companyQuotedWork.totals === null ? (
+                                <p className="dir-muted">
+                                    {t('Quoted work unavailable')}
+                                </p>
+                            ) : data.companyQuotedWork.totals.length === 0 ? (
+                                <p className="dir-muted">
+                                    {t(
+                                        'No qualifying proposals in this period.',
+                                    )}
+                                </p>
+                            ) : (
+                                <div className="dir-feed">
+                                    {data.companyQuotedWork.totals.map(
+                                        (row) => (
+                                            <div
+                                                className="dir-feed-row"
+                                                key={row.currency}
+                                            >
+                                                <div className="dir-feed-main">
+                                                    <strong>
+                                                        {row.currency}
+                                                    </strong>
+                                                    <small>
+                                                        {t(':count proposals', {
+                                                            count: formatter.number(
+                                                                row.proposals,
+                                                            ),
+                                                        })}
+                                                    </small>
+                                                </div>
+                                                <span className="dir-num">
+                                                    {row.quotedValue === null
+                                                        ? t(
+                                                              'Quoted value unavailable',
+                                                          )
+                                                        : `${formatter.decimal(row.quotedValue)} ${row.currency}`}
+                                                </span>
+                                            </div>
+                                        ),
+                                    )}
+                                </div>
+                            ))}
+                    </Panel>
+                )}
             </div>
             {plan && (plan.mission || plan.vision) && (
-                <Panel aria-label="Mission and vision">
+                <Panel aria-label={t('Mission and vision')}>
                     <div className="dir-mvv-strip">
                         <div className="dir-mvv-col">
                             <span className="dir-eyebrow">
-                                <Compass size={13} aria-hidden="true" /> Mission
-                                <HelpTip label="Mission">
-                                    Why this organisation exists and who it
-                                    serves every day.
+                                <Compass size={13} aria-hidden="true" />{' '}
+                                {t('Mission')}
+                                <HelpTip label={t('Mission')}>
+                                    {t(
+                                        'Why this organisation exists and who it serves.',
+                                    )}
                                 </HelpTip>
                             </span>
                             <p>{plan.mission || plan.intent}</p>
@@ -496,7 +579,9 @@ export function OverviewSection({
                         )}
                         {plan.values.length > 0 && (
                             <div className="dir-mvv-col">
-                                <span className="dir-eyebrow">Values</span>
+                                <span className="dir-eyebrow">
+                                    {t('Values')}
+                                </span>
                                 <div className="dir-pills">
                                     {plan.values.map((v) => (
                                         <span key={v} className="dir-badge">

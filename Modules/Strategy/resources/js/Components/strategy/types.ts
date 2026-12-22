@@ -1,4 +1,5 @@
 import { type Formatter } from '@/lib/format';
+import { type Translate } from '@/lib/i18n';
 export type DirectionSection =
     | 'overview'
     | 'map'
@@ -317,6 +318,17 @@ export type UnitTreeItem = {
 };
 
 export type DirectionData = {
+    companyQuotedWork?: {
+        period: { start: string; end: string } | null;
+        totals:
+            | {
+                  currency: string;
+                  proposals: number;
+                  quotedValue: string | null;
+              }[]
+            | null;
+        setupHref: string | null;
+    } | null;
     activePlanId: number | null;
     activeYear?: number;
     activeSection: DirectionSection;
@@ -366,8 +378,15 @@ export function fmtNum(
           : formatter.number(n, 1) + (unit ? ' ' + unit : '');
 }
 
-export function fmtConfidence(formatter: Formatter, n: number): string {
-    return `Confidence: ${n >= 75 ? 'high' : n >= 50 ? 'medium' : 'low'} (${formatter.percent(n / 100)})`;
+export function fmtConfidence(
+    formatter: Formatter,
+    n: number,
+    t: Translate,
+): string {
+    return t('Confidence: :level (:percent)', {
+        level: n >= 75 ? t('High') : n >= 50 ? t('Medium') : t('Low'),
+        percent: formatter.percent(n / 100),
+    });
 }
 
 export function pluralize(
