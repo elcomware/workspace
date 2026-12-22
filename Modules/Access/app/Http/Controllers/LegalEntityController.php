@@ -60,6 +60,7 @@ final class LegalEntityController
             'entities' => $rows,
             'countries' => $countries,
             'legalForms' => LegalEntity::LEGAL_FORMS,
+            'canManageCalendars' => Gate::allows('manageOrganisation', $organization),
         ]);
     }
 
