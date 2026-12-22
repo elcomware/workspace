@@ -2,6 +2,7 @@
 
 namespace Modules\Finance\Services;
 
+use App\Support\FiscalYearBounds;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 use Modules\Finance\Models\FiscalPeriod;
@@ -12,10 +13,7 @@ final class FiscalCalendar
     /** First day of the fiscal year that contains a date. */
     public static function yearStart(string $date, int $startMonth): Carbon
     {
-        $day = Carbon::parse($date)->startOfDay();
-        $year = $day->month >= $startMonth ? $day->year : $day->year - 1;
-
-        return Carbon::create($year, $startMonth, 1)->startOfDay();
+        return FiscalYearBounds::start($date, $startMonth);
     }
 
     /** Creates the twelve month periods of the fiscal year that contains a date, skipping months that already have a period. */

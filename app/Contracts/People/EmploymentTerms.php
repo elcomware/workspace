@@ -16,6 +16,9 @@ interface EmploymentTerms
 
     public function find(int $organizationId, int $contractId): ?EmploymentTerm;
 
+    /** Read the exact contract under its row lock in an active transaction. */
+    public function lock(int $organizationId, int $contractId): ?EmploymentTerm;
+
     /** @return list<array{id:int, name:string, starts:string, ends:?string, currency:string, frequency:string}> Estimate setup selectors without pay amounts. */
     public function estimateChoices(int $organizationId): array;
 }

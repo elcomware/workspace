@@ -23,7 +23,8 @@ final class FinancialConfigurationReviewLinks
 
         $links = [];
         $ambiguous = [];
-        foreach (FinancialConfigurationKind::cases() as $kind) {
+        // Only emit targets the current Access desk can route to correctly.
+        foreach ([FinancialConfigurationKind::Tax, FinancialConfigurationKind::Payroll] as $kind) {
             $allowed = $kind === FinancialConfigurationKind::Tax ? $finance : $payroll;
             if (! $allowed || ! Schema::hasTable($kind->table())) {
                 continue;
