@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { moveTask, TaskEditor, type TaskModal } from './task-editor';
-import { initials, work, type Lane, type Panel, type Task } from './types';
+import { initials, work, type Lane, type WorkPanel, type Task } from './types';
 
 const lanes: Lane[] = ['Backlog', 'To do', 'In progress', 'Review', 'Done'];
 const priorities = ['Low', 'Medium', 'High'];
@@ -66,7 +66,13 @@ function Empty({
     );
 }
 
-export function StatusControl({ panel, task }: { panel: Panel; task: Task }) {
+export function StatusControl({
+    panel,
+    task,
+}: {
+    panel: WorkPanel;
+    task: Task;
+}) {
     const [saving, setSaving] = useState(false);
     const available = new Set(
         panel.portfolio.projects
@@ -125,7 +131,7 @@ function TaskList({
     tasks,
     show,
 }: {
-    panel: Panel;
+    panel: WorkPanel;
     tasks: Task[];
     show: (m: TaskModal) => void;
 }) {
@@ -174,7 +180,7 @@ function TaskList({
 }
 
 /** The prototype's Delivery "My work" view: the member's assignments across projects. */
-export function MyWork({ panel, focus }: { panel: Panel; focus?: number }) {
+export function MyWork({ panel, focus }: { panel: WorkPanel; focus?: number }) {
     const { me, portfolio, today } = panel;
     const [scope, setScope] = useState('Open');
     const [projectId, setProjectId] = useState('');

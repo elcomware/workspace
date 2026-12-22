@@ -1,10 +1,9 @@
 import { Head, usePage } from '@inertiajs/react';
-import { useView } from '@/hooks/use-view';
 import { MyWork } from './dashboard/my-work';
 import { Notebook } from './dashboard/notebook';
 import { Overview } from './dashboard/overview';
 import { Assignments, RoleDesk } from './dashboard/role-desk';
-import type { DashboardProps, Panel } from './dashboard/types';
+import type { DashboardProps } from './dashboard/types';
 
 /**
  * The prototype's office "overview" (director dashboard, or the role desk for
@@ -12,11 +11,11 @@ import type { DashboardProps, Panel } from './dashboard/types';
  */
 export default function Dashboard({
     today,
+    view,
     overview: workspace,
     week,
     notes,
 }: DashboardProps) {
-    const [view] = useView(['mine', 'notebook'] as const, 'overview');
     const { url } = usePage();
     const task =
         Number(new URLSearchParams(url.split('?')[1] ?? '').get('task')) ||
@@ -37,7 +36,6 @@ export default function Dashboard({
         );
     }
 
-    const panel: Panel = { ...workspace, today };
     const delivery = workspace.me.permissions.includes('delivery.manage');
 
     return (
@@ -45,14 +43,22 @@ export default function Dashboard({
             <Head title={title} />
             {view === 'mine' ? (
                 delivery ? (
-                    <MyWork panel={panel} focus={task} key={task} />
+                    <MyWork
+                        panel={{ ...workspace, today }}
+                        focus={task}
+                        key={task}
+                    />
                 ) : (
-                    <Assignments panel={panel} focus={task} key={task} />
+                    <Assignments
+                        panel={{ ...workspace, today }}
+                        focus={task}
+                        key={task}
+                    />
                 )
             ) : workspace.me.director ? (
-                <Overview {...panel} />
+                <Overview {...workspace} today={today} />
             ) : (
-                <RoleDesk {...panel} />
+                <RoleDesk {...workspace} today={today} />
             )}
         </>
     );
