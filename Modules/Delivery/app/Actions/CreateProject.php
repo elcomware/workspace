@@ -10,6 +10,7 @@ use App\Contracts\Sales\ClientContacts;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Support\Numbering\MissingNumberingScope;
+use App\Support\Numbering\ProjectAllocationLock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -81,12 +82,7 @@ final class CreateProject
         return DB::transaction(function () use ($organization, $actor, $data, $starts, $ends): Project {
             // Serialize generated and manually-authored codes, including ambiguous custom renderings.
             // NO KEY UPDATE permits concurrent foreign-key readers while serializing creators.
-            $lock = Organization::query()->whereKey($organization->id);
-            if (DB::connection()->getDriverName() === 'pgsql') {
-                $lock->lock('for no key update')->firstOrFail();
-            } else {
-                $lock->lockForUpdate()->firstOrFail();
-            }
+            ProjectAllocationLock::acquire($organization->id);
             try {
                 $code = array_key_exists('code', $data)
                     ? Str::upper(trim($data['code']))

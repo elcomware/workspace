@@ -1,0 +1,13 @@
+# T02 · Editable client short code until first project
+
+Implemented manager-only bounded search and edit in Numbering, with authority enforced independently in Sales. Current code and lock state shown; one action with explicit Save, no repeated navigation. Three or four unique uppercase letters, normalized, no historical counter/project/client number rewrite. Same organization row lock as real first project creation; existing project regardless status and nonempty historically used project scopes freeze code. A project provider unavailable fails closed. Tenant isolation, current manager verification after lock, duplicate database constraint guards concurrent cross-account edits, same-code no-op. Only short_code updated and audit recorded; no changes to official invoice/payment issuance.
+
+Tests first failed on missing routes 404/405, final scoped SQLite + existing Delivery reference tests 5 passed/70 assertions; PHPStan whole zero, TypeScript/SSR and vp check passed. Actual PostgreSQL held the shared lock: project AAA-01 first then edit 409; edit 200 first then project BXY-01; rolled-back first project CCC-01 then edit 200. Synthetic browser EN1440 saved missing code QAZ and FR390 showed it after reload, client number remained CL-0008, no JS/horizontal overflow. No actual production values. Scope historic counter conservative (nonempty scope only).
+
+Exact hosted CI, independent review still required. No need to edit used client codes or historical refs. No force pushes/workflow changes.
+
+### Review correction: signed-project lock ordering
+
+A signed contract may hold a foreign-key key-share on the account before Delivery project creation. Reviewer identified an inverse order against code edit. Central `ProjectAllocationLock` acquires the same organization lock before account/proposal/contract locks in all three relevant routes; code edit rechecks current authority after locks. Actual PostgreSQL fresh synthetic test now covers both direct and **real signed-proposal** intake orderings and rollback: AAA-01 first → edit 409; edit first → BXY-01; rolled-back first → edit 200; edit first → signed DXY-01; signed EEE-01 first → edit 409. No deadlock; both actual wait orderings asserted. Earlier failing seed fixture had no pipeline; corrected fixture and reran successfully. No historical references altered. Exact CI and final independent review pending.
+
+Hosted exact functional checks passed but locale inventory caught missing `Save` translation. Added paired English/French key and joined latest visual main with exact conflict-free catalogs; no other behavior change. Repeat hosted checks pending.

@@ -25,6 +25,17 @@ final class DatabaseReferenceNumbers implements ReferenceNumbers
 
     public function __construct(private readonly NumberingSchemes $schemes, private readonly FiscalReferenceCalendar $calendar) {}
 
+    /**
+     * @param  list<string>  $scopes
+     * @return list<string>
+     */
+    public function usedProjectScopes(int $organizationId, array $scopes): array
+    {
+        return array_values(DB::table('numbering_counters as c')->join('numbering_schemes as s', function ($join): void {
+            $join->on('s.id', '=', 'c.scheme_id')->on('s.organization_id', '=', 'c.organization_id');
+        })->where('c.organization_id', $organizationId)->where('s.document_type', 'project')->where('c.scope_key', '<>', '')->whereIn('c.scope_key', $scopes)->distinct()->pluck('c.scope_key')->map(static fn ($scope): string => (string) $scope)->all());
+    }
+
     public function next(int $organizationId, string $documentType, string $date, ?int $legalEntityId = null, string $scope = ''): string
     {
         if (DB::transactionLevel() === 0) {
