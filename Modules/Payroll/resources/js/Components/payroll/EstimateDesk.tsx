@@ -1,5 +1,6 @@
 import { Button } from '@/components/v11/Button';
 import { DateField } from '@/components/v11/DateField';
+import { FinancialConfigurationReview } from '@/components/v11/FinancialConfigurationReview';
 import { HelpTip } from '@/components/v11/HelpTip';
 import { Panel } from '@/components/v11/Panel';
 import { useFormat } from '@/lib/format';
@@ -368,7 +369,13 @@ function ParameterEditor({ setup, base, onSaved }: EditorProps) {
     );
 }
 
-function ParameterHistory({ setup }: { setup: Setup }) {
+function ParameterHistory({
+    setup,
+    onReview,
+}: {
+    setup: Setup;
+    onReview: (version: Parameter) => void;
+}) {
     const { t } = useT();
     const f = useFormat();
     if (setup.versions.length === 0) return null;
@@ -400,6 +407,20 @@ function ParameterHistory({ setup }: { setup: Setup }) {
                                 ' · ' + t('Effective on selected date')}
                         </dd>
                         <dd>{parameter.sourceReference}</dd>
+                        {parameter.provenance === 'unverified' && (
+                            <dd>
+                                <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    aria-label={t('Review version :version', {
+                                        version: parameter.id,
+                                    })}
+                                    onClick={() => onReview(parameter)}
+                                >
+                                    {t('Review version')}
+                                </Button>
+                            </dd>
+                        )}
                     </div>
                 ))}
             </dl>
@@ -597,6 +618,10 @@ export function EstimateDesk({
     const api = base + '/estimate-setup';
     const [scope, setScope] = useState<Scope>({ entity: null, date: today });
     const [reload, refresh] = useState(0);
+    const [selectedReview, selectReview] = useState<{
+        entityId: number;
+        version: Parameter;
+    }>();
     const [answer, setAnswer] = useState<
         | { key: string; setup: Setup; error?: never }
         | { key: string; setup?: never; error: unknown }
@@ -621,6 +646,9 @@ export function EstimateDesk({
     const current = answer?.key === key ? answer : undefined;
     const context = current?.setup;
     const scopeChoices = context ?? (!current ? answer?.setup : undefined);
+    const reviewEntity = context?.entityChoices.find(
+        (item) => item.id === selectedReview?.entityId,
+    );
     function onSaved(text: string) {
         setNotice({ scope: scopeKey, text });
         refresh((value) => value + 1);
@@ -636,6 +664,7 @@ export function EstimateDesk({
         )
             return;
         setNotice(undefined);
+        selectReview(undefined);
         setScope({ entity, date });
     }
 
@@ -735,11 +764,34 @@ export function EstimateDesk({
                             setup={context}
                             onSaved={onSaved}
                         />
-                        <ParameterHistory setup={context} />
+                        <ParameterHistory
+                            setup={context}
+                            onReview={(version) =>
+                                selectReview({
+                                    entityId: context.entityId,
+                                    version,
+                                })
+                            }
+                        />
                     </div>
                     <Preview base={api} setup={context} />
                 </div>
             )}
+            {selectedReview &&
+                reviewEntity &&
+                context?.entityId === reviewEntity.id && (
+                    <FinancialConfigurationReview
+                        key={`${reviewEntity.id}:${selectedReview.version.id}`}
+                        endpoint={`${api}/parameters/${selectedReview.version.id}/review`}
+                        entity={reviewEntity}
+                        version={{
+                            ...selectedReview.version,
+                            parameters: selectedReview.version,
+                        }}
+                        today={context.assessmentDate}
+                        close={() => selectReview(undefined)}
+                    />
+                )}
         </div>
     );
 }

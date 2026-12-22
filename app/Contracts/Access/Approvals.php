@@ -19,6 +19,16 @@ interface Approvals
     /** Open a pending approval request and return its id. */
     public function open(Organization $organization, Membership $requester, string $subject): int;
 
+    public function openConfiguration(Organization $organization, Membership $requester, int $reviewerId, ConfigurationApproval $context): int;
+
+    public function decideConfiguration(Organization $organization, Membership $actor, int $approvalId, string $binding, string $decision): string;
+
+    /** @return list<array{id:int, name:string}> */
+    public function configurationReviewers(int $organizationId, int $requesterUserId, int $authorUserId): array;
+
+    /** @return array{status:string, decidedAt:?string}|null */
+    public function configurationState(int $organizationId, int $approvalId, string $binding): ?array;
+
     /**
      * Statuses keyed by approval id; ids that don't exist in the organisation are left out.
      *

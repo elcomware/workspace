@@ -14,6 +14,26 @@ final class NullApprovals implements Approvals
         throw new RuntimeException('Approvals are unavailable: the Access module is not enabled.');
     }
 
+    public function openConfiguration(Organization $organization, Membership $requester, int $reviewerId, ConfigurationApproval $context): int
+    {
+        throw new RuntimeException('Approvals are unavailable: the Access module is not enabled.');
+    }
+
+    public function decideConfiguration(Organization $organization, Membership $actor, int $approvalId, string $binding, string $decision): string
+    {
+        throw new RuntimeException('Approvals are unavailable: the Access module is not enabled.');
+    }
+
+    public function configurationReviewers(int $organizationId, int $requesterUserId, int $authorUserId): array
+    {
+        return [];
+    }
+
+    public function configurationState(int $organizationId, int $approvalId, string $binding): ?array
+    {
+        return null;
+    }
+
     public function statuses(int $organizationId, array $approvalIds): array
     {
         return [];

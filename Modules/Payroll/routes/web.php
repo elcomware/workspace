@@ -3,12 +3,16 @@
 use Illuminate\Support\Facades\Route;
 use Modules\Payroll\Http\Controllers\DraftPayrollEstimateController;
 use Modules\Payroll\Http\Controllers\PayrollController;
+use Modules\Payroll\Http\Controllers\PayrollParameterConfigurationReviewController;
 
 Route::middleware(['auth', 'verified', 'org.member'])
     ->prefix('/work/{organization:slug}/payroll')
     ->name('payroll.')
     ->group(function (): void {
         Route::get('/', [PayrollController::class, 'index'])->name('index');
+        Route::get('/estimate-setup/parameters/{version}/review', [PayrollParameterConfigurationReviewController::class, 'show'])->whereNumber('version')->name('estimate-setup.parameters.review.show');
+        Route::post('/estimate-setup/parameters/{version}/review', [PayrollParameterConfigurationReviewController::class, 'store'])->whereNumber('version')->name('estimate-setup.parameters.review.store');
+        Route::post('/estimate-setup/parameters/{version}/review/decision', [PayrollParameterConfigurationReviewController::class, 'decide'])->whereNumber('version')->name('estimate-setup.parameters.review.decide');
         Route::get('/estimate-setup', [DraftPayrollEstimateController::class, 'setup'])->name('estimate-setup.index');
         Route::post('/estimate-setup/employers', [DraftPayrollEstimateController::class, 'storeEmployer'])->name('estimate-setup.employers.store');
         Route::post('/estimate-setup/parameters', [DraftPayrollEstimateController::class, 'storeParameter'])->name('estimate-setup.parameters.store');
