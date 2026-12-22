@@ -25,6 +25,11 @@ type Props = {
         scheduled: Window | null;
         history: Rule[];
     };
+    archivedEntities: {
+        data: { id: number; name: string }[];
+        currentPage: number;
+        lastPage: number;
+    };
     entities: Array<{
         id: number;
         name: string;
@@ -50,6 +55,7 @@ export default function Calendars({
     nextEffective,
     reporting,
     entities,
+    archivedEntities,
 }: Props) {
     const { t } = useT();
     const f = useFormat();
@@ -358,11 +364,65 @@ export default function Calendars({
                         <p>{t('No active legal entities.')}</p>
                     )}
                     {activeEntity && (
-                        <EntityAccountingCalendar
-                            key={activeEntity.id}
-                            href={`${base}/calendars/entities/${activeEntity.id}`}
-                            name={activeEntity.name}
-                        />
+                        <>
+                            <EntityAccountingCalendar
+                                key={activeEntity.id}
+                                href={`${base}/calendars/entities/${activeEntity.id}`}
+                                name={activeEntity.name}
+                            />
+                            <Link
+                                className="calendar-back"
+                                href={`${base}/calendars/entities/${activeEntity.id}/history`}
+                            >
+                                {t('View history')}
+                            </Link>
+                        </>
+                    )}
+                    {(archivedEntities.data.length > 0 ||
+                        archivedEntities.currentPage > 1) && (
+                        <section
+                            className="calendar-history"
+                            aria-labelledby="archived-accounting-calendars"
+                        >
+                            <h3 id="archived-accounting-calendars">
+                                {t('Archived entity calendars')}
+                            </h3>
+                            <ul className="calendar-entities">
+                                {archivedEntities.data.map((entity) => (
+                                    <li key={entity.id}>
+                                        <strong>{entity.name}</strong>
+                                        <Link
+                                            href={`${base}/calendars/entities/${entity.id}/history`}
+                                            aria-label={`${t('View history')}: ${entity.name}`}
+                                        >
+                                            {t('View history')}
+                                        </Link>
+                                    </li>
+                                ))}
+                            </ul>
+                            {(archivedEntities.lastPage > 1 ||
+                                archivedEntities.currentPage > 1) && (
+                                <div className="calendar-buttons">
+                                    {archivedEntities.currentPage > 1 && (
+                                        <Link
+                                            className="calendar-back"
+                                            href={`${base}/calendars?archived_page=${Math.min(archivedEntities.lastPage, archivedEntities.currentPage - 1)}`}
+                                        >
+                                            {t('Previous')}
+                                        </Link>
+                                    )}
+                                    {archivedEntities.currentPage <
+                                        archivedEntities.lastPage && (
+                                        <Link
+                                            className="calendar-back"
+                                            href={`${base}/calendars?archived_page=${archivedEntities.currentPage + 1}`}
+                                        >
+                                            {t('Next')}
+                                        </Link>
+                                    )}
+                                </div>
+                            )}
+                        </section>
                     )}
                 </Panel>
             </div>

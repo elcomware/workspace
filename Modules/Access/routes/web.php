@@ -71,6 +71,7 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
             Route::get('/calendars', [OrganizationCalendarsController::class, 'index'])->name('calendars.index');
             Route::post('/calendars', [OrganizationCalendarsController::class, 'store'])->name('calendars.store');
             Route::get('/calendars/entities/{entity}', [EntityAccountingCalendarController::class, 'show'])->whereNumber('entity')->name('calendars.entities.show');
+            Route::get('/calendars/entities/{entity}/history', [EntityAccountingCalendarController::class, 'history'])->whereNumber('entity')->name('calendars.entities.history');
             Route::post('/calendars/entities/{entity}/confirm', [EntityAccountingCalendarController::class, 'confirm'])->whereNumber('entity')->name('calendars.entities.confirm');
             Route::put('/contact', [OrganizationContactController::class, 'update'])->name('contact.update');
 
