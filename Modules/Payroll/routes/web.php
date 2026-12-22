@@ -6,6 +6,7 @@ use Modules\Payroll\Http\Controllers\PayrollController;
 use Modules\Payroll\Http\Controllers\PayrollEmployerConfigurationReviewController;
 use Modules\Payroll\Http\Controllers\PayrollParameterConfigurationReviewController;
 use Modules\Payroll\Http\Controllers\ReviewedDraftPayrollEstimateController;
+use Modules\Payroll\Http\Controllers\ReviewedPayrollDiscoveryController;
 
 Route::middleware(['auth', 'verified', 'org.member'])
     ->prefix('/work/{organization:slug}/payroll')
@@ -25,6 +26,7 @@ Route::middleware(['auth', 'verified', 'org.member'])
         Route::get('/estimate-setup/{kind}/{version}/internal-use', [ReviewedDraftPayrollEstimateController::class, 'state'])->whereIn('kind', ['employers', 'parameters'])->whereNumber('version')->name('estimate-setup.internal-use.show');
         Route::post('/estimate-setup/{kind}/{version}/internal-use/activate', [ReviewedDraftPayrollEstimateController::class, 'activate'])->whereIn('kind', ['employers', 'parameters'])->whereNumber('version')->name('estimate-setup.internal-use.activate');
         Route::post('/estimate-setup/{kind}/{version}/internal-use/revoke', [ReviewedDraftPayrollEstimateController::class, 'revoke'])->whereIn('kind', ['employers', 'parameters'])->whereNumber('version')->name('estimate-setup.internal-use.revoke');
+        Route::get('/reviewed-estimates/discovery', ReviewedPayrollDiscoveryController::class)->name('reviewed-estimates.discovery');
         Route::get('/reviewed-estimates/contracts/{contract}', [ReviewedDraftPayrollEstimateController::class, 'history'])->whereNumber('contract')->name('reviewed-estimates.index');
         Route::post('/reviewed-estimates/contracts/{contract}', [ReviewedDraftPayrollEstimateController::class, 'store'])->whereNumber('contract')->name('reviewed-estimates.store');
         Route::post('/components', [PayrollController::class, 'storeComponent'])->name('components.store');
