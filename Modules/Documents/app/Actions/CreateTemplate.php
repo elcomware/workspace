@@ -32,10 +32,12 @@ final class CreateTemplate
         $name = trim($data['name']);
 
         return DB::transaction(function () use ($organization, $actor, $data, $name): Template {
+            // The tenant row exists even for a brand-new template name. Locking
+            // it serializes revision allocation without locking an aggregate.
+            Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail(['id']);
             $maxRev = Template::query()
                 ->where('organization_id', $organization->id)
                 ->where('name', $name)
-                ->lockForUpdate()
                 ->max('revision');
 
             $revision = (is_numeric($maxRev) ? (int) $maxRev : 0) + 1;
