@@ -122,7 +122,8 @@
     display: block;
     overflow: visible;
 }
-.vz-plot:focus-visible {
+.vz-plot:focus-visible,
+.vz-data:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
     border-radius: var(--r-sm);

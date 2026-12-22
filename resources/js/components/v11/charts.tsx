@@ -144,7 +144,7 @@ export function Chart({
     ticks,
     series,
     marker,
-    markerLabel = 'Today',
+    markerLabel,
     unit,
     height = 200,
     labelPeak = true,
@@ -164,10 +164,17 @@ export function Chart({
     fitLabels?: boolean;
 }) {
     const formatter = useFormat();
+    const { t } = useT();
     const [box, width] = useWidth<HTMLDivElement>();
     const [active, setActive] = useState<number | null>(null);
     const [table, setTable] = useState(false);
+    const dataRegion = useRef<HTMLDivElement>(null);
+    const viewToggle = useRef<HTMLButtonElement>(null);
     const id = useId();
+    const captionId = id + '-data-caption';
+    useEffect(() => {
+        if (table) dataRegion.current?.focus({ preventScroll: true });
+    }, [table]);
     const tickWidth = fitLabels
         ? Math.max(54, ...ticks.map((t) => t.length * 7 + 12))
         : 46;
@@ -245,24 +252,41 @@ export function Chart({
                 ref={box}
                 className="vz-plot"
                 style={{ height }}
-                tabIndex={table ? -1 : 0}
-                role="group"
+                tabIndex={table ? undefined : 0}
+                role={table ? undefined : 'group'}
                 aria-label={
-                    label +
-                    '. Use left and right arrow keys to read each value.'
+                    table
+                        ? undefined
+                        : t(
+                              ':chart. Use the left and right arrow keys to read each value.',
+                              { chart: label },
+                          )
                 }
-                onKeyDown={keys}
-                onFocus={() => active === null && setActive(marker ?? 0)}
-                onBlur={() => setActive(null)}
-                onPointerLeave={() => setActive(null)}
+                onKeyDown={table ? undefined : keys}
+                onFocus={
+                    table
+                        ? undefined
+                        : () => active === null && setActive(marker ?? 0)
+                }
+                onBlur={table ? undefined : () => setActive(null)}
+                onPointerLeave={table ? undefined : () => setActive(null)}
             >
                 {table ? (
-                    <div className="vz-data" style={{ height }}>
+                    <div
+                        ref={dataRegion}
+                        className="vz-data"
+                        style={{ height }}
+                        tabIndex={0}
+                        role="region"
+                        aria-labelledby={captionId}
+                    >
                         <table>
-                            <caption className="vz-sr">{label}</caption>
+                            <caption className="vz-sr" id={captionId}>
+                                {label}
+                            </caption>
                             <thead>
                                 <tr>
-                                    <th scope="col">Period</th>
+                                    <th scope="col">{t('Period')}</th>
                                     {series.map((s) => (
                                         <th scope="col" key={s.name}>
                                             {s.name}
@@ -370,7 +394,7 @@ export function Chart({
                                             x={x(marker) + 4}
                                             y={m.t - 5}
                                         >
-                                            {markerLabel}
+                                            {markerLabel ?? t('Today')}
                                         </text>
                                     </g>
                                 )}
@@ -533,7 +557,7 @@ export function Chart({
                             textAlign: 'center',
                         }}
                     >
-                        Nothing scheduled in this period.
+                        {t('Nothing scheduled in this period.')}
                     </p>
                 )}
             </div>
@@ -546,12 +570,17 @@ export function Chart({
                 />
                 <button
                     type="button"
+                    ref={viewToggle}
                     className="vz-link"
                     aria-pressed={table}
-                    onClick={() => setTable(!table)}
+                    onClick={() => {
+                        if (table)
+                            viewToggle.current?.focus({ preventScroll: true });
+                        setTable(!table);
+                    }}
                 >
                     <Table2 size={14} aria-hidden="true" />
-                    {table ? 'View chart' : 'View data'}
+                    {table ? t('View chart') : t('View data')}
                 </button>
             </div>
         </div>
