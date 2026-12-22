@@ -122,6 +122,7 @@ function Totals(panel: Panel) {
 }
 
 function Register(panel: Panel) {
+    const { t } = useT();
     const formatter = useFormat();
     const slug = panel.organization.slug;
     const projects = panel.portfolio.projects.filter(
@@ -131,18 +132,18 @@ function Register(panel: Panel) {
     return (
         <section className="db-register">
             <div className="db-row">
-                <h2>Project delivery</h2>
+                <h2>{t('Project delivery')}</h2>
                 <Link href={work(slug, 'delivery')}>
-                    All projects <ChevronRight size={14} />
+                    {t('All projects')} <ChevronRight size={14} />
                 </Link>
             </div>
             <div className="db-projects">
                 <div className="db-cols" aria-hidden="true">
-                    <span>Project</span>
-                    <span>Stage</span>
-                    <span>Completion</span>
-                    <span>Lead</span>
-                    <span>Due date</span>
+                    <span>{t('Project')}</span>
+                    <span>{t('Stage')}</span>
+                    <span>{t('Completion')}</span>
+                    <span>{t('Lead')}</span>
+                    <span>{t('Due date')}</span>
                 </div>
                 {projects.map((p) => {
                     const tasks = panel.portfolio.tasks.filter(
@@ -176,17 +177,15 @@ function Register(panel: Panel) {
                             </span>
                             <span>
                                 <span className="db-stage" data-phase={p.phase}>
-                                    {p.phase}
+                                    {t(p.phase)}
                                 </span>
                             </span>
                             <span
                                 className="db-progress"
-                                title={
-                                    done(tasks) +
-                                    ' of ' +
-                                    tasks.length +
-                                    ' completed'
-                                }
+                                title={t(':done of :total done', {
+                                    done: formatter.number(done(tasks)),
+                                    total: formatter.number(tasks.length),
+                                })}
                             >
                                 <Meter value={percent} />
                                 {percent}%
@@ -194,20 +193,22 @@ function Register(panel: Panel) {
                             <span>
                                 <span
                                     className="db-avatar"
-                                    title={owner || 'Unassigned'}
-                                    aria-label={owner || 'Unassigned'}
+                                    title={owner || t('Unassigned')}
+                                    aria-label={owner || t('Unassigned')}
                                 >
                                     {owner ? initials(owner) : '–'}
                                 </span>
                             </span>
                             <span className="db-due">
-                                {formatDay(formatter, p.due)}
+                                {p.due
+                                    ? formatDay(formatter, p.due)
+                                    : t('No date')}
                             </span>
                         </Link>
                     );
                 })}
                 {!projects.length && (
-                    <p className="db-empty">No active projects.</p>
+                    <p className="db-empty">{t('No active projects.')}</p>
                 )}
             </div>
         </section>
@@ -274,22 +275,26 @@ export function Overview(panel: Panel) {
                         <div className="vz-head">
                             <div className="db-caption">
                                 <h2>{t('Delivery')}</h2>
-                                <HelpTip label="About delivery">
+                                <HelpTip label={t('About delivery')}>
                                     {showProjects
-                                        ? 'Completion is the share of finished tasks in each active project. Open a project to see the full record.'
-                                        : 'Each marker shows the points due on that day. Select a task to edit it or select the date range to return to today.'}
+                                        ? t(
+                                              'Completion is the share of finished tasks in each active project. Open a project to see the full record.',
+                                          )
+                                        : t(
+                                              'Each marker shows the points due on that day. Select a task to edit it or select the date range to return to today.',
+                                          )}
                                 </HelpTip>
                             </div>
                             <DashboardSwitch
-                                label="Delivery view"
+                                label={t('Delivery view')}
                                 choices={[
                                     {
-                                        label: 'Timeline',
+                                        label: t('Timeline'),
                                         icon: CalendarRange,
                                         controls: id + '-timeline',
                                     },
                                     {
-                                        label: 'Projects',
+                                        label: t('Projects'),
                                         icon: ListTree,
                                         controls: id + '-register',
                                     },
@@ -309,8 +314,9 @@ export function Overview(panel: Panel) {
                                 />
                             ) : (
                                 <section className="db-empty">
-                                    Create your first project to see its
-                                    timeline.
+                                    {t(
+                                        'Create your first project to see its timeline.',
+                                    )}
                                 </section>
                             )}
                         </div>

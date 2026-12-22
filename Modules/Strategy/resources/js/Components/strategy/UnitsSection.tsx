@@ -1,4 +1,5 @@
 import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { Link } from '@inertiajs/react';
 import { Building2, ExternalLink, UsersRound } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -27,6 +28,7 @@ export function UnitsSection({
     onOpenKpi: (id: number) => void;
 }) {
     const formatter = useFormat();
+    const { t } = useT();
     const [expanded, setExpanded] = useState<Record<number, boolean>>(() => {
         const init: Record<number, boolean> = {};
         for (const u of data.unitTree) init[u.id] = true;
@@ -98,36 +100,38 @@ export function UnitsSection({
             min={26}
             max={50}
             stackBelow={760}
-            startLabel="Business units"
-            endLabel="Unit scorecard"
+            startLabel={t('Business units')}
+            endLabel={t('Unit scorecard')}
             start={
                 <Panel
                     title={
                         <span className="dir-title-with-tip">
-                            Business units
-                            <HelpTip label="Business units">
-                                Your organisation&rsquo;s departments and teams.
-                                Select any unit to see the objectives and
-                                indicators it owns.
+                            {t('Business units')}
+                            <HelpTip label={t('Business units')}>
+                                {t(
+                                    'Select a department or team to see its objectives and indicators.',
+                                )}
                             </HelpTip>
                         </span>
                     }
-                    description="Structure is maintained in Access settings."
+                    description={t(
+                        'Structure is maintained in Access settings.',
+                    )}
                     actions={
                         <Link
                             href={`/work/${orgSlug}/access?view=units`}
                             className="v-button v-secondary v-size-sm"
                         >
-                            <ExternalLink size={13} /> Manage units
+                            <ExternalLink size={13} /> {t('Manage units')}
                         </Link>
                     }
                 >
                     {roots.length === 0 ? (
                         <p className="dir-muted">
-                            No business units configured yet.
+                            {t('No business units configured yet.')}
                         </p>
                     ) : (
-                        <Tree label="Business units" className="dir-tree">
+                        <Tree label={t('Business units')} className="dir-tree">
                             {renderBranch(null, 0)}
                         </Tree>
                     )}
@@ -135,7 +139,7 @@ export function UnitsSection({
             }
             end={
                 <Panel
-                    title={selected?.name ?? 'Unit scorecard'}
+                    title={selected?.name ?? t('Unit scorecard')}
                     description={
                         selected
                             ? `${selected.code}${selected.officerTitle ? ` · ${selected.officerTitle}` : ''}${selected.charter ? ` · ${selected.charter}` : ''}`
@@ -156,13 +160,14 @@ export function UnitsSection({
                 >
                     {!selected ? (
                         <p className="dir-muted">
-                            Select a unit to inspect its objectives and
-                            indicators.
+                            {t(
+                                'Select a unit to inspect its objectives and indicators.',
+                            )}
                         </p>
                     ) : (
                         <div className="dir-stack">
                             <div className="dir-row-actions">
-                                <span className="dir-muted">Lead:</span>
+                                <span className="dir-muted">{t('Lead:')}</span>
                                 {selected.leadName ? (
                                     <PersonChip
                                         id={selected.leadMemberId ?? undefined}
@@ -172,7 +177,7 @@ export function UnitsSection({
                                     />
                                 ) : (
                                     <span className="dir-muted">
-                                        Unassigned
+                                        {t('Unassigned')}
                                     </span>
                                 )}
                             </div>
@@ -189,12 +194,17 @@ export function UnitsSection({
 
                             <div className="dir-stack-sm">
                                 <h3 className="dir-subhead">
-                                    Linked objectives ({selected.objectiveCount}
-                                    )
+                                    {t('Linked objectives (:count)', {
+                                        count: formatter.number(
+                                            selected.objectiveCount,
+                                        ),
+                                    })}
                                 </h3>
                                 {selected.objectives.length === 0 ? (
                                     <p className="dir-muted">
-                                        No objectives assigned to this unit.
+                                        {t(
+                                            'No objectives assigned to this unit.',
+                                        )}
                                     </p>
                                 ) : (
                                     <div className="dir-feed">
@@ -210,8 +220,17 @@ export function UnitsSection({
                                                 <div className="dir-feed-main">
                                                     <strong>{o.title}</strong>
                                                     <small className="dir-num">
-                                                        {Math.round(o.progress)}
-                                                        % complete
+                                                        {t(
+                                                            ':percent% complete',
+                                                            {
+                                                                percent:
+                                                                    formatter.number(
+                                                                        Math.round(
+                                                                            o.progress,
+                                                                        ),
+                                                                    ),
+                                                            },
+                                                        )}
                                                     </small>
                                                 </div>
                                                 <StatusPill status={o.status} />
@@ -223,11 +242,17 @@ export function UnitsSection({
 
                             <div className="dir-stack-sm">
                                 <h3 className="dir-subhead">
-                                    Linked indicators ({selected.kpiCount})
+                                    {t('Linked indicators (:count)', {
+                                        count: formatter.number(
+                                            selected.kpiCount,
+                                        ),
+                                    })}
                                 </h3>
                                 {selected.kpis.length === 0 ? (
                                     <p className="dir-muted">
-                                        No indicators linked to this unit.
+                                        {t(
+                                            'No indicators linked to this unit.',
+                                        )}
                                     </p>
                                 ) : (
                                     <div className="dir-feed">
@@ -241,17 +266,18 @@ export function UnitsSection({
                                                 <div className="dir-feed-main">
                                                     <strong>{k.name}</strong>
                                                     <small className="dir-num">
-                                                        {fmtNum(
-                                                            formatter,
-                                                            k.actual,
-                                                            k.unit,
-                                                        )}{' '}
-                                                        of{' '}
-                                                        {fmtNum(
-                                                            formatter,
-                                                            k.target,
-                                                            k.unit,
-                                                        )}
+                                                        {t(':value of :total', {
+                                                            value: fmtNum(
+                                                                formatter,
+                                                                k.actual,
+                                                                k.unit,
+                                                            ),
+                                                            total: fmtNum(
+                                                                formatter,
+                                                                k.target,
+                                                                k.unit,
+                                                            ),
+                                                        })}
                                                     </small>
                                                 </div>
                                                 <StatusPill status={k.status} />

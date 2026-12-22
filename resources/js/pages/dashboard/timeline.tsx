@@ -1,4 +1,5 @@
 import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { Link } from '@inertiajs/react';
 import {
     CalendarDays,
@@ -41,6 +42,7 @@ export function Timeline({
     edit: (task: Task) => void;
 }) {
     const formatter = useFormat();
+    const { t: translate } = useT();
     const current = panel.today;
     const board = work(panel.organization.slug, 'delivery', 'board', {
         project: project.id,
@@ -91,12 +93,15 @@ export function Timeline({
     const prev = [...tasks].reverse().find((t) => t.due < start);
 
     return (
-        <section className="dbx-gantt" aria-label="Delivery timeline">
+        <section
+            className="dbx-gantt"
+            aria-label={translate('Delivery timeline')}
+        >
             <div className="vz-head">
                 <label className="dbx-pick">
                     <FolderClosed size={15} aria-hidden="true" />
                     <select
-                        aria-label="Timeline project"
+                        aria-label={translate('Timeline project')}
                         value={project.id}
                         onChange={(e) => choose(Number(e.target.value))}
                     >
@@ -111,7 +116,7 @@ export function Timeline({
                 <div className="vz-seg dbx-nav">
                     <button
                         type="button"
-                        aria-label="Previous seven days"
+                        aria-label={translate('Previous seven days')}
                         onClick={() => setStart(shift(start, -7))}
                     >
                         <ChevronLeft size={15} />
@@ -119,8 +124,8 @@ export function Timeline({
                     <button
                         type="button"
                         onClick={() => setStart(shift(current, -2))}
-                        title="Return to today"
-                        aria-label="Start with today"
+                        title={translate('Return to today')}
+                        aria-label={translate('Start with today')}
                     >
                         <CalendarDays size={14} />
                         <span aria-live="polite">
@@ -130,7 +135,7 @@ export function Timeline({
                     </button>
                     <button
                         type="button"
-                        aria-label="Next seven days"
+                        aria-label={translate('Next seven days')}
                         onClick={() => setStart(shift(start, 7))}
                     >
                         <ChevronRight size={15} />
@@ -180,7 +185,7 @@ export function Timeline({
                             }}
                             aria-hidden="true"
                         >
-                            Today
+                            {translate('Today')}
                         </b>
                     )}
                     {rows.map((t, r) => {
@@ -193,10 +198,12 @@ export function Timeline({
                         const flip = left + wide > 0.62;
                         const info = [
                             t.title,
-                            t.assigneeName ?? 'Unassigned',
-                            t.status,
-                            'due ' + formatDay(formatter, t.due),
-                            t.points + ' pts',
+                            t.assigneeName ?? translate('Unassigned'),
+                            translate(t.status),
+                            translate('due :date', {
+                                date: formatDay(formatter, t.due),
+                            }),
+                            formatter.number(t.points) + ' ' + translate('pts'),
                         ].join(' · ');
 
                         return (
@@ -206,7 +213,9 @@ export function Timeline({
                                 className="dbx-bar"
                                 data-flip={flip}
                                 title={info}
-                                aria-label={'Edit ' + info}
+                                aria-label={translate('Edit :task', {
+                                    task: info,
+                                })}
                                 onClick={() => edit(t)}
                                 style={
                                     {
@@ -232,7 +241,7 @@ export function Timeline({
                     })}
                     {!rows.length && (
                         <div className="dbx-blank">
-                            <p>No tasks due in this range.</p>
+                            <p>{translate('No tasks due in this range.')}</p>
                             {next && (
                                 <button
                                     type="button"
@@ -241,8 +250,10 @@ export function Timeline({
                                         setStart(shift(next.due, -2))
                                     }
                                 >
-                                    Next: {next.title} ·{' '}
-                                    {formatDay(formatter, next.due)}
+                                    {translate('Next: :task', {
+                                        task: next.title,
+                                    })}{' '}
+                                    · {formatDay(formatter, next.due)}
                                 </button>
                             )}
                             {!next && prev && (
@@ -253,12 +264,16 @@ export function Timeline({
                                         setStart(shift(prev.due, -SPAN + 3))
                                     }
                                 >
-                                    Latest: {prev.title} ·{' '}
-                                    {formatDay(formatter, prev.due)}
+                                    {translate('Latest: :task', {
+                                        task: prev.title,
+                                    })}{' '}
+                                    · {formatDay(formatter, prev.due)}
                                 </button>
                             )}
                             {!next && !prev && (
-                                <Link href={board}>View sprint board</Link>
+                                <Link href={board}>
+                                    {translate('View sprint board')}
+                                </Link>
                             )}
                         </div>
                     )}
@@ -267,15 +282,18 @@ export function Timeline({
             <div className="vz-head">
                 <Legend
                     items={[
-                        { label: 'Planned', color: 'var(--quiet)' },
-                        { label: 'In progress', color: 'var(--chart-1)' },
-                        { label: 'Review', color: 'var(--chart-2)' },
-                        { label: 'Done', color: 'var(--success)' },
+                        { label: translate('Planned'), color: 'var(--quiet)' },
+                        {
+                            label: translate('In progress'),
+                            color: 'var(--chart-1)',
+                        },
+                        { label: translate('Review'), color: 'var(--chart-2)' },
+                        { label: translate('Done'), color: 'var(--success)' },
                     ]}
                 />
                 <Link href={board} className="vz-link">
                     <Kanban size={14} aria-hidden="true" />
-                    Sprint board
+                    {translate('Sprint board')}
                 </Link>
             </div>
         </section>
