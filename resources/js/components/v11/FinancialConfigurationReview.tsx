@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from './Button';
 import { StatusChip } from './Controls';
+import { HelpTip } from './HelpTip';
 import './financial-configuration-review.css';
 
 type Basis = 'exclusive_net' | 'fixed_amount' | 'contractual_base';
@@ -336,7 +337,12 @@ export function FinancialConfigurationReview({
                     <h2 id={title}>{t('Configuration review')}</h2>
                     <p>
                         {entity.name} ·{' '}
-                        {t('Version :version', { version: exactVersion })}
+                        {t('Version :version', { version: exactVersion })}{' '}
+                        <HelpTip label={t('Review scope')}>
+                            {t(
+                                'The decision applies only to this version and the inputs shown.',
+                            )}
+                        </HelpTip>
                     </p>
                 </div>
                 <Button
@@ -349,11 +355,6 @@ export function FinancialConfigurationReview({
                     <X size={16} aria-hidden="true" />
                 </Button>
             </header>
-            <p className="financial-review-note">
-                {t(
-                    'Internal review only. This does not approve legal compliance or enable production estimates.',
-                )}
-            </p>
             {loading && (
                 <p role="status">{t('Loading configuration review…')}</p>
             )}
@@ -381,7 +382,7 @@ export function FinancialConfigurationReview({
                             value={
                                 review
                                     ? stateNames[review.state]
-                                    : t('Unverified')
+                                    : t('Not reviewed')
                             }
                         />
                     </div>
