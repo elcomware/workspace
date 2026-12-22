@@ -22,6 +22,8 @@ final readonly class EmploymentTerm
         public float $basePay,
         public string $frequency,
         public string $currency,
+        /** Persisted decimal base for estimate-only consumers; legacy float retained above. */
+        public ?string $basePayExact = null,
     ) {}
 
     /** Whether the contract covers any day of the month "Y-m". */

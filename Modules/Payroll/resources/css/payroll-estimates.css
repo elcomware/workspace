@@ -1,0 +1,121 @@
+.payroll-estimate-desk {
+    --payroll-estimate-gap: 0.7rem;
+    min-inline-size: 0;
+}
+
+.payroll-estimate-desk .suite-head h1 {
+    margin: 0;
+    font-size: var(--fs-xl);
+}
+
+.payroll-estimate-desk .suite-head p {
+    margin: 0;
+    color: var(--quiet);
+}
+
+.payroll-estimate-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--payroll-estimate-gap);
+    align-items: start;
+}
+
+.payroll-estimate-stack {
+    display: grid;
+    gap: var(--payroll-estimate-gap);
+    min-inline-size: 0;
+}
+
+.payroll-estimate-scope form {
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: var(--payroll-estimate-gap);
+}
+
+.payroll-estimate-form fieldset {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 0;
+    padding: 0;
+    gap: var(--payroll-estimate-gap);
+    border: 0;
+    min-inline-size: 0;
+}
+
+.payroll-estimate-form label,
+.payroll-estimate-scope label {
+    display: grid;
+    gap: 0.25rem;
+    min-inline-size: 0;
+}
+
+.payroll-estimate-with-help {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.payroll-estimate-wide {
+    grid-column: 1 / -1;
+}
+
+.payroll-estimate-desk :is(select, input, .vc-date) {
+    max-inline-size: 100%;
+    min-inline-size: 0;
+}
+
+.payroll-estimate-notice {
+    margin: 0;
+    color: var(--quiet);
+}
+
+.payroll-estimate-desk .payroll-estimate-plain {
+    margin: 0;
+    display: grid;
+    gap: 0.5rem;
+}
+
+.payroll-estimate-plain dt {
+    color: var(--quiet);
+}
+
+.payroll-estimate-plain dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}
+
+.payroll-estimate-result,
+.payroll-estimate-history {
+    padding: var(--payroll-estimate-gap);
+    box-shadow: var(--cut-frame);
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    min-inline-size: 0;
+}
+
+.payroll-estimate-result h3,
+.payroll-estimate-history[open] summary {
+    margin: 0 0 var(--payroll-estimate-gap);
+}
+
+.payroll-estimate-history summary {
+    cursor: pointer;
+}
+
+@media (max-width: 760px) {
+    .payroll-estimate-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .payroll-estimate-scope label {
+        flex: 1 1 12rem;
+    }
+}
+
+@media (max-width: 420px) {
+    .payroll-estimate-form fieldset {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
