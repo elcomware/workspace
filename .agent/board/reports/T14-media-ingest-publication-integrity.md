@@ -11,6 +11,7 @@ Agent isolated SQLite Media feature suite: 34 passed, one existing skip, 477 ass
 Existing dynamic slot resolution continues to select the current private version; no fallback-policy or scanner semantics change. Cross-store crash atomicity, overlapping concurrent publishes, actual remote adapter errors and repair policy need staging rehearsal. This is a concrete local false-write/data integrity fix, not a claim of external scanner or production storage readiness.
 
 ## Independent review follow-up
+
 Cache invalidation now occurs immediately after replacement metadata commits, before retiring obsolete files. Partial withdrawal invalidates every attempted tenant in a finally block, including when a subsequent deletion throws. Three real warmed SlotDirectory regression cases exercise replacement, partial cleanup and next slot resolution. Combined isolated Media suite after this correction and the separate Doctor patch: 39 passed, 1 existing skip, 556 assertions; focused publication tests 10 passed, 108 assertions. Scoped Pint passed.
 
 Known boundary: an enclosing transaction in TrashFolder or MoveMediaItems can roll back metadata after physical deletion, while MediaSlots::forget defers invalidation until commit. This pre-existing cross-store rollback reconciliation is a separate follow-up, not addressed by the cache fix.
