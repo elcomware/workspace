@@ -1,6 +1,8 @@
 import { useFormat, type Formatter } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import {
     ArrowLeft,
+    ArrowRight,
     Check,
     Circle,
     CircleAlert,
@@ -12,6 +14,8 @@ import {
     UserRound,
 } from 'lucide-react';
 import { useState } from 'react';
+import { Button } from '@/components/v11/Button';
+import { Panel } from '@/components/v11/Panel';
 import { DataTable } from '@/components/v11/DataTable';
 import { field } from '@/lib/form';
 import { HelpTip } from '@/components/v11/HelpTip';
@@ -22,6 +26,7 @@ import {
     type OnboardingTask as Task,
 } from './people-model';
 import { actionIcons } from '@/components/v11/actionIcons';
+import '../../../css/onboarding.css';
 
 type Props = { c: Ctx; employee: number | null };
 const progress = (plan: Plan) =>
@@ -61,13 +66,14 @@ export function OwnerPicker({
     employee: number | null;
     owner?: number;
 }) {
+    const { t } = useT();
     const seat = c.staff.find((e) => e.id === employee)?.member_id ?? null;
     const fallback = c.members.find((m) => m.id !== seat)?.id ?? '';
     return (
         <label>
-            Onboarding owner
+            {t('Onboarding owner')}
             <select name="owner" required defaultValue={owner ?? fallback}>
-                <option value="">Choose an owner</option>
+                <option value="">{t('Choose an owner')}</option>
                 {c.members
                     .filter((m) => m.id !== seat)
                     .map((m) => (
@@ -81,13 +87,14 @@ export function OwnerPicker({
 }
 
 function Bar({ plan }: { plan: Plan }) {
+    const { t } = useT();
     const done = progress(plan);
     return (
         <div className="ob-progress">
             <progress
                 value={done}
                 max={plan.tasks.length}
-                aria-label="Milestones complete"
+                aria-label={t('Milestones complete')}
             />
             <span>
                 {done} / {plan.tasks.length}
@@ -103,29 +110,34 @@ export function OnboardingSummary({
     c: Ctx;
     employee: number;
 }) {
+    const { t } = useT();
     const plan = c.onboarding.find((r) => r.employee === employee);
     if (!plan && !c.hr) return null;
     return (
         <section
             className="suite-card ob-summary"
-            aria-label="Onboarding summary"
+            aria-label={t('Onboarding summary')}
         >
             <div className="suite-head">
                 <div className="suite-row">
                     <ClipboardCheck size={19} />
-                    <h3>Onboarding</h3>
+                    <h3>{t('Onboarding')}</h3>
                     {plan && (
                         <span className="suite-pill">
                             {hasFullPlanAccess(c, plan)
-                                ? stateName(plan)
-                                : 'Your assignments'}
+                                ? t(stateName(plan))
+                                : t('Your assignments')}
                         </span>
                     )}
                 </div>
-                {plan && <strong>Owner · {c.member(plan.owner)}</strong>}
+                {plan && (
+                    <strong>
+                        {t('Owner: :name', { name: c.member(plan.owner) })}
+                    </strong>
+                )}
                 {plan && <Bar plan={plan} />}
                 <button className="suite-btn" onClick={() => open(c, employee)}>
-                    {plan ? 'View onboarding' : 'Start onboarding'}
+                    {t(plan ? 'View onboarding' : 'Start onboarding')}
                 </button>
             </div>
         </section>
@@ -138,6 +150,7 @@ function PlanForm({
     plan,
     cancel,
 }: Props & { plan?: Plan; cancel: () => void }) {
+    const { t } = useT();
     const [selected, choose] = useState<number | null>(employee);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
@@ -152,13 +165,11 @@ function PlanForm({
     return (
         <section className="suite-card ob-form">
             <div className="suite-row">
-                <h2>{plan ? 'Edit onboarding' : 'Start onboarding'}</h2>
-                <HelpTip label="Onboarding responsibilities">
-                    The owner coordinates the whole plan. A new plan includes
-                    six milestones from preparation to the first-month check-in.
-                    You can adjust each assignment and date. Changing this start
-                    date moves unfinished milestones by the same number of days.
-                    Contract dates stay unchanged.
+                <h2>{t(plan ? 'Edit onboarding' : 'Start onboarding')}</h2>
+                <HelpTip label={t('Onboarding responsibilities')}>
+                    {t(
+                        'The owner coordinates six milestones. Changing the start moves unfinished milestones, not contract dates.',
+                    )}
                 </HelpTip>
             </div>
             <form
@@ -171,7 +182,9 @@ function PlanForm({
                     const start = field(f, 'starts');
                     if (!owner || Number(owner) === starter.member_id)
                         return setError(
-                            'Choose a different member to oversee onboarding.',
+                            t(
+                                'Choose a different member to oversee onboarding.',
+                            ),
                         );
                     setBusy(true);
                     const done = (ok: boolean, message: string) => {
@@ -207,7 +220,7 @@ function PlanForm({
                     </strong>
                 ) : (
                     <label className="wide">
-                        Employee
+                        {t('Employee')}
                         <select
                             required
                             value={selected ?? ''}
@@ -215,7 +228,7 @@ function PlanForm({
                                 choose(Number(e.target.value) || null)
                             }
                         >
-                            <option value="">Select a colleague</option>
+                            <option value="">{t('Select a colleague')}</option>
                             {available.map((m) => (
                                 <option key={m.id} value={m.id}>
                                     {m.name} · {m.role}
@@ -231,7 +244,7 @@ function PlanForm({
                     owner={plan?.owner}
                 />
                 <label>
-                    Onboarding start
+                    {t('Onboarding start')}
                     <input
                         key={selected}
                         type="date"
@@ -245,8 +258,7 @@ function PlanForm({
                 {plan && (
                     <label className="wide">
                         <input type="checkbox" name="transfer" defaultChecked />
-                        Transfer the previous owner’s unfinished tasks if the
-                        owner changes
+                        {t('Transfer unfinished tasks from the previous owner')}
                     </label>
                 )}
                 {error && (
@@ -259,7 +271,7 @@ function PlanForm({
                         className="suite-btn primary"
                         disabled={busy || !starter}
                     >
-                        {plan ? 'Save plan' : 'Create plan'}
+                        {t(plan ? 'Save plan' : 'Create plan')}
                     </button>
                     <button
                         type="button"
@@ -267,7 +279,7 @@ function PlanForm({
                         disabled={busy}
                         onClick={cancel}
                     >
-                        Cancel
+                        {t('Cancel')}
                     </button>
                 </div>
             </form>
@@ -294,6 +306,7 @@ function MilestoneForm({
     manage: boolean;
     cancel: () => void;
 }) {
+    const { t } = useT();
     const [status, setStatus] = useState<Task['status']>(
         task?.status ?? 'To do',
     );
@@ -303,7 +316,7 @@ function MilestoneForm({
         c.staff.find((e) => e.id === plan.employee)?.member_id ?? null;
     return (
         <form
-            aria-label="Milestone details"
+            aria-label={t('Milestone details')}
             className="suite-form ob-edit"
             onSubmit={(event) => {
                 event.preventDefault();
@@ -311,10 +324,10 @@ function MilestoneForm({
                 const f = new FormData(event.currentTarget);
                 const note = field(f, 'note').trim();
                 const title = manage ? field(f, 'title').trim() : task!.title;
-                if (!title) return setError('Enter a milestone title.');
+                if (!title) return setError(t('Enter a milestone title.'));
                 if (status === 'Blocked' && !note)
                     return setError(
-                        'Tell the owner what is blocking this task.',
+                        t('Tell the owner what is blocking this task.'),
                     );
                 setBusy(true);
                 c.post(
@@ -340,7 +353,7 @@ function MilestoneForm({
             {manage && (
                 <>
                     <label className="wide">
-                        Milestone
+                        {t('Milestone')}
                         <input
                             name="title"
                             maxLength={140}
@@ -349,7 +362,7 @@ function MilestoneForm({
                         />
                     </label>
                     <label>
-                        Assigned to
+                        {t('Assigned to')}
                         <select
                             name="assignee"
                             required
@@ -358,13 +371,15 @@ function MilestoneForm({
                             {c.members.map((m) => (
                                 <option key={m.id} value={m.id}>
                                     {m.name}
-                                    {m.id === starter ? ' · New starter' : ''}
+                                    {m.id === starter
+                                        ? ` · ${t('New starter')}`
+                                        : ''}
                                 </option>
                             ))}
                         </select>
                     </label>
                     <label>
-                        Due date
+                        {t('Due date')}
                         <input
                             type="date"
                             name="due"
@@ -377,7 +392,7 @@ function MilestoneForm({
                 </>
             )}
             <label>
-                Milestone status
+                {t('Milestone status')}
                 <select
                     value={status}
                     onChange={(e) =>
@@ -385,12 +400,18 @@ function MilestoneForm({
                     }
                 >
                     {Object.keys(states).map((k) => (
-                        <option key={k}>{k}</option>
+                        <option key={k} value={k}>
+                            {t(k)}
+                        </option>
                     ))}
                 </select>
             </label>
             <label className="wide">
-                Shared update{status === 'Blocked' ? ' · Required' : ''}
+                {t(
+                    status === 'Blocked'
+                        ? 'Shared update (required)'
+                        : 'Shared update',
+                )}
                 <textarea
                     name="note"
                     rows={2}
@@ -399,8 +420,10 @@ function MilestoneForm({
                     defaultValue={task?.note}
                     placeholder={
                         status === 'Blocked'
-                            ? 'What support is needed?'
-                            : 'Visible to the colleague, manager, owner, assignee and People team'
+                            ? t('What support is needed?')
+                            : t(
+                                  'Visible to the colleague, manager, owner, assignee and People team',
+                              )
                     }
                 />
             </label>
@@ -412,7 +435,7 @@ function MilestoneForm({
             <div className="suite-row wide">
                 <button className="suite-btn primary" disabled={busy}>
                     <Check size={16} />
-                    Save milestone
+                    {t('Save milestone')}
                 </button>
                 <button
                     className="suite-btn"
@@ -420,7 +443,7 @@ function MilestoneForm({
                     disabled={busy}
                     onClick={cancel}
                 >
-                    Cancel
+                    {t('Cancel')}
                 </button>
             </div>
         </form>
@@ -429,6 +452,7 @@ function MilestoneForm({
 
 function PlanDetail({ c, plan }: { c: Ctx; plan: Plan }) {
     const formatter = useFormat();
+    const { t: translate } = useT();
     const colleague = c.staff.find((m) => m.id === plan.employee);
     const manage = c.hr || plan.owner === c.currentMemberId;
     const partial = !hasFullPlanAccess(c, plan);
@@ -455,7 +479,11 @@ function PlanDetail({ c, plan }: { c: Ctx; plan: Plan }) {
                         <div className="suite-row">
                             <h2>{colleague?.name}</h2>
                             <span className="suite-pill">
-                                {partial ? 'Your assignments' : stateName(plan)}
+                                {translate(
+                                    partial
+                                        ? 'Your assignments'
+                                        : stateName(plan),
+                                )}
                             </span>
                         </div>
                         <p className="suite-muted">
@@ -465,14 +493,14 @@ function PlanDetail({ c, plan }: { c: Ctx; plan: Plan }) {
                     <div className="suite-row hr-actions">
                         <button className="suite-btn" onClick={() => open(c)}>
                             <ArrowLeft size={16} />
-                            All plans
+                            {translate('All plans')}
                         </button>
                         <button
                             className="suite-btn"
                             onClick={() => c.go('people', plan.employee)}
                         >
                             <UserRound size={16} />
-                            Employee profile
+                            {translate('Employee profile')}
                         </button>
                         {c.hr && (
                             <button
@@ -480,27 +508,29 @@ function PlanDetail({ c, plan }: { c: Ctx; plan: Plan }) {
                                 onClick={() => setEdit('plan')}
                             >
                                 <Pencil size={15} />
-                                Edit plan
+                                {translate('Edit plan')}
                             </button>
                         )}
                     </div>
                 </div>
                 <div className="ob-details">
                     <div>
-                        <small>Onboarding owner</small>
+                        <small>{translate('Onboarding owner')}</small>
                         <strong>{c.member(plan.owner)}</strong>
                     </div>
                     <div>
-                        <small>Line manager</small>
+                        <small>{translate('Line manager')}</small>
                         <strong>{c.person(colleague?.manager)}</strong>
                     </div>
                     <div>
-                        <small>Starts</small>
+                        <small>{translate('Starts')}</small>
                         <strong>{date(formatter, plan.starts)}</strong>
                     </div>
                     <div>
                         <small>
-                            {partial ? 'Your progress' : 'Overall progress'}
+                            {translate(
+                                partial ? 'Your progress' : 'Overall progress',
+                            )}
                         </small>
                         <Bar plan={plan} />
                     </div>
@@ -508,17 +538,19 @@ function PlanDetail({ c, plan }: { c: Ctx; plan: Plan }) {
             </section>
             <section
                 className="suite-card ob-steps"
-                aria-label="Onboarding milestones"
+                aria-label={translate('Onboarding milestones')}
             >
                 <div className="suite-head">
                     <div className="suite-row">
-                        <h3>{partial ? 'Your milestones' : 'Milestones'}</h3>
-                        <HelpTip label="About milestones">
-                            The owner coordinates onboarding. Each assignee can
-                            report progress, explain a blocker or mark their
-                            task done. Shared updates are visible to the
-                            employee and their manager. All milestones must be
-                            done to complete the plan.
+                        <h3>
+                            {translate(
+                                partial ? 'Your milestones' : 'Milestones',
+                            )}
+                        </h3>
+                        <HelpTip label={translate('About milestones')}>
+                            {translate(
+                                'Assignees report progress or blockers. Shared updates are visible to the employee and manager. Finish every milestone to complete the plan.',
+                            )}
                         </HelpTip>
                     </div>
                     <div className="suite-row">
@@ -531,7 +563,7 @@ function PlanDetail({ c, plan }: { c: Ctx; plan: Plan }) {
                                     setMine(!mine);
                                 }}
                             >
-                                Assigned to me
+                                {translate('Assigned to me')}
                             </button>
                         )}
                         {manage && plan.tasks.length < 60 && (
@@ -543,7 +575,7 @@ function PlanDetail({ c, plan }: { c: Ctx; plan: Plan }) {
                                 }}
                             >
                                 <Plus size={16} />
-                                Add milestone
+                                {translate('Add milestone')}
                             </button>
                         )}
                     </div>
@@ -551,7 +583,9 @@ function PlanDetail({ c, plan }: { c: Ctx; plan: Plan }) {
                 {edit === 'new' && manage && (
                     <MilestoneForm c={c} plan={plan} manage cancel={close} />
                 )}
-                {!tasks.length && <p>No milestones assigned to you.</p>}
+                {!tasks.length && (
+                    <p>{translate('No milestones assigned to you.')}</p>
+                )}
                 <ol>
                     {tasks.map((t) => {
                         const Icon = states[t.status];
@@ -566,10 +600,18 @@ function PlanDetail({ c, plan }: { c: Ctx; plan: Plan }) {
                                         <small>
                                             {c.member(t.assignee)}
                                             {t.status === 'Done'
-                                                ? ' · Completed by ' +
-                                                  c.member(t.completedBy) +
-                                                  ' on ' +
-                                                  date(formatter, t.completedOn)
+                                                ? ` · ${translate(
+                                                      'Completed by :name on :date',
+                                                      {
+                                                          name: c.member(
+                                                              t.completedBy,
+                                                          ),
+                                                          date: date(
+                                                              formatter,
+                                                              t.completedOn,
+                                                          ),
+                                                      },
+                                                  )}`
                                                 : ''}
                                         </small>
                                         {t.note && (
@@ -581,7 +623,9 @@ function PlanDetail({ c, plan }: { c: Ctx; plan: Plan }) {
                                     <span
                                         className={overdue(t) ? 'ob-late' : ''}
                                     >
-                                        {overdue(t) ? 'Overdue · ' : ''}
+                                        {overdue(t)
+                                            ? `${translate('Overdue')} · `
+                                            : ''}
                                         {date(formatter, t.due)}
                                     </span>
                                     <span
@@ -589,19 +633,26 @@ function PlanDetail({ c, plan }: { c: Ctx; plan: Plan }) {
                                         data-state={t.status}
                                     >
                                         <Icon size={15} />
-                                        {t.status}
+                                        {translate(t.status)}
                                     </span>
                                     {canUpdate && (
                                         <button
                                             className="suite-btn"
-                                            aria-label={'Update ' + t.title}
+                                            aria-label={translate(
+                                                'Update :title',
+                                                { title: t.title },
+                                            )}
                                             aria-expanded={edit === key}
                                             onClick={() =>
                                                 setEdit(edit === key ? '' : key)
                                             }
                                         >
                                             <Pencil size={14} />
-                                            {edit === key ? 'Close' : 'Update'}
+                                            {translate(
+                                                edit === key
+                                                    ? 'Close'
+                                                    : 'Update',
+                                            )}
                                         </button>
                                     )}
                                 </div>
@@ -625,6 +676,7 @@ function PlanDetail({ c, plan }: { c: Ctx; plan: Plan }) {
 
 export function Onboarding({ c, employee }: Props) {
     const formatter = useFormat();
+    const { t, tc } = useT();
     const plans = c.onboarding;
     const [create, setCreate] = useState(false);
     const plan = plans.find((r) => r.employee === employee);
@@ -634,14 +686,9 @@ export function Onboarding({ c, employee }: Props) {
         (employee && !c.hr)
     )
         return (
-            <section className="suite-card">
-                <h2>Onboarding plan unavailable</h2>
-                <div>
-                    <button className="suite-btn" onClick={() => open(c)}>
-                        All plans
-                    </button>
-                </div>
-            </section>
+            <Panel title={t('Onboarding plan unavailable')}>
+                <Button onClick={() => open(c)}>{t('All plans')}</Button>
+            </Panel>
         );
     if (c.hr && (create || employee))
         return (
@@ -658,78 +705,172 @@ export function Onboarding({ c, employee }: Props) {
         ...r,
         full: hasFullPlanAccess(c, r),
     }));
+    const attention = plans
+        .flatMap((r) => {
+            const tasks = r.tasks.filter(
+                (task) => task.status === 'Blocked' || overdue(task),
+            );
+            if (!tasks.length) return [];
+            return [
+                {
+                    employee: r.employee,
+                    blocked: tasks.filter((task) => task.status === 'Blocked')
+                        .length,
+                    late: tasks.filter(overdue).length,
+                    first: tasks.reduce(
+                        (date, task) => (task.due < date ? task.due : date),
+                        tasks[0].due,
+                    ),
+                },
+            ];
+        })
+        .sort(
+            (a, b) => a.first.localeCompare(b.first) || a.employee - b.employee,
+        );
+    const metrics = [
+        {
+            label: t('Plans you own'),
+            count: plans.filter(
+                (r) =>
+                    r.owner === c.currentMemberId &&
+                    stateName(r) !== 'Complete',
+            ).length,
+            Icon: UserRound,
+        },
+        {
+            label: t('Your open tasks'),
+            count: plans.reduce((n, r) => n + assigned(c, r), 0),
+            Icon: ClipboardCheck,
+        },
+        {
+            label: t('Blocked tasks'),
+            count: all.filter((task) => task.status === 'Blocked').length,
+            Icon: CircleAlert,
+        },
+        {
+            label: t('Overdue tasks'),
+            count: all.filter(overdue).length,
+            Icon: Clock,
+        },
+    ];
     return (
-        <>
-            <div className="suite-head">
+        <div className="ob-workspace">
+            <header className="suite-head">
                 <div className="suite-row">
-                    <h2>Onboarding</h2>
-                    <HelpTip label="About onboarding">
+                    <h2>{t('Onboarding')}</h2>
+                    <HelpTip label={t('About onboarding')}>
                         {c.hr
-                            ? 'Accepted offers generate plans automatically. Use Start onboarding for a colleague who already has a profile.'
-                            : 'You can see your plan, those you manage and milestones assigned to you. Other people’s private employment details stay with the People team.'}
+                            ? t(
+                                  'Accepted offers start onboarding automatically. Start a plan here for someone already in the directory.',
+                              )
+                            : t(
+                                  'You see plans you manage and tasks assigned to you. Other employment details stay private.',
+                              )}
                     </HelpTip>
                 </div>
                 {c.hr &&
                     c.staff.some(
                         (m) => !plans.some((r) => r.employee === m.id),
                     ) && (
-                        <button
-                            className="suite-btn primary"
+                        <Button
+                            variant="primary"
                             onClick={() => setCreate(true)}
                         >
-                            <Plus size={16} />
-                            Start onboarding
-                        </button>
+                            <Plus size={16} aria-hidden="true" />
+                            {t('Start onboarding')}
+                        </Button>
                     )}
-            </div>
+            </header>
             {plans.length > 0 && (
-                <div className="suite-stats">
-                    <div>
-                        <small>Plans you own</small>
-                        <strong>
-                            {
-                                plans.filter(
-                                    (r) =>
-                                        r.owner === c.currentMemberId &&
-                                        stateName(r) !== 'Complete',
-                                ).length
-                            }
-                        </strong>
+                <div className="ob-workspace-top">
+                    <div
+                        className="suite-stats ob-metrics"
+                        role="group"
+                        aria-label={t('Onboarding overview')}
+                    >
+                        {metrics.map(({ label, count, Icon }) => (
+                            <div key={label}>
+                                <span className="v-icon-tile is-sm">
+                                    <Icon size={16} aria-hidden="true" />
+                                </span>
+                                <dl>
+                                    <dt>{label}</dt>
+                                    <dd>{formatter.number(count)}</dd>
+                                </dl>
+                            </div>
+                        ))}
                     </div>
-                    <div>
-                        <small>Your open tasks</small>
-                        <strong>
-                            {plans.reduce((n, r) => n + assigned(c, r), 0)}
-                        </strong>
-                    </div>
-                    <div>
-                        <small>Blocked tasks</small>
-                        <strong>
-                            {all.filter((t) => t.status === 'Blocked').length}
-                        </strong>
-                    </div>
-                    <div>
-                        <small>Overdue tasks</small>
-                        <strong>{all.filter(overdue).length}</strong>
-                    </div>
+                    <Panel
+                        className="ob-attention"
+                        title={t('Needs your attention')}
+                    >
+                        {attention.length === 0 ? (
+                            <p className="suite-muted">
+                                {t('No blocked or overdue milestones.')}
+                            </p>
+                        ) : (
+                            <ul className="ob-attention-list">
+                                {attention.map((r) => (
+                                    <li key={r.employee}>
+                                        <Button
+                                            className="ob-attention-open"
+                                            variant="ghost"
+                                            onClick={() => open(c, r.employee)}
+                                        >
+                                            <span>
+                                                <strong>
+                                                    {c.person(r.employee)}
+                                                </strong>
+                                                <span className="ob-attention-status">
+                                                    {r.blocked > 0 && (
+                                                        <span>
+                                                            {tc(
+                                                                ':count blocked task|:count blocked tasks',
+                                                                r.blocked,
+                                                            )}
+                                                        </span>
+                                                    )}
+                                                    {r.late > 0 && (
+                                                        <span>
+                                                            {tc(
+                                                                ':count overdue task|:count overdue tasks',
+                                                                r.late,
+                                                            )}
+                                                        </span>
+                                                    )}
+                                                </span>
+                                            </span>
+                                            <ArrowRight
+                                                size={16}
+                                                aria-hidden="true"
+                                            />
+                                        </Button>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </Panel>
                 </div>
             )}
             <DataTable
-                title="Onboarding plans"
+                title={t('Onboarding plans')}
                 rows={rows}
                 empty={
                     c.hr
-                        ? 'Start a plan for an existing colleague or convert an accepted offer.'
-                        : 'No onboarding assignments yet.'
+                        ? t(
+                              'Start a plan for an existing colleague or convert an accepted offer.',
+                          )
+                        : t('No onboarding assignments yet.')
                 }
                 columns={[
                     {
                         key: 'employee',
-                        label: 'Employee',
+                        label: t('Employee'),
                         value: (r) => c.person(r.employee),
                         render: (r) => (
                             <button
                                 className="hr-link"
+                                type="button"
                                 onClick={() => open(c, r.employee)}
                             >
                                 {c.person(r.employee)}
@@ -738,19 +879,19 @@ export function Onboarding({ c, employee }: Props) {
                     },
                     {
                         key: 'owner',
-                        label: 'Owner',
+                        label: t('Owner'),
                         filter: true,
                         value: (r) => c.member(r.owner),
                     },
                     {
                         key: 'start',
-                        label: 'Start date',
+                        label: t('Start date'),
                         value: (r) => r.starts,
                         render: (r) => date(formatter, r.starts),
                     },
                     {
                         key: 'progress',
-                        label: 'Progress',
+                        label: t('Progress'),
                         value: (r) =>
                             r.tasks.length
                                 ? Math.round(
@@ -761,30 +902,30 @@ export function Onboarding({ c, employee }: Props) {
                     },
                     {
                         key: 'status',
-                        label: 'Status',
+                        label: t('Status'),
                         filter: true,
                         value: (r) =>
-                            r.full ? stateName(r) : 'Assigned tasks',
+                            t(r.full ? stateName(r) : 'Assigned tasks'),
                     },
                     {
                         key: 'mine',
-                        label: 'My open tasks',
+                        label: t('My open tasks'),
                         value: (r) => assigned(c, r),
                     },
                 ]}
                 actions={(r) => [
                     {
                         icon: actionIcons.review,
-                        label: 'View onboarding',
+                        label: t('View onboarding'),
                         run: () => open(c, r.employee),
                     },
                     {
                         icon: actionIcons.profile,
-                        label: 'Employee profile',
+                        label: t('Employee profile'),
                         run: () => c.go('people', r.employee),
                     },
                 ]}
             />
-        </>
+        </div>
     );
 }

@@ -1,4 +1,5 @@
 import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { Button } from '@/components/v11/Button';
 import { SectionAction } from '@/components/v11/WorkspaceNav';
 import { router, usePage } from '@inertiajs/react';
@@ -31,12 +32,25 @@ export default function Work(
 ) {
     const { project, members, canManage, tasks, today } = props;
     const { url } = usePage();
+    const { t } = useT();
     const [error, setError] = useState('');
     const query = new URLSearchParams(url.split('?')[1]);
+    const requestedLayout = query.get('layout');
     const layout =
-        query.get('layout') || (props.view === 'board' ? 'board' : 'list');
-    const View =
-        Object.entries(layouts).find(([id]) => id === layout)?.[1] ?? List;
+        requestedLayout && Object.hasOwn(layouts, requestedLayout)
+            ? (requestedLayout as keyof typeof layouts)
+            : props.view === 'board'
+              ? 'board'
+              : 'list';
+    const View = layouts[layout];
+    const viewLabels = {
+        list: t('List'),
+        board: t('Board'),
+        timeline: t('Timeline'),
+        calendar: t('Calendar'),
+        workload: t('Workload'),
+        sprint: t('Sprint'),
+    };
     const set = (key: string, value: string) => {
         const q = new URLSearchParams(query);
         if (key === 'layout') {
@@ -66,7 +80,7 @@ export default function Work(
     );
     const post: ViewProps['post'] = async (path, data) => {
         const res = await props.send(path, data);
-        setError(res === true ? '' : String(res || 'Unable to save'));
+        setError(res === true ? '' : String(res || t('Unable to save')));
         return res === true;
     };
     const open = (id: string) => set('task', id);
@@ -88,9 +102,9 @@ export default function Work(
     };
     const selected = all.find((t) => t.id === query.get('task'));
     const toolbar = useRef<HTMLDivElement>(null);
-    const [listTools, mountTools] = useState<HTMLDivElement | null>(null);
+    const viewScroll = useRef<HTMLDivElement>(null);
     useEffect(() => {
-        const bar = toolbar.current;
+        const bar = layout === 'list' ? viewScroll.current : toolbar.current;
         if (!bar) return;
         const selected = bar.querySelector<HTMLElement>(
             '.vz-seg [aria-pressed=true]',
@@ -115,33 +129,35 @@ export default function Work(
             View === Board ||
             View === Sprint ||
             View === List ? (
-                <View {...p} toolbarHost={listTools} />
+                <View {...p} />
             ) : (
-                <p>No matching tasks.</p>
+                <p>{t('No matching tasks.')}</p>
             )}
         </div>
     );
     return (
-        <div className="wk wk-stack">
+        <div className={`wk wk-stack${View === List ? ' wk-work-list' : ''}`}>
             <div ref={toolbar} className="wk-tools" data-layout={layout}>
-                <div className="wk-scroll">
+                <div ref={viewScroll} className="wk-scroll">
                     <Segmented
-                        label="Work view"
-                        items={Object.keys(layouts).map((id) => ({
-                            id,
-                            label: id[0].toUpperCase() + id.slice(1),
-                        }))}
+                        label={t('Work view')}
+                        items={Object.entries(viewLabels).map(
+                            ([id, label]) => ({
+                                id,
+                                label,
+                            }),
+                        )}
                         value={layout}
                         onChange={(v) => set('layout', v)}
                     />
                 </div>
                 {View === Timeline && (
                     <Combobox
-                        label="Timeline zoom"
+                        label={t('Timeline zoom')}
                         options={[
-                            { value: 'day', label: 'Day' },
-                            { value: 'week', label: 'Week' },
-                            { value: 'month', label: 'Month' },
+                            { value: 'day', label: t('Day') },
+                            { value: 'week', label: t('Week') },
+                            { value: 'month', label: t('Month') },
                         ]}
                         value={query.get('zoom') || 'week'}
                         onChange={(v) => set('zoom', v)}
@@ -153,7 +169,8 @@ export default function Work(
                 {canManage && (
                     <SectionAction>
                         <Button variant="primary" onClick={() => open('new')}>
-                            <actionIcons.add size={16} /> Add task
+                            <actionIcons.add size={16} aria-hidden="true" />{' '}
+                            {t('Add task')}
                         </Button>
                     </SectionAction>
                 )}
@@ -161,7 +178,7 @@ export default function Work(
                     <>
                         <span className="wk-small-filter">
                             <Combobox
-                                label="Work filters"
+                                label={t('Work filters')}
                                 value=""
                                 onChange={(v) => {
                                     const [key, ...rest] = v.split(':');
@@ -172,8 +189,8 @@ export default function Work(
                                         value: '',
                                         label:
                                             (View === List
-                                                ? 'Options'
-                                                : 'Filters') +
+                                                ? t('View options')
+                                                : t('Filters')) +
                                             ([
                                                 query.get('owner'),
                                                 query.get('iteration'),
@@ -182,7 +199,10 @@ export default function Work(
                                                 ? ' •'
                                                 : ''),
                                     },
-                                    { value: 'owner:', label: 'All assignees' },
+                                    {
+                                        value: 'owner:',
+                                        label: t('All assignees'),
+                                    },
                                     ...members.map((m) => ({
                                         value: 'owner:' + m.id,
                                         label:
@@ -192,7 +212,7 @@ export default function Work(
                                     })),
                                     {
                                         value: 'iteration:',
-                                        label: 'All sprints',
+                                        label: t('All sprints'),
                                     },
                                     ...Object.keys(info.sprints).map((n) => ({
                                         value: 'iteration:' + n,
@@ -205,19 +225,19 @@ export default function Work(
                                         ? [
                                               {
                                                   value: 'group:',
-                                                  label: 'No grouping',
+                                                  label: t('No grouping'),
                                               },
                                               {
                                                   value: 'group:phase',
-                                                  label: 'Group by phase',
+                                                  label: t('Group by phase'),
                                               },
                                               {
                                                   value: 'group:sprint',
-                                                  label: 'Group by sprint',
+                                                  label: t('Group by sprint'),
                                               },
                                               {
                                                   value: 'group:person',
-                                                  label: 'Group by assignee',
+                                                  label: t('Group by assignee'),
                                               },
                                           ]
                                         : []),
@@ -226,16 +246,16 @@ export default function Work(
                         </span>
                         <div className="wk-wide-filters">
                             <MemberPicker
-                                label="Filter by assignee"
+                                label={t('Filter by assignee')}
                                 value={query.get('owner') || ''}
                                 members={members}
-                                placeholder="All assignees"
+                                placeholder={t('All assignees')}
                                 onChange={(v) => set('owner', v)}
                             />
                             <Combobox
-                                label="Filter by sprint"
+                                label={t('Filter by sprint')}
                                 options={[
-                                    { value: '', label: 'All sprints' },
+                                    { value: '', label: t('All sprints') },
                                     ...Object.keys(info.sprints),
                                 ]}
                                 value={query.get('iteration') || ''}
@@ -243,37 +263,46 @@ export default function Work(
                             />
                             {(View === Board || View === List) && (
                                 <Combobox
-                                    label="Group by"
+                                    label={t('Group by')}
                                     options={[
-                                        { value: '', label: 'No grouping' },
-                                        { value: 'phase', label: 'By phase' },
-                                        { value: 'sprint', label: 'By sprint' },
+                                        { value: '', label: t('No grouping') },
+                                        {
+                                            value: 'phase',
+                                            label: t('By phase'),
+                                        },
+                                        {
+                                            value: 'sprint',
+                                            label: t('By sprint'),
+                                        },
                                         {
                                             value: 'person',
-                                            label: 'By assignee',
+                                            label: t('By assignee'),
                                         },
                                     ]}
                                     value={query.get('group') || ''}
                                     onChange={(v) => set('group', v)}
                                 />
                             )}
-                            <small>
-                                {rows.length} tasks ·{' '}
-                                {rows.reduce((n, t) => n + t.points, 0)} points
-                            </small>
+                            {View !== List && (
+                                <small>
+                                    {rows.length} tasks ·{' '}
+                                    {rows.reduce(
+                                        (n, task) => n + task.points,
+                                        0,
+                                    )}{' '}
+                                    points
+                                </small>
+                            )}
                         </div>
                     </>
-                )}
-                {View === List && (
-                    <div className="ew-table dx-table-tools" ref={mountTools} />
                 )}
             </div>
             {error && <p role="alert">{error}</p>}
             {panel ? (
                 <SplitPane
                     id="delivery-task"
-                    startLabel="Tasks"
-                    endLabel="Task details"
+                    startLabel={t('Tasks')}
+                    endLabel={t('Task details')}
                     defaultSize={57}
                     stackBelow={700}
                     start={body}
@@ -294,6 +323,7 @@ export default function Work(
 
 function Range({ p, calendar }: { p: ViewProps; calendar: boolean }) {
     const formatter = useFormat();
+    const { t } = useT();
     const d = monthStart(p);
     const shift = (n: number) => {
         if (calendar)
@@ -310,12 +340,12 @@ function Range({ p, calendar }: { p: ViewProps; calendar: boolean }) {
         <div className="wk-range">
             <Button
                 onClick={() => shift(-1)}
-                aria-label={calendar ? 'Previous month' : 'Previous week'}
+                aria-label={calendar ? t('Previous month') : t('Previous week')}
             >
                 ‹
             </Button>
             <Button
-                title="Today"
+                title={t('Today')}
                 onClick={() =>
                     p.set(
                         calendar ? 'month' : 'offset',
@@ -325,11 +355,11 @@ function Range({ p, calendar }: { p: ViewProps; calendar: boolean }) {
             >
                 {calendar
                     ? date(formatter, iso(Math.floor(+d / 86400000)))
-                    : 'Reset'}
+                    : t('Reset')}
             </Button>
             <Button
                 onClick={() => shift(1)}
-                aria-label={calendar ? 'Next month' : 'Next week'}
+                aria-label={calendar ? t('Next month') : t('Next week')}
             >
                 ›
             </Button>

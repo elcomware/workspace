@@ -1,6 +1,6 @@
 import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import {
-    ChartNoAxesCombined,
     Check,
     ChevronLeft,
     FileText,
@@ -12,7 +12,9 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Button } from '@/components/v11/Button';
 import { DataTable } from '@/components/v11/DataTable';
+import { HelpTip } from '@/components/v11/HelpTip';
 import {
     Badge,
     byLead,
@@ -35,14 +37,27 @@ import {
 } from './sales-model';
 import { actionIcons } from '@/components/v11/actionIcons';
 import { brandLogo } from '@/lib/media-slots';
+import '../../css/proposal-register.css';
 
 const clientOf = (c: Ctx, q: Quote) => {
     const l = c.leads.find((x) => x.id === q.leadId);
-    return l?.organisation || l?.name || 'Unlinked';
+    return l?.organisation || l?.name;
 };
+
+const proposalStatuses = ['Draft', 'Shared', 'Accepted', 'Declined'] as const;
+
+function currencyTotals(quotes: Quote[], fallback: string) {
+    const totals = new Map<string, number>();
+    for (const quote of quotes) {
+        const currency = quote.currency || fallback;
+        totals.set(currency, (totals.get(currency) ?? 0) + quote.total);
+    }
+    return [...totals].sort(([a], [b]) => a.localeCompare(b));
+}
 
 export function Proposals({ c }: { c: Ctx }) {
     const formatter = useFormat();
+    const { t, tc } = useT();
     const [choose, setChoose] = useState(false);
     const [status, setStatus] = useSalesFilter(c, 'status');
     const live = c.quotes.filter((q) => q.status !== 'Superseded');
@@ -51,76 +66,91 @@ export function Proposals({ c }: { c: Ctx }) {
         .sort((a, b) => b.created.localeCompare(a.created));
     const shared = live.filter((q) => q.status === 'Shared');
     const currency = c.organization.currency;
+    const totalsOf = (records: Quote[]) =>
+        currencyTotals(records, currency).map(([code, total]) => (
+            <strong key={code}>{money(formatter, total, code)}</strong>
+        ));
     return (
         <>
-            <div className="sales-head">
-                <div>
-                    <div className="sales-summary">
-                        <span>
-                            <FileText />
-                            <strong>{shared.length}</strong> shared
+            <div className="sales-proposal-head">
+                <div className="sales-proposal-title">
+                    <h1>{t('Proposals')}</h1>
+                    <div className="sales-proposal-summary">
+                        <span className="v-icon-tile is-sm">
+                            <FileText size={17} aria-hidden="true" />
                         </span>
-                        <span>
-                            <ChartNoAxesCombined />{' '}
-                            <strong>
-                                {money(
-                                    formatter,
-                                    shared.reduce((v, q) => v + q.total, 0),
-                                    currency,
-                                )}
-                            </strong>{' '}
-                            awaiting review
-                        </span>
+                        <div>
+                            <span>{t('Awaiting review')}</span>
+                            <div className="sales-proposal-amounts">
+                                <strong>
+                                    {tc(
+                                        ':shown shared proposal|:shown shared proposals',
+                                        shared.length,
+                                        {
+                                            shown: formatter.number(
+                                                shared.length,
+                                            ),
+                                        },
+                                    )}
+                                </strong>
+                                {totalsOf(shared)}
+                            </div>
+                        </div>
+                        <HelpTip label={t('Awaiting review')}>
+                            {t(
+                                'Shared proposals are awaiting a response. Amounts are grouped by currency.',
+                            )}
+                        </HelpTip>
                     </div>
                 </div>
                 {c.canManage && (
-                    <button
-                        className="sales-btn sales-primary"
-                        onClick={() => setChoose(true)}
-                    >
-                        <Plus />
-                        New proposal
-                    </button>
+                    <Button variant="primary" onClick={() => setChoose(true)}>
+                        <Plus size={16} aria-hidden="true" />
+                        {t('New proposal')}
+                    </Button>
                 )}
             </div>
             <div
-                className="sales-breakdown"
+                className="sales-proposal-statuses"
                 role="group"
-                aria-label="Filter by proposal status"
+                aria-label={t('Filter by proposal status')}
             >
-                {['Draft', 'Shared', 'Accepted', 'Declined'].map((value) => {
+                {proposalStatuses.map((value) => {
                     const byStatus = live.filter((q) => q.status === value);
                     return (
-                        <button
+                        <Button
                             key={value}
+                            size="sm"
+                            className="sales-proposal-status"
                             aria-pressed={status === value}
                             onClick={() =>
                                 setStatus(status === value ? '' : value)
                             }
                         >
-                            <span>
-                                <Badge value={value} />
-                                <small>{byStatus.length}</small>
+                            <span className="sales-proposal-status-heading">
+                                <span>{t(value)}</span>
+                                <strong>
+                                    {formatter.number(byStatus.length)}
+                                </strong>
                             </span>
-                            <strong>
-                                {money(
-                                    formatter,
-                                    byStatus.reduce((n, q) => n + q.total, 0),
-                                    currency,
-                                )}
-                            </strong>
-                        </button>
+                            {byStatus.length > 0 && (
+                                <span className="sales-proposal-amounts">
+                                    {totalsOf(byStatus)}
+                                </span>
+                            )}
+                        </Button>
                     );
                 })}
             </div>
             <DataTable
-                title="Proposal register"
+                title={t('Proposal register')}
                 rows={quotes}
-                empty="No matching proposals. Start from an open enquiry."
+                empty={t('No matching proposals.')}
                 columns={[
                     {
                         key: 'title',
-                        label: 'Proposal',
+                        phone: 'title',
+                        label: t('Proposal'),
                         value: (q) => q.title,
                         render: (q) => (
                             <div>
@@ -134,31 +164,40 @@ export function Proposals({ c }: { c: Ctx }) {
                             </div>
                         ),
                     },
-                    { key: 'ref', label: 'Reference', value: refNo },
+                    { key: 'ref', label: t('Reference'), value: refNo },
                     {
                         key: 'client',
-                        label: 'Client',
-                        value: (q) => clientOf(c, q),
+                        label: t('Client'),
+                        value: (q) => clientOf(c, q) || t('Unlinked'),
                         filter: true,
                     },
                     {
                         key: 'status',
-                        label: 'Status',
+                        phone: 'meta',
+                        label: t('Status'),
                         filter: true,
-                        value: (q) => q.status,
-                        render: (q) => <Badge value={q.status} />,
+                        value: (q) => t(q.status),
+                        render: (q) => (
+                            <Badge value={q.status} label={t(q.status)} />
+                        ),
                     },
                     {
                         key: 'expires',
-                        label: 'Valid until',
+                        phone: 'meta',
+                        label: t('Valid until'),
                         value: (q) => q.validUntil,
-                        render: (q) => stamp(formatter, q.validUntil),
+                        render: (q) =>
+                            q.validUntil ? stamp(formatter, q.validUntil) : '—',
                     },
                     {
                         key: 'amount',
-                        label: 'Value',
-                        value: (q) => q.total,
-                        render: (q) => money(formatter, q.total, q.currency),
+                        phone: 'meta',
+                        label: t('Value'),
+                        // This value feeds both CSV and search; do not rank unlike currencies.
+                        value: (q) => `${q.currency || currency} ${q.total}`,
+                        sortable: false,
+                        render: (q) =>
+                            money(formatter, q.total, q.currency || currency),
                         align: 'right',
                     },
                 ]}
@@ -167,21 +206,21 @@ export function Proposals({ c }: { c: Ctx }) {
                     return [
                         {
                             icon: actionIcons.proposal,
-                            label: 'Open proposal',
+                            label: t('Open proposal'),
                             run: () => c.go('proposals', q.id),
                         },
                         ...(l
                             ? [
                                   {
                                       icon: actionIcons.open,
-                                      label: 'View enquiry',
+                                      label: t('View enquiry'),
                                       run: () => c.go('crm', l.id),
                                   },
                                   ...(c.canManage
                                       ? [
                                             {
                                                 icon: actionIcons.duplicate,
-                                                label: 'Create branded copy',
+                                                label: t('Create branded copy'),
                                                 run: () =>
                                                     draftQuote(
                                                         formatter,
@@ -198,7 +237,7 @@ export function Proposals({ c }: { c: Ctx }) {
                             ? [
                                   {
                                       icon: actionIcons.project,
-                                      label: 'Open project',
+                                      label: t('Open project'),
                                       run: () =>
                                           c.go(
                                               'projects',
@@ -212,12 +251,14 @@ export function Proposals({ c }: { c: Ctx }) {
             />
             {choose && (
                 <Dialog
-                    label="Choose an open enquiry"
+                    label={t('Choose an open enquiry')}
+                    closeLabel={t('Close')}
                     close={() => setChoose(false)}
                 >
                     <p className="sales-help">
-                        Open a current quote or prepare a new proposal for this
-                        client.
+                        {t(
+                            'Choose an enquiry to open or prepare its proposal.',
+                        )}
                     </p>
                     <div className="sales-choices">
                         {c.leads.filter(isOpen).map((l) => {
@@ -236,10 +277,19 @@ export function Proposals({ c }: { c: Ctx }) {
                                     <span>
                                         <strong>{title(l)}</strong>
                                         <small>
-                                            {serviceNames[l.service]} · {l.name}
+                                            {serviceNames[l.service] && (
+                                                <>
+                                                    {t(serviceNames[l.service])}{' '}
+                                                    ·{' '}
+                                                </>
+                                            )}
+                                            {l.name}
                                         </small>
                                     </span>
-                                    <Badge value={draft?.status || 'New'} />
+                                    <Badge
+                                        value={draft?.status || 'New'}
+                                        label={t(draft?.status || 'New')}
+                                    />
                                 </button>
                             );
                         })}
@@ -247,7 +297,7 @@ export function Proposals({ c }: { c: Ctx }) {
                             className="sales-link"
                             onClick={() => c.go('crm')}
                         >
-                            Open sales pipeline
+                            {t('Open sales pipeline')}
                         </button>
                     </div>
                 </Dialog>

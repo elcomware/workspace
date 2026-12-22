@@ -449,3 +449,32 @@
         max-width: 60%;
     }
 }
+
+/* Keep task-table controls in the table; only the mode picker can scroll. */
+.wk-work-list > .wk-tools {
+    flex-wrap: wrap;
+    overflow: visible;
+}
+
+.wk-work-list > .wk-tools > .wk-scroll {
+    flex: 0 1 auto;
+    width: auto;
+    max-width: 100%;
+    overflow-x: auto;
+    padding: 0.125rem;
+}
+
+.wk-work-list .et-card-meta dd :is(.vc-wrap, .vc-control) {
+    min-width: 0;
+    max-width: 100%;
+}
+
+@container (max-width: 38rem) {
+    .wk-work-list > .wk-tools > .wk-scroll {
+        flex-basis: 100%;
+    }
+
+    .wk-work-list > .wk-tools .wk-small-filter {
+        margin-inline-start: 0;
+    }
+}

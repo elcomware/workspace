@@ -282,10 +282,12 @@ export function visit(url: string) {
 
 export function Dialog({
     label,
+    closeLabel = 'Close',
     close,
     children,
 }: {
     label: string;
+    closeLabel?: string;
     close: () => void;
     children: ReactNode;
 }) {
@@ -306,7 +308,7 @@ export function Dialog({
                 <h2>{label}</h2>
                 <button
                     type="button"
-                    aria-label="Close"
+                    aria-label={closeLabel}
                     className="sales-icon"
                     onClick={close}
                 >
@@ -318,10 +320,16 @@ export function Dialog({
     );
 }
 
-export function Badge({ value }: { value: string }) {
+export function Badge({
+    value,
+    label = value,
+}: {
+    value: string;
+    label?: string;
+}) {
     return (
         <span className="sales-badge" data-kind={value}>
-            {value}
+            {label}
         </span>
     );
 }
