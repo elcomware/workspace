@@ -15,7 +15,7 @@ final class AcknowledgeReviewResult
     public function handle(Organization $organization, Membership $actor, Appraisal $appraisal): Appraisal
     {
         if ($appraisal->phase !== 'Released') {
-            throw ValidationException::withMessages(['review' => 'Only a released result can be acknowledged.']);
+            throw ValidationException::withMessages(['review' => __('Only a released result can be acknowledged.')]);
         }
         $appraisal->forceFill(['phase' => 'Acknowledged', 'acknowledged_at' => now()])->save();
         $this->audit->record($organization, $actor, 'performance.result.acknowledged', 'appraisal', $appraisal->id);

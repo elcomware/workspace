@@ -38,23 +38,23 @@ final class OpenAnnualReview
     {
         $ids = [$data['employee_id'], $data['manager_id'], $data['peer_id']];
         if (count(array_unique($ids)) !== 3) {
-            throw ValidationException::withMessages(['peer_id' => 'Enter a cycle name, three different participants and five distinct labels.']);
+            throw ValidationException::withMessages(['peer_id' => __('Enter a cycle name, three different participants and five distinct labels.')]);
         }
         foreach ($ids as $id) {
             if ($this->staff->find($organization->id, $id) === null) {
-                throw ValidationException::withMessages(['employee_id' => 'Choose colleagues from this organisation.']);
+                throw ValidationException::withMessages(['employee_id' => __('Choose colleagues from this organisation.')]);
             }
         }
         $labels = array_map('trim', $data['labels']);
         if (count($labels) !== 5 || in_array('', $labels, true) || count(array_unique($labels)) !== 5) {
-            throw ValidationException::withMessages(['labels' => 'Enter a cycle name, three different participants and five distinct labels.']);
+            throw ValidationException::withMessages(['labels' => __('Enter a cycle name, three different participants and five distinct labels.')]);
         }
         if (array_sum($data['weights']) !== 100 || array_sum(array_column($data['objectives'], 'weight')) !== 100) {
-            throw ValidationException::withMessages(['weights' => 'Reviewer weights and objective weights must each total 100%.']);
+            throw ValidationException::withMessages(['weights' => __('Reviewer weights and objective weights must each total 100%.')]);
         }
         foreach ($data['objectives'] as $objective) {
             if ($objective['indicator_id'] !== null && $this->targets->find($organization->id, $objective['indicator_id']) === null) {
-                throw ValidationException::withMessages(['objectives' => 'Link objectives to this organisation’s annual plan.']);
+                throw ValidationException::withMessages(['objectives' => __('Link objectives to this organisation’s annual plan.')]);
             }
         }
         $exists = Appraisal::query()
@@ -63,7 +63,7 @@ final class OpenAnnualReview
             ->whereHas('cycle', fn ($q) => $q->where('year', $data['year']))
             ->exists();
         if ($exists) {
-            throw ValidationException::withMessages(['employee_id' => 'There is already an annual cycle for this colleague and year.']);
+            throw ValidationException::withMessages(['employee_id' => __('There is already an annual cycle for this colleague and year.')]);
         }
 
         return DB::transaction(function () use ($organization, $actor, $data, $labels): Appraisal {

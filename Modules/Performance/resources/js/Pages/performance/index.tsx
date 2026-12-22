@@ -1,7 +1,15 @@
+import { msg, useT, type Translate } from '@/lib/i18n';
+import { Combobox } from '@/components/v11/Controls';
+import { DateField } from '@/components/v11/DateField';
+import { Button } from '@/components/v11/Button';
 import { useFormat, type Formatter } from '@/lib/format';
 import { Head, router, usePage } from '@inertiajs/react';
 import {
     ArrowLeft,
+    CalendarClock,
+    ClipboardCheck,
+    AlertCircle,
+    CircleCheck,
     Check,
     Download,
     FileText,
@@ -12,6 +20,7 @@ import { useState, type FormEvent } from 'react';
 import { DataTable } from '@/components/v11/DataTable';
 import { HelpTip } from '@/components/v11/HelpTip';
 import { actionIcons } from '@/components/v11/actionIcons';
+import '../../../css/performance.css';
 
 // Port of the prototype's office Reviews screen (src/office/Reviews.tsx):
 // annual reviews with objectives, evidence, three weighted reviewers,
@@ -121,8 +130,17 @@ type Draft = {
     weight: number;
 };
 
-const names = ['Self', 'Peer', 'Manager'];
-const closed = (r: Cycle) => ['Released', 'Acknowledged'].includes(r.phase);
+const names = [msg('Self'), msg('Peer'), msg('Manager')];
+const finalPhases = [msg('Released'), msg('Acknowledged')];
+const moderation = msg('Moderation');
+const defaultRatingKeys = [
+    msg('Needs support'),
+    msg('Developing'),
+    msg('Meets expectations'),
+    msg('Exceeds expectations'),
+    msg('Exceptional'),
+];
+const closed = (r: Cycle) => finalPhases.includes(r.phase);
 const showDate = (formatter: Formatter, date: string) => formatter.date(date);
 const money = (formatter: Formatter, n: number, currency: string) =>
     formatter.money(n, currency);
@@ -145,31 +163,42 @@ const newGoal = (): Draft => ({
     result: '',
     weight: 100,
 });
-const firstError = (errors: Record<string, string>) =>
-    Object.values(errors)[0] ?? 'Something went wrong.';
+const firstError = (t: Translate, errors: Record<string, string>) =>
+    Object.values(errors)[0] ?? t('Something went wrong.');
 
-function letter(formatter: Formatter, c: Cycle, d: Decision, currency: string) {
+function letterBlocks(
+    t: Translate,
+    formatter: Formatter,
+    c: Cycle,
+    d: Decision,
+    currency: string,
+) {
     return [
-        'Dear ' + c.employeeName + ',',
+        t('Dear :name,', { name: c.employeeName }),
         d.message,
-        'Annual review · ' +
-            c.year +
-            '\nFinal rating · ' +
-            d.level +
-            ' of 5 — ' +
-            c.labels[d.level - 1],
-        '## Next steps',
+        t('Annual review · :year', { year: c.year }) +
+            '\n' +
+            t('Final rating · :level of 5 — :rating', {
+                level: d.level,
+                rating: c.labels[d.level - 1],
+            }),
+        { heading: t('Next steps') },
         d.next,
-        '## Leave and recognition',
-        d.leave +
-            ' days of annual leave. Please agree leave dates with your manager and record your request in People.',
+        { heading: t('Leave and recognition') },
+        t(
+            ':days days of annual leave. Please agree leave dates with your manager and record your request in People.',
+            { days: formatter.number(d.leave, 1) },
+        ),
         d.bonus
-            ? 'Recommended recognition payment · ' +
-              money(formatter, d.bonus, currency) +
-              '. This amount is subject to payroll and finance approval.'
-            : 'No additional payment is proposed for this cycle.',
-        'Please acknowledge receipt in the review workspace. Contact the People team if the supporting evidence is incomplete.',
-    ].join('\n\n');
+            ? t(
+                  'Recommended recognition payment · :amount. This amount is subject to payroll and finance approval.',
+                  { amount: money(formatter, d.bonus, currency) },
+              )
+            : t('No additional payment is proposed for this cycle.'),
+        t(
+            'Please acknowledge receipt in the review workspace. Contact the People team if the supporting evidence is incomplete.',
+        ),
+    ];
 }
 
 function useQuery() {
@@ -204,6 +233,7 @@ type SetupProps = {
     onBack: () => void;
 };
 function Setup({ props, pick, onBack }: SetupProps) {
+    const { t } = useT();
     const { staff, targets, organization, me, reviews, today } = props;
     const yearNow = +today.slice(0, 4);
     const [employee, setEmployee] = useState<Staff | undefined>(
@@ -243,7 +273,7 @@ function Setup({ props, pick, onBack }: SetupProps) {
 
         if (!employee) {
             return setWarning(
-                'Add colleagues in People before opening a review.',
+                t('Add colleagues in People before opening a review.'),
             );
         }
 
@@ -254,7 +284,9 @@ function Setup({ props, pick, onBack }: SetupProps) {
             reviews.some((c) => c.employee === employee.id && c.year === year)
         ) {
             return setWarning(
-                'There is already an annual cycle for this colleague and year.',
+                t(
+                    'There is already an annual cycle for this colleague and year.',
+                ),
             );
         }
 
@@ -265,7 +297,9 @@ function Setup({ props, pick, onBack }: SetupProps) {
             new Set([employee.id, manager, +f('peer')]).size !== 3
         ) {
             return setWarning(
-                'Enter a cycle name, three different participants and five distinct labels.',
+                t(
+                    'Enter a cycle name, three different participants and five distinct labels.',
+                ),
             );
         }
 
@@ -274,13 +308,15 @@ function Setup({ props, pick, onBack }: SetupProps) {
             total(objectives.map((g) => g.weight)) !== 100
         ) {
             return setWarning(
-                'Reviewer weights and objective weights must each total 100%.',
+                t(
+                    'Reviewer weights and objective weights must each total 100%.',
+                ),
             );
         }
 
         if (objectives.some((o) => !o.result.trim() || !o.title.trim())) {
             return setWarning(
-                'Each objective needs a title and success criteria.',
+                t('Each objective needs a title and success criteria.'),
             );
         }
 
@@ -304,7 +340,7 @@ function Setup({ props, pick, onBack }: SetupProps) {
                 })),
             },
             {
-                onError: (errors) => setWarning(firstError(errors)),
+                onError: (errors) => setWarning(firstError(t, errors)),
                 onFinish: () => setBusy(false),
             },
         );
@@ -313,20 +349,25 @@ function Setup({ props, pick, onBack }: SetupProps) {
     return (
         <form className="suite suite-card" onSubmit={save}>
             <div className="suite-head">
-                <h3>Set up an annual review</h3>
-                <button type="button" className="suite-btn" onClick={onBack}>
-                    Cancel
-                </button>
+                <h3>{t('Set up an annual review')}</h3>
+                <Button type="button" onClick={onBack}>
+                    {t('Cancel')}
+                </Button>
             </div>
             <div className="suite-form">
                 <label>
-                    Colleague
-                    <select
+                    {t('Colleague')}
+                    <Combobox
+                        label={t('Colleague')}
+                        placeholder={t('Choose')}
+                        options={staff.map((m) => ({
+                            value: m.id,
+                            label: m.name + ' · ' + m.unit,
+                        }))}
                         value={employee?.id ?? ''}
-                        onChange={(e) => {
-                            const selected = staff.find(
-                                (o) => o.id === +e.target.value,
-                            )!;
+                        onChange={(value) => {
+                            const selected = staff.find((o) => o.id === +value);
+                            if (!selected) return;
                             setEmployee(selected);
                             setManager(
                                 selected.manager_id ??
@@ -335,25 +376,19 @@ function Setup({ props, pick, onBack }: SetupProps) {
                                     0,
                             );
                         }}
-                    >
-                        {staff.map((m) => (
-                            <option key={m.id} value={m.id}>
-                                {m.name} · {m.unit}
-                            </option>
-                        ))}
-                    </select>
+                    />
                 </label>
                 <label>
-                    Cycle name
+                    {t('Cycle name')}
                     <input
                         required
                         name="name"
-                        defaultValue="Annual performance review"
+                        defaultValue={t('Annual performance review')}
                         maxLength={120}
                     />
                 </label>
                 <label>
-                    Review year
+                    {t('Review year')}
                     <input
                         type="number"
                         required
@@ -369,54 +404,52 @@ function Setup({ props, pick, onBack }: SetupProps) {
                     />
                 </label>
                 <label>
-                    Feedback due
-                    <input
+                    {t('Feedback due')}
+                    <DateField
                         key={year}
-                        type="date"
+                        label={t('Feedback due')}
                         name="deadline"
                         required
                         defaultValue={year + '-12-31'}
+                        emptyLabel={t('Select date')}
                     />
                 </label>
                 <label>
-                    Manager
-                    <select
-                        value={manager}
-                        required
-                        onChange={(e) => setManager(+e.target.value)}
-                    >
-                        {staff
+                    {t('Manager')}
+                    <Combobox
+                        label={t('Manager')}
+                        placeholder={t('Choose')}
+                        options={staff
                             .filter((m) => m.id !== employee?.id)
-                            .map((m) => (
-                                <option key={m.id} value={m.id}>
-                                    {m.name}
-                                </option>
-                            ))}
-                    </select>
+                            .map((m) => ({ value: m.id, label: m.name }))}
+                        value={manager || ''}
+                        required
+                        onChange={(value) => setManager(+value)}
+                    />
                 </label>
                 <label>
-                    Peer reviewer
-                    <select
+                    {t('Peer reviewer')}
+                    <Combobox
                         key={String(employee?.id) + manager}
+                        label={t('Peer reviewer')}
+                        placeholder={t('Choose')}
                         required
                         name="peer"
-                    >
-                        {peers.map((m) => (
-                            <option key={m.id} value={m.id}>
-                                {m.name}
-                            </option>
-                        ))}
-                    </select>
+                        options={peers.map((m) => ({
+                            value: m.id,
+                            label: m.name,
+                        }))}
+                        defaultValue={peers[0]?.id ?? ''}
+                    />
                 </label>
             </div>
             <div className="suite-head rev-heading">
                 <div className="suite-row">
-                    <h3>Objectives and evidence</h3>
-                    <HelpTip label="Objectives and evidence">
-                        Choose an annual priority or write a personal objective.
-                        Adding or removing an objective resets the weights to
-                        equal shares. Adjust them to total 100% before opening
-                        the cycle.
+                    <h3>{t('Objectives and evidence')}</h3>
+                    <HelpTip label={t('Objectives and evidence')}>
+                        {t(
+                            'Choose an annual priority or write a personal objective. Adding or removing an objective resets the weights to equal shares. Adjust them to total 100% before opening the cycle.',
+                        )}
                     </HelpTip>
                 </div>
                 <button
@@ -425,14 +458,16 @@ function Setup({ props, pick, onBack }: SetupProps) {
                     onClick={() => balance([...objectives, newGoal()])}
                     className="suite-btn"
                 >
-                    <Plus size={14} /> Add objective
+                    <Plus size={14} /> {t('Add objective')}
                 </button>
             </div>
 
             {objectives.map((o, i) => (
                 <section key={o.key} className="suite-form suite-card">
                     <div className="wide suite-head">
-                        <strong>Objective {i + 1}</strong>
+                        <strong>
+                            {t('Objective :number', { number: i + 1 })}
+                        </strong>
                         {objectives.length > 1 && (
                             <button
                                 className="str-link"
@@ -445,17 +480,31 @@ function Setup({ props, pick, onBack }: SetupProps) {
                                     )
                                 }
                             >
-                                Remove objective
+                                {t('Remove objective')}
                             </button>
                         )}
                     </div>
                     <label className="wide">
-                        Link to annual plan
-                        <select
+                        {t('Link to annual plan')}
+                        <Combobox
+                            label={t('Link to annual plan')}
+                            placeholder={t('Choose')}
+                            options={[
+                                { value: '', label: t('Personal objective') },
+                                ...available.map((g) => ({
+                                    value: g.id,
+                                    label:
+                                        g.unit +
+                                        ' · ' +
+                                        g.objective +
+                                        ' · ' +
+                                        g.plan,
+                                })),
+                            ]}
                             value={o.goalId ?? ''}
-                            onChange={(e) => {
+                            onChange={(value) => {
                                 const g = available.find(
-                                    (t) => t.id === +e.target.value,
+                                    (t) => t.id === +value,
                                 );
                                 patch(o.key, {
                                     goalId: g?.id ?? null,
@@ -469,17 +518,10 @@ function Setup({ props, pick, onBack }: SetupProps) {
                                         : '',
                                 });
                             }}
-                        >
-                            <option value="">Personal objective</option>
-                            {available.map((g) => (
-                                <option key={g.id} value={g.id}>
-                                    {g.unit} · {g.objective} · {g.plan}
-                                </option>
-                            ))}
-                        </select>
+                        />
                     </label>
                     <label>
-                        Objective title
+                        {t('Objective title')}
                         <input
                             required
                             maxLength={200}
@@ -490,7 +532,7 @@ function Setup({ props, pick, onBack }: SetupProps) {
                         />
                     </label>
                     <label>
-                        Objective weight (%)
+                        {t('Objective weight (%)')}
                         <input
                             type="number"
                             required
@@ -503,7 +545,7 @@ function Setup({ props, pick, onBack }: SetupProps) {
                         />
                     </label>
                     <label className="wide">
-                        Expected result and evidence
+                        {t('Expected result and evidence')}
                         <textarea
                             required
                             maxLength={1600}
@@ -516,17 +558,17 @@ function Setup({ props, pick, onBack }: SetupProps) {
                 </section>
             ))}
             <div className="suite-row rev-heading">
-                <h3>Reviewer weights</h3>
-                <HelpTip label="Reviewer weights">
-                    The three reviewers score each objective from 1 to 5. Their
-                    weighted scores inform the final decision, which requires
-                    human approval.
+                <h3>{t('Reviewer weights')}</h3>
+                <HelpTip label={t('Reviewer weights')}>
+                    {t(
+                        'The three reviewers score each objective from 1 to 5. Their weighted scores inform the final decision, which requires human approval.',
+                    )}
                 </HelpTip>
             </div>
             <div className="rev-grid">
                 {names.map((n, i) => (
                     <label key={n}>
-                        {n} (%)
+                        {t(n)} (%)
                         <input
                             name={n}
                             type="number"
@@ -539,22 +581,24 @@ function Setup({ props, pick, onBack }: SetupProps) {
                 ))}
             </div>
             <details>
-                <summary>Customise the five rating labels</summary>
+                <summary>{t('Customise the five rating labels')}</summary>
                 <div className="rev-grid">
                     {props.defaultLabels.map((l, i) => (
                         <label key={i}>
-                            Level {i + 1}
+                            {t('Level :number', { number: i + 1 })}
                             <input
                                 name={'label' + i}
                                 maxLength={100}
-                                defaultValue={l}
+                                defaultValue={
+                                    defaultRatingKeys.includes(l) ? t(l) : l
+                                }
                             />
                         </label>
                     ))}
                 </div>
             </details>
             <p className="suite-muted">
-                Opening the review locks the weights and criteria.
+                {t('Opening the review locks the weights and criteria.')}
             </p>
             {warning && (
                 <p role="alert" className="str-warning">
@@ -562,15 +606,16 @@ function Setup({ props, pick, onBack }: SetupProps) {
                 </p>
             )}
             <div className="suite-row">
-                <button className="suite-btn primary" disabled={busy}>
-                    Open review cycle
-                </button>
+                <Button type="submit" variant="primary" disabled={busy}>
+                    {t('Open review cycle')}
+                </Button>
             </div>
         </form>
     );
 }
 
 export default function PerformanceIndex(props: Props) {
+    const { t } = useT();
     const formatter = useFormat();
     const {
         reviews: cycles,
@@ -586,6 +631,7 @@ export default function PerformanceIndex(props: Props) {
     const setupFor = query.get('setup');
     const setup = hr && setupFor !== null;
     const [edit, setEdit] = useState(false);
+    const [evidenceReset, setEvidenceReset] = useState(0);
     const [warning, warn] = useState('');
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState('');
@@ -596,7 +642,9 @@ export default function PerformanceIndex(props: Props) {
         setMessage('');
         setQuery({ open: key ? String(key) : null, setup: null });
     };
-    const head = <Head title={`Annual reviews — ${organization.name}`} />;
+    const head = (
+        <Head title={`${t('Annual reviews')} — ${organization.name}`} />
+    );
 
     if (setup) {
         return (
@@ -617,57 +665,96 @@ export default function PerformanceIndex(props: Props) {
                 {head}
                 <div className="suite-head">
                     <div>
-                        <h3>Annual reviews</h3>
+                        <h3>{t('Annual reviews')}</h3>
                     </div>
                     {hr && (
-                        <button
-                            className="suite-btn primary"
+                        <Button
+                            variant="primary"
                             onClick={() => setQuery({ setup: '', open: null })}
                         >
-                            <Plus size={16} /> New annual review
-                        </button>
+                            <Plus size={16} /> {t('New annual review')}
+                        </Button>
                     )}
                 </div>
-                <div className="suite-stats">
-                    <div>
-                        <small>Awaiting my feedback</small>
-                        <strong>
-                            {cycles.filter((c) => c.role === c.phase).length}
-                        </strong>
+                <div className="rev-overview">
+                    <div className="suite-stats">
+                        <div>
+                            <small>
+                                <CalendarClock size={16} />
+                                {t('Awaiting my feedback')}
+                            </small>
+                            <strong>
+                                {formatter.number(
+                                    cycles.filter((c) => c.role === c.phase)
+                                        .length,
+                                )}
+                            </strong>
+                        </div>
+                        <div>
+                            <small>
+                                <ClipboardCheck size={16} />
+                                {t('Active cycles')}
+                            </small>
+                            <strong>
+                                {cycles.filter((c) => !closed(c)).length}
+                            </strong>
+                        </div>
+                        <div>
+                            <small>
+                                <AlertCircle size={16} />
+                                {t('Past due')}
+                            </small>
+                            <strong>
+                                {
+                                    cycles.filter(
+                                        (c) => !closed(c) && c.deadline < today,
+                                    ).length
+                                }
+                            </strong>
+                        </div>
+                        <div>
+                            <small>
+                                <CircleCheck size={16} />
+                                {t('Results released')}
+                            </small>
+                            <strong>{cycles.filter(closed).length}</strong>
+                        </div>
                     </div>
-                    <div>
-                        <small>Active cycles</small>
-                        <strong>
-                            {cycles.filter((c) => !closed(c)).length}
-                        </strong>
-                    </div>
-                    <div>
-                        <small>Past due</small>
-                        <strong>
-                            {
-                                cycles.filter(
-                                    (c) => !closed(c) && c.deadline < today,
-                                ).length
-                            }
-                        </strong>
-                    </div>
-                    <div>
-                        <small>Results released</small>
-                        <strong>{cycles.filter(closed).length}</strong>
-                    </div>
+                    <section className="suite-card">
+                        <div className="suite-row">
+                            <h3>{t('Assessment process')}</h3>
+                            <HelpTip label={t('Assessment process')}>
+                                {t(
+                                    'People staff may enter feedback on behalf of a reviewer. Each response names the recorder. Managers see their assigned reviews. Peers see only shared evidence and their own feedback.',
+                                )}
+                            </HelpTip>
+                        </div>
+                        <ol className="rev-steps">
+                            {reviewSteps.map((name, i) => (
+                                <li key={name}>
+                                    <span>{i + 1}</span>
+                                    {t(name)}
+                                </li>
+                            ))}
+                        </ol>
+                    </section>
                 </div>
                 <DataTable
                     rows={cycles}
-                    title={hr ? 'All review cycles' : 'My review assignments'}
+                    title={
+                        hr ? t('All review cycles') : t('My review assignments')
+                    }
                     empty={
                         hr
-                            ? 'Open a review to assign objectives and invite reviewers.'
-                            : 'You have no review assignments yet.'
+                            ? t(
+                                  'Open a review to assign objectives and invite reviewers.',
+                              )
+                            : t('You have no review assignments yet.')
                     }
                     columns={[
                         {
                             key: 'person',
-                            label: 'Colleague',
+                            label: t('Colleague'),
                             value: (c) => c.employeeName,
                             render: (c) => (
                                 <button
@@ -680,39 +767,46 @@ export default function PerformanceIndex(props: Props) {
                         },
                         {
                             key: 'year',
-                            label: 'Year',
+                            label: t('Year'),
                             value: (c) => c.year,
                             filter: true,
                         },
                         {
                             key: 'unit',
-                            label: 'Unit',
+                            label: t('Unit'),
                             value: (c) => c.unit,
                             filter: true,
                         },
                         {
                             key: 'deadline',
-                            label: 'Due date',
+                            phone: 'meta',
+                            label: t('Due date'),
                             value: (c) => c.deadline,
+                            render: (c) => formatter.date(c.deadline),
                         },
                         {
                             key: 'step',
-                            label: 'Stage',
+                            phone: 'meta',
+                            label: t('Stage'),
                             value: (c) => c.phase,
+                            facetLabel: (phase) => t(phase),
                             filter: true,
                             render: (c) => (
-                                <span className="suite-pill">{c.phase}</span>
+                                <span className="suite-pill">{t(c.phase)}</span>
                             ),
                         },
                         {
                             key: 'role',
-                            label: 'My role',
+                            phone: 'meta',
+                            label: t('My role'),
                             value: (c) => c.role || 'Moderator',
+                            facetLabel: (role) => t(role),
+                            render: (c) => t(c.role || 'Moderator'),
                             filter: true,
                         },
                         {
                             key: 'result',
-                            label: 'Outcome',
+                            label: t('Outcome'),
                             value: (c) =>
                                 c.decisions.at(-1)
                                     ? c.labels[c.decisions.at(-1)!.level - 1]
@@ -722,30 +816,11 @@ export default function PerformanceIndex(props: Props) {
                     actions={(c) => [
                         {
                             icon: actionIcons.review,
-                            label: 'Open review',
+                            label: t('Open review'),
                             run: () => open(c.id),
                         },
                     ]}
                 />
-                <section className="suite-card">
-                    <div className="suite-row">
-                        <h3>Assessment process</h3>
-                        <HelpTip label="Assessment process">
-                            People staff may enter feedback on behalf of a
-                            reviewer. Each response names the recorder. Managers
-                            see their assigned reviews. Peers see only shared
-                            evidence and their own feedback.
-                        </HelpTip>
-                    </div>
-                    <ol className="rev-steps">
-                        {reviewSteps.map((name, i) => (
-                            <li key={name}>
-                                <span>{i + 1}</span>
-                                {name}
-                            </li>
-                        ))}
-                    </ol>
-                </section>
             </div>
         );
     }
@@ -784,7 +859,7 @@ export default function PerformanceIndex(props: Props) {
                 setMessage(status);
                 after?.();
             },
-            onError: (errors) => warn(firstError(errors)),
+            onError: (errors) => warn(firstError(t, errors)),
             onFinish: () => setBusy(false),
         });
     };
@@ -801,7 +876,7 @@ export default function PerformanceIndex(props: Props) {
         const file = data.get('attachment');
 
         if (!get('note')) {
-            return warn('Describe what this evidence demonstrates.');
+            return warn(t('Describe what this evidence demonstrates.'));
         }
 
         if (file instanceof File && file.name) {
@@ -811,7 +886,9 @@ export default function PerformanceIndex(props: Props) {
                 !/(\.(pdf|png|jpe?g|txt))$/i.test(file.name)
             ) {
                 return warn(
-                    'Use a PDF, JPG, PNG or text file up to 72 KB, or record its reference instead.',
+                    t(
+                        'Use a PDF, JPG, PNG or text file up to 72 KB, or record its reference instead.',
+                    ),
                 );
             }
         } else {
@@ -822,7 +899,10 @@ export default function PerformanceIndex(props: Props) {
             'shared',
             role === 'Peer' || get('shared') === 'on' ? '1' : '0',
         );
-        post('evidence', data, 'Evidence attached', () => form.reset());
+        post('evidence', data, t('Evidence attached'), () => {
+            form.reset();
+            setEvidenceReset((count) => count + 1);
+        });
     }
 
     function rate(ev: FormEvent<HTMLFormElement>) {
@@ -840,14 +920,14 @@ export default function PerformanceIndex(props: Props) {
         );
 
         if (Object.values(answers).some((a) => !a.note)) {
-            return warn('Explain each rating using the agreed evidence.');
+            return warn(t('Explain each rating using the agreed evidence.'));
         }
 
         if (!r.evidence.length) {
-            return warn('Attach evidence before submitting feedback.');
+            return warn(t('Attach evidence before submitting feedback.'));
         }
 
-        post('assessments', { answers }, 'Feedback recorded');
+        post('assessments', { answers }, t('Feedback recorded'));
     }
 
     function release(ev: FormEvent<HTMLFormElement>) {
@@ -874,11 +954,13 @@ export default function PerformanceIndex(props: Props) {
             !decision.message
         ) {
             return warn(
-                'Document the decision, evidence, development steps and letter.',
+                t(
+                    'Document the decision, evidence, development steps and letter.',
+                ),
             );
         }
 
-        post('decisions', decision, 'Result released to the employee');
+        post('decisions', decision, t('Result released to the employee'));
     }
 
     function prepareLetter(c: Cycle, d: Decision) {
@@ -889,11 +971,23 @@ export default function PerformanceIndex(props: Props) {
             JSON.stringify({
                 token,
                 input: {
-                    title: c.year + ' annual review outcome',
+                    title: t(':year annual review outcome', { year: c.year }),
                     recipient: c.employeeName,
                     kind: 'Letter',
                     reference: 'REV-' + c.id,
-                    body: letter(formatter, c, d, organization.currency),
+                    body: letterBlocks(
+                        t,
+                        formatter,
+                        c,
+                        d,
+                        organization.currency,
+                    )
+                        .map((block) =>
+                            typeof block === 'string'
+                                ? block
+                                : '## ' + block.heading,
+                        )
+                        .join('\n\n'),
                 },
             }),
         );
@@ -906,9 +1000,9 @@ export default function PerformanceIndex(props: Props) {
         <div className="suite str-review">
             {head}
             <div className="suite-head">
-                <button className="suite-btn" onClick={() => open(null)}>
-                    <ArrowLeft size={15} /> All reviews
-                </button>
+                <Button onClick={() => open(null)}>
+                    <ArrowLeft size={15} /> {t('All reviews')}
+                </Button>
                 <span role="status" className="suite-muted">
                     {message}
                 </span>
@@ -918,10 +1012,13 @@ export default function PerformanceIndex(props: Props) {
                     <h2>
                         {r.employeeName} · {r.year}
                     </h2>
-                    <span className="suite-pill">{r.phase}</span>
+                    <span className="suite-pill">{t(r.phase)}</span>
                 </div>
                 <p>
-                    {r.name} · Feedback due {r.deadline}
+                    {r.name} ·{' '}
+                    {t('Feedback due :date', {
+                        date: formatter.date(r.deadline),
+                    })}
                 </p>
                 <ol className="rev-steps">
                     {reviewSteps.map((name, i) => (
@@ -936,81 +1033,115 @@ export default function PerformanceIndex(props: Props) {
                                     i + 1
                                 )}
                             </span>
-                            {name}
+                            {t(name)}
                         </li>
                     ))}
                 </ol>
                 <p className="suite-muted">
-                    Manager · {r.managerName}　 Peer · {r.peerName}　 Weights ·{' '}
-                    {names
-                        .map((n, i) => n + ' ' + r.weights[i] + '%')
-                        .join(' / ')}
+                    {t(
+                        'Manager · :manager · Peer · :peer · Weights · :weights',
+                        {
+                            manager: r.managerName,
+                            peer: r.peerName,
+                            weights: names
+                                .map(
+                                    (n, i) =>
+                                        t(n) +
+                                        ' ' +
+                                        formatter.percent(r.weights[i] / 100),
+                                )
+                                .join(' / '),
+                        },
+                    )}
                 </p>
             </header>
             {outcome && !edit && (
                 <section className="suite-card">
                     <div className="suite-head">
-                        <h3>Annual result · {r.labels[outcome.level - 1]}</h3>
+                        <h3>
+                            {t('Annual result · :rating', {
+                                rating: r.labels[outcome.level - 1],
+                            })}
+                        </h3>
                         <div className="suite-row">
-                            <button
-                                className="suite-btn"
-                                onClick={() => prepareLetter(r, outcome)}
-                            >
-                                <FileText size={15} /> Prepare outcome letter
-                            </button>
+                            <Button onClick={() => prepareLetter(r, outcome)}>
+                                <FileText size={15} />{' '}
+                                {t('Prepare outcome letter')}
+                            </Button>
                             {hr && (
-                                <button
-                                    className="suite-btn"
+                                <Button
                                     onClick={() => {
                                         warn('');
                                         setEdit(true);
                                     }}
                                 >
-                                    Revise with evidence
-                                </button>
+                                    {t('Revise with evidence')}
+                                </Button>
                             )}
                         </div>
                     </div>
                     <p>{outcome.reason}</p>
-                    <p className="rev-outcome">
-                        {letter(formatter, r, outcome, organization.currency)}
-                    </p>
+                    <div className="rev-outcome rev-letter">
+                        {letterBlocks(
+                            t,
+                            formatter,
+                            r,
+                            outcome,
+                            organization.currency,
+                        ).map((block, index) =>
+                            typeof block === 'string' ? (
+                                <p key={index}>{block}</p>
+                            ) : (
+                                <h4 key={index}>{block.heading}</h4>
+                            ),
+                        )}
+                    </div>
                     {r.acknowledged ? (
                         <p>
-                            Acknowledged on{' '}
-                            {showDate(formatter, r.acknowledged)}
+                            {t('Acknowledged on :date', {
+                                date: showDate(formatter, r.acknowledged),
+                            })}
                         </p>
                     ) : role === 'Self' || hr ? (
-                        <button
-                            className="suite-btn primary"
+                        <Button
+                            variant="primary"
                             disabled={busy}
                             onClick={() =>
-                                post('acknowledge', {}, 'Receipt recorded')
+                                post('acknowledge', {}, t('Receipt recorded'))
                             }
                         >
                             {role === 'Self'
-                                ? 'Acknowledge receipt'
-                                : 'Record employee acknowledgement'}
-                        </button>
+                                ? t('Acknowledge receipt')
+                                : t('Record employee acknowledgement')}
+                        </Button>
                     ) : null}
                     {hr && r.decisions.length > 0 && (
                         <details>
                             <summary>
-                                Decision history ({r.decisions.length})
+                                {t('Decision history (:count)', {
+                                    count: r.decisions.length,
+                                })}
                             </summary>
                             {r.decisions.map((d) => (
                                 <blockquote key={d.id}>
                                     {showDate(formatter, d.at)} · {d.by} ·{' '}
                                     {r.labels[d.level - 1]}
                                     <p>{d.reason}</p>
-                                    <p>Evidence · {d.reference}</p>
+                                    <p>
+                                        {t('Evidence · :reference', {
+                                            reference: d.reference,
+                                        })}
+                                    </p>
                                     <p>
                                         {money(
                                             formatter,
                                             d.bonus,
                                             organization.currency,
                                         )}{' '}
-                                        · {d.leave} days
+                                        ·{' '}
+                                        {t(':count days', {
+                                            count: formatter.number(d.leave, 1),
+                                        })}
                                     </p>
                                 </blockquote>
                             ))}
@@ -1019,7 +1150,7 @@ export default function PerformanceIndex(props: Props) {
                 </section>
             )}
             <section className="suite-card">
-                <h3>Objectives and evidence</h3>
+                <h3>{t('Objectives and evidence')}</h3>
                 {r.goals.map((g) => {
                     const indicator =
                         g.indicator && g.indicator.year === r.year
@@ -1030,19 +1161,28 @@ export default function PerformanceIndex(props: Props) {
                         <div className="suite rev-heading" key={g.id}>
                             <div className="suite-head">
                                 <strong>{g.title}</strong>
-                                <span>{g.weight}%</span>
+                                <span>{formatter.percent(g.weight / 100)}</span>
                             </div>
                             <p>{g.result}</p>
                             {indicator && (
                                 <p className="suite-muted">
-                                    Unit indicator · {indicator.measure} ·{' '}
+                                    {t('Unit indicator · :measure', {
+                                        measure: indicator.measure,
+                                    })}{' '}
+                                    ·{' '}
                                     {indicator.actual === null
-                                        ? 'Not reported'
+                                        ? t('Not reported')
                                         : formatter.number(
                                               indicator.actual,
                                               1,
                                           )}{' '}
-                                    / {indicator.target} {indicator.symbol}
+                                    /{' '}
+                                    {formatter.number(
+                                        indicator.target,
+                                        String(indicator.target).split('.')[1]
+                                            ?.length ?? 0,
+                                    )}{' '}
+                                    {indicator.symbol}
                                 </p>
                             )}
                             {r.evidence
@@ -1053,8 +1193,8 @@ export default function PerformanceIndex(props: Props) {
                                             {e.by} · {showDate(formatter, e.at)}{' '}
                                             ·{' '}
                                             {e.shared
-                                                ? 'Shared with peer'
-                                                : 'Team review only'}
+                                                ? t('Shared with peer')
+                                                : t('Team review only')}
                                         </small>
                                         <p>{e.note}</p>
                                         {e.ref && <p>{e.ref}</p>}
@@ -1073,27 +1213,36 @@ export default function PerformanceIndex(props: Props) {
                     );
                 })}
                 {active && (
-                    <form className="suite-form rev-heading" onSubmit={attach}>
+                    <form
+                        className="suite-form rev-heading"
+                        key={r.id}
+                        onSubmit={attach}
+                    >
                         <label className="wide">
-                            Attach evidence to
-                            <select name="objective">
-                                {r.goals.map((g) => (
-                                    <option key={g.id} value={g.id}>
-                                        {g.title}
-                                    </option>
-                                ))}
-                            </select>
+                            {t('Attach evidence to')}
+                            <Combobox
+                                key={r.id + ':' + evidenceReset}
+                                label={t('Attach evidence to')}
+                                name="objective"
+                                required
+                                options={r.goals.map((g) => ({
+                                    value: g.id,
+                                    label: g.title,
+                                }))}
+                                defaultValue={r.goals[0]?.id ?? ''}
+                                placeholder={t('Choose')}
+                            />
                         </label>
                         <label className="wide">
-                            Evidence note
+                            {t('Evidence note')}
                             <textarea required name="note" maxLength={1500} />
                         </label>
                         <label>
-                            File or project reference
+                            {t('File or project reference')}
                             <input name="reference" maxLength={400} />
                         </label>
                         <label>
-                            Attachment · 72 KB maximum
+                            {t('Attachment · 72 KB maximum')}
                             <input
                                 type="file"
                                 name="attachment"
@@ -1102,19 +1251,20 @@ export default function PerformanceIndex(props: Props) {
                         </label>
                         <div className="suite-row wide">
                             {role !== 'Peer' && (
-                                <label>
+                                <label className="vc-check-field">
                                     <input
-                                        style={{ width: 'auto' }}
                                         type="checkbox"
                                         name="shared"
                                         defaultChecked
-                                    />{' '}
-                                    Share this evidence with the peer
+                                    />
+                                    <span>
+                                        {t('Share this evidence with the peer')}
+                                    </span>
                                 </label>
                             )}
-                            <button className="suite-btn" disabled={busy}>
-                                <Paperclip size={14} /> Attach evidence
-                            </button>
+                            <Button type="submit" disabled={busy}>
+                                <Paperclip size={14} /> {t('Attach evidence')}
+                            </Button>
                         </div>
                     </form>
                 )}
@@ -1123,23 +1273,26 @@ export default function PerformanceIndex(props: Props) {
             {r.ratings.length > 0 && (
                 <section className="suite-card">
                     <div className="suite-head">
-                        <h3>Submitted feedback</h3>
+                        <h3>{t('Submitted feedback')}</h3>
                         {weighted !== null && (
                             <span className="suite-pill">
-                                Weighted result ·{' '}
-                                {formatter.number(weighted, 2)} / 5
+                                {t('Weighted result · :score / 5', {
+                                    score: formatter.number(weighted, 2),
+                                })}
                             </span>
                         )}
                     </div>
                     {r.ratings.map((rating) => (
                         <details key={rating.id}>
                             <summary>
-                                {rating.id} ·{' '}
+                                {t(rating.id)} ·{' '}
                                 {formatter.number(rating.score, 2)} / 5
                             </summary>
                             <p>
-                                Recorded by {rating.by} on{' '}
-                                {showDate(formatter, rating.at)}
+                                {t('Recorded by :name on :date', {
+                                    name: rating.by,
+                                    date: showDate(formatter, rating.at),
+                                })}
                             </p>
                             {rating.answers.map((a) => (
                                 <blockquote key={a.id}>
@@ -1156,8 +1309,9 @@ export default function PerformanceIndex(props: Props) {
                         </details>
                     ))}
                     <p className="suite-muted">
-                        Each score is the weighted average of the objectives.
-                        The combined result uses the three reviewer weights.
+                        {t(
+                            'Each score is the weighted average of the objectives. The combined result uses the three reviewer weights.',
+                        )}
                     </p>
                 </section>
             )}
@@ -1168,34 +1322,36 @@ export default function PerformanceIndex(props: Props) {
                     onSubmit={rate}
                 >
                     <h3>
-                        {r.phase} assessment · {assignedName}
+                        {t('Assessment · :phase · :name', {
+                            phase: t(r.phase),
+                            name: assignedName,
+                        })}
                     </h3>
                     {mine !== props.me && (
                         <p className="suite-muted">
-                            Recording feedback on behalf of {assignedName}.
+                            {t('Recording feedback on behalf of :name.', {
+                                name: assignedName,
+                            })}
                         </p>
                     )}
                     {r.goals.map((g) => (
                         <div className="suite-form" key={g.id}>
                             <label>
-                                {g.title} · Rating
-                                <select
+                                {g.title} · {t('Rating')}
+                                <Combobox
+                                    label={t('Rating')}
                                     name={String(g.id)}
                                     required
                                     defaultValue=""
-                                >
-                                    <option value="" disabled>
-                                        Choose a level
-                                    </option>
-                                    {r.labels.map((l, i) => (
-                                        <option key={i} value={i + 1}>
-                                            {i + 1} · {l}
-                                        </option>
-                                    ))}
-                                </select>
+                                    placeholder={t('Choose a level')}
+                                    options={r.labels.map((l, i) => ({
+                                        value: i + 1,
+                                        label: i + 1 + ' · ' + l,
+                                    }))}
+                                />
                             </label>
                             <label>
-                                Supporting observations
+                                {t('Supporting observations')}
                                 <textarea
                                     required
                                     name={'note-' + g.id}
@@ -1205,73 +1361,84 @@ export default function PerformanceIndex(props: Props) {
                         </div>
                     ))}
                     {!r.evidence.length && (
-                        <p>Attach evidence for review before submitting.</p>
+                        <p>
+                            {t('Attach evidence for review before submitting.')}
+                        </p>
                     )}
                     <div className="suite-row">
-                        <button
-                            className="suite-btn primary"
+                        <Button
+                            type="submit"
+                            variant="primary"
                             disabled={!r.evidence.length || busy}
                         >
-                            Submit {r.phase.toLowerCase()} assessment
-                        </button>
-                        <small>Submitted feedback is locked.</small>
+                            {t('Submit assessment')}
+                        </Button>
+                        <small>{t('Submitted feedback is locked.')}</small>
                     </div>
                 </form>
             ) : active ? (
                 <p className="suite-card">
-                    Waiting for the {r.phase.toLowerCase()} assessment from{' '}
-                    {assignedName}.
+                    {t('Waiting for :phase assessment from :name.', {
+                        phase: t(r.phase),
+                        name: assignedName,
+                    })}
                 </p>
             ) : null}
-            {weighted !== null && hr && (r.phase === 'Moderation' || edit) && (
+            {weighted !== null && hr && (r.phase === moderation || edit) && (
                 <form className="suite-card suite-form" onSubmit={release}>
                     <h3 className="wide">
                         {edit
-                            ? 'Review a previous decision'
-                            : 'Moderation and annual decision'}
+                            ? t('Review a previous decision')
+                            : t('Moderation and annual decision')}
                     </h3>
                     <p className="wide">
-                        Weighted result {formatter.number(weighted, 2)} / 5 ·
-                        nearest level {r.labels[level - 1]}. Select a final
-                        level after checking the evidence. Changes preserve the
-                        earlier decision.
+                        {t(
+                            'Weighted result :score / 5 · nearest level :rating.',
+                            {
+                                score: formatter.number(weighted, 2),
+                                rating: r.labels[level - 1],
+                            },
+                        )}{' '}
+                        {t(
+                            'Select a final level after checking the evidence. Changes preserve the earlier decision.',
+                        )}
                     </p>
                     <label>
-                        Final level
-                        <select
-                            required
+                        {t('Final level')}
+                        <Combobox
+                            label={t('Final level')}
                             name="level"
+                            required
                             defaultValue={outcome?.level ?? ''}
-                        >
-                            <option value="" disabled>
-                                Select an outcome
-                            </option>
-                            {r.labels.map((l, i) => (
-                                <option key={i} value={i + 1}>
-                                    {i + 1} · {l}
-                                </option>
-                            ))}
-                        </select>
+                            placeholder={t('Select an outcome')}
+                            options={r.labels.map((l, i) => ({
+                                value: i + 1,
+                                label: i + 1 + ' · ' + l,
+                            }))}
+                        />
                     </label>
                     <label>
-                        Decision evidence
+                        {t('Decision evidence')}
                         <input
                             required
                             name="reference"
-                            placeholder="Audit reference, work sample or review note"
+                            placeholder={t(
+                                'Audit reference, work sample or review note',
+                            )}
                             maxLength={400}
                         />
                     </label>
                     <label className="wide">
-                        Reasons for this decision
+                        {t('Reasons for this decision')}
                         <textarea required name="reason" maxLength={1600} />
                     </label>
                     <label>
-                        Recommended bonus (
-                        {organization.currency === 'XOF'
-                            ? 'FCFA'
-                            : organization.currency}
-                        )
+                        {t('Recommended bonus (:currency)', {
+                            currency:
+                                organization.currency === 'XOF'
+                                    ? 'FCFA'
+                                    : organization.currency,
+                        })}
                         <input
                             name="bonus"
                             type="number"
@@ -1282,7 +1449,7 @@ export default function PerformanceIndex(props: Props) {
                         />
                     </label>
                     <label>
-                        Annual leave (days)
+                        {t('Annual leave (days)')}
                         <input
                             name="leave"
                             type="number"
@@ -1296,7 +1463,7 @@ export default function PerformanceIndex(props: Props) {
                         />
                     </label>
                     <label className="wide">
-                        Development steps and support
+                        {t('Development steps and support')}
                         <textarea
                             required
                             name="next"
@@ -1305,40 +1472,43 @@ export default function PerformanceIndex(props: Props) {
                         />
                     </label>
                     <label className="wide">
-                        Message for the employee
+                        {t('Message for the employee')}
                         <textarea
                             required
                             name="message"
                             maxLength={1800}
                             defaultValue={
                                 outcome?.message ??
-                                'Thank you for reviewing the year with your colleagues. We have considered the agreed objectives and supporting evidence.'
+                                t(
+                                    'Thank you for reviewing the year with your colleagues. We have considered the agreed objectives and supporting evidence.',
+                                )
                             }
                         />
                     </label>
                     {warningBox}
                     <div className="wide suite-row">
-                        <button className="suite-btn primary" disabled={busy}>
-                            Release result
-                        </button>
+                        <Button type="submit" variant="primary" disabled={busy}>
+                            {t('Release result')}
+                        </Button>
                         {edit && (
-                            <button
+                            <Button
                                 type="button"
-                                className="suite-btn"
+
                                 onClick={() => setEdit(false)}
                             >
-                                Cancel
-                            </button>
+                                {t('Cancel')}
+                            </Button>
                         )}
                         <span className="suite-muted">
-                            Available in the employee’s workspace. No email is
-                            sent.
+                            {t(
+                                'Available in the employee’s workspace. No email is sent.',
+                            )}
                         </span>
                     </div>
                 </form>
             )}
-            {r.phase === 'Moderation' && !hr && (
-                <p>Awaiting a final decision from the People team.</p>
+            {r.phase === moderation && !hr && (
+                <p>{t('Awaiting a final decision from the People team.')}</p>
             )}
         </div>
     );

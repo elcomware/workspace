@@ -33,7 +33,7 @@ final class RecordReviewDecision
         $hasBonus = $data['bonus'] !== null && $data['bonus'] !== '';
         $hasCurrency = $data['currency'] !== null && trim($data['currency']) !== '';
         if ($hasBonus !== $hasCurrency) {
-            throw ValidationException::withMessages(['bonus' => 'Bonus amount and currency must both be provided or both omitted.']);
+            throw ValidationException::withMessages(['bonus' => __('Bonus amount and currency must both be provided or both omitted.')]);
         }
 
         return DB::transaction(function () use ($organization, $actor, $appraisal, $data, $hasBonus): ReviewDecision {

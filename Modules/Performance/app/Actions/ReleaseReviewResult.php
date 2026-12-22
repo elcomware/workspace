@@ -25,11 +25,11 @@ final class ReleaseReviewResult
         return DB::transaction(function () use ($organization, $actor, $appraisal, $data): ReviewDecision {
             $locked = Appraisal::query()->where('organization_id', $organization->id)->whereKey($appraisal->id)->lockForUpdate()->firstOrFail();
             if (! in_array($locked->phase, ['Moderation', 'Released', 'Acknowledged'], true)) {
-                throw ValidationException::withMessages(['level' => 'All three assessments are needed before a decision.']);
+                throw ValidationException::withMessages(['level' => __('All three assessments are needed before a decision.')]);
             }
             $weighted = $this->scores->weighted($locked);
             if ($weighted === null) {
-                throw ValidationException::withMessages(['level' => 'All three assessments are needed before a decision.']);
+                throw ValidationException::withMessages(['level' => __('All three assessments are needed before a decision.')]);
             }
 
             $decision = ReviewDecision::create([
