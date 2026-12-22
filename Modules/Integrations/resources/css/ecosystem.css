@@ -686,3 +686,60 @@
         padding: 8px 10px;
     }
 }
+
+.comm-root .comm-shell.native-provider-desk {
+    gap: var(--ws-gap, 10px);
+    overflow: visible;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+}
+.comm-root .native-provider-desk .comm-list {
+    padding: 4px;
+    background: var(--surface);
+    border: none;
+    border-radius: var(--r-md);
+    box-shadow: var(--cut-frame);
+}
+.comm-root .native-provider-desk .comm-choice {
+    border: none;
+    border-radius: var(--r-sm);
+    box-shadow: none;
+}
+.comm-root .native-provider-desk .comm-choice[aria-current] {
+    box-shadow: var(--cut-pressed);
+}
+.provider-mark {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 1.75rem;
+    block-size: 1.75rem;
+    flex: none;
+}
+.provider-mark img {
+    object-fit: contain;
+}
+@container (max-width: 750px) {
+    .comm-root .native-provider-desk .comm-choice {
+        min-height: var(--control-h);
+    }
+    .native-provider-desk .comm-title {
+        min-width: 0;
+    }
+}
+@container (max-width: 750px) {
+    .comm-root .native-provider-desk .comm-choice {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        align-content: center;
+        gap: 2px 7px;
+    }
+    .native-provider-desk .comm-choice > :is(.provider-mark, .v-icon-tile) {
+        grid-row: span 2;
+    }
+    .native-provider-desk .comm-state {
+        grid-column: 2;
+        justify-self: start;
+    }
+}

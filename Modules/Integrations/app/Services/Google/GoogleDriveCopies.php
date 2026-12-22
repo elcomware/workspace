@@ -24,7 +24,7 @@ final class GoogleDriveCopies
         private readonly GoogleDriveUpload $upload,
     ) {}
 
-    /** @return array{documents: list<array{versionId: int, name: string}>, destination: string, connectionRevision: int} */
+    /** @return array{documents: list<array{versionId: int, name: string, title: string, bytes: int}>, destination: string, connectionRevision: int} */
     public function choices(Organization $org, int $userId): array
     {
         [$user] = $this->manager($org, $userId);

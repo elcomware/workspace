@@ -26,8 +26,13 @@ final class WebsitePublicationDirectory implements PublishedWebsiteDocuments
     public function choices(User $actor, int $organizationId): array
     {
         $choices = [];
-        foreach ($this->documents($actor, $organizationId)->orderByDesc('v.id')->limit(50)->get(['v.id', 'a.original_name', 'p.media_type']) as $row) {
-            $choices[] = ['versionId' => (int) $row->id, 'name' => $this->name((string) $row->original_name, (string) $row->media_type)];
+        foreach ($this->documents($actor, $organizationId)->orderByDesc('v.id')->limit(50)->get(['v.id', 'i.title', 'a.original_name', 'p.media_type', 'p.bytes']) as $row) {
+            $choices[] = [
+                'versionId' => (int) $row->id,
+                'name' => $this->name((string) $row->original_name, (string) $row->media_type),
+                'title' => (string) $row->title,
+                'bytes' => (int) $row->bytes,
+            ];
         }
 
         return $choices;

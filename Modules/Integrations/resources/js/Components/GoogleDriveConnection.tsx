@@ -37,17 +37,29 @@ async function request<T>(
     signal?: AbortSignal,
     body?: Record<string, number>,
 ): Promise<T> {
-    const response = await fetch(path, {
-        method,
-        signal,
-        body: body ? JSON.stringify(body) : undefined,
-        cache: 'no-store',
-        headers: {
-            Accept: 'application/json',
-            ...(body ? { 'Content-Type': 'application/json' } : {}),
-            ...(method === 'GET' ? {} : { 'X-XSRF-TOKEN': csrfToken() }),
-        },
-    });
+    const common = { signal, cache: 'no-store' as const };
+    const response =
+        method === 'POST'
+            ? await fetch(path, {
+                  ...common,
+                  method: 'POST',
+                  body: body ? JSON.stringify(body) : undefined,
+                  headers: {
+                      Accept: 'application/json',
+                      'X-XSRF-TOKEN': csrfToken(),
+                      ...(body ? { 'Content-Type': 'application/json' } : {}),
+                  },
+              })
+            : await fetch(path, {
+                  ...common,
+                  method,
+                  headers: {
+                      Accept: 'application/json',
+                      ...(method === 'DELETE'
+                          ? { 'X-XSRF-TOKEN': csrfToken() }
+                          : {}),
+                  },
+              });
     if (!response.ok) throw new RequestFailure(response.status);
 
     return (await response.json()) as T;
@@ -177,20 +189,34 @@ function ConnectionCard({ organizationSlug }: { organizationSlug: string }) {
                 )}
                 {data && !confirm && (
                     <div className="flex flex-wrap items-center gap-2">
-                        {data.state !== 'not_configured' && (
-                            <Button
-                                type="button"
-                                variant="primary"
-                                disabled={pending}
-                                onClick={() => void connect()}
-                            >
-                                {data.state === 'connected'
-                                    ? t('Change account')
+                        <Button
+                            type="button"
+                            variant="primary"
+                            disabled={
+                                pending || data.state === 'not_configured'
+                            }
+                            title={t(
+                                data.state === 'connected'
+                                    ? 'Change Google Drive account'
                                     : data.state === 'reauthorization_required'
-                                      ? t('Reconnect Google Drive')
-                                      : t('Connect Google Drive')}
-                            </Button>
-                        )}
+                                      ? 'Reconnect Google Drive'
+                                      : 'Connect Google Drive',
+                            )}
+                            onClick={() => void connect()}
+                        >
+                            <img
+                                src="/brand/providers/google-drive.png"
+                                alt=""
+                                width={20}
+                                height={20}
+                                aria-hidden="true"
+                            />
+                            {data.state === 'connected'
+                                ? t('Change Google Drive account')
+                                : data.state === 'reauthorization_required'
+                                  ? t('Reconnect Google Drive')
+                                  : t('Connect Google Drive')}
+                        </Button>
                         {data.canDisconnect && (
                             <>
                                 <Button
@@ -218,8 +244,16 @@ function ConnectionCard({ organizationSlug }: { organizationSlug: string }) {
                             type="button"
                             disabled={pending}
                             onClick={() => setCopyOpen(true)}
+                            title={t('Copy to Google Drive')}
                         >
-                            {t('Copy a published file')}
+                            <img
+                                src="/brand/providers/google-drive.png"
+                                alt=""
+                                width={20}
+                                height={20}
+                                aria-hidden="true"
+                            />
+                            {t('Copy to Google Drive')}
                         </Button>
                     </div>
                 )}
@@ -259,7 +293,12 @@ function ConnectionCard({ organizationSlug }: { organizationSlug: string }) {
 }
 
 type Documents = {
-    documents: { versionId: number; name: string }[];
+    documents: {
+        versionId: number;
+        name: string;
+        title: string;
+        bytes: number;
+    }[];
     destination: string;
     connectionRevision: number;
 };
@@ -272,6 +311,7 @@ function CopyForm({
     onClose: () => void;
 }) {
     const { t } = useT();
+    const formatter = useFormat();
     const [choices, setChoices] = useState<Documents>();
     const [selected, setSelected] = useState('');
     const [pending, setPending] = useState(false);
@@ -291,6 +331,28 @@ function CopyForm({
             });
         return () => controller.abort();
     }, [endpoint]);
+
+    const documents = (choices?.documents ?? []).map((document) => ({
+        ...document,
+        label: [
+            document.title,
+            document.name,
+            document.bytes < 1000
+                ? t(':size bytes', { size: formatter.number(document.bytes) })
+                : t(':size KB', {
+                      size: formatter.number(document.bytes / 1000, 1),
+                  }),
+        ].join(' · '),
+    }));
+    const options = documents.map(({ versionId, label }) => ({
+        value: String(versionId),
+        label: documents.some(
+            (other) => other.versionId !== versionId && other.label === label,
+        )
+            ? label + ' · ' + t('Ref. :version', { version: String(versionId) })
+            : label,
+    }));
+    const selectedOption = options.find((option) => option.value === selected);
 
     async function copy() {
         const choice = choices?.documents.find(
@@ -326,23 +388,27 @@ function CopyForm({
                         })}
                     </p>
                     {choices.documents.length ? (
-                        <Combobox
-                            label={t('Published website document')}
-                            options={choices.documents.map(
-                                ({ name, versionId }) => ({
-                                    label: name,
-                                    value: String(versionId),
-                                }),
+                        <>
+                            <Combobox
+                                label={t('Published website document')}
+                                options={options}
+                                placeholder={t('Choose a document')}
+                                value={selected}
+                                onChange={(value) => {
+                                    setSelected(value);
+                                    setResult(undefined);
+                                }}
+                                disabled={pending || result === 'stale'}
+                                required
+                            />
+                            {selectedOption && (
+                                <p className="break-words">
+                                    {t('Selected file: :file', {
+                                        file: selectedOption.label,
+                                    })}
+                                </p>
                             )}
-                            placeholder={t('Choose a document')}
-                            value={selected}
-                            onChange={(value) => {
-                                setSelected(value);
-                                setResult(undefined);
-                            }}
-                            disabled={pending || result === 'stale'}
-                            required
-                        />
+                        </>
                     ) : (
                         <p>
                             {t('No published PDF or Word documents available.')}

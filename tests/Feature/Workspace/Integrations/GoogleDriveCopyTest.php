@@ -61,7 +61,7 @@ final class GoogleDriveCopyTest extends TestCase
         ]);
         $base = $this->endpoint($org);
         $this->actingAs($owner)->getJson($base.'/documents')->assertOk()
-            ->assertExactJson(['documents' => [['versionId' => $version->id, 'name' => 'guide.pdf']],
+            ->assertExactJson(['documents' => [['versionId' => $version->id, 'name' => 'guide.pdf', 'title' => 'Guide', 'bytes' => strlen(self::PDF)]],
                 'destination' => 'fixture-drive@example.test', 'connectionRevision' => 5]);
         Http::assertNothingSent();
         $this->postJson($base.'/copies', ['versionId' => $version->id])->assertUnprocessable();
@@ -228,6 +228,67 @@ final class GoogleDriveCopyTest extends TestCase
             'account_email' => 'fixture-drive@example.test', 'access_token' => 'fixture-access',
             'refresh_token' => 'fixture-refresh', 'access_expires_at' => now()->addMinutes(10), 'verified_at' => now(),
         ]);
+    }
+
+    public function test_same_filename_documents_remain_distinguishable_and_only_selected_bytes_are_copied(): void
+    {
+        [$owner, $org, $member, $library] = $this->workspace('pilot-filenames');
+        $first = $this->document($org, $member, $library, 'Visitor guide');
+        $second = $this->document($org, $member, $library, 'Volunteer guide');
+        $selectedBytes = self::PDF."\nVolunteer guide";
+        $this->connection($org);
+        Http::fake([
+            self::GENERATE.'*' => Http::response(['ids' => [self::REMOTE]]),
+            self::UPLOAD.'?*' => Http::response(array_replace($this->metadata(), [
+                'size' => (string) strlen($selectedBytes), 'sha256Checksum' => hash('sha256', $selectedBytes),
+            ])),
+        ]);
+        $this->actingAs($owner)->getJson($this->endpoint($org).'/documents')->assertOk()->assertJsonPath('documents', [
+            ['versionId' => $second->id, 'name' => 'guide.pdf', 'title' => 'Volunteer guide', 'bytes' => strlen($selectedBytes)],
+            ['versionId' => $first->id, 'name' => 'guide.pdf', 'title' => 'Visitor guide', 'bytes' => strlen(self::PDF."\nVisitor guide")],
+        ]);
+        $this->copy($org, $second)->assertOk();
+        Http::assertSent(fn (Request $request): bool => str_starts_with($request->url(), self::UPLOAD.'?')
+            && str_contains($request->body(), $selectedBytes)
+            && ! str_contains($request->body(), 'Visitor guide'));
+        Http::assertSentCount(2);
+    }
+
+    public function test_published_word_package_is_copied_as_original_binary_without_conversion(): void
+    {
+        [$owner, $org, $member, $library] = $this->workspace('pilot-word');
+        $path = tempnam(sys_get_temp_dir(), 'drive-word-fixture-');
+        $this->assertIsString($path);
+        try {
+            $zip = new \ZipArchive;
+            $this->assertTrue($zip->open($path, \ZipArchive::OVERWRITE));
+            $this->assertTrue($zip->addFromString('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'));
+            $this->assertTrue($zip->addFromString('_rels/.rels', '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'));
+            $this->assertTrue($zip->addFromString('word/document.xml', '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Synthetic handout</w:t></w:r></w:p></w:body></w:document>'));
+            $this->assertTrue($zip->close());
+            $bytes = file_get_contents($path);
+            $this->assertIsString($bytes);
+        } finally {
+            unlink($path);
+        }
+        $item = app(LibraryIngest::class)->file($org, $library, 'Downloads', $member, 'Word guide', 'handout.docx', $bytes)['item'];
+        app(PublicCopies::class)->publish($item);
+        $version = MediaVersion::query()->findOrFail($item->current_version_id);
+        $this->connection($org);
+        $mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+        Http::fake([
+            self::GENERATE.'*' => Http::response(['ids' => [self::REMOTE]]),
+            self::UPLOAD.'?*' => Http::response(array_replace($this->metadata(), [
+                'mimeType' => $mime, 'size' => (string) strlen($bytes), 'sha256Checksum' => hash('sha256', $bytes),
+            ])),
+        ]);
+        $this->actingAs($owner);
+        $this->copy($org, $version)->assertOk();
+        Http::assertSent(fn (Request $request): bool => str_starts_with($request->url(), self::UPLOAD.'?')
+            && str_contains($request->body(), 'Content-Type: '.$mime)
+            && str_contains($request->body(), $bytes)
+            && ! str_contains($request->body(), 'application/vnd.google-apps.document'));
+        Http::assertSentCount(2);
     }
 
     private function endpoint(Organization $org): string
