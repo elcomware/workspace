@@ -1,3 +1,4 @@
+import { briefAttribution } from './briefAttribution';
 import { submissionHeaders } from './submission';
 import { takeDiscovery } from './discoveryBrief';
 const form = document.querySelector<HTMLFormElement>('#brief-form');
@@ -77,7 +78,13 @@ if (form) {
         pick('#' + field.id + '-error').textContent = message;
         return !message;
     }
+    const attribution = briefAttribution(
+        params,
+        document.referrer,
+        location.origin,
+    );
     let requestId = crypto.randomUUID();
+    let lastPayload = '';
     const requested = [
         ...new Set(params.get('offers')?.split(',').filter(Boolean) ?? []),
     ];
@@ -140,7 +147,6 @@ if (form) {
                 } else url.searchParams.delete('offers');
                 history.replaceState(null, '', url);
                 clearResult();
-                requestId = crypto.randomUUID();
                 showSelection();
                 (
                     list.querySelectorAll('button')[
@@ -217,7 +223,6 @@ if (form) {
     form.addEventListener('input', (event) => {
         if (event.target === field) field.dataset.touched = 'true';
         updateProgress();
-        requestId = crypto.randomUUID();
         clearResult();
         const edited = fields.find((item) => item === event.target);
         if (edited?.getAttribute('aria-invalid') === 'true') validate(edited);
@@ -232,42 +237,55 @@ if (form) {
             invalid[0].focus();
             return;
         }
-        let failed = false;
-        if (!failed) {
-            const data = Object.fromEntries(
-                fields.map((field) =>
-                    field === contact
-                        ? ['contact', contactValue(field.value)]
-                        : [field.id, field.value],
-                ),
-            );
-            const controls = pick<HTMLFieldSetElement>('fieldset');
-            controls.disabled = true;
-            submit.textContent =
-                copy.lang === 'fr' ? 'Enregistrement…' : 'Saving…';
-            try {
-                const r = await fetch('/' + copy.lang + '/contact', {
-                    method: 'POST',
-                    headers: submissionHeaders(),
-                    body: JSON.stringify({
-                        ...data,
-                        id: requestId,
-                        offerIds: chosen.map((o) => o.id),
-                    }),
-                });
-                if (!r.ok) throw Error();
-            } catch {
-                failed = true;
-            } finally {
-                controls.disabled = false;
-            }
+        const data = Object.fromEntries(
+            fields.map((field) =>
+                field === contact
+                    ? ['contact', contactValue(field.value)]
+                    : [field.id, field.value],
+            ),
+        );
+        const payload = {
+            ...data,
+            ...attribution,
+            offerIds: chosen.map((o) => o.id),
+        };
+        const fingerprint = JSON.stringify(payload);
+        if (lastPayload && lastPayload !== fingerprint)
+            requestId = crypto.randomUUID();
+        lastPayload = fingerprint;
+        const controls = pick<HTMLFieldSetElement>('fieldset');
+        controls.disabled = true;
+        submit.textContent = copy.lang === 'fr' ? 'Enregistrement…' : 'Saving…';
+        let state = 'error';
+        try {
+            const response = await fetch('/' + copy.lang + '/contact', {
+                method: 'POST',
+                headers: submissionHeaders(),
+                body: JSON.stringify({ ...payload, id: requestId }),
+            });
+            state = response.ok
+                ? 'success'
+                : response.status === 409
+                  ? 'conflict'
+                  : 'error';
+        } catch {
+            // The server may already have received it. Retry with the same ID.
+        } finally {
+            controls.disabled = false;
         }
-        result.dataset.state = failed ? 'error' : 'success';
-        pick('#brief-error').hidden = !failed;
-        pick('#brief-success').hidden = failed;
+        result.dataset.state = state;
+        pick('#brief-error').hidden = state !== 'error';
+        pick('#brief-conflict').hidden = state !== 'conflict';
+        pick('#brief-success').hidden = state !== 'success';
         result.hidden = false;
-        submit.textContent = failed ? copy.retry! : copy.submit!;
-        pick(failed ? '#brief-error p' : '#brief-success p').focus();
+        submit.textContent = state === 'error' ? copy.retry! : copy.submit!;
+        pick('#brief-' + state + ' p').focus();
+    });
+    pick('#brief-new').addEventListener('click', () => {
+        requestId = crypto.randomUUID();
+        lastPayload = '';
+        clearResult();
+        submit.focus();
     });
     pick('#brief-download').addEventListener('click', () => {
         const rows = fields

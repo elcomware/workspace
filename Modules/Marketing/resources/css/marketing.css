@@ -95,6 +95,24 @@
     flex-wrap: wrap;
 }
 
+.op dialog.mk-enquiry-dialog {
+    margin: auto;
+}
+
+.mk-link-language,
+.mk-link-language > div {
+    display: grid;
+    gap: 0.35rem;
+}
+
+.mk-link-language > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.mk-link-language .v-button[aria-pressed='true'] {
+    background: var(--ws-softer);
+}
+
 @container (min-width: 760px) {
     .mk-summary {
         grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);

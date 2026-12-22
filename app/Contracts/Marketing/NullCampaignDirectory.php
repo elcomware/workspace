@@ -8,4 +8,9 @@ final class NullCampaignDirectory implements CampaignDirectory
     {
         return [];
     }
+
+    public function resolvePublicCode(int $organizationId, string $code): ?int
+    {
+        return null;
+    }
 }

@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $starts
  * @property Carbon|null $ends
  * @property string $status
+ * @property string|null $public_enquiry_code
  * @property int|null $article_id
  * @property Carbon $created_at
  * @property Carbon $updated_at
@@ -46,6 +47,13 @@ class Campaign extends Model
             'starts' => 'date',
             'ends' => 'date',
         ];
+    }
+
+    public function acceptsPublicEnquiries(string $today): bool
+    {
+        return $this->status === 'ready'
+            && $this->starts->toDateString() <= $today
+            && ($this->ends === null || $this->ends->toDateString() >= $today);
     }
 
     /** Detect changes even when two edits happen within the same second. */

@@ -12,10 +12,14 @@ use App\Contracts\Publishing\PublishedMenuIcons;
 use App\Contracts\Publishing\PublishedOffers;
 use App\Contracts\Publishing\PublishedWebsite;
 use App\Contracts\Sales\EnquiryIntake;
+use App\Contracts\Sales\EnquirySubmissionConflict;
 use App\Contracts\Sales\PublicEnquiry;
+use App\Contracts\Sales\PublicEnquiryAttribution;
+use App\Http\PublicEnquiryTracking;
 use App\Models\Organization;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 use Laravel\Fortify\Features;
@@ -169,6 +173,7 @@ final class WebsiteController
     public function brief(Request $request, EnquiryIntake $intake, string $lang): JsonResponse
     {
         $data = $request->validate([
+            'id' => ['nullable', 'uuid:4'],
             'name' => ['required', 'string', 'max:160'],
             'contact' => ['required', 'string', 'max:254'],
             'preferred' => ['nullable', 'string', 'in:email,phone,whatsapp'],
@@ -178,37 +183,73 @@ final class WebsiteController
             'objective' => ['required', 'string', 'max:5000'],
             'timeframe' => ['nullable', 'string', 'max:80'],
             'budget' => ['nullable', 'string', 'max:80'],
-            'offerIds' => ['nullable', 'array', 'max:20'],
+            'offerIds' => ['nullable', 'array', 'list', 'max:20'],
             'offerIds.*' => ['string', 'max:80'],
         ]);
-
-        $byEmail = ($data['preferred'] ?? 'email') === 'email';
-
+        $channel = $data['preferred'] ?? 'email';
+        $byEmail = $channel === 'email';
         if ($byEmail) {
             $request->validate(['contact' => ['email']]);
+        } else {
+            $request->validate(['contact' => ['max:32', 'regex:/^\+?[0-9][0-9 ().-]{4,31}$/D']]);
         }
 
-        $received = $intake->receive($this->organizationSlug(), new PublicEnquiry(
-            sender: $data['name'],
-            email: $byEmail ? $data['contact'] : '',
-            needs: $data['objective'],
-            details: array_filter([
-                'Language' => $lang,
-                'Organisation' => $data['organisation'] ?? '',
-                'Service' => $data['service'] ?? '',
-                'Project type' => $data['goal'] ?? '',
-                'Timeframe' => $data['timeframe'] ?? '',
-                'Budget' => $data['budget'] ?? '',
-                'Preferred contact' => ($data['preferred'] ?? 'email').($byEmail ? '' : ': '.$data['contact']),
-                'Selected offers' => implode(', ', $data['offerIds'] ?? []),
-            ], static fn (string $value): bool => $value !== ''),
-        ));
+        $referrer = PublicEnquiryTracking::origin($request->input('referrerOrigin', $request->headers->get('referer')));
+        if ($referrer === PublicEnquiryTracking::origin($request->getSchemeAndHttpHost())) {
+            $referrer = null;
+        }
+        $campaign = $request->input('campaignCode');
+        $tracking = new PublicEnquiryAttribution(
+            language: $lang,
+            page: 'contact',
+            sourcePage: self::knownBriefSource($request->input('sourcePage')),
+            campaignCode: is_string($campaign) && strlen($campaign) === 36 && Str::isUuid($campaign, 4) ? strtolower($campaign) : null,
+            utmSource: PublicEnquiryTracking::token($request->input('utmSource')),
+            utmMedium: PublicEnquiryTracking::token($request->input('utmMedium')),
+            utmCampaign: PublicEnquiryTracking::token($request->input('utmCampaign')),
+            referrerOrigin: $referrer,
+        );
+
+        try {
+            $received = $intake->receive($this->organizationSlug(), new PublicEnquiry(
+                sender: $data['name'],
+                email: $byEmail ? $data['contact'] : '',
+                needs: $data['objective'],
+                details: array_filter([
+                    'service' => $data['service'] ?? '',
+                    'goal' => $data['goal'] ?? '',
+                    'timeframe' => $data['timeframe'] ?? '',
+                    'budget' => $data['budget'] ?? '',
+                ], static fn (string $value): bool => $value !== ''),
+                organisation: $data['organisation'] ?? null,
+                phone: $byEmail ? null : $data['contact'],
+                channel: $channel,
+                attribution: $tracking,
+                offerIds: $data['offerIds'] ?? [],
+                requestId: isset($data['id']) ? strtolower($data['id']) : null,
+            ));
+        } catch (EnquirySubmissionConflict) {
+            return response()->json(['received' => false], 409)->header('Cache-Control', 'no-store');
+        }
 
         if ($received === null) {
-            return response()->json(['message' => 'Briefs cannot be received right now.'], 503);
+            return response()->json(['received' => false], 503)->header('Cache-Control', 'no-store');
         }
 
-        return response()->json(['id' => $received->id, 'status' => $received->status], 201);
+        return response()->json(['received' => true], 201)->header('Cache-Control', 'no-store');
+    }
+
+    private static function knownBriefSource(mixed $value): ?string
+    {
+        if (! is_string($value) || strlen($value) > 64) {
+            return null;
+        }
+        if ($value === 'home' || in_array($value, self::INTERIOR, true) || (isset(self::TOOLS[$value]) && $value !== 'page')) {
+            return $value;
+        }
+        [$section, $slug] = array_pad(explode('/', $value, 2), 2, null);
+
+        return $slug !== null && in_array($slug, self::DETAILS[$section] ?? [], true) ? $value : null;
     }
 
     public function apply(Request $request, OpenVacancies $vacancies, string $lang): JsonResponse

@@ -9,9 +9,12 @@ use App\Contracts\Publishing\ContentItem;
 use App\Contracts\Publishing\SiteContent;
 use App\Models\Membership;
 use App\Models\Organization;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -130,6 +133,33 @@ final class MarketingController
         Inertia::flash('toast', ['type' => 'success', 'message' => $status === 'complete' ? 'Campaign marked complete' : 'Campaign status updated']);
 
         return back();
+    }
+
+    public function enquiryLink(Request $request, Organization $organization, Campaign $campaign): JsonResponse
+    {
+        $this->authorize($request, $organization);
+        abort_unless($campaign->organization_id === $organization->id, 404);
+        $publicOrg = config('app.public_site_organization', 'elcomware-studio');
+        abort_unless($organization->slug === $publicOrg, 404);
+        $request->validate(['locale' => ['required', 'in:en,fr']]);
+
+        $code = DB::transaction(function () use ($request, $organization, $campaign): string {
+            $current = Campaign::query()->where('organization_id', $organization->id)->whereKey($campaign->id)->lockForUpdate()->firstOrFail();
+            if (! $current->acceptsPublicEnquiries(now()->toDateString())) {
+                throw ValidationException::withMessages(['campaign' => __('Only a ready campaign within its scheduled dates can have a public enquiry link.')]);
+            }
+            if ($current->public_enquiry_code !== null) {
+                return $current->public_enquiry_code;
+            }
+            $code = (string) Str::uuid();
+            $current->forceFill(['public_enquiry_code' => $code])->save();
+            $this->audit->record($organization, $this->actor($request), 'marketing.campaign.enquiry_link_enabled', 'campaign', $current->id, []);
+
+            return $code;
+        });
+
+        return response()->json(['path' => '/'.$request->string('locale')->toString().'/contact?campaign='.$code])
+            ->header('Cache-Control', 'private, no-store');
     }
 
     /** Mark the selected planned campaigns whose article is published as ready. */

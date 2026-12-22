@@ -417,6 +417,20 @@ export default function BriefPage({ lang, path, contact }: SitePageProps) {
                                     )}
                                 </p>
                             </div>
+                            <div id="brief-conflict" hidden>
+                                <p tabIndex={-1} role="alert">
+                                    {t(
+                                        'This brief could not be retried. Your answers are still here. Edit them, or choose to send them as a new brief only if this is a separate request.',
+                                        'Impossible de renvoyer cette demande. Vos réponses sont conservées. Modifiez-les ou envoyez-les comme une nouvelle demande uniquement si votre besoin est différent.',
+                                    )}
+                                </p>
+                                <button type="button" id="brief-new">
+                                    {t(
+                                        'Use as a new brief',
+                                        'Créer une autre demande',
+                                    )}
+                                </button>
+                            </div>
                             <div id="brief-success" hidden>
                                 <p tabIndex={-1} role="status">
                                     {t(
