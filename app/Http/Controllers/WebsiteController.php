@@ -89,7 +89,7 @@ final class WebsiteController
                 'password' => 'password',
             ],
             'canResetPassword' => Features::enabled(Features::resetPasswords()),
-            'canRegister' => Features::enabled(Features::registration()),
+            'canRegister' => config('workspace.public_registration') === true && Features::enabled(Features::registration()),
             'status' => $request->session()->get('status'),
         ]);
     }
