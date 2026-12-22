@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia as Assert;
+use Modules\Access\Actions\CreateInvitation;
 use Modules\Access\Models\Invitation;
 use Modules\Access\Models\Role;
 use Modules\Access\Notifications\StaffInvitation;
@@ -75,6 +76,58 @@ class StaffEmailInvitationTest extends TestCase
         $this->post($accept)->assertRedirect("/work/{$org->slug}/access");
         $this->post($accept)->assertSessionHasErrors('token');
         $this->assertDatabaseHas('memberships', ['organization_id' => $org->id, 'user_id' => $recipient->id, 'status' => 'active']);
+    }
+
+    public function test_verified_wrong_recipient_cannot_distinguish_staff_invitation_states(): void
+    {
+        $owner = User::factory()->create();
+        $recipient = User::factory()->create();
+        $wrong = User::factory()->create();
+        $org = app(OrganizationProvisioning::class)->bootstrap($owner, 'Invite Privacy', 'invite-privacy');
+        $actor = Membership::query()->where('organization_id', $org->id)->where('user_id', $owner->id)->firstOrFail();
+        $role = Role::query()->where('organization_id', $org->id)->where('code', 'member')->firstOrFail();
+        $create = app(CreateInvitation::class);
+        $data = ['email' => strtoupper($recipient->email), 'role_id' => $role->id];
+        $accepted = $create->handle($org, $actor, $data);
+        $accepted['invitation']->forceFill(['accepted_at' => now()])->save();
+        $expired = $create->handle($org, $actor, $data);
+        $expired['invitation']->forceFill(['expires_at' => now()->subDay()])->save();
+        $pending = $create->handle($org, $actor, $data);
+        $unknown = str_repeat('a', 64);
+        $invalid = [
+            'message' => 'This invitation link is invalid.',
+            'errors' => ['token' => ['This invitation link is invalid.']],
+        ];
+
+        $this->get('/invitations/'.$pending['plainToken'])
+            ->assertRedirect('/login')
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertHeader('Referrer-Policy', 'no-referrer');
+
+        $this->actingAs($wrong);
+        foreach ([$pending['plainToken'], $accepted['plainToken'], $expired['plainToken'], $unknown] as $token) {
+            $this->get('/invitations/'.$token)
+                ->assertHeader('Cache-Control', 'no-store, private')
+                ->assertHeader('Referrer-Policy', 'no-referrer')
+                ->assertInertia(fn (Assert $page) => $page->component('access/invitation')
+                    ->where('status', 'invalid')->where('token', '')->where('invitation', null));
+            $this->postJson('/invitations/'.$token.'/accept')
+                ->assertUnprocessable()
+                ->assertHeader('Cache-Control', 'no-store, private')
+                ->assertHeader('Referrer-Policy', 'no-referrer')
+                ->assertExactJson($invalid);
+        }
+
+        $this->actingAs($recipient);
+        $this->postJson('/invitations/'.$accepted['plainToken'].'/accept')
+            ->assertUnprocessable()->assertJsonPath('errors.token.0', 'This invitation has already been accepted.');
+        $this->postJson('/invitations/'.$expired['plainToken'].'/accept')
+            ->assertUnprocessable()->assertJsonPath('errors.token.0', 'This invitation has expired.');
+        $this->post('/invitations/'.$pending['plainToken'].'/accept')
+            ->assertRedirect("/work/{$org->slug}/access")
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertHeader('Referrer-Policy', 'no-referrer');
+        $this->assertDatabaseMissing('memberships', ['organization_id' => $org->id, 'user_id' => $wrong->id]);
     }
 
     public function test_staff_invite_respects_grantor_role_scope_and_current_permission(): void

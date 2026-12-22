@@ -66,3 +66,11 @@ existing broker timebox is unchanged.
   and the supervised queue. Verify the job consumes an encrypted
   after-commit payload and staging SMTP/link configuration. This report
   does not claim the separate Portal lane or a live deployment passed.
+
+## Running application check
+
+On the isolated seeded PostgreSQL app in Chromium, an authorized admin entered a new synthetic email, selected a role and sent an invitation. The pending invitation appeared, while no corresponding staff member was present. The mail transport was the Laravel array mailer, so no real email left the test environment. French mobile form and pending invitation labels were rendered and verified, with no page overflow or JavaScript errors. The Team Access register headings, member state, invitation expiry and form errors use the locale dictionary/date formatter. The underlying HTTP tests still cover token redemption and mailbox verification; live recipient email transport and a hosted PostgreSQL deployment remain separate gates.
+
+## Independent privacy review correction
+
+Wrong verified recipients now receive exactly the same invalid-invitation response for pending, accepted, expired and unknown tokens, without learning invitation state. Route-specific responses (including guest redirects, invalid and validation responses and successful redemption) carry private no-store and no-referrer. Correct recipients retain their legitimate state and one-time acceptance behavior. Exact Access and Auth suite: 44 passed, 447 assertions; scoped PHPStan and Pint passed. The legacy token route still needs host/proxy/error/analytics URL redaction and does not erase browser history. An isolated legacy mixed-case audit confirmed that the resolver preserves an existing account's spelling and credentials, but the ordinary normalized Fortify lookup can fail for such prior case variants; that compatibility path needs a separately reviewed, ambiguity-safe correction, not silently mutating existing users.

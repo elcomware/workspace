@@ -33,7 +33,7 @@ final class AcceptInvitation
                 ->lockForUpdate()
                 ->first();
 
-            if (! $invitation) {
+            if (! $invitation || Str::lower($invitation->email) !== Str::lower($user->email)) {
                 throw ValidationException::withMessages(['token' => __('This invitation link is invalid.')]);
             }
 
@@ -43,10 +43,6 @@ final class AcceptInvitation
 
             if ($invitation->expires_at->isPast()) {
                 throw ValidationException::withMessages(['token' => __('This invitation has expired.')]);
-            }
-
-            if (Str::lower($invitation->email) !== Str::lower($user->email)) {
-                throw ValidationException::withMessages(['token' => __('Sign in with the invited email address to accept this invitation.')]);
             }
 
             if (! $this->authority->permits($invitation->inviter, $invitation->organization_id, $invitation->role_id)) {
