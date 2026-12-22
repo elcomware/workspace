@@ -1,5 +1,5 @@
 import { Button } from '@/components/v11/Button';
-import { StatusChip } from '@/components/v11/Controls';
+import { Combobox, StatusChip } from '@/components/v11/Controls';
 import { HelpTip } from '@/components/v11/HelpTip';
 import { Panel } from '@/components/v11/Panel';
 import { useFormat } from '@/lib/format';
@@ -25,21 +25,30 @@ function csrfToken() {
     return decodeURIComponent(token?.slice(11) ?? '');
 }
 
+class RequestFailure extends Error {
+    constructor(readonly status: number) {
+        super();
+    }
+}
+
 async function request<T>(
     path: string,
     method: 'GET' | 'POST' | 'DELETE',
     signal?: AbortSignal,
+    body?: Record<string, number>,
 ): Promise<T> {
     const response = await fetch(path, {
         method,
         signal,
+        body: body ? JSON.stringify(body) : undefined,
         cache: 'no-store',
         headers: {
             Accept: 'application/json',
+            ...(body ? { 'Content-Type': 'application/json' } : {}),
             ...(method === 'GET' ? {} : { 'X-XSRF-TOKEN': csrfToken() }),
         },
     });
-    if (!response.ok) throw new Error();
+    if (!response.ok) throw new RequestFailure(response.status);
 
     return (await response.json()) as T;
 }
@@ -67,6 +76,7 @@ function ConnectionCard({ organizationSlug }: { organizationSlug: string }) {
     const [error, setError] = useState(false);
     const [pending, setPending] = useState(false);
     const [confirm, setConfirm] = useState(false);
+    const [copyOpen, setCopyOpen] = useState(false);
     const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
@@ -186,7 +196,10 @@ function ConnectionCard({ organizationSlug }: { organizationSlug: string }) {
                                 <Button
                                     type="button"
                                     disabled={pending}
-                                    onClick={() => setConfirm(true)}
+                                    onClick={() => {
+                                        setCopyOpen(false);
+                                        setConfirm(true);
+                                    }}
                                 >
                                     {t('Disconnect')}
                                 </Button>
@@ -198,6 +211,23 @@ function ConnectionCard({ organizationSlug }: { organizationSlug: string }) {
                             </>
                         )}
                     </div>
+                )}
+                {!confirm && data?.state === 'connected' && !copyOpen && (
+                    <div>
+                        <Button
+                            type="button"
+                            disabled={pending}
+                            onClick={() => setCopyOpen(true)}
+                        >
+                            {t('Copy a published file')}
+                        </Button>
+                    </div>
+                )}
+                {!confirm && data?.state === 'connected' && copyOpen && (
+                    <CopyForm
+                        endpoint={endpoint}
+                        onClose={() => setCopyOpen(false)}
+                    />
                 )}
                 {confirm && (
                     <div className="grid gap-2">
@@ -225,5 +255,141 @@ function ConnectionCard({ organizationSlug }: { organizationSlug: string }) {
                 )}
             </div>
         </Panel>
+    );
+}
+
+type Documents = {
+    documents: { versionId: number; name: string }[];
+    destination: string;
+    connectionRevision: number;
+};
+
+function CopyForm({
+    endpoint,
+    onClose,
+}: {
+    endpoint: string;
+    onClose: () => void;
+}) {
+    const { t } = useT();
+    const [choices, setChoices] = useState<Documents>();
+    const [selected, setSelected] = useState('');
+    const [pending, setPending] = useState(false);
+    const [result, setResult] = useState<'error' | 'stale' | 'copied'>();
+    useEffect(() => {
+        const controller = new AbortController();
+        request<Documents>(endpoint + '/documents', 'GET', controller.signal)
+            .then(setChoices)
+            .catch((error: unknown) => {
+                if (!controller.signal.aborted) {
+                    setResult(
+                        error instanceof RequestFailure && error.status === 409
+                            ? 'stale'
+                            : 'error',
+                    );
+                }
+            });
+        return () => controller.abort();
+    }, [endpoint]);
+
+    async function copy() {
+        const choice = choices?.documents.find(
+            (document) => String(document.versionId) === selected,
+        );
+        if (!choices || !choice || pending) return;
+        setPending(true);
+        setResult(undefined);
+        try {
+            await request(endpoint + '/copies', 'POST', undefined, {
+                versionId: choice.versionId,
+                connectionRevision: choices.connectionRevision,
+            });
+            setResult('copied');
+        } catch (error) {
+            setResult(
+                error instanceof RequestFailure && error.status === 409
+                    ? 'stale'
+                    : 'error',
+            );
+        } finally {
+            setPending(false);
+        }
+    }
+
+    return (
+        <div className="grid gap-2 border-t pt-2">
+            {choices && (
+                <>
+                    <p className="break-words">
+                        {t('Destination: My Drive · :account', {
+                            account: choices.destination,
+                        })}
+                    </p>
+                    {choices.documents.length ? (
+                        <Combobox
+                            label={t('Published website document')}
+                            options={choices.documents.map(
+                                ({ name, versionId }) => ({
+                                    label: name,
+                                    value: String(versionId),
+                                }),
+                            )}
+                            placeholder={t('Choose a document')}
+                            value={selected}
+                            onChange={(value) => {
+                                setSelected(value);
+                                setResult(undefined);
+                            }}
+                            disabled={pending || result === 'stale'}
+                            required
+                        />
+                    ) : (
+                        <p>
+                            {t('No published PDF or Word documents available.')}
+                        </p>
+                    )}
+                </>
+            )}
+            {!choices && !result && <p role="status">{t('Loading…')}</p>}
+            {result === 'copied' && (
+                <p role="status">{t('Copy saved in My Drive.')}</p>
+            )}
+            {result === 'stale' && (
+                <p role="alert">
+                    {t(
+                        'The connection changed or expired. Check the Google account before trying again.',
+                    )}
+                </p>
+            )}
+            {result === 'error' && (
+                <p role="alert">
+                    {choices
+                        ? t(
+                              'The copy could not be confirmed. You can try the same file again without creating a second copy.',
+                          )
+                        : t('Could not load published documents.')}
+                </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+                <Button type="button" disabled={pending} onClick={onClose}>
+                    {result === 'copied' ? t('Done') : t('Cancel')}
+                </Button>
+                {choices && choices.documents.length > 0 && (
+                    <Button
+                        type="button"
+                        variant="primary"
+                        disabled={
+                            !selected ||
+                            pending ||
+                            result === 'stale' ||
+                            result === 'copied'
+                        }
+                        onClick={() => void copy()}
+                    >
+                        {pending ? t('Copying…') : t('Copy to My Drive')}
+                    </Button>
+                )}
+            </div>
+        </div>
     );
 }

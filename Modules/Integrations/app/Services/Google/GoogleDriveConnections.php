@@ -109,6 +109,8 @@ final class GoogleDriveConnections
                 return false;
             }
             $connection->update([
+                // A copy form opened during consent must not silently switch destinations.
+                'generation' => $connection->generation + 1,
                 'subject' => $identity['subject'],
                 'account_email' => $identity['email'],
                 'access_token' => $grant->accessToken,
