@@ -82,6 +82,10 @@ final class DocumentsDashboardData
 
         $contact = $this->contact->published($organization->id);
         $user = $membership->user;
+        $media = app(MediaSpaces::class);
+        // The document query already established visibility. Reuse each
+        // project's scoped resolution only inside this response.
+        $spacesByProject = [];
 
         return [
             'organization' => [
@@ -117,13 +121,16 @@ final class DocumentsDashboardData
                 'brandId' => $t->brand_id !== null ? 'b'.$t->brand_id : (is_string($t->layout['brand'] ?? null) ? $t->layout['brand'] : 'classic'),
                 'revision' => $t->revision,
             ])->values()->all(),
-            'records' => $documents->map(function (Document $d) use ($names, $approvalStatus): array {
+            'records' => $documents->map(function (Document $d) use ($names, $approvalStatus, $media, &$spacesByProject): array {
                 $latest = $d->versions->first();
                 $approved = $latest !== null && $latest->approval_id !== null && ($approvalStatus[$latest->approval_id] ?? null) === 'approved';
 
+                $space = $spacesByProject[$d->project_id ?? 0] ??= $media->documentSpace($d->organization_id, $d->project_id);
+
                 return [
                     'id' => (string) $d->id,
-                    'mediaSpace' => app(MediaSpaces::class)->documentSpace($d->organization_id, $d->project_id), 'owner' => $d->owner_id,
+                    'mediaSpace' => $space,
+                    'owner' => $d->owner_id,
                     'ownerName' => $names[$d->owner_id] ?? 'Former member',
                     'status' => match (true) {
                         $d->status === 'archived' => 'Archived',
