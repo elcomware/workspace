@@ -12,6 +12,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Performance\Actions\ConfirmReviewRoster;
 use Modules\Performance\Actions\CreateReviewCycle;
+use Modules\Performance\Services\ConfirmedReviewRoster;
 use Modules\Performance\Services\PerformanceDashboardData;
 use Modules\Performance\Services\ReviewRoster;
 
@@ -27,7 +28,7 @@ final class PerformanceController
         return Inertia::render('performance/index', $data->forOrganization($organization, $membership));
     }
 
-    public function reviewRoster(Request $request, Organization $organization, PerformanceDashboardData $data, ReviewRoster $roster): JsonResponse
+    public function reviewRoster(Request $request, Organization $organization, PerformanceDashboardData $data, ReviewRoster $roster, ConfirmedReviewRoster $confirmed): JsonResponse
     {
         /** @var Membership $membership */
         $membership = $request->attributes->get('active_membership');
@@ -48,7 +49,7 @@ final class PerformanceController
         );
         abort_if($preview === null, 404);
 
-        return response()->json($preview)->header('Cache-Control', 'private, no-store');
+        return response()->json($preview + ['confirmed' => $confirmed->latest($organization->id, $membership->id, $preview['fingerprint'])])->header('Cache-Control', 'private, no-store');
     }
 
     public function confirmRoster(Request $request, Organization $organization, ConfirmReviewRoster $action): JsonResponse
@@ -62,6 +63,7 @@ final class PerformanceController
             'subject_id' => ['required_unless:scope,organization', 'prohibited_if:scope,organization', 'nullable', 'integer', 'min:1'],
             'include_descendants' => ['sometimes', 'boolean'],
             'fingerprint' => ['required', 'regex:/^[a-f0-9]{64}$/'],
+            'previous_id' => ['nullable', 'integer', 'min:1'],
             'assignments' => ['required', 'array', 'min:1', 'max:1000'],
             'assignments.*.employee_id' => ['required', 'integer', 'min:1', 'distinct'],
             'assignments.*.manager_id' => ['required', 'integer', 'min:1'],
@@ -76,7 +78,7 @@ final class PerformanceController
         ], $valid['assignments']));
 
         $proposal = $action->handle($organization, $membership, (string) $valid['date'], (string) $valid['scope'],
-            isset($valid['subject_id']) ? (int) $valid['subject_id'] : null, $request->boolean('include_descendants'), (string) $valid['fingerprint'], $assignments);
+            isset($valid['subject_id']) ? (int) $valid['subject_id'] : null, $request->boolean('include_descendants'), (string) $valid['fingerprint'], isset($valid['previous_id']) ? (int) $valid['previous_id'] : null, $assignments);
 
         return response()->json(['id' => $proposal->id], $proposal->wasRecentlyCreated ? 201 : 200)->header('Cache-Control', 'private, no-store');
     }

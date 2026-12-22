@@ -1,12 +1,13 @@
 import { Button } from '@/components/v11/Button';
 import { CheckboxField, Combobox } from '@/components/v11/Controls';
-import { DataTable } from '@/components/v11/DataTable';
 import { DateField } from '@/components/v11/DateField';
 import { HelpTip } from '@/components/v11/HelpTip';
 import { useFormat } from '@/lib/format';
 import { msg, useT } from '@/lib/i18n';
 import { AlertCircle, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { RosterConfirmation, type ConfirmedRoster } from './RosterConfirmation';
+import { router } from '@inertiajs/react';
 
 type Scope = 'organization' | 'individual' | 'team' | 'unit';
 type Option = { id: number; name: string };
@@ -20,6 +21,8 @@ type Subject = {
     peer_id: null;
 };
 type Preview = {
+    fingerprint: string;
+    confirmed: ConfirmedRoster | null;
     subjects: Subject[];
     reviewers: { employee_id: number; name: string }[];
     options: Record<Exclude<Scope, 'organization'>, Option[]>;
@@ -31,12 +34,6 @@ const scopes: { value: Scope; label: string }[] = [
     { value: 'team', label: msg('Team') },
     { value: 'unit', label: msg('Unit') },
 ];
-const sources: Record<Source, string> = {
-    recorded_manager: msg('Recorded manager'),
-    team_lead: msg('Team lead'),
-    unit_head: msg('Unit head'),
-    unresolved: msg('Unresolved'),
-};
 
 export function RosterPreview({
     base,
@@ -54,6 +51,8 @@ export function RosterPreview({
     const [subject, setSubject] = useState('');
     const [descendants, setDescendants] = useState(false);
     const [retry, setRetry] = useState(0);
+    const [saving, setSaving] = useState(false);
+    const [dirty, setDirty] = useState(false);
     const [result, setResult] = useState<{
         key: string;
         preview: Preview | null;
@@ -115,8 +114,36 @@ export function RosterPreview({
     const unresolved = rows.filter(
         (person) => person.manager_id === null,
     ).length;
+    const discard = () => {
+        if (dirty && !window.confirm(t('Leave and discard unsaved changes?')))
+            return false;
+        setDirty(false);
+        return true;
+    };
+    useEffect(() => {
+        if (!dirty && !saving) return;
+        const removeGuard = router.on('before', ({ detail: { visit } }) => {
+            if (visit.prefetch) return;
+            if (saving) return false;
+            if (!window.confirm(t('Leave and discard unsaved changes?')))
+                return false;
+            setDirty(false);
+            setResult(null);
+            setRetry((value) => value + 1);
+        });
+        const protectUnload = (event: BeforeUnloadEvent) => {
+            event.preventDefault();
+            event.returnValue = '';
+        };
+        window.addEventListener('beforeunload', protectUnload);
+        return () => {
+            removeGuard();
+            window.removeEventListener('beforeunload', protectUnload);
+        };
+    }, [dirty, saving, t]);
+
     const changeDate = (next: string) => {
-        if (next === date) return;
+        if (next === date || !discard()) return;
         setResult(null);
         setCatalogue(null);
         setDate(next);
@@ -141,7 +168,14 @@ export function RosterPreview({
                         )}
                     </HelpTip>
                 </div>
-                <Button onClick={onBack}>{t('Cancel')}</Button>
+                <Button
+                    disabled={saving}
+                    onClick={() => {
+                        if (discard()) onBack();
+                    }}
+                >
+                    {t('Cancel')}
+                </Button>
             </div>
             <div className="rev-overview">
                 <section className="suite-card" aria-label={t('Scope')}>
@@ -154,6 +188,7 @@ export function RosterPreview({
                                 emptyLabel={t('Select date')}
                                 value={date}
                                 required
+                                disabled={saving}
                                 onChange={changeDate}
                             />
                         </label>
@@ -166,8 +201,9 @@ export function RosterPreview({
                                     value: choice.value,
                                     label: t(choice.label),
                                 }))}
-                                disabled={!options}
+                                disabled={saving || !options}
                                 onChange={(next) => {
+                                    if (!discard()) return;
                                     setResult(null);
                                     setScope(next as Scope);
                                     setSubject('');
@@ -196,8 +232,10 @@ export function RosterPreview({
                                         }),
                                     )}
                                     value={subject}
+                                    disabled={saving}
                                     onChange={(next) => {
-                                        if (next === subject) return;
+                                        if (next === subject || !discard())
+                                            return;
                                         setResult(null);
                                         setSubject(next);
                                     }}
@@ -207,7 +245,9 @@ export function RosterPreview({
                         {scope === 'unit' && (
                             <CheckboxField
                                 checked={descendants}
+                                disabled={saving}
                                 onChange={(next) => {
+                                    if (!discard()) return;
                                     setResult(null);
                                     setDescendants(next);
                                 }}
@@ -229,7 +269,7 @@ export function RosterPreview({
                         <div>
                             <small>
                                 <AlertCircle size={16} />{' '}
-                                {t('Manager to confirm')}
+                                {t('Without suggested manager')}
                             </small>
                             <strong>
                                 {ready ? formatter.number(unresolved) : '—'}
@@ -266,51 +306,32 @@ export function RosterPreview({
                     </Button>
                 </div>
             )}
-            {ready && (
-                <section data-roster-state="ready">
-                    <DataTable
-                        key={key}
-                        id="performance-review-roster"
-                        rows={rows}
-                        title={t('Proposed reviewers')}
-                        empty={t('No colleagues in this scope')}
-                        columns={[
-                            {
-                                key: 'person',
-                                label: t('Colleague'),
-                                value: (person) => person.name,
-                                phone: 'title',
-                            },
-                            {
-                                key: 'unit',
-                                label: t('Unit'),
-                                value: (person) => person.unit,
-                                filter: true,
-                                phone: 'meta',
-                            },
-                            {
-                                key: 'manager',
-                                label: t('Suggested manager'),
-                                value: (person) =>
-                                    person.manager || t('Unresolved'),
-                                phone: 'meta',
-                            },
-                            {
-                                key: 'source',
-                                label: t('Source'),
-                                value: (person) =>
-                                    t(sources[person.manager_source]),
-                                filter: true,
-                                phone: 'meta',
-                                render: (person) => (
-                                    <span className="suite-pill">
-                                        {t(sources[person.manager_source])}
-                                    </span>
-                                ),
-                            },
-                        ]}
-                    />
-                </section>
+            {ready && preview && (
+                <RosterConfirmation
+                    key={key}
+                    base={base}
+                    rows={rows}
+                    reviewers={preview.reviewers}
+                    fingerprint={preview.fingerprint}
+                    scope={{
+                        date,
+                        scope,
+                        ...(scope !== 'organization'
+                            ? { subject_id: Number(subject) }
+                            : {}),
+                        ...(scope === 'unit'
+                            ? { include_descendants: descendants }
+                            : {}),
+                    }}
+                    onSaving={setSaving}
+                    onDirty={setDirty}
+                    confirmed={preview.confirmed}
+                    onRefresh={() => {
+                        if (!discard()) return;
+                        setResult(null);
+                        setRetry((value) => value + 1);
+                    }}
+                />
             )}
         </div>
     );

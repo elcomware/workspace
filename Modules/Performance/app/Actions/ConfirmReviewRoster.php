@@ -23,7 +23,7 @@ final class ConfirmReviewRoster
     /**
      * @param  list<array{employee_id: int, manager_id: int, peer_id: int, reason: string}>  $assignments
      */
-    public function handle(Organization $organization, Membership $actor, string $date, string $scope, ?int $id, bool $descendants, string $fingerprint, array $assignments): ReviewRosterProposal
+    public function handle(Organization $organization, Membership $actor, string $date, string $scope, ?int $id, bool $descendants, string $fingerprint, ?int $previousId, array $assignments): ReviewRosterProposal
     {
         $currentActor = $this->access->activeMembership($actor->user, $organization);
         if ($currentActor === null || $currentActor->id !== $actor->id) {
@@ -34,7 +34,12 @@ final class ConfirmReviewRoster
             throw new AuthorizationException;
         }
 
-        return DB::transaction(function () use ($organization, $currentActor, $date, $scope, $id, $descendants, $fingerprint, $assignments): ReviewRosterProposal {
+        return DB::transaction(function () use ($organization, $currentActor, $date, $scope, $id, $descendants, $fingerprint, $previousId, $assignments): ReviewRosterProposal {
+            // Serialize this actor's confirmations so competing revisions cannot share a predecessor.
+            $lockedActor = Membership::query()->where('organization_id', $organization->id)->whereKey($currentActor->id)->lockForUpdate()->firstOrFail();
+            if ($lockedActor->status !== 'active') {
+                throw new AuthorizationException;
+            }
             $preview = $this->roster->preview($organization->id, $date, $scope, $id, $descendants);
             if ($preview === null || ! hash_equals($preview['fingerprint'], $fingerprint)) {
                 throw ValidationException::withMessages(['fingerprint' => __('Review roster changed. Refresh the preview.')]);
@@ -71,7 +76,19 @@ final class ConfirmReviewRoster
                 ];
             }
             ksort($entries);
-            $hash = hash('sha256', json_encode([$fingerprint, $currentActor->id, array_values($entries)], JSON_THROW_ON_ERROR));
+            $hash = hash('sha256', json_encode([$fingerprint, $currentActor->id, $previousId, array_values($entries)], JSON_THROW_ON_ERROR));
+            $latest = ReviewRosterProposal::query()
+                ->where('organization_id', $organization->id)
+                ->where('confirmed_by', $currentActor->id)
+                ->where('preview_hash', $fingerprint)
+                ->orderByDesc('id')->first();
+            // The exact request can be safely retried while it remains the latest revision.
+            if ($latest !== null && hash_equals($latest->confirmation_hash, $hash)) {
+                return $latest;
+            }
+            if (($latest?->id) !== $previousId) {
+                throw ValidationException::withMessages(['previous_id' => __('Review roster changed. Refresh the preview.')]);
+            }
             $proposal = ReviewRosterProposal::query()->firstOrCreate([
                 'organization_id' => $organization->id,
                 'confirmation_hash' => $hash,
@@ -82,6 +99,7 @@ final class ConfirmReviewRoster
                 'include_descendants' => $scope === 'unit' && $descendants,
                 'preview_hash' => $fingerprint,
                 'confirmed_by' => $currentActor->id,
+                'previous_id' => $previousId,
             ]);
             if ($proposal->wasRecentlyCreated) {
                 foreach (array_chunk(array_values($entries), 100) as $chunk) {
@@ -90,7 +108,7 @@ final class ConfirmReviewRoster
                     ], $chunk));
                 }
                 $this->audit->record($organization, $currentActor, 'performance.roster_confirmed', 'review_roster_proposal', $proposal->id, [
-                    'scope' => $scope, 'subject_id' => $id, 'as_of' => $date, 'subjects' => count($entries), 'preview_hash' => $fingerprint,
+                    'scope' => $scope, 'subject_id' => $id, 'as_of' => $date, 'subjects' => count($entries), 'preview_hash' => $fingerprint, 'previous_id' => $previousId,
                 ]);
             }
 
