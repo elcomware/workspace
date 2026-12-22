@@ -9,3 +9,7 @@ Fault-injection tests cover failed actions after unlink, enclosing rollback afte
 ## Bounds
 
 Process death before a rollback callback or storage outage during restoration still requires detection and reconciliation through Media Doctor. This is not cross-store crash atomicity or external object-store verification. No production data, real media or dependency/CI changes.
+
+## Independent review correction
+
+Rollback protection now verifies both the private source and actual public copy against the authoritative asset size and normalized SHA-256 before unlinking. Equal-size corruption on both disks cannot pass simply because the files match each other. The exact reopened stream and written recovery bytes are verified again. New regressions cover private-only corruption and identical wrong data on both disks; move is rejected and metadata stays intact. Full isolated Media suite: 46 passed, one existing skip, 661 assertions; scoped Pint passed.

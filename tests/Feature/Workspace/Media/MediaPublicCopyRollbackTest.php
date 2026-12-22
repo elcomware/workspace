@@ -84,7 +84,7 @@ it('reconciles exact public files on trash/move rollback but never republishes a
     'move enclosing rollback' => ['move', true],
 ]);
 
-it('stops a protected move before privacy changes if existing public bytes cannot be recovered', function () {
+it('stops a protected move before privacy changes if existing public bytes cannot be recovered', function (bool $bothDisks) {
     $root = sys_get_temp_dir().'/workspace-media-rollback-'.bin2hex(random_bytes(8));
     $private = Storage::build(['driver' => 'local', 'root' => $root.'/private', 'throw' => false]);
     $public = Storage::build(['driver' => 'local', 'root' => $root.'/public', 'throw' => false]);
@@ -101,14 +101,18 @@ it('stops a protected move before privacy changes if existing public bytes canno
         $item = app(LibraryIngest::class)->file($org, $website, 'Samples', $member, 'Guide', 'guide.txt', 'Published text')['item'];
         $paths = app(PublicCopies::class)->publish($item);
         $asset = MediaVersion::with('asset')->findOrFail($item->current_version_id)->asset;
-        $private->put($asset->object_key, 'Different private text');
+        $wrongBytes = str_repeat('x', strlen('Published text'));
+        $private->put($asset->object_key, $wrongBytes);
+        if ($bothDisks) {
+            $public->put($paths['original'], $wrongBytes);
+        }
 
         expect(fn () => app(MoveMediaItems::class)->handle($owner, [$item->id], $target))
             ->toThrow(RuntimeException::class, 'Cannot remove a published copy that differs from its private source.');
         expect($item->refresh()->library_id)->toBe($website->id)
-            ->and($public->get($paths['original']))->toBe('Published text')
-            ->and(MediaPublicCopy::where('item_id', $item->id)->exists())->toBeTrue();
+            ->and($public->get($paths['original']))->toBe($bothDisks ? $wrongBytes : 'Published text')
+            ->and(MediaPublicCopy::where('item_id', $item->id)->sole()->sha256)->toBe(hash('sha256', 'Published text'));
     } finally {
         (new LocalCleanup)->deleteDirectory($root);
     }
-});
+})->with(['private only corrupt' => false, 'both disks equally corrupt' => true]);

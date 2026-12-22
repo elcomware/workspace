@@ -39,12 +39,15 @@ final class PublicCopyRollback
             throw new RuntimeException('Cannot remove a published copy without a recoverable private source.');
         }
         $private = Storage::disk(MediaStorage::PRIVATE_DISK);
-        $sha = $public->checksum($copy->public_path, ['checksum_algo' => 'sha256']);
-        if (! is_string($sha) || $private->checksum($sourceAsset->object_key, ['checksum_algo' => 'sha256']) !== $sha) {
+        $sha = strtolower((string) $sourceAsset->sha256);
+        $size = $sourceAsset->bytes;
+        if (preg_match('/^[a-f0-9]{64}$/', $sha) !== 1 || $size < 0
+            || ! $this->matchesAsset($public, $copy->public_path, $size, $sha)
+            || ! $this->matchesAsset($private, $sourceAsset->object_key, $size, $sha)) {
             throw new RuntimeException('Cannot remove a published copy that differs from its private source.');
         }
 
-        DB::afterRollBack(function () use ($copy, $public, $private, $sourceAsset, $sha): void {
+        DB::afterRollBack(function () use ($copy, $public, $private, $sourceAsset, $size, $sha): void {
             try {
                 if (! $this->eligible($copy) || $public->exists($copy->public_path)) {
                     return;
@@ -56,8 +59,8 @@ final class PublicCopyRollback
                 $attempted = false;
                 try {
                     $hash = hash_init('sha256');
-                    hash_update_stream($hash, $stream);
-                    if (hash_final($hash) !== $sha || ! rewind($stream)) {
+                    $streamSize = hash_update_stream($hash, $stream);
+                    if ($streamSize !== $size || hash_final($hash) !== $sha || ! rewind($stream)) {
                         throw new RuntimeException('The private recovery source no longer matches the public copy.');
                     }
                     if ($public->exists($copy->public_path)) {
@@ -67,7 +70,7 @@ final class PublicCopyRollback
                     // verified private stream, not from a second open().
                     $attempted = true;
                     if (! $public->writeStream($copy->public_path, $stream)
-                        || $public->checksum($copy->public_path, ['checksum_algo' => 'sha256']) !== $sha) {
+                        || ! $this->matchesAsset($public, $copy->public_path, $size, $sha)) {
                         throw new RuntimeException('Could not verify the restored public copy.');
                     }
                 } catch (Throwable $error) {
@@ -86,6 +89,12 @@ final class PublicCopyRollback
                 report(new RuntimeException('Public copy rollback repair failed for '.$copy->public_path, 0, $error));
             }
         });
+    }
+
+    private function matchesAsset(FilesystemAdapter $disk, string $path, int $size, string $sha): bool
+    {
+        return $disk->size($path) === $size
+            && $disk->checksum($path, ['checksum_algo' => 'sha256']) === $sha;
     }
 
     private function eligible(MediaPublicCopy $copy): bool
