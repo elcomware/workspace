@@ -15,6 +15,7 @@ use Modules\Sales\Actions\CaptureEnquiry;
 use Modules\Sales\Actions\LeadWorkflow;
 use Modules\Sales\Models\Enquiry;
 use Modules\Sales\Models\Proposal;
+use Modules\Sales\Services\ImportContactMatches;
 
 /** The office pipeline's enquiry ("lead") operations. */
 final class LeadController
@@ -172,22 +173,14 @@ final class LeadController
             'follow_up' => ['required', 'date'],
         ]);
         $actor = $this->actor($request);
-        $known = [];
-        foreach (Enquiry::query()->where('organization_id', $organization->id)->get(['email', 'phone']) as $e) {
-            foreach ([$e->email, $e->phone] as $v) {
-                if ($v !== null && $v !== '') {
-                    $known[self::contactKey($v)] = true;
-                }
-            }
-        }
-
         /** @var array<int, array{name: string, organisation?: string|null, contact: string, need: string, source?: string|null, deliverables?: string|null}> $rows */
         $rows = $request->input('rows');
+        $known = app(ImportContactMatches::class)->known($organization->id, array_map(static fn (array $row): string => trim($row['contact']), array_values($rows)));
         $count = DB::transaction(function () use ($rows, $known, $request, $organization, $actor, $action): int {
             $count = 0;
             foreach ($rows as $i => $row) {
                 $contact = trim($row['contact']);
-                $key = self::contactKey($contact);
+                $key = ImportContactMatches::key($contact);
                 if (isset($known[$key])) {
                     throw ValidationException::withMessages(['rows.'.$i.'.contact' => 'Contact list changed. Review the import again.']);
                 }
@@ -360,13 +353,6 @@ final class LeadController
         $items = preg_split('/\n|\|/', $text) ?: [];
 
         return array_values(array_unique(array_filter(array_map('trim', $items), static fn (string $s): bool => $s !== '')));
-    }
-
-    public static function contactKey(string $contact): string
-    {
-        return preg_match('/^\+?[\d ().-]+$/', $contact) === 1
-            ? (string) preg_replace('/^00/', '', (string) preg_replace('/\D/', '', $contact))
-            : strtolower(trim($contact));
     }
 
     private function back(Request $request, Organization $organization, string $lead): string
