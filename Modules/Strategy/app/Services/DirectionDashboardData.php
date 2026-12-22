@@ -612,7 +612,7 @@ final class DirectionDashboardData
                     'id' => 'dec-obj-'.$obj['id'],
                     'kind' => 'Objective recovery',
                     'title' => $obj['title'],
-                    'reason' => "Off track at {$obj['progress']}% (confidence {$obj['confidence']}%).",
+                    'reason' => ['type' => 'objective', 'progress' => $obj['progress'], 'confidence' => $obj['confidence']],
                     'status' => 'off_track',
                     'section' => 'okrs',
                     'recordId' => $obj['id'],
@@ -626,8 +626,8 @@ final class DirectionDashboardData
                     'kind' => 'Initiative decision',
                     'title' => $init['title'],
                     'reason' => $init['status'] === 'on_hold'
-                        ? 'Paused — confirm resume date or reallocate budget.'
-                        : "Behind plan ({$init['progress']}%).",
+                        ? ['type' => 'paused']
+                        : ['type' => 'behind', 'progress' => $init['progress']],
                     'status' => $init['health'],
                     'section' => 'initiatives',
                     'recordId' => $init['id'],
@@ -640,7 +640,7 @@ final class DirectionDashboardData
                     'id' => 'dec-rev-'.$rev['id'],
                     'kind' => 'Quarterly review',
                     'title' => $rev['title'],
-                    'reason' => count($rev['agenda']).' agenda items ready for review.',
+                    'reason' => ['type' => 'agenda', 'count' => count($rev['agenda'])],
                     'scheduledOn' => $rev['scheduledOn'],
                     'status' => $rev['status'],
                     'section' => 'reviews',

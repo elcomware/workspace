@@ -66,6 +66,19 @@ try {
             ),
             'Authored plan name changed',
         );
+        const decisions = await p
+            .locator('.dir-overview-decisions')
+            .innerText();
+        assert.ok(decisions.includes('Redressement'));
+        assert.ok(decisions.includes('confiance'));
+        assert.doesNotMatch(
+            decisions,
+            /Objective recovery|Initiative decision|Quarterly review/,
+        );
+        const perspectives = await p.locator('.dir-persp-list').innerText();
+        assert.ok(perspectives.includes('Finances'));
+        assert.ok(perspectives.includes('Notre activité est-elle viable ?'));
+        assert.doesNotMatch(perspectives, /Are we financially sustainable/);
         assert.ok(
             (await p.locator('.dir-badge').allTextContents()).some(
                 (label) => label.trim() === 'En retard',

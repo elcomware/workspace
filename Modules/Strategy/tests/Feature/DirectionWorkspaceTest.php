@@ -502,4 +502,19 @@ final class DirectionWorkspaceTest extends TestCase
         $this->assertSame(0, $queries->filter(fn (string $sql) => str_contains($sql, 'from "offer_strategies"') || str_contains($sql, 'from "offer_results"'))->count());
         $this->assertSame(1, $queries->filter(fn (string $sql) => str_contains($sql, 'from "indicators"'))->count());
     }
+
+    public function test_decision_reasons_keep_typed_values_and_authored_titles_for_localization(): void
+    {
+        $fixture = $this->seedDirectionFixtures();
+        $fixture['objective']->update(['status' => 'off_track']);
+        $fixture['founder']->update(['locale' => 'fr-TG']);
+        $this->actingAs($fixture['founder'])
+            ->get('/work/dir-studio/strategy')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('direction.decisionsNeeded.0.title', 'Grow recurring revenue')
+                ->where('direction.decisionsNeeded.0.reason.type', 'objective')
+                ->where('direction.decisionsNeeded.0.reason.confidence', 70)
+                ->has('direction.decisionsNeeded.0.reason.progress'));
+    }
 }
