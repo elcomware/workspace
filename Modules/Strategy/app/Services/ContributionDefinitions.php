@@ -74,9 +74,10 @@ final class ContributionDefinitions
         [$member,$admin] = $this->scopes->actor($organization, $actor);
 
         return DB::transaction(function () use ($organization, $member, $admin, $id, $revision): ContributionDefinition {
-            [$record,$definition] = $this->locked($organization, $id, $revision);
+            [$record,$definition] = $this->locked($organization, $member, $id, $revision);
             $current = $this->scopes->facts($organization->id, now()->toDateString());
-            if (! $admin && ! $this->scopes->owns($current, $record->scope, $record->subjectId(), $member->id)) {
+            $owns = $this->scopes->owns($current, $record->scope, $record->subjectId(), $member->id);
+            if ((! $admin && ! $owns) || ($record->scope === 'employee' && $definition->status === 'draft' && ! $owns && $definition->created_by !== $member->id)) {
                 throw new AuthorizationException;
             }
             if ($definition->status !== 'draft') {
@@ -98,7 +99,7 @@ final class ContributionDefinitions
         }
 
         return DB::transaction(function () use ($organization, $member, $admin, $id, $revision, $decision, $reason): ContributionDefinition {
-            [$record,$definition] = $this->locked($organization, $id, $revision);
+            [$record,$definition] = $this->locked($organization, $member, $id, $revision);
             if ($definition->status !== 'submitted') {
                 $this->invalid('The contribution changed. Refresh before continuing.');
             }
@@ -129,7 +130,7 @@ final class ContributionDefinitions
         [$member,$admin] = $this->scopes->actor($organization, $actor);
 
         return DB::transaction(function () use ($organization, $member, $admin, $id, $revision, $data): ContributionDefinition {
-            [$record,$previous] = $this->locked($organization, $id, $revision);
+            [$record,$previous] = $this->locked($organization, $member, $id, $revision);
             if (! in_array($previous->status, ['draft', 'returned', 'validated'], true)) {
                 $this->invalid('The contribution changed. Refresh before continuing.');
             }
@@ -140,7 +141,8 @@ final class ContributionDefinitions
             $facts = $this->scopes->facts($organization->id, $definition['starts']);
             $this->checkScope($objective, $indicator, $record->scope, $record->subjectId(), $parent, $facts, $record->relationship);
             $current = $definition['starts'] === now()->toDateString() ? $facts : $this->scopes->facts($organization->id, now()->toDateString());
-            if (! $admin && ! $this->scopes->owns($current, $record->scope, $record->subjectId(), $member->id)) {
+            $owns = $this->scopes->owns($current, $record->scope, $record->subjectId(), $member->id);
+            if ((! $admin && ! $owns) || ($record->scope === 'employee' && $previous->status === 'draft' && ! $owns && $previous->created_by !== $member->id)) {
                 throw new AuthorizationException;
             }
             $parentVersion = $this->parentVersion($organization, $parent, $definition['starts'], $definition['ends']);
@@ -259,10 +261,13 @@ final class ContributionDefinitions
     }
 
     /** @return array{StrategicContribution,ContributionDefinition} */
-    private function locked(Organization $organization, int $id, int $revision): array
+    private function locked(Organization $organization, Membership $member, int $id, int $revision): array
     {
         $record = StrategicContribution::query()->where('organization_id', $organization->id)->whereKey($id)->lockForUpdate()->firstOrFail();
         $current = $record->definitions()->where('organization_id', $organization->id)->orderByDesc('revision')->firstOrFail();
+        if ($record->scope === 'employee' && $current->status === 'draft' && $current->created_by !== $member->id && ! $this->scopes->owns($this->scopes->facts($organization->id, now()->toDateString()), $record->scope, $record->subjectId(), $member->id)) {
+            throw new AuthorizationException;
+        }
         if ($current->revision !== $revision) {
             $this->invalid('The contribution changed. Refresh before continuing.');
         }

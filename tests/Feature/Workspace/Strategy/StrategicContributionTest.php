@@ -200,5 +200,25 @@ it('cascades company, unit, team and cleaner goals without changing the authorit
     $this->actingAs($unrelated->user)->get($url.'?view=all&open='.$personal->id)->assertNotFound();
     $this->actingAs($cleanerAccount->user)->postJson('/work/'.$org->slug.'/strategy/contribution-checkins/'.$pending->id.'/decide', ['decision' => 'validated', 'reason' => 'Not permitted'])->assertForbidden();
     $this->actingAs($foreignActor->user)->get($url)->assertNotFound();
+    // Personal unsubmitted text is also protected from direct admin publish/revise.
+    $this->actingAs($founder->user)->postJson($url.'/'.$personal->id.'/submit', ['revision' => $privateDraft->revision])->assertForbidden();
+    $this->postJson($url.'/'.$personal->id.'/submit', ['revision' => 1])->assertForbidden();
+    $this->postJson($url.'/'.$personal->id.'/revise', ['revision' => $privateDraft->revision, 'definition' => $definition])->assertForbidden();
+    expect($privateDraft->fresh()->status)->toBe('draft');
+    $this->actingAs($cleanerAccount->user)->getJson($url.'/choices?kind=scopes')->assertOk()->assertJsonPath('scopes.0', 'employee');
+    $this->getJson($url.'/choices?kind=subjects&scope=employee')->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.id', $cleaner->id);
+    $this->getJson($url.'/choices?kind=objectives&scope=employee&subject='.$unrelated->id)->assertForbidden();
+    $this->getJson($url.'/choices?kind=objectives&scope=employee&subject='.$cleaner->id)->assertOk()->assertJsonFragment(['id' => $objective->id, 'label' => $objective->title]);
+    $this->getJson($url.'/choices?kind=indicators&scope=employee&subject='.$cleaner->id.'&objective='.$objective->id)->assertOk()->assertJsonFragment(['id' => $indicator->id]);
+    $this->getJson($url.'/choices?kind=parents&scope=employee&subject='.$cleaner->id.'&objective='.$objective->id)->assertOk()->assertJsonFragment(['id' => $cleaning->id]);
+    $this->actingAs($founder->user)->getJson($url.'/choices?kind=subjects&scope=employee&search=No%20account')->assertOk()->assertJsonPath('items.0.no_account', true);
+    $this->actingAs($cleanerAccount->user)->post($url, $base + ['scope' => 'employee', 'subject_id' => $cleaner->id, 'parent_id' => $cleaning->id])->assertRedirect();
+    // A lead with authority over a shared employee only through their team cannot browse the other team's parent.
+    $otherTeam = Team::create(['organization_id' => $org->id, 'unit_id' => $unit->id, 'name' => 'Evening team', 'lead_id' => $unrelated->id]);
+    TeamMember::create(['organization_id' => $org->id, 'team_id' => $otherTeam->id, 'member_id' => $cleanerAccount->id, 'starts' => '2026-01-01']);
+    $otherParent = $service->propose($org, $founder, $base + ['scope' => 'team', 'subject_id' => $otherTeam->id, 'parent_id' => $department->id]);
+    $service->submit($org, $unrelated, $otherParent->id, 1);
+    $service->decide($org, $director, $otherParent->id, 1, 'validated', 'Approved');
+    $this->actingAs($unrelated->user)->getJson($url.'/choices?kind=parents&scope=employee&subject='.$cleaner->id.'&objective='.$objective->id)->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.id', $otherParent->id);
     $this->travelBack();
 });

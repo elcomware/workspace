@@ -18,6 +18,123 @@ final class ContributionWorkspace
     public function __construct(private readonly ContributionScope $scopes) {}
 
     /** @return array<string,mixed> */
+    public function choices(Organization $org, Membership $actor, string $kind, string $scope, ?int $subject, ?int $objective, string $search = '', int $page = 1): array
+    {
+        [$member, $admin] = $this->scopes->actor($org, $actor);
+        $facts = $this->scopes->facts($org->id, now()->toDateString());
+        $sets = $this->scopeSets($facts, $member->id);
+        $available = [];
+        foreach (['unit' => $facts['structure']->units, 'team' => $facts['structure']->teams, 'employee' => $facts['staff']] as $type => $records) {
+            $ids = array_merge($sets['owned'][$type], $sets['managed'][$type]);
+            if ($type === 'employee') {
+                foreach ($sets['teams'] as $employees) {
+                    $ids = array_merge($ids, $employees);
+                }
+            }
+            $available[$type] = $admin ? array_keys($records) : array_values(array_unique($ids));
+        }
+        $scopes = $admin ? ['organization'] : [];
+        foreach ($available as $type => $ids) {
+            if ($ids !== []) {
+                $scopes[] = $type;
+            }
+        }
+        if ($kind === 'scopes') {
+            return ['scopes' => $scopes, 'items' => [], 'more' => false];
+        }
+        abort_unless(in_array($scope, $scopes, true), 403);
+        $term = mb_strtolower(trim($search));
+        $page = max(1, $page);
+        if ($kind === 'subjects') {
+            $items = [];
+            if ($scope !== 'organization') {
+                foreach ($available[$scope] as $id) {
+                    $record = match ($scope) {
+                        'unit' => $facts['structure']->units[$id],
+                        'team' => $facts['structure']->teams[$id],
+                        'employee' => $facts['staff'][$id],
+                    };
+                    if ($term === '' || str_contains(mb_strtolower($record->name), $term)) {
+                        $items[] = ['id' => $id, 'label' => $record->name, 'no_account' => $scope === 'employee' && ($facts['staff'][$id]->membershipId ?? null) === null];
+                    }
+                }
+            }
+            usort($items, fn (array $a, array $b) => strcasecmp($a['label'], $b['label']));
+
+            return ['scopes' => $scopes, 'items' => array_slice($items, ($page - 1) * 25, 25), 'more' => count($items) > $page * 25];
+        }
+        abort_unless($scope === 'organization' ? $subject === null : in_array($subject, $available[$scope], true), 403);
+        $teamOnly = $scope === 'employee' && ! $admin && ! $this->scopes->owns($facts, $scope, $subject, $member->id) && ! $this->scopes->supervises($facts, $scope, $subject, $member->id);
+        $actorTeams = [];
+        if ($teamOnly) {
+            foreach ($sets['teams'] as $teamId => $employees) {
+                if (in_array($subject, $employees, true)) {
+                    $actorTeams[] = $teamId;
+                }
+            }
+        }
+        $ancestors = [];
+        $unit = $this->scopes->unit($facts, $scope, $subject);
+        while ($unit !== null && ! in_array($unit, $ancestors, true)) {
+            $ancestors[] = $unit;
+            $unit = $facts['structure']->units[$unit]->parentId ?? null;
+        }
+        $objectives = DB::table('objectives as o')->join('annual_plans as a', fn ($join) => $join->on('a.id', 'o.annual_plan_id')->on('a.organization_id', 'o.organization_id'))
+            ->where('o.organization_id', $org->id)->whereNull('o.archived_at')
+            ->where(fn (Builder $q) => $q->where('o.level', 'company')->orWhereIn('a.unit_id', $ancestors));
+        if ($teamOnly) {
+            $objectives->whereExists(fn (Builder $q) => $q->selectRaw('1')->from('strategic_contributions as own_team')->whereColumn('own_team.organization_id', 'o.organization_id')->whereColumn('own_team.objective_id', 'o.id')->where('own_team.scope', 'team')->whereIn('own_team.team_id', $actorTeams));
+        }
+        if ($kind === 'objectives') {
+            $query = (clone $objectives)->select('o.id', 'o.title as label', 'o.due_on', 'o.pillar')->orderBy('o.title')->orderBy('o.id');
+            if ($term !== '') {
+                $query->whereRaw('lower(o.title) like ?', ['%'.$term.'%']);
+            }
+        } else {
+            abort_unless($objective !== null && (clone $objectives)->where('o.id', $objective)->exists(), 404);
+            if ($kind === 'indicators') {
+                $query = DB::table('indicators')->where('organization_id', $org->id)->where('objective_id', $objective)->select('id', 'name as label', 'unit', 'direction')->orderBy('name')->orderBy('id');
+                if ($term !== '') {
+                    $query->whereRaw('lower(name) like ?', ['%'.$term.'%']);
+                }
+            } else {
+                abort_unless($kind === 'parents', 404);
+                if ($scope === 'organization') {
+                    return ['scopes' => $scopes, 'items' => [], 'more' => false];
+                }
+                $teams = [];
+                if ($scope === 'employee' && $subject !== null) {
+                    foreach ($facts['structure']->teams as $teamId => $team) {
+                        if ($this->scopes->contains($facts, 'team', $teamId, $scope, $subject)) {
+                            $teams[] = $teamId;
+                        }
+                    }
+                }
+                if ($teamOnly) {
+                    $teams = array_values(array_intersect($teams, $actorTeams));
+                }
+                $parentUnits = array_values(array_filter($ancestors, fn (int $unitId) => $scope !== 'unit' || $unitId !== $subject));
+                $latest = DB::table('contribution_definitions')->where('organization_id', $org->id)->selectRaw('contribution_id, max(revision) as last_revision')->groupBy('contribution_id');
+                $query = DB::table('strategic_contributions as c')->joinSub($latest, 'latest', fn ($join) => $join->on('latest.contribution_id', 'c.id'))->join('contribution_definitions as d', fn ($join) => $join->on('d.organization_id', 'c.organization_id')->on('d.contribution_id', 'c.id')->on('d.revision', 'latest.last_revision'))
+                    ->where('c.organization_id', $org->id)->where('c.objective_id', $objective)->where('d.status', 'validated')
+                    ->where(function (Builder $q) use ($teamOnly, $parentUnits, $teams): void {
+                        if (! $teamOnly) {
+                            $q->where('c.scope', 'organization')->orWhere(fn (Builder $p) => $p->where('c.scope', 'unit')->whereIn('c.unit_id', $parentUnits));
+                        } $q->orWhere(fn (Builder $p) => $p->where('c.scope', 'team')->whereIn('c.team_id', $teams));
+                    })
+                    ->select('c.id', 'd.title as label', 'd.starts', 'd.ends', 'c.indicator_id')->orderBy('d.title')->orderBy('c.id');
+                if ($term !== '') {
+                    $query->whereRaw('lower(d.title) like ?', ['%'.$term.'%']);
+                }
+            }
+        }
+        $rows = $query->offset(($page - 1) * 25)->limit(26)->get();
+
+        // Use a fixed 25-row offset, with one extra record for the More signal.
+        return ['scopes' => $scopes, 'items' => $rows->take(25)->values()->all(), 'more' => $rows->count() > 25];
+    }
+
+    /** @return array<string,mixed> */
     public function read(Organization $organization, Membership $actor, string $view = 'mine', int $page = 1, ?int $open = null, int $historyPage = 1, int $checkinPage = 1, string $search = ''): array
     {
         [$member, $admin] = $this->scopes->actor($organization, $actor);
@@ -55,7 +172,7 @@ final class ContributionWorkspace
         }
         $detail = $open === null ? null : $this->detail($organization->id, $member->id, $admin, $facts, $sets, $open, $historyPage, $checkinPage);
 
-        return ['view' => $view, 'search' => $search, 'items' => $items, 'total' => $rows->total(), 'page' => $rows->currentPage(), 'last_page' => $rows->lastPage(), 'detail' => $detail];
+        return ['can_create' => $admin || array_filter($sets['owned']) !== [] || array_filter($sets['managed']) !== [] || $sets['teams'] !== [], 'view' => $view, 'search' => $search, 'items' => $items, 'total' => $rows->total(), 'page' => $rows->currentPage(), 'last_page' => $rows->lastPage(), 'detail' => $detail];
     }
 
     /** @param array{owned:array<string,list<int>>,managed:array<string,list<int>>,teams:array<int,list<int>>} $sets */
@@ -164,12 +281,16 @@ final class ContributionWorkspace
 
             return $this->scopes->owns($factsByDate[$date], $record->scope, $record->subjectId(), $member);
         };
-        $entries = ContributionCheckin::query()->where('organization_id', $org)->where('contribution_id', $id)->orderByDesc('period_end')->orderByDesc('revision')->paginate(25, pageName: 'checkin_page', page: max(1, $checkinPage));
+        $entries = ContributionCheckin::query()->where('organization_id', $org)->where('contribution_id', $id)
+            ->select('contribution_checkins.*')->selectSub(DB::table('contribution_checkins as period_revision')->selectRaw('max(period_revision.revision)')
+            ->whereColumn('period_revision.organization_id', 'contribution_checkins.organization_id')->whereColumn('period_revision.contribution_id', 'contribution_checkins.contribution_id')
+            ->whereColumn('period_revision.period_start', 'contribution_checkins.period_start')->whereColumn('period_revision.period_end', 'contribution_checkins.period_end'), 'last_period_revision')
+            ->orderByDesc('period_end')->orderByDesc('revision')->paginate(25, pageName: 'checkin_page', page: max(1, $checkinPage));
         $entryDefinitions = $record->definitions()->where('organization_id', $org)->whereIn('id', collect($entries->items())->pluck('definition_id'))->get()->keyBy('id');
         $checkins = [];
         foreach ($entries->items() as $e) {
             $entryDefinition = $entryDefinitions->get($e->definition_id) ?? throw new \LogicException('Missing scoped definition.');
-            $checkins[] = ['id' => $e->id, 'definition_id' => $e->definition_id, 'definition' => $this->definitionData($entryDefinition), 'revision' => $e->revision, 'status' => $e->status, 'period_start' => $e->period_start->toDateString(), 'period_end' => $e->period_end->toDateString(), 'observed_on' => $e->observed_on->toDateString(), 'kind' => $e->getAttribute('kind'), 'value' => $e->value, 'numerator' => $e->numerator, 'denominator' => $e->denominator, 'note' => $e->getAttribute('note'), 'reason' => $e->getAttribute('decision_reason'), 'can_decide' => $e->status === 'submitted' && $supervisor && ! $owner && $e->submitted_by !== $member && ! $ownsAt($e->observed_on->toDateString())];
+            $checkins[] = ['id' => $e->id, 'definition_id' => $e->definition_id, 'definition' => $this->definitionData($entryDefinition), 'revision' => $e->revision, 'status' => $e->status, 'period_start' => $e->period_start->toDateString(), 'period_end' => $e->period_end->toDateString(), 'observed_on' => $e->observed_on->toDateString(), 'kind' => $e->getAttribute('kind'), 'value' => $e->value, 'numerator' => $e->numerator, 'denominator' => $e->denominator, 'note' => $e->getAttribute('note'), 'reason' => $e->getAttribute('decision_reason'), 'can_correct' => ($owner || $admin) && $e->revision === (int) $e->getAttribute('last_period_revision') && $e->status !== 'submitted', 'can_decide' => $e->status === 'submitted' && $supervisor && ! $owner && $e->submitted_by !== $member && ! $ownsAt($e->observed_on->toDateString())];
         }
         $subject = match ($record->scope) {
             'unit' => $facts['structure']->units[$record->unit_id]->name ?? null,

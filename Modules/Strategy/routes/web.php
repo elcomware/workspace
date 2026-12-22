@@ -15,6 +15,7 @@ Route::middleware(['auth', 'verified', 'org.member'])
     ->group(function (): void {
         Route::get('/', [StrategyController::class, 'index'])->name('index');
         Route::get('/contributions', [ContributionController::class, 'index'])->name('contributions.index');
+        Route::get('/contributions/choices', [ContributionController::class, 'choices'])->name('contributions.choices');
         Route::post('/contributions', [ContributionController::class, 'store'])->name('contributions.store');
         Route::post('/contributions/{contribution}/revise', [ContributionController::class, 'revise'])->whereNumber('contribution')->name('contributions.revise');
         Route::post('/contributions/{contribution}/submit', [ContributionController::class, 'submit'])->whereNumber('contribution')->name('contributions.submit');

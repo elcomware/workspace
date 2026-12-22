@@ -4,6 +4,7 @@ namespace Modules\Strategy\Http\Controllers;
 
 use App\Models\Membership;
 use App\Models\Organization;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -19,6 +20,13 @@ final class ContributionController
         $valid = $request->validate(['view' => ['nullable', 'in:mine,queue,all'], 'page' => ['nullable', 'integer', 'min:1'], 'open' => ['nullable', 'integer', 'min:1'], 'history_page' => ['nullable', 'integer', 'min:1'], 'checkin_page' => ['nullable', 'integer', 'min:1'], 'search' => ['nullable', 'string', 'max:120']]);
 
         return Inertia::render('strategy/contributions', ['organization' => ['id' => $organization->id, 'name' => $organization->name, 'slug' => $organization->slug]] + $workspace->read($organization, $this->actor($request), $valid['view'] ?? 'mine', (int) ($valid['page'] ?? 1), isset($valid['open']) ? (int) $valid['open'] : null, (int) ($valid['history_page'] ?? 1), (int) ($valid['checkin_page'] ?? 1), $valid['search'] ?? ''));
+    }
+
+    public function choices(Request $request, Organization $organization, ContributionWorkspace $workspace): JsonResponse
+    {
+        $data = $request->validate(['kind' => ['required', 'in:scopes,subjects,objectives,indicators,parents'], 'scope' => ['nullable', 'in:organization,unit,team,employee'], 'subject' => ['nullable', 'integer', 'min:1'], 'objective' => ['nullable', 'integer', 'min:1'], 'search' => ['nullable', 'string', 'max:120'], 'page' => ['nullable', 'integer', 'min:1', 'max:10000']]);
+
+        return response()->json($workspace->choices($organization, $this->actor($request), $data['kind'], $data['scope'] ?? 'organization', isset($data['subject']) ? (int) $data['subject'] : null, isset($data['objective']) ? (int) $data['objective'] : null, $data['search'] ?? '', (int) ($data['page'] ?? 1)))->header('Cache-Control', 'private, no-store');
     }
 
     public function store(Request $request, Organization $organization, ContributionDefinitions $service): RedirectResponse

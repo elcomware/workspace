@@ -13,8 +13,9 @@ import {
     ClipboardCheck,
     Target,
     Workflow,
+    Plus,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import '../../../css/strategy.css';
 
 type View = 'mine' | 'queue' | 'all';
@@ -63,6 +64,7 @@ type Checkin = {
     note: string;
     reason: string | null;
     can_decide: boolean;
+    can_correct: boolean;
 };
 type Detail = Definition & {
     id: number;
@@ -126,6 +128,437 @@ function Errors({ errors }: { errors: Record<string, string> }) {
             ))}
         </div>
     ) : null;
+}
+type ChoiceRow = {
+    id: number;
+    label: string;
+    no_account?: boolean;
+    unit?: string;
+    direction?: string;
+    starts?: string;
+    ends?: string;
+};
+type ChoiceResult = { scopes: string[]; items: ChoiceRow[]; more: boolean };
+function useChoices(
+    base: string,
+    params: Record<string, string>,
+    enabled = true,
+) {
+    const [result, setResult] = useState<ChoiceResult>({
+        scopes: [],
+        items: [],
+        more: false,
+    });
+    const [loading, setLoading] = useState(false);
+    const [failed, setFailed] = useState(false);
+    const query = new URLSearchParams(params).toString();
+    useEffect(() => {
+        if (!enabled) {
+            setResult({ scopes: [], items: [], more: false });
+            setFailed(false);
+            return;
+        }
+        const controller = new AbortController();
+        setResult({ scopes: [], items: [], more: false });
+        setLoading(true);
+        setFailed(false);
+        fetch(base + '/choices?' + query, {
+            signal: controller.signal,
+            headers: { Accept: 'application/json' },
+            credentials: 'same-origin',
+        })
+            .then(async (response) => {
+                if (!response.ok) throw new Error('Choice request failed');
+                return (await response.json()) as ChoiceResult;
+            })
+            .then((value) => {
+                if (!controller.signal.aborted) setResult(value);
+            })
+            .catch(() => {
+                if (!controller.signal.aborted) setFailed(true);
+            })
+            .finally(() => {
+                if (!controller.signal.aborted) setLoading(false);
+            });
+        return () => controller.abort();
+    }, [base, query, enabled]);
+    return { result, loading, failed };
+}
+function RemoteChoice({
+    base,
+    params,
+    label,
+    value,
+    onChange,
+    optional = false,
+    enabled = true,
+}: {
+    base: string;
+    params: Record<string, string>;
+    label: string;
+    value: string;
+    onChange: (row: ChoiceRow | null) => void;
+    optional?: boolean;
+    enabled?: boolean;
+}) {
+    const { t } = useT();
+    const [search, setSearch] = useState('');
+    const [page, setPage] = useState(1);
+    const [selected, setSelected] = useState<ChoiceRow | null>(null);
+    const { result, loading, failed } = useChoices(
+        base,
+        { ...params, search, page: String(page) },
+        enabled,
+    );
+    const choices = [
+        ...(optional ? [{ value: '', label: t('None') }] : []),
+        ...result.items.map((row) => ({
+            value: String(row.id),
+            label:
+                row.label +
+                (row.no_account ? ' · ' + t('No Workspace account') : ''),
+        })),
+    ];
+    if (
+        selected &&
+        String(selected.id) === value &&
+        !choices.some((choice) => choice.value === value)
+    )
+        choices.push({ value, label: selected.label });
+    return (
+        <div className="dir-stack-sm">
+            <label className="dir-field">
+                {t('Find :name', { name: label })}
+                <input
+                    value={search}
+                    disabled={!enabled}
+                    onChange={(e) => {
+                        setSearch(e.target.value);
+                        setPage(1);
+                    }}
+                    maxLength={120}
+                />
+            </label>
+            <Combobox
+                label={label}
+                value={value}
+                options={choices}
+                disabled={!enabled || loading || failed}
+                required={!optional}
+                placeholder={loading ? t('Loading…') : t('Choose')}
+                onChange={(id) => {
+                    const row =
+                        result.items.find((item) => String(item.id) === id) ??
+                        (selected && String(selected.id) === id
+                            ? selected
+                            : null);
+                    setSelected(row);
+                    onChange(row);
+                }}
+            />
+            {failed && (
+                <p role="alert">{t('Could not load choices. Search again.')}</p>
+            )}
+            {(page > 1 || result.more) && (
+                <div className="dir-row-actions">
+                    <Button
+                        disabled={page === 1 || loading}
+                        onClick={() => setPage((p) => p - 1)}
+                    >
+                        {t('Previous')}
+                    </Button>
+                    <Button
+                        disabled={!result.more || loading}
+                        onClick={() => setPage((p) => p + 1)}
+                    >
+                        {t('Next')}
+                    </Button>
+                </div>
+            )}
+        </div>
+    );
+}
+function NewContribution({
+    base,
+    onCancel,
+}: {
+    base: string;
+    onCancel: () => void;
+}) {
+    const { t } = useT();
+    const scopes = useChoices(base, { kind: 'scopes' });
+    const form = useForm({
+        scope: '',
+        subject_id: '',
+        objective_id: '',
+        indicator_id: '',
+        parent_id: '',
+        relationship: 'supporting',
+        definition: {
+            title: '',
+            baseline: '0',
+            target: '',
+            unit: '',
+            direction: 'increase',
+            starts: '',
+            ends: '',
+            method: '',
+            measurement_kind: 'scalar',
+        },
+    });
+    const data = form.data;
+    const definition = data.definition;
+    const update = (key: keyof typeof definition, value: string) =>
+        form.setData('definition', { ...definition, [key]: value });
+    const context = {
+        scope: data.scope,
+        subject: data.subject_id,
+        objective: data.objective_id,
+    };
+    const scopeReady =
+        !!data.scope && (data.scope === 'organization' || !!data.subject_id);
+    const resetScope = (scope: string) =>
+        form.setData({
+            ...data,
+            scope,
+            subject_id: '',
+            objective_id: '',
+            indicator_id: '',
+            parent_id: '',
+        });
+    const fields: [keyof typeof definition, string][] = [
+        ['title', 'Goal'],
+        ['baseline', 'Baseline'],
+        ['target', 'Target'],
+        ['unit', 'Unit'],
+    ];
+    return (
+        <Panel
+            title={t('New contribution')}
+            description={t(
+                'Connect an objective to a company, unit, team or employee.',
+            )}
+        >
+            <form
+                className="dir-stack"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    form.transform((v) => ({
+                        ...v,
+                        subject_id: v.subject_id || null,
+                        indicator_id: v.indicator_id || null,
+                        parent_id: v.parent_id || null,
+                    }));
+                    form.post(base, {
+                        onSuccess: onCancel,
+                        preserveScroll: true,
+                    });
+                }}
+            >
+                <Combobox
+                    label={t('Scope')}
+                    value={data.scope}
+                    options={scopes.result.scopes.map((s) => ({
+                        value: s,
+                        label: t(scopeKeys[s] ?? s),
+                    }))}
+                    disabled={scopes.loading}
+                    required
+                    placeholder={t('Choose')}
+                    onChange={resetScope}
+                />
+                {scopes.failed && (
+                    <p role="alert">
+                        {t('Could not load choices. Search again.')}
+                    </p>
+                )}
+                {data.scope && data.scope !== 'organization' && (
+                    <RemoteChoice
+                        key={data.scope}
+                        base={base}
+                        params={{ kind: 'subjects', scope: data.scope }}
+                        label={t('Subject')}
+                        value={data.subject_id}
+                        onChange={(row) =>
+                            form.setData({
+                                ...data,
+                                subject_id: row ? String(row.id) : '',
+                                objective_id: '',
+                                indicator_id: '',
+                                parent_id: '',
+                            })
+                        }
+                    />
+                )}
+                {data.scope === 'employee' && (
+                    <HelpTip label={t('Employees without a login')}>
+                        {t(
+                            'An employee without a Workspace account can have a unit objective. A team summary must be recorded by the actual team lead and validated independently.',
+                        )}
+                    </HelpTip>
+                )}
+                <RemoteChoice
+                    key={'objective' + data.scope + data.subject_id}
+                    base={base}
+                    params={{ kind: 'objectives', ...context }}
+                    enabled={scopeReady}
+                    label={t('Strategic objective')}
+                    value={data.objective_id}
+                    onChange={(row) =>
+                        form.setData({
+                            ...data,
+                            objective_id: row ? String(row.id) : '',
+                            indicator_id: '',
+                            parent_id: '',
+                        })
+                    }
+                />
+                <Combobox
+                    label={t('Contribution kind')}
+                    options={[
+                        {
+                            value: 'supporting',
+                            label: t('Supporting contribution'),
+                        },
+                        {
+                            value: 'candidate_result',
+                            label: t('Candidate result'),
+                        },
+                    ]}
+                    value={data.relationship}
+                    onChange={(v) => form.setData('relationship', v)}
+                />
+                <RemoteChoice
+                    key={'indicator' + data.objective_id}
+                    base={base}
+                    params={{ kind: 'indicators', ...context }}
+                    enabled={scopeReady && !!data.objective_id}
+                    optional={data.relationship === 'supporting'}
+                    label={t('Indicator')}
+                    value={data.indicator_id}
+                    onChange={(row) =>
+                        form.setData({
+                            ...data,
+                            indicator_id: row ? String(row.id) : '',
+                            definition: {
+                                ...definition,
+                                unit: row?.unit ?? definition.unit,
+                                direction:
+                                    row?.direction ?? definition.direction,
+                            },
+                        })
+                    }
+                />
+                {data.scope !== 'organization' && (
+                    <RemoteChoice
+                        key={'parent' + data.objective_id}
+                        base={base}
+                        params={{ kind: 'parents', ...context }}
+                        enabled={scopeReady && !!data.objective_id}
+                        optional
+                        label={t('Parent contribution')}
+                        value={data.parent_id}
+                        onChange={(row) =>
+                            form.setData({
+                                ...data,
+                                parent_id: row ? String(row.id) : '',
+                                definition: {
+                                    ...definition,
+                                    starts:
+                                        row?.starts?.slice(0, 10) ??
+                                        definition.starts,
+                                    ends:
+                                        row?.ends?.slice(0, 10) ??
+                                        definition.ends,
+                                },
+                            })
+                        }
+                    />
+                )}
+                <div className="dir-form-row">
+                    {fields.map(([key, label]) => (
+                        <label key={key} className="dir-field">
+                            {t(label)}
+                            <input
+                                value={definition[key]}
+                                required
+                                onChange={(e) => update(key, e.target.value)}
+                            />
+                        </label>
+                    ))}
+                </div>
+                <div className="dir-form-row">
+                    <Combobox
+                        label={t('Direction')}
+                        value={definition.direction}
+                        options={[
+                            { value: 'increase', label: t('Increase') },
+                            { value: 'decrease', label: t('Decrease') },
+                            { value: 'maintain', label: t('Maintain') },
+                        ]}
+                        onChange={(v) => update('direction', v)}
+                    />
+                    <Combobox
+                        label={t('Measurement kind')}
+                        value={definition.measurement_kind}
+                        options={[
+                            { value: 'scalar', label: t('Value') },
+                            { value: 'ratio', label: t('Percentage ratio') },
+                        ]}
+                        onChange={(v) => update('measurement_kind', v)}
+                    />
+                </div>
+                <div className="dir-form-row">
+                    <label className="dir-field">
+                        {t('Period start')}
+                        <DateField
+                            required
+                            value={definition.starts}
+                            onChange={(v) => update('starts', v)}
+                            label={t('Period start')}
+                            emptyLabel={t('Select date')}
+                        />
+                    </label>
+                    <label className="dir-field">
+                        {t('Period end')}
+                        <DateField
+                            required
+                            value={definition.ends}
+                            onChange={(v) => update('ends', v)}
+                            label={t('Period end')}
+                            emptyLabel={t('Select date')}
+                        />
+                    </label>
+                </div>
+                <label className="dir-field">
+                    {t('Measurement method')}
+                    <textarea
+                        value={definition.method}
+                        required
+                        maxLength={1500}
+                        onChange={(e) => update('method', e.target.value)}
+                    />
+                </label>
+                <Errors errors={form.errors} />
+                <div className="dir-row-actions">
+                    <Button onClick={onCancel}>{t('Cancel')}</Button>
+                    <Button
+                        type="submit"
+                        variant="primary"
+                        loading={form.processing}
+                        disabled={
+                            !scopeReady ||
+                            !data.objective_id ||
+                            (data.relationship === 'candidate_result' &&
+                                !data.indicator_id)
+                        }
+                    >
+                        {t('Save draft')}
+                    </Button>
+                </div>
+            </form>
+        </Panel>
+    );
 }
 function Decision({
     base,
@@ -690,7 +1123,7 @@ function DetailView({
                 {detail.checkins.length === 0 && (
                     <p>{t('No check-ins yet.')}</p>
                 )}
-                {detail.checkins.map((item, index) => (
+                {detail.checkins.map((item) => (
                     <div className="dir-stack objective-entry" key={item.id}>
                         <div className="dir-row-actions">
                             <State value={item.status} />
@@ -730,26 +1163,19 @@ function DetailView({
                                     {t('Review check-in')}
                                 </Button>
                             )}
-                            {detail.can_checkin &&
-                                item.status !== 'submitted' &&
-                                (index === 0 ||
-                                    detail.checkins[index - 1].period_start !==
-                                        item.period_start ||
-                                    detail.checkins[index - 1].period_end !==
-                                        item.period_end) &&
-                                detail.checkin_page === 1 && (
-                                    <Button
-                                        onClick={() => {
-                                            close();
-                                            setEntry({
-                                                kind: 'correct',
-                                                entry: item,
-                                            });
-                                        }}
-                                    >
-                                        {t('Correct check-in')}
-                                    </Button>
-                                )}
+                            {item.can_correct && (
+                                <Button
+                                    onClick={() => {
+                                        close();
+                                        setEntry({
+                                            kind: 'correct',
+                                            entry: item,
+                                        });
+                                    }}
+                                >
+                                    {t('Correct check-in')}
+                                </Button>
+                            )}
                         </div>
                         {entry?.entry.id === item.id &&
                             (entry.kind === 'decide' ? (
@@ -832,6 +1258,7 @@ export default function Contributions({
     page,
     search,
     detail,
+    can_create,
 }: {
     organization: { name: string; slug: string };
     view: View;
@@ -840,10 +1267,12 @@ export default function Contributions({
     page: number;
     search: string;
     detail: Detail | null;
+    can_create: boolean;
 }) {
     const { t } = useT();
     const base = '/work/' + organization.slug + '/strategy/contributions';
     const fmt = useFormat();
+    const [creating, setCreating] = useState(false);
     return (
         <div className="dir-root dir-stack">
             <Head
@@ -855,6 +1284,11 @@ export default function Contributions({
                     detail={detail}
                     base={base}
                     view={view}
+                />
+            ) : creating ? (
+                <NewContribution
+                    base={base}
+                    onCancel={() => setCreating(false)}
                 />
             ) : (
                 <>
@@ -868,11 +1302,22 @@ export default function Contributions({
                             'Follow your objectives and validate contributions.',
                         )}
                         actions={
-                            <HelpTip label={t('About evidence')}>
-                                {t(
-                                    'Reviewed evidence does not change the strategic indicator automatically.',
+                            <div className="dir-row-actions">
+                                {can_create && (
+                                    <Button
+                                        variant="primary"
+                                        onClick={() => setCreating(true)}
+                                    >
+                                        <Plus size={16} />
+                                        {t('New contribution')}
+                                    </Button>
                                 )}
-                            </HelpTip>
+                                <HelpTip label={t('About evidence')}>
+                                    {t(
+                                        'Reviewed evidence does not change the strategic indicator automatically.',
+                                    )}
+                                </HelpTip>
+                            </div>
                         }
                     />
                     <div
