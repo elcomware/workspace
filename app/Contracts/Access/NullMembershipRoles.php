@@ -9,6 +9,11 @@ final class NullMembershipRoles implements MembershipRoles
         return null;
     }
 
+    public function primaryRoleTitles(int $organizationId, array $memberIds): array
+    {
+        return [];
+    }
+
     /** @param list<int> $memberIds
      * @return array<int,int> Current primary role ids keyed by active membership.
      */
