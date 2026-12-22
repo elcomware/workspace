@@ -63,7 +63,7 @@ final class PublicCopyRollback
                     if ($streamSize !== $size || hash_final($hash) !== $sha || ! rewind($stream)) {
                         throw new RuntimeException('The private recovery source no longer matches the public copy.');
                     }
-                    if ($public->exists($copy->public_path)) {
+                    if ($public->fileExists($copy->public_path) || $public->directoryExists($copy->public_path)) {
                         return;
                     }
                     // Restore exactly the previously public bytes from the
