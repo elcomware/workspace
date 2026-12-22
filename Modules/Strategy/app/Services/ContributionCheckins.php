@@ -141,7 +141,7 @@ final class ContributionCheckins
             $factsByDate[$date] ??= $this->scopes->facts($organization->id, $date);
         }
         foreach ($factsByDate as $facts) {
-            if (! $this->scopes->exists($facts, $record->scope, $record->subjectId()) || ($objective->level !== 'company' && ! $this->scopes->withinUnit($facts, $this->scopes->unit($facts, $record->scope, $record->subjectId()), $objective->annualPlan->unit_id)) || ($parent !== null && ! $this->scopes->contains($facts,$parent->scope,$parent->subjectId(),$record->scope,$record->subjectId()))) {
+            if (! $this->scopes->exists($facts, $record->scope, $record->subjectId()) || ($objective->level !== 'company' && ! $this->scopes->withinUnit($facts, $this->scopes->unit($facts, $record->scope, $record->subjectId()), $objective->annualPlan->unit_id)) || ($parent !== null && ! $this->scopes->contains($facts, $parent->scope, $parent->subjectId(), $record->scope, $record->subjectId()))) {
                 $this->invalid('The contribution scope does not cover the reporting period.');
             }
         }

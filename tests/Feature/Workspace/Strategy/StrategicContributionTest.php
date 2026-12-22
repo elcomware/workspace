@@ -146,7 +146,7 @@ it('cascades company, unit, team and cleaner goals without changing the authorit
     expect($correction->revision)->toBe(2)->and($correction->previous_id)->toBe($validated->id)->and($validated->fresh()->status)->toBe('validated');
     expect(fn () => $checkins->decide($org, $lead, $checkin->id, 'returned', 'Stale'))->toThrow(ValidationException::class);
     $checkins->decide($org, $lead, $correction->id, 'returned', 'Reconcile checklist');
-    expect(fn () => $checkins->submit($org,$cleanerAccount,$ratio->id,$ratioVersion->id,0,array_replace($ratioEntry,['period_start' => '2026-12-19', 'period_end' => '2026-12-21', 'observed_on' => '2026-12-21'])))->toThrow(ValidationException::class);
-    expect(DB::table('measurements')->where('organization_id',$org->id)->count())->toBe(0);
+    expect(fn () => $checkins->submit($org, $cleanerAccount, $ratio->id, $ratioVersion->id, 0, array_replace($ratioEntry, ['period_start' => '2026-12-19', 'period_end' => '2026-12-21', 'observed_on' => '2026-12-21'])))->toThrow(ValidationException::class);
+    expect(DB::table('measurements')->where('organization_id', $org->id)->count())->toBe(0);
     $this->travelBack();
 });
