@@ -5,6 +5,7 @@ namespace Modules\Publishing\Actions;
 use App\Models\Membership;
 use App\Models\Organization;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Modules\Publishing\Models\ContentBlock;
 use Modules\Publishing\Models\Page;
 use Modules\Publishing\Models\PageRoute;
@@ -17,7 +18,7 @@ use Modules\Publishing\Support\PageBuilderOfferCta;
  * of a page (SaveDraftRevision), and optionally publishes those drafts
  * (PublishPageVersion). English and French get their own copy; other locales
  * (Arabic) keep their wording per section and follow the new order, visibility
- * and design. The version title/description stay the page's title/summary.
+ * and design. Omitted descriptions stay on the newest revision of each route.
  */
 final class SavePageLayout
 {
@@ -30,6 +31,7 @@ final class SavePageLayout
     /**
      * @param  array{en: string, fr?: string|null}|null  $title  null keeps the current titles (template pages)
      * @param  list<array<string, mixed>>  $sections
+     * @param  array{en?: string|null, fr?: string|null}  $description  Only supplied languages change.
      * @return list<PageVersion>
      */
     public function handle(
@@ -39,17 +41,34 @@ final class SavePageLayout
         ?array $title,
         array $sections,
         bool $publish,
+        array $description = [],
     ): array {
         abort_unless($page->organization_id === $organization->id, 404);
         $this->offerCta->validate($organization, $page->site_id, $page->template, $sections);
 
-        return DB::transaction(function () use ($organization, $actor, $page, $title, $sections, $publish): array {
+        return DB::transaction(function () use ($organization, $actor, $page, $title, $sections, $publish, $description): array {
             $routes = PageRoute::query()
                 ->where('organization_id', $organization->id)
                 ->where('page_id', $page->id)
                 ->with(['locale:id,tag', 'versions.blocks'])
                 ->orderBy('id')
+                ->when($description !== [], static fn ($query) => $query->lockForUpdate())
                 ->get();
+
+            // The inspector presents the first route per language in ID order.
+            // Scope metadata to that route; do not rewrite sibling regional variants.
+            $descriptionRoutes = [];
+            foreach ($routes as $route) {
+                $language = PageBuilderBlocks::language($route->locale->tag ?? '');
+                if ($language !== null && array_key_exists($language, $description)) {
+                    $descriptionRoutes[$language] ??= $route->id;
+                }
+            }
+            foreach (array_keys($description) as $language) {
+                if (! isset($descriptionRoutes[$language])) {
+                    throw ValidationException::withMessages(['description.'.$language => __('This page does not have a route for that language.')]);
+                }
+            }
 
             $versions = [];
             foreach ($routes as $route) {
@@ -74,13 +93,15 @@ final class SavePageLayout
                     $heading = $title['en'] ?? $page->internal_name;
                 }
 
+                $changesDescription = $language !== null && ($descriptionRoutes[$language] ?? null) === $route->id;
                 $version = $this->save->handle(
                     $organization,
                     $actor,
                     $route,
                     $heading,
-                    $latest?->description,
+                    $changesDescription ? ($description[$language] ?? null) : null,
                     PageBuilderBlocks::toBlocks($sections, $language, $kept),
+                    preserveDescription: ! $changesDescription,
                 );
 
                 if ($publish) {
