@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Modules\Portal\Http\Controllers\PortalController;
+use Modules\Portal\Http\Controllers\PortalInvitationController;
 
 // Staff portal access management
 Route::middleware(['auth', 'verified', 'org.member'])
@@ -12,9 +13,20 @@ Route::middleware(['auth', 'verified', 'org.member'])
         Route::get('/preview/{project}', [PortalController::class, 'preview'])->whereNumber('project')->name('preview');
         Route::get('/grants/{portalAccess}/avatar/{version}', [PortalController::class, 'avatar'])->name('avatar');
         Route::post('/grants/{portalAccess}', [PortalController::class, 'manage'])->name('manage');
-        Route::post('/grants', [PortalController::class, 'storeGrant'])->name('grants.store');
+        Route::post('/grants', [PortalInvitationController::class, 'disabledDirectGrant'])->name('grants.store');
+        Route::post('/invitations', [PortalInvitationController::class, 'store'])->middleware('throttle:10,1')->name('invitations.store');
+        Route::post('/invitations/{invitation}/revoke', [PortalInvitationController::class, 'revoke'])->whereNumber('invitation')->name('invitations.revoke');
         Route::post('/grants/{portalAccess}/revoke', [PortalController::class, 'revokeGrant'])->whereNumber('portalAccess')->name('grants.revoke');
     });
+
+// Emailed tokens are captured without processing; the verified user sees a clean URL.
+Route::get('/portal/invitations/{token}', [PortalInvitationController::class, 'link'])
+    ->where('token', '[a-f0-9]{64}')->middleware('throttle:20,1')->name('portal.invitation.link');
+Route::middleware(['auth', 'verified'])->group(function (): void {
+    Route::get('/portal/invitation', [PortalInvitationController::class, 'show'])->name('portal.invitation.show');
+    Route::post('/portal/invitation', [PortalInvitationController::class, 'accept'])
+        ->middleware('throttle:20,1')->name('portal.invitation.accept');
+});
 
 // External client portal (requires active PortalAccess grant, NOT org membership)
 Route::middleware(['auth', 'verified'])

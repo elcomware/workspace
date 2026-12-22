@@ -15,6 +15,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Support\PeopleDirectory;
 use Modules\Portal\Models\PortalAccess;
+use Modules\Portal\Models\PortalInvitation;
 
 final class PortalProjectData
 {
@@ -75,13 +76,17 @@ final class PortalProjectData
             'open' => app(ProjectTickets::class)->openByProject($organization->id),
             'projects' => array_values($projects),
             'contacts' => array_values($contacts),
-            'users' => ! $canManage ? [] : User::query()
-                ->whereDoesntHave('memberships', fn ($q) => $q->where('organization_id', $organization->id))
-                ->orderBy('name')
-                ->limit(100)
-                ->get(['id', 'name', 'email'])
-                ->map(static fn (User $u): array => ['id' => (string) $u->id, 'name' => $u->name, 'email' => $u->email])
-                ->all(),
+            'pendingInvitations' => $canManage ? PortalInvitation::query()
+                ->where('organization_id', $organization->id)
+                ->whereNull('accepted_at')->whereNull('revoked_at')->where('expires_at', '>', now())
+                ->orderByDesc('id')->get()->filter(fn (PortalInvitation $invite): bool => $invite->isPending())
+                ->map(fn (PortalInvitation $invite): array => [
+                    'id' => $invite->id,
+                    'projectId' => (string) $invite->project_id,
+                    'contact' => $contacts[$invite->contact_id]['name'] ?? $invite->email,
+                    'email' => $invite->email,
+                    'expiresAt' => $invite->expires_at->toIso8601String(),
+                ])->values()->all() : [],
             'canManage' => $canManage,
         ];
     }

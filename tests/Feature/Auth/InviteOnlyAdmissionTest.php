@@ -16,8 +16,7 @@ use Modules\Access\Actions\BootstrapOrganization;
 use Modules\Access\Actions\CreateInvitation;
 use Modules\Access\Models\Role;
 use Modules\Delivery\Actions\CreateProject;
-use Modules\Portal\Models\PortalAccess;
-use Modules\Portal\Notifications\SpaceInvitation;
+use Modules\Portal\Actions\GrantPortalAccess;
 use Modules\Sales\Actions\CreateAccount;
 use Modules\Sales\Actions\CreateContact;
 use Tests\TestCase;
@@ -140,9 +139,9 @@ class InviteOnlyAdmissionTest extends TestCase
         $this->post($grantUrl, $grantBody)->assertNotFound();
         $this->post('/work/organizations', ['name' => 'Client Tenant', 'currency' => 'XOF'])->assertForbidden();
 
-        $this->actingAs($owner)->post($grantUrl, $grantBody)->assertRedirect();
-        Notification::assertSentTo($client, SpaceInvitation::class);
-        $grant = PortalAccess::query()->where('user_id', $client->id)->where('project_id', $project->id)->firstOrFail();
+        $this->actingAs($owner)->post($grantUrl, $grantBody)->assertNotFound();
+        // Existing internal grant behavior remains covered; new browser invites use Portal's pending flow.
+        $grant = app(GrantPortalAccess::class)->handle($org, $actor, $grantBody);
         $this->actingAs($client->refresh())->get($clientUrl)->assertOk();
         $this->get("/work/{$org->slug}/delivery")->assertNotFound();
         $this->assertDatabaseMissing('memberships', ['user_id' => $client->id]);

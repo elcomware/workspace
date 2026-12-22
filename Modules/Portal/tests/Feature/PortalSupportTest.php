@@ -9,7 +9,7 @@ use App\Models\Membership;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Modules\Portal\Models\PortalAccess;
+use Modules\Portal\Actions\GrantPortalAccess;
 use Tests\TestCase;
 
 use function Pest\Laravel\actingAs;
@@ -31,8 +31,11 @@ it('keeps Portal grants and Support requests scoped to the project', function ()
     $client = User::factory()->create();
     post($base.'/sales/contacts', ['name' => 'Reviewer', 'email' => $client->email, 'account_id' => $account])->assertRedirect()->assertSessionHasNoErrors();
     $contact = app(ClientContacts::class)->contacts($org->id)[0];
-    post($base.'/portal/grants', ['user_id' => $client->id, 'contact_id' => $contact->id, 'project_id' => $id])->assertRedirect()->assertSessionHasNoErrors();
-    $grant = PortalAccess::query()->sole();
+    post($base.'/portal/grants', ['user_id' => $client->id, 'contact_id' => $contact->id, 'project_id' => $id])->assertNotFound();
+    $grant = app(GrantPortalAccess::class)->handle($org, $owner, [
+        'user_id' => $client->id, 'contact_id' => $contact->id, 'project_id' => $id,
+        'can_approve' => false, 'expires_at' => null,
+    ]);
     expect($grant->can_approve)->toBeFalse();
     $url = "/portal/delivery-studio/projects/$id";
     actingAs($client);

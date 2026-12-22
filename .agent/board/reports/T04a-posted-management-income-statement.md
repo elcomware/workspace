@@ -11,3 +11,7 @@ Red test before the endpoint returned 404. Actual isolated PostgreSQL 17 targete
 Actual synthetic PostgreSQL/Chromium showed a posted XOF 11,525,000.0000 current result, zero prior and exact variance, real ledger account/entity/period drilldown, same scoped entity/currency CSV, valid selected period/prior range, 1440/1024/390/320 and French dark mobile without viewport overflow or JavaScript errors. Visual inspection corrected overlarge desktop date fields and fractured mobile report tabs. Final actual compact date and mobile picker retest passed; canonical sidebar selection is being checked separately.
 
 No statutory classification, tax rates, FX conversion, production accounting records or external export were introduced. Balance sheet, formal cash-flow statement, XLSX/PDF outputs and further comparison/reconciliation are separate tasks.
+
+## Final navigation and hosted static check correction
+
+Actual Chromium navigation verified Finance overview, Reports with its local income view and period parameters, General ledger and Bank and cash each select their own canonical sidebar entry. Hosted PHPStan identified dynamic test method and resource type assumptions, not statement calculation failures. The regression was converted to a typed PHPUnit test with checked CSV resource/header and typed fixture; it retains the original pre-currency-guard historical anomaly fixture. Explicit PHPStan and Pint passed, targeted SQLite three passed/71 assertions with one PG-only case. No production statement or import behavior changed by this correction.
