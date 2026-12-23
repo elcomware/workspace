@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Support\WorkspaceIngressPolicy;
 use Illuminate\Console\Command;
 use Illuminate\Encryption\Encrypter;
 use Predis\Client;
@@ -10,7 +11,7 @@ class ProductionPreflight extends Command
 {
     protected $signature = 'workspace:production-preflight
         {--origin= : Expected canonical HTTPS public origin}
-        {--topology= : Declared ingress topology; only direct is activated}';
+        {--topology= : Declared ingress topology; direct or qualified normalized tunnel}';
 
     protected $description = 'Check effective Workspace production configuration without network calls';
 
@@ -23,6 +24,8 @@ class ProductionPreflight extends Command
         $sender = config('mail.from.address');
         $relay = config('mail.mailers.smtp.host');
         $redisClient = config('database.redis.client');
+        $topology = $this->option('topology');
+        $topologyLabel = $topology === 'tunnel' ? 'Normalized tunnel transport declared' : 'Direct HTTPS topology declared';
 
         $checks = [
             'Production environment and debug disabled' => $this->laravel->environment('production') && config('app.env') === 'production' && config('app.debug') === false,
@@ -37,7 +40,7 @@ class ProductionPreflight extends Command
             'Database session driver supports account revocation' => config('session.driver') === 'database',
             'Public registration and web organization creation disabled' => config('workspace.public_registration') === false
                 && config('workspace.web_organization_creation') === false,
-            'Direct HTTPS topology declared' => $this->option('topology') === 'direct' && config('workspace.ingress_topology') === 'direct',
+            $topologyLabel => WorkspaceIngressPolicy::configured($topology),
             'No trusted application proxies configured' => in_array(config('trustedproxy.proxies'), [null, []], true),
             'PostgreSQL connection selected' => config('database.default') === 'pgsql',
             'Redis queue and cache selected' => config('queue.default') === 'redis'
@@ -59,6 +62,10 @@ class ProductionPreflight extends Command
 
         if ($this->option('topology') === 'cloudflare-tunnel' || config('workspace.ingress_topology') === 'cloudflare-tunnel') {
             $this->warn('Cloudflare Tunnel is not activated; isolated connector and client identity verification are required.');
+        }
+
+        if ($topology === 'tunnel') {
+            $this->warn('Normalized tunnel configuration is not host verification; qualify the private connector and origin boundary separately.');
         }
 
         $this->newLine();

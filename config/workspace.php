@@ -1,8 +1,9 @@
 <?php
 
 return [
-    // Direct ingress is the sole activated topology until the connector gate passes.
+    // The tunnel contract is opt-in and assumes a separately qualified trusted transport.
     'ingress_topology' => env('WORKSPACE_INGRESS_TOPOLOGY', 'direct'),
+    'tunnel_transport' => env('WORKSPACE_TUNNEL_TRANSPORT'),
     // The interim Worker cached /en -> /; keep apex rendering until rollback-compatible cutover.
     'public_apex_redirect' => env('WORKSPACE_PUBLIC_APEX_REDIRECT', false),
     // Server-side admission stays closed outside local development and testing.

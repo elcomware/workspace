@@ -77,7 +77,14 @@ class ProductionPreflightTest extends TestCase
             $this->assertSame(1, Artisan::call('workspace:production-preflight', $parameters));
             $this->assertStringContainsString('FAIL: Direct HTTPS topology declared', Artisan::output());
         }
-        config(['workspace.ingress_topology' => 'direct']);
+        config(['workspace.ingress_topology' => 'tunnel', 'workspace.tunnel_transport' => null]);
+        $tunnel = [...$parameters, '--topology' => 'tunnel'];
+        $this->assertSame(1, Artisan::call('workspace:production-preflight', $tunnel));
+        $this->assertStringContainsString('FAIL: Normalized tunnel transport declared', Artisan::output());
+        config(['workspace.tunnel_transport' => 'normalized-fastcgi']);
+        $this->assertSame(0, Artisan::call('workspace:production-preflight', $tunnel));
+        $this->assertStringContainsString('Normalized tunnel configuration is not host verification', Artisan::output());
+        config(['workspace.ingress_topology' => 'direct', 'workspace.tunnel_transport' => null]);
         $this->assertSame(1, Artisan::call('workspace:production-preflight', [...$parameters, '--topology' => 'cloudflare-tunnel']));
         $this->assertStringContainsString('Cloudflare Tunnel is not activated', Artisan::output());
         config(['trustedproxy.proxies' => '*']);
