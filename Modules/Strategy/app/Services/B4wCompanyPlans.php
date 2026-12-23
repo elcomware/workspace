@@ -82,7 +82,7 @@ final class B4wCompanyPlans
             if ($metrics->count() !== count($ids) || $objectives->count() !== $metrics->pluck('objective_id')->unique()->count()) {
                 $this->invalid('Choose indicators from the selected strategic plan and year.');
             }
-            $this->nonOverlapping($org->id, array_values($ids));
+            $this->verifyHierarchy($org->id, array_values($ids), true);
             $frozen = [];
             $anchors = [];
             $credits = [];
@@ -135,8 +135,11 @@ final class B4wCompanyPlans
     }
 
     /** @param list<int> $ids */
-    private function nonOverlapping(int $organizationId, array $ids): void
+    public function verifyHierarchy(int $organizationId, array $ids, bool $lock = false): void
     {
+        if ($ids === [] || count($ids) > 300) {
+            $this->invalid('Choose no more than 300 distinct indicators.');
+        }
         $slots = implode(',', array_fill(0, count($ids), '?'));
         // Bounded ancestry only: at most 33 rows per selected indicator.
         $sql = "WITH RECURSIVE chain(root,id,parent_id,depth) AS (
@@ -148,11 +151,13 @@ final class B4wCompanyPlans
         $rows = DB::select($sql, $bindings);
         // Lock existing ancestors and repeat once: a concurrent reparenting
         // must not silently change the ancestry we are about to freeze.
-        $ancestorIds = array_values(array_unique(array_map('intval', array_column($rows, 'id'))));
-        DB::table('indicators')->where('organization_id', $organizationId)->whereIntegerInRaw('id', $ancestorIds)
-            ->orderBy('id')->lockForUpdate()->get(['id']);
-        if (DB::select($sql, $bindings) != $rows) {
-            $this->invalid('The indicator hierarchy changed. Refresh and try again.');
+        if ($lock) {
+            $ancestorIds = array_values(array_unique(array_map('intval', array_column($rows, 'id'))));
+            DB::table('indicators')->where('organization_id', $organizationId)->whereIntegerInRaw('id', $ancestorIds)
+                ->orderBy('id')->lockForUpdate()->get(['id']);
+            if (DB::select($sql, $bindings) != $rows) {
+                $this->invalid('The indicator hierarchy changed. Refresh and try again.');
+            }
         }
         $selected = array_fill_keys($ids, true);
         $seen = $tails = [];

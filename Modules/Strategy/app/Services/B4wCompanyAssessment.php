@@ -47,7 +47,7 @@ final class B4wCompanyAssessment
                         $entry['actual'] = null;
                     }
                     foreach ($tokens as $token) {
-                        if (strlen($token) > 160 || ! preg_match('/^(manual_measurement|key_result_checkin|contribution_checkin):[1-9][0-9]*$/D', $token)) {
+                        if (strlen($token) > 160 || ! preg_match('/^(manual_measurement|key_result_checkin|contribution_checkin|key_result|contribution):[1-9][0-9]*$/D', $token)) {
                             throw new InvalidArgumentException('Invalid evidence identity.');
                         }
                         if (isset($credits[$token]) && $credits[$token] !== $id) {
