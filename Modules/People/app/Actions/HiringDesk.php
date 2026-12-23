@@ -5,7 +5,6 @@ namespace Modules\People\Actions;
 use App\Contracts\Access\AuditTrail;
 use App\Contracts\Access\LocationSummary;
 use App\Contracts\Access\OrganizationLocations;
-use App\Contracts\Numbering\ReferenceNumbers;
 use App\Models\Membership;
 use App\Models\Organization;
 use Illuminate\Support\Carbon;
@@ -35,7 +34,6 @@ final class HiringDesk
         private readonly UpdateEmployeeManager $updateManager,
         private readonly OrganizationLocations $locations,
         private readonly OnboardingDesk $onboarding,
-        private readonly ReferenceNumbers $numbers,
     ) {}
 
     /**
@@ -229,7 +227,6 @@ final class HiringDesk
 
         return DB::transaction(function () use ($organization, $actor, $application, $offer, $managerId, $ownerId, $location, $start): Employee {
             $employee = $this->hire->handle($organization, $actor, $offer, [
-                'staff_no' => $this->numbers->next($organization->id, 'employee', $start),
                 'location_id' => $location,
                 'base_pay' => $offer->base_pay ?? '0',
                 'currency' => $organization->currency,

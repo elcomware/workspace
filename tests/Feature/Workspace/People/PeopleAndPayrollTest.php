@@ -92,7 +92,9 @@ it('handles recruitment, panel scoring, idempotent hire, cycle-safe reporting, l
         'staff_no' => 'EMP-001-DUP', 'location_id' => $location->id, 'base_pay' => '999999',
         'currency' => 'XOF', 'hired_on' => '2026-01-01', 'onboarding_owner_id' => $actor->id,
     ]);
+    expect($emp1->staff_no)->toBe('EMP-0001');
     expect($emp1Retry->id)->toBe($emp1->id);
+    expect($emp1Retry->staff_no)->toBe('EMP-0001');
     expect(Employee::query()->where('organization_id', $org->id)->count())->toBe(1);
 
     // The hiring desk takes the employee number from the numbering service
@@ -102,7 +104,7 @@ it('handles recruitment, panel scoring, idempotent hire, cycle-safe reporting, l
     app(IssueJobOffer::class)->handle($org, $actor, $app2, now()->addDays(14)->toDateString(), 'Welcome!');
     $app2->update(['outcome' => 'offer']);
     $converted = app(HiringDesk::class)->convert($org, $actor, $app2->refresh(), null, $actor->id);
-    expect($converted->staff_no)->toBe('EMP-0001');
+    expect($converted->staff_no)->toBe('EMP-0002');
 
     // Circular reporting line rejected
     $emp2 = Employee::create([
