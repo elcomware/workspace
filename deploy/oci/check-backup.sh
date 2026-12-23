@@ -44,7 +44,7 @@ fi
 
 echo "3/3 Loading the backup into it"
 if ! zcat database.sql.gz | db restored >/dev/null 2>"$work/error"; then
-  echo "What the test database reported:"; tail -n 4 "$work/error" | hide
+  echo "What the test database reported:"; grep '^ERROR' "$work/error" | tail -n 2 | hide
   stop "the database copy did not load."
 fi
 list="select table_name from information_schema.tables where table_schema='restored' and table_type='BASE TABLE'"
