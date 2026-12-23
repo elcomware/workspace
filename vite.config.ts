@@ -8,7 +8,11 @@ import { defineConfig, lazyPlugins } from 'vite-plus';
 export default defineConfig({
     plugins: lazyPlugins(() => [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.tsx'],
+            input: [
+                'resources/css/app.css',
+                'resources/css/public-site.css',
+                'resources/js/app.tsx',
+            ],
             refresh: true,
         }),
         // PHP's SSR gateway uses loopback. Never expose the render endpoint on a public interface.

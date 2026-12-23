@@ -1,0 +1,34 @@
+@import 'tailwindcss' source(none);
+@source '../js';
+@source '../../Modules/*/resources/js';
+
+@import 'tw-animate-css';
+
+/* prototype-v11 design system cascade */
+@import './v11/ua-defaults.css';
+@import './v11/tokens.css';
+@import './v11/cuts.css';
+@import './v11/palette.css';
+@import './v11/brand.css';
+@import './v11/shell.css';
+@import './v11/dashboard.css';
+@import './v11/day-plan.css';
+@import './v11/task-forms.css';
+@import '../../Modules/Documents/resources/css/letterhead.css';
+@import './v11/suite.css';
+@import './v11/table.css';
+@import './v11/help-tip.css';
+@import './v11/editor-tabs.css';
+@import './v11/board-cards.css';
+@import './v11/preview-frame.css';
+@import './v11/rich-editor.css';
+@import './v11/account.css';
+@import './v11/contact.css';
+@import './v11/light.css';
+@import './v11/finish.css';
+@import './v11/shell-refine.css';
+@import './v11/primitives.css';
+
+@source '../views';
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@import './app-theme.css';
