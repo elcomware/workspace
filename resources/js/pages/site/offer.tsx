@@ -42,7 +42,12 @@ export default function OfferPage({
         .split('\n')
         .map((line) => line.trim())
         .filter(Boolean);
-    const brief = `/${lang}/contact/?${new URLSearchParams({ service: offer.service, offers: offer.id })}`;
+    const brief = `/${lang}/contact/?${new URLSearchParams({
+        service: offer.service,
+        offers: offer.id,
+        from_offer: offer.id,
+        from_offer_lang: lang,
+    })}`;
     return (
         <SiteLayout
             lang={lang}

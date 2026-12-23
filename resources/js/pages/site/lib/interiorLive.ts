@@ -1,5 +1,6 @@
 import { bodyHTML, hasRichMarkup } from '@/components/v11/documentMarkup';
 import { icons } from './icons';
+import { startingPrice } from './planner-estimate';
 import type { PublicEntry } from './model';
 import type { PublicEntry as Entry } from './model';
 import {
@@ -25,11 +26,22 @@ function applyIcon(element: Element, name: string | undefined) {
     if (target && target.getAttribute('d') !== d) target.setAttribute('d', d);
 }
 
-function setMoney(element: HTMLElement, amount: number) {
-    if (element.dataset.money === String(amount)) return;
-    element.textContent =
-        new Intl.NumberFormat('fr-FR').format(amount) + ' FCFA';
-    element.dataset.money = String(amount);
+function setOfferPrice(card: HTMLElement, value: unknown) {
+    const amount = startingPrice(value);
+    const display = card.querySelector<HTMLElement>('[data-offer-amount]')!;
+    card.querySelector<HTMLElement>('[data-amount-label]')!.hidden =
+        amount === null;
+    card.querySelector<HTMLElement>('[data-quote-label]')!.hidden =
+        amount !== null;
+    display.hidden = amount === null;
+    if (amount === null) {
+        delete display.dataset.money;
+        display.textContent = '';
+    } else if (display.dataset.money !== String(amount)) {
+        display.dataset.money = String(amount);
+        display.textContent =
+            new Intl.NumberFormat('fr-FR').format(amount) + ' FCFA';
+    }
 }
 
 function setRows(container: HTMLElement, lines: string[]) {
@@ -456,10 +468,7 @@ export function initInterior(root: HTMLElement, entries: Entry[]) {
                 const copy = offer.published[lang];
                 applyIcon(card, offer.published.icon);
                 card.querySelector('h3')!.textContent = copy.title;
-                setMoney(
-                    card.querySelector<HTMLElement>('[data-money]')!,
-                    offer.published.price,
-                );
+                setOfferPrice(card, offer.published.price);
                 card.querySelector('[data-offer-summary]')!.textContent =
                     copy.summary;
                 const scope = card.querySelector<HTMLElement>('.offer-scope')!;

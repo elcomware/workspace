@@ -27,8 +27,8 @@ export default function Pricing({ lang, path, contact }: SitePageProps) {
                         'De quoi avez-vous besoin ?',
                     )}
                     description={t(
-                        'Choose one service or combine several. Open an offer for details, then take your selection into a project brief.',
-                        'Choisissez une ou plusieurs prestations. Consultez les détails de chaque offre, puis joignez votre sélection à votre demande.',
+                        'Explore available offers or tell us about the project you have in mind.',
+                        'Découvrez les offres disponibles ou parlez-nous de votre projet.',
                     )}
                 />
                 <div id="front" data-source={lang} data-view="pricing">

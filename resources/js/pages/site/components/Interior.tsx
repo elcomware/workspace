@@ -5,6 +5,7 @@ import { ShortHero } from './ShortHero';
 import { LibrarySample } from './LibrarySample';
 import { downloads, downloadPath } from '../lib/resources';
 import { money, offerDetailPath } from '../lib/model';
+import { startingPrice } from '../lib/planner-estimate';
 import { entries as defaults, useEntries } from '../lib/content';
 import { editorial, type ServiceId } from '../lib/editorial';
 import { siteImage } from '@/lib/media-slots';
@@ -1012,6 +1013,9 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                         {packages.map(({ id, published }) => {
                                             if (!published) return null;
                                             const copy = published[lang];
+                                            const price = startingPrice(
+                                                published.price,
+                                            );
                                             const hasScope = scopeFields.some(
                                                 ({ key }) => copy[key]?.trim(),
                                             );
@@ -1167,21 +1171,48 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                                         </a>
                                                         <div className="offer-next">
                                                             <div className="package-price">
-                                                                <span>
+                                                                <span
+                                                                    data-amount-label
+                                                                    hidden={
+                                                                        price ===
+                                                                        null
+                                                                    }
+                                                                >
                                                                     {t(
-                                                                        'Example starting price',
+                                                                        'Indicative starting price',
                                                                         'Tarif de départ indicatif',
                                                                     )}
                                                                 </span>
                                                                 <strong
+                                                                    data-offer-amount
                                                                     data-money={
-                                                                        published.price
+                                                                        price ??
+                                                                        undefined
+                                                                    }
+                                                                    hidden={
+                                                                        price ===
+                                                                        null
                                                                     }
                                                                 >
-                                                                    {money(
-                                                                        published.price,
-                                                                    )}
+                                                                    {price ===
+                                                                    null
+                                                                        ? ''
+                                                                        : money(
+                                                                              price,
+                                                                          )}
                                                                 </strong>
+                                                                <span
+                                                                    data-quote-label
+                                                                    hidden={
+                                                                        price !==
+                                                                        null
+                                                                    }
+                                                                >
+                                                                    {t(
+                                                                        'Quote needed',
+                                                                        'Sur devis',
+                                                                    )}
+                                                                </span>
                                                             </div>
                                                             <a
                                                                 className="btn"

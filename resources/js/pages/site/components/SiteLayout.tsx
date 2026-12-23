@@ -1,7 +1,10 @@
 import { useEntries } from '../lib/content';
 import { ElcomwareLogo } from '@/components/v11/ElcomwareLogo';
 import { Head, usePage } from '@inertiajs/react';
-import { briefAcquisitionQuery } from '../lib/briefAttribution';
+import {
+    briefAcquisitionQuery,
+    briefOfferSourceQuery,
+} from '../lib/briefAttribution';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import '../../../../css/v11/site/site.css';
@@ -92,6 +95,8 @@ function LocalePicker({ lang, path }: { lang: Lang; path: string }) {
         // Don't carry acquisition across unrelated pages or persist it.
         if (path === 'contact') {
             for (const [key, value] of briefAcquisitionQuery(current))
+                url.searchParams.set(key, value);
+            for (const [key, value] of briefOfferSourceQuery(current))
                 url.searchParams.set(key, value);
         }
 
