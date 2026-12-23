@@ -39,16 +39,20 @@ RUN rm -rf docs tests .agent .github \
     && chmod 0750 storage/app/private /run/workspace-fpm \
     && chmod 0755 storage/app/public \
     && ln -s ../storage/app/public public/storage
+# COPY --chmod also applies to newly created parents; config directories need traversal.
+RUN install -d -m 0755 /etc/workspace
 COPY --chmod=644 deploy/production/container/php-fpm.conf /etc/workspace/php-fpm.conf
 COPY --chmod=644 deploy/local-review/php.ini /usr/local/etc/php/conf.d/99-workspace-review.ini
 COPY --chmod=755 deploy/local-review/runtime-entry /usr/local/bin/review-runtime
 USER 10001:10001
-RUN test -r /app/artisan && test -r /app/vendor/autoload.php && test -r /app/public/index.php && test -r /etc/workspace/php-fpm.conf
+RUN for file in /app/artisan /app/vendor/autoload.php /app/public/index.php /etc/workspace/php-fpm.conf; do \
+        test -r "$file" || { echo "Not readable by runtime UID: $file" >&2; ls -ld "$(dirname "$file")"; exit 1; }; \
+    done
 ENTRYPOINT ["/usr/local/bin/review-runtime"]
 CMD ["php-fpm", "-F", "-y", "/etc/workspace/php-fpm.conf"]
 
 FROM nginx:1.28-alpine AS edge
-RUN apk add --no-cache curl
+RUN apk add --no-cache curl && install -d -m 0755 /etc/workspace
 ARG SOURCE_SHA
 LABEL org.opencontainers.image.revision=$SOURCE_SHA
 COPY --from=runtime /app/public /app/public

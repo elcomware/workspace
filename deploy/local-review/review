@@ -100,7 +100,7 @@ case "$action" in
         printf '\nOpen https://localhost:8443 (local self-signed certificate)\nMailpit: http://localhost:18025\n'
         ;;
     stop) compose stop ;;
-    status) compose ps ;;
+    status) compose ps --all ;;
     logs) compose logs --tail=50 "${@:2}" ;;
     tools) compose --profile tools up -d --no-build adminer ;;
     cert) compose cp edge:/run/tls/fullchain.pem "${2:-$state/localhost.crt}" ;;
