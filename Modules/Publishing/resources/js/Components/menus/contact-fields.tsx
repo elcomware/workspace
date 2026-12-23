@@ -1,3 +1,5 @@
+import { useT, type Translate } from '@/lib/i18n';
+
 export type PublicContact = {
     organisation: string;
     address: string;
@@ -52,11 +54,11 @@ const labels: Record<keyof PublicContact, string> = {
 
 const keys = Object.keys(labels) as (keyof PublicContact)[];
 
-export function contactIssue(data: PublicContact): string {
+export function contactIssue(data: PublicContact, t: Translate): string {
     for (const key of keys) {
         const raw = data[key];
         if (typeof raw !== 'string' || raw.length > 350)
-            return 'Use up to 350 characters per contact field.';
+            return t('Use up to 350 characters per contact field.');
         if (!raw) continue;
         if (key === 'organisation' && raw.trim() && raw.length <= 90) continue;
         if (key === 'phone' && raw === '+228 XX XX XX XX') continue;
@@ -97,13 +99,14 @@ export function contactIssue(data: PublicContact): string {
             } catch {
                 // fall through to error
             }
-            return (
-                'Enter the full HTTPS address of your ' +
-                key +
-                ' profile or clear this field.'
+            return t(
+                'Enter the full HTTPS address of your :provider profile or clear this field.',
+                {
+                    provider: labels[key],
+                },
             );
         }
-        return 'Check the ' + key + ' field in Contact details.';
+        return t('Check :field in Contact details.', { field: t(labels[key]) });
     }
     return '';
 }
@@ -115,7 +118,8 @@ export function ContactFields({
     value: PublicContact;
     onChange: (next: PublicContact) => void;
 }) {
-    const problem = contactIssue(value);
+    const { t } = useT();
+    const problem = contactIssue(value, t);
     const examples =
         value.email.endsWith('.example') ||
         value.phone.includes('XX') ||
@@ -124,14 +128,15 @@ export function ContactFields({
     return (
         <>
             <p>
-                Leave a field empty to hide it. Use the full HTTPS link for each
-                social profile.
+                {t(
+                    'Leave a field empty to hide it. Use the full HTTPS link for each social profile.',
+                )}
             </p>
             {examples && (
                 <p className="ew-contact-examples">
-                    Bracketed entries, the example email and the phone number
-                    with Xs are placeholders. Replace them with public details
-                    or clear them to hide them.
+                    {t(
+                        'Bracketed entries, the example email and the phone number with Xs are placeholders. Replace them with public details or clear them to hide them.',
+                    )}
                 </p>
             )}
             <div className="ew-contact-grid">
@@ -152,7 +157,7 @@ export function ContactFields({
                     ].includes(key);
                     const hint =
                         key === 'organisation'
-                            ? 'Organisation name'
+                            ? t('Organisation name')
                             : key === 'phone'
                               ? '+228 …'
                               : key === 'email'
@@ -160,7 +165,7 @@ export function ContactFields({
                                 : 'https://…';
                     return (
                         <label key={key} data-field={key}>
-                            {labels[key]}
+                            {social ? labels[key] : t(labels[key])}
                             {key === 'address' ? (
                                 <textarea
                                     rows={3}

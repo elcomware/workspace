@@ -874,11 +874,18 @@ function Editor({
         ? entries.find((e) => e.kind === native.edit || e.id === native.edit)
               ?.published
         : undefined;
-    const label = (item: BuilderBlock) =>
-        info(item)?.name ||
-        item[lang].title ||
-        item.en.title ||
-        (item.kind === 'built-in' ? 'Section' : tools[item.kind].name);
+    const label = (item: BuilderBlock) => {
+        const section = info(item);
+        return section
+            ? t(section.name)
+            : item[lang].title ||
+                  item.en.title ||
+                  t(
+                      item.kind === 'built-in'
+                          ? 'Section'
+                          : tools[item.kind].name,
+                  );
+    };
     const status = dirty
         ? 'Unsaved changes'
         : published
@@ -997,11 +1004,11 @@ function Editor({
         if (busy || stale) return;
         if (how !== 'unpublish') {
             if (!template && !draft.title.en.trim()) {
-                setError('Enter the English page title.');
+                setError(t('Enter the English page title.'));
                 return;
             }
             if (how === 'publish' && !publishReady) {
-                setError('Show at least one section before publishing.');
+                setError(t('Show at least one section before publishing.'));
                 return;
             }
             for (const item of draft.blocks) {
@@ -1018,7 +1025,9 @@ function Editor({
                             'Choose an offer that is active and published in this catalogue.',
                         );
                 } else if (item.href.trim() && !pageHref(item.href, lang))
-                    problem = 'Enter a link beginning with /, # or https://.';
+                    problem = t(
+                        'Enter a link beginning with /, # or https://.',
+                    );
                 else if (
                     item.kind === 'download' &&
                     item.href.trim() &&
@@ -1027,21 +1036,24 @@ function Editor({
                         item.href.trim(),
                     )
                 )
-                    problem =
-                        'Choose a library file or enter an HTTPS address for a published document.';
+                    problem = t(
+                        'Choose a library file or enter an HTTPS address for a published document.',
+                    );
                 else if (how === 'publish' && item.visible) {
                     if (
                         item.kind === 'download' &&
                         (!item.href.trim() || !item.en.title.trim())
                     )
-                        problem =
-                            'Add an English document heading and choose a file before publishing.';
+                        problem = t(
+                            'Add an English document heading and choose a file before publishing.',
+                        );
                     else if (
                         !!item.href.trim() !== !!item.en.action.trim() ||
                         (item.fr.action.trim() && !item.href.trim())
                     )
-                        problem =
-                            'Set both an English button label and a link, or clear both.';
+                        problem = t(
+                            'Set both an English button label and a link, or clear both.',
+                        );
                     else if (
                         !item.en.title.trim() &&
                         !item.en.text.trim() &&
@@ -1049,8 +1061,9 @@ function Editor({
                         !item.media?.length &&
                         !item.en.action.trim()
                     )
-                        problem =
-                            'Add a heading, text, image or button to this section, or hide it before publishing.';
+                        problem = t(
+                            'Add a heading, text, image or button to this section, or hide it before publishing.',
+                        );
                 }
                 if (problem) {
                     focusBlock(item.id);
@@ -1122,7 +1135,9 @@ function Editor({
                 setBusy(false);
                 setError(
                     Object.values(errors)[0] ??
-                        'Could not save your page. Check the workspace notice and retry.',
+                        t(
+                            'Could not save your page. Check the workspace notice and retry.',
+                        ),
                 );
             },
         });
@@ -1153,15 +1168,15 @@ function Editor({
         const onValue = (v: string) =>
             changeBlock(chosen, { [lang]: { ...chosen[lang], [k]: v } });
         const placeholder = native
-            ? 'Use the original text'
+            ? t('Use the original text')
             : lang === 'fr'
               ? chosen.en[k]
               : k === 'title'
-                ? 'What should the visitor know?'
+                ? t('What should the visitor know?')
                 : '';
         return (
             <label>
-                {fieldNames[k]}
+                {t(fieldNames[k])}
                 {k === 'text' ? (
                     <textarea
                         lang={lang}
@@ -1403,14 +1418,14 @@ function Editor({
                                     <span
                                         className="pg-grip"
                                         aria-hidden="true"
-                                        title="Drag to reorder"
+                                        title={t('Drag to reorder')}
                                     >
                                         <GripVertical size={15} />
                                     </span>
                                     <button
                                         type="button"
                                         className="pg-item"
-                                        aria-label={'Edit ' + title}
+                                        aria-label={t('Edit :title', { title })}
                                         aria-pressed={item.id === chosen?.id}
                                         aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
                                         onClick={() => focusBlock(item.id)}
@@ -1443,16 +1458,21 @@ function Editor({
                                     <div
                                         className="pg-row-tools"
                                         role="group"
-                                        aria-label={title + ' actions'}
+                                        aria-label={t('Actions for :title', {
+                                            title,
+                                        })}
                                     >
                                         {custom && (
                                             <button
                                                 type="button"
                                                 className="pg-tool"
-                                                title={'Duplicate ' + title}
-                                                aria-label={
-                                                    'Duplicate ' + title
-                                                }
+                                                title={t('Duplicate :title', {
+                                                    title,
+                                                })}
+                                                aria-label={t(
+                                                    'Duplicate :title',
+                                                    { title },
+                                                )}
                                                 disabled={
                                                     draft.blocks.length >= 60
                                                 }
@@ -1466,16 +1486,18 @@ function Editor({
                                         <button
                                             type="button"
                                             className="pg-tool"
-                                            title={
-                                                (item.visible
-                                                    ? 'Hide '
-                                                    : 'Show ') + title
-                                            }
-                                            aria-label={
-                                                (item.visible
-                                                    ? 'Hide '
-                                                    : 'Show ') + title
-                                            }
+                                            title={t(
+                                                item.visible
+                                                    ? 'Hide :title'
+                                                    : 'Show :title',
+                                                { title },
+                                            )}
+                                            aria-label={t(
+                                                item.visible
+                                                    ? 'Hide :title'
+                                                    : 'Show :title',
+                                                { title },
+                                            )}
                                             aria-pressed={item.visible}
                                             onClick={() => toggle(item.id)}
                                         >
@@ -1491,7 +1513,7 @@ function Editor({
                         })}
                     </div>
                     <div className="pg-add">
-                        <h3>Add a section</h3>
+                        <h3>{t('Add a section')}</h3>
                         {actionTypes.map((k) => {
                             const Icon = tools[k].icon;
                             return (
@@ -1513,12 +1535,12 @@ function Editor({
                                                   },
                                         )
                                     }
-                                    aria-label={
-                                        'Add ' + tools[k].name.toLowerCase()
-                                    }
+                                    aria-label={t('Add section: :section', {
+                                        section: t(tools[k].name),
+                                    })}
                                 >
                                     <Icon size={17} />
-                                    {tools[k].name}
+                                    {t(tools[k].name)}
                                     <Plus size={16} />
                                 </button>
                             );
@@ -1531,7 +1553,7 @@ function Editor({
                             onClick={() => router.get(base, { view: 'menus' })}
                         >
                             <Link2 size={15} />
-                            Menu builder <ArrowUpRight size={14} />
+                            {t('Menu builder')} <ArrowUpRight size={14} />
                         </button>
                         {template && (
                             <button
@@ -1540,7 +1562,7 @@ function Editor({
                                 onClick={() => setDialog('reset')}
                             >
                                 <RotateCcw size={14} />
-                                Reset layout
+                                {t('Reset layout')}
                             </button>
                         )}
                     </div>
@@ -1549,18 +1571,17 @@ function Editor({
                     <div className="pg-heading">
                         <span>
                             <Monitor size={17} />
-                            Canvas
-                            <HelpTip label="Canvas">
-                                A live layout of this page at the chosen width.
-                                Click a section to edit it. Alt+Up and Alt+Down
-                                move the selected section. Preview shows the
-                                page on the website itself.
+                            {t('Canvas')}
+                            <HelpTip label={t('Canvas')}>
+                                {t(
+                                    'A live layout of this page at the chosen width. Click a section to edit it. Alt+Up and Alt+Down move the selected section. Preview shows the page on the website itself.',
+                                )}
                             </HelpTip>
                         </span>
                         <div
                             className="pg-tabs pg-devices"
                             role="group"
-                            aria-label="Canvas width"
+                            aria-label={t('Canvas width')}
                         >
                             {(
                                 [
@@ -1573,8 +1594,8 @@ function Editor({
                                     type="button"
                                     key={id}
                                     aria-pressed={device === id}
-                                    aria-label={name}
-                                    title={name}
+                                    aria-label={t(name)}
+                                    title={t(name)}
                                     onClick={() => setPrefs({ device: id })}
                                 >
                                     <DeviceIcon size={15} />
@@ -1614,17 +1635,23 @@ function Editor({
                     <div className="pg-heading">
                         <span>
                             <FilePenLine size={17} />
-                            <span className="pg-label">Section editor</span>
-                            <HelpTip label="Section editor">
+                            <span className="pg-label">
+                                {t('Section editor')}
+                            </span>
+                            <HelpTip label={t('Section editor')}>
                                 {native
-                                    ? 'Leave fields empty to keep the original wording. Use the outline to move or hide this section and preview the result.'
-                                    : 'Separate paragraphs with a blank line. Start each list item with a hyphen and a space. Empty French fields use the English version.'}
+                                    ? t(
+                                          'Leave fields empty to keep the original wording. Use the outline to move or hide this section and preview the result.',
+                                      )
+                                    : t(
+                                          'Separate paragraphs with a blank line. Start each list item with a hyphen and a space. Empty French fields use the English version.',
+                                      )}
                             </HelpTip>
                         </span>
                         <div
                             className="pg-tabs"
                             role="group"
-                            aria-label="Editing language"
+                            aria-label={t('Editing language')}
                         >
                             {(['en', 'fr'] as const).map((code) => (
                                 <button
@@ -1649,13 +1676,13 @@ function Editor({
                             aria-expanded={inspectorOpen}
                             aria-label={
                                 inspectorOpen
-                                    ? 'Collapse section editor'
-                                    : 'Expand section editor'
+                                    ? t('Collapse section editor')
+                                    : t('Expand section editor')
                             }
                             title={
                                 inspectorOpen
-                                    ? 'Collapse section editor'
-                                    : 'Expand section editor'
+                                    ? t('Collapse section editor')
+                                    : t('Expand section editor')
                             }
                             onClick={() =>
                                 setPrefs({ inspector: !inspectorOpen })
@@ -1738,22 +1765,24 @@ function Editor({
                         <div className="pg-editor">
                             <div className="pg-edit-title">
                                 <h3>
-                                    {native?.name ||
-                                        (chosen.kind === 'built-in'
-                                            ? 'Section'
-                                            : tools[chosen.kind].name)}
+                                    {t(
+                                        native?.name ??
+                                            (chosen.kind === 'built-in'
+                                                ? 'Section'
+                                                : tools[chosen.kind].name),
+                                    )}
                                 </h3>
                                 <div
                                     className="pg-tabs pg-mode"
                                     role="group"
-                                    aria-label="Section options"
+                                    aria-label={t('Section options')}
                                 >
                                     <button
                                         type="button"
                                         aria-pressed={tab === 'copy'}
                                         onClick={() => setTab('copy')}
                                     >
-                                        Content
+                                        {t('Content')}
                                     </button>
                                     {!native && (
                                         <button
@@ -1761,7 +1790,7 @@ function Editor({
                                             aria-pressed={tab === 'style'}
                                             onClick={() => setTab('style')}
                                         >
-                                            Design &amp; icons
+                                            {t('Design & icons')}
                                         </button>
                                     )}
                                     <button
@@ -1769,7 +1798,7 @@ function Editor({
                                         aria-pressed={tab === 'settings'}
                                         onClick={() => setTab('settings')}
                                     >
-                                        Settings
+                                        {t('Settings')}
                                     </button>
                                 </div>
                                 {!native && (
@@ -1777,8 +1806,8 @@ function Editor({
                                         <button
                                             type="button"
                                             className="pg-tool"
-                                            title="Duplicate section"
-                                            aria-label="Duplicate section"
+                                            title={t('Duplicate section')}
+                                            aria-label={t('Duplicate section')}
                                             disabled={draft.blocks.length >= 60}
                                             onClick={() => duplicate(chosen.id)}
                                         >
@@ -1787,8 +1816,8 @@ function Editor({
                                         <button
                                             type="button"
                                             className="pg-tool"
-                                            title="Remove section"
-                                            aria-label="Remove section"
+                                            title={t('Remove section')}
+                                            aria-label={t('Remove section')}
                                             onClick={() => setDialog('remove')}
                                         >
                                             <Trash2 size={16} />
@@ -1798,7 +1827,7 @@ function Editor({
                             </div>
                             {!chosen.visible && tab !== 'settings' && (
                                 <p className="pg-warning">
-                                    Hidden on the website.{' '}
+                                    {t('Hidden on the website.')}{' '}
                                     <button
                                         type="button"
                                         className="pg-action"
@@ -1808,14 +1837,14 @@ function Editor({
                                             })
                                         }
                                     >
-                                        Show section
+                                        {t('Show section')}
                                     </button>
                                 </p>
                             )}
                             {tab === 'settings' ||
                             (native && tab !== 'copy') ? (
                                 <div className="pg-form pg-flush pg-settings">
-                                    <h4>Visibility</h4>
+                                    <h4>{t('Visibility')}</h4>
                                     <button
                                         type="button"
                                         className="pg-switch"
@@ -1830,14 +1859,14 @@ function Editor({
                                         )}
                                         <span>
                                             {chosen.visible
-                                                ? 'Shown on the website'
-                                                : 'Hidden from the website'}
+                                                ? t('Shown on the website')
+                                                : t('Hidden from the website')}
                                         </span>
                                         <i aria-hidden="true" />
                                     </button>
-                                    <h4>Layout</h4>
+                                    <h4>{t('Layout')}</h4>
                                     <Slider
-                                        label="Section spacing"
+                                        label={t('Section spacing')}
                                         min={0}
                                         max={2}
                                         step={1}
@@ -1849,7 +1878,13 @@ function Editor({
                                         ].indexOf(chosen.spacing)}
                                         marks={[0, 1, 2]}
                                         format={(v) =>
-                                            ['Compact', 'Normal', 'Spacious'][v]
+                                            t(
+                                                [
+                                                    'Compact',
+                                                    'Normal',
+                                                    'Spacious',
+                                                ][v],
+                                            )
                                         }
                                         onChange={(v) =>
                                             changeBlock(chosen, {
@@ -1865,7 +1900,7 @@ function Editor({
                                     />
                                     <div className="pg-field">
                                         <span id="pg-align">
-                                            Text alignment
+                                            {t('Text alignment')}
                                         </span>
                                         <div
                                             className="pg-tabs pg-mode"
@@ -1890,17 +1925,19 @@ function Editor({
                                                         })
                                                     }
                                                 >
-                                                    {name}
+                                                    {t(name)}
                                                 </button>
                                             ))}
                                         </div>
                                     </div>
                                     <label>
-                                        Link anchor
+                                        {t('Link anchor')}
                                         <input
                                             value={chosen.anchor}
                                             maxLength={40}
-                                            placeholder="for example: pricing"
+                                            placeholder={t(
+                                                'for example: pricing',
+                                            )}
                                             onChange={(e) =>
                                                 changeBlock(chosen, {
                                                     anchor: e.target.value
@@ -1917,12 +1954,14 @@ function Editor({
                                             }
                                         />
                                         <small>
-                                            Lets a button link straight to this
-                                            section: {liveUrl(lang)}#
+                                            {t(
+                                                'Lets a button link straight to this section:',
+                                            )}{' '}
+                                            {liveUrl(lang)}#
                                             {chosen.anchor || 'anchor'}
                                         </small>
                                     </label>
-                                    <h4>Position</h4>
+                                    <h4>{t('Section position')}</h4>
                                     <div className="pg-order">
                                         <button
                                             type="button"
@@ -1934,7 +1973,7 @@ function Editor({
                                             onClick={() => nudge(chosen.id, -1)}
                                         >
                                             <ArrowUp size={15} />
-                                            Move up
+                                            {t('Move up')}
                                         </button>
                                         <button
                                             type="button"
@@ -1946,7 +1985,7 @@ function Editor({
                                             onClick={() => nudge(chosen.id, 1)}
                                         >
                                             <ArrowDown size={15} />
-                                            Move down
+                                            {t('Move down')}
                                         </button>
                                     </div>
                                 </div>
@@ -1962,7 +2001,9 @@ function Editor({
                                                 alt=""
                                             />
                                             <div>
-                                                <small>Published content</small>
+                                                <small>
+                                                    {t('Published content')}
+                                                </small>
                                                 <strong>
                                                     {source[lang].title}
                                                 </strong>
@@ -1974,8 +2015,8 @@ function Editor({
                                         <MediaField
                                             label={
                                                 chosen.section === 'hero'
-                                                    ? 'Choose hero images'
-                                                    : 'Choose images'
+                                                    ? t('Choose hero images')
+                                                    : t('Choose images')
                                             }
                                             multiple
                                             value={chosen.media}
@@ -1994,8 +2035,12 @@ function Editor({
                                         <div className="pg-linked">
                                             <p>
                                                 {native.edit === 'offers'
-                                                    ? 'The same offers appear in service details and project briefs.'
-                                                    : 'This section uses shared website content. Edit the source to update every page that uses it.'}
+                                                    ? t(
+                                                          'The same offers appear in service details and project briefs.',
+                                                      )
+                                                    : t(
+                                                          'This section uses shared website content. Edit the source to update every page that uses it.',
+                                                      )}
                                             </p>
                                             <button
                                                 type="button"
@@ -2029,8 +2074,8 @@ function Editor({
                                                 }}
                                             >
                                                 {native.edit === 'offers'
-                                                    ? 'View offers'
-                                                    : 'Edit shared content'}
+                                                    ? t('View offers')
+                                                    : t('Edit shared content')}
                                                 <ArrowUpRight size={15} />
                                             </button>
                                         </div>
@@ -2040,9 +2085,9 @@ function Editor({
                                         !native.title &&
                                         !native.text && (
                                             <p>
-                                                Use the outline to hide this
-                                                section or move it. Preview to
-                                                check the result.
+                                                {t(
+                                                    'Use the outline to hide this section or move it. Preview to check the result.',
+                                                )}
                                             </p>
                                         )}
                                 </div>
@@ -2050,9 +2095,9 @@ function Editor({
                                 <div className="pg-form pg-flush">
                                     {chosen.kind === 'download' && (
                                         <label>
-                                            Document
+                                            {t('Document')}
                                             <select
-                                                aria-label="Document"
+                                                aria-label={t('Document')}
                                                 value={
                                                     downloads.find(
                                                         (file) =>
@@ -2079,7 +2124,7 @@ function Editor({
                                                 }}
                                             >
                                                 <option value="">
-                                                    Custom HTTPS link
+                                                    {t('Custom HTTPS link')}
                                                 </option>
                                                 {downloads.map((file) => (
                                                     <option
@@ -2092,11 +2137,9 @@ function Editor({
                                                 ))}
                                             </select>
                                             <small>
-                                                Choosing a library file fills
-                                                both languages and replaces this
-                                                section’s copy. Visitors get the
-                                                matching English, French or
-                                                Arabic edition.
+                                                {t(
+                                                    'Choosing a library file fills both languages and replaces this section’s copy. Visitors get the matching English, French or Arabic edition.',
+                                                )}
                                             </small>
                                         </label>
                                     )}
@@ -2175,8 +2218,8 @@ function Editor({
                                     {!chosen.offerCode && (
                                         <label>
                                             {chosen.kind === 'download'
-                                                ? 'File link'
-                                                : 'Button link'}
+                                                ? t('File link')
+                                                : t('Button link')}
                                             <input
                                                 value={chosen.href}
                                                 maxLength={1790}
@@ -2198,8 +2241,12 @@ function Editor({
                                             />
                                             <small>
                                                 {chosen.kind === 'download'
-                                                    ? 'For a custom document, paste a public HTTPS link. All languages will use that file.'
-                                                    : 'Choose a page, enter a site path or paste an HTTPS link. Site links follow the visitor’s language.'}
+                                                    ? t(
+                                                          'For a custom document, paste a public HTTPS link. All languages will use that file.',
+                                                      )
+                                                    : t(
+                                                          'Choose a page, enter a site path or paste an HTTPS link. Site links follow the visitor’s language.',
+                                                      )}
                                             </small>
                                         </label>
                                     )}
@@ -2213,7 +2260,7 @@ function Editor({
                                 </div>
                             ) : (
                                 <div className="pg-form pg-flush">
-                                    <h4>Section background</h4>
+                                    <h4>{t('Section background')}</h4>
                                     <div className="pg-swatches">
                                         {(
                                             [
@@ -2237,14 +2284,19 @@ function Editor({
                                                 }
                                             >
                                                 <i />
-                                                {tone === 'paper'
-                                                    ? 'Default'
-                                                    : tone}
+                                                {t(
+                                                    {
+                                                        paper: 'Default',
+                                                        soft: 'Soft',
+                                                        ink: 'Ink',
+                                                        gold: 'Gold',
+                                                    }[tone],
+                                                )}
                                             </button>
                                         ))}
                                     </div>
                                     <label>
-                                        Pattern
+                                        {t('Pattern')}
                                         <select
                                             value={chosen.pattern}
                                             onChange={(e) =>
@@ -2254,20 +2306,26 @@ function Editor({
                                                 })
                                             }
                                         >
-                                            <option value="none">Solid</option>
-                                            <option value="grid">Grid</option>
-                                            <option value="lines">
-                                                Diagonal lines
+                                            <option value="none">
+                                                {t('Solid')}
                                             </option>
-                                            <option value="dots">Dots</option>
+                                            <option value="grid">
+                                                {t('Grid')}
+                                            </option>
+                                            <option value="lines">
+                                                {t('Diagonal lines')}
+                                            </option>
+                                            <option value="dots">
+                                                {t('Dots')}
+                                            </option>
                                         </select>
                                     </label>
-                                    <h4>Section icon</h4>
+                                    <h4>{t('Section icon')}</h4>
                                     <div className="pg-icons">
                                         <button
                                             type="button"
                                             aria-pressed={!chosen.icon}
-                                            title="No icon"
+                                            title={t('No icon')}
                                             onClick={() =>
                                                 changeBlock(chosen, {
                                                     icon: '',
@@ -2283,7 +2341,9 @@ function Editor({
                                                 aria-pressed={
                                                     icon === chosen.icon
                                                 }
-                                                title={'Use ' + icon + ' icon'}
+                                                title={t('Use the :icon icon', {
+                                                    icon,
+                                                })}
                                                 onClick={() =>
                                                     changeBlock(chosen, {
                                                         icon,
@@ -2294,12 +2354,12 @@ function Editor({
                                             </button>
                                         ))}
                                     </div>
-                                    <h4>Image</h4>
+                                    <h4>{t('Image')}</h4>
                                     <MediaField
                                         label={
                                             chosen.section === 'hero'
-                                                ? 'Choose hero images'
-                                                : 'Choose images'
+                                                ? t('Choose hero images')
+                                                : t('Choose images')
                                         }
                                         multiple
                                         value={chosen.media}
@@ -2319,14 +2379,14 @@ function Editor({
                                                 })
                                             }
                                         >
-                                            Remove template image
+                                            {t('Remove template image')}
                                         </button>
                                     )}{' '}
                                     {!!(
                                         chosen.image || chosen.media?.length
                                     ) && (
                                         <label>
-                                            Image position
+                                            {t('Image position')}
                                             <select
                                                 value={
                                                     chosen.flipped
@@ -2342,10 +2402,10 @@ function Editor({
                                                 }
                                             >
                                                 <option value="after">
-                                                    After text
+                                                    {t('After text')}
                                                 </option>
                                                 <option value="before">
-                                                    Before text
+                                                    {t('Before text')}
                                                 </option>
                                             </select>
                                         </label>
@@ -2355,7 +2415,9 @@ function Editor({
                         </div>
                     ) : (
                         <div className="pg-editor">
-                            Choose a section type to start building this page.
+                            {t(
+                                'Choose a section type to start building this page.',
+                            )}
                         </div>
                     )}
                 </div>
@@ -2375,15 +2437,15 @@ function Editor({
                 )}
                 {stale && (
                     <p role="alert" className="pg-warning">
-                        Another editor changed this page.{' '}
+                        {t('Another editor changed this page.')}{' '}
                         <button
                             type="button"
                             className="pg-action"
                             onClick={reset}
                         >
-                            Load saved version
+                            {t('Load saved version')}
                         </button>{' '}
-                        or{' '}
+                        {t('or')}{' '}
                         <button
                             type="button"
                             className="pg-action"
@@ -2397,7 +2459,7 @@ function Editor({
                                 );
                             }}
                         >
-                            keep my edits
+                            {t('keep my edits')}
                         </button>
                     </p>
                 )}
@@ -2531,26 +2593,31 @@ function Editor({
                 <Modal
                     name={
                         dialog === 'discard'
-                            ? 'Discard edits?'
+                            ? t('Discard edits?')
                             : dialog === 'remove'
-                              ? 'Remove section?'
+                              ? t('Remove section?')
                               : dialog === 'reset'
-                                ? 'Reset layout?'
-                                : 'Unpublish page?'
+                                ? t('Reset layout?')
+                                : t('Unpublish page?')
                     }
                     close={() => setDialog('')}
                 >
                     <div className="pg-form">
                         <p>
                             {dialog === 'discard'
-                                ? 'Your unsaved changes will be lost.'
+                                ? t('Your unsaved changes will be lost.')
                                 : dialog === 'remove'
-                                  ? 'This section will be removed from your draft. The live page will stay as it is until you publish.'
+                                  ? t(
+                                        'This section will be removed from your draft. The live page will stay as it is until you publish.',
+                                    )
                                   : dialog === 'reset'
-                                    ? 'Return this draft to the original sections and ordering. Shared website content stays as it is.'
-                                    : 'Remove “' +
-                                      liveTitle +
-                                      '” from the website and keep a draft. Remove any links to this page from your menus.'}
+                                    ? t(
+                                          'Return this draft to the original sections and ordering. Shared website content stays as it is.',
+                                      )
+                                    : t(
+                                          'Remove “:title” from the website and keep a draft. Remove any links to this page from your menus.',
+                                          { title: liveTitle },
+                                      )}
                         </p>
                         <div className="pg-end">
                             <button
@@ -2558,7 +2625,7 @@ function Editor({
                                 className="pg-button"
                                 onClick={() => setDialog('')}
                             >
-                                Cancel
+                                {t('Cancel')}
                             </button>
                             <button
                                 type="button"
@@ -2585,7 +2652,15 @@ function Editor({
                                     setDialog('');
                                 }}
                             >
-                                Confirm {dialog}
+                                {t(
+                                    dialog === 'discard'
+                                        ? 'Discard edits'
+                                        : dialog === 'remove'
+                                          ? 'Remove section'
+                                          : dialog === 'reset'
+                                            ? 'Reset layout'
+                                            : 'Unpublish',
+                                )}
                             </button>
                         </div>
                     </div>

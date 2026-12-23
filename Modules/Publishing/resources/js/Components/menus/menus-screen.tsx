@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { MediaField } from '@/components/v11/MediaPicker';
 import { router, usePage } from '@inertiajs/react';
 import {
@@ -191,6 +192,7 @@ function MenuPreview({
     zone: Zone;
     select: (id: string) => void;
 }) {
+    const { t } = useT();
     const [tab, setTab] = useState('');
     const groups = draft[zone].filter((g) => !g.hidden);
     const active = groups.find((g) => g.id === tab) ?? groups[0];
@@ -228,13 +230,13 @@ function MenuPreview({
     return (
         <div
             className="cms-panel mn-preview"
-            aria-label="Menu preview"
+            aria-label={t('Menu preview')}
             role="region"
         >
             <div className="mn-caption">
-                <Eye size={17} /> Draft preview · {tag}
-                <HelpTip label="Menu preview">
-                    Choose a link to edit it.
+                <Eye size={17} /> {t('Draft preview')} · {tag}
+                <HelpTip label={t('Menu preview')}>
+                    {t('Choose a link to edit it.')}
                 </HelpTip>
             </div>
             <div className="mn-sample" lang={tag}>
@@ -359,7 +361,7 @@ function MenuPreview({
                                   </section>
                               ))}
                 </div>
-                {!groups.length && <p>No menus are visible.</p>}
+                {!groups.length && <p>{t('No menus are visible.')}</p>}
             </div>
         </div>
     );
@@ -367,6 +369,7 @@ function MenuPreview({
 
 /** Port of prototype office/Menus.tsx wired to MenuBuilderController. */
 export function MenusScreen({ organization }: Props) {
+    const { t } = useT();
     const page = usePage<{
         menuBuilder: MenuBuilderProp;
         auth: { user: { id: number } };
@@ -374,9 +377,12 @@ export function MenusScreen({ organization }: Props) {
     const { menuBuilder } = page.props;
     if (!menuBuilder.siteId || !menuBuilder.draft || !menuBuilder.published) {
         return (
-            <section className="cms-area mn-builder" aria-label="Menu builder">
+            <section
+                className="cms-area mn-builder"
+                aria-label={t('Menu builder')}
+            >
                 <div className="cms-panel mn-inspect">
-                    <p>Create a website before configuring menus.</p>
+                    <p>{t('Create a website before configuring menus.')}</p>
                 </div>
             </section>
         );
@@ -410,6 +416,7 @@ function Builder({
     saved: MenuDocument;
     published: MenuDocument;
 }) {
+    const { t } = useT();
     const key = 'ew-menu-v1:' + member;
     const editorLangs = useMemo(() => {
         const list = data.languages.filter(
@@ -463,14 +470,14 @@ function Builder({
     const isLink = !!item && !isGroup && !isColumn;
     const isFr = langTag.toLowerCase().startsWith('fr');
     const control = isCta
-        ? 'Footer message'
+        ? t('Footer message')
         : isGroup
           ? isHeader
-              ? 'Main menu'
-              : 'Footer group'
+              ? t('Main menu')
+              : t('Footer group')
           : isColumn
-            ? 'Submenu column'
-            : 'Menu link';
+            ? t('Submenu column')
+            : t('Menu link');
     const headerEnd = isHeader && row?.peers.at(-1)?.id === 'workspace' ? 1 : 0;
     const choices = useMemo(() => {
         const standard = [
@@ -583,11 +590,11 @@ function Builder({
 
     function add(kind: 'menu' | 'column' | 'link', parent?: string) {
         if (kind === 'menu' && draft[zone].length >= 16) {
-            setProblem('Each location can hold up to 16 menus.');
+            setProblem(t('Each location can hold up to 16 menus.'));
             return;
         }
         if (kind === 'column' && (currentGroup?.columns?.length ?? 0) >= 12) {
-            setProblem('A menu can hold up to 12 columns.');
+            setProblem(t('A menu can hold up to 12 columns.'));
             return;
         }
         if (
@@ -595,7 +602,7 @@ function Builder({
             ((row.column ?? currentGroup?.columns?.[0])?.links?.length ?? 0) >=
                 50
         ) {
-            setProblem('A column can hold up to 50 links.');
+            setProblem(t('A column can hold up to 50 links.'));
             return;
         }
         const id = uid();
@@ -689,14 +696,14 @@ function Builder({
     const limitFor = (level: number, group?: MenuNode, column?: MenuNode) =>
         level === 0
             ? draft[zone].length >= 16
-                ? 'Each location can hold up to 16 menus.'
+                ? t('Each location can hold up to 16 menus.')
                 : ''
             : level === 1 && group && !concise(zone, group)
               ? (group.columns?.length ?? 0) >= 12
-                  ? 'A menu can hold up to 12 columns.'
+                  ? t('A menu can hold up to 12 columns.')
                   : ''
               : (column?.links?.length ?? 0) >= 50
-                ? 'A column can hold up to 50 links.'
+                ? t('A column can hold up to 50 links.')
                 : '';
 
     /**
@@ -964,7 +971,7 @@ function Builder({
         if (saving || stale) return;
         setProblem('');
         setConfirm('');
-        const cProblem = contactIssue({ ...emptyContact, ...draft.contact });
+        const cProblem = contactIssue({ ...emptyContact, ...draft.contact }, t);
         if (cProblem) {
             setProblem(cProblem);
             return;
@@ -990,10 +997,12 @@ function Builder({
                     choose(node.id);
                     setProblem(
                         resolved === '#'
-                            ? 'Choose a page or enter a valid site path or HTTPS address.'
-                            : 'Add the ' +
-                                  missingTag +
-                                  ' label before publishing.',
+                            ? t(
+                                  'Choose a page or enter a valid site path or HTTPS address.',
+                              )
+                            : t('Add the :language label before publishing.', {
+                                  language: missingTag ?? '',
+                              }),
                     );
                     return;
                 }
@@ -1017,7 +1026,9 @@ function Builder({
                     setSaving(false);
                     setProblem(
                         Object.values(errors)[0] ??
-                            'Changes could not be saved. Your edits are still here.',
+                            t(
+                                'Changes could not be saved. Your edits are still here.',
+                            ),
                     );
                 },
             },
@@ -1029,13 +1040,13 @@ function Builder({
         : '#';
 
     return (
-        <section className="cms-area mn-builder" aria-label="Menu builder">
+        <section className="cms-area mn-builder" aria-label={t('Menu builder')}>
             <fieldset disabled={saving} className="mn-wrap">
                 <div className="cms-head">
                     <div className="cms-actions mn-targets">
                         <div
                             role="group"
-                            aria-label="Menu location"
+                            aria-label={t('Menu location')}
                             className="cms-versions"
                         >
                             {(['header', 'footer'] as const).map((value) => (
@@ -1055,14 +1066,18 @@ function Builder({
                                     ) : (
                                         <PanelBottom size={16} />
                                     )}
-                                    {value === 'header' ? 'Header' : 'Footer'}
+                                    {t(
+                                        value === 'header'
+                                            ? 'Header'
+                                            : 'Footer',
+                                    )}
                                 </button>
                             ))}
                         </div>
                         <div
                             className="cms-versions"
                             role="group"
-                            aria-label="Editing language"
+                            aria-label={t('Editing language')}
                         >
                             {editorLangs.map((l) => (
                                 <button
@@ -1095,7 +1110,7 @@ function Builder({
                             ) : (
                                 <Eye size={16} />
                             )}
-                            {preview ? 'Edit menus' : 'Preview'}
+                            {t(preview ? 'Edit menus' : 'Preview')}
                         </button>
                         <a
                             className="cms-button"
@@ -1104,22 +1119,25 @@ function Builder({
                             rel="noreferrer"
                         >
                             <ExternalLink size={16} />
-                            View site
+                            {t('View site')}
                         </a>
                     </div>
                     {!preview && (
                         <details className="mn-contact cms-panel">
                             <summary
-                                aria-label="Contact details & social links"
-                                title="Contact details & social links"
+                                aria-label={t('Contact details & social links')}
+                                title={t('Contact details & social links')}
                             >
                                 <Mark name="map" size={17} />{' '}
-                                <span>Contact details &amp; social links</span>
-                                <span className="mn-short">Contact</span>
+                                <span>
+                                    {t('Contact details & social links')}
+                                </span>
+                                <span className="mn-short">{t('Contact')}</span>
                             </summary>
                             <p>
-                                These details are shared with Settings, the
-                                website, proposals and invoices.
+                                {t(
+                                    'These details are shared with Settings, the website, proposals and invoices.',
+                                )}
                             </p>
                             <ContactFields
                                 value={{ ...emptyContact, ...draft.contact }}
@@ -1146,8 +1164,8 @@ function Builder({
                             <div className="mn-top">
                                 <h2>
                                     {isHeader
-                                        ? 'Main navigation'
-                                        : 'Footer navigation'}
+                                        ? t('Main navigation')
+                                        : t('Footer navigation')}
                                 </h2>
                                 <button
                                     type="button"
@@ -1155,24 +1173,24 @@ function Builder({
                                     onClick={() => add('menu')}
                                 >
                                     <Plus size={16} />
-                                    Add menu
+                                    {t('Add menu')}
                                 </button>
                             </div>
                             <div className="mn-treebar">
                                 <TreeToolbar
                                     state={tree}
-                                    label="Menu structure"
+                                    label={t('Menu structure')}
                                 />
-                                <HelpTip label="Arranging menus">
-                                    Drag a row beside another to reorder it, or
-                                    onto a menu or column to move it inside.
-                                    With the keyboard: arrows move around, Left
-                                    and Right close and open, Alt+Up and
-                                    Alt+Down reorder, Alt+Shift+Left and
-                                    Alt+Shift+Right outdent and indent.
+                                <HelpTip label={t('Arranging menus')}>
+                                    {t(
+                                        'Drag a row beside another to reorder it, or onto a menu or column to move it inside. With the keyboard: arrows move around, Left and Right close and open, Alt+Up and Alt+Down reorder, Alt+Shift+Left and Alt+Shift+Right outdent and indent.',
+                                    )}
                                 </HelpTip>
                             </div>
-                            <Tree label="Menu structure" className="mn-tree">
+                            <Tree
+                                label={t('Menu structure')}
+                                className="mn-tree"
+                            >
                                 {rows.map((entry) => {
                                     const node = entry.item;
                                     const cta = node === draft.cta;
@@ -1211,7 +1229,7 @@ function Builder({
                                         group?.hidden
                                     );
                                     const name = cta
-                                        ? 'Footer message'
+                                        ? t('Footer message')
                                         : titleOf(node, langTag, allTags);
                                     const movable =
                                         !cta && node.id !== 'workspace';
@@ -1341,7 +1359,7 @@ function Builder({
                             ref={inspector}
                         >
                             {!item ? (
-                                <p>Add a menu to get started.</p>
+                                <p>{t('Add a menu to get started.')}</p>
                             ) : (
                                 <>
                                     <div className="mn-top">
@@ -1352,12 +1370,16 @@ function Builder({
                                                     <div
                                                         className="cms-view"
                                                         role="group"
-                                                        aria-label="Position"
+                                                        aria-label={t(
+                                                            'Position',
+                                                        )}
                                                     >
                                                         <button
                                                             type="button"
-                                                            title="Move up"
-                                                            aria-label="Move up"
+                                                            title={t('Move up')}
+                                                            aria-label={t(
+                                                                'Move up',
+                                                            )}
                                                             disabled={
                                                                 position <= 0
                                                             }
@@ -1371,8 +1393,12 @@ function Builder({
                                                         </button>
                                                         <button
                                                             type="button"
-                                                            title="Move down"
-                                                            aria-label="Move down"
+                                                            title={t(
+                                                                'Move down',
+                                                            )}
+                                                            aria-label={t(
+                                                                'Move down',
+                                                            )}
                                                             disabled={
                                                                 position >=
                                                                 row.peers
@@ -1390,8 +1416,12 @@ function Builder({
                                                         </button>
                                                         <button
                                                             type="button"
-                                                            title="Outdent (Alt+Shift+Left)"
-                                                            aria-label="Outdent"
+                                                            title={t(
+                                                                'Outdent (Alt+Shift+Left)',
+                                                            )}
+                                                            aria-label={t(
+                                                                'Outdent',
+                                                            )}
                                                             disabled={
                                                                 !canShift(
                                                                     row,
@@ -1411,8 +1441,12 @@ function Builder({
                                                         </button>
                                                         <button
                                                             type="button"
-                                                            title="Indent (Alt+Shift+Right)"
-                                                            aria-label="Indent"
+                                                            title={t(
+                                                                'Indent (Alt+Shift+Right)',
+                                                            )}
+                                                            aria-label={t(
+                                                                'Indent',
+                                                            )}
                                                             disabled={
                                                                 !canShift(
                                                                     row,
@@ -1438,7 +1472,9 @@ function Builder({
                                                     <button
                                                         type="button"
                                                         className="mn-show"
-                                                        title="Collapse this menu in the structure"
+                                                        title={t(
+                                                            'Collapse this menu in the structure',
+                                                        )}
                                                         onClick={() => {
                                                             tree.setOpen(
                                                                 currentGroup.id,
@@ -1460,7 +1496,7 @@ function Builder({
                                                         <ChevronsDownUp
                                                             size={16}
                                                         />
-                                                        Collapse menu
+                                                        {t('Collapse menu')}
                                                     </button>
                                                 )}
                                             <button
@@ -1486,19 +1522,21 @@ function Builder({
                                     </div>
                                     {row.group?.hidden && !isGroup ? (
                                         <small>
-                                            The parent menu is hidden.
+                                            {t('The parent menu is hidden.')}
                                         </small>
                                     ) : (
                                         row.column?.hidden &&
                                         isLink && (
                                             <small>
-                                                The parent column is hidden.
+                                                {t(
+                                                    'The parent column is hidden.',
+                                                )}
                                             </small>
                                         )
                                     )}
                                     {isCta && (
                                         <label>
-                                            Studio statement
+                                            {t('Studio statement')}
                                             <textarea
                                                 rows={2}
                                                 lang={langTag}
@@ -1516,7 +1554,7 @@ function Builder({
                                         </label>
                                     )}
                                     <label>
-                                        {isCta ? 'Button label' : 'Label'}
+                                        {isCta ? t('Button label') : t('Label')}
                                         <input
                                             name="menu-label"
                                             autoComplete="off"
@@ -1537,8 +1575,8 @@ function Builder({
                                     {isLink && (isCta || isHeader) && (
                                         <label>
                                             {isCta
-                                                ? 'Invitation'
-                                                : 'Description'}
+                                                ? t('Invitation')
+                                                : t('Description')}
                                             <textarea
                                                 rows={2}
                                                 maxLength={160}
@@ -1566,10 +1604,12 @@ function Builder({
                                     {item.id !== 'workspace' && (
                                         <>
                                             <label>
-                                                Destination
+                                                {t('Destination')}
                                                 <span className="cms-select">
                                                     <select
-                                                        aria-label="Destination"
+                                                        aria-label={t(
+                                                            'Destination',
+                                                        )}
                                                         value={
                                                             !currentTarget ||
                                                             customTarget ===
@@ -1605,7 +1645,9 @@ function Builder({
                                                             </option>
                                                         ))}
                                                         <option value="custom">
-                                                            Custom address
+                                                            {t(
+                                                                'Custom address',
+                                                            )}
                                                         </option>
                                                     </select>
                                                     <ChevronDown size={16} />
@@ -1614,7 +1656,7 @@ function Builder({
                                             {(!currentTarget ||
                                                 customTarget === item.id) && (
                                                 <label>
-                                                    Link address
+                                                    {t('Link address')}
                                                     <input
                                                         lang="en"
                                                         placeholder="/services/ or https://…"
@@ -1629,16 +1671,17 @@ function Builder({
                                                         }
                                                     />
                                                     <small>
-                                                        Local links starting
-                                                        with / follow the
-                                                        visitor’s language.
+                                                        {t(
+                                                            'Local links starting with / follow the visitor’s language.',
+                                                        )}
                                                     </small>
                                                 </label>
                                             )}
                                             {previewHref === '#' ? (
                                                 <span className="mn-bad">
-                                                    Choose a site path or an
-                                                    HTTPS address.
+                                                    {t(
+                                                        'Choose a site path or an HTTPS address.',
+                                                    )}
                                                 </span>
                                             ) : (
                                                 <a
@@ -1654,7 +1697,7 @@ function Builder({
                                         </>
                                     )}
                                     <MediaField
-                                        label="Choose menu icon"
+                                        label={t('Choose menu icon')}
                                         value={
                                             item.iconMedia
                                                 ? [item.iconMedia]
@@ -1668,18 +1711,22 @@ function Builder({
                                     />
                                     <div className="mn-icon-choice">
                                         <span className="cms-cover-label">
-                                            Icon <small>{item.icon}</small>
+                                            {t('Icon')}{' '}
+                                            <small>{item.icon}</small>
                                         </span>
                                         <div
                                             className="mn-icons"
                                             role="group"
-                                            aria-label="Choose an icon"
+                                            aria-label={t('Choose an icon')}
                                         >
                                             {Object.keys(icons).map((name) => (
                                                 <button
                                                     type="button"
                                                     key={name}
-                                                    aria-label={name + ' icon'}
+                                                    aria-label={t(
+                                                        'Use the :icon icon',
+                                                        { icon: name },
+                                                    )}
                                                     title={name}
                                                     aria-pressed={
                                                         item.icon === name
@@ -1711,7 +1758,7 @@ function Builder({
                                                     }
                                                 >
                                                     <Plus size={16} />
-                                                    Add column
+                                                    {t('Add column')}
                                                 </button>
                                             ) : (
                                                 <button
@@ -1725,7 +1772,7 @@ function Builder({
                                                     }
                                                 >
                                                     <Plus size={16} />
-                                                    Add link
+                                                    {t('Add link')}
                                                 </button>
                                             )}
                                             {item.id !== 'workspace' && (
@@ -1737,7 +1784,7 @@ function Builder({
                                                     }
                                                 >
                                                     <Trash2 size={15} />
-                                                    Delete{' '}
+                                                    {t('Delete')}{' '}
                                                     {isGroup
                                                         ? 'menu'
                                                         : isColumn
@@ -1755,11 +1802,11 @@ function Builder({
                 <div className="cms-panel cms-savebar">
                     {stale && (
                         <div className="cms-alert" role="alert">
-                            The shared draft has changed.{' '}
+                            {t('The shared draft has changed.')}{' '}
                             <button type="button" onClick={() => store(null)}>
-                                Load saved draft
+                                {t('Load saved draft')}
                             </button>{' '}
-                            or{' '}
+                            {t('or')}{' '}
                             <button
                                 type="button"
                                 onClick={() =>
@@ -1769,7 +1816,7 @@ function Builder({
                                     })
                                 }
                             >
-                                keep my edits
+                                {t('keep my edits')}
                             </button>
                             .
                         </div>
@@ -1781,24 +1828,32 @@ function Builder({
                     )}
                     {noBackup && (
                         <div className="cms-alert" role="alert">
-                            This tab cannot store edits. Save your changes
-                            before leaving.
+                            {t(
+                                'This tab cannot store edits. Save your changes before leaving.',
+                            )}
                         </div>
                     )}
                     {confirm && item ? (
                         <div className="cms-save-actions">
                             <span>
                                 {confirm === 'delete'
-                                    ? 'Remove “' +
-                                      titleOf(item, langTag, allTags) +
-                                      '”' +
-                                      (isGroup || isColumn
-                                          ? ' and its links'
-                                          : '') +
-                                      '?'
+                                    ? t(
+                                          isGroup || isColumn
+                                              ? 'Remove “:title” and its links?'
+                                              : 'Remove “:title”?',
+                                          {
+                                              title: titleOf(
+                                                  item,
+                                                  langTag,
+                                                  allTags,
+                                              ),
+                                          },
+                                      )
                                     : confirm === 'restore'
-                                      ? 'Replace this draft with the live menus?'
-                                      : 'Discard unsaved edits?'}
+                                      ? t(
+                                            'Replace this draft with the live menus?',
+                                        )
+                                      : t('Discard unsaved edits?')}
                             </span>
                             <div className="cms-actions">
                                 <button
@@ -1806,7 +1861,7 @@ function Builder({
                                     className="cms-button"
                                     onClick={() => setConfirm('')}
                                 >
-                                    Cancel
+                                    {t('Cancel')}
                                 </button>
                                 <button
                                     type="button"
@@ -1822,10 +1877,10 @@ function Builder({
                                     }}
                                 >
                                     {confirm === 'delete'
-                                        ? 'Confirm delete'
+                                        ? t('Confirm delete')
                                         : confirm === 'restore'
-                                          ? 'Restore live version'
-                                          : 'Discard changes'}
+                                          ? t('Restore live version')
+                                          : t('Discard changes')}
                                 </button>
                             </div>
                         </div>
@@ -1838,13 +1893,15 @@ function Builder({
                                         (live && !dirty ? ' cms-live' : '')
                                     }
                                 >
-                                    {saving
-                                        ? 'Saving…'
-                                        : dirty
-                                          ? 'Unsaved changes'
-                                          : live
-                                            ? 'Published'
-                                            : 'Saved draft'}
+                                    {t(
+                                        saving
+                                            ? 'Saving…'
+                                            : dirty
+                                              ? 'Unsaved changes'
+                                              : live
+                                                ? 'Published'
+                                                : 'Saved draft',
+                                    )}
                                 </span>
                                 {(dirty || !live) && (
                                     <button
@@ -1857,9 +1914,11 @@ function Builder({
                                         }
                                     >
                                         <Undo2 size={16} />
-                                        {dirty
-                                            ? 'Discard edits'
-                                            : 'Restore live menus'}
+                                        {t(
+                                            dirty
+                                                ? 'Discard edits'
+                                                : 'Restore live menus',
+                                        )}
                                     </button>
                                 )}
                             </div>
@@ -1871,7 +1930,7 @@ function Builder({
                                     onClick={() => save(false)}
                                 >
                                     <Save size={16} />
-                                    Save draft
+                                    {t('Save draft')}
                                 </button>
                                 <button
                                     type="button"
@@ -1888,7 +1947,7 @@ function Builder({
                                     ) : (
                                         <Globe2 size={16} />
                                     )}
-                                    Publish
+                                    {t('Publish')}
                                 </button>
                             </div>
                         </div>
@@ -1897,9 +1956,10 @@ function Builder({
                 <p className="cms-help">
                     <Globe2 size={16} />
                     <span>
-                        <HelpTip label="Menu translations">
-                            All languages use the same menu structure. Edit the
-                            regional wording in Locales.
+                        <HelpTip label={t('Menu translations')}>
+                            {t(
+                                'All languages use the same menu structure. Edit the regional wording in Locales.',
+                            )}
                         </HelpTip>{' '}
                         <button
                             type="button"
@@ -1908,7 +1968,7 @@ function Builder({
                                 router.get(base, { view: 'locales' })
                             }
                         >
-                            Locales
+                            {t('Locales')}
                         </button>
                     </span>
                 </p>

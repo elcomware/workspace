@@ -20,6 +20,8 @@ it('ships English and French for the words on the converted screens', function (
         $root.'/resources/js/pages/settings/sessions.tsx',
         $root.'/app/Http/Controllers/Settings/SessionsController.php',
         $root.'/Modules/Publishing/resources/js/Components/pages/pages-screen.tsx',
+        $root.'/Modules/Publishing/resources/js/Components/menus/menus-screen.tsx',
+        $root.'/Modules/Publishing/resources/js/Components/menus/contact-fields.tsx',
         $root.'/Modules/Integrations/resources/js/Pages/integrations/index.tsx',
         $root.'/Modules/Integrations/app/Http/Controllers/IntegrationsController.php',
         $root.'/Modules/Strategy/resources/js/Pages/strategy/b4w-company-scorecard.tsx',
@@ -31,6 +33,8 @@ it('ships English and French for the words on the converted screens', function (
         $root.'/Modules/People/resources/js/Components/people/PeopleDesk.tsx',
         $root.'/Modules/People/resources/js/Components/people/TeamDesk.tsx',
         $root.'/resources/js/components/v11/DataTable.tsx',
+        $root.'/resources/js/components/v11/CollapsibleTree.tsx',
+        $root.'/resources/js/components/v11/BoardCards.tsx',
         $root.'/resources/js/components/v11/charts.tsx',
         $root.'/resources/js/components/v11/RichEditor.tsx',
         $root.'/resources/js/components/v11/PreviewFrame.tsx',
@@ -73,6 +77,16 @@ REGEX, File::get($path), $matches, PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL);
     expect($count)->toBeGreaterThan(100);
     expect($missing)->toBe([]);
     expect(array_keys($fr))->toBe(array_keys($en));
+});
+
+it('localizes configured builder template labels separately from authored copy', function () {
+    $en = File::json(lang_path('en.json'));
+    $fr = File::json(lang_path('fr.json'));
+    foreach (['Opening carousel', 'Service shortcuts', 'Our story', 'Our services', 'Free tools', 'Latest articles', 'Offer planner', 'Interactive tools', 'Identity profile', 'Workflow map', 'Launch checklist', 'Journal link', 'Identity questionnaire', 'Interactive planner', 'Designer', 'Service catalogue', 'Project gallery', 'Our method', 'Open positions and applications', 'Joining the team', 'Article list', 'Project form', 'Return to the form', 'Test briefs', 'Downloads', 'Browser settings', 'Section'] as $key) {
+        expect($en[$key] ?? null)->toBe($key)->and($fr[$key] ?? null)->toBeString()->not->toBe('');
+    }
+    expect($fr['Opening carousel'])->toBe('Carrousel d’accueil')
+        ->and($fr['Service shortcuts'])->not->toBe('Service shortcuts');
 });
 
 it('localizes the shipped reference labels without translating a custom name or source title', function () {
