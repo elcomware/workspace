@@ -17,6 +17,7 @@ use Modules\Integrations\Models\PersonalGoogleCalendarConnection;
 use Modules\Integrations\Services\Google\CalendarTransportReceipt;
 use Modules\Integrations\Services\Google\CalendarTransportState;
 use Modules\Integrations\Services\Google\DeliverPersonalCalendarEvent;
+use Modules\Integrations\Services\Google\EnqueuePersonalCalendarOccurrence;
 use Modules\Integrations\Services\Google\PersonalCalendarProvisioning;
 use Modules\Integrations\Services\Google\PersonalGoogleCalendarConnections;
 use Modules\Integrations\Services\Google\PersonalGoogleCalendarOAuth;
@@ -159,6 +160,82 @@ final class PersonalCalendarDeliveryTest extends TestCase
         $this->rejects(409, fn () => $this->deliver($job));
         Http::assertNothingSent();
         $this->assertDatabaseHas('personal_calendar_outbox', ['id' => $job, 'state' => 'running']);
+    }
+
+    public function test_explicit_calendar_queue_is_disabled_by_default_and_commits_atomically(): void
+    {
+        $this->connect(new CalendarTransportReceipt(CalendarTransportState::Confirmed, calendarId: self::CALENDAR));
+        $occurrence = $this->occurrence();
+        $enqueue = app(EnqueuePersonalCalendarOccurrence::class);
+        $share = fn () => $enqueue->enqueue($this->org, $this->owner, $occurrence['id'], 1, $this->generation);
+        $this->rejects(404, $share);
+        self::assertSame(0, DB::table('personal_calendar_outbox')->count());
+        self::assertSame(0, DB::table('jobs')->count());
+        config(['integrations-google-calendar.enabled' => true]);
+        DB::beginTransaction();
+        try {
+            $share();
+            self::assertSame(1, DB::table('personal_calendar_outbox')->count());
+            self::assertSame(1, DB::table('jobs')->count());
+        } finally {
+            DB::rollBack();
+        }
+        self::assertSame(0, DB::table('personal_calendar_outbox')->count());
+        self::assertSame(0, DB::table('jobs')->count());
+
+        $share();
+        $job = DB::table('jobs')->sole();
+        self::assertSame('personal-calendar', $job->queue);
+        self::assertStringNotContainsString('Private fixture title', $job->payload);
+        self::assertStringNotContainsString('fixture-worker-access', $job->payload);
+        $outbox = DB::table('personal_calendar_outbox')->sole();
+        config(['integrations-google-calendar.enabled' => false]);
+        Http::fake([]);
+        self::assertSame(0, Artisan::call('queue:work', ['connection' => 'personal_calendar_database', '--queue' => 'personal-calendar', '--once' => true]));
+        Http::assertNothingSent();
+        $this->assertDatabaseHas('personal_calendar_outbox', ['id' => $outbox->id, 'state' => 'pending']);
+        self::assertSame(0, DB::table('jobs')->count());
+
+        config(['integrations-google-calendar.enabled' => true]);
+        $share();
+        self::assertSame(1, DB::table('personal_calendar_outbox')->count());
+        self::assertSame(1, DB::table('jobs')->count());
+        Http::fake([$this->events().'?*' => fn (Request $request) => Http::response($request->data() + ['etag' => '"queued"'])]);
+        self::assertSame(0, Artisan::call('queue:work', ['connection' => 'personal_calendar_database', '--queue' => 'personal-calendar', '--once' => true]));
+        Http::assertSentCount(1);
+        $this->assertDatabaseHas('personal_calendar_outbox', ['id' => $outbox->id, 'state' => 'delivered']);
+        self::assertSame(0, DB::table('jobs')->count());
+    }
+
+    public function test_activation_changed_during_reconciliation_prevents_followup_mutation(): void
+    {
+        $this->connect(new CalendarTransportReceipt(CalendarTransportState::Confirmed, calendarId: self::CALENDAR));
+        $occ = $this->occurrence();
+        $first = $this->stage($occ['id'], 1);
+        Http::fake([$this->events().'?*' => fn (Request $request) => Http::response($request->data() + ['etag' => '"event-v1"'])]);
+        self::assertSame(CalendarTransportState::Confirmed, $this->deliver($first));
+
+        app(PersonalTodos::class)->editOccurrence($this->org, $this->membership, $occ['id'], 1, 'Changed private title', now('UTC')->addDay()->toDateString());
+        config(['integrations-google-calendar.enabled' => true]);
+        app(EnqueuePersonalCalendarOccurrence::class)->enqueue($this->org, $this->owner, $occ['id'], 2, $this->generation);
+        $map = DB::table('personal_calendar_event_maps')->sole();
+        Http::fake([$this->events().'/'.$map->event_id.'?*' => function (Request $request) use ($map, $occ) {
+            self::assertSame('GET', $request->method());
+            config(['integrations-google-calendar.enabled' => false]);
+
+            return Http::response([
+                'id' => $map->event_id, 'etag' => '"event-v1"', 'summary' => 'Workspace task',
+                'start' => ['date' => $occ['due_on']], 'end' => ['date' => now('UTC')->addDay()->toDateString()],
+                'extendedProperties' => ['private' => ['ecOriginV1' => $map->owner_marker]],
+            ]);
+        }]);
+
+        self::assertSame(0, Artisan::call('queue:work', ['connection' => 'personal_calendar_database', '--queue' => 'personal-calendar', '--once' => true]));
+        Http::assertSentCount(1);
+        Http::assertNotSent(fn (Request $request): bool => $request->method() === 'PATCH');
+        $this->assertDatabaseHas('personal_calendar_event_maps', ['id' => $map->id, 'confirmed_version' => 1, 'last_etag' => '"event-v1"']);
+        $this->assertDatabaseHas('personal_calendar_outbox', ['map_id' => $map->id, 'local_version' => 2, 'state' => 'running']);
+        self::assertSame(0, DB::table('jobs')->count());
     }
 
     private function connect(CalendarTransportReceipt $receipt, bool $expireAccess = false): void

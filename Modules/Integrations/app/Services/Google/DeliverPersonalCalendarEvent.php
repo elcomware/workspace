@@ -15,7 +15,7 @@ use Modules\Integrations\Models\PersonalCalendarProvision;
 use Modules\Integrations\Models\PersonalGoogleCalendarConnection;
 
 /**
- * Explicit internal single-job runner; no queue registration, cron, routes, or calendar creation.
+ * Internal single-job runner; queued callers supply the activation fence. No routes or calendar creation.
  * Ambiguous mutation and expired lease are never automatically retried or reclaimed.
  */
 final class DeliverPersonalCalendarEvent
@@ -26,8 +26,9 @@ final class DeliverPersonalCalendarEvent
         private readonly PersonalGoogleCalendarTransport $transport,
     ) {}
 
-    public function deliver(Organization $organization, User $owner, int $jobId): CalendarTransportState
+    public function deliver(Organization $organization, User $owner, int $jobId, ?\Closure $activationFence = null): CalendarTransportState
     {
+        $activationFence?->__invoke();
         if (DB::transactionLevel() !== 0) {
             throw new LogicException('Calendar dispatch cannot run inside a database transaction.');
         }
@@ -65,6 +66,7 @@ final class DeliverPersonalCalendarEvent
         if (! is_string($access) || $data['grant']->access_expires_at?->gt(now()->addSeconds(30)) !== true) {
             $refresh = $data['grant']->refresh_token;
             abort_unless(is_string($refresh) && $refresh !== '', 409);
+            $activationFence?->__invoke();
             $rotated = $this->oauth->refresh($refresh, $data['binding']);
             if ($rotated === null) {
                 return $this->persist($organization, $owner, $jobId, $digest, new CalendarTransportReceipt(CalendarTransportState::Reauthorize));
@@ -82,7 +84,8 @@ final class DeliverPersonalCalendarEvent
             $access = $rotated->accessToken;
         }
 
-        $beforeRequest = function () use ($fence, $access, $data): void {
+        $beforeRequest = function () use ($fence, $access, $data, $activationFence): void {
+            $activationFence?->__invoke();
             $live = $fence();
             abort_unless($live['binding'] === $data['binding'] && $live['calendar'] === $data['calendar']
                 && $live['etag'] === $data['etag'] && is_string($live['grant']->access_token)

@@ -44,6 +44,16 @@ return [
             'after_commit' => false,
         ],
 
+        // Explicit personal calendar opt-in requires outbox and queue insertion in one local transaction.
+        'personal_calendar_database' => [
+            'driver' => 'database',
+            'connection' => null,
+            'table' => 'jobs',
+            'queue' => 'personal-calendar',
+            'retry_after' => 120,
+            'after_commit' => false,
+        ],
+
         'beanstalkd' => [
             'driver' => 'beanstalkd',
             'host' => env('BEANSTALKD_QUEUE_HOST', 'localhost'),
