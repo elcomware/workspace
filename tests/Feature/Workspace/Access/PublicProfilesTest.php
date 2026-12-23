@@ -23,7 +23,7 @@ it('publishes ordered custom profiles and keeps drafts and unsafe links out of t
     $save($links, false)->assertSessionHasNoErrors();
     get('/work/elcomware-studio/access')->assertInertia(fn ($page) => $page->where('contact.draft.socials', $links)->where('contact.published.socials', [$legacy]));
     $save($links, true)->assertSessionHasNoErrors();
-    get('/')->assertInertia(fn ($page) => $page->where('contact.socials', $links));
+    get('/en/')->assertInertia(fn ($page) => $page->where('contact.socials', $links));
     foreach (['javascript:alert(1)', 'https://user:pwd@example.org/page', 'http://example.org/'] as $url) {
         $save([['label' => 'Profile', 'url' => $url]], true)->assertSessionHasErrors();
     }
@@ -45,7 +45,7 @@ it('keeps setup placeholders in the staff contact editor rather than the public 
     put($path, compact('contact') + ['publish' => true])->assertSessionHasNoErrors();
     get('/work/elcomware-studio/access')->assertInertia(fn ($page) => $page->where('contact.published.address', $contact['address'])->where('contact.published.phone', $contact['phone'])->where('contact.published.email', $contact['email']));
     foreach (['en', 'fr'] as $language) {
-        get($language === 'en' ? '/' : '/fr/')->assertInertia(fn ($page) => $page->where('contact.address', 'Lomé, Togo')->where('contact.phone', '')->where('contact.email', ''));
+        get('/'.$language.'/')->assertInertia(fn ($page) => $page->where('contact.address', 'Lomé, Togo')->where('contact.phone', '')->where('contact.email', ''));
     }
     $updated = ['organisation' => 'Studio', 'address' => "Avenue de la Paix\nLomé, Togo", 'phone' => '+228 90 12 34 56', 'email' => 'hello@example.org'];
     put($path, ['contact' => $updated, 'publish' => false])->assertSessionHasNoErrors();

@@ -73,7 +73,7 @@ it('renders the published home order and settings without leaking later drafts o
     [$org, $actor] = publicBuilderStudio();
     $page = app(CreateBuilderPage::class)->handle($org, $actor, 'Start', 'Accueil', 'landing', []);
     $page->update(['template' => 'front', 'kind' => 'landing']);
-    get('/')->assertInertia(fn ($view) => $view->where('homepage', null));
+    get('/en/')->assertInertia(fn ($view) => $view->where('homepage', null));
     $page->routes()->update(['path' => '/']);
     $blocks = [];
     foreach (['journal', 'hero', 'tools', 'services', 'story', 'band'] as $key) {
@@ -93,7 +93,7 @@ it('renders the published home order and settings without leaking later drafts o
         ->toHaveKey('publicHome', true)->not->toHaveKey('publicSlug');
 
     foreach (['en', 'fr'] as $language) {
-        get(($language === 'en' ? '/' : '/fr/').'?layout-preview=synthetic-preview')
+        get('/'.$language.'/?layout-preview=synthetic-preview')
             ->assertOk()
             ->assertSee('<meta name="robots" content="noindex">', false)
             ->assertDontSee('INTERNAL-B4W-SYNTHETIC-TARGET')
@@ -105,14 +105,14 @@ it('renders the published home order and settings without leaking later drafts o
     expect($screen->forOrganization($org, $actor)['pages'][0])->not->toHaveKey('publicHome');
     config(['app.public_site_organization' => $org->slug]);
 
-    get('/')->assertDontSee('INTERNAL-B4W-SYNTHETIC-TARGET');
+    get('/en/')->assertDontSee('INTERNAL-B4W-SYNTHETIC-TARGET');
     get('/fr/')->assertInertia(fn ($view) => $view->component('welcome')->has('homepage.blocks', 10)
         ->where('homepage.blocks.0.section', 'journal')->where('homepage.blocks.1.section', 'hero')
         ->where('homepage.blocks.6.fr.title', 'Publié')->where('homepage.blocks.6.anchor', 'text')
         ->where('homepage.blocks.7.align', 'center')->where('homepage.blocks.8.spacing', 'compact')
         ->where('homepage.blocks.9.kind', 'download'));
     $save->handle($org, $actor, $page, null, $blocks, true);
-    get('/')->assertInertia(fn ($view) => $view->has('homepage.blocks', 9)->where('homepage.blocks.0.section', 'hero'));
+    get('/en/')->assertInertia(fn ($view) => $view->has('homepage.blocks', 9)->where('homepage.blocks.0.section', 'hero'));
 });
 
 it('limits native homepage preview to the configured tenant first site exact home route and retains internal preview authorization', function () {

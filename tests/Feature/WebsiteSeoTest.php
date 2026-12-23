@@ -18,12 +18,12 @@ it('renders canonical and real alternates in initial HTML using the configured o
         ->assertDontSee('<link rel="canonical" href="https://attacker.example.test', false)
         ->assertDontSee('/fr/contact/?campaign=', false);
 
-    $this->get('/')
+    $this->get('/en/')
         ->assertOk()
-        ->assertSee('<link rel="canonical" href="https://public.example.test/">', false)
-        ->assertSee('<link rel="alternate" hreflang="en" href="https://public.example.test/">', false)
+        ->assertSee('<link rel="canonical" href="https://public.example.test/en/">', false)
+        ->assertSee('<link rel="alternate" hreflang="en" href="https://public.example.test/en/">', false)
         ->assertSee('<link rel="alternate" hreflang="fr" href="https://public.example.test/fr/">', false)
-        ->assertSee('<link rel="alternate" hreflang="x-default" href="https://public.example.test/">', false);
+        ->assertSee('<link rel="alternate" hreflang="x-default" href="https://public.example.test/en/">', false);
 
     $this->get('/en/about/?layout-preview=synthetic')
         ->assertOk()
@@ -54,11 +54,11 @@ it('lists only fixed public routes in a well-formed sitemap', function () {
     foreach ($xml->url as $route) {
         $urls[] = (string) $route->loc;
     }
-    expect($urls)->toContain('https://public.example.test/', 'https://public.example.test/fr/', 'https://public.example.test/fr/services/identity/')
-        ->and($urls)->not->toContain('https://public.example.test/en/', 'https://public.example.test/en/brief/', 'https://public.example.test/en/page/')
+    expect($urls)->toContain('https://public.example.test/en/', 'https://public.example.test/fr/', 'https://public.example.test/fr/services/identity/')
+        ->and($urls)->not->toContain('https://public.example.test/', 'https://public.example.test/en/brief/', 'https://public.example.test/en/page/')
         ->and(count($urls))->toBe(count(array_unique($urls)));
     foreach ($urls as $url) {
-        expect($url)->toMatch('~^https://public\.example\.test/(?:en/([a-z-]+/)+|fr/([a-z-]+/)*)?$~')
+        expect($url)->toMatch('~^https://public\.example\.test/(en|fr)/([a-z-]+/)*$~')
             ->not->toContain('/preview/', '/workspaces/', '/portal/');
     }
 });
@@ -73,17 +73,17 @@ it('does not use an invalid configured origin or fall back to the request host',
     $this->get('/sitemap.xml')->assertServiceUnavailable();
 });
 
-it('keeps the established root home and canonical French slash address', function () {
+it('redirects the root to symmetric locale homes', function () {
     config(['app.url' => 'https://public.example.test', 'inertia.ssr.enabled' => false]);
 
-    foreach (['/en', '/en/'] as $old) {
-        $this->get($old)->assertStatus(301)->assertHeader('Location', '/');
-    }
-    $this->get('/en/?utm_source=launch')->assertStatus(301)->assertHeader('Location', '/?utm_source=launch');
+    $this->get('/')->assertStatus(301)->assertHeader('Location', '/en/');
+    $this->get('/?utm_source=launch')->assertStatus(301)->assertHeader('Location', '/en/?utm_source=launch');
+    $this->get('/en')->assertOk()->assertSee('<link rel="canonical" href="https://public.example.test/en/">', false);
     $this->get('/fr')->assertOk()->assertSee('<link rel="canonical" href="https://public.example.test/fr/">', false);
+    $this->get('/en/')->assertOk()->assertSee('<link rel="canonical" href="https://public.example.test/en/">', false);
     $this->get('/fr/')->assertOk()
         ->assertSee('<link rel="canonical" href="https://public.example.test/fr/">', false)
-        ->assertSee('<link rel="alternate" hreflang="en" href="https://public.example.test/">', false);
+        ->assertSee('<link rel="alternate" hreflang="en" href="https://public.example.test/en/">', false);
     $this->get('/?layout-preview=synthetic-preview')->assertOk()
         ->assertSee('<meta name="robots" content="noindex">', false)
         ->assertDontSee('<link rel="canonical"', false);

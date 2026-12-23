@@ -88,13 +88,9 @@ final class WebsiteController
 
     public function home(Request $request, string $lang = 'en'): Response|HttpResponse
     {
-        // Keep legacy editor previews renderable and noindexed. Normal visitors
-        // retain the already published English apex. French aliases keep
-        // their existing response with a trailing-slash canonical.
-        $target = match (true) {
-            $lang === 'en' && in_array($request->getPathInfo(), ['/en', '/en/'], true) => '/',
-            default => null,
-        };
+        // Both languages have the same public URL convention. Preserve legacy
+        // apex links, trailing-slash aliases and renderable noindexed previews.
+        $target = $request->getPathInfo() === '/' ? '/en/' : null;
         if ($target !== null && ! $request->has('layout-preview')) {
             $query = $request->getQueryString();
 

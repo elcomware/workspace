@@ -37,7 +37,7 @@ final readonly class PublicSiteSeo
 
     public static function path(string $language, string $path): string
     {
-        return $language === 'en' && $path === '' ? '/' : '/'.$language.'/'.($path === '' ? '' : $path.'/');
+        return '/'.$language.'/'.($path === '' ? '' : $path.'/');
     }
 
     /** @param list<string> $publishedLanguages */

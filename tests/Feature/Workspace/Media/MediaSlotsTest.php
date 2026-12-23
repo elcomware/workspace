@@ -177,7 +177,7 @@ it('resolves downloads per locale and serves them under their real file name', f
     $this->get('/media/slot/site.download.letterhead.xx')->assertNotFound();
 
     // The batch reaches every page as a shared prop, once per request.
-    $page = $this->get('/')->viewData('page');
+    $page = $this->get('/en/')->viewData('page');
     expect($page['props']['mediaSlots'])->toHaveKey('site.download.letterhead.en')
         ->and($page['props']['mediaSlots']['site.download.letterhead.fr']['name'])->toBe('letterhead-fr.docx');
     File::deleteDirectory($assets);
