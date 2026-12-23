@@ -5,6 +5,7 @@ namespace Modules\Delivery\Services;
 use App\Contracts\Finance\ProjectExpenses;
 use App\Contracts\Media\MediaSpaces;
 use App\Models\Organization;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Modules\Delivery\Models\Project;
 
@@ -12,11 +13,13 @@ final class PortfolioData
 {
     /**
      * @param  list<string>|null  $ids
+     * @param  Collection<int,Project>|null  $pageProjects
      * @return array<string,mixed>
      */
-    public function forOrganization(Organization $org, ?int $selected, ?array $ids = null, bool $showJournal = false, bool $includeOutsidePage = true): array
+    public function forOrganization(Organization $org, ?int $selected, ?array $ids = null, bool $showJournal = false, bool $includeOutsidePage = true, ?Collection $pageProjects = null): array
     {
-        $projects = Project::where('organization_id', $org->id)->when($ids !== null, fn ($q) => $q->whereKey($ids))->with(['phases', 'baselines', 'tasks'])->get();
+        $projects = $this->matchingPageGraph($org, $selected, $ids, $pageProjects)
+            ?? Project::where('organization_id', $org->id)->when($ids !== null, fn ($q) => $q->whereKey($ids))->with(['phases', 'baselines', 'tasks'])->get();
         $otherProjects = $ids === null || ! $includeOutsidePage ? [] : $this->outsidePage($org->id, $ids);
         $ids = $projects->modelKeys();
         $directory = DB::table('delivery_records')->whereIn('project_id', $ids)->where('kind', '!=', 'Process')->orderBy('title')->get(['project_id', 'id', 'title', 'kind'])->groupBy('project_id');
@@ -116,6 +119,28 @@ final class PortfolioData
         }
 
         return ['otherProjects' => $otherProjects, 'processNames' => array_column(RegisterData::processes(), 4, 0), 'performance' => $stats, 'space' => $space, 'templates' => DB::table('delivery_templates')->where('organization_id', $org->id)->get(['id', 'name'])];
+    }
+
+    /**
+     * @param  list<string>|null  $ids
+     * @param  Collection<int,Project>|null  $graph
+     * @return Collection<int,Project>|null
+     */
+    private function matchingPageGraph(Organization $org, ?int $selected, ?array $ids, ?Collection $graph): ?Collection
+    {
+        if ($selected !== null || $ids === null || $graph === null || count($ids) !== $graph->count()) {
+            return null;
+        }
+        $keys = array_fill_keys(array_map(static fn (string $id): string => 'p:'.$id, $ids), true);
+        foreach ($graph as $project) {
+            if ($project->organization_id !== $org->id || ! isset($keys['p:'.$project->id])
+                || ! $project->relationLoaded('tasks') || ! $project->relationLoaded('baselines')) {
+                return null;
+            }
+            unset($keys['p:'.$project->id]);
+        }
+
+        return $keys === [] ? $graph->loadMissing('phases') : null;
     }
 
     /**

@@ -37,6 +37,11 @@ final class DeliveryDashboardData
     /** @return array<string, mixed> */
     public function forOrganization(Organization $organization, Membership $membership, ?string $view = null, ?int $projectId = null): array
     {
+        return $this->read($organization, $membership, $view, $projectId)->props;
+    }
+
+    public function read(Organization $organization, Membership $membership, ?string $view = null, ?int $projectId = null): DeliveryDashboardResult
+    {
         $names = $this->members->displayNames($organization->id);
         $clients = $this->accounts->names($organization->id);
 
@@ -166,7 +171,7 @@ final class DeliveryDashboardData
 
         $permissions = $this->access->effectivePermissionCodes($membership);
 
-        return [
+        return new DeliveryDashboardResult([
             'organization' => [
                 'id' => $organization->id,
                 'name' => $organization->name,
@@ -187,7 +192,7 @@ final class DeliveryDashboardData
                 'open_tasks' => $openTasks,
                 'published_deliverables' => $published,
             ],
-        ];
+        ], $page !== null ? $projects : null);
     }
 
     /** @return array<string, mixed> */

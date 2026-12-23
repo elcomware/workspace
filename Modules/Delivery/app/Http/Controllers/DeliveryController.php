@@ -47,7 +47,8 @@ final class DeliveryController
         $view = in_array($view, ['board', 'control', 'client', 'mine'], true) ? $view : 'projects';
         $projectId = $request->filled('project') ? $request->integer('project') : null;
 
-        $props = $data->forOrganization($organization, $membership, $view, $projectId);
+        $dashboard = $data->read($organization, $membership, $view, $projectId);
+        $props = $dashboard->props;
         $props['view'] = $view;
         $props['projectId'] = $projectId !== null ? (string) $projectId : '';
 
@@ -78,7 +79,7 @@ final class DeliveryController
             $props['control'] = $project instanceof Project ? $control->forProject($organization, $membership, $project) : null;
         }
 
-        return Inertia::render('delivery/index', $props + app(PortfolioData::class)->forOrganization($organization, $projectId, $props['portfolioPage']['ids'] ?? null, $projectId !== null && $this->access->hasPermission($request->user(), $organization, 'finance.manage'), includeOutsidePage: false));
+        return Inertia::render('delivery/index', $props + app(PortfolioData::class)->forOrganization($organization, $projectId, $props['portfolioPage']['ids'] ?? null, $projectId !== null && $this->access->hasPermission($request->user(), $organization, 'finance.manage'), includeOutsidePage: false, pageProjects: $dashboard->portfolioProjects));
     }
 
     public function storeProject(Request $request, Organization $organization, CreateProject $action): RedirectResponse
