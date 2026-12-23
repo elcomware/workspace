@@ -41,3 +41,14 @@ it('retains the original observation weights and refuses incompatible scalar dat
     $rows[0]['reducer'] = 'latest';
     expect(IndicatorPeriodResult::actual($rows, 'Average', '2026-01-01', '2026-03-31', '2026-04-01'))->toBeNull();
 });
+
+it('returns the exact selected row indexes alongside a result', function () {
+    $rows = [
+        ['start' => '2026-01-01', 'end' => '2026-01-01', 'actual' => '30.000000', 'numerator' => null, 'denominator' => null, 'reducer' => 'latest'],
+        ['start' => '2026-02-01', 'end' => '2026-02-01', 'actual' => '0.000000', 'numerator' => null, 'denominator' => null, 'reducer' => 'latest'],
+        ['start' => '2026-03-01', 'end' => '2026-03-31', 'actual' => null, 'numerator' => null, 'denominator' => null, 'reducer' => 'latest'],
+    ];
+    expect(IndicatorPeriodResult::resolved($rows, 'Latest', '2026-01-01', '2026-03-31', '2026-03-15'))->toBe(['actual' => '0.000000', 'selected' => [1]])
+        ->and(IndicatorPeriodResult::resolved($rows, 'Average', '2026-01-01', '2026-03-31', '2026-03-15'))->toBe(['actual' => '15.000000', 'selected' => [0, 1]])
+        ->and(IndicatorPeriodResult::resolved($rows, 'Total', '2026-01-01', '2026-03-31', '2026-03-31'))->toBe(['actual' => null, 'selected' => []]);
+});

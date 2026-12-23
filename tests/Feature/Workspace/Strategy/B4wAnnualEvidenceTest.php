@@ -81,6 +81,18 @@ final class B4wAnnualEvidenceTest extends TestCase
             ->and($preview['period_end'])->toBe('2026-12-31')
             ->and($count)->toBeLessThanOrEqual(15)
             ->and(json_encode($preview))->not->toContain('Do not disclose private notes');
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $captured = $read->capture($org, $owner, $first);
+        $captureCount = count(DB::getQueryLog());
+        DB::disableQueryLog();
+        expect($captured['score'])->toBe($preview['score'])
+            ->and($captureCount)->toBe($count)
+            ->and($preview['basis'][$indicators['people']->id])->not->toHaveKey('observations')
+            ->and($captured['basis'][$indicators['people']->id]['observations'][0])->toMatchArray(['kind' => 'manual_measurement', 'value' => '100.000000'])
+            ->and($captured['basis'][$indicators['process']->id]['observations'][0])->toMatchArray(['kind' => 'key_result_checkin', 'value' => '100.000000'])
+            ->and(json_encode($captured))->not->toContain('Do not disclose private notes');
+        expect(fn () => $read->capture($org, $colleague, $first))->toThrow(AuthorizationException::class);
         $indicators['purpose']->update(['target' => '50']);
         $second = $plans->record($org, $owner, $annual->id, $first, $configuration);
         expect($read->preview($org, $owner, $second)['revision'])->toBe(2)
@@ -122,6 +134,9 @@ final class B4wAnnualEvidenceTest extends TestCase
             ->and($legacyPreview['basis'][$indicators['people']->id]['actual'])->toBe('100.000000')
             ->and($legacyPreview['score']['score'])->toBeNull()
             ->and($legacyCount)->toBe($count);
+        $legacyCapture = $read->capture($org, $owner, $first);
+        expect($legacyCapture['basis'][$indicators['process']->id]['observations'])->toBe([])
+            ->and($legacyCapture['basis'][$indicators['process']->id]['windows'])->toBe([]);
         $indicators['purpose']->update(['unit' => 'orders']);
         expect($read->preview($org, $owner, $first)['score']['score'])->toBeNull();
         $this->travelBack();
