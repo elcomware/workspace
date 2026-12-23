@@ -1,5 +1,6 @@
 <?php
 
+use App\Logging\OperationsLogFormatter;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
@@ -73,6 +74,17 @@ return [
             'replace_placeholders' => true,
         ],
 
+        // Intentional fixed-schema operator signal; no raw messages or context.
+        'production-operations' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/operations.log'),
+            'level' => 'error',
+            'max_files' => 14,
+            'permission' => 0640,
+            'locking' => true,
+            'formatter' => OperationsLogFormatter::class,
+        ],
+
         'monthly' => [
             'driver' => 'monthly',
             'path' => storage_path('logs/laravel.log'),
@@ -138,7 +150,11 @@ return [
         ],
 
         'emergency' => [
-            'path' => storage_path('logs/laravel.log'),
+            // Laravel's emergency fallback bypasses custom formatters.
+            // The Linux production profile must alert on log availability, not write raw fallback records.
+            'path' => env('APP_ENV') === 'production' && env('LOG_CHANNEL') === 'production-operations'
+                ? '/dev/null'
+                : storage_path('logs/laravel.log'),
         ],
 
     ],
