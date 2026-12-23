@@ -5,9 +5,15 @@ use App\Contracts\Sales\ClientAccounts;
 use App\Models\Membership;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Modules\Sales\Actions\EnsureDefaultPipeline;
+use Modules\Sales\Models\Account;
 use Modules\Sales\Models\Contact;
+use Modules\Sales\Models\Contract;
 use Modules\Sales\Models\Enquiry;
+use Modules\Sales\Models\Opportunity;
+use Modules\Sales\Models\PipelineStage;
 use Tests\TestCase;
 
 use function Pest\Laravel\actingAs;
@@ -32,6 +38,49 @@ it('pages filtered Sales contacts in the requested order', function () {
     $url = $base.'/sales?view=contacts&table='.urlencode((string) json_encode(['search' => 'studio', 'filters' => ['stage' => ['Contact']], 'page' => 2, 'perPage' => 1, 'sort' => ['key' => 'name', 'dir' => 'asc']]));
     get($url)->assertInertia(fn ($page) => $page->where('contactPage.state.total', 3)->where('contactPage.state.page', 2)->has('contactPage.ids', 1)->where('contactPage.ids.0', 'c'.$contact->id)->has('contacts', 1)->where('contacts.0.name', 'Gamma')->missing('duplicateChecks'));
 
+    // Same contacts-only page with the pipeline already initialized. Request
+    // stats explicitly because other partial reloads intentionally omit it.
+    $budgetHeaders = [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => Inertia\Inertia::getVersion(),
+        'X-Inertia-Partial-Component' => 'sales/index',
+        'X-Inertia-Partial-Data' => 'contactPage,contacts,leads,quotes,stats',
+    ];
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    try {
+        $budgetResponse = get($url, $budgetHeaders);
+        $statements = array_column(DB::getQueryLog(), 'query');
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
+    $budgetResponse->assertOk()
+        ->assertJsonPath('props.contactPage.state.total', 3)
+        ->assertJsonPath('props.contactPage.state.page', 2)
+        ->assertJsonPath('props.contactPage.ids.0', 'c'.$contact->id)
+        ->assertJsonCount(1, 'props.contacts')
+        ->assertJsonPath('props.contacts.0.name', 'Gamma')
+        ->assertJsonCount(0, 'props.leads')
+        ->assertJsonCount(0, 'props.quotes')
+        ->assertJsonPath('props.stats.open_forecast', '0.00')
+        ->assertJsonPath('props.stats.open_opportunities', 0)
+        ->assertJsonPath('props.stats.new_enquiries', 0)
+        ->assertJsonPath('props.stats.signed_contracts', 0);
+
+    $stats = array_values(array_filter($statements, static fn (string $sql): bool => str_contains($sql, 'open_forecast')
+        && str_contains($sql, 'open_opportunities')
+        && str_contains($sql, 'new_enquiries')
+        && str_contains($sql, 'signed_contracts')));
+    $emptyLeadReads = array_values(array_filter($statements, static fn (string $sql): bool => preg_match(
+        '/^select\s+\*\s+from\s+["\x60]?(?:opportunities|enquiries)["\x60]?\s+where\b[^;]*\b0\s*=\s*1\b/i',
+        $sql,
+    ) === 1));
+
+    expect($stats)->toHaveCount(1)
+        ->and($emptyLeadReads)->toBe([]);
+
     foreach (['gamma@studio.example', 'GAMMA@studio.example'] as $i => $address) {
         $latest = Enquiry::create([
             'organization_id' => $org->id, 'owner_id' => $owner->id, 'sender' => 'New name '.$i,
@@ -47,4 +96,45 @@ it('pages filtered Sales contacts in the requested order', function () {
         ->assertJsonPath('props.leads.0.name', 'New name 1')->assertJsonMissingPath('props.accounts');
     get($base.'/sales?view=contacts', array_merge($headers, ['X-Inertia-Partial-Data' => 'duplicateChecks']))
         ->assertOk()->assertJsonMissingPath('props.duplicateChecks');
+});
+
+it('keeps contact register totals scoped and excludes closed forecast', function () {
+    $user = User::factory()->create();
+    $organization = app(OrganizationProvisioning::class)->bootstrap($user, 'Sales totals', 'sales-totals');
+    $other = app(OrganizationProvisioning::class)->bootstrap(User::factory()->create(), 'Other sales', 'other-sales');
+    foreach ([$organization, $other] as $org) {
+        $owner = Membership::query()->where('organization_id', $org->id)->sole();
+        $pipeline = app(EnsureDefaultPipeline::class)->handle($org);
+        $stages = PipelineStage::query()->where('pipeline_id', $pipeline->id)->pluck('id', 'name');
+        $account = Account::create(['organization_id' => $org->id, 'owner_id' => $owner->id, 'name' => 'Client', 'kind' => 'client', 'status' => 'active']);
+        foreach (['Discovery' => '123.4567', 'Won' => '999.0000', 'Lost' => '444.0000'] as $stage => $forecast) {
+            Opportunity::create([
+                'organization_id' => $org->id, 'account_id' => $account->id, 'owner_id' => $owner->id,
+                'stage_id' => $stages[$stage], 'title' => $stage, 'needs' => '', 'outputs' => '',
+                'forecast' => $forecast, 'currency' => 'XOF',
+            ]);
+        }
+        foreach (['new', 'lost'] as $status) {
+            Enquiry::create([
+                'organization_id' => $org->id, 'owner_id' => $owner->id,
+                'sender' => 'Lead', 'channel' => 'email', 'status' => $status,
+                'received_at' => now(), 'needs' => 'Support', 'email' => 'lead@example.test',
+            ]);
+        }
+        Contract::create(['organization_id' => $org->id, 'account_id' => $account->id,
+            'reference' => 'TEST-'.$org->id, 'starts' => today(), 'signed_at' => now()]);
+    }
+
+    actingAs($user);
+    get('/work/sales-totals/sales?view=contacts')->assertOk();
+    get('/work/sales-totals/sales?view=contacts', [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => Inertia\Inertia::getVersion(),
+        'X-Inertia-Partial-Component' => 'sales/index',
+        'X-Inertia-Partial-Data' => 'stats',
+    ])->assertOk()
+        ->assertJsonPath('props.stats.open_forecast', '123.46')
+        ->assertJsonPath('props.stats.open_opportunities', 1)
+        ->assertJsonPath('props.stats.new_enquiries', 1)
+        ->assertJsonPath('props.stats.signed_contracts', 1);
 });
