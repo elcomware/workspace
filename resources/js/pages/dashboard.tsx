@@ -1,14 +1,13 @@
-import { Head, usePage } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { useT } from '@/lib/i18n';
-import { PersonalWork } from './dashboard/personal-work';
 import { Notebook } from './dashboard/notebook';
 import { Overview } from './dashboard/overview';
 import { RoleDesk } from './dashboard/role-desk';
 import type { DashboardProps } from './dashboard/types';
 
 /**
- * The prototype's office "overview" (director dashboard, or the role desk for
- * other members), "mine" (?view=mine) and the private notebook (?view=notebook).
+ * The director overview, staff role desk and private notebook. The server
+ * resolves My Work with a workspace to the separate personal desk entry.
  */
 export default function Dashboard({
     today,
@@ -17,11 +16,7 @@ export default function Dashboard({
     week,
     notes,
 }: DashboardProps) {
-    const { url } = usePage();
     const { t } = useT();
-    const task =
-        Number(new URLSearchParams(url.split('?')[1] ?? '').get('task')) ||
-        undefined;
     const title =
         view === 'mine'
             ? 'My work'
@@ -29,7 +24,7 @@ export default function Dashboard({
               ? 'Private notebook'
               : 'Dashboard';
 
-    if (view === 'notebook' || !workspace) {
+    if (view !== 'overview' || !workspace) {
         return (
             <>
                 <Head title={t(title)} />
@@ -41,13 +36,7 @@ export default function Dashboard({
     return (
         <>
             <Head title={t(title)} />
-            {view === 'mine' ? (
-                <PersonalWork
-                    panel={{ ...workspace, today }}
-                    focus={task}
-                    key={task}
-                />
-            ) : workspace.me.director ? (
+            {workspace.me.director ? (
                 <Overview {...workspace} today={today} />
             ) : (
                 <RoleDesk {...workspace} today={today} />
