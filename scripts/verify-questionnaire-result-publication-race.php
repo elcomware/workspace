@@ -33,7 +33,7 @@ if (! $app->environment('testing') || DB::getDriverName() !== 'pgsql' || DB::con
 $app->setLocale('en');
 
 if (($argv[1] ?? '') === 'worker') {
-    [$name,$orgId,$memberId,$targetId,$snapshotId,$priorId] = array_slice($argv, 2);
+    [$name, $orgId, $memberId, $targetId, $snapshotId, $priorId] = array_slice($argv, 2);
     DB::select('select set_config(?, ?, false)', ['application_name', $name]);
     try {
         $published = app(PublishQuestionnaireResult::class)->handle(Organization::findOrFail((int) $orgId), Membership::findOrFail((int) $memberId), (int) $targetId, (int) $snapshotId, $priorId === 'none' ? null : (int) $priorId, true, 'Synthetic reviewed publication');
@@ -85,7 +85,8 @@ $wait = function (string $prefix, int $expected): bool {
         $rows = DB::select("select distinct activity.application_name from pg_stat_activity as activity where activity.application_name like ? and activity.datname = current_database() and activity.wait_event_type = 'Lock'", [$prefix.'%']);
         if (count($rows) === $expected) {
             return true;
-        }usleep(25000);
+        }
+        usleep(25000);
     } while (microtime(true) < $until);
 
     return false;
@@ -95,7 +96,7 @@ $decode = function (Process $p): array {
         throw new RuntimeException($p->getErrorOutput().$p->getOutput());
     }
 
-return json_decode($p->getOutput(), true, 512, JSON_THROW_ON_ERROR);
+    return json_decode($p->getOutput(), true, 512, JSON_THROW_ON_ERROR);
 };
 $children = [];
 try {
@@ -131,7 +132,8 @@ try {
 } finally {
     while (DB::transactionLevel() > 0) {
         DB::rollBack();
-    }foreach ($children as $p) {
+    }
+    foreach ($children as $p) {
         if ($p->isRunning()) {
             $p->stop(0);
         }
