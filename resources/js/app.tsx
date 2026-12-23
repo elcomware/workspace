@@ -2,9 +2,6 @@ import { createInertiaApp } from '@inertiajs/react';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
-import AppLayout from '@/layouts/app-layout';
-import AuthLayout from '@/layouts/auth-layout';
-import SettingsLayout from '@/layouts/settings/layout';
 import type { ComponentType } from 'react';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Elcomware Workspace';
@@ -22,6 +19,48 @@ const pages = Object.fromEntries(
     ]),
 );
 
+function shell(name: string) {
+    if (
+        name === 'welcome' ||
+        name === 'publishing/public-page' ||
+        name === 'auth/login' ||
+        name.startsWith('site/') ||
+        name === 'portal/home' ||
+        name === 'portal/invitation' ||
+        name === 'portal/project'
+    )
+        return 'none';
+    if (name.startsWith('auth/')) return 'auth';
+    if (name.startsWith('settings/')) return 'settings';
+    return 'workspace';
+}
+
+// Load the required shell before Inertia renders or hydrates. Imported
+// component identities stay stable across pages, as with static imports.
+let appLayout: typeof import('@/layouts/app-layout').default | undefined;
+let authLayout: typeof import('@/layouts/auth-layout').default | undefined;
+let settingsLayout:
+    | typeof import('@/layouts/settings/layout').default
+    | undefined;
+
+async function loadShell(kind: ReturnType<typeof shell>) {
+    if (kind === 'auth' && !authLayout)
+        authLayout = (await import('@/layouts/auth-layout')).default;
+    if (kind === 'workspace' || kind === 'settings') {
+        await Promise.all([
+            appLayout ||
+                import('@/layouts/app-layout').then((m) => {
+                    appLayout = m.default;
+                }),
+            kind !== 'settings' ||
+                settingsLayout ||
+                import('@/layouts/settings/layout').then((m) => {
+                    settingsLayout = m.default;
+                }),
+        ]);
+    }
+}
+
 void createInertiaApp({
     resolve: async (name) => {
         const load = pages[name];
@@ -29,7 +68,8 @@ void createInertiaApp({
             throw new Error(`Inertia page not found: ${name}`);
         }
 
-        return (await load()).default;
+        const [page] = await Promise.all([load(), loadShell(shell(name))]);
+        return page.default;
     },
     title: (title) =>
         title
@@ -38,21 +78,15 @@ void createInertiaApp({
                 : `${title} - ${appName}`
             : appName,
     layout: (name) => {
-        switch (true) {
-            case name === 'welcome' ||
-                name === 'publishing/public-page' ||
-                name === 'auth/login' ||
-                name.startsWith('site/') ||
-                name === 'portal/home' ||
-                name === 'portal/invitation' ||
-                name === 'portal/project':
+        switch (shell(name)) {
+            case 'none':
                 return null;
-            case name.startsWith('auth/'):
-                return AuthLayout;
-            case name.startsWith('settings/'):
-                return [AppLayout, SettingsLayout];
+            case 'auth':
+                return authLayout!;
+            case 'settings':
+                return [appLayout!, settingsLayout!];
             default:
-                return AppLayout;
+                return appLayout!;
         }
     },
     strictMode: true,
