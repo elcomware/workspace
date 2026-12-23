@@ -53,10 +53,10 @@ export function PeriodsSection({ shared, base, data }: Props) {
     const years = [...grouped.entries()].sort(([a], [b]) => b.localeCompare(a));
     const who = (id: number | null) =>
         id === null
-            ? 'the system'
+            ? t('the system')
             : id === shared.meId
-              ? 'you'
-              : 'a team member';
+              ? t('you')
+              : t('a team member');
     const run = (id: number, fn: () => void) => {
         setActive(id);
         setError('');
@@ -66,8 +66,10 @@ export function PeriodsSection({ shared, base, data }: Props) {
     return (
         <div className="fw-page">
             <Panel
-                title="Fiscal periods"
-                description="Each month is open until you close it. A closed month cannot take new entries, so reports for it stay the same."
+                title={t('Fiscal periods')}
+                description={t(
+                    'Each month is open until you close it. A closed month cannot take new entries, so reports for it stay the same.',
+                )}
                 actions={
                     shared.canManage && (
                         <Button
@@ -77,8 +79,8 @@ export function PeriodsSection({ shared, base, data }: Props) {
                                 send('post', '/periods/next-year', {});
                             }}
                         >
-                            <CalendarPlus size={14} aria-hidden="true" /> Create
-                            next fiscal year
+                            <CalendarPlus size={14} aria-hidden="true" />{' '}
+                            {t('Create next fiscal year')}
                         </Button>
                     )
                 }
@@ -115,8 +117,8 @@ export function PeriodsSection({ shared, base, data }: Props) {
                                         <span>
                                             {p.entries}{' '}
                                             {p.entries === 1
-                                                ? 'entry'
-                                                : 'entries'}{' '}
+                                                ? t('entry')
+                                                : t('entries')}{' '}
                                             · {money(p.posted)}
                                         </span>
                                         <span>
@@ -127,8 +129,8 @@ export function PeriodsSection({ shared, base, data }: Props) {
                                                 >
                                                     {p.drafts}{' '}
                                                     {p.drafts === 1
-                                                        ? 'draft'
-                                                        : 'drafts'}
+                                                        ? t('draft')
+                                                        : t('drafts')}
                                                 </span>
                                             ) : null}{' '}
                                             <span
@@ -140,8 +142,10 @@ export function PeriodsSection({ shared, base, data }: Props) {
                                                 }
                                             >
                                                 {p.status === 'open'
-                                                    ? 'Open'
-                                                    : 'Closed'}
+                                                    ? t('Period status: Open')
+                                                    : t(
+                                                          'Period status: Closed',
+                                                      )}
                                             </span>
                                         </span>
                                         {shared.canManage &&
@@ -167,7 +171,7 @@ export function PeriodsSection({ shared, base, data }: Props) {
                                                         size={13}
                                                         aria-hidden="true"
                                                     />{' '}
-                                                    Close month
+                                                    {t('Close month')}
                                                 </Button>
                                             ) : (
                                                 <Button
@@ -182,7 +186,7 @@ export function PeriodsSection({ shared, base, data }: Props) {
                                                         size={13}
                                                         aria-hidden="true"
                                                     />{' '}
-                                                    Reopen
+                                                    {t('Reopen')}
                                                 </Button>
                                             ))}
                                     </div>
@@ -195,8 +199,12 @@ export function PeriodsSection({ shared, base, data }: Props) {
                                         <div className="fw-actions">
                                             <input
                                                 className="fw-input"
-                                                aria-label="Reason for reopening"
-                                                placeholder="Why is this month being reopened?"
+                                                aria-label={t(
+                                                    'Reason for reopening',
+                                                )}
+                                                placeholder={t(
+                                                    'Why is this month being reopened?',
+                                                )}
                                                 value={reason}
                                                 onChange={(e) =>
                                                     setReason(e.target.value)
@@ -227,14 +235,14 @@ export function PeriodsSection({ shared, base, data }: Props) {
                                                     )
                                                 }
                                             >
-                                                Reopen month
+                                                {t('Reopen month')}
                                             </Button>
                                             <Button
                                                 onClick={() =>
                                                     setReopening(null)
                                                 }
                                             >
-                                                Cancel
+                                                {t('Cancel')}
                                             </Button>
                                         </div>
                                     )}
@@ -244,17 +252,19 @@ export function PeriodsSection({ shared, base, data }: Props) {
                 ))}
                 {data.periods.length === 0 && (
                     <p className="fw-empty">
-                        No periods yet. Create the fiscal year to start posting.
+                        {t(
+                            'No periods yet. Create the fiscal year to start posting.',
+                        )}
                     </p>
                 )}
             </Panel>
             <Panel
-                title="History"
-                description="Who closed or reopened a month, and why."
+                title={t('History')}
+                description={t('Who closed or reopened a month, and why.')}
             >
                 {data.history.length === 0 ? (
                     <p className="fw-empty">
-                        Nothing has been closed or reopened yet.
+                        {t('Nothing has been closed or reopened yet.')}
                     </p>
                 ) : (
                     <ul className="fw-list">
@@ -262,10 +272,17 @@ export function PeriodsSection({ shared, base, data }: Props) {
                             <li key={e.id}>
                                 <div>
                                     <strong>
-                                        {f.monthYear(e.starts)} {e.action}
+                                        {f.monthYear(e.starts)}{' '}
+                                        {e.action === 'closed'
+                                            ? t('Period status: Closed')
+                                            : e.action === 'reopened'
+                                              ? t('Period status: Reopened')
+                                              : e.action}
                                     </strong>
                                     <small>
-                                        By {who(e.actorId)}
+                                        {t('By :actor', {
+                                            actor: who(e.actorId),
+                                        })}
                                         {e.reason ? ' · ' + e.reason : ''}
                                     </small>
                                 </div>

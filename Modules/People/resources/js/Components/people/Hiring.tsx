@@ -24,6 +24,7 @@ const candidateStatus = (j: Job) =>
 
 export function Hiring({ c, board }: { c: Ctx; board: boolean }) {
     const { hr } = c;
+    const f = useFormat();
     const { t } = useT();
     const positionStatusLabel = (status: string) =>
         status === 'Open'
@@ -212,7 +213,7 @@ export function Hiring({ c, board }: { c: Ctx; board: boolean }) {
                     {back}
                 </div>
                 <p className="suite-muted">
-                    Record an application received for this role.
+                    {t('Record an application received for this role.')}
                 </p>
                 <form
                     className="suite-form"
@@ -249,11 +250,11 @@ export function Hiring({ c, board }: { c: Ctx; board: boolean }) {
                     }}
                 >
                     <label>
-                        Applicant name
+                        {t('Applicant name')}
                         <input required name="name" />
                     </label>
                     <label>
-                        Email address
+                        {t('Email address')}
                         <input required type="email" name="email" />
                     </label>
                     <label>
@@ -268,13 +269,13 @@ export function Hiring({ c, board }: { c: Ctx; board: boolean }) {
                         CV or portfolio reference
                         <input
                             name="portfolio"
-                            placeholder="Record ID or link"
+                            placeholder={t('Record ID or link')}
                         />
                     </label>
                     {error && <p role="alert">{error}</p>}
                     <div className="wide">
                         <button className="suite-btn primary">
-                            Record application
+                            {t('Record application')}
                         </button>
                     </div>
                 </form>
@@ -289,7 +290,7 @@ export function Hiring({ c, board }: { c: Ctx; board: boolean }) {
                         className="suite-btn"
                         onClick={() => visit('list', job.id)}
                     >
-                        Other applicants
+                        {t('Other applicants')}
                     </button>
                 </div>
                 <ReviewCandidate
@@ -317,8 +318,9 @@ export function Hiring({ c, board }: { c: Ctx; board: boolean }) {
                 </div>
                 {!c.jobs.some(openJob) && (
                     <div className="suite-card">
-                        No positions are open. Published opportunities appear
-                        here until their closing date.
+                        {t(
+                            'No positions are open. Published opportunities appear here until their closing date.',
+                        )}
                     </div>
                 )}
                 <div className="suite-grid">
@@ -330,21 +332,23 @@ export function Hiring({ c, board }: { c: Ctx; board: boolean }) {
                             <h3>{r.title}</h3>
                             <p className="hr-preserve">{r.description}</p>
                             <p>
-                                Interviews ·{' '}
+                                {t('Interviews')} ·{' '}
                                 {r.stages.map((s) => s.name).join(' → ')}
                             </p>
                             <p className="suite-muted">
                                 {r.closing
-                                    ? 'Apply by ' + r.closing
-                                    : 'Open until filled'}{' '}
-                                · Apply on the careers page.
+                                    ? t('Apply by :date', {
+                                          date: f.date(r.closing),
+                                      })
+                                    : t('Open until filled')}{' '}
+                                {t('· Apply on the careers page.')}
                             </p>
                             {hr && (
                                 <button
                                     className="suite-btn primary"
                                     onClick={() => visit('apply', r.id)}
                                 >
-                                    Record application
+                                    {t('Record application')}
                                 </button>
                             )}
                         </article>
@@ -525,7 +529,7 @@ export function Hiring({ c, board }: { c: Ctx; board: boolean }) {
                                 onClick={() => visit('apply', job.id)}
                             >
                                 <BriefcaseBusiness size={16} />
-                                Record application
+                                {t('Record application')}
                             </button>
                         )}
                     </div>

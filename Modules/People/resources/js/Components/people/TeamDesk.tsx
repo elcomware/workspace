@@ -27,6 +27,13 @@ const dueDate = (formatter: Formatter, date: string) =>
 export function TeamDesk({ c }: { c: Ctx }) {
     const formatter = useFormat();
     const { t } = useT();
+    const translate = t;
+    const taskStatus = (value: string) =>
+        value === 'Review'
+            ? t('Team task: In review')
+            : ['To do', 'In progress', 'Blocked', 'Done'].includes(value)
+              ? t(value)
+              : value;
     const views = [
         ['Assignments', t('Assignments'), ListChecks],
         ['Workload', t('Workload'), ChartNoAxesColumn],
@@ -155,8 +162,8 @@ export function TeamDesk({ c }: { c: Ctx }) {
                         <h2>Open work across sprints</h2>
                         <div className="td-summary">
                             {countChip('people', list.length)}
-                            {countChip('open', open.length)}
-                            {countChip('blocked', 0)}
+                            {countChip(t('open tasks label'), open.length)}
+                            {countChip(t('blocked tasks label'), 0)}
                         </div>
                     </div>
                     <DataTable
@@ -263,7 +270,7 @@ export function TeamDesk({ c }: { c: Ctx }) {
                                 }}
                             >
                                 <UsersRound size={19} />
-                                <strong>Whole team</strong>
+                                <strong>{t('Whole team')} </strong>
                                 <small>{list.length}</small>
                             </button>
                             {roster.map((m) => (
@@ -291,29 +298,29 @@ export function TeamDesk({ c }: { c: Ctx }) {
                                 </button>
                             ))}
                             {!roster.length && (
-                                <p>No matches. Try another name.</p>
+                                <p>{t('No matches. Try another name.')} </p>
                             )}
                         </div>
                         <small className="td-key">
-                            Open points · highest first
+                            {t('Open points · highest first')}
                         </small>
                     </aside>
                     <section
                         className="td-panel"
-                        aria-label="Assignment details"
+                        aria-label={t('Assignment details')}
                     >
                         <div className="suite-head">
-                            <h2>Assignments</h2>
+                            <h2>{t('Assignments')} </h2>
                             <div className="suite-row td-filters">
                                 <select
-                                    aria-label="Filter by member"
+                                    aria-label={t('Filter by member')}
                                     className="td-mobile"
                                     value={selected?.id ?? ''}
                                     onChange={(e) =>
                                         pick(Number(e.target.value) || null)
                                     }
                                 >
-                                    <option value="">Whole team</option>
+                                    <option value="">{t('Whole team')} </option>
                                     {list.map((m) => (
                                         <option key={m.id} value={m.id}>
                                             {m.name}
@@ -321,7 +328,7 @@ export function TeamDesk({ c }: { c: Ctx }) {
                                     ))}
                                 </select>
                                 <select
-                                    aria-label="Filter assignments"
+                                    aria-label={t('Filter assignments')}
                                     value={status}
                                     onChange={(e) => filter(e.target.value)}
                                 >
@@ -332,7 +339,11 @@ export function TeamDesk({ c }: { c: Ctx }) {
                                         'Done',
                                         'All',
                                     ].map((key) => (
-                                        <option key={key}>{key}</option>
+                                        <option key={key} value={key}>
+                                            {key === 'Open'
+                                                ? t('Open assignments')
+                                                : t(key)}
+                                        </option>
                                     ))}
                                 </select>
                             </div>
@@ -346,25 +357,27 @@ export function TeamDesk({ c }: { c: Ctx }) {
                                     {selected.name}
                                 </button>
                             ) : (
-                                <strong>Whole team</strong>
+                                <strong>{t('Whole team')} </strong>
                             )}
-                            {countChip('open', statuses.length)}
+                            {countChip(t('open tasks label'), statuses.length)}
                             {countChip(
                                 'pts',
                                 statuses.reduce((n, t) => n + t.points, 0),
                             )}
-                            {countChip('blocked', 0)}
+                            {countChip(t('blocked tasks label'), 0)}
                         </div>
                         <DataTable
                             key={(selected?.id ?? '') + status}
-                            title="Tasks"
+                            title={t('Tasks')}
                             pageSize={5}
                             rows={shown}
-                            empty="No matching assignments. Choose another member or status."
+                            empty={t(
+                                'No matching assignments. Choose another member or status.',
+                            )}
                             columns={[
                                 {
                                     key: 'task',
-                                    label: 'Task',
+                                    label: t('Task'),
                                     value: (t) => t.title,
                                     render: (t) => (
                                         <div className="td-task">
@@ -384,13 +397,15 @@ export function TeamDesk({ c }: { c: Ctx }) {
                                 },
                                 {
                                     key: 'status',
-                                    label: 'Status',
+                                    label: t('Status'),
                                     value: (t) => t.status,
                                     filter: true,
+                                    facetLabel: taskStatus,
+                                    render: (task) => taskStatus(task.status),
                                 },
                                 {
                                     key: 'due',
-                                    label: 'Due',
+                                    label: t('Due'),
                                     value: (t) => t.due,
                                     render: (t) => (
                                         <span
@@ -413,13 +428,16 @@ export function TeamDesk({ c }: { c: Ctx }) {
                                 },
                                 {
                                     key: 'owner',
-                                    label: 'Assigned to',
+                                    label: t('Assigned to'),
                                     value: (t) => c.member(t.assignee),
                                     filter: true,
                                     render: (t) => (
                                         <select
                                             className="td-owner"
-                                            aria-label={'Assign ' + t.title}
+                                            aria-label={translate(
+                                                'Assign :task',
+                                                { task: t.title },
+                                            )}
                                             value={t.assignee ?? ''}
                                             disabled={saving || !assign}
                                             onChange={(e) =>
@@ -428,7 +446,7 @@ export function TeamDesk({ c }: { c: Ctx }) {
                                         >
                                             {t.assignee === null && (
                                                 <option value="">
-                                                    Unassigned
+                                                    {translate('Unassigned')}
                                                 </option>
                                             )}
                                             {c.members.map((m) => (
