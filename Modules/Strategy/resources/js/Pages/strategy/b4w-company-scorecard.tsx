@@ -75,6 +75,19 @@ type Assessment = {
         complete: boolean;
     };
 };
+type PublicationChoice = { id: number; year: number; revision: number };
+type PublishedYear = PublicationChoice & {
+    score: string | null;
+    scale: 5 | 100;
+    pillars: Record<Pillar, string | null>;
+    known: number | null;
+    configured: number | null;
+};
+type AnnualComparison = {
+    state: 'unverified';
+    current: PublishedYear;
+    prior: PublishedYear;
+};
 type Props = {
     organization: { slug: string };
     plan: { id: number; name: string };
@@ -85,6 +98,8 @@ type Props = {
     history: { id: number; revision: number }[];
     assessment: Assessment | null;
     movement: Movement | null;
+    priorYears: PublicationChoice[];
+    annualComparison: AnnualComparison | null;
     currentRule: { id: number; revision: number } | null;
     canReview: boolean;
     canEditRules: boolean;
@@ -134,6 +149,8 @@ function B4wCompanyScorecardScreen({
     history,
     assessment: pageAssessment,
     movement,
+    priorYears,
+    annualComparison,
     currentRule,
     canReview,
     canEditRules,
@@ -522,7 +539,7 @@ function B4wCompanyScorecardScreen({
                             )}
                             <div className="b4w-coverage">
                                 <p>
-                                    {t(':selected of :available annual plans', {
+                                    {t('Annual plans: :selected / :available', {
                                         selected:
                                             assessment.coverage.selectedAnchors,
                                         available:
@@ -582,6 +599,187 @@ function B4wCompanyScorecardScreen({
                     {mode === 'published' && movement && (
                         <B4wPublicationMovement movement={movement} />
                     )}
+                    {publication &&
+                        (priorYears.length > 0 || annualComparison) && (
+                            <Panel title={t('Compare published years')}>
+                                <div className="dir-row-actions">
+                                    <Combobox
+                                        label={t('Earlier publication')}
+                                        options={[
+                                            {
+                                                value: '',
+                                                label: t(
+                                                    'Choose a published year',
+                                                ),
+                                            },
+                                            ...(annualComparison &&
+                                            !priorYears.some(
+                                                (choice) =>
+                                                    choice.id ===
+                                                    annualComparison.prior.id,
+                                            )
+                                                ? [
+                                                      annualComparison.prior,
+                                                      ...priorYears,
+                                                  ]
+                                                : priorYears
+                                            ).map((choice) => ({
+                                                value: String(choice.id),
+                                                label:
+                                                    choice.year +
+                                                    ' · ' +
+                                                    t('Revision :revision', {
+                                                        revision:
+                                                            choice.revision,
+                                                    }),
+                                            })),
+                                        ]}
+                                        value={
+                                            annualComparison
+                                                ? String(
+                                                      annualComparison.prior.id,
+                                                  )
+                                                : ''
+                                        }
+                                        onChange={(value) =>
+                                            router.get(
+                                                url({
+                                                    publication: String(
+                                                        publication.id,
+                                                    ),
+                                                    ...(value
+                                                        ? {
+                                                              compare_publication:
+                                                                  value,
+                                                          }
+                                                        : {}),
+                                                }),
+                                                {},
+                                                { preserveScroll: true },
+                                            )
+                                        }
+                                    />
+                                    <HelpTip
+                                        label={t('Compare published years')}
+                                        ariaLabel={t(
+                                            'Help with comparing published years',
+                                        )}
+                                    >
+                                        {t(
+                                            'The figures are separate published results, not a measure of change.',
+                                        )}
+                                    </HelpTip>
+                                </div>
+                                {annualComparison && (
+                                    <>
+                                        <p className="dir-muted">
+                                            {t('Comparability not verified')}
+                                        </p>
+                                        <table className="b4w-year-table">
+                                            <caption className="sr-only">
+                                                {t('Compare published years')}
+                                            </caption>
+                                            <thead>
+                                                <tr>
+                                                    <th scope="col">
+                                                        {t('Measure')}
+                                                    </th>
+                                                    {[
+                                                        annualComparison.prior,
+                                                        annualComparison.current,
+                                                    ].map((column) => (
+                                                        <th
+                                                            key={column.id}
+                                                            scope="col"
+                                                        >
+                                                            {column.year}
+                                                            <small>
+                                                                {t(
+                                                                    'Revision :revision',
+                                                                    {
+                                                                        revision:
+                                                                            column.revision,
+                                                                    },
+                                                                )}
+                                                            </small>
+                                                        </th>
+                                                    ))}
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr>
+                                                    <th scope="row">
+                                                        {t('B4W score')}
+                                                    </th>
+                                                    {[
+                                                        annualComparison.prior,
+                                                        annualComparison.current,
+                                                    ].map((column) => (
+                                                        <td
+                                                            className="dir-num"
+                                                            key={column.id}
+                                                        >
+                                                            {scaled(
+                                                                column.score,
+                                                                column.scale,
+                                                            )}
+                                                        </td>
+                                                    ))}
+                                                </tr>
+                                                {pillars.map((pillar) => (
+                                                    <tr key={pillar}>
+                                                        <th scope="row">
+                                                            {t(
+                                                                pillarMeta[
+                                                                    pillar
+                                                                ].label,
+                                                            )}
+                                                        </th>
+                                                        {[
+                                                            annualComparison.prior,
+                                                            annualComparison.current,
+                                                        ].map((column) => (
+                                                            <td
+                                                                className="dir-num"
+                                                                key={column.id}
+                                                            >
+                                                                {scaled(
+                                                                    column
+                                                                        .pillars[
+                                                                        pillar
+                                                                    ],
+                                                                    100,
+                                                                )}
+                                                            </td>
+                                                        ))}
+                                                    </tr>
+                                                ))}
+                                                <tr>
+                                                    <th scope="row">
+                                                        {t('Evidence coverage')}
+                                                    </th>
+                                                    {[
+                                                        annualComparison.prior,
+                                                        annualComparison.current,
+                                                    ].map((column) => (
+                                                        <td key={column.id}>
+                                                            {column.known ===
+                                                                null ||
+                                                            column.configured ===
+                                                                null
+                                                                ? t('Unknown')
+                                                                : column.known +
+                                                                  ' / ' +
+                                                                  column.configured}
+                                                        </td>
+                                                    ))}
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </>
+                                )}
+                            </Panel>
+                        )}
                     <Panel title={t('Pillar breakdown')}>
                         <div className="b4w-breakdown">
                             {pillars.map((pillar) => (

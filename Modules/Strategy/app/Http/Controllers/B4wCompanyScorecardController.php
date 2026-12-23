@@ -4,6 +4,7 @@ namespace Modules\Strategy\Http\Controllers;
 
 use App\Models\Membership;
 use App\Models\Organization;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Modules\Strategy\Models\AnnualPlan;
@@ -28,16 +29,19 @@ final class B4wCompanyScorecardController
         $yearInput = $x['year'] ?? null;
         $preview = $x['preview'] ?? null;
         $publicationId = $x['publication'] ?? null;
+        $compareId = $x['compare_publication'] ?? null;
         abort_unless(is_string($yearInput) && preg_match('/^[0-9]{4}$/D', $yearInput) === 1 && (int) $yearInput >= 1900
             && ($preview === null || $preview === '1')
-            && ($publicationId === null || (is_string($publicationId) && preg_match('/^[1-9][0-9]{0,17}$/D', $publicationId) === 1 && $preview === null)), 422);
+            && ($publicationId === null || (is_string($publicationId) && preg_match('/^[1-9][0-9]{0,17}$/D', $publicationId) === 1 && $preview === null))
+            && ($compareId === null || (is_string($compareId) && preg_match('/^[1-9][0-9]{0,17}$/D', $compareId) === 1 && $publicationId !== null)), 422);
         $year = (int) $yearInput;
         $planRow = StrategicPlan::query()->where('organization_id', $organization->id)->whereKey((int) $plan)->firstOrFail();
         $versions = B4wCompanyVersion::query()->where('organization_id', $organization->id)->where('plan_id', $planRow->id);
         $annualYears = AnnualPlan::query()->where('organization_id', $organization->id)->where('plan_id', $planRow->id)->select('year')->distinct()->orderByDesc('year')->limit(30)->pluck('year');
         $years = (clone $versions)->select('year')->distinct()->orderByDesc('year')->limit(30)->pluck('year')->merge($annualYears)->push($year)->map(static fn (mixed $v): int => (int) $v)->unique()->sortDesc()->values()->all();
         $current = (clone $versions)->where('year', $year)->orderByDesc('revision')->first();
-        $publications = B4wCompanyPublication::query()->where('organization_id', $organization->id)->where('plan_id', $planRow->id)->where('year', $year);
+        $planPublications = B4wCompanyPublication::query()->where('organization_id', $organization->id)->where('plan_id', $planRow->id);
+        $publications = (clone $planPublications)->where('year', $year);
         $history = (clone $publications)->orderByDesc('revision')->limit(20)->get(['id', 'revision'])->map(static fn (B4wCompanyPublication $row): array => ['id' => $row->id, 'revision' => $row->revision])->values()->all();
 
         $publication = null;
@@ -45,6 +49,28 @@ final class B4wCompanyScorecardController
             $publication = (clone $publications)->whereKey((int) $x['publication'])->firstOrFail();
         } elseif (($x['preview'] ?? null) !== '1') {
             $publication = (clone $publications)->orderByDesc('revision')->first();
+        }
+        $priorYears = [];
+        $annualComparison = null;
+        if ($publication !== null) {
+            $earlier = (clone $planPublications)->where('year', '<', $year);
+            $selected = $compareId === null ? null : (clone $earlier)->whereKey((int) $compareId)->firstOrFail();
+            $priorYears = (clone $earlier)->whereNotExists(function (Builder $newer): void {
+                $newer->selectRaw('1')->from('b4w_company_publications as newer')
+                    ->whereColumn('newer.organization_id', 'b4w_company_publications.organization_id')
+                    ->whereColumn('newer.plan_id', 'b4w_company_publications.plan_id')
+                    ->whereColumn('newer.year', 'b4w_company_publications.year')
+                    ->whereColumn('newer.revision', '>', 'b4w_company_publications.revision');
+            })->orderByDesc('year')->limit(20)->get(['id', 'year', 'revision'])
+                ->map(static fn (B4wCompanyPublication $row): array => ['id' => $row->id, 'year' => $row->year, 'revision' => $row->revision])->all();
+
+            if ($selected !== null) {
+                $annualComparison = [
+                    'state' => 'unverified',
+                    'current' => $this->summary($publication),
+                    'prior' => $this->summary($selected),
+                ];
+            }
         }
         $assessment = $publication !== null ? $publication->snapshot : ($current === null ? null : $evidence->capture($organization, $member, $current->id));
         $prior = $publication !== null && $publication->getAttribute('previous_id') !== null
@@ -59,6 +85,8 @@ final class B4wCompanyScorecardController
             'publication' => $publication === null ? null : ['id' => $publication->id, 'revision' => $publication->revision],
             'assessment' => $assessment === null ? null : $view->project($assessment),
             'movement' => $movement,
+            'priorYears' => $priorYears,
+            'annualComparison' => $annualComparison,
             'canEditRules' => $publication === null && $planRow->starts->toDateString() <= $year.'-01-01' && $planRow->ends->toDateString() >= $year.'-12-31',
             'currentRule' => $publication === null && $current !== null ? ['id' => $current->id, 'revision' => $current->revision] : null,
             'canReview' => $publication === null && $assessment !== null && now()->toDateString() > $year.'-12-31'
@@ -69,5 +97,30 @@ final class B4wCompanyScorecardController
         $page->headers->set('Referrer-Policy', 'no-referrer');
 
         return $page;
+    }
+
+    /** @return array<string,mixed> */
+    private function summary(B4wCompanyPublication $publication): array
+    {
+        $snapshot = $publication->snapshot;
+        $hasFive = is_array($snapshot['five_point'] ?? null);
+        $score5 = $snapshot['five_point']['score'] ?? null;
+        $score100 = $snapshot['score']['score'] ?? null;
+        $pillars = [];
+        foreach (['people', 'process', 'purpose'] as $pillar) {
+            $pillars[$pillar] = $snapshot['score']['pillars'][$pillar]['score'] ?? null;
+        }
+
+        // Deliberately omit rule/anchor/source IDs, observations and audit reasons.
+        return [
+            'id' => $publication->id,
+            'year' => $publication->year,
+            'revision' => $publication->revision,
+            'score' => $hasFive ? $score5 : $score100,
+            'scale' => $hasFive ? 5 : 100,
+            'pillars' => $pillars,
+            'known' => $snapshot['coverage']['known_indicators'] ?? null,
+            'configured' => $snapshot['coverage']['configured_indicators'] ?? null,
+        ];
     }
 }

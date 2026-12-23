@@ -105,3 +105,65 @@ it('publishes a closed consistent company score and appends corrections without 
 
     $this->travelBack();
 });
+
+it('shows only two immutable published summaries and does not infer a year-over-year change', function () {
+    $this->travelTo(now()->setDate(2027, 1, 2));
+    $org = app(BootstrapOrganization::class)->handle(User::factory()->create(), 'Comparison', 'company-year-comparison', 'XOF');
+    $owner = Membership::query()->where('organization_id', $org->id)->sole();
+    $visitor = User::factory()->create();
+    Membership::create(['organization_id' => $org->id, 'user_id' => $visitor->id, 'status' => 'active']);
+    $external = User::factory()->create();
+    app(BootstrapOrganization::class)->handle($external, 'Outside', 'company-year-outside', 'XOF');
+    $unit = Unit::create(['organization_id' => $org->id, 'code' => 'CMP', 'name' => 'Comparison unit']);
+    $planFor = fn (string $title) => StrategicPlan::create(['organization_id' => $org->id, 'name' => $title, 'starts' => '2025-01-01', 'ends' => '2027-12-31', 'purpose' => 'Better work', 'status' => 'active', 'owner_id' => $owner->id]);
+    $plan = $planFor('Comparison plan');
+    $otherPlan = $planFor('Separate plan');
+    $make = function (StrategicPlan $p, int $year, string $actual, bool $publish = true) use ($org, $owner, $unit): array {
+        $anchor = AnnualPlan::create(['organization_id' => $org->id, 'plan_id' => $p->id, 'year' => $year, 'unit_id' => $unit->id, 'owner_id' => $owner->id]);
+        $rules = [];
+        $ids = [];
+        foreach (['people', 'process', 'purpose'] as $pillar) {
+            $objective = Objective::create(['organization_id' => $org->id, 'annual_plan_id' => $anchor->id, 'pillar' => $pillar, 'title' => ucfirst($pillar), 'owner_id' => $owner->id, 'weight' => '100', 'due_on' => $year.'-12-31', 'level' => 'company']);
+            $metric = Indicator::create(['organization_id' => $org->id, 'objective_id' => $objective->id, 'name' => ucfirst($pillar).' KPI', 'unit' => '%', 'baseline' => '0', 'target' => '100', 'direction' => 'increase', 'cadence' => 'monthly']);
+            $ids[] = $metric->id;
+            $rules[$pillar] = [['key' => $pillar.'-01', 'label' => ['en' => ucfirst($pillar), 'fr' => ucfirst($pillar)], 'weight' => 1000000, 'leaves' => [['indicator' => $metric->id, 'weight' => 1000000, 'domain' => 'strategic', 'function' => 'management']]]];
+            Measurement::create(['organization_id' => $org->id, 'indicator_id' => $metric->id, 'period_end' => $year.'-12-31', 'actual' => $actual, 'note' => 'PRIVATE-ANNUAL-EVIDENCE-MARKER', 'recorded_by' => $owner->id, 'recorded_at' => now()]);
+        }
+        $version = app(B4wCompanyPlans::class)->record($org, $owner, $p->id, $year, null, $rules);
+        $id = $publish ? app(PublishB4wCompany::class)->handle($org, $owner, $p->id, $year, $version, null, 'PRIVATE-PUBLICATION-REASON-MARKER') : null;
+
+        return [$id, $version, $ids];
+    };
+    [$older, $olderVersion, $olderMetrics] = $make($plan, 2025, '0');
+    [$current] = $make($plan, 2026, '100');
+    $make($plan, 2027, '60', false);
+    [$unrelated] = $make($otherPlan, 2025, '20');
+    Measurement::query()->whereIn('indicator_id', $olderMetrics)->update(['actual' => '60']);
+    $correction = app(PublishB4wCompany::class)->handle($org, $owner, $plan->id, 2025, $olderVersion, $older, 'PRIVATE-CORRECTION-REASON-MARKER');
+    $base = '/work/'.$org->slug.'/strategy/b4w/company/'.$plan->id;
+    $pin = $base.'?year=2026&publication='.$current;
+    $pair = $pin.'&compare_publication='.$older;
+    $this->actingAs($visitor)->get($pair)->assertForbidden();
+    $this->actingAs($external)->get($pair)->assertNotFound();
+    $this->actingAs($owner->user)->get($pin)->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('annualComparison', null)->has('priorYears', 1)->where('priorYears.0.id', $correction));
+    $this->get($pair)->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertHeader('Referrer-Policy', 'no-referrer')
+        ->assertDontSee('PRIVATE-ANNUAL-EVIDENCE-MARKER')->assertDontSee('PRIVATE-PUBLICATION-REASON-MARKER')
+        ->assertDontSee('PRIVATE-CORRECTION-REASON-MARKER')
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('annualComparison', [
+            'state' => 'unverified',
+            'current' => ['id' => $current, 'year' => 2026, 'revision' => 1, 'score' => '100.00', 'scale' => 100, 'pillars' => ['people' => '100.00', 'process' => '100.00', 'purpose' => '100.00'], 'known' => 3, 'configured' => 3],
+            'prior' => ['id' => $older, 'year' => 2025, 'revision' => 1, 'score' => '0.00', 'scale' => 100, 'pillars' => ['people' => '0.00', 'process' => '0.00', 'purpose' => '0.00'], 'known' => 3, 'configured' => 3],
+        ])->where('movement.state', 'no_prior')->etc());
+    $this->get($pin.'&compare_publication='.$correction)->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('annualComparison.prior.score', '60.00')->where('annualComparison.prior.revision', 2)->etc());
+    $this->get($pin.'&compare_publication='.$current)->assertNotFound();
+    $this->get($pin.'&compare_publication='.$unrelated)->assertNotFound();
+    $this->get($pin.'&compare_publication[]=1')->assertUnprocessable();
+    $this->get($pin.'&compare_publication=9999999999999999999')->assertUnprocessable();
+    $this->get($base.'?year=2026&preview=1&compare_publication='.$older)->assertUnprocessable();
+    $this->get($base.'?year=2027&publication='.$current.'&compare_publication='.$older)->assertNotFound();
+    $this->assertDatabaseCount('b4w_company_publications', 4);
+    expect(DB::table('audit_events')->where('action', 'strategy.b4w.company_published')->count())->toBe(4);
+    $this->travelBack();
+});
