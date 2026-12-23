@@ -1,0 +1,123 @@
+# Candidate profile: do not run before production ingress, SSR and hosting gates pass.
+name: workspace-production
+x-runtime: &runtime
+    image: ${PRODUCTION_RUNTIME_IMAGE:?reviewed runtime digest required}
+    env_file:
+        - ${PRODUCTION_RUNTIME_ENV_FILE:?private runtime env required}
+    user: '10001:10001'
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 120s
+    tmpfs:
+        - /tmp:uid=10001,gid=10001,mode=0700
+        - /app/bootstrap/cache:uid=10001,gid=10001,mode=0700
+        - /app/storage/framework:uid=10001,gid=10001,mode=0700
+    volumes:
+        - private_media:/app/storage/app/private
+        - public_media:/app/storage/app/public
+        - operation_logs:/app/storage/logs
+    networks: [data, egress]
+services:
+    web:
+        <<: *runtime
+        mem_limit: 768m
+        cpus: '0.60'
+        command: ['php-fpm', '-F', '-y', '/etc/workspace/php-fpm.conf']
+        volumes:
+            - private_media:/app/storage/app/private
+            - public_media:/app/storage/app/public
+            - operation_logs:/app/storage/logs
+            - type: bind
+              source: ${PRODUCTION_FPM_DIR:?existing private FPM socket directory required}
+              target: /run/workspace-fpm
+              bind: { create_host_path: false }
+        healthcheck:
+            test:
+                [
+                    'CMD',
+                    'php',
+                    '-r',
+                    'exit(@stream_socket_client("unix:///run/workspace-fpm/fpm.sock") ? 0 : 1);',
+                ]
+            interval: 30s
+            timeout: 5s
+            retries: 3
+    mail:
+        <<: *runtime
+        mem_limit: 256m
+        cpus: '0.15'
+        command:
+            [
+                'php',
+                'artisan',
+                'queue:work',
+                'redis',
+                '--queue=mail',
+                '--tries=3',
+                '--timeout=60',
+                '--sleep=1',
+            ]
+    worker:
+        <<: *runtime
+        mem_limit: 384m
+        cpus: '0.25'
+        command:
+            [
+                'php',
+                'artisan',
+                'queue:work',
+                'redis',
+                '--queue=default',
+                '--tries=3',
+                '--timeout=60',
+                '--sleep=1',
+            ]
+    scheduler:
+        <<: *runtime
+        mem_limit: 192m
+        cpus: '0.10'
+        profiles: [scheduler]
+        container_name: workspace-production-scheduler
+        command: ['php', 'artisan', 'schedule:work', '--no-interaction']
+    edge:
+        depends_on:
+            web:
+                condition: service_healthy
+        image: ${PRODUCTION_EDGE_IMAGE:?reviewed edge digest required}
+        read_only: true
+        restart: unless-stopped
+        cap_drop: [ALL]
+        security_opt: [no-new-privileges:true]
+        user: '10002:10002'
+        group_add: ['10001']
+        mem_limit: 96m
+        cpus: '0.15'
+        # No published host port. Approved connector network only.
+        tmpfs: [/tmp]
+        volumes:
+            - public_media:/app/storage/app/public:ro
+            - ${PRODUCTION_EDGE_CONFIG:?required}:/etc/workspace/nginx.conf:ro
+            - ${PRODUCTION_TLS_DIR:?required}:/run/tls:ro
+            - type: bind
+              source: ${PRODUCTION_FPM_DIR:?existing private FPM socket directory required}
+              target: /run/workspace-fpm
+              read_only: true
+              bind: { create_host_path: false }
+        networks: [connector]
+networks:
+    connector:
+        external: true
+        name: ${PRODUCTION_CONNECTOR_NETWORK:?approved private connector network required}
+    data:
+        external: true
+        name: ${PRODUCTION_PRIVATE_SERVICE_NETWORK:?dedicated production data network required}
+    egress:
+        external: true
+        name: ${PRODUCTION_EGRESS_NETWORK:?approved restricted outbound service network required}
+volumes:
+    private_media: {}
+    public_media: {}
+    operation_logs: {}

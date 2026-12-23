@@ -1,0 +1,28 @@
+#!/bin/sh
+# Configuration admission only. It cannot certify the actual host.
+set -eu
+umask 077
+fail() { printf '%s\n' "$1" >&2; exit 2; }
+[ "${WORKSPACE_PRODUCTION_GUARD:-}" = production-only ] || fail 'Production-only marker missing.'
+[ "${APP_ENV:-}" = production ] && [ "${APP_DEBUG:-}" = false ] || fail 'Production environment required.'
+[ "${APP_URL:-}" = https://elcomware.com ] && [ "${APP_NAME:-}" = Elcomware ] || fail 'Canonical production origin and brand required.'
+[ "${DB_CONNECTION:-}" = pgsql ] && [ "${DB_DATABASE:-}" = workspace_production ] && [ -z "${DB_URL:-}" ] || fail 'Dedicated production PostgreSQL database required.'
+[ "${DB_SSLMODE:-}" = verify-full ] || fail 'Verified PostgreSQL TLS required.'
+[ -n "${DB_HOST:-}" ] && [ -n "${DB_USERNAME:-}" ] && [ -n "${DB_PASSWORD:-}" ] || fail 'Explicit runtime DB identity required.'
+[ -n "${WORKSPACE_MIGRATION_DB_USERNAME:-}" ] && [ "$DB_USERNAME" != "$WORKSPACE_MIGRATION_DB_USERNAME" ] || fail 'Separate migration and runtime DB identities required.'
+[ "${SESSION_DRIVER:-}" = database ] || fail 'Database session driver required.'
+[ "${REDIS_CLIENT:-}" = predis ] && [ "${CACHE_STORE:-}" = redis ] && [ "${QUEUE_CONNECTION:-}" = redis ] || fail 'Dedicated Redis cache and queue required.'
+case "${REDIS_URL:-}" in rediss://*) ;; *) fail 'Verified private Redis TLS connection required.';; esac
+case "${REDIS_PREFIX:-}" in workspace-production:*) ;; *) fail 'Production Redis namespace required.';; esac
+case "${CACHE_PREFIX:-}" in workspace-production:*) ;; *) fail 'Production cache namespace required.';; esac
+[ "${REDIS_QUEUE:-}" = default ] && [ "${REDIS_QUEUE_RETRY_AFTER:-}" = 90 ] || fail 'Queue reservation must exceed worker timeout.'
+[ "${MAIL_MAILER:-}" = smtp ] && [ -n "${MAIL_HOST:-}" ] && [ -n "${MAIL_FROM_ADDRESS:-}" ] || fail 'Explicit SMTP configuration required.'
+[ "${LOG_CHANNEL:-}" = production-operations ] || fail 'Privacy-aware operations log required.'
+[ "${BROADCAST_CONNECTION:-}" = null ] || fail 'Realtime provider requires separate release review.'
+[ "${INERTIA_SSR_ENABLED:-}" = true ] || fail 'Public SSR must pass its separate launch gate.'
+[ "${WORKSPACE_PUBLIC_APEX_REDIRECT:-false}" = false ] || fail 'Initial release must retain compatible apex.'
+[ "${WORKSPACE_INGRESS_TOPOLOGY:-}" = tunnel ] || fail 'Approved private tunnel topology required.'
+# The current application explicitly refuses tunnel mode until L02 is qualified.
+# Do not bypass this command, the ingress middleware or the isolated host rehearsal.
+php "$(dirname "$0")/workspace-check-effective.php"
+php artisan workspace:production-preflight --origin="$APP_URL" --topology=tunnel
