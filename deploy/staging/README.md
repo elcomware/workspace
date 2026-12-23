@@ -120,6 +120,19 @@ port. Node image/native runtime must match the release's production dependency
 architecture. SSR and realtime are outstanding gates, not silently waived by the
 client-rendered staging start.
 
+### Immutable asset transfer
+
+The staging nginx template compresses only built CSS and JavaScript of at least
+1 KiB within `/build/assets/` (gzip level 5, negotiated by the browser, with
+`Vary: Accept-Encoding`). The one-year expiry remains. Dynamic application
+responses and media are not compressed by this origin rule.
+
+On the approved private host, check the same hashed asset with identity and
+gzip encoding: both must serve the same decoded bytes and content type, the
+compressed response must advertise its encoding and Vary header, and cache
+expiry must remain present. Measure cold browser transfers and host CPU at
+the approved staging endpoint; do not infer those results from the archive.
+
 ### Staging discovery and Access smoke
 
 The staging edge sends `X-Robots-Tag: noindex` for the approved staging vhost,
