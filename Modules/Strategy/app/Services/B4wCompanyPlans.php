@@ -1,0 +1,179 @@
+<?php
+
+namespace Modules\Strategy\Services;
+
+use App\Contracts\Access\AuditTrail;
+use App\Models\Membership;
+use App\Models\Organization;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
+use Modules\Strategy\Models\AnnualPlan;
+use Modules\Strategy\Models\B4wCompanyVersion;
+use Modules\Strategy\Models\Indicator;
+use Modules\Strategy\Models\Objective;
+use Modules\Strategy\Models\StrategicPlan;
+
+/** Company scope is one named strategic plan / calendar year, not a fiscal-year guess. */
+final class B4wCompanyPlans
+{
+    public function __construct(private readonly B4wAnnualPlans $authorization, private readonly B4wCompanyAssessment $assessment, private readonly AuditTrail $audit) {}
+
+    /** @param array<string,mixed> $configuration */
+    public function record(Organization $org, Membership $actor, int $planId, int $year, ?int $expectedPreviousId, array $configuration): int
+    {
+        $this->authorization->manager($org, $actor);
+        if ($year < 1900 || $year > 9999) {
+            $this->invalid('Choose a calendar reporting year.');
+        }
+        $validated = Validator::make(['configuration' => $configuration], [
+            'configuration' => ['required', 'array:people,process,purpose', 'required_array_keys:people,process,purpose'],
+            'configuration.*' => ['required', 'array', 'list', 'max:100'],
+            'configuration.*.*' => ['required', 'array:key,label,weight,leaves'],
+            'configuration.*.*.key' => ['required', 'string', 'max:64', 'regex:/^[a-z0-9][a-z0-9_-]*$/D', 'distinct:strict'],
+            'configuration.*.*.label' => ['required', 'array:en,fr', 'required_array_keys:en,fr'],
+            'configuration.*.*.label.*' => ['required', 'string', 'max:120'],
+            'configuration.*.*.weight' => ['required', 'integer', 'between:1,1000000'],
+            'configuration.*.*.leaves' => ['required', 'array', 'list', 'max:100'],
+            'configuration.*.*.leaves.*' => ['required', 'array:indicator,weight,domain,function'],
+            'configuration.*.*.leaves.*.indicator' => ['required', 'integer', 'min:1'],
+            'configuration.*.*.leaves.*.weight' => ['required', 'integer', 'between:1,1000000'],
+            'configuration.*.*.leaves.*.domain' => ['required', 'in:strategic,business,operations'],
+            'configuration.*.*.leaves.*.function' => ['required', 'in:governance,direction,management,operations'],
+        ])->validate()['configuration'];
+        $ids = [];
+        foreach ($validated as $elements) {
+            foreach ($elements as $element) {
+                foreach ($element['leaves'] as $leaf) {
+                    $id = (int) $leaf['indicator'];
+                    if (isset($ids[$id]) || count($ids) >= 300) {
+                        $this->invalid('Choose no more than 300 distinct indicators.');
+                    }
+                    $ids[$id] = $id;
+                }
+            }
+        }
+
+        return DB::transaction(function () use ($org, $actor, $planId, $year, $expectedPreviousId, $validated, $ids): int {
+            // Same strategy-plan lock for record and publish; a competing change
+            // must re-read previous revision and fail the compare-and-swap.
+            Membership::query()->where('organization_id', $org->id)->whereKey($actor->id)->lockForUpdate()->firstOrFail();
+            $this->authorization->manager($org, $actor);
+            $plan = StrategicPlan::query()->where('organization_id', $org->id)->whereKey($planId)->lockForUpdate()->firstOrFail();
+            $start = $year.'-01-01';
+            $end = $year.'-12-31';
+            if ($plan->starts->toDateString() > $start || $plan->ends->toDateString() < $end) {
+                $this->invalid('Choose a complete year covered by this strategic plan.');
+            }
+            $prior = DB::table('b4w_company_versions')->where('organization_id', $org->id)->where('plan_id', $planId)->where('year', $year)->orderByDesc('revision')->first();
+            if (($prior === null ? null : (int) $prior->id) !== $expectedPreviousId) {
+                $this->invalid('The company rules changed. Refresh and try again.');
+            }
+            $available = AnnualPlan::query()->where('organization_id', $org->id)->where('plan_id', $planId)->where('year', $year)->orderBy('id')->limit(301)->lockForUpdate()->get(['id'])->keyBy('id');
+            if ($available->isEmpty() || $available->count() > 300) {
+                $this->invalid('Choose a plan year with no more than 300 annual anchors.');
+            }
+            $metrics = Indicator::query()->where('organization_id', $org->id)->whereIntegerInRaw('id', array_values($ids))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $objectives = Objective::query()->where('organization_id', $org->id)
+                ->whereIntegerInRaw('id', $metrics->pluck('objective_id')->unique()->values()->all())
+                ->whereIntegerInRaw('annual_plan_id', $available->keys()->all())->whereNull('archived_at')
+                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            if ($metrics->count() !== count($ids) || $objectives->count() !== $metrics->pluck('objective_id')->unique()->count()) {
+                $this->invalid('Choose indicators from the selected strategic plan and year.');
+            }
+            $this->nonOverlapping($org->id, array_values($ids));
+            $frozen = [];
+            $anchors = [];
+            $credits = [];
+            foreach ($validated as $pillar => $elements) {
+                foreach ($elements as $element) {
+                    $leaves = [];
+                    foreach ($element['leaves'] as $leaf) {
+                        $metric = $metrics->get((int) $leaf['indicator']);
+                        $objective = $metric === null ? null : $objectives->get($metric->objective_id);
+                        if ($metric === null || $objective === null || $objective->pillar !== $pillar) {
+                            $this->invalid('Choose an indicator belonging to the same pillar.');
+                        }
+                        $anchor = $objective->annual_plan_id;
+                        $anchors[$anchor] = $anchor;
+                        $credits[$metric->id] = ['anchor' => $anchor, 'objective' => $objective->id];
+                        $leaves[] = ['indicator' => $metric->id, 'objective' => $metric->objective_id, 'annual_plan_id' => $anchor,
+                            'weight' => (int) $leaf['weight'], 'domain' => $leaf['domain'], 'function' => $leaf['function'],
+                            'direction' => $metric->direction, 'unit' => $metric->unit, 'method' => $metric->method, 'baseline' => $metric->baseline, 'target' => $metric->target];
+                    }
+                    $frozen[$pillar][] = ['key' => $element['key'], 'label' => $element['label'], 'weight' => (int) $element['weight'], 'leaves' => $leaves];
+                }
+            }
+            if (count($anchors) > 30) {
+                $this->invalid('Choose no more than 30 selected annual anchors.');
+            }
+            try {
+                $this->assessment->evaluate($frozen, []);
+            } catch (InvalidArgumentException $e) {
+                $this->invalid($e->getMessage());
+            }
+            $manager = $this->authorization->manager($org, $actor);
+            $revision = ($prior === null ? 0 : (int) $prior->revision) + 1;
+            $record = B4wCompanyVersion::query()->create([
+                'organization_id' => $org->id, 'plan_id' => $planId, 'year' => $year, 'revision' => $revision, 'previous_id' => $expectedPreviousId,
+                'recorded_by' => $manager->id, 'configuration' => $frozen,
+                'available_anchors' => $available->keys()->all()]);
+            $id = $record->id;
+            DB::table('b4w_company_anchors')->insert(array_map(fn (int $anchor): array => ['organization_id' => $org->id, 'plan_id' => $planId, 'year' => $year, 'version_id' => $id, 'annual_plan_id' => $anchor], array_values($anchors)));
+            $rows = [];
+            foreach ($credits as $metric => $credit) {
+                $rows[] = ['organization_id' => $org->id, 'version_id' => $id, 'annual_plan_id' => $credit['anchor'], 'objective_id' => $credit['objective'], 'indicator_id' => $metric];
+            }
+            foreach (array_chunk($rows, 100) as $chunk) {
+                DB::table('b4w_company_metrics')->insert($chunk);
+            }
+            $this->audit->record($org, $manager, 'strategy.b4w.company_rules_recorded', 'b4w_company_version', $id, ['plan_id' => $planId, 'year' => $year, 'revision' => $revision, 'indicators' => count($credits), 'anchors' => count($anchors)]);
+
+            return $id;
+        }, 3);
+    }
+
+    /** @param list<int> $ids */
+    private function nonOverlapping(int $organizationId, array $ids): void
+    {
+        $slots = implode(',', array_fill(0, count($ids), '?'));
+        // Bounded ancestry only: at most 33 rows per selected indicator.
+        $sql = "WITH RECURSIVE chain(root,id,parent_id,depth) AS (
+            SELECT id,id,parent_indicator_id,0 FROM indicators WHERE organization_id = ? AND id IN ($slots)
+            UNION ALL
+            SELECT c.root,i.id,i.parent_indicator_id,c.depth + 1 FROM chain c JOIN indicators i ON i.organization_id = ? AND i.id = c.parent_id WHERE c.depth < 32
+        ) SELECT root,id,parent_id,depth FROM chain ORDER BY root,depth";
+        $bindings = [$organizationId, ...$ids, $organizationId];
+        $rows = DB::select($sql, $bindings);
+        // Lock existing ancestors and repeat once: a concurrent reparenting
+        // must not silently change the ancestry we are about to freeze.
+        $ancestorIds = array_values(array_unique(array_map('intval', array_column($rows, 'id'))));
+        DB::table('indicators')->where('organization_id', $organizationId)->whereIntegerInRaw('id', $ancestorIds)
+            ->orderBy('id')->lockForUpdate()->get(['id']);
+        if (DB::select($sql, $bindings) != $rows) {
+            $this->invalid('The indicator hierarchy changed. Refresh and try again.');
+        }
+        $selected = array_fill_keys($ids, true);
+        $seen = $tails = [];
+        foreach ($rows as $row) {
+            $root = (int) $row->root;
+            $id = (int) $row->id;
+            if (isset($seen[$root][$id]) || ($root !== $id && isset($selected[$id]))) {
+                $this->invalid('Choose non-overlapping indicators without parent and child credit.');
+            }
+            $seen[$root][$id] = true;
+            $tails[$root] = $row->parent_id;
+        }
+        foreach ($ids as $root) {
+            if (! isset($seen[$root]) || $tails[$root] !== null) {
+                $this->invalid('Choose non-overlapping indicators without parent and child credit.');
+            }
+        }
+    }
+
+    private function invalid(string $message): never
+    {
+        throw ValidationException::withMessages(['configuration' => __($message)]);
+    }
+}

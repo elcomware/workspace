@@ -3528,5 +3528,18 @@
     "View assignment": "Voir l’affectation",
     "Choose an eligible replacement and enter a reason.": "Choisissez un remplaçant admissible et indiquez le motif.",
     "Refresh the assignment and choose an open, unsubmitted review.": "Actualisez l’affectation et choisissez une évaluation ouverte et non soumise.",
-    "An individual self review cannot be reassigned.": "Une autoévaluation individuelle ne peut pas être réattribuée."
+    "An individual self review cannot be reassigned.": "Une autoévaluation individuelle ne peut pas être réattribuée.",
+    "Choose a calendar reporting year.": "Choisissez une année civile.",
+    "Choose no more than 300 distinct indicators.": "Choisissez au plus 300 indicateurs distincts.",
+    "Choose a complete year covered by this strategic plan.": "Choisissez une année entière du plan stratégique.",
+    "The company rules changed. Refresh and try again.": "Le référentiel a changé. Actualisez.",
+    "Choose a plan year with no more than 300 annual anchors.": "Choisissez une année avec au plus 300 plans annuels.",
+    "Choose indicators from the selected strategic plan and year.": "Choisissez les indicateurs de ce plan et de cette année.",
+    "Choose an indicator belonging to the same pillar.": "Choisissez un indicateur du même pilier.",
+    "Choose no more than 30 selected annual anchors.": "Sélectionnez au plus 30 plans annuels.",
+    "Choose non-overlapping indicators without parent and child credit.": "Évitez le double comptage parent-enfant.",
+    "Choose distinct scoped indicators with one domain and function each.": "Choisissez des indicateurs distincts, avec un domaine et une fonction.",
+    "Invalid evidence identity.": "Référence de mesure invalide.",
+    "This indicator is in a recorded company scorecard. Create a new indicator to move it.": "Cet indicateur figure dans un scorecard enregistré. Créez un autre indicateur pour le déplacer.",
+    "The indicator hierarchy changed. Refresh and try again.": "La hiérarchie a changé. Actualisez."
 }
