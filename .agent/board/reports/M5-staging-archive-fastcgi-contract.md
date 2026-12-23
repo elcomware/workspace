@@ -28,4 +28,3 @@ No application code, DB schema or runtime cache change. The smoke tool has bound
 ## Questions and gaps
 
 Actual approved private host must prove exact immutable image and native archive, distinct app/edge UID/GID socket access, TLS and egress, secure auth, media privacy, real DB/Redis/queues, scheduler, rollback and restore. Review encrypted data/key recovery and sanitized observability. Current sandbox denies the Unix socket syscall; container engine cannot be tested here. Production readiness remains open.
-
