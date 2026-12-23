@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Delivery\Models\Project;
 use Modules\Delivery\Models\Task;
+use Modules\Delivery\Services\Contracts\DeliveryClientContextLock;
 
 /** Edits a project's details from the delivery desk (v11 "Edit project"). */
 final class UpdateProject
@@ -51,7 +52,7 @@ final class UpdateProject
                 throw ValidationException::withMessages(['ends' => 'Delivery date must be on or after the project start.']);
             }
 
-            if ($data['account_id'] !== $project->account_id && ! $this->confirmsNoClientHistory($project)) {
+            if ($data['account_id'] !== $project->account_id && (! DeliveryClientContextLock::supportsCurrentTransaction() || ! $this->confirmsNoClientHistory($project))) {
                 throw ValidationException::withMessages(['account_id' => __('Client history cannot be transferred. Create a new project for the other client.')]);
             }
             if ($ends !== $project->ends?->toDateString() && DB::table('project_charters')->where('project_id', $project->id)->exists()) {

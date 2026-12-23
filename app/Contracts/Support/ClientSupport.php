@@ -20,7 +20,7 @@ interface ClientSupport
     public function conversation(int $organizationId, int $projectId): array;
 
     /** Posts to the project's client conversation, starting it when needed. */
-    public function postMessage(int $organizationId, int $projectId, int $userId, string $body): void;
+    public function postMessage(int $organizationId, int $projectId, int $expectedAccountId, int $userId, string $body): void;
 
     /** @return list<SupportRequest> The project's requests, newest first. */
     public function requests(int $organizationId, int $projectId, ?int $accessId = null): array;
@@ -34,7 +34,7 @@ interface ClientSupport
     public function hasVisibleTicketAsset(int $organizationId, int $projectId, int $accessId, int $ticketId, int $assetId): bool;
 
     /** Opens a request for the project on behalf of a portal grant; returns its id. */
-    public function openRequest(int $organizationId, int $projectId, ?int $accessId, string $title, string $body): int;
+    public function openRequest(int $organizationId, int $projectId, int $expectedAccountId, ?int $accessId, string $title, string $body): int;
 
     /**
      * Adds a reply to a request of the project. A client reply reopens a resolved request.

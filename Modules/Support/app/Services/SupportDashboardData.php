@@ -31,7 +31,7 @@ final class SupportDashboardData
         $names = $this->members->displayNames($organization->id);
         $projects = [];
         foreach ($this->projects->projects($organization->id) as $project) {
-            $projects[$project->id] = ['id' => (string) $project->id, 'name' => $project->name, 'client' => $project->client, 'space' => Str::limit('project-'.(Str::slug($project->code) ?: 'p-'.$project->id), 48, '')];
+            $projects[$project->id] = ['id' => (string) $project->id, 'name' => $project->name, 'client' => $project->client, 'accountId' => (string) $project->accountId, 'space' => Str::limit('project-'.(Str::slug($project->code) ?: 'p-'.$project->id), 48, '')];
         }
 
         $tickets = [];
@@ -116,7 +116,7 @@ final class SupportDashboardData
     }
 
     /**
-     * @param  array<int, array{id:string,name:string,client:string,space:string}>  $projects
+     * @param  array<int, array{id:string,name:string,client:string,accountId:string,space:string}>  $projects
      * @return array{ids:list<string>,state:array<string,mixed>}
      */
     private function inboxPage(Organization $organization, Membership $membership, array $projects): array

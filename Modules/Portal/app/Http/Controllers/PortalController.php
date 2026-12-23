@@ -255,7 +255,7 @@ final class PortalController
             'details' => ['required', 'string', 'max:10000'],
         ]);
 
-        $id = $this->support->openRequest($organization->id, $found->id, $grant->id, $request->string('subject')->toString(), $request->string('details')->toString());
+        $id = $this->support->openRequest($organization->id, $found->id, $found->accountId, $grant->id, $request->string('subject')->toString(), $request->string('details')->toString());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Support request opened')]);
 
@@ -314,7 +314,7 @@ final class PortalController
 
         $request->validate(['body' => ['required', 'string', 'max:10000']]);
 
-        $this->support->postMessage($organization->id, $found->id, $user->id, $request->string('body')->toString());
+        $this->support->postMessage($organization->id, $found->id, $found->accountId, $user->id, $request->string('body')->toString());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Message added to the team inbox')]);
 
