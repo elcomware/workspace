@@ -44,6 +44,10 @@ function initials(name: string): string {
 function locate(href: string): { path: string; view: string } {
     const [path, query = ''] = href.split('#')[0].split('?');
     const params = new URLSearchParams(query);
+    // Calendar is a view of My work, not another sidebar destination.
+    if (/^\/work\/[^/]+\/my-work\/calendar$/.test(path)) {
+        return { path: '/dashboard', view: 'mine' };
+    }
     // Match AccessIndex: only the legacy units view overrides Settings tabs.
     // Other workspaces may use tab as a local view, not a canonical peer.
     if (/^\/work\/[^/]+\/access$/.test(path)) {

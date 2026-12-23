@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use Modules\Delivery\Http\Controllers\DeliveryBoardController;
 use Modules\Delivery\Http\Controllers\DeliveryController;
+use Modules\Delivery\Http\Controllers\MyWorkCalendarController;
 use Modules\Delivery\Http\Controllers\PersonalTodoController;
 
 Route::middleware(['auth', 'verified', 'org.member'])
@@ -49,3 +50,7 @@ Route::middleware(['auth', 'verified', 'org.member'])
         Route::patch('/{id}', [PersonalTodoController::class, 'update'])->where('id', '[1-9][0-9]{0,17}')->name('update');
         Route::patch('/{id}/status', [PersonalTodoController::class, 'status'])->where('id', '[1-9][0-9]{0,17}')->name('status');
     });
+
+Route::middleware(['auth', 'verified', 'org.member'])
+    ->get('/work/{organization:slug}/my-work/calendar', MyWorkCalendarController::class)
+    ->name('delivery.my-work.calendar');

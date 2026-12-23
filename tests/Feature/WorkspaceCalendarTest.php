@@ -9,6 +9,7 @@ use App\Support\WorkspaceCalendar;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia;
 use Modules\Access\Models\Unit;
 use Modules\Delivery\Actions\CreateProject;
 use Modules\Delivery\Actions\CreateTask;
@@ -133,4 +134,57 @@ it('bounds merged pages and keeps query counts flat when the same day overflows'
         ->and(strlen(json_encode($big, JSON_THROW_ON_ERROR)))->toBeLessThan(5000);
     $second = $calendar->read($user, $org, $window, $big->next, 20);
     expect(array_intersect(array_column($big->entries, 'id'), array_column($second->entries, 'id')))->toBe([]);
+});
+
+it('serves a private calendar view with civil windows and no private notes', function () {
+    $this->travelTo(now()->setDate(2027, 2, 1)->startOfDay());
+    $user = User::factory()->create();
+    $org = app(OrganizationProvisioning::class)->bootstrap($user, 'Calendar Web', 'calendar-web');
+    $owner = Membership::query()->where('organization_id', $org->id)->sole();
+    app(PersonalTodos::class)->create($org, $owner, 'Prepare workshop', 'PRIVATE DETAIL', new RecurrenceRule('2027-02-05', 'once'), 'Asia/Kathmandu', '00:15', '01:15');
+    $url = '/work/calendar-web/my-work/calendar';
+    $this->get($url)->assertRedirect('/login');
+    $this->actingAs($user)->get($url.'?anchor=2027-02-01&view=month')
+        ->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+        ->assertHeader('Referrer-Policy', 'no-referrer')
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('my-work-calendar')
+            ->where('first', '2027-02-01')->where('last', '2027-03-14')
+            ->where('entries.0.title', 'Prepare workshop')
+            ->where('entries.0.date', '2027-02-05')
+            ->missing('entries.0.notes')->etc());
+    $this->get($url.'?anchor=2027-02-30')->assertUnprocessable();
+    $this->get($url.'?anchor[]=2027-02-01')->assertUnprocessable();
+    $this->get($url.'?view=bad')->assertUnprocessable();
+    $this->get($url.'?cursor=invalid')->assertUnprocessable();
+    $this->actingAs(User::factory()->create())->get($url)->assertNotFound();
+});
+
+it('rejects cross-view, cross-member, tampered and expired opaque calendar tokens', function () {
+    $this->travelTo(now()->setDate(2027, 2, 1)->startOfDay());
+    $user = User::factory()->create();
+    $org = app(OrganizationProvisioning::class)->bootstrap($user, 'Calendar Pages', 'calendar-pages');
+    $member = Membership::query()->where('organization_id', $org->id)->sole();
+    $other = User::factory()->create();
+    Membership::create(['organization_id' => $org->id, 'user_id' => $other->id, 'status' => 'active']);
+    $series = app(PersonalTodos::class)->create($org, $member, 'Due', 'PRIVATE', new RecurrenceRule('2027-02-05', 'once'), 'UTC');
+    $one = (array) DB::table('personal_todo_occurrences')->where('series_id', $series)->first();
+    $base = (array) DB::table('personal_todo_series')->where('id', $series)->first();
+    unset($one['id'], $base['id']);
+    for ($i = 1; $i < 102; $i++) {
+        DB::table('personal_todo_occurrences')->insert([...$one, 'series_id' => DB::table('personal_todo_series')->insertGetId($base)]);
+    }
+    $url = '/work/calendar-pages/my-work/calendar?anchor=2027-02-01&view=month';
+    $head = $this->actingAs($user)->get($url)->assertOk()->inertiaProps();
+    expect($head['entries'])->toHaveCount(100)->and($head['nextPageToken'])->toBeString();
+    $token = urlencode($head['nextPageToken']);
+    $next = $this->get($url.'&cursor='.$token)->assertOk()->inertiaProps();
+    expect($next['entries'])->toHaveCount(2)->and($next['nextPageToken'])->toBeNull()
+        ->and(array_intersect(array_column($head['entries'], 'key'), array_column($next['entries'], 'key')))->toBe([]);
+    $this->get(str_replace('view=month', 'view=week', $url).'&cursor='.$token)->assertUnprocessable();
+    $this->get(str_replace('2027-02-01', '2027-02-02', $url).'&cursor='.$token)->assertUnprocessable();
+    $this->get($url.'&cursor='.$token.'x')->assertUnprocessable();
+    $this->actingAs($other)->get($url.'&cursor='.$token)->assertUnprocessable();
+    $this->travel(21)->minutes();
+    $this->actingAs($user)->get($url.'&cursor='.$token)->assertUnprocessable();
 });

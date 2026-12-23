@@ -3492,5 +3492,20 @@
     "Choose a valid status.": "Choisissez un état valide.",
     "Choose a valid date.": "Choisissez une date valide.",
     "Choose a title.": "Choisissez un titre.",
-    "We could not save the changes. Try again.": "Enregistrement impossible. Réessayez."
+    "We could not save the changes. Try again.": "Enregistrement impossible. Réessayez.",
+    "Calendar view": "Vue du calendrier",
+    "Agenda": "Agenda",
+    "Personal task": "Tâche personnelle",
+    "Assigned task": "Tâche attribuée",
+    "Objective": "Objectif",
+    "Personal tasks, assigned work, objectives and permitted campaign dates appear together.": "Retrouvez vos tâches, objectifs et campagnes autorisées.",
+    "Previous period": "Période précédente",
+    "Next period": "Période suivante",
+    "Jump to date": "Choisir une date",
+    "Nothing scheduled": "Rien de prévu",
+    "No entries on this page": "Aucun résultat sur cette page",
+    "This page shows part of the calendar results.": "Résultats partiels du calendrier.",
+    "No scheduled entries in this period.": "Aucun élément prévu dans cette période.",
+    "Next results": "Résultats suivants",
+    "Invalid calendar view. Return to My work to choose a new date.": "Vue invalide. Revenez à Mon travail pour choisir une date."
 }

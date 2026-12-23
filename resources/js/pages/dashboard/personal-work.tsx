@@ -214,6 +214,15 @@ export function PersonalWork({
                         })
                     }
                 />
+                <Link
+                    className="v-button v-secondary v-size-md"
+                    href={
+                        '/work/' + panel.organization.slug + '/my-work/calendar'
+                    }
+                >
+                    <CalendarDays size={16} />
+                    {t('Calendar')}
+                </Link>
                 {tab === 'personal' && (
                     <Button variant="primary" onClick={() => setForm('new')}>
                         <Plus size={16} />
