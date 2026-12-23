@@ -137,7 +137,7 @@ final class AssetsRegisterBudgetTest extends TestCase
         $this->actingAs($member)->get($url)->assertForbidden();
         $this->actingAs($owner)->get("/work/{$org->slug}/finance?section=assets&entity={$foreignEntity}")->assertNotFound();
         $this->get($url)->assertOk()->assertInertia(fn (AssertableInertia $p) => $p
-            ->component('finance/index')->where('data.state', 'available')
+            ->component('finance/books')->where('data.state', 'available')
             ->has('data.assets', 5)->where('data.assets.0.id', $ids[5])
             ->where('data.serverState.page', 2)->where('data.serverState.total', 25)
             ->where('data.cost', '250.0025'));

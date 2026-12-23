@@ -130,7 +130,7 @@ final class CashScenarioTest extends TestCase
         try {
             $this->actingAs($owner)->get("/work/{$org->slug}/finance?section=reports&view=cash-scenario&entity={$entity}")
                 ->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('finance/index')->where('data.reportView', 'cash-scenario')
+                ->component('finance/reports')->where('data.reportView', 'cash-scenario')
                 ->missing('data.billing')->missing('data.cashScenario'));
             $queries = DB::getQueryLog();
         } finally {

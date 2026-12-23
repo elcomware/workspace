@@ -36,7 +36,17 @@ final class FinanceController
             $this->entities->prepare($organization, $entity);
         }
 
-        return Inertia::render('finance/index', $sections->props($request, $organization, $membership, $entity));
+        $props = $sections->props($request, $organization, $membership, $entity);
+        // Use the already-authoritative section, never a caller-controlled component.
+        $component = match ($props['section']) {
+            'banking' => 'finance/banking',
+            'invoices' => 'finance/invoices',
+            'reports' => 'finance/reports',
+            'journals', 'ledger', 'trial-balance', 'chart', 'assets', 'periods' => 'finance/books',
+            default => 'finance/index',
+        };
+
+        return Inertia::render($component, $props);
     }
 
     public function storeInvoice(Request $request, Organization $organization, SaveInvoiceDraft $action): RedirectResponse
