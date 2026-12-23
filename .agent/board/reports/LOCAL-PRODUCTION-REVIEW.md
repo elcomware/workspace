@@ -6,13 +6,14 @@ The existing production/staging guard, deployment profile, workflow and lockfile
 
 ## Checks
 
-| Check | Command | Real final output line |
-| --- | --- | --- |
-| Launcher syntax | `bash -n deploy/local-review/review` | Exit 0 |
-| Entry and PostgreSQL init syntax | `sh -n deploy/local-review/runtime-entry; sh -n deploy/local-review/postgres-init.sh` | Exit 0 |
-| YAML structure | PyYAML parse and assertions | Local YAML contract passed: 13 services, private data network, 3 loopback-only endpoints, separate migration identity, local-only demo, production web and SSR. |
-| Docker build and actual service health | Docker Compose | Not tried: Docker engine/CLI unavailable in this environment. |
-| Full application checks | Existing GitHub PR checks | Pending hosted CI; no application/UI files changed. |
+| Check                                  | Command                                                                               | Real final output line                                                                                                                                          |
+| -------------------------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Launcher syntax                        | `bash -n deploy/local-review/review`                                                  | Exit 0                                                                                                                                                          |
+| Entry and PostgreSQL init syntax       | `sh -n deploy/local-review/runtime-entry; sh -n deploy/local-review/postgres-init.sh` | Exit 0                                                                                                                                                          |
+| YAML structure                         | PyYAML parse and assertions                                                           | Local YAML contract passed: 13 services, private data network, 3 loopback-only endpoints, separate migration identity, local-only demo, production web and SSR. |
+| Docker build and actual service health | Docker Compose                                                                        | Not tried: Docker engine/CLI unavailable in this environment.                                                                                                   |
+| Mock launcher                          | Fake local Docker CLI; exact Git archive                                              | Mock-launcher flow passed: exact tracked source, private env permissions, expected container ordering, no volume deletion.                                      |
+| Full application checks                | Existing GitHub PR checks                                                             | First run 51433311592: formatting issues in two new files; corrected and awaiting rerun.                                                                        |
 
 ## Screenshots
 

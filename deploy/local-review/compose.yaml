@@ -75,13 +75,30 @@ services:
         networks: [data]
         mem_limit: 768m
         healthcheck:
-            test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'review_migrator', '-d', 'workspace_local_review']
+            test:
+                [
+                    'CMD',
+                    'pg_isready',
+                    '-h',
+                    '127.0.0.1',
+                    '-U',
+                    'review_migrator',
+                    '-d',
+                    'workspace_local_review',
+                ]
             interval: 5s
             timeout: 5s
             retries: 20
     redis:
         image: redis:8-alpine
-        command: ['redis-server', '--appendonly', 'yes', '--requirepass', '${REVIEW_REDIS_PASSWORD:?use the review launcher}']
+        command:
+            [
+                'redis-server',
+                '--appendonly',
+                'yes',
+                '--requirepass',
+                '${REVIEW_REDIS_PASSWORD:?use the review launcher}',
+            ]
         environment:
             REDISCLI_AUTH: ${REVIEW_REDIS_PASSWORD:?use the review launcher}
         restart: unless-stopped
@@ -157,18 +174,44 @@ services:
         mem_limit: 768m
         command: ['php-fpm', '-F', '-y', '/etc/workspace/php-fpm.conf']
         healthcheck:
-            test: ['CMD', 'php', '-r', 'exit(@stream_socket_client("unix:///run/workspace-fpm/fpm.sock") ? 0 : 1);']
+            test:
+                [
+                    'CMD',
+                    'php',
+                    '-r',
+                    'exit(@stream_socket_client("unix:///run/workspace-fpm/fpm.sock") ? 0 : 1);',
+                ]
             interval: 5s
             timeout: 5s
             retries: 20
     worker:
         <<: *runtime
         mem_limit: 384m
-        command: ['php', 'artisan', 'queue:work', 'redis', '--queue=default', '--tries=3', '--timeout=60', '--sleep=1']
+        command:
+            [
+                'php',
+                'artisan',
+                'queue:work',
+                'redis',
+                '--queue=default',
+                '--tries=3',
+                '--timeout=60',
+                '--sleep=1',
+            ]
     mail:
         <<: *runtime
         mem_limit: 256m
-        command: ['php', 'artisan', 'queue:work', 'redis', '--queue=mail', '--tries=3', '--timeout=60', '--sleep=1']
+        command:
+            [
+                'php',
+                'artisan',
+                'queue:work',
+                'redis',
+                '--queue=mail',
+                '--tries=3',
+                '--timeout=60',
+                '--sleep=1',
+            ]
     scheduler:
         <<: *runtime
         mem_limit: 192m
@@ -191,7 +234,13 @@ services:
         tmpfs: [/tmp]
         mem_limit: 320m
         healthcheck:
-            test: ['CMD', 'node', '-e', 'fetch("http://127.0.0.1:13714/health").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1));']
+            test:
+                [
+                    'CMD',
+                    'node',
+                    '-e',
+                    'fetch("http://127.0.0.1:13714/health").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1));',
+                ]
             interval: 5s
             timeout: 5s
             retries: 20
@@ -223,7 +272,19 @@ services:
         networks: [edge]
         mem_limit: 96m
         healthcheck:
-            test: ['CMD', 'curl', '--fail', '--silent', '--show-error', '--cacert', '/run/tls/fullchain.pem', '-o', '/dev/null', 'https://localhost:8443/up']
+            test:
+                [
+                    'CMD',
+                    'curl',
+                    '--fail',
+                    '--silent',
+                    '--show-error',
+                    '--cacert',
+                    '/run/tls/fullchain.pem',
+                    '-o',
+                    '/dev/null',
+                    'https://localhost:8443/up',
+                ]
             interval: 5s
             timeout: 5s
             retries: 20
