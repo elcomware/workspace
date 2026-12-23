@@ -60,7 +60,19 @@ final class B4wCompanyScorecardView
             }
         }
 
+        $five = $source['five_point'] ?? null;
+        $fivePoint = null;
+        if ($five !== null) {
+            $levels = [];
+            foreach (['people', 'process', 'purpose'] as $pillar) {
+                $levels[$pillar] = ['score' => $five['pillars'][$pillar]['score'], 'level' => $five['pillars'][$pillar]['level']];
+            }
+            $fivePoint = ['method' => $five['method'], 'thresholds' => $five['thresholds'], 'score' => $five['score'],
+                'attainmentLevel' => $five['attainment_level'], 'pillars' => $levels, 'limitingPillars' => $five['limiting_pillars']];
+        }
+
         return [
+            'fivePoint' => $fivePoint,
             'revision' => $source['revision'],
             'period' => ['start' => $source['period_start'], 'end' => $source['period_end'], 'asOf' => $source['as_of']],
             'score' => $source['score']['score'], 'pillars' => $pillars, 'lenses' => $lenses, 'gaps' => $gaps,

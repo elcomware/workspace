@@ -21,12 +21,19 @@ final class B4wCompanyPlans
 {
     public function __construct(private readonly B4wAnnualPlans $authorization, private readonly B4wCompanyAssessment $assessment, private readonly AuditTrail $audit, private readonly AccessControl $permissionWitness, private readonly B4wCompanyEpoch $epoch) {}
 
-    /** @param array<string,mixed> $configuration */
-    public function record(Organization $org, Membership $actor, int $planId, int $year, ?int $expectedPreviousId, array $configuration): int
+    /** @param array<string,mixed> $configuration
+     * @param  array<string,mixed>|null  $presentationPolicy
+     */
+    public function record(Organization $org, Membership $actor, int $planId, int $year, ?int $expectedPreviousId, array $configuration, ?array $presentationPolicy = null): int
     {
         $this->authorization->manager($org, $actor);
         if ($year < 1900 || $year > 9999) {
             $this->invalid('Choose a calendar reporting year.');
+        }
+        try {
+            $policy = $presentationPolicy === null ? null : B4wFivePointPresentation::policy($presentationPolicy);
+        } catch (InvalidArgumentException $error) {
+            $this->invalid($error->getMessage());
         }
         $validated = Validator::make(['configuration' => $configuration], [
             'configuration' => ['required', 'array:people,process,purpose', 'required_array_keys:people,process,purpose'],
@@ -56,7 +63,7 @@ final class B4wCompanyPlans
             }
         }
 
-        return DB::transaction(function () use ($org, $actor, $planId, $year, $expectedPreviousId, $validated, $ids): int {
+        return DB::transaction(function () use ($org, $actor, $planId, $year, $expectedPreviousId, $validated, $ids, $policy): int {
             // Same strategy-plan lock for record and publish; a competing change
             // must re-read previous revision and fail the compare-and-swap.
             $this->permissionWitness->lockGlobalPermission($org, $actor, 'strategy.manage');
@@ -70,6 +77,9 @@ final class B4wCompanyPlans
             $prior = DB::table('b4w_company_versions')->where('organization_id', $org->id)->where('plan_id', $planId)->where('year', $year)->orderByDesc('revision')->first();
             if (($prior === null ? null : (int) $prior->id) !== $expectedPreviousId) {
                 $this->invalid('The company rules changed. Refresh and try again.');
+            }
+            if ($prior !== null && $prior->presentation_policy !== null && $policy === null) {
+                $this->invalid('Keep or explicitly revise the annual attainment thresholds.');
             }
             $available = AnnualPlan::query()->where('organization_id', $org->id)->where('plan_id', $planId)->where('year', $year)->orderBy('id')->limit(301)->lockForUpdate()->get(['id'])->keyBy('id');
             if ($available->isEmpty() || $available->count() > 300) {
@@ -110,7 +120,7 @@ final class B4wCompanyPlans
                 $this->invalid('Choose no more than 30 selected annual anchors.');
             }
             try {
-                $this->assessment->evaluate($frozen, []);
+                $this->assessment->evaluate($frozen, [], $policy);
             } catch (InvalidArgumentException $e) {
                 $this->invalid($e->getMessage());
             }
@@ -119,7 +129,7 @@ final class B4wCompanyPlans
             $record = B4wCompanyVersion::query()->create([
                 'organization_id' => $org->id, 'plan_id' => $planId, 'year' => $year, 'revision' => $revision, 'previous_id' => $expectedPreviousId,
                 'recorded_by' => $manager->id, 'configuration' => $frozen,
-                'available_anchors' => $available->keys()->all()]);
+                'available_anchors' => $available->keys()->all(), 'presentation_policy' => $policy]);
             $id = $record->id;
             DB::table('b4w_company_anchors')->insert(array_map(fn (int $anchor): array => ['organization_id' => $org->id, 'plan_id' => $planId, 'year' => $year, 'version_id' => $id, 'annual_plan_id' => $anchor], array_values($anchors)));
             $rows = [];

@@ -18,9 +18,10 @@ final class B4wCompanyAssessment
     /**
      * @param  array<string,mixed>  $rules  Immutable server-pinned global rules.
      * @param  array<int,array{actual:string|null,provenance:list<string>}>  $evidence
+     * @param  array<string,mixed>|null  $presentationPolicy
      * @return array<string,mixed>
      */
-    public function evaluate(array $rules, array $evidence): array
+    public function evaluate(array $rules, array $evidence, ?array $presentationPolicy = null): array
     {
         $inputs = [];
         $basis = [];
@@ -92,12 +93,12 @@ final class B4wCompanyAssessment
         }
         unset($elements);
 
-        $scored = $this->scorer->detailed($inputs);
+        $scored = $this->scorer->detailed($inputs, $presentationPolicy);
 
         return ['score' => ['score' => $scored['score'], 'pillars' => $scored['pillars']], 'basis' => $basis,
             'lens_scores' => ['domains' => self::lens($domains, $scored['contributions']), 'functions' => self::lens($functions, $scored['contributions'])],
             'coverage' => ['configured_indicators' => count($basis), 'known_indicators' => $known, 'selected_anchors' => $anchors],
-            'attribution' => ['domains' => $domains, 'functions' => $functions]];
+            'attribution' => ['domains' => $domains, 'functions' => $functions]] + (isset($scored['five_point']) ? ['five_point' => $scored['five_point']] : []);
     }
 
     /**

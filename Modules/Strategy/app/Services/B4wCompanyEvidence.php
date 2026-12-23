@@ -103,7 +103,7 @@ final class B4wCompanyEvidence
             }
             $credits[$id] = ['actual' => $result['actual'], 'provenance' => array_values(array_unique($tokens))];
         }
-        $result = $this->assessment->evaluate($version->configuration, $credits);
+        $result = $this->assessment->evaluate($version->configuration, $credits, $version->presentation_policy);
         foreach ($pins as $id => $pin) {
             $basis = $result['basis'][$id];
             $detail = $resolved[$id] ?? ['actual' => null, 'observations' => [], 'windows' => []];

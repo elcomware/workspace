@@ -10,6 +10,8 @@ use InvalidArgumentException;
  * Pure scoring only. The caller supplies one pinned, compatible evidence set.
  * Weights are ten-thousandths of one percent; 1,000,000 means 100%.
  *
+ * @phpstan-import-type FivePointResult from B4wFivePointPresentation
+ *
  * @phpstan-type Leaf array{indicator:int,weight:int,direction:string,baseline:string,target:string,actual:string|null}
  * @phpstan-type Element array{weight:int,leaves:list<Leaf>}
  * @phpstan-type ScoredLeaf array{indicator:int,score:string|null}
@@ -41,17 +43,19 @@ final class B4wScorer
 
     /** Exact leaf contribution points for attribution, not a second score.
      * @param  array<string,list<Element>>  $pillars
-     * @return array{score:string|null,pillars:array<string,ScoredPillar>,contributions:array<int,Contribution>}
+     * @param  array<string,mixed>|null  $presentationPolicy
+     * @return array{score:string|null,pillars:array<string,ScoredPillar>,contributions:array<int,Contribution>,five_point?:FivePointResult}
      */
-    public function detailed(array $pillars): array
+    public function detailed(array $pillars, ?array $presentationPolicy = null): array
     {
-        return $this->evaluate($pillars, true);
+        return $this->evaluate($pillars, true, $presentationPolicy);
     }
 
     /** @param array<string,list<Element>> $pillars
-     * @return array{score:string|null,pillars:array<string,ScoredPillar>,contributions:array<int,Contribution>}
+     * @param  array<string,mixed>|null  $presentationPolicy
+     * @return array{score:string|null,pillars:array<string,ScoredPillar>,contributions:array<int,Contribution>,five_point?:FivePointResult}
      */
-    private function evaluate(array $pillars, bool $trace): array
+    private function evaluate(array $pillars, bool $trace, ?array $presentationPolicy = null): array
     {
         if (count($pillars) !== 3 || array_diff(self::PILLARS, array_keys($pillars)) !== []) {
             throw new InvalidArgumentException('Exactly People, Process and Purpose are required.');
@@ -73,6 +77,7 @@ final class B4wScorer
         $complete = true;
         $results = [];
         $contributions = [];
+        $totals = [];
         foreach (self::PILLARS as $pillar) {
             $elements = $pillars[$pillar];
             self::weights(array_column($elements, 'weight'));
@@ -112,6 +117,7 @@ final class B4wScorer
                     $pillarComplete = false;
                 }
             }
+            $totals[$pillar] = $pillarComplete ? $pillarTotal : null;
             $results[$pillar] = ['score' => self::display($pillarComplete ? $pillarTotal : null), 'elements' => $elementResults];
             if ($pillarComplete) {
                 $product = $product->multipliedBy($pillarTotal);
@@ -120,7 +126,8 @@ final class B4wScorer
             }
         }
 
-        return ['score' => $complete ? self::cubeRootForDisplay($product) : null, 'pillars' => $results, 'contributions' => $contributions];
+        return ['score' => $complete ? self::cubeRootForDisplay($product) : null, 'pillars' => $results, 'contributions' => $contributions]
+            + ($presentationPolicy === null ? [] : ['five_point' => (new B4wFivePointPresentation)->evaluate($totals, $presentationPolicy)]);
     }
 
     /** @param list<int> $weights */
