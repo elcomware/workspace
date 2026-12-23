@@ -19,25 +19,29 @@ final class PersonalGoogleCalendarConnections
     {
         $member = $this->current($organization, $user);
         abort_if($member === null, 403);
-        $connection = PersonalGoogleCalendarConnection::query()->where('organization_id', $organization->id)->where('membership_id', $member->id)->first(['subject', 'account_email', 'access_expires_at', 'verified_at']);
-        $state = ! $this->oauth->configured() ? 'not_configured' : ($connection?->subject === null ? 'disconnected' : ($connection->access_expires_at?->isFuture() === true ? 'connected' : 'reauthorization_required'));
+        $connection = PersonalGoogleCalendarConnection::query()->where('organization_id', $organization->id)->where('membership_id', $member->id)->first(['subject', 'account_email', 'access_expires_at', 'verified_at', 'grant_client_binding']);
+        $binding = $this->oauth->clientBinding();
+        $state = $binding === null ? 'not_configured' : ($connection?->subject === null ? 'disconnected' : (
+            $connection->grant_client_binding === $binding && $connection->access_expires_at?->isFuture() === true ? 'connected' : 'reauthorization_required'
+        ));
 
         return ['provider' => 'google_calendar', 'state' => $state, 'displayName' => $connection?->account_email, 'lastVerifiedAt' => $connection?->verified_at?->toIso8601String()];
     }
 
     public function start(Organization $organization, User $user, #[\SensitiveParameter] string $session): string
     {
-        abort_unless($this->oauth->configured(), 409);
+        $binding = $this->oauth->clientBinding();
+        abort_if($binding === null, 409);
         abort_if($session === '' || strlen($session) > 1024, 404);
 
-        return DB::transaction(function () use ($organization, $user, $session): string {
+        return DB::transaction(function () use ($organization, $user, $session, $binding): string {
             $member = $this->current($organization, $user);
             abort_if($member === null, 403);
             $connection = $this->locked($organization, $member);
             abort_unless($this->current($organization, $user)?->id === $member->id, 403);
             $state = bin2hex(random_bytes(32));
             $verifier = bin2hex(random_bytes(32));
-            $connection->update(['generation' => $connection->generation + 1, 'state_digest' => hash('sha256', $state), 'session_digest' => hash('sha256', $session), 'verifier' => $verifier, 'attempt_expires_at' => now()->addMinutes(10)]);
+            $connection->update(['generation' => $connection->generation + 1, 'state_digest' => hash('sha256', $state), 'session_digest' => hash('sha256', $session), 'attempt_client_binding' => $binding, 'verifier' => $verifier, 'attempt_expires_at' => now()->addMinutes(10)]);
 
             return $this->oauth->authorizationUrl($state, rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '='));
         }, 3);
@@ -45,20 +49,21 @@ final class PersonalGoogleCalendarConnections
 
     public function complete(Organization $organization, User $user, #[\SensitiveParameter] string $session, #[\SensitiveParameter] string $state, #[\SensitiveParameter] ?string $code, ?string $issuer): bool
     {
-        abort_unless($this->oauth->configured() && preg_match('/\A[a-f0-9]{64}\z/', $state) === 1 && strlen($session) <= 1024, 404);
+        $binding = $this->oauth->clientBinding();
+        abort_unless($binding !== null && $session !== '' && preg_match('/\A[a-f0-9]{64}\z/', $state) === 1 && strlen($session) <= 1024, 404);
         abort_if($issuer !== null && $issuer !== PersonalGoogleCalendarOAuth::ISSUER, 404);
         abort_if($code !== null && preg_match('/\A[!-~]{1,4096}\z/', $code) !== 1, 404);
-        $claimed = DB::transaction(function () use ($organization, $user, $session, $state): array {
+        $claimed = DB::transaction(function () use ($organization, $user, $session, $state, $binding): array {
             $member = $this->current($organization, $user);
             abort_if($member === null, 404);
             $connection = PersonalGoogleCalendarConnection::query()->where('organization_id', $organization->id)->where('membership_id', $member->id)->lockForUpdate()->first();
             abort_unless($connection instanceof PersonalGoogleCalendarConnection && $connection->state_digest !== null && $connection->session_digest !== null && $connection->verifier !== null
-                && $connection->attempt_expires_at?->isFuture() === true
+                && $connection->attempt_expires_at?->isFuture() === true && $connection->attempt_client_binding === $binding
                 && hash_equals($connection->state_digest, hash('sha256', $state))
                 && hash_equals($connection->session_digest, hash('sha256', $session))
                 && $this->current($organization, $user)?->id === $member->id, 404);
             $verifier = $connection->verifier;
-            $connection->update(['state_digest' => null, 'session_digest' => null, 'verifier' => null, 'attempt_expires_at' => null]);
+            $connection->update(['state_digest' => null, 'session_digest' => null, 'attempt_client_binding' => null, 'verifier' => null, 'attempt_expires_at' => null]);
 
             return ['member' => $member->id, 'generation' => $connection->generation, 'verifier' => $verifier];
         }, 3);
@@ -69,21 +74,28 @@ final class PersonalGoogleCalendarConnections
         // Direct backchannel grant exchange, verified provider userinfo. No ID token
         // is interpreted and no external provider can log a member into Workspace.
         $grant = $this->oauth->exchange($code, $claimed['verifier']);
-        $identity = $grant !== null ? $this->oauth->identify($grant) : null;
-        if ($grant === null || $identity === null) {
+        if ($grant === null) {
+            return false;
+        }
+        // Do not use even a just-exchanged access token after revocation or replacement.
+        abort_unless($this->oauth->clientBinding() === $binding && $this->current($organization, $user)?->id === $claimed['member']
+            && PersonalGoogleCalendarConnection::query()->where('organization_id', $organization->id)->where('membership_id', $claimed['member'])->where('generation', $claimed['generation'])->exists(), 404);
+        $identity = $this->oauth->identify($grant);
+        if ($identity === null) {
             return false;
         }
 
-        return DB::transaction(function () use ($organization, $user, $claimed, $grant, $identity): bool {
-            $member = $this->current($organization, $user);
-            abort_unless($member?->id === $claimed['member'], 404);
+        return DB::transaction(function () use ($organization, $user, $claimed, $grant, $identity, $binding): bool {
+            $member = Membership::query()->where('organization_id', $organization->id)->where('user_id', $user->id)->whereKey($claimed['member'])->lockForUpdate()->first();
+            abort_unless($member?->status === 'active', 404);
             $connection = PersonalGoogleCalendarConnection::query()->where('organization_id', $organization->id)->where('membership_id', $claimed['member'])->lockForUpdate()->first();
-            abort_unless($connection instanceof PersonalGoogleCalendarConnection && $connection->generation === $claimed['generation'] && $this->current($organization, $user)?->id === $claimed['member'], 404);
-            $refresh = $grant->refreshToken ?? ($connection->subject === $identity['subject'] ? $connection->refresh_token : null);
+            abort_unless($connection instanceof PersonalGoogleCalendarConnection && $connection->generation === $claimed['generation']
+                && $this->current($organization, $user)?->id === $claimed['member'] && $this->oauth->clientBinding() === $binding, 404);
+            $refresh = $grant->refreshToken ?? ($connection->subject === $identity['subject'] && $connection->grant_client_binding === $binding ? $connection->refresh_token : null);
             if ($refresh === null) {
                 return false;
             }
-            $connection->update(['generation' => $connection->generation + 1, 'subject' => $identity['subject'], 'account_email' => $identity['email'], 'access_token' => $grant->accessToken, 'refresh_token' => $refresh, 'access_expires_at' => now()->addSeconds($grant->expiresIn), 'verified_at' => now()]);
+            $connection->update(['generation' => $connection->generation + 1, 'subject' => $identity['subject'], 'grant_client_binding' => $binding, 'account_email' => $identity['email'], 'access_token' => $grant->accessToken, 'refresh_token' => $refresh, 'access_expires_at' => now()->addSeconds($grant->expiresIn), 'verified_at' => now()]);
 
             return true;
         }, 3);
@@ -96,7 +108,7 @@ final class PersonalGoogleCalendarConnections
             abort_if($member === null, 403);
             $connection = $this->locked($organization, $member);
             abort_unless($this->current($organization, $user)?->id === $member->id, 403);
-            $connection->update(['generation' => $connection->generation + 1, 'subject' => null, 'account_email' => null, 'access_token' => null, 'refresh_token' => null, 'access_expires_at' => null, 'verified_at' => null, 'state_digest' => null, 'session_digest' => null, 'verifier' => null, 'attempt_expires_at' => null]);
+            $connection->update(['generation' => $connection->generation + 1, 'subject' => null, 'grant_client_binding' => null, 'account_email' => null, 'access_token' => null, 'refresh_token' => null, 'access_expires_at' => null, 'verified_at' => null, 'state_digest' => null, 'session_digest' => null, 'attempt_client_binding' => null, 'verifier' => null, 'attempt_expires_at' => null]);
         }, 3);
     }
 
