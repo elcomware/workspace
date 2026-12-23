@@ -1,5 +1,6 @@
 import { Link, router } from '@inertiajs/react';
 import { Combobox } from '@/components/v11/Controls';
+import { HelpTip } from '@/components/v11/HelpTip';
 import { Segmented } from '@/components/v11/charts';
 import { useT } from '@/lib/i18n';
 
@@ -83,6 +84,17 @@ export function ReportNavigation({
             >
                 {t('Reporting rates')}
             </Link>
+            <span className="fw-chip" data-tone="warn">
+                {t('VAT returns and filings unavailable')}
+                <HelpTip
+                    label={t('Report scope')}
+                    ariaLabel={t('Report scope')}
+                >
+                    {t(
+                        'These reports support internal management. VAT returns and official filings must be prepared separately.',
+                    )}
+                </HelpTip>
+            </span>
         </div>
     );
 }
