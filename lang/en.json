@@ -3557,5 +3557,7 @@
     "The review evidence changed. Refresh before moderating.": "The review evidence changed. Refresh before moderating.",
     "Choose published rubric levels for the reviewed answers.": "Choose published rubric levels for the reviewed answers.",
     "Complete the scored evidence and rubric choices before moderating.": "Complete the scored evidence and rubric choices before moderating.",
-    "Scoring policy is locked after moderation begins.": "Scoring policy is locked after moderation begins."
+    "Scoring policy is locked after moderation begins.": "Scoring policy is locked after moderation begins.",
+    "Review the annual anchor coverage before publishing.": "Review the annual anchor coverage before publishing.",
+    "The configured evidence is too large for one scorecard. Review its measurement scope.": "The configured evidence is too large for one scorecard. Review its measurement scope."
 }

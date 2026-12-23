@@ -19,7 +19,7 @@ use Modules\Strategy\Models\Measurement;
  * Internal read model. Callers must authorise the indicator before exposing its aggregate.
  * No private narratives, appraisal data or source-side writes.
  *
- * @phpstan-type Observation array{kind:string,id:int,revision:int|null,observed_on:string,value:string|null,numerator:string|null,denominator:string|null}
+ * @phpstan-type Observation array{kind:string,id:int,source_id:int,revision:int|null,observed_on:string,value:string|null,numerator:string|null,denominator:string|null}
  * @phpstan-type Reading array{source:string,reducer:string,unit:string,direction:string,actual:string|null,numerator:string|null,denominator:string|null,expected:int,received:int,pending:int,returned:int,overdue:bool}
  */
 final class AuthoritativeIndicatorReadings
@@ -69,12 +69,12 @@ final class AuthoritativeIndicatorReadings
      * @param  list<int>  $indicatorIds
      * @return array<int,list<array{id:string,start:string,end:string,source:string,reducer:string,actual:string|null,numerator:string|null,denominator:string|null,scalar_sum:string|null,scalar_count:int,expected:int,received:int,pending:int,returned:int,overdue:bool,recorded_by:int|null,note:string,observations?:list<Observation>}>>
      */
-    public function series(int $organizationId, array $indicatorIds, ?string $start = null, ?string $end = null, bool $withProvenance = false): array
+    public function series(int $organizationId, array $indicatorIds, ?string $start = null, ?string $end = null, bool $withProvenance = false, ?string $asOf = null): array
     {
         if ($indicatorIds === []) {
             return [];
         }
-        $today = now()->toDateString();
+        $today = $asOf ?? now()->toDateString();
         $policies = IndicatorSourcePeriod::query()->where('organization_id', $organizationId)->whereIntegerInRaw('indicator_id', $indicatorIds)
             ->when($start !== null, fn ($q) => $q->whereDate('period_end', '>=', $start))
             ->when($end !== null, fn ($q) => $q->whereDate('period_start', '<=', $end))
@@ -99,8 +99,8 @@ final class AuthoritativeIndicatorReadings
                 $j->on('i.organization_id', '=', 'p.organization_id')->on('i.id', '=', 'p.indicator_id')->on('i.objective_id', '=', 'k.objective_id');
             })->where('c.organization_id', $organizationId)->whereIntegerInRaw('p.id', $policyIds)->where('p.source', 'key_result')
             ->whereDate('c.observed_on', '<=', $today)
-            ->selectRaw('p.id as policy_id, c.id, c.observed_on, c.value, row_number() over (partition by p.id order by c.observed_on desc, c.id desc) as position');
-        $kr = DB::query()->fromSub($krRows, 'latest_kr')->where('position', 1)->get(['policy_id', 'id', 'observed_on', 'value'])->keyBy('policy_id');
+            ->selectRaw('p.id as policy_id, c.id, c.key_result_id, c.observed_on, c.value, row_number() over (partition by p.id order by c.observed_on desc, c.id desc) as position');
+        $kr = DB::query()->fromSub($krRows, 'latest_kr')->where('position', 1)->get(['policy_id', 'id', 'key_result_id', 'observed_on', 'value'])->keyBy('policy_id');
         $manualColumns = $withProvenance ? ['id', 'indicator_id', 'period_end', 'actual'] : ['id', 'indicator_id', 'period_end', 'actual', 'recorded_by', 'note'];
         $manual = Measurement::query()->where('organization_id', $organizationId)->whereIntegerInRaw('indicator_id', $indicatorIds)
             ->when($start !== null, fn ($q) => $q->whereDate('period_end', '>=', $start))
@@ -142,7 +142,7 @@ final class AuthoritativeIndicatorReadings
                     $row['scalar_count'] = 1;
                     $row['received'] = 1;
                     if ($withProvenance) {
-                        $row['observations'] = [self::observation('key_result_checkin', (int) $checkin->id, null, substr((string) $checkin->observed_on, 0, 10), $row['actual'])];
+                        $row['observations'] = [self::observation('key_result_checkin', (int) $checkin->id, null, substr((string) $checkin->observed_on, 0, 10), $row['actual'], sourceId: (int) $checkin->key_result_id)];
                     }
                 } elseif ($policy->source === 'contribution') {
                     $row['expected'] = (int) $allocations->get($policy->id, 0);
@@ -183,7 +183,7 @@ final class AuthoritativeIndicatorReadings
                 if ($withProvenance && $policy->source === 'contribution' && $row['actual'] !== null) {
                     $row['observations'] = array_values(($validated->get($policy->id) ?? collect())
                         ->sortBy('id')->map(static fn (ContributionCheckin $entry): array => self::observation(
-                            'contribution_checkin', $entry->id, $entry->revision, $entry->observed_on->toDateString(), $entry->value, $entry->numerator, $entry->denominator,
+                            'contribution_checkin', $entry->id, $entry->revision, $entry->observed_on->toDateString(), $entry->value, $entry->numerator, $entry->denominator, $entry->contribution_id,
                         ))->values()->all());
                 }
                 $row['overdue'] = $row['actual'] === null && $last < $today;
@@ -215,9 +215,9 @@ final class AuthoritativeIndicatorReadings
     }
 
     /** @return Observation */
-    private static function observation(string $kind, int $id, ?int $revision, string $date, ?string $value, ?string $numerator = null, ?string $denominator = null): array
+    private static function observation(string $kind, int $id, ?int $revision, string $date, ?string $value, ?string $numerator = null, ?string $denominator = null, ?int $sourceId = null): array
     {
-        return ['kind' => $kind, 'id' => $id, 'revision' => $revision, 'observed_on' => $date, 'value' => $value, 'numerator' => $numerator, 'denominator' => $denominator];
+        return ['kind' => $kind, 'id' => $id, 'source_id' => $sourceId ?? $id, 'revision' => $revision, 'observed_on' => $date, 'value' => $value, 'numerator' => $numerator, 'denominator' => $denominator];
     }
 
     /** @param list<int> $policyIds
@@ -246,7 +246,7 @@ final class AuthoritativeIndicatorReadings
             if ($approved) {
                 $newer->where('newer.status', 'validated');
             }
-        })->get(['p.id as source_period_id', 'contribution_checkins.id', 'contribution_checkins.revision', 'contribution_checkins.observed_on', 'contribution_checkins.status', 'contribution_checkins.value', 'contribution_checkins.numerator', 'contribution_checkins.denominator'])->toBase()->groupBy(static fn (ContributionCheckin $e): int => (int) $e->getAttribute('source_period_id'));
+        })->get(['p.id as source_period_id', 'contribution_checkins.id', 'contribution_checkins.contribution_id', 'contribution_checkins.revision', 'contribution_checkins.observed_on', 'contribution_checkins.status', 'contribution_checkins.value', 'contribution_checkins.numerator', 'contribution_checkins.denominator'])->toBase()->groupBy(static fn (ContributionCheckin $e): int => (int) $e->getAttribute('source_period_id'));
     }
 
     /** @param list<string> $values */

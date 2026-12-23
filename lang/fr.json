@@ -3557,5 +3557,7 @@
     "The review evidence changed. Refresh before moderating.": "Les éléments d’évaluation ont changé. Actualisez avant la modération.",
     "Choose published rubric levels for the reviewed answers.": "Choisissez les niveaux publiés pour les réponses examinées.",
     "Complete the scored evidence and rubric choices before moderating.": "Complétez les éléments notés et les choix de niveau avant la modération.",
-    "Scoring policy is locked after moderation begins.": "Barème verrouillé dès le début de la modération."
+    "Scoring policy is locked after moderation begins.": "Barème verrouillé dès le début de la modération.",
+    "Review the annual anchor coverage before publishing.": "Vérifiez les plans annuels inclus avant publication.",
+    "The configured evidence is too large for one scorecard. Review its measurement scope.": "Trop de mesures pour un seul scorecard. Révisez le périmètre."
 }

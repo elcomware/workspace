@@ -180,8 +180,8 @@ it('uses an explicit disjoint validated contribution source and never counts pen
     $krCheckin = KeyResultCheckin::query()->where('organization_id', $org->id)->where('key_result_id', $kr->id)->whereDate('observed_on', '2026-12-22')->firstOrFail();
     expect($rows[0])->not->toHaveKey('observations')
         ->and(collect($traced[0]['observations'])->pluck('id')->sort()->values()->all())->toBe(collect([$corrected->id, $be->id])->sort()->values()->all())
-        ->and(collect($traced[0]['observations'])->firstWhere('id', $corrected->id))->toMatchArray(['kind' => 'contribution_checkin', 'revision' => $corrected->revision, 'numerator' => '0.000000', 'denominator' => '10.000000'])
-        ->and($traced[1]['observations'])->toBe([['kind' => 'key_result_checkin', 'id' => $krCheckin->id, 'revision' => null, 'observed_on' => '2026-12-22', 'value' => '0.000000', 'numerator' => null, 'denominator' => null]])
+        ->and(collect($traced[0]['observations'])->firstWhere('id', $corrected->id))->toMatchArray(['kind' => 'contribution_checkin', 'source_id' => $corrected->contribution_id, 'revision' => $corrected->revision, 'numerator' => '0.000000', 'denominator' => '10.000000'])
+        ->and($traced[1]['observations'])->toBe([['kind' => 'key_result_checkin', 'id' => $krCheckin->id, 'source_id' => $kr->id, 'revision' => null, 'observed_on' => '2026-12-22', 'value' => '0.000000', 'numerator' => null, 'denominator' => null]])
         ->and(json_encode($traced))->not->toContain('Private checklist note');
     $mixed = app(DirectionDashboardData::class)->forOrganization($org, $founder);
     $mixedItem = collect($mixed['direction']['annualKpis'])->firstWhere('id', $indicator->id);
