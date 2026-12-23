@@ -22,7 +22,8 @@ it('filters and searches sync events server-side and renders ecosystem contracts
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->component('integrations/index')
             ->where('syncLogTable.serverState.total', 1)
-            ->where('syncLogTable.rows.0.provider', 'slack'));
+            ->where('syncLogTable.rows.0.provider', 'slack')
+            ->missing('ecosystem'));
 
     $this->actingAs($owner)
         ->get('/work/sync-org/integrations?view=ecosystem')
@@ -30,6 +31,15 @@ it('filters and searches sync events server-side and renders ecosystem contracts
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->component('integrations/index')
             ->has('ecosystem.published')
-            ->has('ecosystem.sharedProjects')
-            ->has('ecosystem.journeys'));
+            ->has('ecosystem.activeProjects')
+            ->missing('ecosystem.journeys'));
+
+    $this->actingAs($owner)
+        ->get('/work/sync-org/integrations?view=ecosystem&tab=journey')
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('integrations/index')
+            ->has('ecosystem.journeys')
+            ->missing('ecosystem.published')
+            ->missing('ecosystem.activeProjects'));
 });

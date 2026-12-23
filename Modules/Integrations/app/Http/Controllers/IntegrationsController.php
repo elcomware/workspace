@@ -27,12 +27,12 @@ use Modules\Integrations\Services\SyncEventTable;
 
 final class IntegrationsController extends Controller
 {
-    public function index(Request $request, Organization $organization, AccessControl $access, PortfolioSnapshot $portfolio, SimulatedChannels $channels, EcosystemData $ecosystem, SyncEventTable $syncEventTable): Response
+    public function index(Request $request, Organization $organization, AccessControl $access, SimulatedChannels $channels, EcosystemData $ecosystem, SyncEventTable $syncEventTable): Response
     {
         $user = $request->user();
         abort_unless($user instanceof User, 403);
         $canManage = $access->hasPermission($user, $organization, 'integrations.manage');
-        $canReadFinance = $access->hasPermission($user, $organization, 'finance.manage');
+        $showEcosystem = $request->query('view') === 'ecosystem';
 
         $integrations = $canManage ? Integration::query()
             ->where('organization_id', $organization->id)
@@ -64,27 +64,6 @@ final class IntegrationsController extends Controller
                 'error_code' => $e->error_code,
             ])->all() : [];
 
-        $taskRows = [];
-        foreach ($canManage ? $portfolio->portfolio($organization->id)->tasks : [] as $task) {
-            /** @var PortfolioTask $task */
-            $taskRows[$task->id] = $task;
-        }
-
-        $externalTasks = $canManage ? ExternalTask::query()
-            ->where('organization_id', $organization->id)
-            ->with(['integration:id,name,provider'])
-            ->latest('id')
-            ->limit(100)
-            ->get()
-            ->map(static fn (ExternalTask $l): array => [
-                'id' => $l->id,
-                'integration_name' => $l->integration->name ?? '—',
-                'task_title' => ($taskRows[$l->task_id] ?? null)->title ?? '—',
-                'task_status' => ($taskRows[$l->task_id] ?? null)->status ?? '—',
-                'external_id' => $l->external_id,
-                'synced_at' => $l->synced_at->toDateTimeString(),
-            ])->all() : [];
-
         $outboxEvents = $canManage ? OutboxEvent::query()
             ->where('organization_id', $organization->id)
             ->latest('id')
@@ -98,25 +77,22 @@ final class IntegrationsController extends Controller
                 'delivered_at' => $e->delivered_at?->toDateTimeString(),
             ])->all() : [];
 
-        $tasks = [];
-        foreach ($taskRows as $task) {
-            $tasks[] = ['id' => $task->id, 'title' => $task->title];
-        }
-        usort($tasks, static fn (array $a, array $b): int => strcmp($a['title'], $b['title']));
-        $tasks = array_slice($tasks, 0, 100);
-
         return Inertia::render('integrations/index', [
             'organization' => ['id' => $organization->id, 'name' => $organization->name, 'slug' => $organization->slug],
             'canManage' => $canManage,
             'providers' => RegisterIntegration::ALLOWED_PROVIDERS,
             'integrations' => $integrations,
             'syncEvents' => $syncEvents,
-            'externalTasks' => $externalTasks,
             'outboxEvents' => $outboxEvents,
-            'tasks' => $tasks,
             'channels' => $canManage ? $channels->forOrganization($organization) : [],
             'syncLogTable' => $canManage ? $syncEventTable->forOrganization($organization, $request) : null,
-            'ecosystem' => fn (): array => $ecosystem->forOrganization($organization, $canReadFinance),
+            ...($showEcosystem ? [
+                'ecosystem' => fn (): array => $ecosystem->forOrganization(
+                    $organization,
+                    $access->hasPermission($user, $organization, 'finance.manage'),
+                    $request->query('tab') === 'journey',
+                ),
+            ] : []),
             'stats' => [
                 'integrations' => count($integrations),
                 'active' => count(array_filter($integrations, static fn (array $i): bool => $i['status'] === 'active')),
@@ -247,7 +223,7 @@ final class IntegrationsController extends Controller
         abort_unless(array_key_exists($provider, SimulatedChannels::PROVIDERS), 404);
 
         $enabled = $channels->toggle($organization, $membership, $provider);
-        Inertia::flash('toast', ['type' => 'success', 'message' => SimulatedChannels::PROVIDERS[$provider].($enabled ? ' simulation enabled' : ' simulation disabled')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __($enabled ? ':provider simulation enabled' : ':provider simulation disabled', ['provider' => SimulatedChannels::PROVIDERS[$provider]])]);
 
         return back();
     }
@@ -262,7 +238,7 @@ final class IntegrationsController extends Controller
         if (! $channels->test($organization, $provider)) {
             return back()->withErrors(['provider' => 'Enable the simulation to run a test.']);
         }
-        Inertia::flash('toast', ['type' => 'success', 'message' => SimulatedChannels::PROVIDERS[$provider].' test recorded']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __(':provider test recorded', ['provider' => SimulatedChannels::PROVIDERS[$provider]])]);
 
         return back();
     }

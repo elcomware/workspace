@@ -206,9 +206,10 @@ function ConnectionCard({ organizationSlug }: { organizationSlug: string }) {
                         >
                             <img
                                 src="/brand/providers/google-drive.png"
+                                className="drive-action-mark"
                                 alt=""
-                                width={20}
-                                height={20}
+                                width={24}
+                                height={24}
                                 aria-hidden="true"
                             />
                             {data.state === 'connected'
@@ -248,9 +249,10 @@ function ConnectionCard({ organizationSlug }: { organizationSlug: string }) {
                         >
                             <img
                                 src="/brand/providers/google-drive.png"
+                                className="drive-action-mark"
                                 alt=""
-                                width={20}
-                                height={20}
+                                width={24}
+                                height={24}
                                 aria-hidden="true"
                             />
                             {t('Copy to Google Drive')}

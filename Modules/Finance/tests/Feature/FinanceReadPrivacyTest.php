@@ -103,7 +103,9 @@ final class FinanceReadPrivacyTest extends TestCase
             ->where('links.finance', false)->missing('sources')->missing('previews')
             ->missing('reports')->missing('runs')->where('overview.received', null)->where('overview.movements', [])
             ->where('overview.projects.0.paid', null)->where('overview.projects.0.name', 'Scoped project'));
-        $this->actingAs($ops)->get($integrations)->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($ops)->get($integrations)->assertOk()->assertInertia(fn (Assert $page) => $page->missing('ecosystem'));
+        $this->actingAs($ops)->get($integrations.'?view=ecosystem')->assertOk()->assertInertia(fn (Assert $page) => $page->missing('ecosystem.journeys'));
+        $this->actingAs($ops)->get($integrations.'?view=ecosystem&tab=journey')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('ecosystem.journeys.0.project.invoiced', null)->where('ecosystem.journeys.0.project.received', null)
             ->where('ecosystem.journeys.0.title', 'Sales opportunity'));
         $this->actingAs($ops)->post($reporting, ['name' => 'Denied', 'source' => 'finance_ledger', 'chart_type' => 'bar', 'scope' => 'organization'])->assertForbidden();
@@ -117,7 +119,9 @@ final class FinanceReadPrivacyTest extends TestCase
             ->where('links.finance', true)->missing('sources')->missing('previews')
             ->missing('reports')->missing('runs')->where('overview.received', 18007.25)->has('overview.movements', 2)
             ->where('overview.projects.0.paid', 18007.25));
-        $this->actingAs($owner)->get($integrations)->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($owner)->get($integrations)->assertOk()->assertInertia(fn (Assert $page) => $page->missing('ecosystem'));
+        $this->actingAs($owner)->get($integrations.'?view=ecosystem')->assertOk()->assertInertia(fn (Assert $page) => $page->missing('ecosystem.journeys'));
+        $this->actingAs($owner)->get($integrations.'?view=ecosystem&tab=journey')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('ecosystem.journeys.0.project.invoiced', 710002.12)->where('ecosystem.journeys.0.project.received', 18007.25));
     }
 }
