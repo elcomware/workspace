@@ -3492,5 +3492,20 @@
     "Choose a valid status.": "Choose a valid status.",
     "Choose a valid date.": "Choose a valid date.",
     "Choose a title.": "Choose a title.",
-    "We could not save the changes. Try again.": "We could not save the changes. Try again."
+    "We could not save the changes. Try again.": "We could not save the changes. Try again.",
+    "Calendar view": "Calendar view",
+    "Agenda": "Agenda",
+    "Personal task": "Personal task",
+    "Assigned task": "Assigned task",
+    "Objective": "Objective",
+    "Personal tasks, assigned work, objectives and permitted campaign dates appear together.": "Personal tasks, assigned work, objectives and permitted campaign dates appear together.",
+    "Previous period": "Previous period",
+    "Next period": "Next period",
+    "Jump to date": "Jump to date",
+    "Nothing scheduled": "Nothing scheduled",
+    "No entries on this page": "No entries on this page",
+    "This page shows part of the calendar results.": "This page shows part of the calendar results.",
+    "No scheduled entries in this period.": "No scheduled entries in this period.",
+    "Next results": "Next results",
+    "Invalid calendar view. Return to My work to choose a new date.": "Invalid calendar view. Return to My work to choose a new date."
 }
