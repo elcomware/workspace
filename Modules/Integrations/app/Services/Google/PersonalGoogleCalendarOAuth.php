@@ -30,7 +30,9 @@ final class PersonalGoogleCalendarOAuth
             && array_intersect(['user', 'pass', 'query', 'fragment'], array_keys($callback)) === [];
     }
 
-    /** A deployment-local identifier, not a client credential or bearer token. */
+    /** A deployment-local identifier, not a client credential or bearer token.
+     * @phpstan-impure
+     */
     public function clientBinding(): ?string
     {
         $key = config('app.key');
@@ -96,6 +98,47 @@ final class PersonalGoogleCalendarOAuth
         return new PersonalGoogleCalendarGrant($token, $refresh, $expires);
     }
 
+    /** @phpstan-impure */
+    public function refresh(
+        #[\SensitiveParameter] string $refreshToken,
+        #[\SensitiveParameter] string $grantClientBinding,
+    ): ?PersonalGoogleCalendarGrant {
+        $binding = $this->clientBinding();
+        if ($binding === null || ! hash_equals($binding, $grantClientBinding) || ! $this->validToken($refreshToken)) {
+            return null;
+        }
+
+        try {
+            $reply = Http::asForm()->acceptJson()->withoutRedirecting()->connectTimeout(3)->timeout(7)
+                ->post('https://oauth2.googleapis.com/token', [
+                    'grant_type' => 'refresh_token',
+                    'client_id' => $this->config('client_id'),
+                    'client_secret' => $this->config('client_secret'),
+                    'refresh_token' => $refreshToken,
+                ]);
+        } catch (ConnectionException) {
+            return null;
+        }
+        if (! $reply->successful() || $this->clientBinding() !== $binding) {
+            return null;
+        }
+        $access = $reply->json('access_token');
+        $rotated = $reply->json('refresh_token');
+        $expires = $reply->json('expires_in');
+        $type = $reply->json('token_type');
+        $scope = $reply->json('scope');
+        $scopes = is_string($scope) ? (preg_split('/\s+/', trim($scope)) ?: []) : [];
+        if (! $this->token($access) || ($rotated !== null && ! $this->token($rotated))
+            || ! is_int($expires) || $expires < 1 || $expires > 86400
+            || ! is_string($type) || strcasecmp($type, 'Bearer') !== 0
+            || ($scope !== null && (! is_string($scope) || ! in_array(self::CALENDAR_SCOPE, $scopes, true)
+                || array_diff($scopes, ['openid', 'email', 'https://www.googleapis.com/auth/userinfo.email', self::CALENDAR_SCOPE]) !== []))) {
+            return null;
+        }
+
+        return new PersonalGoogleCalendarGrant($access, $rotated, $expires);
+    }
+
     /** @return array{subject: string, email: string}|null */
     public function identify(#[\SensitiveParameter] PersonalGoogleCalendarGrant $grant): ?array
     {
@@ -122,7 +165,12 @@ final class PersonalGoogleCalendarOAuth
     /** @phpstan-assert-if-true string $token */
     private function token(mixed $token): bool
     {
-        return is_string($token) && preg_match('/\A[!-~]{1,4096}\z/', $token) === 1;
+        return is_string($token) && $this->validToken($token);
+    }
+
+    private function validToken(string $token): bool
+    {
+        return preg_match('/\A[!-~]{1,4096}\z/', $token) === 1;
     }
 
     private function config(string $key): string
