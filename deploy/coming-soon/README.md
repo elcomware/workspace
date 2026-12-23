@@ -29,6 +29,6 @@ no application route is proxied.
 - Node route checks: legacy paths in both languages, canonical redirects,
   method handling, 404 and headers.
 - Built output: 18 public files totalling 581,729 bytes.
-- Cloudflare version 4 was prepared without activation. Production switch
-  requires explicit owner approval; version 3 remains the previous live release.
+- Cloudflare version 4 was activated on 2026-12-23 after explicit owner approval. Public verification: 14 of 14 checks passed. The previous version
+  is retained for rollback, but no longer served. Both languages return HTTPS 200; previous service routes redirect to their matching sections, unknown routes return 404.
   Do not change DNS or the Laravel hosting environment.

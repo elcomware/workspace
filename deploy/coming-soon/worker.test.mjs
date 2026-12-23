@@ -6,12 +6,14 @@ const env = {
     ASSETS: {
         fetch: async (request) =>
             new Response('fixture', {
-                status: new URL(request.url).pathname === '/unknown' ? 404 : 200,
+                status:
+                    new URL(request.url).pathname === '/unknown' ? 404 : 200,
                 headers: { 'Content-Type': 'text/html' },
             }),
     },
 };
-const run = (url, method = 'GET') => worker.fetch(new Request(url, { method }), env);
+const run = (url, method = 'GET') =>
+    worker.fetch(new Request(url, { method }), env);
 
 test('published legacy paths temporarily redirect to sections in their language', async () => {
     const sections = {
@@ -26,9 +28,14 @@ test('published legacy paths temporarily redirect to sections in their language'
     for (const lang of ['en', 'fr']) {
         for (const [path, anchor] of Object.entries(sections)) {
             for (const suffix of ['', '/']) {
-                const response = await run(`https://elcomware.com/${lang}/${path}${suffix}`);
+                const response = await run(
+                    `https://elcomware.com/${lang}/${path}${suffix}`,
+                );
                 assert.equal(response.status, 302);
-                assert.equal(response.headers.get('location'), `https://elcomware.com/${lang === 'fr' ? 'fr/' : ''}#${anchor}`);
+                assert.equal(
+                    response.headers.get('location'),
+                    `https://elcomware.com/${lang === 'fr' ? 'fr/' : ''}#${anchor}`,
+                );
             }
         }
     }
@@ -55,6 +62,12 @@ test('asset responses, unknown route and unsupported method', async () => {
     assert.equal(post.headers.get('allow'), 'GET, HEAD');
     const home = await run('https://elcomware.com/');
     assert.equal(home.status, 200);
-    assert.match(home.headers.get('content-security-policy'), /script-src 'none'/);
-    assert.equal(home.headers.get('cache-control'), 'public,max-age=0,must-revalidate');
+    assert.match(
+        home.headers.get('content-security-policy'),
+        /script-src 'none'/,
+    );
+    assert.equal(
+        home.headers.get('cache-control'),
+        'public,max-age=0,must-revalidate',
+    );
 });
