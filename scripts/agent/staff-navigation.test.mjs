@@ -43,13 +43,13 @@ const make = (workspace) =>
 const operations = (model) =>
     model.sections.find((section) => section.tone === 'operations');
 
-test('ordinary members never receive a dead Operations group', () => {
+await test('ordinary members never receive a dead Operations group', () => {
     const model = make(context);
     assert.equal(operations(model), undefined);
     assert.ok(model.sections.every((section) => section.links.length > 0));
 });
 
-test('operations officers retain both distinct scoped peer destinations', () => {
+await test('operations officers retain both distinct scoped peer destinations', () => {
     const model = make({
         ...context,
         navigation: { ...context.navigation, canViewProcessHealth: true },
@@ -66,7 +66,7 @@ test('operations officers retain both distinct scoped peer destinations', () => 
     );
 });
 
-test('an absent organisation does not surface an empty Operations group even with stale flags', () => {
+await test('an absent organisation does not surface an empty Operations group even with stale flags', () => {
     const model = make({
         ...context,
         organizations: [],
@@ -77,7 +77,7 @@ test('an absent organisation does not surface an empty Operations group even wit
     assert.ok(model.sections.every((section) => section.links.length > 0));
 });
 
-test('only exposes protected entity and country destinations to their own capability', () => {
+await test('only exposes protected entity and country destinations to their own capability', () => {
     const keys = (workspace) =>
         make(workspace).sections.flatMap((section) =>
             section.links.map(({ key }) => key),
