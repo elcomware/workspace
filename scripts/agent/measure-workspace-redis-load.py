@@ -30,9 +30,9 @@ def once(path):
         if path == '/dashboard':
             expected = result.get('component') == 'dashboard'
         elif path.endswith('section=chart'):
-            expected = result.get('component') == 'finance/index' and result.get('resolved_section') == 'chart'
+            expected = result.get('component') == 'finance/books' and result.get('resolved_section') == 'chart'
         else:
-            expected = result.get('component') == 'finance/index' and result.get('resolved_section') == 'reports' and result.get('resolved_report_view') == 'health'
+            expected = result.get('component') == 'finance/reports' and result.get('resolved_section') == 'reports' and result.get('resolved_report_view') == 'health'
         if not expected:
             return {'status': 'error', 'type': 'UnexpectedResolvedRoute'}
         return {

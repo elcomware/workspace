@@ -68,7 +68,7 @@ foreach ($props as $key => $value) {
 }arsort($fingerprints);
 arsort($propSizes);
 $result = ['path' => $path, 'mode' => $mode, 'locale' => $locale, 'status' => $response->getStatusCode(), 'component' => $data['component'] ?? null, 'queries' => $count, 'sql_ms' => round($sqlMs, 2), 'kernel_ms' => round($elapsed, 2), 'body_bytes' => is_string($body) ? strlen($body) : null, 'peak_delta_bytes' => max(0, memory_get_peak_usage(true) - $before), 'repeated_fingerprint_max' => $fingerprints ? max($fingerprints) : 0, 'prop_sizes' => $propSizes];
-if (($data['component'] ?? null) === 'finance/index') {
+if (in_array($data['component'] ?? null, ['finance/index', 'finance/banking', 'finance/invoices', 'finance/books', 'finance/reports'], true)) {
     $result['resolved_section'] = $props['section'] ?? null;
     $result['resolved_report_view'] = $props['data']['reportView'] ?? null;
 }
