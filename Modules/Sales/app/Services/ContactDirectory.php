@@ -36,7 +36,7 @@ final class ContactDirectory
         $index = DB::query()->fromSub($ranked, 'ranked')->whereRaw('(recency = 1 or follow = 0)');
 
         return TableQuery::page($index, ['name', 'about', 'source', 'owner', 'follow', 'stage'], ['source', 'owner', 'stage'],
-            'is_lead desc, case when is_lead = 1 then created end desc, name, record_id desc', ['organisation']);
+            'is_lead desc, case when is_lead = 1 then created end desc, name, record_id desc', ['organisation'], batchFacets: true);
     }
 
     /**

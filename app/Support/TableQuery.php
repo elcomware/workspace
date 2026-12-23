@@ -31,7 +31,7 @@ final class TableQuery
      * @param  literal-string  $defaultOrder
      * @return array{ids:list<string>,state:array<string,mixed>,counts:array<string,int>}
      */
-    public static function page(Builder $index, array $columns, array $filterable, string $defaultOrder, array $extraSearch = [], ?string $open = null): array
+    public static function page(Builder $index, array $columns, array $filterable, string $defaultOrder, array $extraSearch = [], ?string $open = null, bool $batchFacets = false): array
     {
         $q = json_decode((string) request()->string('table'), true, 8);
         $size = max(1, min(500, (int) ($q['perPage'] ?? 10)));
@@ -42,14 +42,25 @@ final class TableQuery
         $base = DB::query()->fromSub($index, 'register_rows');
         $rows = clone $base;
         $filters = $facets = [];
+        $grouped = $batchFacets && DB::getDriverName() === 'pgsql' && $filterable === ['source', 'owner', 'stage']
+            ? self::groupedFacetCounts($base, $filterable)
+            : [];
+
         foreach ($filterable as $field) {
             $selected = $q['filters'][$field] ?? null;
             if (is_array($selected) && ($values = array_values(array_filter($selected, 'is_string')))) {
                 $filters[$field] = $values;
                 $rows->whereIn($field, $values);
             }
-            $counts = (clone $base)->select($field)->selectRaw('count(*) as matches')->groupBy($field)->pluck('matches', $field)->all();
+            $counts = $grouped[$field] ?? (clone $base)->select($field)
+                ->selectRaw('count(*) as matches')->groupBy($field)->pluck('matches', $field)->all();
             ksort($counts, SORT_NATURAL | SORT_FLAG_CASE);
+            // Equal natural/case-insensitive keys have no explicit SQL tie
+            // ordering. Preserve the legacy single-field order in that case.
+            if (isset($grouped[$field]) && self::hasFacetSortTie(array_keys($counts))) {
+                $counts = (clone $base)->select($field)->selectRaw('count(*) as matches')->groupBy($field)->pluck('matches', $field)->all();
+                ksort($counts, SORT_NATURAL | SORT_FLAG_CASE);
+            }
             $facets[$field] = [];
             foreach ($counts as $value => $count) {
                 $facets[$field][] = ['value' => (string) $value, 'count' => (int) $count];
@@ -99,5 +110,43 @@ final class TableQuery
         }
 
         return ['ids' => $ids, 'counts' => $counts, 'state' => ['page' => $page, 'perPage' => $size, 'sort' => $sort, 'search' => $search, 'filters' => $filters ?: new \stdClass, 'facets' => $facets, 'total' => $total]];
+    }
+
+    /** @param list<int|string> $keys */
+    private static function hasFacetSortTie(array $keys): bool
+    {
+        for ($i = 1; $i < count($keys); $i++) {
+            if (strnatcasecmp((string) $keys[$i - 1], (string) $keys[$i]) === 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * One PostgreSQL pass over the unfiltered register for opted-in facet sets.
+     *
+     * @param  list<literal-string>  $fields
+     * @return array<string, array<int|string, int>>
+     */
+    private static function groupedFacetCounts(Builder $base, array $fields): array
+    {
+        // The opt-in is limited to the Sales register's three fixed fields.
+        // Literal SQL prevents user-provided or future arbitrary identifiers.
+        $counts = ['source' => [], 'owner' => [], 'stage' => []];
+        $byMask = [3 => 'source', 5 => 'owner', 6 => 'stage'];
+        $rows = (clone $base)->select($fields)
+            ->selectRaw('count(*) as matches')
+            ->selectRaw('grouping(source, owner, stage) as facet_mask')
+            ->groupByRaw('grouping sets ((source), (owner), (stage))')
+            ->get();
+        foreach ($rows as $row) {
+            $field = $byMask[(int) $row->facet_mask];
+            // Match the existing pluck key coercion, including a genuine NULL.
+            $counts[$field][(string) $row->{$field}] = (int) $row->matches;
+        }
+
+        return $counts;
     }
 }

@@ -4,6 +4,7 @@ use App\Contracts\Access\OrganizationProvisioning;
 use App\Contracts\Sales\ClientAccounts;
 use App\Models\Membership;
 use App\Models\User;
+use App\Support\TableQuery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -89,11 +90,36 @@ it('pages filtered Sales contacts in the requested order', function () {
         ]);
     }
     $headers = ['X-Inertia' => 'true', 'X-Inertia-Version' => Inertia\Inertia::getVersion(), 'X-Inertia-Partial-Component' => 'sales/index', 'X-Inertia-Partial-Data' => 'contactPage,contacts,leads,quotes'];
-    get($base.'/sales?view=contacts&table='.urlencode((string) json_encode(['perPage' => 1, 'sort' => ['key' => 'follow', 'dir' => 'desc']])), $headers)
-        ->assertOk()->assertJsonPath('props.contactPage.state.total', 4)
+    $rankedUrl = $base.'/sales?view=contacts&table='.urlencode((string) json_encode([
+        'perPage' => 1,
+        'sort' => ['key' => 'follow', 'dir' => 'desc'],
+    ]));
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    try {
+        $ranked = get($rankedUrl, $headers);
+        $statements = array_column(DB::getQueryLog(), 'query');
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+    $ranked->assertOk()->assertJsonPath('props.contactPage.state.total', 4)
         ->assertJsonPath('props.contactPage.counts.e'.$latest->id, 2)
+        ->assertJsonPath('props.contactPage.state.facets.source', [
+            ['value' => 'Account contact', 'count' => 3],
+            ['value' => 'Referral', 'count' => 1],
+        ])
+        ->assertJsonPath('props.contactPage.state.facets.stage', [
+            ['value' => 'Contact', 'count' => 3],
+            ['value' => 'New', 'count' => 1],
+        ])
         ->assertJsonCount(1, 'props.leads')->assertJsonCount(0, 'props.contacts')
         ->assertJsonPath('props.leads.0.name', 'New name 1')->assertJsonMissingPath('props.accounts');
+
+    $groups = array_filter($statements, static fn (string $sql): bool => str_contains($sql, 'grouping sets'));
+    $rankReads = array_filter($statements, static fn (string $sql): bool => str_contains($sql, 'partition by address_key'));
+    expect($groups)->toHaveCount(DB::getDriverName() === 'pgsql' ? 1 : 0)
+        ->and($rankReads)->toHaveCount(DB::getDriverName() === 'pgsql' ? 3 : 5);
     get($base.'/sales?view=contacts', array_merge($headers, ['X-Inertia-Partial-Data' => 'duplicateChecks']))
         ->assertOk()->assertJsonMissingPath('props.duplicateChecks');
 });
@@ -137,4 +163,52 @@ it('keeps contact register totals scoped and excludes closed forecast', function
         ->assertJsonPath('props.stats.open_opportunities', 1)
         ->assertJsonPath('props.stats.new_enquiries', 1)
         ->assertJsonPath('props.stats.signed_contracts', 1);
+});
+
+it('keeps grouped facet semantics for null values, filters and empty registers', function () {
+    $projectRow = static fn (int $id, string $name, ?string $source, ?string $owner, string $stage) => DB::query()
+        ->selectRaw('cast(? as integer) as id, cast(? as text) as name, cast(? as text) as source,
+            cast(? as text) as owner, cast(? as text) as stage', [$id, $name, $source, $owner, $stage]);
+    $rows = $projectRow(1, 'Alpha', null, '1', 'Contact')
+        ->unionAll($projectRow(2, 'Beta', 'Referral', null, 'New'))
+        ->unionAll($projectRow(3, 'Alpine', null, null, 'Contact'));
+    $index = DB::query()->fromSub($rows, 'fixture');
+    $fields = ['source', 'owner', 'stage'];
+    $query = request()->query;
+    $before = $query->all();
+    $query->set('table', json_encode([
+        'search' => 'alp',
+        'filters' => ['stage' => ['Contact']],
+        'page' => 2,
+        'perPage' => 1,
+        'sort' => ['key' => 'name', 'dir' => 'asc'],
+    ], JSON_THROW_ON_ERROR));
+    try {
+        $fallback = TableQuery::page($index, ['name'], $fields, 'id');
+        $batched = TableQuery::page($index, ['name'], $fields, 'id', batchFacets: true);
+        expect($batched)->toBe($fallback)
+            ->and($batched['ids'])->toBe(['3'])
+            ->and($batched['state']['total'])->toBe(2)
+            ->and($batched['state']['facets']['source'])->toBe([
+                ['value' => '', 'count' => 2],
+                ['value' => 'Referral', 'count' => 1],
+            ])
+            ->and($batched['state']['facets']['owner'])->toBe([
+                ['value' => '', 'count' => 2],
+                ['value' => '1', 'count' => 1],
+            ]);
+
+        $ties = DB::query()->fromSub($projectRow(1, 'Alpha', 'Referral', '1', 'Contact')->unionAll($projectRow(2, 'Alpine', 'referral', '1', 'Contact')), 'fixture');
+        expect(TableQuery::page($ties, ['name'], $fields, 'id', batchFacets: true))->toBe(TableQuery::page($ties, ['name'], $fields, 'id'));
+
+        $empty = (clone $index)->whereRaw('1 = 0');
+        $emptyFallback = TableQuery::page($empty, ['name'], $fields, 'id');
+        $emptyBatch = TableQuery::page($empty, ['name'], $fields, 'id', batchFacets: true);
+        expect($emptyBatch)->toEqual($emptyFallback)
+            ->and($emptyBatch['ids'])->toBe([])
+            ->and($emptyBatch['state']['total'])->toBe(0)
+            ->and($emptyBatch['state']['facets'])->toBe(['source' => [], 'owner' => [], 'stage' => []]);
+    } finally {
+        $query->replace($before);
+    }
 });
