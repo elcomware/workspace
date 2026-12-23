@@ -89,4 +89,33 @@ final class EmployeeReviewStaffDirectory implements ReviewStaffDirectory
             ->when($candidates !== null, fn ($q) => $q->whereIn('id', $candidates ?? []))
             ->pluck('id')->map(fn ($id) => (int) $id)->all());
     }
+
+    /** @return list<int> */
+    public function managedEmployeeIds(int $organizationId, int $membershipId, string $date): array
+    {
+        if ($date !== now()->toDateString()) {
+            return [];
+        }
+
+        return array_values(DB::table('employees as e')
+            ->join('employees as manager', fn ($j) => $j->on('manager.organization_id', 'e.organization_id')->on('manager.id', 'e.manager_id'))
+            ->join('memberships as m', fn ($j) => $j->on('m.organization_id', 'manager.organization_id')->on('m.id', 'manager.member_id'))
+            ->join('users as u', 'u.id', '=', 'm.user_id')
+            ->where('e.organization_id', $organizationId)->where('m.id', $membershipId)->whereColumn('e.id', '<>', 'manager.id')
+            ->where('e.hired_on', '<=', $date)->where(fn ($q) => $q->whereNull('e.left_on')->orWhere('e.left_on', '>=', $date))
+            ->where('manager.hired_on', '<=', $date)->where(fn ($q) => $q->whereNull('manager.left_on')->orWhere('manager.left_on', '>=', $date))
+            ->where('m.status', 'active')->whereNotNull('u.email_verified_at')
+            ->pluck('e.id')->map(fn ($id): int => (int) $id)->all());
+    }
+
+    public function lockSubjectEmployee(int $organizationId, int $membershipId, int $employeeId, string $date): bool
+    {
+        if ($date !== now()->toDateString()) {
+            return false;
+        }
+
+        return DB::table('employees')->where('organization_id', $organizationId)->where('id', $employeeId)->where('member_id', $membershipId)
+            ->where('hired_on', '<=', $date)->where(fn ($q) => $q->whereNull('left_on')->orWhere('left_on', '>=', $date))
+            ->lockForUpdate()->first(['id']) !== null;
+    }
 }

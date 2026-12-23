@@ -30,4 +30,14 @@ interface ReviewStaffDirectory
      * @return list<int>
      */
     public function employeeIdsForMember(int $organizationId, int $membershipId, string $date, ?array $candidates = null): array;
+
+    /**
+     * Active direct reports of this current manager (not an authorization grant).
+     *
+     * @return list<int>
+     */
+    public function managedEmployeeIds(int $organizationId, int $membershipId, string $date): array;
+
+    /** Lock the exact current employee binding inside the caller's transaction. */
+    public function lockSubjectEmployee(int $organizationId, int $membershipId, int $employeeId, string $date): bool;
 }

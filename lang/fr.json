@@ -3741,5 +3741,15 @@
     "Current result": "Résultat actuel",
     "Bands use unrounded scores. The displayed scores are rounded to two decimals. This profile does not determine employment or pay.": "Les niveaux reposent sur les scores exacts, affichés à deux décimales. Ce profil ne décide ni de l’emploi ni de la rémunération.",
     "Not in use": "Non utilisé",
-    "This numbering rule is not connected to record creation yet.": "Cette règle n’est pas encore utilisée à la création."
+    "This numbering rule is not connected to record creation yet.": "Cette règle n’est pas encore utilisée à la création.",
+    "My review results": "Mes résultats d’évaluation",
+    "Back to my review results": "Retour à mes résultats",
+    "No published results are available to you.": "Aucun résultat publié ne vous est accessible.",
+    "Receipt acknowledgement": "Accusé de réception",
+    "Acknowledging confirms that you received this version. It does not mean agreement.": "L’accusé confirme la réception de cette version, sans exprimer un accord.",
+    "Receipt acknowledged": "Réception confirmée",
+    "A newer result is available. Review that version before acknowledging.": "Une nouvelle version est disponible. Consultez-la avant de confirmer la réception.",
+    "View latest result": "Voir le dernier résultat",
+    "Published versions": "Versions publiées",
+    "Earlier versions": "Versions précédentes"
 }

@@ -23,4 +23,14 @@ final class NullReviewStaffDirectory implements ReviewStaffDirectory
     {
         return [];
     }
+
+    public function managedEmployeeIds(int $organizationId, int $membershipId, string $date): array
+    {
+        return [];
+    }
+
+    public function lockSubjectEmployee(int $organizationId, int $membershipId, int $employeeId, string $date): bool
+    {
+        return false;
+    }
 }

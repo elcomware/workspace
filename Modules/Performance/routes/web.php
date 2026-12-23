@@ -20,7 +20,9 @@ Route::middleware(['auth', 'verified', 'org.member'])
             Route::get('/manage', 'manage')->name('manage');
             Route::get('/manage/moderation', [QuestionnaireModerationController::class, 'index'])->name('moderation.index');
             Route::post('/manage/moderation/policy', [QuestionnaireModerationController::class, 'policy'])->name('moderation.policy');
+            Route::get('/results', [QuestionnaireResultController::class, 'index'])->name('results.index');
             Route::get('/results/{target}', [QuestionnaireResultController::class, 'show'])->where('target', '[1-9][0-9]{0,17}')->name('results.show');
+            Route::post('/results/{target}/acknowledge', [QuestionnaireResultController::class, 'acknowledge'])->where('target', '[1-9][0-9]{0,17}')->middleware('throttle:10,1')->name('results.acknowledge');
             Route::post('/manage/moderation/publish', [QuestionnaireResultController::class, 'publish'])->middleware('throttle:10,1')->name('moderation.publish');
             Route::post('/manage/moderation/record', [QuestionnaireModerationController::class, 'record'])->name('moderation.record');
             Route::get('/manage/assignments', [QuestionnaireReassignmentController::class, 'index'])->name('reassignment.index');
