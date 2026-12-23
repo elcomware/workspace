@@ -3805,5 +3805,14 @@
     "Too many report requests. Wait a minute and try again.": "Trop de demandes. Attendez une minute avant de réessayer.",
     "Cash balances could not load.": "Impossible de charger les soldes de trésorerie.",
     "Calculating posted cash balances…": "Calcul des soldes de trésorerie…",
-    "Cash balances unavailable": "Soldes de trésorerie indisponibles"
+    "Cash balances unavailable": "Soldes de trésorerie indisponibles",
+    "Asset values unavailable": "Valeurs des immobilisations indisponibles",
+    "Asset records or linked posted depreciation are inconsistent. No combined amounts are shown.": "Les immobilisations ou leurs amortissements comptabilisés sont incohérents. Aucun total n’est affiché.",
+    "Totals cover the entire entity. Net book value is acquisition cost less recorded depreciation.": "Les totaux couvrent toute l’entité. La valeur nette est le coût d’acquisition moins l’amortissement enregistré.",
+    "No records match.": "Aucun résultat.",
+    "Export current page as CSV": "Exporter la page actuelle en CSV",
+    "Current page": "Page actuelle",
+    "Page CSV": "CSV page",
+    "Monthly estimate": "Estimation mensuelle",
+    "Totals cover the entire entity. Net book value uses recorded depreciation. Monthly estimate divides cost by useful life; it does not post depreciation.": "Les totaux couvrent toute l’entité. La valeur nette utilise les amortissements comptabilisés. L’estimation mensuelle divise le coût par la durée utile, sans comptabiliser d’amortissement."
 }
