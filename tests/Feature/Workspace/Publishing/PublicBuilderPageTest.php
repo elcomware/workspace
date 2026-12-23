@@ -9,6 +9,8 @@ use Modules\Catalogue\Actions\CreateServiceGroup;
 use Modules\Publishing\Actions\CreateBuilderPage;
 use Modules\Publishing\Actions\SavePageLayout;
 use Modules\Publishing\Models\Locale;
+use Modules\Publishing\Models\Page;
+use Modules\Publishing\Models\PageRoute;
 use Modules\Publishing\Models\Site;
 use Modules\Publishing\Models\SiteLocale;
 use Modules\Publishing\Queries\PageBuilderScreenData;
@@ -86,6 +88,23 @@ it('renders the published home order and settings without leaking later drafts o
     $blocks[0]['visible'] = false;
     $blocks[1]['en']['title'] = 'INTERNAL-B4W-SYNTHETIC-TARGET';
     $save->handle($org, $actor, $page, null, $blocks, false);
+    $screen = app(PageBuilderScreenData::class);
+    expect($screen->forOrganization($org, $actor)['pages'][0])
+        ->toHaveKey('publicHome', true)->not->toHaveKey('publicSlug');
+
+    foreach (['en', 'fr'] as $language) {
+        get('/'.$language.'/?layout-preview=synthetic-preview')
+            ->assertOk()
+            ->assertSee('<meta name="robots" content="noindex">', false)
+            ->assertDontSee('INTERNAL-B4W-SYNTHETIC-TARGET')
+            ->assertInertia(fn ($view) => $view->component('welcome')
+                ->where('homepage.blocks.1.section', 'hero'));
+    }
+
+    config(['app.public_site_organization' => 'another-studio']);
+    expect($screen->forOrganization($org, $actor)['pages'][0])->not->toHaveKey('publicHome');
+    config(['app.public_site_organization' => $org->slug]);
+
     get('/en/')->assertDontSee('INTERNAL-B4W-SYNTHETIC-TARGET');
     get('/fr/')->assertInertia(fn ($view) => $view->component('welcome')->has('homepage.blocks', 10)
         ->where('homepage.blocks.0.section', 'journal')->where('homepage.blocks.1.section', 'hero')
@@ -94,6 +113,38 @@ it('renders the published home order and settings without leaking later drafts o
         ->where('homepage.blocks.9.kind', 'download'));
     $save->handle($org, $actor, $page, null, $blocks, true);
     get('/en/')->assertInertia(fn ($view) => $view->has('homepage.blocks', 9)->where('homepage.blocks.0.section', 'hero'));
+});
+
+it('limits native homepage preview to the configured tenant first site exact home route and retains internal preview authorization', function () {
+    [$org, $actor] = publicBuilderStudio();
+    $primary = app(CreateBuilderPage::class)->handle($org, $actor, 'Primary', 'Principal', 'primary', []);
+    $primary->update(['template' => 'front', 'kind' => 'landing']);
+    $primary->routes()->update(['path' => '/']);
+    $locale = Locale::query()->where('organization_id', $org->id)->where('tag', 'en-GB')->firstOrFail();
+    $secondarySite = Site::create([
+        'organization_id' => $org->id, 'hostname' => 'secondary.test', 'default_locale_id' => $locale->id,
+        'name' => 'Secondary site', 'contacts' => [], 'social_links' => [],
+    ]);
+    SiteLocale::create(['organization_id' => $org->id, 'site_id' => $secondarySite->id, 'locale_id' => $locale->id, 'enabled' => true]);
+    $secondary = Page::create([
+        'organization_id' => $org->id, 'site_id' => $secondarySite->id, 'kind' => 'landing',
+        'internal_name' => 'Secondary home', 'template' => 'front', 'author_id' => $actor->id,
+    ]);
+    PageRoute::create([
+        'organization_id' => $org->id, 'site_id' => $secondarySite->id, 'page_id' => $secondary->id,
+        'locale_id' => $locale->id, 'path' => '/',
+    ]);
+    $rows = collect(app(PageBuilderScreenData::class)->forOrganization($org, $actor)['pages'])->keyBy('id');
+    expect($rows[(string) $primary->id])->toHaveKey('publicHome', true)
+        ->and($rows[(string) $secondary->id])->not->toHaveKey('publicHome');
+    $path = '/work/'.$org->slug.'/publishing/page-builder/pages/'.$primary->id.'/preview';
+    get($path)->assertRedirect('/login');
+    $ordinary = User::factory()->create();
+    Membership::create(['organization_id' => $org->id, 'user_id' => $ordinary->id, 'status' => 'active']);
+    $this->actingAs($ordinary)->get($path)->assertForbidden();
+    $other = app(BootstrapOrganization::class)->handle(User::factory()->create(), 'Foreign studio', 'foreign-preview', 'XOF');
+    $foreignOwner = Membership::query()->where('organization_id', $other->id)->firstOrFail();
+    $this->actingAs($foreignOwner->user)->get('/work/'.$other->slug.'/publishing/page-builder/pages/'.$primary->id.'/preview')->assertNotFound();
 });
 
 it('only advertises the same published and enabled builder page and keeps actual misses out of search', function () {

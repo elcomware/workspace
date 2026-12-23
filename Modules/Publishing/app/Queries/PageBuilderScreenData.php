@@ -74,6 +74,8 @@ final class PageBuilderScreenData
             if ($row !== null) {
                 if ($page->site_id === $publicSiteId && $page->template === 'custom') {
                     $row['publicSlug'] = basename((string) $row['path']);
+                } elseif ($page->site_id === $publicSiteId && $row['template'] === 'home' && $row['path'] === '/') {
+                    $row['publicHome'] = true;
                 }
                 $rows[] = $row;
             }

@@ -745,32 +745,52 @@ html[data-theme] .pg-full .pg-framebar {
         border-radius: 0;
     }
     .pg-full .pg-modal-title {
+        display: grid;
+        grid-template:
+            'title close' auto
+            'devices devices' auto / minmax(0, 1fr) auto;
+        justify-content: stretch;
         padding: 4px 8px;
-        gap: 6px;
+        gap: 4px 8px;
     }
     .pg-full .pg-modal-title h2 {
+        grid-area: title;
         font-size: var(--fs-md);
-        flex: 1;
     }
-    .pg-framebar {
-        flex: none;
+    .pg-full .pg-framebar {
+        grid-area: devices;
+        display: block;
     }
-    .pg-framebar > span {
+    .pg-full .pg-framebar > span {
         display: none;
     }
-    .pg-framebar button,
-    .pg-modal-title .pg-tool {
+    .pg-full .pg-framebar .pg-tabs {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 4px;
+    }
+    .pg-full .pg-framebar .pg-tabs button,
+    .pg-full .pg-modal-title > .pg-tool {
+        min-height: 44px;
+    }
+    .pg-full .pg-framebar button {
+        min-width: 0;
+        justify-content: center;
+        padding-inline: 6px;
+        overflow-wrap: anywhere;
+    }
+    .pg-modal:not(.pg-full) .pg-modal-title .pg-tool {
+        min-width: 40px;
         min-height: 40px;
     }
-    .pg-framebar button {
-        padding-inline: 7px;
-    }
-    .pg-modal-title .pg-tool {
-        min-width: 40px;
+    .pg-full .pg-modal-title > .pg-tool {
+        grid-area: close;
+        min-width: 44px;
+        margin-inline-end: 0;
     }
 }
-@media (max-width: 389px) {
-    .pg-framebar svg {
+@media (max-width: 420px) {
+    .pg-full .pg-framebar button svg {
         display: none;
     }
 }
