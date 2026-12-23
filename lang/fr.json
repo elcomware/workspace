@@ -3600,5 +3600,18 @@
     "B4W People": "Personnes",
     "Strategic domain": "Stratégique",
     "Business domain": "Activité",
-    "No configured indicators": "Aucun indicateur configuré"
+    "No configured indicators": "Aucun indicateur configuré",
+    "Choose four ordered thresholds for the five attainment levels.": "Choisissez quatre seuils croissants pour les cinq niveaux.",
+    "Enter exact thresholds between zero and five.": "Saisissez des seuils précis entre zéro et cinq.",
+    "Thresholds must increase strictly and be greater than zero.": "Les seuils doivent croître strictement et dépasser zéro.",
+    "Keep or explicitly revise the annual attainment thresholds.": "Conservez ou révisez explicitement les seuils annuels.",
+    "Pillar scores must be between zero and 100.": "Les scores des piliers doivent être compris entre zéro et 100.",
+    "Attainment level :level of 5": "Niveau :level sur 5",
+    "Attainment incomplete": "Niveau incomplet",
+    "Attainment level": "Niveau atteint",
+    "The level is capped by the weakest pillar and uses unrounded values. The score measures overall achievement.": "Le niveau dépend du pilier le plus faible et des valeurs non arrondies. Le score mesure la réussite globale.",
+    "Limiting pillars": "Piliers limitants",
+    "Annual attainment thresholds": "Seuils annuels",
+    "Level :level from :score": "Niveau :level à partir de :score",
+    "No five-point attainment policy recorded.": "Aucun barème sur cinq enregistré."
 }

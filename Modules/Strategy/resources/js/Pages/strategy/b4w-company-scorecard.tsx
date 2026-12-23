@@ -42,7 +42,16 @@ type Attribution = {
     knownPoints: string;
     points: string | null;
 };
+type FivePoint = {
+    method: string;
+    thresholds: string[];
+    score: string | null;
+    attainmentLevel: number | null;
+    pillars: Record<Pillar, { score: string | null; level: number | null }>;
+    limitingPillars: Pillar[];
+};
 type Assessment = {
+    fivePoint: FivePoint | null;
     revision: number;
     period: { start: string; end: string; asOf: string };
     score: string | null;
@@ -104,6 +113,9 @@ export default function B4wCompanyScorecard({
         new URLSearchParams({ year: String(year), ...params }).toString();
     const number = (value: string | null) =>
         value === null ? '—' : fmt.decimal(value);
+    const scaled = (value: string | null, max: number) =>
+        value === null ? '—' : number(value) + ' / ' + max;
+    const five = assessment?.fivePoint ?? null;
     const weight = (value: string | null) =>
         value === null
             ? '—'
@@ -222,7 +234,12 @@ export default function B4wCompanyScorecard({
                                     <Gauge size={17} aria-hidden />
                                     {t('B4W score')}
                                 </span>
-                                <strong>{number(assessment.score)}</strong>
+                                <strong>
+                                    {scaled(
+                                        five ? five.score : assessment.score,
+                                        five ? 5 : 100,
+                                    )}
+                                </strong>
                                 <HelpTip
                                     label={t('How the B4W score is calculated')}
                                 >
@@ -245,11 +262,27 @@ export default function B4wCompanyScorecard({
                                             {t(label)}
                                         </span>
                                         <strong>
-                                            {number(
-                                                assessment.pillars[pillar]
-                                                    .score,
+                                            {scaled(
+                                                five
+                                                    ? five.pillars[pillar].score
+                                                    : assessment.pillars[pillar]
+                                                          .score,
+                                                five ? 5 : 100,
                                             )}
                                         </strong>
+                                        {five?.pillars[pillar].level !=
+                                            null && (
+                                            <small>
+                                                {t(
+                                                    'Attainment level :level of 5',
+                                                    {
+                                                        level: five.pillars[
+                                                            pillar
+                                                        ].level,
+                                                    },
+                                                )}
+                                            </small>
+                                        )}
                                     </div>
                                 );
                             })}
@@ -258,6 +291,66 @@ export default function B4wCompanyScorecard({
                             title={t('Coverage and lowest measured results')}
                             actions={<CircleAlert size={17} aria-hidden />}
                         >
+                            {five ? (
+                                <div className="dir-well dir-stack">
+                                    <div className="dir-row-actions">
+                                        <strong>
+                                            {five.attainmentLevel === null
+                                                ? t('Attainment incomplete')
+                                                : t(
+                                                      'Attainment level :level of 5',
+                                                      {
+                                                          level: five.attainmentLevel,
+                                                      },
+                                                  )}
+                                        </strong>
+                                        <HelpTip label={t('Attainment level')}>
+                                            {t(
+                                                'The level is capped by the weakest pillar and uses unrounded values. The score measures overall achievement.',
+                                            )}
+                                        </HelpTip>
+                                    </div>
+                                    {five.limitingPillars.length > 0 && (
+                                        <p>
+                                            {t('Limiting pillars')}:{' '}
+                                            {five.limitingPillars
+                                                .map((pillar) =>
+                                                    t(pillarMeta[pillar].label),
+                                                )
+                                                .join(', ')}
+                                        </p>
+                                    )}
+                                    <details className="b4w-detail">
+                                        <summary>
+                                            {t('Annual attainment thresholds')}
+                                        </summary>
+                                        <ul>
+                                            {five.thresholds.map(
+                                                (threshold, index) => (
+                                                    <li key={index}>
+                                                        {t(
+                                                            'Level :level from :score',
+                                                            {
+                                                                level:
+                                                                    index + 2,
+                                                                score: weight(
+                                                                    threshold,
+                                                                ),
+                                                            },
+                                                        )}
+                                                    </li>
+                                                ),
+                                            )}
+                                        </ul>
+                                    </details>
+                                </div>
+                            ) : (
+                                <p className="dir-muted">
+                                    {t(
+                                        'No five-point attainment policy recorded.',
+                                    )}
+                                </p>
+                            )}
                             <div className="b4w-coverage">
                                 <p>
                                     {t(':selected of :available annual plans', {
@@ -310,7 +403,7 @@ export default function B4wCompanyScorecard({
                                     {low.map(({ pillar, element }, index) => (
                                         <li key={pillar + ':' + index}>
                                             {displayLabel(element.label)} ·{' '}
-                                            {number(element.score)}
+                                            {scaled(element.score, 100)}
                                         </li>
                                     ))}
                                 </ul>
@@ -339,7 +432,7 @@ export default function B4wCompanyScorecard({
                                                     )}
                                                 </strong>
                                                 <span className="dir-num">
-                                                    {number(element.score)}
+                                                    {scaled(element.score, 100)}
                                                 </span>
                                                 <small>
                                                     {count(
@@ -377,8 +470,9 @@ export default function B4wCompanyScorecard({
                                                                             )}
                                                                 </strong>
                                                                 <span>
-                                                                    {number(
+                                                                    {scaled(
                                                                         metric.score,
+                                                                        100,
                                                                     )}
                                                                 </span>
                                                                 <small>
