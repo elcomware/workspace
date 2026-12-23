@@ -1,0 +1,7 @@
+# L09 · Privacy-aware operations log
+
+The optional production application log uses `LOG_CHANNEL` to select the `production-operations` channel. This channel retains up to 14 daily files, requests file mode 0640, uses file locking and records only error-or-higher events. Its fixed JSON record contains the timestamp, severity and a coarse category (database exception, runtime error, application exception or application event). It deliberately omits messages, stack traces, context, arbitrary event names, links, tokens and personal information.
+
+This is an operational signal, not a diagnostic stack-trace or audit export. The Laravel emergency fallback bypasses the custom formatter; when this opt-in Linux production channel is selected in the production environment, the fallback is non-recording rather than writing raw details. Staging's existing discard policy is unchanged. No other raw logging channel should be selected or stacked into the production application profile.
+
+Before any staging or production sign-off, explicitly verify the effective configuration and private writable log volume, file ownership, error-count signal, retention and an alert for a missing or failed log destination. PHP, nginx, SSR, tunnel connector, queue-exception storage and other service logs are separate channels requiring their own privacy review. Run the failed-job count read-only probe separately; never expose failed-job payloads or exceptions in monitoring. A real host rehearsal is still required. This change activates no live logging service or provider.
