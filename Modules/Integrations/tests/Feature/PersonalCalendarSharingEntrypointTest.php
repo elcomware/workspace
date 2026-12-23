@@ -11,8 +11,10 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Modules\Delivery\Services\PersonalWork\PersonalTodos;
 use Modules\Delivery\Services\PersonalWork\RecurrenceRule;
+use Modules\Integrations\Jobs\CreatePersonalCalendar;
 use Modules\Integrations\Models\PersonalGoogleCalendarConnection;
 use Modules\Integrations\Services\Google\CalendarTransportReceipt;
 use Modules\Integrations\Services\Google\CalendarTransportState;
@@ -189,6 +191,41 @@ final class PersonalCalendarSharingEntrypointTest extends TestCase
         }
         self::assertLessThan(15, max($counts));
         self::assertLessThanOrEqual(1, abs($counts[1] - $counts[0]));
+        Http::assertSentCount(2);
+    }
+
+    public function test_confirmed_destination_stays_connected_for_worker_refresh_and_malformed_state_never_enables_setup(): void
+    {
+        config(['integrations-google-calendar.enabled' => true]);
+        $this->confirmDestination();
+        $this->actingAs($this->owner);
+        $path = substr($this->base, 0, -strlen('/occurrences'));
+        PersonalGoogleCalendarConnection::query()->sole()->update(['access_expires_at' => now()->subSecond()]);
+        $this->getJson($path)->assertOk()->assertJsonPath('state', 'connected')->assertJsonPath('calendar', 'ready');
+        DB::table('personal_calendar_provisions')->update(['provider_calendar_id' => 'malformed']);
+        $this->getJson($path)->assertOk()->assertJsonPath('calendar', 'review_needed');
+        DB::table('personal_calendar_provisions')->update(['state' => 'ready', 'provider_calendar_id' => null]);
+        PersonalGoogleCalendarConnection::query()->sole()->update(['access_expires_at' => now()->addHour()]);
+        $this->getJson($path)->assertOk()->assertJsonPath('calendar', 'review_needed');
+        $before = DB::table('personal_calendar_provisions')->sole();
+        $this->postJson($path.'/provision', ['confirmed' => true, 'generation' => $this->generation])->assertStatus(409);
+        $this->assertDatabaseCount('jobs', 0);
+        Queue::connection('personal_calendar_database')->pushOn('personal-calendar', new CreatePersonalCalendar((int) $before->id));
+        $this->work();
+        self::assertEquals($before, DB::table('personal_calendar_provisions')->sole());
+        Http::assertSentCount(2);
+    }
+
+    public function test_committed_creation_claim_is_creating_not_resumable(): void
+    {
+        config(['integrations-google-calendar.enabled' => true]);
+        $service = app(PersonalCalendarProvisioning::class);
+        $id = $service->request($this->org, $this->owner, $this->generation)['id'];
+        $service->begin($this->org, $this->owner, $this->generation, $id);
+        $path = substr($this->base, 0, -strlen('/occurrences'));
+        $this->actingAs($this->owner)->getJson($path)->assertOk()->assertJsonPath('calendar', 'creating');
+        $this->travel(61)->seconds();
+        $this->getJson($path)->assertOk()->assertJsonPath('calendar', 'review_needed');
         Http::assertSentCount(2);
     }
 

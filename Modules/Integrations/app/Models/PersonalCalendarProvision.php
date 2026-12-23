@@ -25,6 +25,13 @@ final class PersonalCalendarProvision extends Model
 {
     protected $hidden = ['client_binding', 'subject_fingerprint', 'attempt_digest', 'provider_calendar_id'];
 
+    public function isUnusedReady(): bool
+    {
+        return $this->state === 'ready' && $this->attempt_digest === null
+            && $this->sending_at === null && $this->dispatched_at === null
+            && $this->finished_at === null && $this->provider_calendar_id === null;
+    }
+
     protected function casts(): array
     {
         return [

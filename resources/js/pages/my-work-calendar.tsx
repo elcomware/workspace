@@ -15,6 +15,11 @@ import {
     Megaphone,
     Target,
 } from 'lucide-react';
+import {
+    PersonalCalendarSharing,
+    CalendarTaskAction,
+    useCalendarSharing,
+} from './dashboard/personal-calendar-sharing';
 import './dashboard/personal-work.css';
 import './dashboard/calendar.css';
 
@@ -29,6 +34,8 @@ type Entry = {
     timezone: string | null;
     startUtc: string | null;
     endUtc: string | null;
+    occurrenceId?: number | null;
+    occurrenceVersion?: number | null;
 };
 type Props = {
     organization: { name: string; slug: string };
@@ -40,6 +47,7 @@ type Props = {
     next: string | null;
     view: View;
     entries: Entry[];
+    googleCalendarAvailable?: boolean;
     paged: boolean;
     nextPageToken: string | null;
 };
@@ -62,6 +70,10 @@ function windowDays(first: string, last: string) {
 export default function MyWorkCalendar(props: Props) {
     const { t } = useT();
     const fmt = useFormat();
+    const calendar = useCalendarSharing(
+        props.organization.slug,
+        props.googleCalendarAvailable === true,
+    );
     const base = '/work/' + props.organization.slug + '/my-work/calendar';
     const visit = (view: View, anchor: string, cursor?: string) =>
         router.get(
@@ -143,6 +155,23 @@ export default function MyWorkCalendar(props: Props) {
                             <strong>{entry.title}</strong>
                         )}
                         {time && <small>{entry.timezone}</small>}
+                        {entry.kind === 'personal' &&
+                            entry.occurrenceId &&
+                            entry.occurrenceVersion && (
+                                <CalendarTaskAction
+                                    compact
+                                    calendar={calendar}
+                                    target={{
+                                        id: entry.occurrenceId,
+                                        version: entry.occurrenceVersion,
+                                        title: entry.title,
+                                        date: entry.date,
+                                        timezone: entry.timezone,
+                                        startUtc: entry.startUtc,
+                                        endUtc: entry.endUtc,
+                                    }}
+                                />
+                            )}
                     </article>
                 );
             })}
@@ -173,6 +202,7 @@ export default function MyWorkCalendar(props: Props) {
                     onChange={(value) => visit(value as View, props.anchor)}
                 />
             </div>
+            <PersonalCalendarSharing calendar={calendar} />
             <Panel
                 title={
                     <span className="mc-heading">

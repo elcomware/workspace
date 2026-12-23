@@ -24,6 +24,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -103,6 +104,7 @@ class DashboardController extends Controller
                 $filter = $request->string('work_filter', 'open')->toString();
                 $focus = $request->integer('task') ?: null;
                 $workspace = array_replace($workspace, $personal->read($organization, $membership, $today, $filter, min(10000, max(1, $request->integer('work_page', 1))), min(10000, max(1, $request->integer('assigned_page', 1))), $focus));
+                $workspace['google_calendar_available'] = Route::has(['integrations.connections.google-calendar.status', 'integrations.connections.google-calendar.connect', 'integrations.connections.google-calendar.disconnect', 'integrations.connections.google-calendar.provision', 'integrations.connections.google-calendar.occurrences.status', 'integrations.connections.google-calendar.occurrences.share']);
             }
 
             if ($view === 'overview') {

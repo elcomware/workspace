@@ -23,6 +23,11 @@ import { toast } from 'sonner';
 import { MyWork } from './my-work';
 import { Assignments } from './role-desk';
 import { PersonalForm, personalRequest } from './personal-work-form';
+import {
+    PersonalCalendarSharing,
+    CalendarTaskAction,
+    useCalendarSharing,
+} from './personal-calendar-sharing';
 import type { PersonalItem, WorkPanel } from './types';
 import './personal-work.css';
 
@@ -48,6 +53,10 @@ export function PersonalWork({
         params.get('work_tab') === 'assigned' || focus
             ? 'assigned'
             : 'personal';
+    const calendar = useCalendarSharing(
+        panel.organization.slug,
+        tab === 'personal' && panel.google_calendar_available === true,
+    );
     const mode = params.get('work_mode') === 'board' ? 'board' : 'list';
     const initialGoal = Number(params.get('goal')) || undefined;
     const [form, setForm] = useState<null | 'new' | PersonalItem>(
@@ -120,6 +129,20 @@ export function PersonalWork({
                             {late ? t('Overdue') + ' · ' : ''}
                             {fmt.dateShort(row.due_on)}
                         </span>
+                        {row.status !== 'skipped' && (
+                            <CalendarTaskAction
+                                calendar={calendar}
+                                target={{
+                                    id: row.id,
+                                    version: row.version,
+                                    title: row.title,
+                                    date: row.due_on,
+                                    timezone: row.timezone,
+                                    startUtc: row.startUtc,
+                                    endUtc: row.endUtc,
+                                }}
+                            />
+                        )}
                     </div>
                     {[row.project, row.contribution].some(Boolean) ||
                     row.project_unavailable ||
@@ -230,6 +253,9 @@ export function PersonalWork({
                     </Button>
                 )}
             </div>
+            {tab === 'personal' && (
+                <PersonalCalendarSharing calendar={calendar} />
+            )}
             {tab === 'assigned' ? (
                 <>
                     {panel.me.permissions.includes('delivery.manage') ? (
