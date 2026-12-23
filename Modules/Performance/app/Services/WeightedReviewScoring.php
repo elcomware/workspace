@@ -30,6 +30,22 @@ final class WeightedReviewScoring
      */
     public function calculate(array $definition, array $answers, array $rubrics = []): array
     {
+        $result = $this->calculateExact($definition, $answers, $rubrics);
+        unset($result['exactAxes']);
+
+        return $result;
+    }
+
+    /**
+     * Internal snapshot path. The exact axes never use rounded display values.
+     *
+     * @param  array<string,mixed>  $definition  The frozen ReviewTemplateVersion definition.
+     * @param  array<string,list<array{question_key:string,value?:mixed,not_applicable?:true,reason?:string}>>  $answers  Validated submissions by published role.
+     * @param  array<string,array<string,string>>  $rubrics  Explicit human-selected rubric keys by role and question.
+     * @return array{axes:array<string,Score>,reviewers:array<string,Reviewer>,evidenceComplete:bool,exactAxes:array<string,?string>}
+     */
+    public function calculateExact(array $definition, array $answers, array $rubrics = []): array
+    {
         $roles = array_column($definition['reviewers'], null, 'role');
         if (array_diff_key($answers, $roles) !== [] || array_diff_key($rubrics, $roles) !== []) {
             throw new InvalidArgumentException('Evidence does not belong to a published reviewer role.');
@@ -73,15 +89,17 @@ final class WeightedReviewScoring
         }
 
         $axes = [];
+        $exactAxes = [];
         foreach (self::AXES as $axis) {
             $result = $this->weighted($axisInputs[$axis]);
             $axes[$axis] = $this->display($result);
+            $exactAxes[$axis] = $result['value'] === null ? null : (string) $result['value'];
             if ($result['state'] === 'incomplete') {
                 $evidenceComplete = false;
             }
         }
 
-        return compact('axes', 'reviewers', 'evidenceComplete');
+        return compact('axes', 'reviewers', 'evidenceComplete', 'exactAxes');
     }
 
     /**
