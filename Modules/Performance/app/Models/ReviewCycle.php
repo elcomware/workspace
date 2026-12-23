@@ -15,11 +15,12 @@ use Illuminate\Support\Carbon;
  * @property int|null $year
  * @property Carbon $starts
  * @property Carbon $ends
+ * @property string $workflow
  * @property string $status
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
-#[Fillable(['organization_id', 'name', 'annual_plan_id', 'year', 'starts', 'ends', 'status'])]
+#[Fillable(['organization_id', 'name', 'annual_plan_id', 'year', 'starts', 'ends', 'status', 'workflow'])]
 class ReviewCycle extends Model
 {
     /** @return array<string, string> */

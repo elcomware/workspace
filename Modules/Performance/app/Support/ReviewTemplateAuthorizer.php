@@ -13,7 +13,7 @@ final class ReviewTemplateAuthorizer
 
     public function manager(Organization $organization, Membership $actor): Membership
     {
-        $current = $this->access->activeMembership($actor->user, $organization);
+        $current = $this->access->activeMembership($actor->user()->firstOrFail(), $organization);
         if ($current === null || $current->id !== $actor->id) {
             throw new AuthorizationException;
         }

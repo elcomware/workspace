@@ -68,7 +68,7 @@ final class OpenAnnualReview
 
         return DB::transaction(function () use ($organization, $actor, $data, $labels): Appraisal {
             $cycle = ReviewCycle::query()->firstOrCreate(
-                ['organization_id' => $organization->id, 'name' => trim($data['name']), 'year' => $data['year']],
+                ['organization_id' => $organization->id, 'name' => trim($data['name']), 'year' => $data['year'], 'workflow' => 'legacy'],
                 ['starts' => $data['year'].'-01-01', 'ends' => max($data['deadline'], $data['year'].'-01-01'), 'status' => 'open', 'annual_plan_id' => null],
             );
             if ($cycle->ends->toDateString() < $data['deadline']) {
