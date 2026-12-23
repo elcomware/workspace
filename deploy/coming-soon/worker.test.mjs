@@ -15,7 +15,7 @@ const env = {
 const run = (url, method = 'GET') =>
     worker.fetch(new Request(url, { method }), env);
 
-test('published legacy paths temporarily redirect to sections in their language', async () => {
+await test('legacy paths temporarily redirect to sections in each language', async () => {
     const sections = {
         about: 'approach',
         services: 'services',
@@ -41,7 +41,7 @@ test('published legacy paths temporarily redirect to sections in their language'
     }
 });
 
-test('canonical language, HTTP and www redirects', async () => {
+await test('canonical language, HTTP and www redirects', async () => {
     for (const [input, expected] of [
         ['http://www.elcomware.com/', 'https://elcomware.com/'],
         ['https://elcomware.com/en/', 'https://elcomware.com/'],
@@ -53,7 +53,7 @@ test('canonical language, HTTP and www redirects', async () => {
     }
 });
 
-test('asset responses, unknown route and unsupported method', async () => {
+await test('asset responses, unknown route and unsupported method', async () => {
     const unknown = await run('https://elcomware.com/unknown');
     assert.equal(unknown.status, 404);
     assert.equal(unknown.headers.get('x-robots-tag'), 'noindex');
