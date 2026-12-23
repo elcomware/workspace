@@ -50,14 +50,18 @@ final class DeliveryDashboardData
         $projects = Project::query()
             ->when($page !== null, fn ($q) => $q->whereKey($page['ids']))
             ->where('organization_id', $organization->id)
-            ->with([
-                'columns',
-                'members',
-                'sprints',
-                'tasks.dependencies',
-                'baselines.forecasts',
-                'deliverables.versions.comments',
-            ])
+            // The ordinary paginated portfolio renders only summary rows and
+            // PortfolioData metrics. Detail views retain their complete graph.
+            ->with($page !== null
+                ? ['columns', 'tasks', 'baselines', 'deliverables.versions']
+                : [
+                    'columns',
+                    'members',
+                    'sprints',
+                    'tasks.dependencies',
+                    'baselines.forecasts',
+                    'deliverables.versions.comments',
+                ])
             ->orderBy('id')
             ->get();
 
@@ -77,7 +81,7 @@ final class DeliveryDashboardData
             }
             $sprintNames = [];
             $active = null;
-            foreach ($project->sprints as $sprint) {
+            foreach ($page !== null ? [] : $project->sprints as $sprint) {
                 $sprintNames[$sprint->id] = ResolveSprint::nameOf($sprint);
                 if ($sprint->status === 'active') {
                     $active = $sprint;
@@ -101,18 +105,20 @@ final class DeliveryDashboardData
                     'points' => (int) $task->points,
                     'priority' => DeliveryPortfolio::priority($task->priority),
                     'blocked' => (string) $task->blocked,
-                    'after' => array_values(array_map(static fn (TaskDependency $d): string => (string) $d->predecessor_id, $task->dependencies->all())),
+                    'after' => $page !== null ? [] : array_values(array_map(static fn (TaskDependency $d): string => (string) $d->predecessor_id, $task->dependencies->all())),
                 ];
             }
 
             $versions = [];
             foreach ($project->deliverables as $deliverable) {
                 foreach ($deliverable->versions as $version) {
-                    $version->setRelation('deliverable', $deliverable);
                     if ($version->published_at !== null) {
                         $published++;
                     }
-                    $versions[] = self::version($version);
+                    if ($page === null) {
+                        $version->setRelation('deliverable', $deliverable);
+                        $versions[] = self::version($version);
+                    }
                 }
             }
             usort($versions, static fn (array $a, array $b): int => strcmp($b['created'], $a['created']));
@@ -121,7 +127,7 @@ final class DeliveryDashboardData
                 'id' => (string) $project->id,
                 'code' => $project->code,
                 'leadId' => '',
-                'team' => $project->members->pluck('member_id')->unique()->map(fn ($id) => (string) $id)->values()->all(),
+                'team' => $page !== null ? [] : $project->members->pluck('member_id')->unique()->map(fn ($id) => (string) $id)->values()->all(),
                 'accountId' => (string) $project->account_id,
                 'name' => $project->name,
                 'client' => $clients[$project->account_id] ?? 'Client',
@@ -136,7 +142,7 @@ final class DeliveryDashboardData
                 'clientAccess' => $project->client_access,
                 'versions' => $versions,
                 'lanes' => $lanes,
-                'baselines' => self::baselines($project),
+                'baselines' => $page !== null ? [] : self::baselines($project),
             ];
         }
 
