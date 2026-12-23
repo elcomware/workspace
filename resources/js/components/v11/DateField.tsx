@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { actionIcons } from './actionIcons';
 import './controls.css';
 export function DateField({
@@ -9,8 +10,8 @@ export function DateField({
     required,
     className,
     defaultValue = '',
-    label = name || 'Date',
-    emptyLabel = 'Select date',
+    label: providedLabel,
+    emptyLabel: providedEmptyLabel,
     clearLabel,
     disabled,
 }: {
@@ -26,6 +27,9 @@ export function DateField({
     disabled?: boolean;
 }) {
     const formatter = useFormat();
+    const { t } = useT();
+    const label = providedLabel ?? t(name || 'Date');
+    const emptyLabel = providedEmptyLabel ?? t('Select date');
     const picker = useRef<HTMLInputElement>(null);
     const [local, setLocal] = useState(defaultValue);
     const day = value ?? local;
@@ -61,7 +65,7 @@ export function DateField({
             {!required && day && !disabled && (
                 <button
                     type="button"
-                    aria-label={clearLabel ?? 'Clear ' + label}
+                    aria-label={clearLabel ?? t('Clear :label', { label })}
                     onClick={() => change('')}
                 >
                     <actionIcons.reject size={14} />
