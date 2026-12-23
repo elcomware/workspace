@@ -26,24 +26,29 @@ final class NumberingController
     {
         Gate::authorize('view', $organization);
 
-        $rows = array_map(static fn (SchemeSummary $scheme): array => [
-            'id' => $scheme->id,
-            'document_type' => $scheme->documentType,
-            'label' => __($scheme->label),
-            'pattern' => $scheme->pattern,
-            'reset' => $scheme->reset,
-            'start_at' => $scheme->startAt,
-            'legal_entity_id' => $scheme->legalEntityId,
-            'legal_entity_name' => $scheme->legalEntityName,
-            'per_entity' => $scheme->perEntity,
-            'scope_label' => $scheme->scopeLabel === null ? null : __($scheme->scopeLabel),
-            'next_number' => $scheme->nextNumber,
-            'next_sequence' => $scheme->nextSequence,
-            'next_year_number' => $scheme->nextYearNumber,
-            'samples' => $scheme->samples,
-            'used' => $scheme->used,
-            'is_default' => $scheme->isDefault,
-        ], $numbers->schemes($organization->id));
+        $rows = array_map(function (SchemeSummary $scheme): array {
+            $availability = $this->availability($scheme->documentType);
+
+            return [
+                'id' => $scheme->id,
+                'document_type' => $scheme->documentType,
+                'label' => __($scheme->label),
+                'pattern' => $scheme->pattern,
+                'reset' => $scheme->reset,
+                'start_at' => $scheme->startAt,
+                'legal_entity_id' => $scheme->legalEntityId,
+                'legal_entity_name' => $scheme->legalEntityName,
+                'per_entity' => $scheme->perEntity,
+                'scope_label' => $scheme->scopeLabel === null ? null : __($scheme->scopeLabel),
+                'availability' => $availability,
+                'next_number' => $availability === 'planned' ? null : $scheme->nextNumber,
+                'next_sequence' => $availability === 'planned' ? null : $scheme->nextSequence,
+                'next_year_number' => $availability === 'planned' ? null : $scheme->nextYearNumber,
+                'samples' => $scheme->samples,
+                'used' => $scheme->used,
+                'is_default' => $scheme->isDefault,
+            ];
+        }, $numbers->schemes($organization->id));
 
         $entityRows = array_map(static fn (LegalEntitySummary $entity): array => [
             'id' => $entity->id,
@@ -110,8 +115,14 @@ final class NumberingController
         return back();
     }
 
+    private function availability(string $documentType): string
+    {
+        return config('numbering.types.'.$documentType.'.availability') === 'planned' ? 'planned' : 'connected';
+    }
+
     private function knownType(string $documentType): void
     {
         abort_unless(is_array(config('numbering.types.'.$documentType)), 404);
+        abort_if($this->availability($documentType) === 'planned', 422, __('This numbering rule is not connected to record creation yet.'));
     }
 }

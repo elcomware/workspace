@@ -18,6 +18,7 @@ return [
             'source' => ['table' => 'accounts', 'column' => 'client_number', 'date' => 'created_at', 'backfill' => true],
         ],
         'supplier' => [
+            'availability' => 'planned',
             'label' => 'Supplier',
             'pattern' => 'SU-{SEQ:4}',
             'reset' => 'never',
@@ -65,6 +66,7 @@ return [
             'source' => ['table' => 'invoices', 'column' => 'reference', 'date' => 'issued_on', 'backfill' => false],
         ],
         'credit_note' => [
+            'availability' => 'planned',
             'label' => 'Credit note',
             'pattern' => 'CN-{YYYY}-{SEQ:4}',
             'reset' => 'yearly',
@@ -80,6 +82,7 @@ return [
             'source' => ['table' => 'payments', 'column' => 'reference', 'date' => 'paid_on', 'backfill' => false],
         ],
         'supplier_bill' => [
+            'availability' => 'planned',
             'label' => 'Supplier bill (internal number)',
             'pattern' => 'BILL-{YYYY}-{SEQ:5}',
             'reset' => 'yearly',
@@ -95,6 +98,7 @@ return [
             'source' => ['table' => 'purchase_orders', 'column' => 'reference', 'date' => 'created_at', 'backfill' => false],
         ],
         'expense_claim' => [
+            'availability' => 'planned',
             'label' => 'Expense claim',
             'pattern' => 'EXP-{YYYY}-{SEQ:4}',
             'reset' => 'yearly',
@@ -126,6 +130,7 @@ return [
             'source' => ['table' => 'pay_runs', 'column' => 'reference', 'date' => 'starts', 'backfill' => true],
         ],
         'fixed_asset' => [
+            'availability' => 'planned',
             'label' => 'Fixed asset',
             'pattern' => 'FA-{SEQ:4}',
             'reset' => 'never',

@@ -146,7 +146,20 @@ export default function NumberingIndex({
                 }
                 end={
                     <div className="nm-right" id="nm-edit">
-                        {selected ? (
+                        {selected?.availability === 'planned' ? (
+                            <Panel>
+                                <h2>
+                                    {selected.label}{' '}
+                                    <HelpTip label={t('Not in use')}>
+                                        {t(
+                                            'This numbering rule is not connected to record creation yet.',
+                                        )}
+                                    </HelpTip>
+                                </h2>
+                                <p className="nm-muted">{t('Not in use')}</p>
+                                <code>{selected.pattern}</code>
+                            </Panel>
+                        ) : selected ? (
                             <NumberingEditPanel
                                 key={`${selected.id}:${selected.pattern}:${selected.reset}:${selected.start_at}`}
                                 scheme={selected}

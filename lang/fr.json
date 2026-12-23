@@ -3739,5 +3739,7 @@
     "Publish reviewed result": "Publier le résultat vérifié",
     "Nine-box profile": "Matrice à neuf cases",
     "Current result": "Résultat actuel",
-    "Bands use unrounded scores. The displayed scores are rounded to two decimals. This profile does not determine employment or pay.": "Les niveaux reposent sur les scores exacts, affichés à deux décimales. Ce profil ne décide ni de l’emploi ni de la rémunération."
+    "Bands use unrounded scores. The displayed scores are rounded to two decimals. This profile does not determine employment or pay.": "Les niveaux reposent sur les scores exacts, affichés à deux décimales. Ce profil ne décide ni de l’emploi ni de la rémunération.",
+    "Not in use": "Non utilisé",
+    "This numbering rule is not connected to record creation yet.": "Cette règle n’est pas encore utilisée à la création."
 }

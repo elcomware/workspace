@@ -16,9 +16,10 @@ export type Scheme = {
     legal_entity_name: string | null;
     per_entity: boolean;
     scope_label: string | null;
-    next_number: string;
-    next_sequence: number;
-    next_year_number: string;
+    availability: 'planned' | 'connected';
+    next_number: string | null;
+    next_sequence: number | null;
+    next_year_number: string | null;
     samples: {
         today: NumberingSample;
         calendar: NumberingSample;
