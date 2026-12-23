@@ -177,8 +177,13 @@ it('rejects external storage or providers in effective cached staging configurat
         $run(['artisan', 'config:cache', '--no-interaction']);
         $good = require $cache;
         expect($guard()->run())->toBe(0);
+        $rawMismatch = new Process([PHP_BINARY, $root.'/deploy/staging/bin/workspace-check-effective.php'], $root, [...$env, 'WORKSPACE_INGRESS_TOPOLOGY' => 'cloudflare-tunnel'], timeout: 15);
+        expect($rawMismatch->run())->toBe(2)
+            ->and($rawMismatch->getErrorOutput())->toBe("Effective staging configuration rejected: ingress topology.\n");
         $privateMarker = 'PRIVATE-CONFIG-DO-NOT-OUTPUT';
         foreach ([
+            ['workspace.ingress_topology', 'cloudflare-tunnel', 'ingress topology'],
+            ['trustedproxy.proxies', '*', 'ingress topology'],
             ['session.driver', 'redis', 'session driver'],
             ['session.connection', 'other_database', 'session driver'],
             ['session.table', 'other_sessions', 'session driver'],

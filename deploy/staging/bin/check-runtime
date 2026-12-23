@@ -4,6 +4,7 @@ set -eu
 umask 077
 fail() { printf '%s\n' "$1" >&2; exit 2; }
 [ "${WORKSPACE_STAGING_GUARD:-}" = staging-only ] || fail 'Staging-only marker missing.'
+[ "${WORKSPACE_INGRESS_TOPOLOGY-direct}" = direct ] || fail 'Ingress topology not activated.'
 [ "${APP_ENV:-}" = production ] && [ "${APP_DEBUG:-}" = false ] || fail 'Production-mode staging required.'
 [ "${DB_CONNECTION:-}" = pgsql ] && [ "${DB_DATABASE:-}" = workspace_staging ] && [ -z "${DB_URL:-}" ] || fail 'Dedicated staging PostgreSQL database required.'
 [ "${DB_SSLMODE:-}" = verify-full ] || fail 'Verified PostgreSQL TLS required.'

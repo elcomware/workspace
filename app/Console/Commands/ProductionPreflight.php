@@ -10,7 +10,7 @@ class ProductionPreflight extends Command
 {
     protected $signature = 'workspace:production-preflight
         {--origin= : Expected canonical HTTPS public origin}
-        {--topology= : Set direct only for a web server that terminates HTTPS without forwarded proxy trust}';
+        {--topology= : Declared ingress topology; only direct is activated}';
 
     protected $description = 'Check effective Workspace production configuration without network calls';
 
@@ -37,7 +37,8 @@ class ProductionPreflight extends Command
             'Database session driver supports account revocation' => config('session.driver') === 'database',
             'Public registration and web organization creation disabled' => config('workspace.public_registration') === false
                 && config('workspace.web_organization_creation') === false,
-            'Direct HTTPS topology declared' => $this->option('topology') === 'direct',
+            'Direct HTTPS topology declared' => $this->option('topology') === 'direct' && config('workspace.ingress_topology') === 'direct',
+            'No trusted application proxies configured' => in_array(config('trustedproxy.proxies'), [null, []], true),
             'PostgreSQL connection selected' => config('database.default') === 'pgsql',
             'Redis queue and cache selected' => config('queue.default') === 'redis'
                 && config('cache.default') === 'redis'
@@ -54,6 +55,10 @@ class ProductionPreflight extends Command
 
         foreach ($checks as $label => $passed) {
             $this->line(($passed ? 'PASS: ' : 'FAIL: ').$label);
+        }
+
+        if ($this->option('topology') === 'cloudflare-tunnel' || config('workspace.ingress_topology') === 'cloudflare-tunnel') {
+            $this->warn('Cloudflare Tunnel is not activated; isolated connector and client identity verification are required.');
         }
 
         $this->newLine();

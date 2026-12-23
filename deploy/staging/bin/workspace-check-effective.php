@@ -18,6 +18,13 @@ $matches = static fn (string $config, string $environment): bool => (string) con
 if ($raw('WORKSPACE_STAGING_GUARD') !== 'staging-only' || config('app.env') !== 'production' || config('app.debug') !== false || ! $matches('app.url', 'APP_URL') || ! $matches('app.key', 'APP_KEY') || $raw('APP_KEY') === '') {
     $fail('application identity');
 }
+// Missing raw topology is backwards-compatible direct; explicit blank is not.
+$rawTopology = getenv('WORKSPACE_INGRESS_TOPOLOGY');
+if (($rawTopology === false ? 'direct' : $rawTopology) !== 'direct'
+    || config('workspace.ingress_topology') !== 'direct'
+    || ! in_array(config('trustedproxy.proxies'), [null, []], true)) {
+    $fail('ingress topology');
+}
 if (config('database.default') !== 'pgsql' || config('database.connections.pgsql.database') !== 'workspace_staging' || $raw('DB_DATABASE') !== 'workspace_staging' || config('database.connections.pgsql.sslmode') !== 'verify-full' || $raw('DB_SSLMODE') !== 'verify-full' || $raw('DB_URL') !== '' || ! empty(config('database.connections.pgsql.url'))) {
     $fail('database target');
 }
