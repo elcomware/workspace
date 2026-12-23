@@ -36,7 +36,7 @@ import {
     ageing,
     prepareDocument,
 } from './invoice-utils';
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { useFormat } from '@/lib/format';
 
@@ -62,7 +62,9 @@ export function InvoicesSection({
     const invoices = billing.invoices;
     const projects = billing.projects;
     const initialScope =
-        new URLSearchParams(window.location.search).get('project') ?? '';
+        new URL(usePage().url, 'http://localhost').searchParams.get(
+            'project',
+        ) ?? '';
     const [edit, setEdit] = useState<Invoice | 'new'>();
     const [scope, setScope] = useState(
         projects.some((p) => p.id === initialScope) ? initialScope : '',
