@@ -107,6 +107,9 @@ export type PersonalItem = {
     due_on: string;
     status: 'todo' | 'in_progress' | 'done' | 'skipped';
     version: number;
+    timezone: string;
+    startUtc: string | null;
+    endUtc: string | null;
     contribution: PersonalLink | null;
     project: PersonalLink | null;
     contribution_unavailable: boolean;
@@ -124,6 +127,7 @@ export type WorkDesk = Pick<
     'organization' | 'me' | 'members' | 'portfolio'
 > & {
     personal?: PersonalPage;
+    google_calendar_available?: boolean;
     assigned_total?: number;
     assigned_page?: number;
     assigned_last_page?: number;

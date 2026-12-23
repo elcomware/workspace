@@ -75,10 +75,14 @@ it('projects only currently authorized minimal calendar entries with pinned pers
     $page = $calendar->read($user, $org, $window, limit: 2);
     expect(array_column($page->entries, 'title'))->toBe(['Assigned launch task', 'Owned goal'])
         ->and($page->next)->not->toBeNull()
-        ->and($page->entries[0]->href)->toContain('task='.$task->id);
+        ->and($page->entries[0]->href)->toContain('task='.$task->id)
+        ->and($page->entries[0]->occurrenceVersion)->toBeNull()
+        ->and($page->entries[1]->occurrenceVersion)->toBeNull();
     $next = $calendar->read($user, $org, $window, $page->next, 2);
     expect(array_column($next->entries, 'title'))->toBe(['Ready campaign', 'Open the workshop'])
         ->and($next->next)->toBeNull()
+        ->and($next->entries[0]->occurrenceVersion)->toBeNull()
+        ->and($next->entries[1]->occurrenceVersion)->toBe(1)
         ->and($next->entries[1]->href)->toBeNull()
         ->and($next->entries[1]->timezone)->toBe('Asia/Kathmandu')
         ->and($next->entries[1]->date)->toBe('2027-01-05')
@@ -152,6 +156,9 @@ it('serves a private calendar view with civil windows and no private notes', fun
             ->where('first', '2027-02-01')->where('last', '2027-03-14')
             ->where('entries.0.title', 'Prepare workshop')
             ->where('entries.0.date', '2027-02-05')
+            ->where('entries.0.occurrenceId', (int) DB::table('personal_todo_occurrences')->where('organization_id', $org->id)->sole()->id)
+            ->where('entries.0.occurrenceVersion', 1)
+            ->where('googleCalendarAvailable', true)
             ->missing('entries.0.notes')->etc());
     $this->get($url.'?anchor=2027-02-30')->assertUnprocessable();
     $this->get($url.'?anchor[]=2027-02-01')->assertUnprocessable();

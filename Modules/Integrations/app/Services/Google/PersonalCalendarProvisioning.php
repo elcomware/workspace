@@ -42,6 +42,9 @@ final class PersonalCalendarProvisioning
             }
             $this->exact($row, $generation, $grant['binding'], $grant['fingerprint']);
             abort_unless(in_array($row->state, ['ready', 'sending', 'confirmed'], true), 409);
+            if ($row->state === 'ready') {
+                abort_unless($row->isUnusedReady(), 409);
+            }
 
             return ['id' => $row->id, 'state' => $row->state];
         }, 3);
@@ -58,7 +61,7 @@ final class PersonalCalendarProvisioning
             if ($requireFreshAccess) {
                 $this->freshAuthorization($grant['connection'], $grant['binding']);
             }
-            abort_unless($row->state === 'ready', 409);
+            abort_unless($row->isUnusedReady(), 409);
             $capability = bin2hex(random_bytes(32));
             $row->update(['state' => 'sending', 'attempt_digest' => hash('sha256', $capability), 'sending_at' => now()]);
 

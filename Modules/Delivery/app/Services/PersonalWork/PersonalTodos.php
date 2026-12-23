@@ -120,7 +120,7 @@ final class PersonalTodos
         }, 3);
     }
 
-    /** @return array{items:list<array{id:int,title:string,due_on:string,status:string,version:int,contribution:?array{id:int,label:string},contribution_unavailable:bool,project:?array{id:int,label:string},project_unavailable:bool}>,total:int,page:int,last_page:int} */
+    /** @return array{items:list<array{id:int,title:string,due_on:string,status:string,version:int,timezone:string,startUtc:?string,endUtc:?string,contribution:?array{id:int,label:string},contribution_unavailable:bool,project:?array{id:int,label:string},project_unavailable:bool}>,total:int,page:int,last_page:int} */
     public function list(Organization $org, Membership $actor, string $from, string $through, int $page = 1): array
     {
         $owner = $this->owner($org, $actor);
@@ -135,13 +135,13 @@ final class PersonalTodos
         }
         $rows = DB::table('personal_todo_occurrences')->where('organization_id', $org->id)->where('owner_membership_id', $owner->id)
             ->where('status', '<>', 'cancelled')->whereBetween('due_on', [$from, $through])->orderBy('due_on')->orderBy('id')
-            ->paginate(25, ['id', 'title', 'due_on', 'status', 'version', 'contribution_id', 'project_id'], page: max(1, $page));
+            ->paginate(25, ['id', 'title', 'due_on', 'status', 'version', 'contribution_id', 'project_id', 'timezone', 'start_at', 'end_at'], page: max(1, $page));
 
         return $this->display($org, $owner, $rows);
     }
 
     /** @param LengthAwarePaginator<int, \stdClass> $rows
-     * @return array{items:list<array{id:int,title:string,due_on:string,status:string,version:int,contribution:?array{id:int,label:string},contribution_unavailable:bool,project:?array{id:int,label:string},project_unavailable:bool}>,total:int,page:int,last_page:int}
+     * @return array{items:list<array{id:int,title:string,due_on:string,status:string,version:int,timezone:string,startUtc:?string,endUtc:?string,contribution:?array{id:int,label:string},contribution_unavailable:bool,project:?array{id:int,label:string},project_unavailable:bool}>,total:int,page:int,last_page:int}
      */
     private function display(Organization $org, Membership $owner, LengthAwarePaginator $rows): array
     {
@@ -153,7 +153,7 @@ final class PersonalTodos
         foreach ($rows->items() as $row) {
             $id = $row->contribution_id === null ? null : (int) $row->contribution_id;
             $project = $row->project_id === null ? null : (int) $row->project_id;
-            $items[] = ['id' => (int) $row->id, 'title' => (string) $row->title, 'due_on' => substr((string) $row->due_on, 0, 10), 'status' => (string) $row->status, 'version' => (int) $row->version, 'contribution' => $id !== null && isset($goals[$id]) ? ['id' => $id, 'label' => $goals[$id]] : null, 'contribution_unavailable' => $id !== null && ! isset($goals[$id]), 'project' => $project !== null && isset($projects[$project]) ? ['id' => $project, 'label' => $projects[$project]] : null, 'project_unavailable' => $project !== null && ! isset($projects[$project])];
+            $items[] = ['id' => (int) $row->id, 'title' => (string) $row->title, 'due_on' => substr((string) $row->due_on, 0, 10), 'status' => (string) $row->status, 'version' => (int) $row->version, 'timezone' => (string) $row->timezone, 'startUtc' => $row->start_at === null ? null : Carbon::parse((string) $row->start_at, 'UTC')->utc()->toIso8601String(), 'endUtc' => $row->end_at === null ? null : Carbon::parse((string) $row->end_at, 'UTC')->utc()->toIso8601String(), 'contribution' => $id !== null && isset($goals[$id]) ? ['id' => $id, 'label' => $goals[$id]] : null, 'contribution_unavailable' => $id !== null && ! isset($goals[$id]), 'project' => $project !== null && isset($projects[$project]) ? ['id' => $project, 'label' => $projects[$project]] : null, 'project_unavailable' => $project !== null && ! isset($projects[$project])];
         }
 
         return [
@@ -181,7 +181,7 @@ final class PersonalTodos
                 default => null,
             };
         }
-        $columns = ['id', 'title', 'due_on', 'status', 'version', 'contribution_id', 'project_id'];
+        $columns = ['id', 'title', 'due_on', 'status', 'version', 'contribution_id', 'project_id', 'timezone', 'start_at', 'end_at'];
         $query->orderBy('due_on')->orderBy('id');
         $rows = (clone $query)->paginate(25, $columns, page: max(1, $page));
         if ($rows->currentPage() > $rows->lastPage()) {

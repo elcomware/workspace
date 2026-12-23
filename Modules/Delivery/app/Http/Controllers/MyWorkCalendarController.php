@@ -4,6 +4,7 @@ namespace Modules\Delivery\Http\Controllers;
 
 use App\Contracts\Access\AccessControl;
 use App\Contracts\Calendar\CalendarEntry;
+use App\Contracts\Calendar\CalendarKind;
 use App\Contracts\Calendar\CalendarWindow;
 use App\Models\Organization;
 use App\Models\User;
@@ -12,6 +13,7 @@ use App\Support\WorkspaceCalendar;
 use DateTimeImmutable;
 use DateTimeZone;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\Response;
@@ -67,6 +69,7 @@ final class MyWorkCalendarController
             'previous' => $before >= '1900-01-01' ? $before : null,
             'next' => $after <= '2100-12-31' ? $after : null,
             'entries' => array_map(self::entry(...), $result->entries),
+            'googleCalendarAvailable' => Route::has(['integrations.connections.google-calendar.status', 'integrations.connections.google-calendar.connect', 'integrations.connections.google-calendar.disconnect', 'integrations.connections.google-calendar.provision', 'integrations.connections.google-calendar.occurrences.status', 'integrations.connections.google-calendar.occurrences.share']),
             'paged' => $cursor !== null,
             'nextPageToken' => $result->next === null ? null : $tokens->encode($result->next, $user->id, $view, $anchor),
         ])->toResponse($request);
@@ -86,6 +89,8 @@ final class MyWorkCalendarController
             'date' => $entry->date, 'title' => $entry->title,
             'href' => $href !== null && preg_match('~^/(?!/)[^\\\\\x00-\x20]*$~D', $href) === 1 ? $href : null,
             'timezone' => $entry->timezone, 'startUtc' => $entry->startUtc, 'endUtc' => $entry->endUtc,
+            'occurrenceId' => $entry->kind === CalendarKind::Personal && $entry->occurrenceVersion !== null ? $entry->id : null,
+            'occurrenceVersion' => $entry->kind === CalendarKind::Personal ? $entry->occurrenceVersion : null,
         ];
     }
 }

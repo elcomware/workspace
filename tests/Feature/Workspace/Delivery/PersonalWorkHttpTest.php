@@ -4,6 +4,7 @@ use App\Contracts\Access\OrganizationProvisioning;
 use App\Contracts\Sales\ClientAccounts;
 use App\Models\Membership;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -17,7 +18,7 @@ it('creates and updates private work over member scoped routes without revealing
     app(OrganizationProvisioning::class)->bootstrap($foreign, 'Other', 'other');
     $base = '/work/my-work/delivery/personal-todos';
     $today = now($user->timezone)->toDateString();
-    $data = ['title' => 'Prepare report', 'notes' => 'Private notes', 'due_on' => $today, 'frequency' => 'once'];
+    $data = ['title' => 'Prepare report', 'notes' => 'Private notes', 'due_on' => $today, 'frequency' => 'once', 'start' => '09:15', 'end' => '10:00'];
     $this->postJson($base, $data)->assertUnauthorized();
     $this->actingAs($foreign)->postJson($base, $data)->assertNotFound();
     $this->actingAs($user)->postJson($base, $data + ['owner_membership_id' => $owner->id])->assertUnprocessable();
@@ -25,6 +26,10 @@ it('creates and updates private work over member scoped routes without revealing
     $this->post($base, $data, ['Accept' => 'application/json'])->assertStatus(406)->assertSessionMissing('_old_input.notes');
     $this->postJson($base, $data)->assertCreated();
     $this->get('/dashboard?view=mine')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('overview.google_calendar_available', true)->where('overview.personal.items.0.version', 1)
+        ->where('overview.personal.items.0.timezone', $user->timezone)
+        ->where('overview.personal.items.0.startUtc', Carbon::parse($today.' 09:15', $user->timezone)->utc()->toIso8601String())
+        ->where('overview.personal.items.0.endUtc', Carbon::parse($today.' 10:00', $user->timezone)->utc()->toIso8601String())
         ->where('overview.personal.items.0.title', 'Prepare report')->missing('overview.personal.items.0.notes'));
     $id = DB::table('personal_todo_occurrences')->where('owner_membership_id', $owner->id)->value('id');
     $this->getJson($base.'/'.$id)->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertJsonPath('notes', 'Private notes');

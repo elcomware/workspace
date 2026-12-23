@@ -13,6 +13,7 @@ final readonly class CalendarEntry
         public ?string $timezone = null,
         public ?string $startUtc = null,
         public ?string $endUtc = null,
+        public ?int $occurrenceVersion = null,
     ) {}
 
     /** @return array{string, string, int} */
