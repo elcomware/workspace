@@ -65,11 +65,9 @@
 
         @viteReactRefresh
         @vite([isset($publicSeo) ? 'resources/css/public-site.css' : 'resources/css/app.css', 'resources/js/app.tsx'])
-        @isset($publicSeo)
-            @foreach (app(\App\Support\PublicSiteStyles::class)->urls($page['component'] ?? null) as $publicStylesheet)
-                <link rel="stylesheet" href="{{ $publicStylesheet }}">
-            @endforeach
-        @endisset
+        @foreach (app(\App\Support\PublicSiteStyles::class)->urls($page['component'] ?? null) as $initialStylesheet)
+            <link rel="stylesheet" href="{{ $initialStylesheet }}">
+        @endforeach
         <x-inertia::head>
             <title>{{ config('app.name', 'Laravel') }}</title>
         </x-inertia::head>

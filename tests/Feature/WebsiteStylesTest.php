@@ -22,3 +22,28 @@ it('links only allowlisted public static CSS in dependency order without loading
         ->and(PublicSiteStyles::files('site/offer', $manifest))->toBe([])
         ->and(PublicSiteStyles::files(['welcome'], $manifest))->toBe([]);
 });
+
+it('links only the explicitly mapped workspace owner CSS before its first paint', function (): void {
+    $manifest = [
+        'resources/js/app.tsx' => ['css' => ['assets/shared-1.css']],
+        'Modules/Publishing/resources/js/Pages/publishing/index.tsx' => [
+            'imports' => ['locale-module'],
+            'css' => ['assets/publishing-1.css'],
+        ],
+        'locale-module' => ['css' => ['assets/locales-1.css', 'assets/shared-1.css']],
+        'Modules/Portal/resources/js/Pages/portal/home.tsx' => [
+            'imports' => ['portal-shell'],
+        ],
+        'Modules/Portal/resources/js/Pages/portal/project.tsx' => [
+            'imports' => ['portal-shell'],
+            'css' => ['assets/project-1.css'],
+        ],
+        'portal-shell' => ['css' => ['assets/portal-1.css']],
+        'Modules/Portal/resources/js/Pages/portal/index.tsx' => ['css' => ['assets/staff-spaces-1.css']],
+    ];
+    expect(PublicSiteStyles::files('publishing/index', $manifest))->toBe(['assets/locales-1.css', 'assets/publishing-1.css'])
+        ->and(PublicSiteStyles::files('portal/home', $manifest))->toBe(['assets/portal-1.css'])
+        ->and(PublicSiteStyles::files('portal/project', $manifest))->toBe(['assets/portal-1.css', 'assets/project-1.css'])
+        ->and(PublicSiteStyles::files('portal/index', $manifest))->toBe([])
+        ->and(PublicSiteStyles::files('portal/../project', $manifest))->toBe([]);
+});
