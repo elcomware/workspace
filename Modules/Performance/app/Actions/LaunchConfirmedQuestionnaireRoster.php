@@ -44,7 +44,7 @@ final class LaunchConfirmedQuestionnaireRoster
             if ($employee !== null) {
                 $employees[] = $employee;
             }
-            $targets[] = ['organization_id' => $org->id, 'cycle_id' => $cycleId, 'subject_kind' => $row['kind'], 'subject_key' => $key, 'employee_id' => $employee, 'team_id' => $row['kind'] === 'team' ? $row['id'] : null, 'unit_id' => $row['kind'] === 'unit' ? $row['id'] : null];
+            $targets[] = ['organization_id' => $org->id, 'cycle_id' => $cycleId, 'subject_kind' => $row['kind'], 'subject_key' => $key, 'employee_id' => $employee, 'subject_membership_id_at_launch' => $employee === null ? null : ($preview['accounts'][$employee] ?? null), 'team_id' => $row['kind'] === 'team' ? $row['id'] : null, 'unit_id' => $row['kind'] === 'unit' ? $row['id'] : null];
             $assignmentSets[$key] = $seats;
         }
         if (DB::table('review_questionnaire_targets')->where('organization_id', $org->id)->where('cycle_id', $cycleId)->whereIn('subject_key', array_keys($snapshot))->exists()

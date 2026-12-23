@@ -17,6 +17,12 @@ interface ReviewStaffDirectory
      */
     public function onDate(int $organizationId, string $date): array;
 
+    /** Current active verified membership of one employed subject. */
+    public function membershipIdForEmployee(int $organizationId, int $employeeId, string $date): ?int;
+
+    /** Current active manager of one employee, for a private released-result audience. */
+    public function managerMembershipId(int $organizationId, int $employeeId, string $date): ?int;
+
     /**
      * Active employment identity linked to one member, without other staff facts.
      *
