@@ -31,7 +31,7 @@ Found a reproducible 10,000-row cold query problem before PostgreSQL statistics 
 | 10000            | 142 / 186 / 841                  | 63 / 71 / 222             |
 | 10000 after gate | 134 / 175 / 857                  | 63 / 77 / 233             |
 
-Full CSV body was read and verified, including every expected row, exact running balance and stable bytes (2,054 / 41,732 / 866,738). The 10k repeat after gate is within the complex warm 1s p95 target. FPM measured per-request allocation at 500/10k up to 6MiB for ledger export and 8MiB for the comparative report; this is not unique process RSS. In the mixed soak, ledger p95 778.808ms (first byte 204.608ms), report p95 172.888ms; 14658 exact ledgers and 14653 report responses, zero errors, same FPM peak (6MiB/8MiB). The OS sampler could not access the per-task children file in the sandbox; process RSS is not yet verified.
+Full CSV body was read and verified, including every expected row, exact running balance and stable bytes (2,054 / 41,732 / 866,738). The 10k repeat after gate is within the complex warm 1s p95 target. FPM measured per-request allocation at 500/10k up to 6MiB for ledger export and 8MiB for the comparative report; this is not unique process RSS. In the mixed soak, ledger p95 778.808ms (first byte 204.608ms), report p95 172.888ms; 14658 exact ledgers and 14653 report responses, zero errors, same FPM peak (6MiB/8MiB). The original ten-minute OS sampler could not access the per-task children file. A separate 60-second 20-client mixed diagnostic with the adapted same-owner process sampler returned 72 samples including login and 24 workers throughout: peak single-worker RSS 58.1MiB, peak summed worker RSS 1248MiB (includes shared mappings). The diagnostic completed 2691/2691 exact read requests without error. This is an observed short diagnostic, not unique RAM, a separate latency acceptance baseline, or ten-minute process RSS.
 
 ## Screenshots
 
@@ -51,4 +51,4 @@ No extra application query or index. Statistic updates happen only before reopen
 
 ## Questions and gaps
 
-The un-analyzed cold path is demonstrably expensive. The new operation prevents reopening in that state; it is not a claim that arbitrary statistics-absent live queries are fast. Actual target-host routine monitoring, FPM process memory and other release workloads remain separate gates.
+The un-analyzed cold path is demonstrably expensive. The new operation prevents reopening in that state; it is not a claim that arbitrary statistics-absent live queries are fast. Actual target-host routine monitoring, longer process-memory verification and other release workloads remain separate gates.
