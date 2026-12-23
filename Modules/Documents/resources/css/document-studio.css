@@ -662,6 +662,8 @@ html .ws-root .ds-nav .suite-tabs button,
     @page studio {
         size: A4;
         margin: 17mm 18mm;
+        background: #fff;
+        color: #202932;
     }
     body:has(> .ds-print) > *:not(.ds-print) {
         display: none !important;
@@ -1164,6 +1166,7 @@ html .ws-root .ds-nav .suite-tabs button[aria-pressed='true'] {
     body > .ds-print,
     body > .ds-print .ds-sheets {
         background: #fff !important;
+        color-scheme: only light !important;
         box-shadow: none !important;
     }
     body > .ds-print .ds-sheets .ds-paper {
