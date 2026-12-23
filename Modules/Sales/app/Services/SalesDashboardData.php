@@ -115,23 +115,24 @@ final class SalesDashboardData
             ->orderBy('name')
             ->get();
 
-        $contacts = Contact::query()
+        $contacts = $directory && $ids['c'] === [] ? (new Contact)->newCollection() : Contact::query()
             ->where('organization_id', $orgId)
             ->when($directory, fn ($query) => $query->whereKey($ids['c']))
             ->with('account')
             ->orderBy('name')
             ->get();
 
-        $opportunities = Opportunity::query()
+        $opportunities = $directory && $ids['o'] === [] ? (new Opportunity)->newCollection() : Opportunity::query()
             ->where('organization_id', $orgId)
             ->when($directory, fn ($query) => $query->whereKey($ids['o']))
             ->with(['account', 'contact', 'stage', 'stageHistory', 'followUps', 'proposals.lines', 'proposals.contract'])
             ->orderByDesc('id')
             ->get();
 
-        $enquiries = Enquiry::query()
+        $enquiryIds = $directory ? [...$ids['e'], ...$opportunities->pluck('enquiry_id')->filter()->all()] : [];
+        $enquiries = $directory && $enquiryIds === [] ? (new Enquiry)->newCollection() : Enquiry::query()
             ->where('organization_id', $orgId)
-            ->when($directory, fn ($query) => $query->whereKey([...$ids['e'], ...$opportunities->pluck('enquiry_id')->filter()->all()]))
+            ->when($directory, fn ($query) => $query->whereKey($enquiryIds))
             ->with(['contact.account', 'answers', 'opportunity'])
             ->orderByDesc('received_at')
             ->orderByDesc('id')
@@ -372,14 +373,25 @@ final class SalesDashboardData
                 'email' => $public !== null ? $public->email : '',
             ],
             'stats' => $directory ? static function () use ($orgId): array {
-                $open = Opportunity::query()->where('organization_id', $orgId)
-                    ->whereHas('stage', fn ($stage) => $stage->whereRaw("lower(trim(name)) not in ('won', 'lost')"));
+                $stats = Opportunity::query()->where('organization_id', $orgId)
+                    ->whereHas('stage', fn ($stage) => $stage->whereRaw("lower(trim(name)) not in ('won', 'lost')"))
+                    ->toBase()
+                    ->selectRaw('sum(forecast) as open_forecast, count(*) as open_opportunities')
+                    ->selectSub(
+                        Enquiry::query()->where('organization_id', $orgId)->where('status', 'new')->selectRaw('count(*)'),
+                        'new_enquiries',
+                    )
+                    ->selectSub(
+                        Contract::query()->where('organization_id', $orgId)->selectRaw('count(*)'),
+                        'signed_contracts',
+                    )
+                    ->first();
 
                 return [
-                    'open_forecast' => number_format((float) (clone $open)->sum('forecast'), 2, '.', ''),
-                    'open_opportunities' => $open->count(),
-                    'new_enquiries' => Enquiry::query()->where('organization_id', $orgId)->where('status', 'new')->count(),
-                    'signed_contracts' => Contract::query()->where('organization_id', $orgId)->count(),
+                    'open_forecast' => number_format((float) ($stats->open_forecast ?? 0), 2, '.', ''),
+                    'open_opportunities' => (int) ($stats->open_opportunities ?? 0),
+                    'new_enquiries' => (int) ($stats->new_enquiries ?? 0),
+                    'signed_contracts' => (int) ($stats->signed_contracts ?? 0),
                 ];
             } : [
                 'open_forecast' => number_format($openForecast, 2, '.', ''),
