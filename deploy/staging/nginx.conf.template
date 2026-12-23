@@ -27,6 +27,8 @@ http {
         ssl_certificate @TLS_DIR@/fullchain.pem;
         ssl_certificate_key @TLS_DIR@/key.pem;
         ssl_protocols TLSv1.2 TLSv1.3;
+        # Staging only: discovery safeguard, not an access control.
+        add_header X-Robots-Tag "noindex" always;
         root @PUBLIC_ROOT@;
         index index.php;
         # Limit upload size only after checking media/document workflow requirements.
@@ -36,6 +38,8 @@ http {
         location ~ /\. { deny all; }
         location /storage/ {
             try_files $uri =404;
+            # A location add_header replaces the server add_header list.
+            add_header X-Robots-Tag "noindex" always;
             add_header X-Content-Type-Options nosniff always;
         }
         location = /index.php {

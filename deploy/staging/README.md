@@ -120,6 +120,35 @@ port. Node image/native runtime must match the release's production dependency
 architecture. SSR and realtime are outstanding gates, not silently waived by the
 client-rendered staging start.
 
+### Staging discovery and Access smoke
+
+The staging edge sends `X-Robots-Tag: noindex` for the approved staging vhost,
+including static assets, errors, and direct public media under `/storage/`.
+That location repeats the header because its existing `nosniff` directive
+replaces inherited `add_header` directives. Noindex is defense in depth, not
+authentication, and does not guarantee that an already discovered URL disappears.
+
+- At the **approved Access hostname**, test signed out in a fresh browser profile:
+  `/en/`, `/fr/`, `/sitemap.xml`, a known synthetic public `/storage/` file,
+  and a known protected synthetic download URL. Each must show the configured
+  Access challenge or denial, not the app body, sitemap XML or file bytes.
+  Inspect the first response and redirect destination, never credentials. A
+  denial from Laravel alone does not prove Access coverage. Also verify operator
+  approved direct-origin reachability restrictions; do not bypass Access to test routes.
+- With an approved staging Access identity, verify those same EN/FR, sitemap and
+  synthetic public media responses send `X-Robots-Tag: noindex`. Also check a
+  known build asset and missing `/storage/` file; storage responses must retain
+  `X-Content-Type-Options: nosniff`. A protected download should return the file
+  only after both Access and the appropriate app authorization. Check both the
+  origin header in the isolated recipe and the response delivered through Access.
+  The Access challenge is served upstream and is not expected to inherit the origin header.
+- At a **separately approved production cutover**, verify production uses its
+  distinct vhost configuration. On indexable production EN/FR pages confirm
+  canonical and reciprocal hreflang use the production host, the sitemap lists
+  only production URLs, and the staging noindex header is absent. Keep intentional
+  production noindex on private/preview/nonindexable pages. A staging rehearsal
+  does not approve production ingress, publishing or DNS.
+
 ## 3. Container mode (private application stack)
 
 The compose template uses reviewed prebuilt application and edge images derived from
