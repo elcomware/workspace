@@ -15,6 +15,7 @@ use InvalidArgumentException;
  * @phpstan-type ScoredLeaf array{indicator:int,score:string|null}
  * @phpstan-type ScoredElement array{score:string|null,leaves:list<ScoredLeaf>}
  * @phpstan-type ScoredPillar array{score:string|null,elements:list<ScoredElement>}
+ * @phpstan-type Contribution array{pillar:string,weight:string,points:string|null}
  */
 final class B4wScorer
 {
@@ -32,6 +33,25 @@ final class B4wScorer
      * @return array{score:string|null,pillars:array<string,ScoredPillar>}
      */
     public function score(array $pillars): array
+    {
+        $result = $this->evaluate($pillars, false);
+
+        return ['score' => $result['score'], 'pillars' => $result['pillars']];
+    }
+
+    /** Exact leaf contribution points for attribution, not a second score.
+     * @param  array<string,list<Element>>  $pillars
+     * @return array{score:string|null,pillars:array<string,ScoredPillar>,contributions:array<int,Contribution>}
+     */
+    public function detailed(array $pillars): array
+    {
+        return $this->evaluate($pillars, true);
+    }
+
+    /** @param array<string,list<Element>> $pillars
+     * @return array{score:string|null,pillars:array<string,ScoredPillar>,contributions:array<int,Contribution>}
+     */
+    private function evaluate(array $pillars, bool $trace): array
     {
         if (count($pillars) !== 3 || array_diff(self::PILLARS, array_keys($pillars)) !== []) {
             throw new InvalidArgumentException('Exactly People, Process and Purpose are required.');
@@ -52,6 +72,7 @@ final class B4wScorer
         $product = BigRational::one();
         $complete = true;
         $results = [];
+        $contributions = [];
         foreach (self::PILLARS as $pillar) {
             $elements = $pillars[$pillar];
             self::weights(array_column($elements, 'weight'));
@@ -71,6 +92,12 @@ final class B4wScorer
                     }
                     $seen[$indicator] = true;
                     $score = self::normalize($leaf);
+                    if ($trace) {
+                        $fraction = BigRational::of($leaf['weight'])->multipliedBy($element['weight'])
+                            ->dividedBy(self::FULL_WEIGHT)->dividedBy(self::FULL_WEIGHT);
+                        $contributions[$indicator] = ['pillar' => $pillar, 'weight' => (string) $fraction->multipliedBy(100),
+                            'points' => $score === null ? null : (string) $score->multipliedBy($fraction)];
+                    }
                     $leafResults[] = ['indicator' => $indicator, 'score' => self::display($score)];
                     if ($score === null) {
                         $elementComplete = false;
@@ -93,7 +120,7 @@ final class B4wScorer
             }
         }
 
-        return ['score' => $complete ? self::cubeRootForDisplay($product) : null, 'pillars' => $results];
+        return ['score' => $complete ? self::cubeRootForDisplay($product) : null, 'pillars' => $results, 'contributions' => $contributions];
     }
 
     /** @param list<int> $weights */
