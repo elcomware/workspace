@@ -137,6 +137,29 @@ const photo = (name: string) =>
     ['kit', 'console', 'atelier'].includes(name)
         ? siteImage(name)
         : siteImage(Object.hasOwn(photos, name) ? name : 'studio', 640);
+// An offer's card should not suggest artwork when its assigned media is absent.
+function OfferIndexCover({ src }: { src: string }) {
+    const image = useRef<HTMLImageElement>(null);
+    const [failed, setFailed] = useState(false);
+    useEffect(() => {
+        if (image.current?.complete && image.current.naturalWidth === 0)
+            setFailed(true);
+    }, []);
+    if (failed) return null;
+
+    return (
+        <img
+            ref={image}
+            src={src}
+            alt=""
+            width={60}
+            height={45}
+            loading="lazy"
+            onError={() => setFailed(true)}
+        />
+    );
+}
+
 const same = (a: Content | null, b: Content | null) =>
     JSON.stringify(a) === JSON.stringify(b);
 const status = (item: Entry) =>
@@ -410,6 +433,9 @@ export function CMS(props: PanelProps) {
                     {filtered.map((item) => {
                         const working = readCopy(keyFor(member, item.id));
                         const live = item.published;
+                        const indexCover = pricing
+                            ? item.draft.cover?.url || photo(item.draft.image)
+                            : '';
                         const primaryTitle =
                             item.draft[primaryLanguage].title.trim();
                         const secondaryTitle =
@@ -430,22 +456,34 @@ export function CMS(props: PanelProps) {
                             : secondaryLanguage;
                         return (
                             <button
-                                className="cms-row cms-record"
+                                className={
+                                    'cms-row cms-record' +
+                                    (pricing ? ' cms-offer-record' : '')
+                                }
                                 type="button"
                                 key={item.id}
                                 onClick={() => go(view, item.id)}
                             >
                                 <span className="cms-item">
-                                    <img
-                                        src={
-                                            item.draft.cover?.url ||
-                                            photo(item.draft.image)
-                                        }
-                                        alt=""
-                                        width="60"
-                                        height="45"
-                                        loading="lazy"
-                                    />
+                                    {pricing ? (
+                                        indexCover ? (
+                                            <OfferIndexCover
+                                                key={indexCover}
+                                                src={indexCover}
+                                            />
+                                        ) : null
+                                    ) : (
+                                        <img
+                                            src={
+                                                item.draft.cover?.url ||
+                                                photo(item.draft.image)
+                                            }
+                                            alt=""
+                                            width="60"
+                                            height="45"
+                                            loading="lazy"
+                                        />
+                                    )}
                                     <span>
                                         <strong lang={displayedLanguage}>
                                             {primaryTitle ||

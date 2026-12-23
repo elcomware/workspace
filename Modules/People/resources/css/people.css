@@ -662,6 +662,10 @@
     max-width: 290px;
     white-space: normal;
 }
+.td-task > .td-text,
+.td-task > small {
+    display: block;
+}
 .td-task small {
     font-size: var(--fs-xs);
     margin: 2px 0;
