@@ -332,14 +332,16 @@
     border-bottom: var(--pg-line);
     box-shadow: var(--cut-bottom);
 }
-.pg-form label {
+.pg-form label,
+.pg-form .pg-choice-field {
     display: grid;
     gap: 5px;
     color: #e0e7ee;
     font-size: var(--fs-md);
     font-weight: 505;
 }
-.pg-form label small {
+.pg-form label small,
+.pg-form .pg-choice-field small {
     font-size: var(--fs-xs);
 }
 .pg-form :is(input, textarea, select) {

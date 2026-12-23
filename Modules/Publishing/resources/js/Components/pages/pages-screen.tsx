@@ -456,35 +456,37 @@ function NewPage({
                 <label>
                     {t('Web address')}
                     <input
+                        aria-label={t('Web address')}
                         value={slug}
                         maxLength={70}
                         placeholder={path || 'training-workshops'}
                         onChange={(e) => setSlug(e.target.value)}
                     />
-                    <small>/en/{path || '…'}</small>
+                    <small>/{path || '…'}</small>
                 </label>
-                <label>
-                    {t('First section')}
-                    <select
+                <div className="pg-choice-field">
+                    <span>{t('First section')}</span>
+                    <Combobox
+                        label={t('First section')}
                         value={start}
-                        onChange={(e) => {
-                            const choice = e.target.value;
+                        options={[
+                            { value: 'text', label: t('Text') },
+                            { value: 'feature', label: t('Image and text') },
+                            {
+                                value: 'landing',
+                                label: t('Landing page starter'),
+                            },
+                        ]}
+                        onChange={(choice) => {
                             if (
                                 choice === 'text' ||
                                 choice === 'feature' ||
                                 choice === 'landing'
-                            ) {
+                            )
                                 setStart(choice);
-                            }
                         }}
-                    >
-                        <option value="text">{t('Text')}</option>
-                        <option value="feature">{t('Image and text')}</option>
-                        <option value="landing">
-                            {t('Landing page starter')}
-                        </option>
-                    </select>
-                </label>
+                    />
+                </div>
                 <p>
                     {t(
                         'Add this page to a menu after publishing. Its address stays the same when you rename it.',
@@ -1179,6 +1181,7 @@ function Editor({
                 {t(fieldNames[k])}
                 {k === 'text' ? (
                     <textarea
+                        aria-label={t(fieldNames[k])}
                         lang={lang}
                         rows={5}
                         value={text}
@@ -1188,6 +1191,7 @@ function Editor({
                     />
                 ) : (
                     <input
+                        aria-label={t(fieldNames[k])}
                         lang={lang}
                         value={text}
                         maxLength={250}
@@ -2094,10 +2098,10 @@ function Editor({
                             ) : tab === 'copy' ? (
                                 <div className="pg-form pg-flush">
                                     {chosen.kind === 'download' && (
-                                        <label>
-                                            {t('Document')}
-                                            <select
-                                                aria-label={t('Document')}
+                                        <div className="pg-choice-field">
+                                            <span>{t('Document')}</span>
+                                            <Combobox
+                                                label={t('Document')}
                                                 value={
                                                     downloads.find(
                                                         (file) =>
@@ -2107,11 +2111,23 @@ function Editor({
                                                             ) === chosen.href,
                                                     )?.id ?? ''
                                                 }
-                                                onChange={(e) => {
+                                                options={[
+                                                    {
+                                                        value: '',
+                                                        label: t(
+                                                            'Custom HTTPS link',
+                                                        ),
+                                                    },
+                                                    ...downloads.map(
+                                                        (file) => ({
+                                                            value: file.id,
+                                                            label: `${file[lang].title} · ${file.format.toUpperCase()}`,
+                                                        }),
+                                                    ),
+                                                ]}
+                                                onChange={(value) => {
                                                     const file = downloads.find(
-                                                        (f) =>
-                                                            f.id ===
-                                                            e.target.value,
+                                                        (f) => f.id === value,
                                                     );
                                                     changeBlock(
                                                         chosen,
@@ -2122,26 +2138,13 @@ function Editor({
                                                             : { href: '' },
                                                     );
                                                 }}
-                                            >
-                                                <option value="">
-                                                    {t('Custom HTTPS link')}
-                                                </option>
-                                                {downloads.map((file) => (
-                                                    <option
-                                                        key={file.id}
-                                                        value={file.id}
-                                                    >
-                                                        {file[lang].title} ·{' '}
-                                                        {file.format.toUpperCase()}
-                                                    </option>
-                                                ))}
-                                            </select>
+                                            />
                                             <small>
                                                 {t(
                                                     'Choosing a library file fills both languages and replaces this section’s copy. Visitors get the matching English, French or Arabic edition.',
                                                 )}
                                             </small>
-                                        </label>
+                                        </div>
                                     )}
                                     {field('marker')}
                                     {field('title')}
@@ -2152,60 +2155,56 @@ function Editor({
                                     {field('action')}
                                     {chosen.kind === 'callout' &&
                                         canLinkOffer && (
-                                            <div>
-                                                <label htmlFor="pg-catalogue-offer">
+                                            <div className="pg-choice-field">
+                                                <span>
                                                     {t('Catalogue offer')}
-                                                </label>
-                                                <select
-                                                    id="pg-catalogue-offer"
+                                                </span>
+                                                <Combobox
+                                                    label={t('Catalogue offer')}
                                                     value={
                                                         chosen.offerCode ?? ''
                                                     }
-                                                    onChange={(e) =>
+                                                    options={[
+                                                        {
+                                                            value: '',
+                                                            label: t(
+                                                                'Use a regular link',
+                                                            ),
+                                                        },
+                                                        ...(chosen.offerCode &&
+                                                        !isPublishedOffer(
+                                                            chosen.offerCode,
+                                                        )
+                                                            ? [
+                                                                  {
+                                                                      value: chosen.offerCode,
+                                                                      label: t(
+                                                                          'Offer no longer available',
+                                                                      ),
+                                                                      disabled: true,
+                                                                  },
+                                                              ]
+                                                            : []),
+                                                        ...publishedOffers.map(
+                                                            (offer) => ({
+                                                                value: offer.code,
+                                                                label: offer[
+                                                                    lang
+                                                                ],
+                                                            }),
+                                                        ),
+                                                    ]}
+                                                    onChange={(value) =>
                                                         changeBlock(chosen, {
                                                             offerCode:
-                                                                e.target
-                                                                    .value ||
+                                                                value ||
                                                                 undefined,
-                                                            ...(e.target.value
+                                                            ...(value
                                                                 ? { href: '' }
                                                                 : {}),
                                                         })
                                                     }
-                                                >
-                                                    <option value="">
-                                                        {t(
-                                                            'Use a regular link',
-                                                        )}
-                                                    </option>
-                                                    {chosen.offerCode &&
-                                                        !isPublishedOffer(
-                                                            chosen.offerCode,
-                                                        ) && (
-                                                            <option
-                                                                value={
-                                                                    chosen.offerCode
-                                                                }
-                                                                disabled
-                                                            >
-                                                                {t(
-                                                                    'Offer no longer available',
-                                                                )}
-                                                            </option>
-                                                        )}
-                                                    {publishedOffers.map(
-                                                        (offer) => (
-                                                            <option
-                                                                key={offer.code}
-                                                                value={
-                                                                    offer.code
-                                                                }
-                                                            >
-                                                                {offer[lang]}
-                                                            </option>
-                                                        ),
-                                                    )}
-                                                </select>
+                                                />
                                                 <HelpTip
                                                     label={t('Catalogue offer')}
                                                 >
@@ -2295,31 +2294,37 @@ function Editor({
                                             </button>
                                         ))}
                                     </div>
-                                    <label>
-                                        {t('Pattern')}
-                                        <select
+                                    <div className="pg-choice-field">
+                                        <span>{t('Pattern')}</span>
+                                        <Combobox
+                                            label={t('Pattern')}
                                             value={chosen.pattern}
-                                            onChange={(e) =>
+                                            options={[
+                                                {
+                                                    value: 'none',
+                                                    label: t('Solid'),
+                                                },
+                                                {
+                                                    value: 'grid',
+                                                    label: t('Grid'),
+                                                },
+                                                {
+                                                    value: 'lines',
+                                                    label: t('Diagonal lines'),
+                                                },
+                                                {
+                                                    value: 'dots',
+                                                    label: t('Dots'),
+                                                },
+                                            ]}
+                                            onChange={(value) =>
                                                 changeBlock(chosen, {
-                                                    pattern: e.target
-                                                        .value as PageBlock['pattern'],
+                                                    pattern:
+                                                        value as PageBlock['pattern'],
                                                 })
                                             }
-                                        >
-                                            <option value="none">
-                                                {t('Solid')}
-                                            </option>
-                                            <option value="grid">
-                                                {t('Grid')}
-                                            </option>
-                                            <option value="lines">
-                                                {t('Diagonal lines')}
-                                            </option>
-                                            <option value="dots">
-                                                {t('Dots')}
-                                            </option>
-                                        </select>
-                                    </label>
+                                        />
+                                    </div>
                                     <h4>{t('Section icon')}</h4>
                                     <div className="pg-icons">
                                         <button
@@ -2385,30 +2390,33 @@ function Editor({
                                     {!!(
                                         chosen.image || chosen.media?.length
                                     ) && (
-                                        <label>
-                                            {t('Image position')}
-                                            <select
+                                        <div className="pg-choice-field">
+                                            <span>{t('Image position')}</span>
+                                            <Combobox
+                                                label={t('Image position')}
                                                 value={
                                                     chosen.flipped
                                                         ? 'before'
                                                         : 'after'
                                                 }
-                                                onChange={(e) =>
+                                                options={[
+                                                    {
+                                                        value: 'after',
+                                                        label: t('After text'),
+                                                    },
+                                                    {
+                                                        value: 'before',
+                                                        label: t('Before text'),
+                                                    },
+                                                ]}
+                                                onChange={(value) =>
                                                     changeBlock(chosen, {
                                                         flipped:
-                                                            e.target.value ===
-                                                            'before',
+                                                            value === 'before',
                                                     })
                                                 }
-                                            >
-                                                <option value="after">
-                                                    {t('After text')}
-                                                </option>
-                                                <option value="before">
-                                                    {t('Before text')}
-                                                </option>
-                                            </select>
-                                        </label>
+                                            />
+                                        </div>
                                     )}
                                 </div>
                             )}
