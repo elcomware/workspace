@@ -3741,5 +3741,15 @@
     "Current result": "Current result",
     "Bands use unrounded scores. The displayed scores are rounded to two decimals. This profile does not determine employment or pay.": "Bands use unrounded scores. The displayed scores are rounded to two decimals. This profile does not determine employment or pay.",
     "Not in use": "Not in use",
-    "This numbering rule is not connected to record creation yet.": "This numbering rule is not connected to record creation yet."
+    "This numbering rule is not connected to record creation yet.": "This numbering rule is not connected to record creation yet.",
+    "My review results": "My review results",
+    "Back to my review results": "Back to my review results",
+    "No published results are available to you.": "No published results are available to you.",
+    "Receipt acknowledgement": "Receipt acknowledgement",
+    "Acknowledging confirms that you received this version. It does not mean agreement.": "Acknowledging confirms that you received this version. It does not mean agreement.",
+    "Receipt acknowledged": "Receipt acknowledged",
+    "A newer result is available. Review that version before acknowledging.": "A newer result is available. Review that version before acknowledging.",
+    "View latest result": "View latest result",
+    "Published versions": "Published versions",
+    "Earlier versions": "Earlier versions"
 }

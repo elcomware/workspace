@@ -146,7 +146,17 @@ export default function QuestionnaireReview({
                 <h1>{t('My questionnaires')}</h1>
             </header>
             {inbox && (
-                <Panel title={t('Assigned to me')}>
+                <Panel
+                    title={t('Assigned to me')}
+                    actions={
+                        <Link
+                            className="qw-link"
+                            href={base.replace(/assignments$/, 'results')}
+                        >
+                            {t('My review results')}
+                        </Link>
+                    }
+                >
                     {inbox.items.length === 0 ? (
                         <p>{t('No questionnaires on this page.')}</p>
                     ) : (

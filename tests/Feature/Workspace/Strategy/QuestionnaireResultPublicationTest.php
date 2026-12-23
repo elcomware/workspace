@@ -26,6 +26,7 @@ use Modules\Performance\Actions\SaveReviewTemplateDraft;
 use Modules\Performance\Actions\SubmitReviewQuestionnaire;
 use Modules\Performance\Models\QuestionnaireResultPublication;
 use Modules\Performance\Services\QuestionnairePublishedResult;
+use Modules\Performance\Services\QuestionnaireRecipientDesk;
 use Modules\Performance\Services\QuestionnaireRosterPreview;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -128,6 +129,39 @@ it('publishes only current authorized immutable moderation and appends correctio
     $this->assertDatabaseCount('questionnaire_result_publications', 2);
     $this->assertDatabaseCount('review_questionnaire_submissions', 1);
 
+    $desk = app(QuestionnaireRecipientDesk::class);
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+    try {
+        $small = $desk->page($org, $owner, null);
+        $queries = count(DB::getQueryLog());
+    } finally {
+        DB::disableQueryLog();
+    }
+    expect($small['items'])->toHaveCount(1)->and($small['items'][0]['version'])->toBe(2)->and($small['next'])->toBeNull();
+    for ($pageNumber = 1; $pageNumber <= 25; $pageNumber++) {
+        $pageCycle = app(CreateQuestionnaireCycle::class)->handle($org, $owner, ['name' => 'Synthetic cursor '.$pageNumber, 'starts' => '2026-12-01', 'ends' => '2026-12-31']);
+        $pageLaunch = app(LaunchReviewQuestionnaire::class)->handle($org, $owner, $pageCycle->id, $roster, $version->id);
+        $pageTarget = (int) DB::table('review_questionnaire_targets')->where('launch_id', $pageLaunch)->value('id');
+        $pageAssignment = (int) DB::table('review_questionnaire_assignments')->where('target_id', $pageTarget)->value('id');
+        $pagePolicy = $policies->handle($org, $owner, $pageCycle->id, $version->id, null, [['key' => 'base', 'minimum' => '0'], ['key' => 'next', 'minimum' => '50']], [], 'Synthetic policy');
+        $pageSubmission = app(SubmitReviewQuestionnaire::class)->handle($org, $owner, $pageAssignment, [['question_key' => 'count', 'value' => '2'], ['question_key' => 'example', 'value' => 'Synthetic cursor evidence']]);
+        $pageModeration = $moderation->handle($org, $owner, $pageTarget, $pagePolicy->id, null, ['self' => $pageSubmission], ['self' => ['example' => 'early']], 'Synthetic moderation');
+        $publishing->handle($org, $owner, $pageTarget, $pageModeration->id, null, true, 'Synthetic release');
+    }
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+    try {
+        $firstPage = $desk->page($org, $owner, null);
+        expect(count(DB::getQueryLog()))->toBe($queries);
+    } finally {
+        DB::disableQueryLog();
+    }
+    expect($firstPage['items'])->toHaveCount(25)->and($firstPage['next'])->toBe($firstPage['items'][24]['target']);
+    $secondPage = $desk->page($org, $owner, $firstPage['next']);
+    expect($secondPage['items'])->toHaveCount(1)->and($secondPage['next'])->toBeNull()
+        ->and($secondPage['items'][0]['target'])->toBeGreaterThan($firstPage['next']);
+    expect($desk->page($org, $member, null)['items'])->toBe([]);
     $this->travelBack();
 });
 
@@ -246,14 +280,58 @@ it('restricts released results to frozen subject and lead while their current re
         ->and($read->show($org, $member, $target)['axes']['development'])->toBe('64.000000')
         ->and($read->show($org, $lead, $target)['axes']['development'])->toBe('64.000000')
         ->and(fn () => $read->show($org, $newLead, $target))->toThrow(NotFoundHttpException::class);
+
+    $deskUrl = $scope.'/results';
+    $ackUrl = $resultUrl.'/acknowledge';
+    $this->actingAs($lead->user()->firstOrFail())->get($deskUrl)
+        ->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+        ->assertInertia(fn (AssertableInertia $page) => $page->component('performance/questionnaire-results')->has('items', 1)->where('items.0.target', $target));
+    $this->postJson($ackUrl, ['version' => 1, 'confirmed' => true])->assertNotFound();
+    $this->actingAs($owner->user()->firstOrFail())->postJson($ackUrl, ['version' => 1, 'confirmed' => true])->assertNotFound();
+    $this->actingAs($newLead->user()->firstOrFail())->get($deskUrl)
+        ->assertInertia(fn (AssertableInertia $page) => $page->has('items', 0));
+    $this->actingAs($member->user()->firstOrFail())->get($deskUrl)
+        ->assertInertia(fn (AssertableInertia $page) => $page->has('items', 1)->where('items.0.target', $target));
+    $this->post($ackUrl, ['version' => 1, 'confirmed' => true], ['Accept' => 'application/json'])->assertStatus(406);
+    $this->postJson($ackUrl, ['version' => 1, 'confirmed' => false])->assertUnprocessable();
+    $this->postJson($ackUrl, ['version' => 1, 'confirmed' => true])->assertOk()->assertExactJson(['acknowledged' => true]);
+    $this->postJson($ackUrl, ['version' => 1, 'confirmed' => true])->assertOk();
+    $this->assertDatabaseCount('questionnaire_result_acknowledgments', 1);
+    expect(DB::table('audit_events')->where('organization_id', $org->id)->where('action', 'performance.questionnaire.result_acknowledged')->count())->toBe(1);
+
+    $this->get($resultUrl)->assertInertia(fn (AssertableInertia $page) => $page->where('result.acknowledged', true)->where('result.canAcknowledge', false));
+    $correction = $moderation->handle($org, $owner, $target, $policy->id, $second->id, ['self' => $id], ['self' => ['example' => 'early']], 'Synthetic correction after acknowledgement');
+    $this->actingAs($owner->user()->firstOrFail())->postJson($publishUrl, [...$payload, 'moderation' => $correction->id, 'previous' => $issued->id])->assertCreated();
+    $corrected = QuestionnaireResultPublication::query()->where('organization_id', $org->id)->where('target_id', $target)->where('version', 2)->sole();
+    expect(fn () => DB::transaction(fn () => DB::table('questionnaire_result_acknowledgments')->insert(['organization_id' => $org->id, 'target_id' => $target, 'publication_id' => $corrected->id, 'subject_membership_id' => $lead->id, 'acknowledged_at' => now()])))->toThrow(QueryException::class);
+    $this->actingAs($member->user()->firstOrFail())->postJson($ackUrl, ['version' => 1, 'confirmed' => true])->assertUnprocessable()->assertJsonValidationErrors('version');
+    $this->get($resultUrl.'?version=1')->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('result.version', 1)->where('result.current', false)->where('result.acknowledged', true)
+        ->where('result.axes.development', '64.000000')->where('result.history.0.version', 2)->missing('result.evidence'));
+    $this->get($resultUrl)->assertInertia(fn (AssertableInertia $page) => $page->where('result.version', 2)->where('result.canAcknowledge', true)->where('result.acknowledged', false));
+    $this->postJson($ackUrl, ['version' => 2, 'confirmed' => true])->assertOk();
+    $this->assertDatabaseCount('questionnaire_result_acknowledgments', 2);
+    expect(DB::table('audit_events')->where('organization_id', $org->id)->where('action', 'performance.questionnaire.result_acknowledged')->count())->toBe(2);
+    $this->assertDatabaseCount('review_questionnaire_submissions', 1);
+
     $employee->update(['manager_id' => $newLeadEmployee->id]);
     expect(fn () => $read->show($org, $lead, $target))->toThrow(NotFoundHttpException::class)
         ->and(fn () => $read->show($org, $newLead, $target))->toThrow(NotFoundHttpException::class);
+    $this->actingAs($lead->user()->firstOrFail())->get($deskUrl)->assertInertia(fn (AssertableInertia $page) => $page->has('items', 0));
+    $this->get($resultUrl.'?version=1')->assertNotFound();
+    $this->actingAs($newLead->user()->firstOrFail())->get($deskUrl)->assertInertia(fn (AssertableInertia $page) => $page->has('items', 0));
     $remapped = Membership::create(['organization_id' => $org->id, 'user_id' => User::factory()->create()->id, 'status' => 'active']);
     $employee->update(['member_id' => $remapped->id]);
     expect(fn () => $read->show($org, $member, $target))->toThrow(NotFoundHttpException::class)
         ->and(fn () => $read->show($org, $remapped, $target))->toThrow(NotFoundHttpException::class)
-        ->and($read->show($org, $owner, $target)['axes']['development'])->toBe('64.000000');
+        ->and($read->show($org, $owner, $target)['axes']['development'])->toBe('17.000000');
+    foreach ([$member, $remapped] as $denied) {
+        $this->actingAs($denied->user()->firstOrFail())->get($deskUrl)->assertInertia(fn (AssertableInertia $page) => $page->has('items', 0));
+        $this->get($resultUrl.'?version=1')->assertNotFound();
+        $this->postJson($ackUrl, ['version' => 2, 'confirmed' => true])->assertNotFound();
+    }
+    $this->actingAs($foreignOwner->user()->firstOrFail())->get('/work/'.$foreign->slug.'/performance/questionnaires/results')->assertInertia(fn (AssertableInertia $page) => $page->has('items', 0));
+    $this->get('/work/'.$foreign->slug.'/performance/questionnaires/results/'.$target)->assertNotFound();
     $this->travelBack();
 });
 
@@ -293,6 +371,11 @@ it('releases a collective team result only to its frozen current lead and never 
         ->and($read->show($org, $lead, $target)['axes']['performance'])->toBe('80.000000')
         ->and($read->show($org, $lead, $target)['nineBox'])->toBeNull()
         ->and(fn () => $read->show($org, $representative, $target))->toThrow(NotFoundHttpException::class);
+    $desk = '/work/'.$org->slug.'/performance/questionnaires/results';
+    $this->actingAs($lead->user()->firstOrFail())->get($desk)->assertInertia(fn (AssertableInertia $page) => $page->has('items', 1)->where('items.0.target', $target)->where('items.0.kind', 'team'));
+    $this->postJson($desk.'/'.$target.'/acknowledge', ['version' => 1, 'confirmed' => true])->assertNotFound();
+    $this->actingAs($representative->user()->firstOrFail())->get($desk)->assertInertia(fn (AssertableInertia $page) => $page->has('items', 0));
+    $this->postJson($desk.'/'.$target.'/acknowledge', ['version' => 1, 'confirmed' => true])->assertNotFound();
     $team->update(['lead_id' => $representative->id]);
     expect(fn () => $read->show($org, $lead, $target))->toThrow(NotFoundHttpException::class)
         ->and(fn () => $read->show($org, $representative, $target))->toThrow(NotFoundHttpException::class);
