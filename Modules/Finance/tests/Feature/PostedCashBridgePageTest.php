@@ -39,7 +39,7 @@ final class PostedCashBridgePageTest extends TestCase
         try {
             $this->actingAs($owner)->get($base."?section=reports&view=cash-bridge&entity={$entity}")
                 ->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('finance/index')
+                ->component('finance/reports')
                 ->where('data.reportView', 'cash-bridge')
                 ->missing('data.billing')
                 ->missing('data.cashBridge'));

@@ -52,12 +52,49 @@ it('renders every finance section with fewer than thirty queries', function (str
     DB::enableQueryLog();
     actingAs($founder)->get("/work/{$org->slug}/finance?section={$section}")
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('finance/index')->where('section', $section)->has('data')->has('entity')->has('rules'));
+        ->assertInertia(fn (Assert $page) => $page->component(match ($section) {
+            'overview' => 'finance/index',
+            'banking' => 'finance/banking',
+            default => 'finance/books',
+        })->where('section', $section)->has('data')->has('entity')->has('rules'));
     $count = count(DB::getQueryLog());
     DB::disableQueryLog();
 
     expect($count)->toBeLessThan(30, "{$section} ran {$count} queries");
 })->with(['overview', 'banking', 'journals', 'ledger', 'trial-balance', 'chart', 'assets', 'periods']);
+
+it('selects the bounded finance page family from the normalized section', function () {
+    [$founder, $org, , $entity] = pageBooks();
+    $base = "/work/{$org->slug}/finance?entity={$entity}";
+    foreach ([
+        '' => ['finance/index', 'overview'],
+        'overview' => ['finance/index', 'overview'],
+        'unrecognized' => ['finance/index', 'overview'],
+        'banking' => ['finance/banking', 'banking'],
+        'invoices' => ['finance/invoices', 'invoices'],
+        'journals' => ['finance/books', 'journals'],
+        'ledger' => ['finance/books', 'ledger'],
+        'trial-balance' => ['finance/books', 'trial-balance'],
+        'chart' => ['finance/books', 'chart'],
+        'assets' => ['finance/books', 'assets'],
+        'periods' => ['finance/books', 'periods'],
+        'reports' => ['finance/reports', 'reports'],
+    ] as $requested => [$component, $section]) {
+        $url = $requested === '' ? $base : $base.'&section='.$requested;
+        actingAs($founder)->get($url)->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component($component)
+                ->where('section', $section)->where('entity.id', $entity)->has('data')->has('rules'));
+    }
+    // Same-family partial requests can fetch just fresh section data; stale
+    // component names must receive the complete destination page instead.
+    foreach (['journals', 'ledger', 'assets'] as $section) {
+        $url = $base.'&section='.$section;
+        actingAs($founder)->get($url, ['X-Inertia' => 'true', 'X-Inertia-Version' => (string) hash_file('xxh128', public_path('build/manifest.json')), 'X-Inertia-Partial-Component' => 'finance/books', 'X-Inertia-Partial-Data' => 'data'])
+            ->assertOk()->assertJsonPath('component', 'finance/books')->assertJsonStructure(['props' => ['data']]);
+    }
+    actingAs($founder)->get($base.'&section=reports&view=income', ['X-Inertia' => 'true', 'X-Inertia-Version' => (string) hash_file('xxh128', public_path('build/manifest.json')), 'X-Inertia-Partial-Component' => 'finance/index', 'X-Inertia-Partial-Data' => 'data'])
+        ->assertOk()->assertJsonPath('component', 'finance/reports')->assertJsonPath('props.entity.id', $entity)->assertJsonStructure(['props' => ['data', 'rules']]);
+});
 
 it('refuses writes from a member without finance management and from another organisation', function () {
     [$founder, $org, , , $ids] = pageBooks();
@@ -110,7 +147,7 @@ it('loads the legacy billing book only on the four legacy report views', functio
         try {
             actingAs($founder)->get($view === '' ? $base : $base.'&view='.$view)
                 ->assertOk()
-                ->assertInertia(fn (Assert $page) => $page->component('finance/index')->where('section', 'reports')
+                ->assertInertia(fn (Assert $page) => $page->component('finance/reports')->where('section', 'reports')
                     ->where('entity.id', $entity)->where('today', now()->toDateString())
                     ->where('data.reportView', in_array($view, ['balance', 'cash-flow'], true) ? $view : 'income')->missing('data.billing'));
             foreach (DB::getQueryLog() as $query) {
@@ -122,11 +159,11 @@ it('loads the legacy billing book only on the four legacy report views', functio
     }
     foreach (['health', 'projects', 'ratios', 'postings'] as $view) {
         actingAs($founder)->get($base.'&view='.$view)->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('finance/index')->where('entity.id', $entity)
+            ->assertInertia(fn (Assert $page) => $page->component('finance/reports')->where('entity.id', $entity)
                 ->where('data.reportView', $view)->has('data.billing.projects')->where('data.billing.postings.0.memo', 'Opening deposit'));
     }
     foreach (['&view=health&view=income', '&view=health&view[]=income'] as $suffix) {
         actingAs($founder)->get($base.$suffix)->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('finance/index')->where('data.reportView', 'income')->missing('data.billing'));
+            ->assertInertia(fn (Assert $page) => $page->component('finance/reports')->where('data.reportView', 'income')->missing('data.billing'));
     }
 });
