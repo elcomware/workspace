@@ -16,4 +16,12 @@ interface ReviewStaffDirectory
      * @return list<ReviewStaffMember>
      */
     public function onDate(int $organizationId, string $date): array;
+
+    /**
+     * Active employment identity linked to one member, without other staff facts.
+     *
+     * @param  list<int>|null  $candidates
+     * @return list<int>
+     */
+    public function employeeIdsForMember(int $organizationId, int $membershipId, string $date, ?array $candidates = null): array;
 }

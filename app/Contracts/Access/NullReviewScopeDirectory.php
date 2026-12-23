@@ -8,4 +8,9 @@ final class NullReviewScopeDirectory implements ReviewScopeDirectory
     {
         return new ReviewScopeSnapshot([], [], []);
     }
+
+    public function ledIds(int $organizationId, int $membershipId, string $scope, ?array $candidates = null): array
+    {
+        return [];
+    }
 }

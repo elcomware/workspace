@@ -11,8 +11,10 @@ use App\Contracts\Delivery\ProjectIntake;
 use App\Contracts\Delivery\ProjectPortfolio;
 use App\Contracts\Delivery\TaskAssignments;
 use App\Contracts\Media\AssetsRestricted;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Event;
+use Modules\Delivery\Console\Commands\MaterializePersonalTodosCommand;
 use Modules\Delivery\Console\Commands\MigrateLegacyControls;
 use Modules\Delivery\Models\DeliverableVersion;
 use Modules\Delivery\Models\DeliveryRecord;
@@ -32,7 +34,7 @@ use Nwidart\Modules\Support\ModuleServiceProvider;
 class DeliveryServiceProvider extends ModuleServiceProvider
 {
     /** @var string[] */
-    protected array $commands = [MigrateLegacyControls::class];
+    protected array $commands = [MigrateLegacyControls::class, MaterializePersonalTodosCommand::class];
 
     protected string $name = 'Delivery';
 
@@ -65,6 +67,10 @@ class DeliveryServiceProvider extends ModuleServiceProvider
     public function boot(): void
     {
         parent::boot();
+
+        $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
+            $schedule->command('personal-todos:materialize')->hourly()->withoutOverlapping();
+        });
 
         Event::listen(AssetsRestricted::class, static function (AssetsRestricted $event): void {
             DeliverableVersion::query()->where('organization_id', $event->organizationId)->whereIn('file_id', $event->assetIds)->whereNotNull('published_at')->update(['published_at' => null]);

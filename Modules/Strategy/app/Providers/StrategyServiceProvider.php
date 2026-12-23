@@ -3,11 +3,13 @@
 namespace Modules\Strategy\Providers;
 
 use App\Contracts\Strategy\AnnualTargets;
+use App\Contracts\Strategy\PersonalGoalLinks;
 use App\Contracts\Strategy\Scorecard;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Modules\Strategy\Console\Commands\MergeStrategyDuplicates;
 use Modules\Strategy\Models\Measurement;
 use Modules\Strategy\Services\Contracts\IndicatorAnnualTargets;
+use Modules\Strategy\Services\Contracts\StrategyPersonalGoalLinks;
 use Modules\Strategy\Services\Contracts\StrategyScorecard;
 use Nwidart\Modules\Support\ModuleServiceProvider;
 
@@ -21,6 +23,7 @@ class StrategyServiceProvider extends ModuleServiceProvider
     public array $bindings = [
         Scorecard::class => StrategyScorecard::class,
         AnnualTargets::class => IndicatorAnnualTargets::class,
+        PersonalGoalLinks::class => StrategyPersonalGoalLinks::class,
     ];
 
     /** @var string[] */

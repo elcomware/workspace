@@ -8,4 +8,9 @@ final class NullReviewStaffDirectory implements ReviewStaffDirectory
     {
         return [];
     }
+
+    public function employeeIdsForMember(int $organizationId, int $membershipId, string $date, ?array $candidates = null): array
+    {
+        return [];
+    }
 }
