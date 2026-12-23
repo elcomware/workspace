@@ -747,7 +747,15 @@ export default function DocumentsIndex(props: Props) {
     }>(null);
     const [busy, lock] = useState(false);
     const [checkDraftSave, setCheckDraftSave] = useState(false);
-    const [templating, editTemplate] = useState(false);
+    const [templateBaseline, setTemplateBaseline] = useState<Template | null>(
+        null,
+    );
+    const templating = templateBaseline !== null;
+    const templateDirty =
+        templateBaseline !== null &&
+        (['name', 'title', 'body', 'kind', 'closing', 'brandId'] as const).some(
+            (key) => template[key] !== templateBaseline[key],
+        );
 
     useEffect(() => {
         if (!historyCandidate) return;
@@ -814,7 +822,7 @@ export default function DocumentsIndex(props: Props) {
     }, [historyCandidate, initialDraft, initialIncoming, t, url]);
 
     useEffect(() => {
-        if (!dirty || !canManage || restoring) return;
+        if ((!dirty && !templateDirty) || !canManage || restoring) return;
 
         const removeGuard = router.on('before', ({ detail: { visit } }) => {
             if (visit.prefetch) return;
@@ -827,13 +835,14 @@ export default function DocumentsIndex(props: Props) {
             if (inStudio) return;
             if (!window.confirm(t('Leave and discard unsaved changes?')))
                 return false;
-            clearParkedDraft();
+            if (dirty) clearParkedDraft();
         });
         const protectUnload = (event: BeforeUnloadEvent) => {
             event.preventDefault();
             event.returnValue = '';
         };
         const retainForHistory = () => {
+            if (!dirty) return;
             parkDraft({
                 scope: {
                     user: authUser,
@@ -874,6 +883,7 @@ export default function DocumentsIndex(props: Props) {
         section,
         source,
         t,
+        templateDirty,
         url,
     ]);
 
@@ -888,8 +898,28 @@ export default function DocumentsIndex(props: Props) {
     };
     const newBrand = (changes: Partial<Brand>) =>
         setBrand((b) => ({ ...b, ...changes }));
-    const edit = (changes: Partial<Template>) =>
-        setTemplate((t) => ({ ...t, ...changes }));
+    function openTemplate(next: Template) {
+        if (busy || !canManage) return;
+        setTemplate(next);
+        setTemplateBaseline(next);
+        notify('');
+    }
+
+    function closeTemplate() {
+        if (busy) return;
+        if (
+            templateDirty &&
+            !window.confirm(t('Discard unsaved template changes?'))
+        )
+            return;
+        setTemplateBaseline(null);
+        notify('');
+    }
+
+    function edit(changes: Partial<Template>) {
+        if (busy) return;
+        setTemplate((current) => ({ ...current, ...changes }));
+    }
 
     const resolved = (s: string, body = false) =>
         draft.recipient.trim()
@@ -1197,7 +1227,7 @@ export default function DocumentsIndex(props: Props) {
                         return;
                     }
                     setTemplate({ ...template, id: savedId });
-                    editTemplate(false);
+                    setTemplateBaseline(null);
                     notify(t('This template is now available to all staff.'));
                 },
                 onError: (errors) => {
@@ -2454,16 +2484,16 @@ export default function DocumentsIndex(props: Props) {
                                 <button
                                     type="button"
                                     className="suite-btn"
-                                    onClick={() => {
-                                        editTemplate(true);
-                                        setTemplate({
+                                    disabled={busy}
+                                    onClick={() =>
+                                        openTemplate({
                                             ...starters[0],
                                             id: '',
                                             name: '',
                                             title: '',
                                             body: '',
-                                        });
-                                    }}
+                                        })
+                                    }
                                 >
                                     <Plus size={15} />
                                     {t('New template')}
@@ -2523,8 +2553,9 @@ export default function DocumentsIndex(props: Props) {
                                                 <button
                                                     type="button"
                                                     className="suite-btn"
-                                                    onClick={() => {
-                                                        setTemplate(
+                                                    disabled={busy}
+                                                    onClick={() =>
+                                                        openTemplate(
                                                             shared
                                                                 ? entry
                                                                 : {
@@ -2534,9 +2565,8 @@ export default function DocumentsIndex(props: Props) {
                                                                           entry.name +
                                                                           ' copy',
                                                                   },
-                                                        );
-                                                        editTemplate(true);
-                                                    }}
+                                                        )
+                                                    }
                                                 >
                                                     {shared
                                                         ? t('Edit')
@@ -2564,7 +2594,8 @@ export default function DocumentsIndex(props: Props) {
                                 <button
                                     type="button"
                                     className="suite-btn"
-                                    onClick={() => editTemplate(false)}
+                                    disabled={busy}
+                                    onClick={closeTemplate}
                                 >
                                     {t('Back to templates')}
                                 </button>
