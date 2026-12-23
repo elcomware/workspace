@@ -14,13 +14,12 @@
 @import './v11/dashboard.css';
 @import './v11/day-plan.css';
 @import './v11/task-forms.css';
-@import '../../Modules/Sales/resources/css/sales.css';
 @import '../../Modules/Documents/resources/css/document-studio.css';
 @import '../../Modules/Communications/resources/css/comms.css';
 @import '../../Modules/People/resources/css/people.css';
 @import '../../Modules/Operations/resources/css/operations.css';
 @import '../../Modules/Publishing/resources/css/cms.css';
-@import '../../Modules/Publishing/resources/css/pages.css';
+@import '../../Modules/Publishing/resources/css/pages-cascade.css';
 @import '../../Modules/Publishing/resources/css/menus.css';
 @import './v11/suite.css';
 @import './v11/table.css';

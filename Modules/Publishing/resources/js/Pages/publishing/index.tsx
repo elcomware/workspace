@@ -1,3 +1,5 @@
+import '../../../css/pages.css';
+
 import { Head } from '@inertiajs/react';
 import { CmsScreen } from '../../Components/cms/cms-screen';
 import { LocalesScreen } from '../../Components/locales/locales-screen';

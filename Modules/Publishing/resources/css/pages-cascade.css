@@ -1,0 +1,24 @@
+/* Keep the outline row in its original cascade slot, before shared screen surfaces. */
+html .ws-root .pg-studio .pg-row {
+    gap: 0;
+    padding: 0 0.3rem 0 0;
+    min-height: 2.5rem;
+    border: 0;
+    border-radius: var(--r-md);
+    background: transparent;
+}
+html .ws-root .pg-studio .pg-row:hover {
+    background: var(--surface);
+    box-shadow: var(--cut-frame);
+}
+html .ws-root .pg-studio .pg-row.pg-on {
+    background: var(--surface);
+    box-shadow: var(--cut-pressed);
+}
+html .ws-root .pg-studio .pg-row.pg-dragging {
+    opacity: 0.45;
+}
+html .ws-root .pg-studio .pg-row.pg-over {
+    box-shadow: 0 -3px 0 var(--accent);
+    background: var(--surface);
+}
