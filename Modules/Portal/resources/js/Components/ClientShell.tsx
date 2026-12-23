@@ -1,4 +1,5 @@
 import { useT, msg } from '@/lib/i18n';
+import '../../css/portal.css';
 import { type Formatter } from '@/lib/format';
 import { Head } from '@inertiajs/react';
 import type { ReactNode } from 'react';

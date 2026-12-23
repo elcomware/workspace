@@ -5,7 +5,7 @@ namespace App\Support;
 use Illuminate\Foundation\Vite;
 use Illuminate\Support\Facades\Vite as ViteFacade;
 
-/** CSS for the initial branded-site page, before its Inertia module runs. */
+/** CSS for explicitly allowlisted initial pages, before Inertia hydration. */
 final class PublicSiteStyles extends Vite
 {
     /**
@@ -53,13 +53,24 @@ final class PublicSiteStyles extends Vite
 
     private static function entry(mixed $component): ?string
     {
-        if (! is_string($component) || ! in_array($component, [
-            'welcome', 'site/interior', 'site/offer', 'site/not-found', ...array_values(PublicSiteRoutes::TOOLS),
-        ], true)) {
+        if (! is_string($component)) {
             return null;
         }
 
-        return 'resources/js/pages/'.$component.'.tsx';
+        if (in_array($component, [
+            'welcome', 'site/interior', 'site/offer', 'site/not-found', ...array_values(PublicSiteRoutes::TOOLS),
+        ], true)) {
+            return 'resources/js/pages/'.$component.'.tsx';
+        }
+
+        // These route-owned sheets were formerly eager staff-global CSS.
+        // No arbitrary component-to-file mapping or dynamic imports.
+        return match ($component) {
+            'publishing/index' => 'Modules/Publishing/resources/js/Pages/publishing/index.tsx',
+            'portal/home' => 'Modules/Portal/resources/js/Pages/portal/home.tsx',
+            'portal/project' => 'Modules/Portal/resources/js/Pages/portal/project.tsx',
+            default => null,
+        };
     }
 
     /**
