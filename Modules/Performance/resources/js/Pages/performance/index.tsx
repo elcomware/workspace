@@ -699,9 +699,23 @@ export default function PerformanceIndex(props: Props) {
                 <div className="suite-head">
                     <div>
                         <h3>{t('Annual reviews')}</h3>
+                        <Button
+                            onClick={() =>
+                                router.get(base + '/questionnaires/assignments')
+                            }
+                        >
+                            {t('My questionnaires')}
+                        </Button>
                     </div>
                     {hr && (
                         <div className="suite-row">
+                            <Button
+                                onClick={() =>
+                                    router.get(base + '/questionnaires/manage')
+                                }
+                            >
+                                {t('Questionnaire cycles')}
+                            </Button>
                             <Button
                                 onClick={() => router.get(base + '/templates')}
                             >
