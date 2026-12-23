@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -93,4 +94,33 @@ it('keeps the apex compatible while providing symmetric locale homes', function 
     $this->get('/en/?layout-preview=synthetic-preview')->assertOk()
         ->assertSee('<meta name="robots" content="noindex">', false)
         ->assertDontSee('<link rel="canonical"', false);
+});
+
+it('chooses a supported visitor language at the apex without overriding explicit locale pages', function () {
+    config(['app.url' => 'https://public.example.test', 'inertia.ssr.enabled' => false]);
+
+    $redirect = $this->withHeader('Accept-Language', 'fr-CA,fr;q=0.9,en;q=0.6')->get('/?utm_source=launch')
+        ->assertStatus(302)->assertHeader('Location', '/fr/?utm_source=launch')
+        ->assertHeader('Cache-Control', 'no-store, private');
+    expect($redirect->baseResponse->getVary())->toContain('Accept-Language');
+    $this->get('/en/')->assertOk()->assertSee('<link rel="canonical" href="https://public.example.test/en/">', false);
+    $this->withHeader('Accept-Language', 'de-DE,de;q=0.9')->get('/')
+        ->assertOk()->assertSee('<link rel="canonical" href="https://public.example.test/en/">', false)
+        ->assertHeader('Cache-Control', 'no-store, private');
+
+    config(['workspace.public_apex_redirect' => true]);
+    $this->withHeader('Accept-Language', 'en-GB,en;q=0.9,fr;q=0.2')->get('/')
+        ->assertStatus(302)->assertHeader('Location', '/en/');
+    $this->withHeader('Accept-Language', 'en;q=0.2,fr;q=0.9')->get('/')
+        ->assertStatus(302)->assertHeader('Location', '/fr/');
+    $this->get('/?layout-preview=synthetic-preview')->assertOk()
+        ->assertSee('<meta name="robots" content="noindex">', false);
+});
+
+it('honours a signed-in member language at the apex before browser preference', function () {
+    config(['app.url' => 'https://public.example.test', 'inertia.ssr.enabled' => false]);
+    $member = User::factory()->create(['locale' => 'fr-FR']);
+    $this->actingAs($member)->withHeader('Accept-Language', 'en-GB')->get('/')
+        ->assertStatus(302)->assertHeader('Location', '/fr/');
+    $this->get('/en/')->assertOk()->assertSee('<link rel="canonical" href="https://public.example.test/en/">', false);
 });
