@@ -4,7 +4,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
 import type { ComponentType } from 'react';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Elcomware Workspace';
+const appName = import.meta.env.VITE_APP_NAME || 'Elcomware';
 const pageModules = import.meta.glob<{ default: ComponentType }>([
     './pages/**/*.tsx',
     '../../Modules/*/resources/js/Pages/**/*.tsx',

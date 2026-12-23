@@ -102,7 +102,7 @@ export default function Login({
                             ) : (
                                 <Users size={18} />
                             )}{' '}
-                            Elcomware {client ? 'Clients' : 'Workspace'}
+                            Elcomware
                         </div>
                         <h1>{client ? 'Client sign-in' : 'Team sign-in'}</h1>
                         <p>
