@@ -42,6 +42,7 @@ final class PersonalGoogleCalendarConnections
             $state = bin2hex(random_bytes(32));
             $verifier = bin2hex(random_bytes(32));
             StagePersonalCalendarEvent::cancelPending($connection);
+            PersonalCalendarProvisioning::invalidateForConnection($connection);
             $connection->update(['generation' => $connection->generation + 1, 'state_digest' => hash('sha256', $state), 'session_digest' => hash('sha256', $session), 'attempt_client_binding' => $binding, 'verifier' => $verifier, 'attempt_expires_at' => now()->addMinutes(10)]);
 
             return $this->oauth->authorizationUrl($state, rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '='));
@@ -97,6 +98,7 @@ final class PersonalGoogleCalendarConnections
                 return false;
             }
             StagePersonalCalendarEvent::cancelPending($connection);
+            PersonalCalendarProvisioning::invalidateForConnection($connection);
             $connection->update(['generation' => $connection->generation + 1, 'grant_generation' => $connection->generation + 1, 'subject' => $identity['subject'], 'grant_client_binding' => $binding, 'account_email' => $identity['email'], 'access_token' => $grant->accessToken, 'refresh_token' => $refresh, 'access_expires_at' => now()->addSeconds($grant->expiresIn), 'verified_at' => now()]);
 
             return true;
@@ -111,6 +113,7 @@ final class PersonalGoogleCalendarConnections
             $connection = $this->locked($organization, $member);
             abort_unless($this->current($organization, $user)?->id === $member->id, 403);
             StagePersonalCalendarEvent::cancelPending($connection);
+            PersonalCalendarProvisioning::invalidateForConnection($connection);
             $connection->update(['generation' => $connection->generation + 1, 'grant_generation' => null, 'subject' => null, 'grant_client_binding' => null, 'account_email' => null, 'access_token' => null, 'refresh_token' => null, 'access_expires_at' => null, 'verified_at' => null, 'state_digest' => null, 'session_digest' => null, 'attempt_client_binding' => null, 'verifier' => null, 'attempt_expires_at' => null]);
         }, 3);
     }
