@@ -17,4 +17,7 @@ interface PersonalGoalLinks
      * @return array<int,string>
      */
     public function byIds(Organization $org, Membership $actor, array $ids): array;
+
+    /** @return array{items:list<array{id:int,label:string}>,more:bool} */
+    public function choices(Organization $org, Membership $actor, string $search, int $page, ?int $selected = null): array;
 }

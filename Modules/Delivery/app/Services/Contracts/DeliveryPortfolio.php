@@ -23,10 +23,35 @@ final class DeliveryPortfolio implements PortfolioSnapshot
             return $this->cache[$organizationId];
         }
 
+        return $this->cache[$organizationId] = $this->build($organizationId);
+    }
+
+    /** @return array{portfolio:Portfolio,assigned_total:int,assigned_page:int,assigned_last_page:int} */
+    public function assigned(int $organizationId, int $memberId, int $page, ?int $focus): array
+    {
+        $assigned = DB::table('tasks')->where('organization_id', $organizationId)->where('assignee_id', $memberId)
+            ->when($focus !== null, fn ($q) => $q->where('id', $focus))
+            ->orderByRaw('case when done_at is null then 0 else 1 end')->orderBy('ends')->orderBy('id')
+            ->paginate(25, ['id', 'project_id'], page: max(1, $page));
+        $taskIds = array_map('intval', array_column($assigned->items(), 'id'));
+        $projectIds = array_values(array_unique(array_map('intval', array_column($assigned->items(), 'project_id'))));
+
+        return ['portfolio' => $this->build($organizationId, $projectIds, $taskIds, $memberId), 'assigned_total' => $assigned->total(), 'assigned_page' => $assigned->currentPage(), 'assigned_last_page' => $assigned->lastPage()];
+    }
+
+    /** @param list<int>|null $projectIds
+     * @param  list<int>|null  $taskIds
+     */
+    private function build(int $organizationId, ?array $projectIds = null, ?array $taskIds = null, ?int $assignedMember = null): Portfolio
+    {
+        if ($taskIds === []) {
+            return new Portfolio;
+        }
         $lanes = [];
         $laneStatus = [];
         $columns = DB::table('board_columns')
             ->where('organization_id', $organizationId)
+            ->when($projectIds !== null, fn ($q) => $q->whereIn('project_id', $projectIds ?? []))
             ->orderBy('position')->orderBy('id')
             ->get(['id', 'project_id', 'name']);
         foreach ($columns as $column) {
@@ -41,6 +66,8 @@ final class DeliveryPortfolio implements PortfolioSnapshot
             ->leftJoin('memberships', 'memberships.id', '=', 'projects.manager_id')
             ->leftJoin('users', 'users.id', '=', 'memberships.user_id')
             ->where('projects.organization_id', $organizationId)
+            ->when($projectIds !== null, fn ($q) => $q->whereIn('projects.id', $projectIds ?? []))
+            ->when($assignedMember !== null, fn ($q) => $q->whereExists(fn ($q) => $q->selectRaw('1')->from('tasks as assigned')->whereColumn('assigned.organization_id', 'projects.organization_id')->whereColumn('assigned.project_id', 'projects.id')->where('assigned.assignee_id', $assignedMember)))
             ->orderByDesc('projects.id')
             ->get(['projects.id', 'projects.code', 'projects.name', 'projects.status', 'projects.stage', 'projects.starts', 'projects.ends', 'projects.manager_id', 'accounts.name as client', 'users.name as lead']);
         foreach ($rows as $p) {
@@ -65,6 +92,8 @@ final class DeliveryPortfolio implements PortfolioSnapshot
             ->leftJoin('users', 'users.id', '=', 'memberships.user_id')
             ->leftJoin('sprints', 'sprints.id', '=', 'tasks.sprint_id')
             ->where('tasks.organization_id', $organizationId)
+            ->when($taskIds !== null, fn ($q) => $q->whereIn('tasks.id', $taskIds ?? []))
+            ->when($assignedMember !== null, fn ($q) => $q->where('tasks.assignee_id', $assignedMember))
             ->orderBy('tasks.ends')->orderBy('tasks.id')
             ->get(['tasks.id', 'tasks.project_id', 'tasks.column_id', 'tasks.title', 'tasks.description', 'tasks.priority', 'tasks.points', 'tasks.starts', 'tasks.ends', 'tasks.assignee_id', 'tasks.done_at', 'users.name as assignee', 'sprints.number as sprint', 'sprints.name as sprint_name']);
         foreach ($rows as $t) {
@@ -87,7 +116,7 @@ final class DeliveryPortfolio implements PortfolioSnapshot
             );
         }
 
-        return $this->cache[$organizationId] = new Portfolio($projects, $tasks);
+        return new Portfolio($projects, $tasks);
     }
 
     public function priorities(PriorityContext $context): array

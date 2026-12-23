@@ -7,6 +7,8 @@ use App\Contracts\Access\MemberDirectory;
 use App\Contracts\Access\MembershipRoles;
 use App\Contracts\Access\PendingApprovals;
 use App\Contracts\Communications\InboxSummary;
+use App\Contracts\Delivery\PersonalWorkDesk;
+use App\Contracts\Delivery\Portfolio;
 use App\Contracts\Delivery\PortfolioSnapshot;
 use App\Contracts\Finance\Receivables;
 use App\Contracts\Marketing\CampaignCalendar;
@@ -48,6 +50,7 @@ class DashboardController extends Controller
         CampaignCalendar $marketing,
         PendingApprovals $approvals,
         InboxSummary $inbox,
+        PersonalWorkDesk $personal,
     ): Response {
         /** @var User $user */
         $user = $request->user();
@@ -61,6 +64,7 @@ class DashboardController extends Controller
 
         $organization = $view === 'notebook' ? null : Organization::query()
             ->whereHas('memberships', fn ($q) => $q->where('user_id', $user->id)->where('status', 'active'))
+            ->when($view === 'mine' && $request->filled('organization'), fn ($query) => $query->where('slug', $request->string('organization')->toString()))
             ->orderBy('name')
             ->first(['id', 'name', 'slug', 'currency']);
 
@@ -92,8 +96,14 @@ class DashboardController extends Controller
                 ],
                 'members' => collect($directory->displayNames($organization->id))
                     ->map(fn (string $name, int $id) => ['id' => $id, 'name' => $name])->values()->all(),
-                'portfolio' => $delivery->portfolio($organization->id),
+                'portfolio' => $view === 'overview' ? $delivery->portfolio($organization->id) : new Portfolio,
             ];
+
+            if ($view === 'mine' && $membership !== null) {
+                $filter = $request->string('work_filter', 'open')->toString();
+                $focus = $request->integer('task') ?: null;
+                $workspace = array_replace($workspace, $personal->read($organization, $membership, $today, $filter, min(10000, max(1, $request->integer('work_page', 1))), min(10000, max(1, $request->integer('assigned_page', 1))), $focus));
+            }
 
             if ($view === 'overview') {
                 $context = new PriorityContext($organization->id, $organization->slug, $user->id, $memberId, $permissions, $today);
