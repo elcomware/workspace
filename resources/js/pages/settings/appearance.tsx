@@ -6,7 +6,12 @@ import { useT } from '@/lib/i18n';
 import { Combobox } from '@/components/v11/Controls';
 import { Button } from '@/components/v11/Button';
 import { HelpTip } from '@/components/v11/HelpTip';
-import { useAppearance, type Appearance } from '@/hooks/use-appearance';
+import {
+    clearQuickAppearance,
+    getQuickAppearance,
+    useAppearance,
+    type Appearance,
+} from '@/hooks/use-appearance';
 
 type AccountPreferences = {
     locale: string;
@@ -34,7 +39,8 @@ const localeLabels: Record<string, string> = {
 export default function AppearanceSettings() {
     const formatter = useFormat();
     const { t } = useT();
-    const { account, locales, timezones } = usePage<PageProps>().props;
+    const { account, auth, locales, timezones } = usePage<PageProps>().props;
+    const userId = auth.user?.id;
     const { appearance, updateAppearance } = useAppearance();
 
     const [locale, setLocale] = useState(account?.locale || 'en-GB');
@@ -49,16 +55,20 @@ export default function AppearanceSettings() {
     // The account menu can save language while this page is open. Reflect
     // that server value without discarding other unsaved preference fields.
     useEffect(() => setLocale(account?.locale || 'en-GB'), [account?.locale]);
-    // A fresh browser may default to light even when the saved account theme
-    // is dark or system. Apply the saved value on entry/change, but let an
-    // explicit local selection preview without being reset on every render.
-    const syncedTheme = useRef<Appearance | undefined>(undefined);
+    // Prefer an explicit device selection on entry; otherwise use the saved
+    // account theme. Do not reset the local form preview on every render.
+    const syncedTheme = useRef<{ userId?: number; mode: Appearance } | null>(
+        null,
+    );
     useEffect(() => {
-        if (account?.theme && syncedTheme.current !== account.theme) {
-            syncedTheme.current = account.theme;
-            updateAppearance(account.theme);
+        const quick = userId === undefined ? null : getQuickAppearance(userId);
+        const mode = quick ?? account?.theme;
+        const synced = syncedTheme.current;
+        if (mode && (synced?.mode !== mode || synced?.userId !== userId)) {
+            syncedTheme.current = { userId, mode };
+            if (appearance !== mode) updateAppearance(mode);
         }
-    }, [account?.theme, updateAppearance]);
+    }, [account?.theme, appearance, updateAppearance, userId]);
 
     const previewDate = (() => {
         try {
@@ -84,6 +94,7 @@ export default function AppearanceSettings() {
 
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
+        const quick = userId === undefined ? null : getQuickAppearance(userId);
         router.patch(
             '/settings/appearance',
             {
@@ -98,6 +109,11 @@ export default function AppearanceSettings() {
                 onStart: () => {
                     report('');
                     setSaving(true);
+                },
+                onSuccess: () => {
+                    if (userId !== undefined) {
+                        clearQuickAppearance(userId, quick);
+                    }
                 },
                 onError: (errors) => report(Object.values(errors)[0]),
                 onFinish: () => setSaving(false),
@@ -139,7 +155,7 @@ export default function AppearanceSettings() {
                             })}
                         >
                             {t(
-                                'System follows your device theme. Save to keep your preference across sessions.',
+                                'System follows your device. Save to update your account preference.',
                             )}
                         </HelpTip>
                     </div>
