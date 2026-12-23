@@ -74,6 +74,9 @@ final class ReviewedLaunchMedia
                 throw new DomainException('The exact reviewed asset inventory is required.');
             }
             $path = base_path($source[1]);
+            if (! is_file($path) && str_starts_with($source[1], 'docs/')) {
+                $path = base_path('deploy/production/content-review/release-assets/'.basename($source[1]));
+            }
             $size = is_file($path) ? filesize($path) : false;
             if ($size === false || $size !== $entry['bytes'] || $size < 1 || $size > 2 * 1024 * 1024) {
                 throw new DomainException('A reviewed asset is missing or has changed.');
