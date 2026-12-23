@@ -14,6 +14,11 @@ final class NullClientContacts implements ClientContacts
         return null;
     }
 
+    public function accountIdsForContacts(int $organizationId, array $contactIds): array
+    {
+        return [];
+    }
+
     public function contractReferences(int $organizationId): array
     {
         return [];

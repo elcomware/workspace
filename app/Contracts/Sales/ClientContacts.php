@@ -17,6 +17,11 @@ interface ClientContacts
 
     public function find(int $organizationId, int $contactId): ?ClientContact;
 
+    /** @param list<int> $contactIds
+     * @return array<int,int> Current scoped account ids keyed by requested contact id.
+     */
+    public function accountIdsForContacts(int $organizationId, array $contactIds): array;
+
     /** @return array<int, string> Contract reference keyed by id, sorted by reference. */
     public function contractReferences(int $organizationId): array;
 

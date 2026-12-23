@@ -27,6 +27,12 @@ final class SalesClientContacts implements ClientContacts
         return $contact instanceof Contact ? self::dto($contact) : null;
     }
 
+    public function accountIdsForContacts(int $organizationId, array $contactIds): array
+    {
+        return $contactIds === [] ? [] : Contact::query()->where('organization_id', $organizationId)
+            ->whereIntegerInRaw('id', $contactIds)->pluck('account_id', 'id')->all();
+    }
+
     public function contractReferences(int $organizationId): array
     {
         $references = [];
