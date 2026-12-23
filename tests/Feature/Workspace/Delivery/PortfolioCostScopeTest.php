@@ -38,6 +38,7 @@ it('loads cost rows only for visible projects without reducing the global finder
         ->and($after['otherProjects'][0]['id'])->toBe((string) $other)
         ->and(array_column($after['performance'][$visible]['entries'], 'title'))->toContain('Visible cost');
     expect(in_array('Outside cost', array_column($after['performance'][$visible]['entries'], 'title'), true))->toBeFalse();
+    expect($after['performance'][$visible]['actual']['time'])->toEqual(0.0);
     $timeQuery = $queries->first(fn ($query) => str_contains($query['query'], '"time_entries" as "t"'));
     $logQuery = $queries->first(fn ($query) => str_contains($query['query'], '"project_delivery_logs"'));
     expect($timeQuery['query'] ?? '')->toContain('"j"."project_id" in')
@@ -105,12 +106,19 @@ it('limits charter, approved change and posted account reads to the visible port
         ->and($after['performance'][$visible]['actual']['time'])->toEqual(10.0)
         ->and($after['performance'][$visible]['actual']['finance'])->toBe(21.5)
         ->and($after['performance'][$visible]['budget'])->toEqual($baselineBudget + 50.0);
-    foreach (['from "project_charters"' => '"project_id" in', 'from "change_requests"' => '"project_id" in', 'from "journal_lines" as "l"' => '"l"."project_id" in'] as $family => $scope) {
+    foreach (['from "change_requests"' => '"project_id" in', 'from "journal_lines" as "l"' => '"l"."project_id" in'] as $family => $scope) {
         $matching = array_values(array_filter($sql, static fn (string $statement): bool => str_contains($statement, $family)));
         expect($matching)->toHaveCount(1);
         expect($matching[0])->toContain($scope);
         expect(array_filter($empty, static fn (string $statement): bool => str_contains($statement, $family)))->toBe([]);
     }
+    $time = array_values(array_filter($sql, static fn (string $statement): bool => str_contains($statement, 'from "time_entries" as "t"')));
+    expect($time)->toHaveCount(1);
+    expect($time[0])->toContain('left join "project_charters" as "c"')
+        ->toContain('"c"."organization_id" = "t"."organization_id"')
+        ->toContain('"c"."project_id" = "j"."project_id"')
+        ->toContain('"j"."project_id" in');
+    expect(array_filter([...$sql, ...$empty], static fn (string $statement): bool => str_contains($statement, 'from "project_charters"')))->toBe([]);
     $ordinary = $data->forOrganization($org, $visible, [(string) $visible], includeOutsidePage: false);
     $detail = $data->forOrganization($org, $visible, [(string) $visible], showJournal: true, includeOutsidePage: false);
     expect(array_column($ordinary['performance'][$visible]['entries'], 'title'))->toContain('Posted purchases')
