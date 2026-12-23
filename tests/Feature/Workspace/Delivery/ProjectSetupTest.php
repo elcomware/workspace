@@ -62,7 +62,8 @@ it('starts a tailored project and updates its work plan atomically', function ()
     $this->get($url.'?project='.$project->id)->assertInertia(fn ($page) => $page->where('performance.'.$project->id.'.phases.0.allocations.Labour', 50000)->where('control.milestones.0.shared', true)->has('performance.'.$project->id.'.series', 9));
     $table = http_build_query(['table' => json_encode(['search' => 'ministry', 'perPage' => 1, 'filters' => ['stage' => ['Discover']]])]);
     $this->get($url.'?'.$table)->assertInertia(fn ($page) => $page->where('portfolioPage.state.total', 1)->where('portfolioPage.state.perPage', 1)->where('portfolioPage.ids.0', (string) $project->id)->has('processNames', 49));
-    $this->get($url.'?stage=Deploy')->assertInertia(fn ($page) => $page->has('projects', 0)->where('portfolioPage.summary.total', 1)->where('otherProjects.0.id', (string) $project->id)->has('otherProjects.0.tasks', 2));
+    $this->get($url.'?stage=Deploy')->assertInertia(fn ($page) => $page->has('projects', 0)->where('portfolioPage.summary.total', 1)->has('otherProjects', 0));
+    $this->getJson($url.'/record-finder?q='.rawurlencode($task->title))->assertOk()->assertJsonFragment(['href' => $url.'?project='.$project->id.'&tab=work&layout=list&task='.$task->id]);
     $data = app(WorkData::class)->forProject($project);
     expect($data['rows'][$task->id]['forecastStart'])->toBe('2026-02-14')->and($data['rows'][$task->id]['baseline'][1])->toBe('2026-02-12');
 });

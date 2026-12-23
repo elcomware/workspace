@@ -5,12 +5,14 @@ use Modules\Delivery\Http\Controllers\DeliveryBoardController;
 use Modules\Delivery\Http\Controllers\DeliveryController;
 use Modules\Delivery\Http\Controllers\MyWorkCalendarController;
 use Modules\Delivery\Http\Controllers\PersonalTodoController;
+use Modules\Delivery\Http\Controllers\PortfolioRecordSearchController;
 
 Route::middleware(['auth', 'verified', 'org.member'])
     ->prefix('/work/{organization:slug}/delivery')
     ->name('delivery.')
     ->group(function (): void {
         Route::get('/', [DeliveryController::class, 'index'])->name('index');
+        Route::get('/record-finder', PortfolioRecordSearchController::class)->middleware('throttle:60,1,delivery-record-finder')->name('record-finder');
         Route::post('/projects', [DeliveryController::class, 'storeProject'])->name('projects.store');
         Route::post('/desk/projects', [DeliveryBoardController::class, 'storeProject'])->name('desk.projects.store');
         Route::post('/desk/leads', [DeliveryBoardController::class, 'assignLeads'])->name('desk.leads');
