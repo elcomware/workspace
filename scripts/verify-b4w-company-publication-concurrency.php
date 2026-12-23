@@ -21,6 +21,8 @@ use Modules\Strategy\Models\Measurement;
 use Modules\Strategy\Models\Objective;
 use Modules\Strategy\Models\StrategicPlan;
 use Modules\Strategy\Services\B4wCompanyPlans;
+use Modules\Strategy\Services\B4wFivePointPresentation;
+use Modules\Strategy\Services\PrepareB4wCompanyReview;
 use Modules\Strategy\Services\PublishB4wCompany;
 use Symfony\Component\Process\Process;
 
@@ -77,7 +79,8 @@ if (($argv[1] ?? '') === 'worker') {
         }
         $org = Organization::query()->findOrFail($f['org']);
         $member = Membership::query()->findOrFail($f['member']);
-        $id = app(PublishB4wCompany::class)->handle($org, $member, $f['plan'], $f['year'], $f['version'], $f['previous'] ?? null, 'Synthetic concurrency probe');
+        $publisher = app(PublishB4wCompany::class);
+        $id = isset($f['review_token']) ? $publisher->handleReviewed($org, $member, $f['plan'], $f['review_token'], 'Synthetic reviewed probe') : $publisher->handle($org, $member, $f['plan'], $f['year'], $f['version'], $f['previous'] ?? null, 'Synthetic concurrency probe');
         out(['published' => $id]);
         exit(0);
     } catch (Throwable $e) {
@@ -325,5 +328,34 @@ try {
     touch($barrier);
     stopWorkers($workers);
     @unlink($barrier);
+}
+$f = fixture();
+$workers = [];
+try {
+    $org = Organization::query()->findOrFail($f['org']);
+    $owner = Membership::query()->findOrFail($f['owner']);
+    $member = Membership::query()->findOrFail($f['member']);
+    $f['version'] = app(B4wCompanyPlans::class)->record($org, $owner, $f['plan'], $f['year'], $f['version'], $f['rules'], ['method' => B4wFivePointPresentation::METHOD, 'thresholds' => ['1', '2', '3', '4']]);
+    $f['review_token'] = app(PrepareB4wCompanyReview::class)->handle($org, $member, $f['plan'], $f['year'])['token'];
+    DB::beginTransaction();
+    DB::table('strategic_plans')->where('id', $f['plan'])->lockForUpdate()->first();
+    $workers[] = $a = startWorker($f);
+    $workers[] = $b = startWorker($f);
+    blocked($a, $parent);
+    $apid = workerPid($a);
+    $bpid = workerPid($b);
+    waitUntil(fn () => (int) DB::scalar('select case when ?::int = any(pg_blocking_pids(?::int)) or ?::int = any(pg_blocking_pids(?::int)) then 1 else 0 end', [$parent, $bpid, $apid, $bpid]) === 1, 'same-token second publisher lock queue');
+    DB::commit();
+    $ar = finish($a);
+    $br = finish($b);
+    check((isset($ar['published']) && stale($br)) || (isset($br['published']) && stale($ar)), 'Expected one winner and one stale reviewed publisher.');
+    check(publicationCount($f) === 1, 'Exactly one reviewed publication expected.');
+    out(['pass' => 'same_review_token_concurrent_publishers']);
+    $tests++;
+} finally {
+    if (DB::transactionLevel() > 0) {
+        DB::rollBack();
+    }
+    stopWorkers($workers);
 }
 out(['completed' => $tests, 'database' => $database]);

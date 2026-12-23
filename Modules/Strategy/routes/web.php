@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Modules\Strategy\Http\Controllers\B4wAttainmentPolicyController;
+use Modules\Strategy\Http\Controllers\B4wCompanyIssueController;
 use Modules\Strategy\Http\Controllers\B4wCompanyScorecardController;
 use Modules\Strategy\Http\Controllers\ContributionController;
 use Modules\Strategy\Http\Controllers\IndicatorSourceController;
@@ -19,6 +20,8 @@ Route::middleware(['auth', 'verified', 'org.member'])
         Route::get('/', [StrategyController::class, 'index'])->name('index');
         Route::get('/b4w/company/{plan}', B4wCompanyScorecardController::class)->where('plan', '[1-9][0-9]{0,17}')->name('b4w.company.show');
         Route::post('/b4w/company/{plan}/attainment-policy', B4wAttainmentPolicyController::class)->where('plan', '[1-9][0-9]{0,17}')->middleware('throttle:10,1')->name('b4w.company.attainment-policy');
+        Route::post('/b4w/company/{plan}/review', [B4wCompanyIssueController::class, 'review'])->where('plan', '[1-9][0-9]{0,17}')->middleware('throttle:10,1')->name('b4w.company.review');
+        Route::post('/b4w/company/{plan}/publications', [B4wCompanyIssueController::class, 'store'])->where('plan', '[1-9][0-9]{0,17}')->middleware('throttle:10,1')->name('b4w.company.issue');
         Route::get('/contributions', [ContributionController::class, 'index'])->name('contributions.index');
         Route::get('/contributions/choices', [ContributionController::class, 'choices'])->name('contributions.choices');
         Route::post('/contributions', [ContributionController::class, 'store'])->name('contributions.store');

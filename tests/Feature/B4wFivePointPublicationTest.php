@@ -16,6 +16,7 @@ use Modules\Strategy\Models\StrategicPlan;
 use Modules\Strategy\Services\B4wCompanyPlans;
 use Modules\Strategy\Services\B4wCompanyScorecardView;
 use Modules\Strategy\Services\B4wFivePointPresentation;
+use Modules\Strategy\Services\PrepareB4wCompanyReview;
 use Modules\Strategy\Services\PublishB4wCompany;
 use Modules\Strategy\Services\ReviseB4wAttainmentPolicy;
 use Tests\TestCase;
@@ -64,7 +65,9 @@ it('freezes explicit five-point annual policy and preserves legacy and classifie
     expect($legacySnapshot)->not->toHaveKey('five_point');
     $versionA = $plans->record($org, $owner, $plan->id, 2026, $legacy, $rules, $policy);
     expect(fn () => $plans->record($org, $owner, $plan->id, 2026, $versionA, $rules))->toThrow(ValidationException::class);
-    $second = $publish->handle($org, $owner, $plan->id, 2026, $versionA, $first, 'Explicit policy');
+    expect(fn () => $publish->handle($org, $owner, $plan->id, 2026, $versionA, $first, 'No review'))->toThrow(ValidationException::class);
+    $reviewer = app(PrepareB4wCompanyReview::class);
+    $second = $publish->handleReviewed($org, $owner, $plan->id, $reviewer->handle($org, $owner, $plan->id, 2026)['token'], 'Explicit policy');
     $original = B4wCompanyPublication::query()->findOrFail($second)->snapshot;
     expect($original['five_point']['score'])->toBe('2.50')
         ->and($original['five_point']['attainment_level'])->toBe(1)
@@ -80,7 +83,7 @@ it('freezes explicit five-point annual policy and preserves legacy and classifie
         ->and(fn () => $reviser->handle($org, $owner, $plan->id, 2026, $versionA, ['1', '2', '3', '4'], 'Stale'))->toThrow(ValidationException::class)
         ->and(fn () => $reviser->handle($org, $owner, $plan->id, 2026, $versionB, ['0.5', '2', '3', '4'], 'No change'))->toThrow(ValidationException::class);
     $this->assertDatabaseCount('b4w_company_versions', 3);
-    $third = $publish->handle($org, $owner, $plan->id, 2026, $versionB, $second, 'Corrected explicit policy');
+    $third = $publish->handleReviewed($org, $owner, $plan->id, $reviewer->handle($org, $owner, $plan->id, 2026)['token'], 'Corrected explicit policy');
     $new = B4wCompanyPublication::query()->findOrFail($third)->snapshot;
 
     $view = app(B4wCompanyScorecardView::class);
