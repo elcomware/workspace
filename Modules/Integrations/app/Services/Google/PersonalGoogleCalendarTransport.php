@@ -43,17 +43,20 @@ final class PersonalGoogleCalendarTransport
         #[\SensitiveParameter] string $binding,
         string $calendarId,
         CalendarEventDraft $draft,
+        ?\Closure $beforeRequest = null,
     ): CalendarTransportReceipt {
         $events = $this->eventsUrl($calendarId);
         if (! $this->bound($binding)) {
             return new CalendarTransportReceipt(CalendarTransportState::Reauthorize);
         }
         try {
+            $beforeRequest?->__invoke();
             $response = $this->request($access)->withQueryParameters($this->writeQuery())->post($events, $draft->insertFields());
             if (! $this->bound($binding)) {
                 return new CalendarTransportReceipt(CalendarTransportState::Uncertain);
             }
             if ($response->status() === 409) {
+                $beforeRequest?->__invoke();
                 $found = $this->request($access)->withQueryParameters(['fields' => self::EVENT_FIELDS])->get($events.'/'.$draft->id);
                 if (! $this->bound($binding)) {
                     return new CalendarTransportReceipt(CalendarTransportState::Uncertain);
@@ -77,6 +80,7 @@ final class PersonalGoogleCalendarTransport
         string $calendarId,
         CalendarEventDraft $draft,
         string $expectedEtag,
+        ?\Closure $beforeRequest = null,
     ): CalendarTransportReceipt {
         $url = $this->eventsUrl($calendarId).'/'.$draft->id;
         if (! self::etag($expectedEtag)) {
@@ -86,6 +90,7 @@ final class PersonalGoogleCalendarTransport
             return new CalendarTransportReceipt(CalendarTransportState::Reauthorize);
         }
         try {
+            $beforeRequest?->__invoke();
             $found = $this->request($access)->withQueryParameters(['fields' => self::EVENT_FIELDS])->get($url);
         } catch (ConnectionException) {
             return new CalendarTransportReceipt(CalendarTransportState::Retryable);
@@ -104,6 +109,7 @@ final class PersonalGoogleCalendarTransport
             return new CalendarTransportReceipt(CalendarTransportState::Reauthorize);
         }
         try {
+            $beforeRequest?->__invoke();
             $response = $this->request($access)->withQueryParameters($this->writeQuery())
                 ->withHeaders(['If-Match' => $expectedEtag])->patch($url, $draft->fields());
         } catch (ConnectionException) {

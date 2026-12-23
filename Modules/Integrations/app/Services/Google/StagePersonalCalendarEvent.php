@@ -80,10 +80,10 @@ final class StagePersonalCalendarEvent
     /** Called only while holding the connection's row lock, in the generation-changing transaction. */
     public static function cancelPending(PersonalGoogleCalendarConnection $connection): void
     {
-        DB::table('personal_calendar_outbox')->where('state', 'pending')
+        DB::table('personal_calendar_outbox')->whereIn('state', ['pending', 'running'])
             ->whereIn('map_id', DB::table('personal_calendar_event_maps')->select('id')->where([
                 'organization_id' => $connection->organization_id,
                 'connection_id' => $connection->id,
-            ]))->update(['state' => 'cancelled', 'updated_at' => now()]);
+            ]))->update(['state' => 'cancelled', 'lease_digest' => null, 'lease_expires_at' => null, 'updated_at' => now()]);
     }
 }

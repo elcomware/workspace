@@ -9,12 +9,22 @@ final class LockedPersonalCalendarOccurrence implements PersonalCalendarOccurren
 {
     public function lockEligibleVersion(int $organization, int $owner, int $occurrence): ?int
     {
+        return $this->lockEligibleTiming($organization, $owner, $occurrence)['version'] ?? null;
+    }
+
+    public function lockEligibleTiming(int $organization, int $owner, int $occurrence): ?array
+    {
         $row = DB::table('personal_todo_occurrences')->where([
             'organization_id' => $organization,
             'owner_membership_id' => $owner,
             'id' => $occurrence,
-        ])->whereIn('status', ['todo', 'in_progress', 'done'])->lockForUpdate()->first(['version']);
+        ])->whereIn('status', ['todo', 'in_progress', 'done'])->lockForUpdate()->first(['version', 'due_on', 'start_at', 'end_at']);
 
-        return $row === null ? null : (int) $row->version;
+        return $row === null ? null : [
+            'version' => (int) $row->version,
+            'day' => (string) $row->due_on,
+            'start' => $row->start_at === null ? null : (string) $row->start_at,
+            'end' => $row->end_at === null ? null : (string) $row->end_at,
+        ];
     }
 }
