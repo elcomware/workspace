@@ -112,7 +112,7 @@ final class DeliveryBoardController
         ]);
 
         DB::transaction(function () use ($request, $organization, $actor, $project, $action) {
-            $action->handle($organization, $actor, $project, [
+            $updated = $action->handle($organization, $actor, $project, [
                 'name' => $request->string('name')->toString(),
                 'account_id' => $request->integer('account_id'),
                 'manager_id' => $request->integer('manager_id'),
@@ -122,7 +122,7 @@ final class DeliveryBoardController
             ]);
 
             if ($request->has('team')) {
-                app(AssignProjectTeam::class)->handle($project, array_values(array_map('intval', $request->input('team'))));
+                app(AssignProjectTeam::class)->handle($updated, array_values(array_map('intval', $request->input('team'))));
             }
         });
         if (! $request->boolean('inline')) {
