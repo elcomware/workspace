@@ -31,7 +31,10 @@ final class FinanceController
         /** @var Membership $membership */
         $membership = $request->attributes->get('active_membership');
         $entity = $this->entities->current($request, $organization);
-        $this->entities->prepare($organization, $entity);
+        // The cash bridge is a read of the posted books, including an unprepared entity.
+        if ($request->input('section') !== 'reports' || $request->input('view') !== 'cash-bridge') {
+            $this->entities->prepare($organization, $entity);
+        }
 
         return Inertia::render('finance/index', $sections->props($request, $organization, $membership, $entity));
     }

@@ -141,8 +141,18 @@ html body .fw-reports .income-statement-period > button {
     flex: none;
 }
 
+.income-report-picker > .vz-seg {
+    flex-wrap: wrap;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+}
+
 .income-report-phone-picker {
     display: none;
+}
+
+.income-report-phone-picker :is(.vc-wrap, .vc-control) {
+    inline-size: 100%;
 }
 
 @media (max-width: 760px) {
@@ -170,4 +180,14 @@ html body .fw-reports .income-statement-period > button {
     .income-statement-period .vc-date {
         inline-size: 100%;
     }
+}
+
+/* Keep the cash bridge's compact toolbar aligned with the other report controls. */
+.cash-bridge-report .v-panel-head :is(h2, p) {
+    margin: 0;
+}
+html body .fw-reports .cash-bridge-report form.income-statement-period {
+    margin: 0;
+    padding: 0;
+    min-block-size: 0;
 }

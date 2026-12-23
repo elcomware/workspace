@@ -14,6 +14,7 @@ import { Health } from './FinancialHealth';
 import { IncomeStatementSection } from './IncomeStatementSection';
 import { ManagementBalanceSheetSection } from './ManagementBalanceSheetSection';
 import { PostingsFeed } from './PostingsFeed';
+import { PostedCashBridgeSection } from './PostedCashBridgeSection';
 import { PostedCashMovementsSection } from './PostedCashMovementsSection';
 import { classes, lineMoney, lines, percent } from './report-lines';
 import type { Line } from './report-lines';
@@ -25,6 +26,7 @@ const VIEWS = [
     ['health', 'Financial health'],
     ['balance', 'Balance sheet'],
     ['cash-flow', 'Posted cash movements'],
+    ['cash-bridge', 'Cash balance bridge'],
     ['projects', 'Project returns'],
     ['ratios', 'Ratios'],
     ['postings', 'Postings'],
@@ -79,23 +81,22 @@ export function ReportsSection({
                     if (next) setView(next);
                 }}
             />
-            <select
-                className="income-report-phone-picker"
-                aria-label={t('Report')}
-                value={view}
-                onChange={(event) => {
-                    const next = VIEW_IDS.find(
-                        (candidate) => candidate === event.target.value,
-                    );
-                    if (next) setView(next);
-                }}
-            >
-                {VIEWS.map(([id, label]) => (
-                    <option key={id} value={id}>
-                        {t(label)}
-                    </option>
-                ))}
-            </select>
+            <div className="income-report-phone-picker">
+                <Combobox
+                    label={t('Report')}
+                    value={view}
+                    options={VIEWS.map(([id, label]) => ({
+                        value: id,
+                        label: t(label),
+                    }))}
+                    onChange={(id) => {
+                        const next = VIEW_IDS.find(
+                            (candidate) => candidate === id,
+                        );
+                        if (next) setView(next);
+                    }}
+                />
+            </div>
             <Link
                 href={`${base}/settings/reporting-rates`}
                 className="fw-overview-link"
@@ -128,6 +129,13 @@ export function ReportsSection({
                     entity={entity}
                     today={today}
                 />
+            ) : view === 'cash-bridge' ? (
+                <PostedCashBridgeSection
+                    key={entity.id}
+                    base={base}
+                    entity={entity}
+                    today={today}
+                />
             ) : ctx ? (
                 <LegacyReports
                     ctx={ctx}
@@ -154,7 +162,7 @@ function LegacyReports({
     ctx: Ctx;
     view: Exclude<
         (typeof VIEW_IDS)[number],
-        'income' | 'balance' | 'cash-flow'
+        'income' | 'balance' | 'cash-flow' | 'cash-bridge'
     >;
     jump: (destination: string) => void;
 }) {
