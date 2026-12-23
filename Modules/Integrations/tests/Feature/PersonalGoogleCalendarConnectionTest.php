@@ -116,7 +116,7 @@ final class PersonalGoogleCalendarConnectionTest extends TestCase
             $this->assertSame(404, $e->getStatusCode());
         }
         $this->assertDatabaseHas('personal_google_calendar_connections', ['organization_id' => $org->id, 'access_token' => null, 'refresh_token' => null, 'verifier' => null]);
-        Http::assertSentCount(2);
+        Http::assertSentCount(1);
     }
 
     public function test_missing_config_or_overbroad_provider_grant_fails_closed(): void
@@ -148,5 +148,119 @@ final class PersonalGoogleCalendarConnectionTest extends TestCase
         $this->assertFalse($service->complete($org, $user, 'session', $query['state'], 'code', 'https://accounts.google.com'));
         $this->assertDatabaseHas('personal_google_calendar_connections', ['organization_id' => $org->id, 'access_token' => null, 'refresh_token' => null, 'verifier' => null]);
         Http::assertSentCount(1);
+    }
+
+    public function test_consent_callback_and_refresh_reuse_are_bound_to_the_exact_calendar_client(): void
+    {
+        $this->configureCalendar();
+        $user = User::factory()->create();
+        $org = app(OrganizationProvisioning::class)->bootstrap($user, 'Binding office', 'calendar-binding');
+        $service = app(PersonalGoogleCalendarConnections::class);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::sequence()
+                ->push($this->grant('fixture-refresh'))->push($this->grant(null))->push($this->grant('new-client-refresh')),
+            'https://openidconnect.googleapis.com/v1/userinfo' => Http::response(['sub' => 'same-provider-account', 'email' => 'calendar@example.test', 'email_verified' => true]),
+        ]);
+        $old = $this->state($service->start($org, $user, 'session'));
+        try {
+            $service->complete($org, $user, 'session', $old, 'code', 'https://workspace.example.test');
+            $this->fail('Wrong issuer accepted.');
+        } catch (HttpException $error) {
+            $this->assertSame(404, $error->getStatusCode());
+        }
+        Http::assertNothingSent();
+        $this->assertTrue($service->complete($org, $user, 'session', $old, 'code', 'https://accounts.google.com'));
+        $attempt = $this->state($service->start($org, $user, 'session'));
+        config(['integrations-google-calendar.client_id' => 'rotated-calendar-client']);
+        $this->assertSame('reauthorization_required', $service->status($org, $user)['state']);
+        try {
+            $service->complete($org, $user, 'session', $attempt, 'code', null);
+            $this->fail('Consent started under a different client was claimed.');
+        } catch (HttpException $error) {
+            $this->assertSame(404, $error->getStatusCode());
+        }
+        Http::assertSentCount(2);
+        $retry = $this->state($service->start($org, $user, 'session'));
+        $this->assertFalse($service->complete($org, $user, 'session', $retry, 'code', null), 'Old client refresh token must never satisfy new client consent.');
+        $this->assertSame('reauthorization_required', $service->status($org, $user)['state']);
+        $retry = $this->state($service->start($org, $user, 'session'));
+        $this->assertTrue($service->complete($org, $user, 'session', $retry, 'code', null));
+        $this->assertSame('connected', $service->status($org, $user)['state']);
+    }
+
+    public function test_fresh_membership_is_required_before_using_an_in_flight_grant(): void
+    {
+        $this->configureCalendar();
+        $user = User::factory()->create();
+        $org = app(OrganizationProvisioning::class)->bootstrap($user, 'Revocation office', 'calendar-revocation');
+        $service = app(PersonalGoogleCalendarConnections::class);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => function () use ($org, $user) {
+                Membership::query()->where('organization_id', $org->id)->where('user_id', $user->id)->update(['status' => 'suspended']);
+
+                return Http::response($this->grant('unused-refresh'));
+            },
+            'https://openidconnect.googleapis.com/v1/userinfo' => Http::response(['sub' => 'revoked-identity', 'email' => 'calendar@example.test', 'email_verified' => true]),
+        ]);
+        $state = $this->state($service->start($org, $user, 'session'));
+        try {
+            $service->complete($org, $user, 'session', $state, 'code', null);
+            $this->fail('Consent persisted after membership revocation.');
+        } catch (HttpException $error) {
+            $this->assertSame(404, $error->getStatusCode());
+        }
+        Http::assertSentCount(1);
+        $this->assertDatabaseHas('personal_google_calendar_connections', ['organization_id' => $org->id, 'subject' => null, 'access_token' => null, 'refresh_token' => null, 'verifier' => null]);
+    }
+
+    public function test_reconfigured_client_cannot_use_an_in_flight_token(): void
+    {
+        $this->configureCalendar();
+        $user = User::factory()->create();
+        $org = app(OrganizationProvisioning::class)->bootstrap($user, 'Rotation office', 'calendar-rotation');
+        $service = app(PersonalGoogleCalendarConnections::class);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => function () {
+                config(['integrations-google-calendar.client_secret' => 'changed-secret']);
+
+                return Http::response($this->grant('unused-refresh'));
+            },
+        ]);
+        $state = $this->state($service->start($org, $user, 'session'));
+        try {
+            $service->complete($org, $user, 'session', $state, 'code', null);
+            $this->fail('A grant exchanged under stale configuration was used.');
+        } catch (HttpException $error) {
+            $this->assertSame(404, $error->getStatusCode());
+        }
+        Http::assertSentCount(1);
+        $this->assertDatabaseHas('personal_google_calendar_connections', ['organization_id' => $org->id, 'subject' => null, 'access_token' => null, 'refresh_token' => null, 'grant_client_binding' => null]);
+    }
+
+    private function configureCalendar(): void
+    {
+        config([
+            'app.url' => 'https://workspace.example.test',
+            'integrations-google-calendar.client_id' => 'synthetic-calendar-client',
+            'integrations-google-calendar.client_secret' => 'synthetic-secret',
+            'integrations-google-calendar.redirect_uri' => 'https://workspace.example.test/integrations/connections/google-calendar/callback',
+        ]);
+    }
+
+    private function state(string $url): string
+    {
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+        $this->assertIsString($query['state']);
+
+        return $query['state'];
+    }
+
+    /** @return array<string,mixed> */
+    private function grant(?string $refresh): array
+    {
+        return ['access_token' => 'fixture-access', 'refresh_token' => $refresh, 'expires_in' => 3600, 'token_type' => 'Bearer', 'scope' => 'openid email https://www.googleapis.com/auth/calendar.app.created'];
     }
 }

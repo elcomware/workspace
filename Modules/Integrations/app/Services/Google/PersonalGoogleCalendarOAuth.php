@@ -30,6 +30,20 @@ final class PersonalGoogleCalendarOAuth
             && array_intersect(['user', 'pass', 'query', 'fragment'], array_keys($callback)) === [];
     }
 
+    /** A deployment-local identifier, not a client credential or bearer token. */
+    public function clientBinding(): ?string
+    {
+        $key = config('app.key');
+        if (! $this->configured() || ! is_string($key) || $key === '') {
+            return null;
+        }
+
+        return hash_hmac('sha256', json_encode([
+            'personal-google-calendar-consent:v1', self::ISSUER, self::CALENDAR_SCOPE,
+            $this->config('client_id'), $this->config('client_secret'), $this->config('redirect_uri'),
+        ], JSON_THROW_ON_ERROR), $key);
+    }
+
     public function authorizationUrl(string $state, string $challenge): string
     {
         return self::ISSUER.'/o/oauth2/v2/auth?'.http_build_query([

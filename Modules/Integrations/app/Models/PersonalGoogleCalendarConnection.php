@@ -11,6 +11,8 @@ use Illuminate\Support\Carbon;
  * @property int $organization_id
  * @property int $membership_id
  * @property int $generation
+ * @property string|null $attempt_client_binding
+ * @property string|null $grant_client_binding
  * @property string|null $subject
  * @property string|null $account_email
  * @property string|null $access_token
@@ -22,10 +24,10 @@ use Illuminate\Support\Carbon;
  * @property string|null $verifier
  * @property Carbon|null $attempt_expires_at
  */
-#[Fillable(['organization_id', 'membership_id', 'generation', 'subject', 'account_email', 'access_token', 'refresh_token', 'access_expires_at', 'verified_at', 'state_digest', 'session_digest', 'verifier', 'attempt_expires_at'])]
+#[Fillable(['organization_id', 'membership_id', 'generation', 'attempt_client_binding', 'grant_client_binding', 'subject', 'account_email', 'access_token', 'refresh_token', 'access_expires_at', 'verified_at', 'state_digest', 'session_digest', 'verifier', 'attempt_expires_at'])]
 final class PersonalGoogleCalendarConnection extends Model
 {
-    protected $hidden = ['subject', 'account_email', 'access_token', 'refresh_token', 'state_digest', 'session_digest', 'verifier'];
+    protected $hidden = ['attempt_client_binding', 'grant_client_binding', 'subject', 'account_email', 'access_token', 'refresh_token', 'state_digest', 'session_digest', 'verifier'];
 
     protected function casts(): array
     {
