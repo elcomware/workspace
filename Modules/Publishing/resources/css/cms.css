@@ -676,6 +676,9 @@
     margin: 0 -15px 15px;
     border-radius: 0;
 }
+.cms-grid-view .cms-offer-record .cms-item:not(:has(> img)) {
+    padding-block-start: 15px;
+}
 .cms-grid-view .cms-item strong {
     font-size: var(--fs-lg);
     letter-spacing: -0.02em;
@@ -712,6 +715,32 @@
     grid-row: 3;
     grid-column: 2;
     justify-self: end;
+}
+/* Keep complete prices together; a localized status must not squeeze digits. */
+.cms-grid-view .cms-offer-record {
+    align-self: start;
+    grid-template-rows: auto auto auto auto;
+    row-gap: 8px;
+}
+.cms-grid-view .cms-offer-record .cms-field-type {
+    grid-column: 1/-1;
+    grid-row: 2;
+    overflow-wrap: normal;
+}
+.cms-grid-view .cms-offer-record .cms-field-type strong {
+    display: inline-block;
+    white-space: nowrap;
+}
+.cms-grid-view .cms-offer-record .cms-stamp {
+    grid-column: 1/-1;
+    grid-row: 3;
+    justify-self: start;
+}
+.cms-area .cms-grid-view .cms-offer-record time {
+    grid-row: 4;
+}
+.cms-grid-view .cms-offer-record .cms-pencil {
+    grid-row: 4;
 }
 .cms-grid-view .cms-record:hover {
     border-color: #897247;
