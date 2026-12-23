@@ -49,7 +49,7 @@ The canonical English home is `/en/` and the French home is `/fr/`; the apex rem
 
 ## First safe editorial draft import
 
-First provision the verified founding owner, organization, primary website and one enabled English and French locale through the existing authorized application setup. This operator command previews four bilingual editorial records without writing. The explicit draft application requires the exact canonical manifest hash and a current authorized publishing editor; it creates eight unpublished route drafts, not demo organizations, users, clients, accounting history or offer values. Production draft writes additionally require an explicit confirmation and must wait for the owner-approved environment. Never publish as part of this command.
+First provision the verified founding owner and organisation. Preview `php artisan workspace:prepare-public-site <editor-membership-id>`. On an explicitly approved empty target, run it with `--apply-setup --confirm` to prepare the primary website, enabled EN/FR locales and normal media libraries. Use the printed website ID. An existing partial setup must be reviewed manually; the command does not overwrite it. This operator command previews four bilingual editorial records without writing. The explicit draft application requires the exact canonical manifest hash and a current authorized publishing editor; it creates eight unpublished route drafts, not demo organizations, users, clients, accounting history or offer values. Production draft writes additionally require an explicit confirmation and must wait for the owner-approved environment. Never publish as part of this command.
 
 ```sh
 php artisan workspace:import-public-review-drafts <editor-membership-id> <primary-site-id>
