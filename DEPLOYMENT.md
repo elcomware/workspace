@@ -90,7 +90,7 @@ Log method, fixed route template, status, opaque request ID and duration only:
 | `GET /portal/invitations/{token}`                                              | `/portal/invitations/{token}` |
 | `GET /reset-password/{token}`, `POST /reset-password`, `POST /forgot-password` | Matched route template only   |
 | `GET /email/verify/{id}/{hash}` (query contains signature)                     | `/email/verify/{id}/{hash}`   |
-| `DELETE /settings/sessions/{sessionId}`                                      | Matched route template only  |
+| `DELETE /settings/sessions/{sessionId}`                                        | Matched route template only   |
 
 Use an unmistakable synthetic sentinel and confirm it is absent from all request/error traces,
 including rejected/malformed paths; test redirects and failures too. Do not capture request bodies on the token-free `GET/POST /portal/invitation`, or the linked sign-in

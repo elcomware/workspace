@@ -65,8 +65,8 @@ the required configuration contract; credentials, host and origin are intentiona
 | DB_DATABASE                                                 | workspace_staging                                                               |
 | DB_HOST/PORT/USERNAME/PASSWORD                              | Dedicated staging host, port and identity from approved secret store            |
 | DB_URL / DB_SSLMODE                                         | Unset / verify-full (trust and verify the CA via operator-installed root)       |
-| SESSION_DRIVER / SESSION_ENCRYPT                            | database / true                                                        |
-| SESSION_CONNECTION / SESSION_TABLE                         | pgsql / sessions                                                                |
+| SESSION_DRIVER / SESSION_ENCRYPT                            | database / true                                                                 |
+| SESSION_CONNECTION / SESSION_TABLE                          | pgsql / sessions                                                                |
 | SESSION_SECURE_COOKIE / SESSION_HTTP_ONLY                   | true / true                                                                     |
 | SESSION_SAME_SITE / SESSION_PATH / SESSION_DOMAIN           | lax / / / unset or null                                                         |
 | CACHE_STORE / QUEUE_CONNECTION / REDIS_CLIENT               | redis / redis / predis                                                          |
