@@ -14,10 +14,10 @@ final class PortfolioData
      * @param  list<string>|null  $ids
      * @return array<string,mixed>
      */
-    public function forOrganization(Organization $org, ?int $selected, ?array $ids = null, bool $showJournal = false): array
+    public function forOrganization(Organization $org, ?int $selected, ?array $ids = null, bool $showJournal = false, bool $includeOutsidePage = true): array
     {
         $projects = Project::where('organization_id', $org->id)->when($ids !== null, fn ($q) => $q->whereKey($ids))->with(['phases', 'baselines', 'tasks'])->get();
-        $otherProjects = $ids === null ? [] : $this->outsidePage($org->id, $ids);
+        $otherProjects = $ids === null || ! $includeOutsidePage ? [] : $this->outsidePage($org->id, $ids);
         $ids = $projects->modelKeys();
         $directory = DB::table('delivery_records')->whereIn('project_id', $ids)->where('kind', '!=', 'Process')->orderBy('title')->get(['project_id', 'id', 'title', 'kind'])->groupBy('project_id');
         $charters = DB::table('project_charters')->where('organization_id', $org->id)->get()->keyBy('project_id');

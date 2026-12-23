@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { Panel as SharedPanel } from '@/components/v11/Panel';
 import { Link } from '@inertiajs/react';
@@ -10,6 +11,7 @@ export default function PortfolioTimeline({
     today,
 }: Workspace) {
     const formatter = useFormat();
+    const { t } = useT();
     const start = Math.min(
         ...projects.map((p) => Date.parse(p.start)),
         Date.parse(today),
@@ -23,7 +25,7 @@ export default function PortfolioTimeline({
     return (
         <SharedPanel className="dx-card">
             <div className="dx-row">
-                <h2>Delivery timeline</h2>
+                <h2>{t('Delivery timeline')}</h2>
                 <span className="dx-end" />
                 <small>
                     {formatter.date(new Date(start).toISOString())} –{' '}
@@ -65,7 +67,7 @@ export default function PortfolioTimeline({
                     </span>
                 </div>
             ))}
-            {!projects.length && <p>No projects match these filters.</p>}
+            {!projects.length && <p>{t('No projects match these filters.')}</p>}
         </SharedPanel>
     );
 }

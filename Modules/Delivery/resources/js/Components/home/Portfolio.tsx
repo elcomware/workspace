@@ -93,7 +93,7 @@ export default function Portfolio(p: Workspace) {
             <div className="dx-row">
                 <h1>{t('Portfolio')}</h1>
                 <span className="dx-end" />
-                <RecordFinder {...p} />
+                <RecordFinder {...p} id="" />
                 {p.canManage && (
                     <Button variant="primary" onClick={() => set('new', '1')}>
                         <icons.add size={16} aria-hidden="true" />
@@ -165,14 +165,13 @@ export default function Portfolio(p: Workspace) {
                 <div className="dx-portfolio">
                     <DataTable
                         id="portfolio"
-                        title="Projects"
+                        title={t('Projects')}
                         serverState={page?.state}
                         onQueryChange={
                             page
                                 ? (query) =>
                                       tableVisit(location.href, query, [
                                           'portfolioPage',
-                                          'otherProjects',
                                           'projects',
                                           'tasks',
                                           'performance',
@@ -183,7 +182,7 @@ export default function Portfolio(p: Workspace) {
                         columns={[
                             {
                                 key: 'name',
-                                label: 'Project',
+                                label: t('Project'),
                                 value: (r) => r.name,
                                 render: (r) => (
                                     <div className="dx-project">
@@ -232,7 +231,7 @@ export default function Portfolio(p: Workspace) {
                             {
                                 key: 'health',
                                 sortable: false,
-                                label: 'Health',
+                                label: t('Health'),
                                 value: (r) =>
                                     Object.entries(health(r.metrics, r.late))
                                         .map(([k, v]) => k + ' · ' + v)
@@ -243,7 +242,7 @@ export default function Portfolio(p: Workspace) {
                             },
                             {
                                 key: 'stage',
-                                label: 'Stage',
+                                label: t('Stage'),
                                 filter: true,
                                 value: (r) => r.stage,
                                 facetLabel: (value) =>
@@ -266,7 +265,7 @@ export default function Portfolio(p: Workspace) {
                             },
                             {
                                 key: 'lead',
-                                label: 'Lead',
+                                label: t('Lead'),
                                 hidden: true,
                                 filter: true,
                                 value: (r) => r.lead,
@@ -280,7 +279,7 @@ export default function Portfolio(p: Workspace) {
                             {
                                 key: 'progress',
                                 sortable: false,
-                                label: 'Complete',
+                                label: t('Complete'),
                                 hidden: true,
                                 value: (r) => r.progress,
                                 render: (r) => (
@@ -296,7 +295,7 @@ export default function Portfolio(p: Workspace) {
                             {
                                 key: 'index',
                                 sortable: false,
-                                label: 'Performance',
+                                label: t('Performance'),
                                 render: (r) => (
                                     <div className="dx-indices">
                                         <IndexBand
@@ -317,7 +316,7 @@ export default function Portfolio(p: Workspace) {
                             {
                                 key: 'gate',
                                 sortable: false,
-                                label: 'Next gate',
+                                label: t('Next gate'),
                                 value: (r) => r.gate?.name || '—',
                                 render: (r) =>
                                     r.gate ? (
@@ -364,14 +363,14 @@ export default function Portfolio(p: Workspace) {
                             },
                             {
                                 key: 'due',
-                                label: 'Delivery',
+                                label: t('Delivery'),
                                 hidden: true,
                                 value: (r) => formatter.date(r.due),
                             },
                             {
                                 key: 'budget',
                                 sortable: false,
-                                label: 'Budget',
+                                label: t('Budget'),
                                 hidden: true,
                                 value: (r) =>
                                     cash(

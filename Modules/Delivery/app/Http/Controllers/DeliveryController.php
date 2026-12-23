@@ -78,7 +78,7 @@ final class DeliveryController
             $props['control'] = $project instanceof Project ? $control->forProject($organization, $membership, $project) : null;
         }
 
-        return Inertia::render('delivery/index', $props + app(PortfolioData::class)->forOrganization($organization, $projectId, $props['portfolioPage']['ids'] ?? null, $projectId !== null && $this->access->hasPermission($request->user(), $organization, 'finance.manage')));
+        return Inertia::render('delivery/index', $props + app(PortfolioData::class)->forOrganization($organization, $projectId, $props['portfolioPage']['ids'] ?? null, $projectId !== null && $this->access->hasPermission($request->user(), $organization, 'finance.manage'), includeOutsidePage: false));
     }
 
     public function storeProject(Request $request, Organization $organization, CreateProject $action): RedirectResponse

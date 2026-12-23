@@ -64,6 +64,13 @@ export function CheckboxField({
     );
 }
 
+type RemoteChoices = {
+    onSearch: (value: string) => void;
+    pending: boolean;
+    emptyText: string;
+    notice?: string;
+};
+
 export function Combobox({
     options,
     label,
@@ -76,7 +83,11 @@ export function Combobox({
     disabled,
     className = '',
     variant = 'field',
-}: Props & { variant?: 'field' | 'member' | 'status' }) {
+    remote,
+}: Props & {
+    variant?: 'field' | 'member' | 'status';
+    remote?: RemoteChoices;
+}) {
     const { t } = useT();
     const choices = options.map((c) =>
         typeof c === 'string'
@@ -97,9 +108,15 @@ export function Combobox({
     const trigger = useRef<HTMLButtonElement>(null);
     const box = useRef<HTMLDivElement>(null);
     const list = useId();
-    const visible = choices.filter((c) =>
-        c.label.toLowerCase().includes(search.trim().toLowerCase()),
-    );
+    const visible = remote
+        ? remote.pending
+            ? []
+            : choices
+        : choices.filter((c) =>
+              c.label.toLowerCase().includes(search.trim().toLowerCase()),
+          );
+    const active = Math.min(index, Math.max(0, visible.length - 1));
+
     const choose = (i: number) => {
         const c = visible[i];
         if (!c || c.disabled) return;
@@ -110,6 +127,7 @@ export function Combobox({
     };
     function show() {
         filter('');
+        remote?.onSearch('');
         point(
             Math.max(
                 0,
@@ -168,7 +186,7 @@ export function Combobox({
             box.current
                 ?.querySelector('[data-focus=true]')
                 ?.scrollIntoView({ block: 'nearest' });
-    }, [index, open, search]);
+    }, [active, open, search]);
     const content = (
         <>
             {variant === 'member' && selected && (
@@ -243,13 +261,13 @@ export function Combobox({
                             }
                             if (e.key === 'Enter') {
                                 e.preventDefault();
-                                choose(index);
+                                choose(active);
                             }
                             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                                 e.preventDefault();
                                 const n = visible.length || 1;
                                 point(
-                                    (index +
+                                    (active +
                                         (e.key === 'ArrowDown' ? 1 : -1) +
                                         n) %
                                         n,
@@ -263,7 +281,9 @@ export function Combobox({
                             aria-controls={list}
                             aria-autocomplete="list"
                             aria-activedescendant={
-                                visible[index] ? list + '-' + index : undefined
+                                visible[active]
+                                    ? list + '-' + active
+                                    : undefined
                             }
                             aria-label={label}
                             placeholder={t('Search: :label', { label })}
@@ -271,9 +291,15 @@ export function Combobox({
                             onChange={(e) => {
                                 filter(e.target.value);
                                 point(0);
+                                remote?.onSearch(e.target.value);
                             }}
                         />
-                        <div role="listbox" aria-label={label} id={list}>
+                        <div
+                            role="listbox"
+                            aria-label={label}
+                            id={list}
+                            aria-busy={remote?.pending || undefined}
+                        >
                             {visible.map((c, i) => (
                                 <button
                                     type="button"
@@ -283,7 +309,7 @@ export function Combobox({
                                     role="option"
                                     aria-selected={selected === c.value}
                                     disabled={c.disabled}
-                                    data-focus={index === i}
+                                    data-focus={active === i}
                                     onMouseDown={(e) => e.preventDefault()}
                                     onClick={() => choose(i)}
                                 >
@@ -303,10 +329,21 @@ export function Combobox({
                                     )}
                                 </button>
                             ))}
-                            {!visible.length && (
+                            {!visible.length && !remote && (
                                 <small>{t('No matches')}</small>
                             )}
                         </div>
+                        {remote && (
+                            <small
+                                role="status"
+                                aria-live="polite"
+                                aria-atomic="true"
+                            >
+                                {visible.length
+                                    ? remote.notice
+                                    : remote.emptyText}
+                            </small>
+                        )}
                     </div>,
                     trigger.current?.closest('dialog') ?? document.body,
                 )}
