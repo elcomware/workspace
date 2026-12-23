@@ -5,11 +5,13 @@ use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SetWorkspaceLocale;
 use App\Http\Middleware\ThrottlePasswordRecovery;
+use App\Http\Middleware\WorkspaceIngress;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Modules\Access\Http\Middleware\PrivateInvitationResponse;
@@ -23,6 +25,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->replace(TrustProxies::class, WorkspaceIngress::class);
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
         // Staff invitation responses carry a bearer token in the route, even on redirects.
         $middleware->prependToPriorityList(EncryptCookies::class, PrivateInvitationResponse::class);

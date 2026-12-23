@@ -72,6 +72,19 @@ class ProductionPreflightTest extends TestCase
         $this->assertStringContainsString('Effective configuration passed; the deployment itself is not verified.', $output);
         $this->assertStringNotContainsString(base64_encode(str_repeat('k', 32)), $output);
 
+        foreach (['cloudflare-tunnel', 'cloudflare-strict', 'forwarded', '', null] as $topology) {
+            config(['workspace.ingress_topology' => $topology]);
+            $this->assertSame(1, Artisan::call('workspace:production-preflight', $parameters));
+            $this->assertStringContainsString('FAIL: Direct HTTPS topology declared', Artisan::output());
+        }
+        config(['workspace.ingress_topology' => 'direct']);
+        $this->assertSame(1, Artisan::call('workspace:production-preflight', [...$parameters, '--topology' => 'cloudflare-tunnel']));
+        $this->assertStringContainsString('Cloudflare Tunnel is not activated', Artisan::output());
+        config(['trustedproxy.proxies' => '*']);
+        $this->assertSame(1, Artisan::call('workspace:production-preflight', $parameters));
+        $this->assertStringContainsString('FAIL: No trusted application proxies configured', Artisan::output());
+        config(['trustedproxy.proxies' => null]);
+
         foreach (['redis', 'array', 'file'] as $driver) {
             config(['session.driver' => $driver]);
             $this->assertSame(1, Artisan::call('workspace:production-preflight', $parameters));
