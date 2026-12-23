@@ -73,6 +73,7 @@ final class PublicSiteStyles extends Vite
             'publishing/index' => 'Modules/Publishing/resources/js/Pages/publishing/index.tsx',
             'portal/home' => 'Modules/Portal/resources/js/Pages/portal/home.tsx',
             'portal/project' => 'Modules/Portal/resources/js/Pages/portal/project.tsx',
+            'sales/index' => 'Modules/Sales/resources/js/Pages/sales/index.tsx',
             'reporting/index' => 'Modules/Reporting/resources/js/Pages/reporting/index.tsx',
             default => null,
         };

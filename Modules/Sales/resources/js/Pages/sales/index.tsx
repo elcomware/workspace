@@ -1,3 +1,5 @@
+import '../../../css/sales.css';
+
 import { Head, router, usePage } from '@inertiajs/react';
 import { useView } from '@/hooks/use-view';
 import { Directory } from '../../Components/directory';
