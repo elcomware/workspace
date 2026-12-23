@@ -48,6 +48,8 @@ export type DataColumn<T> = {
     /** Plain value: used for search, sort, value filters and CSV export. */
     value: (row: T) => string | number | null;
     render?: (row: T) => ReactNode;
+    /** Trusted canonical decimal values keep their sign in CSV, without permitting formulas. */
+    decimalExport?: boolean;
     /** Offer a tick-box value filter for this column. */
     filter?: boolean;
     /** Display/search text for a filter option. Its canonical value is still used for selection and queries. */
@@ -118,6 +120,10 @@ export type DataProps<T extends { id: RowId }> = {
     id?: string;
     pageSize?: number;
     pageSizes?: number[];
+    /** Optional hard cap for this server table's editable page size. */
+    maxPageSize?: number;
+    /** Keep CSV explicitly limited to the visible page. */
+    exportCurrentPage?: boolean;
     /** 'page' (default) paginates; 'scroll' lazy-renders inside a scroller. */
     mode?: 'page' | 'scroll';
     /** Max height of the scroller in scroll mode. */
@@ -151,10 +157,11 @@ const clampPer = (n: number, fallback: number) =>
         : fallback;
 
 function exportRows<T>(rows: T[], columns: DataColumn<T>[], title: string) {
-    const escape = (value: unknown) => {
+    const escape = (value: unknown, decimal = false) => {
         const raw = text(value);
         const safe =
             typeof value === 'string' &&
+            !(decimal && /^-?[0-9]+(?:\.[0-9]+)?$/.test(raw)) &&
             // Spreadsheet formula guard: leading control characters count too.
             // eslint-disable-next-line no-control-regex
             /^[\s\u0000-\u001f]*[=+@-]/.test(raw)
@@ -165,7 +172,7 @@ function exportRows<T>(rows: T[], columns: DataColumn<T>[], title: string) {
     const csv = [
         columns.map((c) => escape(c.label)).join(','),
         ...rows.map((row) =>
-            columns.map((c) => escape(c.value(row))).join(','),
+            columns.map((c) => escape(c.value(row), c.decimalExport)).join(','),
         ),
     ].join('\r\n');
     const a = document.createElement('a');
@@ -558,6 +565,8 @@ export function DataTable<T extends { id: RowId }>({
     id,
     pageSize = 10,
     pageSizes,
+    maxPageSize = MAX_PER_PAGE,
+    exportCurrentPage = false,
     mode = 'page',
     height = '28rem',
     serverState,
@@ -578,7 +587,7 @@ export function DataTable<T extends { id: RowId }>({
     /* query state: local for client mode, mirrored to the server otherwise */
     const [local, setLocal] = useState<DataQuery>({
         page: 1,
-        perPage: clampPer(pageSize, 10),
+        perPage: Math.min(maxPageSize, clampPer(pageSize, 10)),
         sort: null,
         filters: {},
         search: serverState?.search ?? '',
@@ -818,12 +827,12 @@ export function DataTable<T extends { id: RowId }>({
     }
     function commitPer(raw: string) {
         setPerDraft(null);
-        const n = clampPer(Number(raw), q.perPage);
+        const n = Math.min(maxPageSize, clampPer(Number(raw), q.perPage));
         if (n !== q.perPage) update({ perPage: n, page: 1 });
     }
-    const sizes = [
-        ...new Set([...(pageSizes ?? PRESETS), pageSize, q.perPage]),
-    ].sort((a, b) => a - b);
+    const sizes = [...new Set([...(pageSizes ?? PRESETS), pageSize, q.perPage])]
+        .filter((size) => size <= maxPageSize)
+        .sort((a, b) => a - b);
     const first = total ? offset + 1 : 0;
     const last = offset + visible.length;
 
@@ -1013,23 +1022,37 @@ export function DataTable<T extends { id: RowId }>({
                 )}
                 <button
                     type="button"
-                    aria-label={t('Export :title as CSV', { title })}
-                    title={t('Export selection or filtered records')}
-                    disabled={!total}
+                    aria-label={
+                        exportCurrentPage
+                            ? t('Export current page as CSV')
+                            : t('Export :title as CSV', { title })
+                    }
+                    title={
+                        exportCurrentPage
+                            ? t('Export current page as CSV')
+                            : t('Export selection or filtered records')
+                    }
+                    disabled={exportCurrentPage ? visible.length === 0 : !total}
                     onClick={() =>
                         exportRows(
-                            chosen.length
-                                ? chosen
-                                : sorted.length
-                                  ? sorted
-                                  : visible,
+                            exportCurrentPage
+                                ? visible
+                                : chosen.length
+                                  ? chosen
+                                  : sorted.length
+                                    ? sorted
+                                    : visible,
                             shown,
-                            title,
+                            exportCurrentPage
+                                ? title + ' - ' + t('Current page')
+                                : title,
                         )
                     }
                 >
                     <Download size={16} />
-                    <span className="et-export-label">CSV</span>
+                    <span className="et-export-label">
+                        {exportCurrentPage ? t('Page CSV') : 'CSV'}
+                    </span>
                 </button>
                 {buildActions && <div className="et-build">{buildActions}</div>}
             </TableToolbar>
@@ -1459,7 +1482,7 @@ export function DataTable<T extends { id: RowId }>({
                             type="number"
                             inputMode="numeric"
                             min={1}
-                            max={MAX_PER_PAGE}
+                            max={maxPageSize}
                             list={identity + '-sizes'}
                             aria-label={t('Rows per page')}
                             value={perDraft ?? String(q.perPage)}

@@ -3805,5 +3805,14 @@
     "Too many report requests. Wait a minute and try again.": "Too many report requests. Wait a minute and try again.",
     "Cash balances could not load.": "Cash balances could not load.",
     "Calculating posted cash balances…": "Calculating posted cash balances…",
-    "Cash balances unavailable": "Cash balances unavailable"
+    "Cash balances unavailable": "Cash balances unavailable",
+    "Asset values unavailable": "Asset values unavailable",
+    "Asset records or linked posted depreciation are inconsistent. No combined amounts are shown.": "Asset records or linked posted depreciation are inconsistent. No combined amounts are shown.",
+    "Totals cover the entire entity. Net book value is acquisition cost less recorded depreciation.": "Totals cover the entire entity. Net book value is acquisition cost less recorded depreciation.",
+    "No records match.": "No records match.",
+    "Export current page as CSV": "Export current page as CSV",
+    "Current page": "Current page",
+    "Page CSV": "Page CSV",
+    "Monthly estimate": "Monthly estimate",
+    "Totals cover the entire entity. Net book value uses recorded depreciation. Monthly estimate divides cost by useful life; it does not post depreciation.": "Totals cover the entire entity. Net book value uses recorded depreciation. Monthly estimate divides cost by useful life; it does not post depreciation."
 }

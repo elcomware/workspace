@@ -113,7 +113,7 @@ final class FinanceSection
                 in_array('finance.manage', $permissions, true) || in_array('access.manage', $permissions, true) ? $entity->currency : null,
                 $entity->currency,
             ),
-            'assets' => $this->assets->forEntity($org, $entity->id),
+            'assets' => $this->assets->forEntity($org, $entity->id, $request, $entity->currency),
             'periods' => $this->periods->forEntity($org, $entity->id, $entity->fiscalYearStartMonth) + ['today' => $today],
             'chart' => ['accounts' => $this->chart->accounts($organization, $entity, $today), 'asAt' => $today],
             'invoices' => ['billing' => $this->dashboard->billing($organization, $entity, $permissions, false)],
