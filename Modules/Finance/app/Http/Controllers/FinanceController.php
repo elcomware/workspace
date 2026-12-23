@@ -38,10 +38,13 @@ final class FinanceController
 
         $props = $sections->props($request, $organization, $membership, $entity);
         // Use the already-authoritative section, never a caller-controlled component.
+        $data = $props['data'] ?? null;
         $component = match ($props['section']) {
             'banking' => 'finance/banking',
             'invoices' => 'finance/invoices',
-            'reports' => 'finance/reports',
+            'reports' => is_array($data) && ($data['reportView'] ?? null) === 'income'
+                ? 'finance/income-report'
+                : 'finance/reports',
             'journals', 'ledger', 'trial-balance', 'chart', 'assets', 'periods' => 'finance/books',
             default => 'finance/index',
         };

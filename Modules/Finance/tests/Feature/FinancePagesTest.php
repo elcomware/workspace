@@ -78,7 +78,7 @@ it('selects the bounded finance page family from the normalized section', functi
         'chart' => ['finance/books', 'chart'],
         'assets' => ['finance/books', 'assets'],
         'periods' => ['finance/books', 'periods'],
-        'reports' => ['finance/reports', 'reports'],
+        'reports' => ['finance/income-report', 'reports'],
     ] as $requested => [$component, $section]) {
         $url = $requested === '' ? $base : $base.'&section='.$requested;
         actingAs($founder)->get($url)->assertOk()
@@ -92,8 +92,14 @@ it('selects the bounded finance page family from the normalized section', functi
         actingAs($founder)->get($url, ['X-Inertia' => 'true', 'X-Inertia-Version' => (string) hash_file('xxh128', public_path('build/manifest.json')), 'X-Inertia-Partial-Component' => 'finance/books', 'X-Inertia-Partial-Data' => 'data'])
             ->assertOk()->assertJsonPath('component', 'finance/books')->assertJsonStructure(['props' => ['data']]);
     }
-    actingAs($founder)->get($base.'&section=reports&view=income', ['X-Inertia' => 'true', 'X-Inertia-Version' => (string) hash_file('xxh128', public_path('build/manifest.json')), 'X-Inertia-Partial-Component' => 'finance/index', 'X-Inertia-Partial-Data' => 'data'])
-        ->assertOk()->assertJsonPath('component', 'finance/reports')->assertJsonPath('props.entity.id', $entity)->assertJsonStructure(['props' => ['data', 'rules']]);
+    foreach (['finance/index', 'finance/reports'] as $source) {
+        actingAs($founder)->get($base.'&section=reports&view=income', ['X-Inertia' => 'true', 'X-Inertia-Version' => (string) hash_file('xxh128', public_path('build/manifest.json')), 'X-Inertia-Partial-Component' => $source, 'X-Inertia-Partial-Data' => 'data'])
+            ->assertOk()->assertJsonPath('component', 'finance/income-report')->assertJsonPath('props.entity.id', $entity)
+            ->assertJsonPath('props.data.reportView', 'income')->assertJsonStructure(['props' => ['data', 'rules']]);
+    }
+    actingAs($founder)->get($base.'&section=reports&view=balance', ['X-Inertia' => 'true', 'X-Inertia-Version' => (string) hash_file('xxh128', public_path('build/manifest.json')), 'X-Inertia-Partial-Component' => 'finance/income-report', 'X-Inertia-Partial-Data' => 'data'])
+        ->assertOk()->assertJsonPath('component', 'finance/reports')->assertJsonPath('props.entity.id', $entity)
+        ->assertJsonPath('props.data.reportView', 'balance')->assertJsonStructure(['props' => ['data', 'rules']]);
 });
 
 it('refuses writes from a member without finance management and from another organisation', function () {
@@ -110,6 +116,8 @@ it('refuses writes from a member without finance management and from another org
     actingAs($reader)->post("/work/{$org->slug}/finance/entries", $body)->assertForbidden();
     actingAs($outsider)->post("/work/{$org->slug}/finance/entries", $body)->assertNotFound();
     actingAs($outsider)->get("/work/{$org->slug}/finance?section=journals")->assertNotFound();
+    actingAs($reader)->get("/work/{$org->slug}/finance?section=reports&view=income")->assertForbidden();
+    actingAs($outsider)->get("/work/{$org->slug}/finance?section=reports&view=income")->assertNotFound();
     expect(JournalEntry::query()->where('description', 'Nope')->exists())->toBeFalse();
 
     actingAs($founder)->post("/work/{$org->slug}/finance/entries", $body)->assertRedirect();
@@ -145,11 +153,13 @@ it('loads the legacy billing book only on the four legacy report views', functio
         DB::flushQueryLog();
         DB::enableQueryLog();
         try {
+            $selected = in_array($view, ['balance', 'cash-flow'], true) ? $view : 'income';
+            $component = $selected === 'income' ? 'finance/income-report' : 'finance/reports';
             actingAs($founder)->get($view === '' ? $base : $base.'&view='.$view)
                 ->assertOk()
-                ->assertInertia(fn (Assert $page) => $page->component('finance/reports')->where('section', 'reports')
+                ->assertInertia(fn (Assert $page) => $page->component($component)->where('section', 'reports')
                     ->where('entity.id', $entity)->where('today', now()->toDateString())
-                    ->where('data.reportView', in_array($view, ['balance', 'cash-flow'], true) ? $view : 'income')->missing('data.billing'));
+                    ->where('data.reportView', $selected)->missing('data.billing'));
             foreach (DB::getQueryLog() as $query) {
                 expect($query['query'])->not->toContain('"invoices"', '"journal_lines"');
             }
@@ -164,6 +174,6 @@ it('loads the legacy billing book only on the four legacy report views', functio
     }
     foreach (['&view=health&view=income', '&view=health&view[]=income'] as $suffix) {
         actingAs($founder)->get($base.$suffix)->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('finance/reports')->where('data.reportView', 'income')->missing('data.billing'));
+            ->assertInertia(fn (Assert $page) => $page->component('finance/income-report')->where('data.reportView', 'income')->missing('data.billing'));
     }
 });
