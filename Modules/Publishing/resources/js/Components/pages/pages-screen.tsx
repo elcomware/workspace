@@ -46,11 +46,10 @@ import {
 } from './page-draft-guard';
 import { Slider } from '@/components/v11/Slider';
 import type { Entry } from '@/components/v11/cmsModel';
-import { Glyph } from '@/pages/site/components/Glyph';
 import type { Props } from '../../types';
 import { PageCanvas, type Device } from './page-canvas';
 import { downloadPath, downloads } from './site-downloads';
-import { icons } from './site-icons';
+import { SectionIconPicker } from './SectionIconPicker';
 import {
     block,
     imageURL,
@@ -2326,39 +2325,12 @@ function Editor({
                                         />
                                     </div>
                                     <h4>{t('Section icon')}</h4>
-                                    <div className="pg-icons">
-                                        <button
-                                            type="button"
-                                            aria-pressed={!chosen.icon}
-                                            title={t('No icon')}
-                                            onClick={() =>
-                                                changeBlock(chosen, {
-                                                    icon: '',
-                                                })
-                                            }
-                                        >
-                                            <X size={17} />
-                                        </button>
-                                        {Object.keys(icons).map((icon) => (
-                                            <button
-                                                key={icon}
-                                                type="button"
-                                                aria-pressed={
-                                                    icon === chosen.icon
-                                                }
-                                                title={t('Use the :icon icon', {
-                                                    icon,
-                                                })}
-                                                onClick={() =>
-                                                    changeBlock(chosen, {
-                                                        icon,
-                                                    })
-                                                }
-                                            >
-                                                <Glyph name={icon} size={20} />
-                                            </button>
-                                        ))}
-                                    </div>
+                                    <SectionIconPicker
+                                        value={chosen.icon}
+                                        onChange={(icon) =>
+                                            changeBlock(chosen, { icon })
+                                        }
+                                    />
                                     <h4>{t('Image')}</h4>
                                     <MediaField
                                         label={
