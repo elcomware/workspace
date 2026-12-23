@@ -12,6 +12,7 @@ use Inertia\Inertia;
 use Modules\Performance\Actions\PublishQuestionnaireScoringPolicy;
 use Modules\Performance\Actions\RecordQuestionnaireModerationSnapshot;
 use Modules\Performance\Models\QuestionnaireModerationSnapshot;
+use Modules\Performance\Models\QuestionnaireResultPublication;
 use Modules\Performance\Models\QuestionnaireScoringPolicy;
 use Modules\Performance\Models\ReviewCycle;
 use Modules\Performance\Models\ReviewTemplateVersion;
@@ -130,6 +131,7 @@ final class QuestionnaireModerationController
             ->where('template_version_id', $version->id)->orderByDesc('version')->first();
         $snapshots = QuestionnaireModerationSnapshot::query()->where('organization_id', $org->id)->where('cycle_id', $cycle)->where('target_id', $target->id);
         $latest = $snapshots->orderByDesc('version')->first();
+        $publication = QuestionnaireResultPublication::query()->where('organization_id', $org->id)->where('target_id', $target->id)->orderByDesc('version')->first(['id', 'version', 'moderation_snapshot_id']);
         $frozen = QuestionnaireModerationSnapshot::query()->where('organization_id', $org->id)->where('cycle_id', $cycle)->where('template_version_id', $version->id)->exists();
         $axes = [];
         foreach ($version->definition['reviewers'] as $reviewer) {
@@ -143,6 +145,7 @@ final class QuestionnaireModerationController
         return [
             'id' => (int) $target->id, 'label' => $label, 'template' => $version->id, 'axes' => array_keys($axes),
             'reviews' => $reviews, 'frozen' => $frozen,
+            'publication' => $publication === null ? null : ['id' => $publication->id, 'version' => $publication->version, 'moderation' => $publication->moderation_snapshot_id],
             'policy' => $policy === null ? null : ['id' => $policy->id, 'version' => $policy->version, 'definition' => ['gradeBands' => $policy->definition['gradeBands'], 'axisThresholds' => $policy->definition['axisThresholds']]],
             // Do not expose evidence digest, reviewer identity, moderator reason, or raw snapshot anywhere.
             'draft' => $latest === null ? null : [

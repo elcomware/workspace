@@ -33,6 +33,7 @@ type Detail = {
         }[];
     }[];
     frozen: boolean;
+    publication: { id: number; version: number; moderation: number } | null;
     policy: {
         id: number;
         version: number;
@@ -653,11 +654,24 @@ export default function QuestionnaireModeration({
                     )}
                 </div>
                 {detail ? (
-                    <Evidence
-                        key={detail.id + ':' + (detail.draft?.id ?? 0)}
-                        detail={detail}
-                        base={base}
-                    />
+                    <div className="qw-stack">
+                        <Evidence
+                            key={detail.id + ':' + (detail.draft?.id ?? 0)}
+                            detail={detail}
+                            base={base}
+                        />
+                        <PublicationPanel
+                            key={
+                                detail.id +
+                                ':' +
+                                (detail.draft?.id ?? 0) +
+                                ':' +
+                                (detail.publication?.id ?? 0)
+                            }
+                            detail={detail}
+                            base={base}
+                        />
+                    </div>
                 ) : (
                     <Panel title={t('Submitted evidence')}>
                         <p>{t('Choose a review subject.')}</p>
@@ -665,5 +679,104 @@ export default function QuestionnaireModeration({
                 )}
             </div>
         </div>
+    );
+}
+
+function PublicationPanel({ detail, base }: { detail: Detail; base: string }) {
+    const { t } = useT();
+    const f = useFormat();
+    const [confirmed, setConfirmed] = useState(false);
+    const [reason, setReason] = useState('');
+    const saving = usePrivateSave();
+    const draft = detail.draft;
+    const latest = detail.publication;
+    const waiting = draft !== null && draft.id !== latest?.moderation;
+    const resultPath =
+        base.replace(/\/manage\/moderation$/, '/results/') + detail.id;
+
+    return (
+        <Panel
+            title={t('Result publication')}
+            actions={
+                <HelpTip
+                    label={t('Result publication')}
+                    ariaLabel={t('Result publication help')}
+                >
+                    {t(
+                        'Publishing shares this reviewed version only with authorized people. It does not change employment or pay.',
+                    )}
+                </HelpTip>
+            }
+        >
+            {latest === null ? (
+                <p>{t('No result published yet.')}</p>
+            ) : (
+                <div className="qw-stack">
+                    <p>
+                        {t('Published version :version', {
+                            version: f.number(latest.version),
+                        })}
+                    </p>
+                    <Link href={resultPath} className="qw-link">
+                        {t('View published result')}
+                    </Link>
+                </div>
+            )}
+            {waiting && draft && (
+                <form
+                    className="qw-form qw-stack"
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        if (!confirmed || saving.busy) return;
+                        void saving.save(base + '/publish', {
+                            target: detail.id,
+                            moderation: draft.id,
+                            previous: latest?.id ?? null,
+                            confirmed,
+                            reason,
+                        });
+                    }}
+                >
+                    <p>
+                        {t('Reviewed version :version', {
+                            version: f.number(draft.version),
+                        })}
+                    </p>
+                    <label>
+                        {t('Publication reason')}
+                        <textarea
+                            required
+                            maxLength={500}
+                            rows={2}
+                            value={reason}
+                            onChange={(event) => setReason(event.target.value)}
+                        />
+                    </label>
+                    <label className="qm-checkbox">
+                        <input
+                            type="checkbox"
+                            required
+                            checked={confirmed}
+                            onChange={(event) =>
+                                setConfirmed(event.target.checked)
+                            }
+                        />
+                        {t('I approve this reviewed version for publication.')}
+                    </label>
+                    {saving.error && <p role="alert">{saving.error}</p>}
+                    <Button
+                        type="submit"
+                        variant="primary"
+                        disabled={saving.busy || !confirmed}
+                    >
+                        {t(
+                            latest
+                                ? 'Publish corrected result'
+                                : 'Publish reviewed result',
+                        )}
+                    </Button>
+                </form>
+            )}
+        </Panel>
     );
 }

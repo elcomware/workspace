@@ -31,6 +31,7 @@ type Props = {
     inbox: { items: Item[]; next: string | null } | null;
     assignment: (Item & { definition: Definition; can_submit: boolean }) | null;
     subjects: Record<string, string>;
+    resultTarget?: number | null;
 };
 
 export default function QuestionnaireReview({
@@ -38,6 +39,7 @@ export default function QuestionnaireReview({
     inbox,
     assignment,
     subjects,
+    resultTarget,
 }: Props) {
     const { t, locale } = useT();
     const base =
@@ -194,6 +196,17 @@ export default function QuestionnaireReview({
                     <Link className="qw-link" href={base}>
                         {t('Back to questionnaires')}
                     </Link>
+                    {resultTarget != null && (
+                        <Link
+                            className="qw-link"
+                            href={
+                                base.replace(/\/assignments$/, '/results/') +
+                                resultTarget
+                            }
+                        >
+                            {t('View published result')}
+                        </Link>
+                    )}
                     <h2>
                         {localized(assignment.definition.name, locale)} ·{' '}
                         {label(assignment)}
