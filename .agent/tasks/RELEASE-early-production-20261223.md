@@ -1,0 +1,41 @@
+# Elcomware · Early production release
+
+Approved launch direction, 23 December 2026. This supersedes the earlier hosting plan, not the remaining application quality backlog. Ship a small, honest first production release and improve it through reviewed small releases. Keep the current public one-page marketing site on `https://elcomware.com` until the owner approves a replacement, retaining the prior Astro release as rollback. The infrastructure owner is preparing OCI; no deployment, DNS change, secret transfer or actual-host claim from this plan.
+
+## Launch gates, in priority order
+
+| Gate | Scope                               | Acceptance evidence                                                                                                                                                                                                                                                                                                                                                    |
+| ---- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| L01  | Public brand naming                 | Elcomware in page titles, login and notification sender by default; team/client context kept clear. Existing environment overrides and explicit storage namespace reviewed.                                                                                                                                                                                            |
+| L02  | Private ingress contract            | Review defensive Cloudflare Tunnel and nginx/Laravel trust boundaries; unambiguous trusted ingress configuration, application-level identity and permission checks, and local normal request/rate-limit verification. No automatic approval of externally reachable host changes.                                                                                      |
+| L03  | Public/private route separation     | Inventory staff-only route families, public marketing, invitations, sign-in, recovery and client portal. Document the separate Access policy and verify regular functional journeys in an isolated fixture. Access is defence in depth, not application authorization.                                                                                                 |
+| L04  | Real public content and media       | Reviewed repeatable import for Elcomware's own organisation and website, with only approved content and assets. No production demo seeders or synthetic client, workforce or finance records. Preserve independent content revisions on re-run.                                                                                                                        |
+| L05  | Public rendering and canonical URLs | Explicit review of supported SSR configuration; public pages render correct HTML and metadata, prior Astro URLs preserved or permanently redirected, canonical, hreflang, XML sitemap and robots correct; staging stays noindex and private.                                                                                                                           |
+| L06  | Public form abuse prevention        | Bound and validate contact and careers submissions using existing framework controls, observable ordinary rate limits, and approved provider integration only if configured. No sending real emails in local or staging tests.                                                                                                                                         |
+| L07  | Production container profile        | Separate production and staging data, Redis, files, secrets and runtime identities. Build for aarch64 Ubuntu/Docker, 1 CPU and 6 GiB memory; scope PostgreSQL 18, Redis, PHP, public SSR and supervised jobs to resource budget; separate migration/runtime DB roles, private services, TLS and backups. Actual infrastructure validation remains Codex/owner handoff. |
+| L08  | ARM release                         | Pin exact source and green CI, build and test the release for target architecture, record immutable artifact checksum, migration set and backward compatibility. No x86 artifact advertised as ARM.                                                                                                                                                                    |
+| L09  | Operability                         | Rotating, privacy-aware error logs and failed-job count; first-run, first owner, release, backup/restore and rollback runbook. Private backups and restore rehearsal on separate test target. No secrets or personal data in reports.                                                                                                                                  |
+| L10  | Finance maturity                    | Clear concise boundaries for incomplete VAT returns, statutory payroll and official filings. Explicit configuration and accounting review rather than a claim of complete compliance.                                                                                                                                                                                  |
+
+The ten gates are not complete until the corresponding scoped PRs, exact hosted checks and appropriate actual tests are recorded. Production sign-off also requires Codex's hosting handoff, owner-approved public content, a private staging rehearsal and explicit approval of the final switch. No workflow or lockfile changes, no direct commits to main, no force pushes. The original M0–M6/T01–T15/P1–P9 acceptance issues still need tracking; remaining non-launch improvements can be scheduled after the first release rather than misrepresented as done.
+
+## Public content review inventory
+
+Review both English and French equivalents of these page families. This is the source route inventory for preparing the owner review, not approval of any existing draft, product claim, price, image or reference.
+
+- Home; About; Services; Brand and identity; Software and digital workflows; Ergonomic hardware and spaces.
+- Work portfolio and its school, library, NGO and reception concepts; only explicitly approved projects and images may be described as delivered work.
+- Insights and its brand guide, handoffs and shared-desk articles; Products; Sectors.
+- Concepts and Studio, Work and Institution concept pages; Discover, Develop, Deploy; Resources; Letterhead tool.
+- Offers and pricing and each actually approved published offer; no sample or unapproved rates. Any owner-approved custom page must be listed with its canonical slug.
+- Contact and careers, privacy, and visible company contact/LinkedIn details. Verify forms, real opening hours/address if shown, image rights, claims and privacy wording; do not invent details.
+
+Previous Astro canonical home uses the apex, with English and French about, services, three service detail pages, contact and privacy. Preserve or redirect these paths and the current holding-page public links; review actual final sitemap and generated routes, not merely this inventory.
+
+## Post-launch backlog
+
+Client sites list (client, project, address, status and password-manager link only, never passwords), live updates, Google/HubSpot/Slack, object storage and broader measured performance/UX improvements. Retain the pending layout-shift diagnostic and document acceptance work; these are measured quality gaps, not a claim of universal production readiness.
+
+## Handoff checklist
+
+Link each PR and its exact passing checks. Provide release commit, CI link, artifact checksum and aarch64 evidence, migrations and compatibility with the prior running release, staging rehearsal result, approved public content inventory and deployment/runbook location. Provide environment variable **names only**, relative to separately provisioned production/staging configurations. Keep the live apex and mail DNS unchanged until the owner approves the release switch.
