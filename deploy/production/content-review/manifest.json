@@ -1,0 +1,434 @@
+{
+    "schema": 1,
+    "status": "review-only; no production import or publish approval",
+    "target": {
+        "organization": "elcomware-studio",
+        "site": "elcomware.com",
+        "home": "/",
+        "languages": ["en", "fr"]
+    },
+    "source": {
+        "path": "deploy/coming-soon/build.py",
+        "sha256": "7a6382f2c2ac75ac6f20a605a96e2d0581f36b30f61ecc88fb3e1c51a05645bc",
+        "provenance": "Owner-approved temporary one-page release (PR 308); full Laravel use and placements need review"
+    },
+    "home": {
+        "en": {
+            "title": "Work should fit people.",
+            "description": "Building customised solutions that help people work better. Brand identity, custom software and digital workflows, ergonomic hardware and spaces.",
+            "tagline": "Building customised solutions that help people work better.",
+            "kicker": "Design and engineering studio · Lomé, Togo",
+            "serviceHeading": "Solutions built around your people.",
+            "serviceIntro": "From your organisation’s first impression to the tools and spaces that support daily work, we make design practical, coherent and easier to use.",
+            "cards": [
+                {
+                    "title": "Brand & identity systems",
+                    "text": "Give your organisation a clear, consistent identity at every point of contact.",
+                    "bullets": [
+                        "Brand strategy, naming and messaging",
+                        "Logos, visual identity and brand guidelines",
+                        "Stationery, presentations and digital brand assets"
+                    ],
+                    "alt": "Brand identity design concept"
+                },
+                {
+                    "title": "Custom software & digital workflows",
+                    "text": "Make information, tasks and decisions easier to manage with technology tailored to your operations.",
+                    "bullets": [
+                        "Institutional websites and content management",
+                        "Custom web applications and business platforms",
+                        "Workflow automation, integrations and reporting"
+                    ],
+                    "alt": "Digital workspace interface concept"
+                },
+                {
+                    "title": "Ergonomic hardware & spaces",
+                    "text": "Create work environments that are comfortable, effective and suited to the people using them.",
+                    "bullets": [
+                        "Workspace and workstation planning",
+                        "Hardware selection and equipment integration",
+                        "Installation, training and practical support"
+                    ],
+                    "alt": "Ergonomic workstation concept"
+                }
+            ],
+            "approachHeading": "From listening to lasting use.",
+            "approachIntro": "We start with your purpose, people and constraints, then carry the work through to practical use.",
+            "steps": [
+                {
+                    "title": "Discover",
+                    "text": "Listen, clarify identity and understand how your team works."
+                },
+                {
+                    "title": "Develop",
+                    "text": "Design and engineer a solution fitted to your context."
+                },
+                {
+                    "title": "Deploy",
+                    "text": "Implement, test, train and support the handover."
+                }
+            ],
+            "contactHeading": "What would make work easier for your team?",
+            "contactBody": "We collaborate with institutions and organisations in Togo and beyond. Tell us about your project; let’s find the right starting point.",
+            "location": "Lomé, Togo"
+        },
+        "fr": {
+            "title": "Le travail à votre mesure.",
+            "description": "Des solutions sur mesure pour mieux travailler. Identité de marque, logiciels et processus numériques, équipements et espaces ergonomiques.",
+            "tagline": "Des solutions sur mesure pour mieux travailler.",
+            "kicker": "Studio de design et ingénierie · Lomé, Togo",
+            "serviceHeading": "Des solutions pensées pour vos équipes.",
+            "serviceIntro": "De la première impression aux outils et espaces de travail, nous concevons des solutions pratiques, cohérentes et faciles à utiliser.",
+            "cards": [
+                {
+                    "title": "Marque et identité",
+                    "text": "Construisez une identité claire et cohérente à chaque point de contact.",
+                    "bullets": [
+                        "Stratégie de marque, nom et messages",
+                        "Logos, identité visuelle et charte graphique",
+                        "Papeterie, présentations et supports numériques"
+                    ],
+                    "alt": "Concept d’identité visuelle"
+                },
+                {
+                    "title": "Logiciels et processus numériques",
+                    "text": "Simplifiez la gestion des informations, des tâches et des décisions grâce à des outils adaptés à votre activité.",
+                    "bullets": [
+                        "Sites institutionnels et gestion de contenu",
+                        "Applications web et plateformes métier",
+                        "Automatisation, intégrations et rapports"
+                    ],
+                    "alt": "Concept d’interface de travail numérique"
+                },
+                {
+                    "title": "Équipements et espaces ergonomiques",
+                    "text": "Aménagez un environnement confortable et efficace, adapté à celles et ceux qui l’utilisent.",
+                    "bullets": [
+                        "Conception des espaces et postes de travail",
+                        "Choix et intégration des équipements",
+                        "Installation, formation et accompagnement"
+                    ],
+                    "alt": "Concept de poste de travail ergonomique"
+                }
+            ],
+            "approachHeading": "De l’écoute à l’usage.",
+            "approachIntro": "Nous partons de votre mission, de vos équipes et de vos contraintes pour aboutir à une solution prête à l’usage.",
+            "steps": [
+                {
+                    "title": "Découvrir",
+                    "text": "Écouter, clarifier l’identité et comprendre le travail quotidien."
+                },
+                {
+                    "title": "Développer",
+                    "text": "Concevoir une solution adaptée à votre contexte."
+                },
+                {
+                    "title": "Déployer",
+                    "text": "Mettre en œuvre, tester, former et accompagner."
+                }
+            ],
+            "contactHeading": "Comment faciliter le travail de votre équipe ?",
+            "contactBody": "Nous collaborons avec les institutions et organisations au Togo et au-delà. Parlez-nous de votre projet ; définissons ensemble le bon point de départ.",
+            "location": "Lomé, Togo"
+        }
+    },
+    "public_contacts": {
+        "email": "contact@elcomware.com",
+        "linkedin": "https://www.linkedin.com/company/elcomware/",
+        "location": "Lomé, Togo"
+    },
+    "media": [
+        {
+            "source": "deploy/coming-soon/art/identity.webp",
+            "sha256": "1215a1fc5f9d666489ca38b005ffab8699f51713d1e9ee33af10a4535733bc90",
+            "bytes": 53092,
+            "role": "service-concept-identity",
+            "review": "rights-and-placement-review-required",
+            "alt": {
+                "en": "Brand identity design concept",
+                "fr": "Concept d’identité visuelle"
+            }
+        },
+        {
+            "source": "deploy/coming-soon/art/digital.webp",
+            "sha256": "acf1f32d1fdd473a43802dfedde90b62c0067ee22d73e05a3f28a12687b887c4",
+            "bytes": 37972,
+            "role": "service-concept-digital",
+            "review": "rights-and-placement-review-required",
+            "alt": {
+                "en": "Digital workspace interface concept",
+                "fr": "Concept d’interface de travail numérique"
+            }
+        },
+        {
+            "source": "deploy/coming-soon/art/spaces.webp",
+            "sha256": "04b3c8f934d82f44c6ff446556f87523aaed47a1bec3cd050631dfe37e412359",
+            "bytes": 108882,
+            "role": "service-concept-spaces",
+            "review": "rights-and-placement-review-required",
+            "alt": {
+                "en": "Ergonomic workstation concept",
+                "fr": "Concept de poste de travail ergonomique"
+            }
+        },
+        {
+            "source": "deploy/coming-soon/art/share-en.jpg",
+            "sha256": "0a7f54ed150ce72ca68ad797e577d46a338593d104f23ebfc38b24b0be16175f",
+            "bytes": 79982,
+            "role": "social-card-en",
+            "review": "rights-and-placement-review-required"
+        },
+        {
+            "source": "deploy/coming-soon/art/share-fr.jpg",
+            "sha256": "67fe357f545aab90a948d5c6020aa4c32fb150b9f8f9177de22e8f7aebf8d60a",
+            "bytes": 78338,
+            "role": "social-card-fr",
+            "review": "rights-and-placement-review-required"
+        },
+        {
+            "source": "docs/prototype-v11/prototype/public/brand/elcomware-dark.svg",
+            "sha256": "066bb97756c4561c3d25c6cf6e80d60d4f9b4fa201fdd0e3935e2f36874852b6",
+            "bytes": 8626,
+            "role": "brand-logo",
+            "review": "rights-and-placement-review-required"
+        },
+        {
+            "source": "docs/prototype-v11/prototype/public/brand/favicon.svg",
+            "sha256": "f6b36a086b8cf93a9b0b08443d7b6f0f433e137542aa94b49972425fd6e27320",
+            "bytes": 1328,
+            "role": "favicon",
+            "review": "rights-and-placement-review-required"
+        },
+        {
+            "source": "docs/prototype-v11/prototype/public/images/elcomware-film.webp",
+            "sha256": "4d98a77b129cc716d555e08a88ec1ff11a667af4ad8364b01fc2c4836a66c5b2",
+            "bytes": 88800,
+            "role": "hero-poster",
+            "review": "rights-and-placement-review-required"
+        }
+    ],
+    "route_review": [
+        {
+            "family": "home",
+            "en": "/",
+            "fr": "/fr/",
+            "review": "pending-full-site-approval",
+            "basis": "interim-copy-candidate"
+        },
+        {
+            "family": "about",
+            "en": "/en/about/",
+            "fr": "/fr/about/",
+            "review": "pending-full-site-approval",
+            "basis": "full-site editorial/tool review required"
+        },
+        {
+            "family": "services",
+            "en": "/en/services/",
+            "fr": "/fr/services/",
+            "review": "pending-full-site-approval",
+            "basis": "interim-service-summary-candidate; full detail pending"
+        },
+        {
+            "family": "services/identity",
+            "en": "/en/services/identity/",
+            "fr": "/fr/services/identity/",
+            "review": "pending-full-site-approval",
+            "basis": "interim-service-summary-candidate; full detail pending"
+        },
+        {
+            "family": "services/technology",
+            "en": "/en/services/technology/",
+            "fr": "/fr/services/technology/",
+            "review": "pending-full-site-approval",
+            "basis": "interim-service-summary-candidate; full detail pending"
+        },
+        {
+            "family": "services/environment",
+            "en": "/en/services/environment/",
+            "fr": "/fr/services/environment/",
+            "review": "pending-full-site-approval",
+            "basis": "interim-service-summary-candidate; full detail pending"
+        },
+        {
+            "family": "contact",
+            "en": "/en/contact/",
+            "fr": "/fr/contact/",
+            "review": "pending-full-site-approval",
+            "basis": "interim-contact-details-candidate; full form and privacy pending"
+        },
+        {
+            "family": "privacy",
+            "en": "/en/privacy/",
+            "fr": "/fr/privacy/",
+            "review": "pending-full-site-approval",
+            "basis": "full application privacy wording required"
+        },
+        {
+            "family": "work",
+            "en": "/en/work/",
+            "fr": "/fr/work/",
+            "review": "pending-full-site-approval",
+            "basis": "project evidence and image rights required; no fictional claims"
+        },
+        {
+            "family": "work/school",
+            "en": "/en/work/school/",
+            "fr": "/fr/work/school/",
+            "review": "pending-full-site-approval",
+            "basis": "project evidence and image rights required; no fictional claims"
+        },
+        {
+            "family": "work/library",
+            "en": "/en/work/library/",
+            "fr": "/fr/work/library/",
+            "review": "pending-full-site-approval",
+            "basis": "project evidence and image rights required; no fictional claims"
+        },
+        {
+            "family": "work/ngo",
+            "en": "/en/work/ngo/",
+            "fr": "/fr/work/ngo/",
+            "review": "pending-full-site-approval",
+            "basis": "project evidence and image rights required; no fictional claims"
+        },
+        {
+            "family": "work/reception",
+            "en": "/en/work/reception/",
+            "fr": "/fr/work/reception/",
+            "review": "pending-full-site-approval",
+            "basis": "project evidence and image rights required; no fictional claims"
+        },
+        {
+            "family": "insights",
+            "en": "/en/insights/",
+            "fr": "/fr/insights/",
+            "review": "pending-full-site-approval",
+            "basis": "full-site editorial/tool review required"
+        },
+        {
+            "family": "insights/brand-guide",
+            "en": "/en/insights/brand-guide/",
+            "fr": "/fr/insights/brand-guide/",
+            "review": "pending-full-site-approval",
+            "basis": "full-site editorial/tool review required"
+        },
+        {
+            "family": "insights/handoffs",
+            "en": "/en/insights/handoffs/",
+            "fr": "/fr/insights/handoffs/",
+            "review": "pending-full-site-approval",
+            "basis": "full-site editorial/tool review required"
+        },
+        {
+            "family": "insights/shared-desk",
+            "en": "/en/insights/shared-desk/",
+            "fr": "/fr/insights/shared-desk/",
+            "review": "pending-full-site-approval",
+            "basis": "full-site editorial/tool review required"
+        },
+        {
+            "family": "products",
+            "en": "/en/products/",
+            "fr": "/fr/products/",
+            "review": "pending-full-site-approval",
+            "basis": "full-site editorial/tool review required"
+        },
+        {
+            "family": "sectors",
+            "en": "/en/sectors/",
+            "fr": "/fr/sectors/",
+            "review": "pending-full-site-approval",
+            "basis": "full-site editorial/tool review required"
+        },
+        {
+            "family": "concepts",
+            "en": "/en/concepts/",
+            "fr": "/fr/concepts/",
+            "review": "pending-full-site-approval",
+            "basis": "full-site editorial/tool review required"
+        },
+        {
+            "family": "concepts/studio",
+            "en": "/en/concepts/studio/",
+            "fr": "/fr/concepts/studio/",
+            "review": "pending-full-site-approval",
+            "basis": "full-site editorial/tool review required"
+        },
+        {
+            "family": "concepts/work",
+            "en": "/en/concepts/work/",
+            "fr": "/fr/concepts/work/",
+            "review": "pending-full-site-approval",
+            "basis": "full-site editorial/tool review required"
+        },
+        {
+            "family": "concepts/institution",
+            "en": "/en/concepts/institution/",
+            "fr": "/fr/concepts/institution/",
+            "review": "pending-full-site-approval",
+            "basis": "full-site editorial/tool review required"
+        },
+        {
+            "family": "pricing",
+            "en": "/en/pricing/",
+            "fr": "/fr/pricing/",
+            "review": "pending-full-site-approval",
+            "basis": "rates and offers require explicit owner approval"
+        },
+        {
+            "family": "resources",
+            "en": "/en/resources/",
+            "fr": "/fr/resources/",
+            "review": "pending-full-site-approval",
+            "basis": "full-site editorial/tool review required"
+        },
+        {
+            "family": "discover",
+            "en": "/en/discover/",
+            "fr": "/fr/discover/",
+            "review": "pending-full-site-approval",
+            "basis": "full-site editorial/tool review required"
+        },
+        {
+            "family": "develop",
+            "en": "/en/develop/",
+            "fr": "/fr/develop/",
+            "review": "pending-full-site-approval",
+            "basis": "full-site editorial/tool review required"
+        },
+        {
+            "family": "deploy",
+            "en": "/en/deploy/",
+            "fr": "/fr/deploy/",
+            "review": "pending-full-site-approval",
+            "basis": "full-site editorial/tool review required"
+        },
+        {
+            "family": "letterhead",
+            "en": "/en/letterhead/",
+            "fr": "/fr/letterhead/",
+            "review": "pending-full-site-approval",
+            "basis": "full-site editorial/tool review required"
+        },
+        {
+            "family": "careers",
+            "en": "/en/careers/",
+            "fr": "/fr/careers/",
+            "review": "pending-full-site-approval",
+            "basis": "full-site editorial/tool review required"
+        }
+    ],
+    "dynamic_review": [
+        "Every published offer and exact rate or quote-only label",
+        "Every new authored page and exact canonical slug",
+        "Public careers vacancies and contact/careers form behavior",
+        "Resource downloads and rights"
+    ],
+    "excluded": [
+        "Temporary coming-soon notice",
+        "Interim static privacy statement",
+        "Fictional client projects, employee names, financial figures, unapproved offers or prices",
+        "Demo seeders and private application data"
+    ]
+}
