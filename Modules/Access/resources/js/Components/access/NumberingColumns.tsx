@@ -53,13 +53,22 @@ export function buildNumberingColumns(
                             {r.legal_entity_name}
                         </span>
                     )}
-                    {!r.is_default && r.legal_entity_id === null && (
+                    {r.availability === 'planned' && (
                         <StatusChip
                             label={t('Pattern status')}
-                            value={t('Changed')}
-                            className="nm-chip is-accent"
+                            value={t('Not in use')}
+                            className="nm-chip"
                         />
                     )}
+                    {r.availability === 'connected' &&
+                        !r.is_default &&
+                        r.legal_entity_id === null && (
+                            <StatusChip
+                                label={t('Pattern status')}
+                                value={t('Changed')}
+                                className="nm-chip is-accent"
+                            />
+                        )}
                 </button>
             ),
         },
@@ -87,14 +96,17 @@ export function buildNumberingColumns(
             key: 'next',
             label: t('Next number'),
             value: (r) => r.next_number,
-            render: (r) => (
-                <span className="nm-next">
-                    <span className="nm-reference">{r.next_number}</span>
-                    {r.scope_label && (
-                        <span className="nm-example">{t('example')}</span>
-                    )}
-                </span>
-            ),
+            render: (r) =>
+                r.availability === 'planned' ? (
+                    <span className="nm-muted">—</span>
+                ) : (
+                    <span className="nm-next">
+                        <span className="nm-reference">{r.next_number}</span>
+                        {r.scope_label && (
+                            <span className="nm-example">{t('example')}</span>
+                        )}
+                    </span>
+                ),
         },
         {
             key: 'applies',

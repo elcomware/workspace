@@ -5,6 +5,7 @@ use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Modules\Access\Actions\BootstrapOrganization;
 use Modules\Access\Models\LegalEntity;
@@ -135,4 +136,44 @@ it('explains an unknown token and a rejected numbering change in French', functi
         ->assertSessionHasErrors(['pattern' => 'Affichez l’année pour éviter les références identiques.']);
 
     expect($readPattern())->toBe('INV-{YYYY}-{SEQ:5}');
+});
+
+it('distinguishes unconnected numbering rules and protects their historical configuration', function () {
+    [$founder, $org] = numberingScreenFixture();
+    $entity = LegalEntity::query()->where('organization_id', $org->id)->firstOrFail();
+    $endpoint = "/work/{$org->slug}/access/numbering";
+    $planned = ['supplier', 'credit_note', 'supplier_bill', 'expense_claim', 'fixed_asset'];
+    $response = actingAs($founder)->get($endpoint)->assertOk();
+    $response->assertInertia(fn ($page) => $page->where('schemes', function ($schemes) use ($planned): bool {
+        if (! $schemes instanceof Collection) {
+            return false;
+        }
+        $rows = $schemes;
+        $unconnected = $rows->where('availability', 'planned');
+        expect($unconnected->pluck('document_type')->sort()->values()->all())
+            ->toBe(collect($planned)->sort()->values()->all());
+        foreach ($unconnected as $row) {
+            expect($row['next_number'])->toBeNull()
+                ->and($row['next_sequence'])->toBeNull()
+                ->and($row['next_year_number'])->toBeNull();
+        }
+        expect($rows->firstWhere('document_type', 'client')['availability'])->toBe('connected');
+
+        return true;
+    }));
+    $snapshot = fn () => [
+        DB::table('numbering_schemes')->where('organization_id', $org->id)->orderBy('id')->get()->toJson(),
+        DB::table('numbering_counters')->where('organization_id', $org->id)->orderBy('id')->get()->toJson(),
+        DB::table('audit_events')->where('organization_id', $org->id)->orderBy('id')->get()->toJson(),
+    ];
+    $before = $snapshot();
+    foreach ($planned as $type) {
+        foreach ([null, $entity->id] as $entityId) {
+            actingAs($founder)->put("$endpoint/$type", [
+                'pattern' => 'TEST-{SEQ:3}', 'reset' => 'never', 'start_at' => 10, 'legal_entity_id' => $entityId,
+            ])->assertUnprocessable();
+            actingAs($founder)->delete("$endpoint/$type", ['legal_entity_id' => $entityId])->assertUnprocessable();
+        }
+    }
+    expect($snapshot())->toBe($before);
 });
