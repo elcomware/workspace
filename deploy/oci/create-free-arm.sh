@@ -101,15 +101,18 @@ network_failed() { stop "could not prepare the network. Run the same command aga
 gateway=$(part internet-gateway "$VCN-out" --is-enabled true) || network_failed
 routes=$(part route-table "$VCN-routes" --route-rules "[{\"destination\":\"0.0.0.0/0\",\"destinationType\":\"CIDR_BLOCK\",\"networkEntityId\":\"$gateway\"}]") || network_failed
 
+why() { grep -E '^Error: |"(code|message|status)":' "$work/launch-error" | tr -s ' \n' ' ' | cut -c1-400; }
 launch() { # name cpu memory disk subnet zone -> 0 accepted, 1 full, 2 slow down, 3 no limit here, 4 unclear, 5 give up
   local e=$work/launch-error
   timeout 180 oci --no-retry compute instance launch --compartment-id "$T" --availability-domain "$6" --display-name "$1" \
     --shape $SHAPE --shape-config "{\"ocpus\":$2,\"memoryInGBs\":$3}" --image-id "$image" --boot-volume-size-in-gbs "$4" \
-    --subnet-id "$5" --assign-public-ip true --ssh-authorized-keys-file "$key.pub" --freeform-tags "$tags" >/dev/null 2>"$e" && return 0
+    --subnet-id "$5" --assign-public-ip true --ssh-authorized-keys-file "$key.pub" --freeform-tags "$tags" >"$e" 2>&1
+  # 2 means the command itself was wrong. That message is on normal output, and trying again cannot help.
+  case $? in 0) return 0 ;; 2) return 5 ;; esac
   grep -qi 'out of host capacity\|OutOfHostCapacity\|OutOfCapacity' "$e" && return 1
   grep -qE 'TooManyRequests|"status": 429' "$e" && return 2
   grep -qE 'LimitExceeded|QuotaExceeded' "$e" && return 3
-  grep -qE '"status": 4[0-9][0-9]|^Usage:|^Error: ' "$e" && return 5
+  grep -qE '"status": 4[0-9][0-9]' "$e" && return 5
   return 4
 }
 
@@ -148,8 +151,8 @@ for s in "${todo[@]}"; do
           2) result+=" Oracle asked us to slow down;"; limited=1; break ;;
           3) result+=" ${zone##*:} not allowed on this account;"; keep=(); for z in "${zones_left[@]}"; do [ "$z" = "$zone" ] || keep+=("$z"); done; zones_left=("${keep[@]}")
              [ ${#zones_left[@]} -gt 0 ] || stop "Oracle allows no Arm server in any domain. $(tail -c 400 "$work/launch-error")" ;;
-          4) result+=" ${zone##*:} gave no clear answer;"; break ;;
-          5) stop "Oracle refused the request, and trying again will not help. $(tail -c 600 "$work/launch-error")" ;;
+          4) result+=" ${zone##*:} gave no clear answer: $(why)"; break ;;
+          5) stop "the request was refused, and trying again will not help. $(why)" ;;
         esac
       fi
       if [ -n "$found" ]; then

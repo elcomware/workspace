@@ -5,7 +5,9 @@
 set -uo pipefail
 umask 077
 [ $# = 1 ] && [[ $1 =~ ^[a-z0-9_-]+$ ]] || { echo "Usage: $0 SITE_NAME" >&2; exit 2; }
-image=mariadb:11.4
+# Cloud Shell runs in FIPS mode, where the usual image cannot set up its encryption library and will not start.
+# The first way switches that mode off inside the throwaway container only. The second uses the Red Hat build.
+images="docker.io/library/mariadb:11.4 docker.io/library/mariadb:11.4-ubi9"
 tar=$(ls -1 "$HOME/site-backups/$1"-*.tar 2>/dev/null | sort | tail -n 1)
 [ -n "$tar" ] || { echo "NOT VERIFIED: no backup of $1 found." >&2; exit 1; }
 work=$(mktemp -d); box=restore-test-$$
@@ -25,22 +27,25 @@ want=$(zcat database.sql.gz | grep -c '^CREATE TABLE')
 
 echo "2/3 Starting a throwaway database (up to 5 minutes)"
 command -v docker >/dev/null || stop "Docker is missing here, so the database could not be tested."
-timeout 240 docker run -d --name "$box" -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 -e MARIADB_DATABASE=restored "$image" \
-  --innodb-use-native-aio=0 --innodb-buffer-pool-size=64M --max-allowed-packet=256M >/dev/null 2>"$work/error" \
-  || stop "the test database could not start here. $(tail -n 3 "$work/error" | hide)"
-db() { docker exec -i "$box" mariadb -h127.0.0.1 --max-allowed-packet=256M "$@"; }
+db() { docker exec -i "$box" mariadb -uroot -h127.0.0.1 --max-allowed-packet=256M "$@"; }
+start() { # image
+  docker rm -fv "$box" >/dev/null 2>&1
+  timeout 240 docker run -d --name "$box" -e OPENSSL_FORCE_FIPS_MODE=0 -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 -e MARIADB_DATABASE=restored "$1" \
+    --innodb-use-native-aio=0 --innodb-buffer-pool-size=64M --max-allowed-packet=256M >/dev/null 2>"$work/error" || return 1
+  for _ in $(seq 50); do
+    db -e 'select 1' restored </dev/null >/dev/null 2>"$work/error" && return 0
+    [ "$(docker inspect -f '{{.State.Running}}' "$box" 2>/dev/null)" = true ] || return 1
+    sleep 3
+  done
+  return 1
+}
 ready=
-for _ in $(seq 100); do
-  if db -e 'select 1' restored </dev/null >/dev/null 2>"$work/error"; then ready=1; break; fi
-  [ "$(docker inspect -f '{{.State.Running}}' "$box" 2>/dev/null)" = true ] || break
-  sleep 3
+for image in $images; do
+  if start "$image"; then ready=1; break; fi
+  echo "    ${image##*/} did not start here:"
+  { tail -n 2 "$work/error"; docker logs "$box" 2>&1 | grep -iE 'error|denied|cannot|abort|space|memory' | tail -n 6; } | hide | sed 's/^/      /'
 done
-if [ -z "$ready" ]; then
-  echo "What the test database reported:"
-  { hide <"$work/error"; docker logs "$box" 2>&1 | grep -iE 'error|denied|cannot|abort|space|memory' | tail -n 6 | hide; }
-  docker inspect -f 'state={{.State.Status}} exit={{.State.ExitCode}} out-of-memory={{.State.OOMKilled}}' "$box" 2>/dev/null
-  stop "the test database did not start here. This says nothing about the backup itself."
-fi
+[ -n "$ready" ] || stop "no test database could start here. This says nothing about the backup itself."
 
 echo "3/3 Loading the backup into it"
 if ! zcat database.sql.gz | db restored >/dev/null 2>"$work/error"; then
