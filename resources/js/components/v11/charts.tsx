@@ -183,14 +183,27 @@ export function Chart({
     const w = Math.max(0, width - m.l - m.r);
     const h = height - m.t - m.b;
     const n = categories.length;
-    const top = Math.max(1, ...series.flatMap((s) => s.values));
-    const step = top <= 4 ? 1 : top <= 8 ? 2 : Math.ceil(top / 4 / 5) * 5;
-    const max = Math.ceil(top / step) * step;
+    const singleton = kind === 'area' && n === 1;
+    const samples = series.flatMap((s) => s.values);
+    const top = Math.max(1, ...samples);
+    const bottom = singleton ? Math.min(0, ...samples) : 0;
+    const magnitude = Math.max(top, -bottom);
+    const step =
+        magnitude <= 4
+            ? 1
+            : magnitude <= 8
+              ? 2
+              : Math.ceil(magnitude / 4 / 5) * 5;
+    const min = Math.floor(bottom / step) * step;
+    const max =
+        bottom < 0 && samples.every((value) => value <= 0)
+            ? 0
+            : Math.ceil(top / step) * step;
     const yTicks = Array.from(
-        { length: Math.floor(max / step) + 1 },
-        (_, i) => i * step,
+        { length: Math.round((max - min) / step) + 1 },
+        (_, i) => min + i * step,
     );
-    const y = (v: number) => m.t + h - (v / max) * h;
+    const y = (v: number) => m.t + h - ((v - min) / (max - min)) * h;
     const band = n ? w / n : 0;
     const x = (i: number) =>
         kind === 'bars'
@@ -404,6 +417,38 @@ export function Chart({
                                         (v, i) =>
                                             [x(i), y(v)] as [number, number],
                                     );
+                                    if (singleton && pts.length === 1) {
+                                        const [cx, cy] = pts[0];
+                                        const peers = series
+                                            .map((candidate, i) => ({
+                                                i,
+                                                value: candidate.values[0],
+                                            }))
+                                            .filter(
+                                                ({ value }) =>
+                                                    value === s.values[0],
+                                            );
+                                        const offset =
+                                            (peers.findIndex(
+                                                ({ i }) => i === si,
+                                            ) -
+                                                (peers.length - 1) / 2) *
+                                            Math.min(
+                                                11,
+                                                w / (peers.length + 1),
+                                            );
+                                        return (
+                                            <circle
+                                                key={s.name}
+                                                className="vz-dot vz-single-point"
+                                                aria-hidden="true"
+                                                cx={cx + offset}
+                                                cy={cy}
+                                                r={4.5}
+                                                style={{ fill: tone(s.tone) }}
+                                            />
+                                        );
+                                    }
                                     const line = monotone(pts);
                                     const peak = s.values.indexOf(
                                         Math.max(...s.values),
@@ -503,6 +548,7 @@ export function Chart({
                                         />
                                     )}
                                     {kind === 'area' &&
+                                        !singleton &&
                                         series.map((s) => (
                                             <circle
                                                 key={s.name}

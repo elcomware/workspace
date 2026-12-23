@@ -54,6 +54,12 @@ export function KpiDetailPanel({
                 window.start <= date &&
                 date <= window.end,
         );
+    const manualAvailable = Boolean(date) && date <= data.today && !automated;
+    const changeDate = (next: string) => {
+        setDate(next);
+        setValue('');
+        setNote('');
+    };
     const sourceLabel = (source: string) =>
         source === 'key_result'
             ? t('Key result source')
@@ -63,7 +69,7 @@ export function KpiDetailPanel({
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
-        if (automated) return;
+        if (!canRecord || !manualAvailable) return;
         router.post(
             `${base}/kpis/${kpi.id}/readings`,
             { date, value: Number(value), note },
@@ -239,55 +245,68 @@ export function KpiDetailPanel({
             )}
 
             {canRecord && (
-                <form className="dir-well dir-form" onSubmit={submit}>
+                <form
+                    aria-label={t('Manual readings')}
+                    className="dir-well dir-form"
+                    onSubmit={submit}
+                >
                     <span className="dir-eyebrow">
-                        {t('Record new reading')}
+                        {t(
+                            manualAvailable
+                                ? 'Record new reading'
+                                : 'Manual readings',
+                        )}
                     </span>
                     <div className="dir-form-row">
                         <label className="dir-field">
                             {t('Period end')}
                             <DateField
+                                label={t('Period end')}
+                                emptyLabel={t('Select date')}
                                 value={date}
-                                onChange={setDate}
+                                onChange={changeDate}
                                 required
                             />
                         </label>
-                        <label className="dir-field">
-                            {t('Reading value')} ({kpi.unit})
-                            <input
-                                className="dir-input"
-                                type="number"
-                                step="any"
-                                required
-                                value={value}
-                                onChange={(e) => setValue(e.target.value)}
-                            />
-                        </label>
+                        {manualAvailable && (
+                            <label className="dir-field">
+                                {t('Reading value')} ({kpi.unit})
+                                <input
+                                    className="dir-input"
+                                    type="number"
+                                    step="any"
+                                    required
+                                    value={value}
+                                    onChange={(e) => setValue(e.target.value)}
+                                />
+                            </label>
+                        )}
                     </div>
-                    <input
-                        className="dir-input"
-                        required
-                        placeholder={t('Source or verification note…')}
-                        value={note}
-                        onChange={(e) => setNote(e.target.value)}
-                    />
-                    {automated && (
+                    {manualAvailable ? (
+                        <>
+                            <input
+                                aria-label={t('Source or verification note…')}
+                                className="dir-input"
+                                required
+                                placeholder={t('Source or verification note…')}
+                                value={note}
+                                onChange={(e) => setNote(e.target.value)}
+                            />
+                            <Button type="submit" variant="primary" size="sm">
+                                {t('Save reading')}
+                            </Button>
+                        </>
+                    ) : (
                         <small role="status">
                             {t(
-                                ratioYear
-                                    ? 'Ratio results need a separate indicator from scalar readings.'
-                                    : 'This date uses a configured result source. Record evidence in that source instead.',
+                                !date || date > data.today
+                                    ? 'Choose a period end no later than today.'
+                                    : ratioYear
+                                      ? 'Ratio results need a separate indicator from scalar readings.'
+                                      : 'This date uses a configured result source. Record evidence in that source instead.',
                             )}
                         </small>
                     )}
-                    <Button
-                        type="submit"
-                        variant="primary"
-                        size="sm"
-                        disabled={automated}
-                    >
-                        {t('Save reading')}
-                    </Button>
                 </form>
             )}
 
