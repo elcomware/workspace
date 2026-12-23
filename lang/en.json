@@ -3394,5 +3394,12 @@
     "tasks": "tasks",
     "today": "today",
     "you": "you",
-    "{0} No accounts|{1} :count account|[2,*] :count accounts": "{0} No accounts|{1} :count account|[2,*] :count accounts"
+    "{0} No accounts|{1} :count account|[2,*] :count accounts": "{0} No accounts|{1} :count account|[2,*] :count accounts",
+    "Choose a valid questionnaire subject.": "Choose a valid questionnaire subject.",
+    "Choose a published questionnaire with valid review roles.": "Choose a published questionnaire with valid review roles.",
+    "Choose a current group member as its representative.": "Choose a current group member as its representative.",
+    "Choose only the reviewers required by this questionnaire.": "Choose only the reviewers required by this questionnaire.",
+    "Choose a valid current review roster.": "Choose a valid current review roster.",
+    "Choose the published questionnaire confirmed for this roster.": "Choose the published questionnaire confirmed for this roster.",
+    "A subject already has a review in this cycle.": "A subject already has a review in this cycle."
 }

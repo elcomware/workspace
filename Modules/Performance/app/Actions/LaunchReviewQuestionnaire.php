@@ -18,7 +18,7 @@ use Modules\Performance\Support\ReviewTemplateAuthorizer;
 /** Launch one immutable individual assessment batch from a confirmed roster. */
 final class LaunchReviewQuestionnaire
 {
-    public function __construct(private readonly ReviewTemplateAuthorizer $authorizer, private readonly ReviewRoster $rosters, private readonly ReviewStaffDirectory $staff, private readonly ReviewScopeDirectory $scopes, private readonly AuditTrail $audit) {}
+    public function __construct(private readonly ReviewTemplateAuthorizer $authorizer, private readonly ReviewRoster $rosters, private readonly ReviewStaffDirectory $staff, private readonly ReviewScopeDirectory $scopes, private readonly AuditTrail $audit, private readonly LaunchConfirmedQuestionnaireRoster $confirmed) {}
 
     public function handle(Organization $org, Membership $actor, int $cycleId, int $rosterId, int $versionId): int
     {
@@ -45,6 +45,14 @@ final class LaunchReviewQuestionnaire
                 $this->invalid('Choose an open questionnaire cycle.');
             }
             $latest = DB::table('review_roster_proposals')->where('organization_id', $org->id)->where('confirmed_by', $manager->id)->where('preview_hash', $roster->preview_hash)->max('id');
+            $frozen = DB::table('review_questionnaire_roster_snapshots')->where('organization_id', $org->id)->where('proposal_id', $rosterId)->first();
+            if ($frozen !== null) {
+                if ((int) $latest !== $rosterId) {
+                    $this->invalid('Review roster changed. Refresh the preview.');
+                }
+
+                return $this->confirmed->handle($org, $actor, $cycleId, $rosterId, $versionId, $roster, $frozen);
+            }
             $preview = $this->rosters->preview($org->id, substr((string) $roster->as_of, 0, 10), (string) $roster->scope, $roster->subject_id === null ? null : (int) $roster->subject_id, (bool) $roster->include_descendants);
             if ((int) $latest !== $rosterId || $preview === null || ! hash_equals((string) $roster->preview_hash, $preview['fingerprint'])) {
                 $this->invalid('Review roster changed. Refresh the preview.');
