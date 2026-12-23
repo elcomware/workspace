@@ -279,22 +279,21 @@ final class LeadWorkflow
             }
 
             // A new proposal is numbered by the numbering service; a typed reference only revises an existing proposal.
-            $reference = $this->createProposal->existingReference($organization, $data['reference']);
-
             $proposal = $this->createProposal->handle($organization, $actor, $opportunity, [
-                'reference' => $reference,
+                'reference' => $data['reference'],
                 'currency' => $opportunity->currency !== '' ? $opportunity->currency : $organization->currency,
                 'status' => $data['share'] ? 'sent' : 'draft',
                 'expires_on' => $data['expires_on'],
                 'terms' => $data['terms'],
                 'title' => $data['title'],
                 'lines' => $data['lines'],
-            ]);
+            ], requireExistingReference: true);
 
             // Earlier open revisions of the same reference are replaced by this one.
             Proposal::query()
                 ->where('organization_id', $organization->id)
                 ->where('reference', $proposal->reference)
+                ->where('opportunity_id', $opportunity->id)
                 ->where('id', '!=', $proposal->id)
                 ->whereIn('status', ['draft', 'sent', 'shared'])
                 ->update(['status' => 'superseded', 'updated_at' => now()]);
