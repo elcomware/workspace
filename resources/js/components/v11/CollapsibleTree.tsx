@@ -14,6 +14,7 @@ import {
     type KeyboardEvent,
     type ReactNode,
 } from 'react';
+import { useT } from '@/lib/i18n';
 import '../../../css/v11/builders-kit.css';
 
 /** Expanded state of a tree, remembered in localStorage under `storageKey`. */
@@ -98,16 +99,17 @@ export function useTreeState(
 /** "Expand all / Collapse all" pair for the whole tree. */
 export function TreeToolbar({
     state,
-    label = 'Menu tree',
+    label,
 }: {
     state: TreeState;
     label?: string;
 }) {
+    const { t } = useT();
     return (
         <div
             className="kit-seg kit-tree-tools"
             role="group"
-            aria-label={label + ' view'}
+            aria-label={t(':label view', { label: label ?? t('Menu tree') })}
         >
             <button
                 type="button"
@@ -115,7 +117,7 @@ export function TreeToolbar({
                 onClick={state.expandAll}
             >
                 <ChevronsUpDown size={15} aria-hidden="true" />
-                <span>Expand all</span>
+                <span>{t('Expand all')}</span>
             </button>
             <button
                 type="button"
@@ -123,7 +125,7 @@ export function TreeToolbar({
                 onClick={state.collapseAll}
             >
                 <ChevronsDownUp size={15} aria-hidden="true" />
-                <span>Collapse all</span>
+                <span>{t('Collapse all')}</span>
             </button>
         </div>
     );
@@ -202,6 +204,7 @@ export type TreeRowProps = {
 
 /** One row: chevron toggle, label and the keyboard behaviour of the WAI-ARIA tree pattern. */
 export function TreeRow(p: TreeRowProps) {
+    const { t } = useT();
     const expandable = p.open !== undefined;
     const { over, ...dragProps } = p.drag ?? {};
     function keys(e: KeyboardEvent<HTMLDivElement>) {
@@ -273,7 +276,9 @@ export function TreeRow(p: TreeRowProps) {
                     className="kit-tree-chevron"
                     tabIndex={-1}
                     aria-label={
-                        (p.open ? 'Collapse ' : 'Expand ') + (p.name ?? '')
+                        p.open
+                            ? t('Collapse :name', { name: p.name ?? '' })
+                            : t('Expand :name', { name: p.name ?? '' })
                     }
                     onClick={(e) => {
                         e.stopPropagation();

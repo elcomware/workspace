@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useT } from '@/lib/i18n';
 import { ChevronDown, ListCollapse, ListChevronsUpDown } from 'lucide-react';
 
 // Keep display preferences local to one demo member, separate from shared business records.
@@ -7,6 +8,7 @@ export function useBoardCards(
     member: string,
     rows: { id: string }[],
 ) {
+    const { t } = useT();
     const key = 'ew-fold:' + member + ':' + board;
     const [expanded, setExpanded] = useState<Set<string>>(() => {
         try {
@@ -36,7 +38,9 @@ export function useBoardCards(
         isOpen: (id: string) => expanded.has(id),
         toggle: (id: string, name: string) => {
             const open = expanded.has(id);
-            const label = (open ? 'Collapse ' : 'Expand ') + name;
+            const label = open
+                ? t('Collapse :name', { name })
+                : t('Expand :name', { name });
             return (
                 <button
                     type="button"
@@ -54,7 +58,7 @@ export function useBoardCards(
             <button
                 type="button"
                 className="bc-switcher"
-                aria-label={all ? 'Collapse all' : 'Expand all'}
+                aria-label={all ? t('Collapse all') : t('Expand all')}
                 disabled={!rows.length}
                 onClick={() =>
                     change(
@@ -68,7 +72,7 @@ export function useBoardCards(
                 ) : (
                     <ListChevronsUpDown size={15} aria-hidden="true" />
                 )}
-                <span>{all ? 'Collapse all' : 'Expand all'}</span>
+                <span>{all ? t('Collapse all') : t('Expand all')}</span>
             </button>
         ),
     };

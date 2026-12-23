@@ -175,7 +175,7 @@ export function ChartSection({ shared, base, data }: Props) {
                         onChange={setWithBalance}
                         label={t('Only accounts with a balance')}
                     />
-                    <TreeToolbar state={tree} label="Chart" />
+                    <TreeToolbar state={tree} label={t('Chart of accounts')} />
                 </div>
             </Panel>
             <SplitPane
@@ -185,7 +185,9 @@ export function ChartSection({ shared, base, data }: Props) {
                 defaultSize={62}
                 start={
                     <Panel>
-                        <Tree label="Chart of accounts">{rows(null, 0)}</Tree>
+                        <Tree label={t('Chart of accounts')}>
+                            {rows(null, 0)}
+                        </Tree>
                         {data.accounts.length === 0 && (
                             <p className="fw-empty">
                                 No chart yet. Apply the country rules to create
