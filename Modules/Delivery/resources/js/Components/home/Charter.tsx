@@ -1,4 +1,5 @@
 import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { MemberPicker } from '@/components/v11/Controls';
 import { useState } from 'react';
 import { DateField } from '@/components/v11/DateField';
@@ -34,35 +35,36 @@ function Amount({
     );
 }
 export function Charter({ currency }: { currency: string }) {
+    const { t } = useT();
     return (
         <>
             <label>
-                Sponsor
+                {t('Sponsor')}
                 <input name="sponsor" required maxLength={150} />
             </label>
             <label>
-                Expected outcome
+                {t('Expected outcome')}
                 <textarea name="outcome" required maxLength={1200} />
             </label>
             <label>
-                Acceptance criteria
+                {t('Acceptance criteria')}
                 <textarea name="acceptance" required maxLength={1200} />
             </label>
             <div className="dx-grid">
                 <Amount
                     name="budget"
-                    label="Budget"
+                    label={t('Budget')}
                     currency={currency}
                     min={0}
                 />
                 <Amount
                     name="rate"
-                    label="Hourly cost"
+                    label={t('Hourly cost')}
                     currency={currency}
                     min={1}
                 />
                 <label>
-                    Hours per point
+                    {t('Hours per point')}
                     <input
                         type="number"
                         name="hours"
@@ -74,7 +76,7 @@ export function Charter({ currency }: { currency: string }) {
                     />
                 </label>
                 <label>
-                    Daily hours
+                    {t('Daily hours')}
                     <input
                         type="number"
                         name="daily"
@@ -86,7 +88,7 @@ export function Charter({ currency }: { currency: string }) {
                     />
                 </label>
                 <label>
-                    Review allowance (%)
+                    {t('Review allowance (%)')}
                     <input
                         type="number"
                         name="review"
@@ -97,7 +99,7 @@ export function Charter({ currency }: { currency: string }) {
                     />
                 </label>
                 <label>
-                    Quality target (%)
+                    {t('Quality target (%)')}
                     <input
                         type="number"
                         name="quality"
@@ -120,23 +122,26 @@ export function Dates({
     end: string;
     required: boolean;
 }) {
+    const { t } = useT();
     const [from, setFrom] = useState(start);
     const [to, setTo] = useState(end);
     return (
         <div className="dx-grid">
             <label>
-                Start
+                {t('Start')}
                 <DateField
                     name="start"
+                    label={t('Start')}
                     value={from}
                     onChange={setFrom}
                     required
                 />
             </label>
             <label>
-                Finish
+                {t('Finish')}
                 <DateField
                     name="finish"
+                    label={t('Finish')}
                     value={to}
                     onChange={setTo}
                     required={required}
@@ -154,22 +159,23 @@ export function Team({
     lead: string;
     team?: string[];
 }) {
+    const { t } = useT();
     const [manager, setManager] = useState(lead);
     return (
         <>
             <label>
-                Project lead
+                {t('Project lead')}
                 <MemberPicker
                     name="manager_id"
                     required
-                    label="Project lead"
+                    label={t('Project lead')}
                     members={members}
                     value={manager}
                     onChange={setManager}
                 />
             </label>
             <fieldset>
-                <legend>Team members</legend>
+                <legend>{t('Team members')}</legend>
                 {members.map((m) => (
                     <label style={{ display: 'block' }} key={m.id}>
                         <input
@@ -180,7 +186,7 @@ export function Team({
                             disabled={manager === m.id}
                         />{' '}
                         {m.name}
-                        {manager === m.id ? ' · Lead included' : ''}
+                        {manager === m.id ? ' · ' + t('Lead included') : ''}
                     </label>
                 ))}
             </fieldset>

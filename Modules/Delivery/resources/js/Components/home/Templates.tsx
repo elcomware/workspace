@@ -1,35 +1,44 @@
 import { Button } from '@/components/v11/Button';
 import { Panel as SharedPanel } from '@/components/v11/Panel';
+import { useT } from '@/lib/i18n';
 import { toast } from 'sonner';
 import type { Selected } from './model';
 export function Templates({ p, locked }: { p: Selected; locked: boolean }) {
+    const { t, tc } = useT();
     return (
         <SharedPanel className="dx-card">
             <div className="dx-row">
-                <h2>Templates</h2>
-                <small>{p.templates.length} available</small>
+                <h2>{t('Templates')}</h2>
+                <small>
+                    {tc(
+                        ':count template available|:count templates available',
+                        p.templates.length,
+                    )}
+                </small>
             </div>
             <div className="dx-row">
-                {p.templates.map((t) => (
+                {p.templates.map((template) => (
                     <Button
-                        key={t.id}
+                        key={template.id}
                         disabled={locked}
                         onClick={async () => {
                             const r = await p.send(
                                 '/projects/' + p.project.id + '/records',
-                                { apply: t.id },
+                                { apply: template.id },
                             );
-                            if (r === true) toast.success('Template applied');
+                            if (r === true)
+                                toast.success(t('Template applied'));
                             else toast.error(String(r));
                         }}
                     >
-                        Apply {t.name}
+                        {t('Apply :template', { template: template.name })}
                     </Button>
                 ))}
                 {!p.templates.length && (
                     <small>
-                        Save the current matrix to reuse its process selection
-                        on another project.
+                        {t(
+                            'Save the current matrix to reuse its process selection on another project.',
+                        )}
                     </small>
                 )}
             </div>

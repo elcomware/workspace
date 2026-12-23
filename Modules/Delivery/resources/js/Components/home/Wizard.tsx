@@ -1,16 +1,18 @@
 import { Button } from '@/components/v11/Button';
 import { Combobox } from '@/components/v11/Controls';
+import { useT } from '@/lib/i18n';
 import { useState } from 'react';
 import type { Desk } from '../delivery/desk-model';
 import { Charter, Dates, Team } from './Charter';
 export default function Wizard(
     p: Desk & { templates: { id: number; name: string }[]; close: () => void },
 ) {
+    const { t } = useT();
     const [step, setStep] = useState(0);
     const [approve, setApprove] = useState(false);
     const [error, setError] = useState('');
     const [saving, setSaving] = useState(false);
-    const steps = ['Client and scope', 'Phases and team', 'Baseline'];
+    const steps = [t('Client and scope'), t('Phases and team'), t('Baseline')];
     return (
         <form
             className="dx-card"
@@ -41,25 +43,30 @@ export default function Wizard(
             }}
         >
             <div className="dx-row">
-                <h2>New project</h2>
-                <small>Step {step + 1} of 3</small>
+                <h2>{t('New project')}</h2>
+                <small>
+                    {t('Step :step of :total', {
+                        step: step + 1,
+                        total: steps.length,
+                    })}
+                </small>
                 <Button type="button" onClick={p.close}>
-                    Cancel
+                    {t('Cancel')}
                 </Button>
             </div>
             <h3>{steps[step]}</h3>
             {error && <p role="alert">{error}</p>}
             <div style={{ display: step === 0 ? 'grid' : 'none', gap: 12 }}>
                 <label>
-                    Project name
+                    {t('Project name')}
                     <input name="name" maxLength={180} required />
                 </label>
                 <label>
-                    Client
+                    {t('Client')}
                     <Combobox
-                        label="Client"
+                        label={t('Client')}
                         name="account_id"
-                        placeholder="Choose a client"
+                        placeholder={t('Choose a client')}
                         required
                         options={p.accounts.map((a) => ({
                             value: a.id,
@@ -68,17 +75,17 @@ export default function Wizard(
                     />
                 </label>
                 <label>
-                    Scope
+                    {t('Scope')}
                     <textarea name="description" maxLength={3000} />
                 </label>
                 <label>
-                    Control matrix
+                    {t('Control matrix')}
                     <Combobox
-                        label="Control matrix"
+                        label={t('Control matrix')}
                         name="template"
                         defaultValue=""
                         options={[
-                            { value: '', label: 'Standard processes' },
+                            { value: '', label: t('Standard processes') },
                             ...p.templates.map((t) => ({
                                 value: t.id,
                                 label: t.name,
@@ -89,7 +96,7 @@ export default function Wizard(
             </div>
             <div style={{ display: step === 1 ? 'grid' : 'none', gap: 12 }}>
                 <label>
-                    Phases in order, one per line
+                    {t('Phases in order, one per line')}
                     <textarea
                         name="phases"
                         required
@@ -109,12 +116,14 @@ export default function Wizard(
                         checked={approve}
                         onChange={(e) => setApprove(e.target.checked)}
                     />{' '}
-                    Approve and lock the original baseline now
+                    {t('Approve and lock the original baseline now')}
                 </label>
                 {approve ? (
                     <Charter currency={p.organization.currency} />
                 ) : (
-                    <small>You can set the baseline later in Settings.</small>
+                    <small>
+                        {t('You can set the baseline later in Settings.')}
+                    </small>
                 )}
             </div>
             <div className="dx-row">
@@ -126,11 +135,11 @@ export default function Wizard(
                             setStep(step - 1);
                         }}
                     >
-                        Back
+                        {t('Back')}
                     </Button>
                 )}
                 <Button variant="primary" type="submit" disabled={saving}>
-                    {step === 2 ? 'Create project' : 'Continue'}
+                    {step === 2 ? t('Create project') : t('Continue')}
                 </Button>
             </div>
         </form>
