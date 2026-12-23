@@ -1,0 +1,241 @@
+{
+    "/404.html": { "hash": "8679c9003327050cba5b970db877886a", "size": 38344 },
+    "/_astro/PublicHome.astro_astro_type_script_index_0_lang.Db1lkYzQ.js": {
+        "hash": "379cf05cb8330faf047032bf7f666a26",
+        "size": 289265
+    },
+    "/_astro/Site.AwoHhvez.css": {
+        "hash": "d8d18ab84d77fdf29724da8333eed82a",
+        "size": 34614
+    },
+    "/_astro/_..DCrYjoOG.css": {
+        "hash": "d5849c184aa4e0a225cba5733e36abad",
+        "size": 82977
+    },
+    "/brand/echo.svg": {
+        "hash": "8a5154d274405cc9d3ba712b3256f8f6",
+        "size": 2172
+    },
+    "/brand/elcomware-dark.svg": {
+        "hash": "79acbd3b4d2f13400616da680e9f85e3",
+        "size": 8626
+    },
+    "/brand/elcomware.svg": {
+        "hash": "af8d36f05e8d1e25e30eef018cfe164d",
+        "size": 8626
+    },
+    "/brand/favicon.svg": {
+        "hash": "81284b5869820c116db92a1ea74fcd45",
+        "size": 1328
+    },
+    "/brand/mark.svg": {
+        "hash": "040fdf5919c7330849eb490bb964fdce",
+        "size": 1142
+    },
+    "/brand/share-en.jpg": {
+        "hash": "0262aee357bfb3fa625fb0c11ef7e5c2",
+        "size": 79982
+    },
+    "/brand/share-fr.jpg": {
+        "hash": "6a29d1eecc0176db835c64b3e4db1f37",
+        "size": 78338
+    },
+    "/en/about/index.html": {
+        "hash": "de4f62c20ba6fd6c69260f76f40579db",
+        "size": 46114
+    },
+    "/en/contact/index.html": {
+        "hash": "4fdda5781feb631db06a5e59e81974ad",
+        "size": 38470
+    },
+    "/en/index.html": {
+        "hash": "67135b1cc7831ceb75d3c9b614ef4a7f",
+        "size": 58918
+    },
+    "/en/privacy/index.html": {
+        "hash": "ca7980f26fa0f57a10467e1d33921a97",
+        "size": 39183
+    },
+    "/en/services/environment/index.html": {
+        "hash": "5641d7db1d6e6edb09f2ad489c799db9",
+        "size": 56373
+    },
+    "/en/services/identity/index.html": {
+        "hash": "2b1410212490fd51e149bf6953764b6d",
+        "size": 56349
+    },
+    "/en/services/index.html": {
+        "hash": "060da8d0ffa05a5f41426aeef029a96a",
+        "size": 44732
+    },
+    "/en/services/technology/index.html": {
+        "hash": "b2cb8f58de6433fe47725d5f6c05a777",
+        "size": 56147
+    },
+    "/fonts/Inter-OFL.txt": {
+        "hash": "023d900c192a4b4ce4f325eb87c329e6",
+        "size": 4376
+    },
+    "/fonts/Inter_400Regular.woff2": {
+        "hash": "a52d507c7414ee63e962090ea85c996d",
+        "size": 114336
+    },
+    "/fonts/Inter_700Bold.woff2": {
+        "hash": "ea5dc4cc03d8ab87a32bcae042930aac",
+        "size": 117936
+    },
+    "/fonts/Montserrat-OFL.txt": {
+        "hash": "d42e8de6ceedc66afdccaedb725868d4",
+        "size": 4399
+    },
+    "/fonts/Montserrat_700Bold.woff2": {
+        "hash": "d459fd31845b23746454dcbb22b7a340",
+        "size": 101604
+    },
+    "/fonts/inter-variable-OFL.txt": {
+        "hash": "0db767dabd4d845aa49f638b842910fe",
+        "size": 4477
+    },
+    "/fonts/inter.woff2": {
+        "hash": "8adf0405953d3386fc47bff6cd2ff17a",
+        "size": 48368
+    },
+    "/fonts/manrope-variable-OFL.txt": {
+        "hash": "86db5753bcd9cf303bf7630b927776c3",
+        "size": 4386
+    },
+    "/fonts/manrope.woff2": {
+        "hash": "2b988194bd607fb401089d4ebe6e0a79",
+        "size": 24532
+    },
+    "/fonts/newsreader-OFL.txt": {
+        "hash": "28a9383fbe85e4509facff17c3bb3287",
+        "size": 4520
+    },
+    "/fonts/newsreader.woff2": {
+        "hash": "3ec17e072de3427db29da08713f213c3",
+        "size": 64520
+    },
+    "/fr/about/index.html": {
+        "hash": "3a34204b0c0c08db27c0c82da950dd59",
+        "size": 46694
+    },
+    "/fr/contact/index.html": {
+        "hash": "110a4650cbab21cf3d44b38c0e15063e",
+        "size": 38648
+    },
+    "/fr/index.html": {
+        "hash": "b5a598bf76646e9d82285d46e4006b4f",
+        "size": 59340
+    },
+    "/fr/privacy/index.html": {
+        "hash": "c77cf56d2e0045f40b2676a9b0476722",
+        "size": 39376
+    },
+    "/fr/services/environment/index.html": {
+        "hash": "d159fa4376eb136180c205c5c4a55270",
+        "size": 57049
+    },
+    "/fr/services/identity/index.html": {
+        "hash": "b774714f0ee63813e73812da9665f35f",
+        "size": 56917
+    },
+    "/fr/services/index.html": {
+        "hash": "8aab7fbe8a47eff9e735549e3d6d7f61",
+        "size": 45013
+    },
+    "/fr/services/technology/index.html": {
+        "hash": "ebce8b75979b7d10aa043a6b2243ac12",
+        "size": 56789
+    },
+    "/images/atelier.webp": {
+        "hash": "1192f716fad286a32adc2837add500ee",
+        "size": 126404
+    },
+    "/images/console.webp": {
+        "hash": "87e89e9a41b4c208227dafd9d98e7ff3",
+        "size": 210578
+    },
+    "/images/elcomware-film.webp": {
+        "hash": "4bcb3f2838e45aa0dac0d4ece3335365",
+        "size": 88800
+    },
+    "/images/elcomware.mp4": {
+        "hash": "280718efde208073c66d0939491476f0",
+        "size": 1110092
+    },
+    "/images/elcomware.webm": {
+        "hash": "c300f485f9769708a3f311ee0ed19aad",
+        "size": 1348116
+    },
+    "/images/environment-1024.webp": {
+        "hash": "b3a7839ecd11d3aecaf279240056c7c9",
+        "size": 113224
+    },
+    "/images/environment-1536.webp": {
+        "hash": "b99a443ed74c0ff18608077425b11f53",
+        "size": 223478
+    },
+    "/images/environment-640.webp": {
+        "hash": "b2a2c5800994b4d249a4a5ff84edc199",
+        "size": 52248
+    },
+    "/images/identity-1024.webp": {
+        "hash": "b29b59e0e3f48e4ba90f98be770b725a",
+        "size": 90544
+    },
+    "/images/identity-1536.webp": {
+        "hash": "64c64dcc0ee75cd549019498a6d6a9b9",
+        "size": 160358
+    },
+    "/images/identity-640.webp": {
+        "hash": "60570ae95606586143b71cf2ff229c5d",
+        "size": 44860
+    },
+    "/images/kit.webp": {
+        "hash": "c8a440222086bc32042761c886668554",
+        "size": 542474
+    },
+    "/images/school-1024.webp": {
+        "hash": "765e2e67dc5e0ae2c9510156a5bee87f",
+        "size": 110622
+    },
+    "/images/school-1536.webp": {
+        "hash": "6a6ac27065504afee9e39e10fca8408e",
+        "size": 207872
+    },
+    "/images/school-640.webp": {
+        "hash": "4353504a30ce5fdbfd6151398f8063f0",
+        "size": 52296
+    },
+    "/images/studio-1024.webp": {
+        "hash": "8bf34d720f38d3b61d1919e42291b036",
+        "size": 67158
+    },
+    "/images/studio-1536.webp": {
+        "hash": "3a00a452f5b337500f11c99b04828fe1",
+        "size": 111400
+    },
+    "/images/studio-640.webp": {
+        "hash": "ab4dedf56f3297a7cf83d69cb162a1ca",
+        "size": 34274
+    },
+    "/images/technology-1024.webp": {
+        "hash": "e20fd82218bd3b71d1a70b239b51ffc6",
+        "size": 69178
+    },
+    "/images/technology-1536.webp": {
+        "hash": "85823ce7abe9fc27de703339ca1c1e19",
+        "size": 128478
+    },
+    "/images/technology-640.webp": {
+        "hash": "d8de383101ed93033fd8c6fa42677e7a",
+        "size": 33734
+    },
+    "/index.html": {
+        "hash": "67135b1cc7831ceb75d3c9b614ef4a7f",
+        "size": 58918
+    },
+    "/robots.txt": { "hash": "96d6eda7b2da2565ecacf7b87ffaa44b", "size": 66 },
+    "/sitemap.xml": { "hash": "1a71b260a2628107db1aa447ee30ece1", "size": 5466 }
+}
