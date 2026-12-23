@@ -9,13 +9,16 @@ use App\Models\User;
 use App\Support\PeopleDirectory;
 use App\Support\PublicSiteSlots;
 use Carbon\CarbonImmutable;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Hashing\Hasher;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -35,6 +38,16 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        foreach (['public-contact', 'public-careers'] as $form) {
+            RateLimiter::for($form, static function (Request $request): array {
+                $client = hash('sha256', (string) $request->ip());
+
+                return [
+                    Limit::perMinute(10)->by('minute:'.$client),
+                    Limit::perHour(40)->by('hour:'.$client),
+                ];
+            });
+        }
         Auth::provider(
             'workspace-eloquent',
             static fn (Application $app, array $config): WorkspaceUserProvider => new WorkspaceUserProvider($app->make(Hasher::class), $config['model']),
