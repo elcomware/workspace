@@ -68,7 +68,10 @@ export function pageHref(raw: string, language: 'en' | 'fr') {
             url.split(/[?#]/)[0]
         )
             return '';
-        return url.replace(/^\/(?:en|fr)\//, '/' + language + '/');
+        const selected = url.replace(/^\/(?:en|fr)\//, '/' + language + '/');
+        return language === 'en'
+            ? selected.replace(/^\/en\/(?=$|[?#])/, '/')
+            : selected;
     }
     if (/^#[\w-]+$/.test(url)) return url;
     if (!/^https:\/\//i.test(url)) return '';

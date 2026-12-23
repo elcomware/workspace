@@ -26,6 +26,7 @@ use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 use Laravel\Fortify\Features;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 /**
@@ -85,8 +86,21 @@ final class WebsiteController
         return ['entries' => $id ? [...app(PublishedWebsite::class)->entries($id), ...app(PublishedOffers::class)->entries($id)] : []];
     }
 
-    public function home(Request $request, string $lang = 'en'): Response
+    public function home(Request $request, string $lang = 'en'): Response|HttpResponse
     {
+        // Keep legacy editor previews renderable and noindexed. Normal visitors
+        // retain the already published English apex. French aliases keep
+        // their existing response with a trailing-slash canonical.
+        $target = match (true) {
+            $lang === 'en' && in_array($request->getPathInfo(), ['/en', '/en/'], true) => '/',
+            default => null,
+        };
+        if ($target !== null && ! $request->has('layout-preview')) {
+            $query = $request->getQueryString();
+
+            return new RedirectResponse($target.($query === null || $query === '' ? '' : '?'.$query), 301);
+        }
+
         $id = (int) Organization::where('slug', $this->organizationSlug())->value('id');
 
         return Inertia::render('welcome', $this->props($lang, '') + [

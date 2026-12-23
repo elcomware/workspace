@@ -108,7 +108,11 @@ try {
             for (const path of paths) {
                 errors = [];
                 failed = [];
-                const url = base + '/' + lang + '/' + (path ? path + '/' : '');
+                const url =
+                    base +
+                    (lang === 'en' && !path
+                        ? '/'
+                        : '/' + lang + '/' + (path ? path + '/' : ''));
                 try {
                     const r = await p.goto(url, {
                         waitUntil: 'domcontentloaded',
