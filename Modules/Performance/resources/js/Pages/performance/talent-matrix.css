@@ -1,0 +1,58 @@
+.qm-workbench .tm-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--ws-gap);
+}
+.tm-head > *,
+.tm-detail,
+.tm-policy-picker {
+    min-width: 0;
+}
+.tm-context,
+.tm-pager {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.75rem;
+    align-items: center;
+}
+.tm-context {
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+}
+.tm-context strong {
+    color: var(--ink);
+}
+.tm-quiet {
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+}
+.tm-metrics {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+}
+.tm-metrics dt,
+.tm-thresholds dt {
+    overflow-wrap: anywhere;
+}
+.tm-thresholds dd {
+    text-align: end;
+}
+.tm-matrix th[scope='row'] {
+    text-align: start;
+}
+.tm-matrix td[data-populated='true'] {
+    background: color-mix(in srgb, var(--surface), var(--ws-people) 13%);
+    color: var(--ink);
+    font-size: var(--fs-lg);
+    font-weight: 650;
+}
+@media (max-width: 600px) {
+    .tm-thresholds div {
+        display: grid;
+        gap: 0.2rem;
+    }
+    .tm-thresholds dd {
+        text-align: start;
+    }
+}

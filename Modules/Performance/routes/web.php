@@ -8,6 +8,7 @@ use Modules\Performance\Http\Controllers\QuestionnaireReassignmentController;
 use Modules\Performance\Http\Controllers\QuestionnaireResultController;
 use Modules\Performance\Http\Controllers\QuestionnaireWorkbenchController;
 use Modules\Performance\Http\Controllers\ReviewTemplateController;
+use Modules\Performance\Http\Controllers\TalentMatrixController;
 
 Route::middleware(['auth', 'verified', 'org.member'])
     ->prefix('/work/{organization:slug}/performance')
@@ -18,6 +19,7 @@ Route::middleware(['auth', 'verified', 'org.member'])
         Route::post('/review-roster', [PerformanceController::class, 'confirmRoster'])->name('reviews.roster.confirm');
         Route::prefix('questionnaires')->name('questionnaires.')->controller(QuestionnaireWorkbenchController::class)->group(function (): void {
             Route::get('/manage', 'manage')->name('manage');
+            Route::get('/manage/development-matrix', [TalentMatrixController::class, 'index'])->middleware('throttle:60,1')->name('matrix.index');
             Route::get('/manage/moderation', [QuestionnaireModerationController::class, 'index'])->name('moderation.index');
             Route::post('/manage/moderation/policy', [QuestionnaireModerationController::class, 'policy'])->name('moderation.policy');
             Route::get('/results', [QuestionnaireResultController::class, 'index'])->name('results.index');

@@ -253,6 +253,12 @@ export default function QuestionnaireManage({
                     <ClipboardList size={22} aria-hidden="true" />
                 </span>
                 <h1>{t('Questionnaire cycles')}</h1>
+                <Link
+                    href={base + '/development-matrix'}
+                    className="v-button v-secondary v-size-sm"
+                >
+                    {t('Development matrix')}
+                </Link>
             </header>
             <div className="qw-grid">
                 <Panel title={t('Preview questionnaire roster')}>
