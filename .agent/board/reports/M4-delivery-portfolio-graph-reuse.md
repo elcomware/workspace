@@ -25,7 +25,7 @@ No migrations or seeders; isolated test fixtures only.
 
 ## Speed
 
-The failing test measured duplicate model hydration families, not an unrelated global query count. It now proves one project, one task, one baseline and one phase eager hydration, with unchanged normalized metrics on the same visible page. This removes three known duplicate statements; matched HTTP remeasurement remains required.
+The failing test measured duplicate model hydration families, not an unrelated global query count. It now proves one project, one task, one baseline and one phase eager hydration, with unchanged normalized metrics on the same visible page. Matched exact graph candidate `b03fe97bc960629641def8fa7b7ffe64ad4d1e98`, 10,000-project synthetic PG/Redis TLS/HTTPS diagnostic, OPcache observed active, 300/300 timed requests passed. Query count 38 → 35 at each of 1/5/20 clients, body unchanged 12,975 bytes at 20. p95 88.094 / 128.430 / 370.258 ms; earlier bounded-finder candidate 97.298 / 111.370 / 313.664 ms. Both are below the 500 ms ordinary-route gate here, but 20-client p95 was 18% higher on this run; it is not evidence of a latency improvement, and repeat/final workload verification is required. Query family reduction is verified.
 
 ## Questions and gaps
 
