@@ -17,6 +17,7 @@ use App\Contracts\Sales\PublicEnquiry;
 use App\Contracts\Sales\PublicEnquiryAttribution;
 use App\Http\PublicEnquiryTracking;
 use App\Models\Organization;
+use App\Models\User;
 use App\Support\PublicOfferRoute;
 use App\Support\PublicSiteRoutes;
 use App\Support\PublicSiteSeo;
@@ -88,20 +89,41 @@ final class WebsiteController
 
     public function home(Request $request, string $lang = 'en'): Response|HttpResponse
     {
-        // The currently published interim site permanently redirected /en to
-        // the apex. Keep the apex renderable during cutover to avoid conflicting
-        // browser-cached redirects. The optional redirect is reversible.
-        if ($request->getPathInfo() === '/' && config('workspace.public_apex_redirect') === true && ! $request->has('layout-preview')) {
-            $query = $request->getQueryString();
+        $apex = $request->getPathInfo() === '/' && ! $request->has('layout-preview');
+        if ($apex) {
+            $user = $request->user();
+            $preferred = $user instanceof User ? strtolower(explode('-', str_replace('_', '-', $user->locale))[0]) : null;
+            $lang = in_array($preferred, PublicSiteSeo::LANGUAGES, true)
+                ? $preferred
+                : ($request->getPreferredLanguage(PublicSiteSeo::LANGUAGES) ?? 'en');
 
-            return new RedirectResponse('/en/'.($query === null || $query === '' ? '' : '?'.$query), 302, ['Cache-Control' => 'no-store']);
+            // The interim Worker permanently redirected /en to the apex.
+            // French visitors can redirect immediately. Keep English apex
+            // compatible until the opt-in reversible redirect is approved.
+            if ($lang !== 'en' || config('workspace.public_apex_redirect') === true) {
+                $query = $request->getQueryString();
+
+                return new RedirectResponse(PublicSiteSeo::path($lang, '').($query === null || $query === '' ? '' : '?'.$query), 302, [
+                    'Cache-Control' => 'no-store',
+                    'Vary' => 'Accept-Language',
+                ]);
+            }
         }
 
         $id = (int) Organization::where('slug', $this->organizationSlug())->value('id');
 
-        return Inertia::render('welcome', $this->props($lang, '') + [
+        $page = Inertia::render('welcome', $this->props($lang, '') + [
             'homepage' => fn () => $id ? app(PublishedWebsite::class)->page($id, $lang, '') : null,
         ])->withViewData('publicSeo', PublicSiteSeo::page($lang, '', $request->has('layout-preview')));
+        if (! $apex) {
+            return $page;
+        }
+
+        $response = $page->toResponse($request);
+        $response->headers->set('Cache-Control', 'private, no-store');
+        $response->setVary('Accept-Language', false);
+
+        return $response;
     }
 
     public function show(Request $request, OpenVacancies $vacancies, string $lang, string $path): Response|HttpResponse
