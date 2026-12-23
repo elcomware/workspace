@@ -67,11 +67,12 @@ class DashboardTest extends TestCase
             ->get('/dashboard?view=mine')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('dashboard')
+                ->component('dashboard/personal-desk')
                 ->where('overview.organization.slug', 'work-demo')
                 ->has('overview.portfolio.tasks')
                 ->has('overview.members')
                 ->where('view', 'mine')
+                ->has('overview.personal.items')
                 ->missing('overview.priorities')
                 ->missing('overview.scorecard')
                 ->missing('overview.pipeline')
@@ -112,6 +113,21 @@ class DashboardTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('dashboard')
+                ->where('overview', null)
+                ->has('week', 7)
+                ->has('notes'));
+    }
+
+    public function test_my_work_without_an_organization_keeps_the_private_notebook_fallback()
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get('/dashboard?view=mine')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('dashboard')
+                ->where('view', 'mine')
                 ->where('overview', null)
                 ->has('week', 7)
                 ->has('notes'));

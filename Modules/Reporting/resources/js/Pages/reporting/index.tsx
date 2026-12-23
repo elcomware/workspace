@@ -13,6 +13,7 @@ import { useState, type ReactNode } from 'react';
 import { DataTable } from '@/components/v11/DataTable';
 import { Action, Strip } from '@/components/v11/OperationsKit';
 import { actionIcons } from '@/components/v11/actionIcons';
+import '../../../css/reports.css';
 
 type Movement = {
     date: string;

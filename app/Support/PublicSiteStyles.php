@@ -63,12 +63,17 @@ final class PublicSiteStyles extends Vite
             return 'resources/js/pages/'.$component.'.tsx';
         }
 
+        if ($component === 'dashboard/personal-desk') {
+            return 'resources/js/pages/dashboard/personal-desk.tsx';
+        }
+
         // These route-owned sheets were formerly eager staff-global CSS.
         // No arbitrary component-to-file mapping or dynamic imports.
         return match ($component) {
             'publishing/index' => 'Modules/Publishing/resources/js/Pages/publishing/index.tsx',
             'portal/home' => 'Modules/Portal/resources/js/Pages/portal/home.tsx',
             'portal/project' => 'Modules/Portal/resources/js/Pages/portal/project.tsx',
+            'reporting/index' => 'Modules/Reporting/resources/js/Pages/reporting/index.tsx',
             default => null,
         };
     }

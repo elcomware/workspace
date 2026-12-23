@@ -130,7 +130,8 @@ class DashboardController extends Controller
         }
 
         if ($workspace !== null) {
-            return Inertia::render('dashboard', [
+            // Keep the same routed My Work data, but not the overview and notebook modules.
+            return Inertia::render($view === 'mine' ? 'dashboard/personal-desk' : 'dashboard', [
                 'view' => $view,
                 'today' => $today,
                 'overview' => $workspace,
