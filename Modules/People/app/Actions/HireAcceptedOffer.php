@@ -5,6 +5,7 @@ namespace Modules\People\Actions;
 use App\Contracts\Access\AuditTrail;
 use App\Contracts\Access\LocationSummary;
 use App\Contracts\Access\OrganizationLocations;
+use App\Contracts\Numbering\ReferenceNumbers;
 use App\Models\Membership;
 use App\Models\Organization;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +21,7 @@ final class HireAcceptedOffer
     public function __construct(
         private readonly AuditTrail $audit,
         private readonly OrganizationLocations $locations,
+        private readonly ReferenceNumbers $numbers,
     ) {}
 
     /**
@@ -27,7 +29,7 @@ final class HireAcceptedOffer
      * an initial employment contract, and an onboarding plan.
      *
      * @param  array{
-     *     staff_no: string,
+     *     staff_no?: string,
      *     location_id: int,
      *     base_pay: string|float|int,
      *     currency: string,
@@ -68,11 +70,13 @@ final class HireAcceptedOffer
                 'accepted_at' => $lockedOffer->accepted_at ?? now(),
             ])->save();
 
+            // Take the number only for the locked first hire, so retries and rollbacks do not consume it.
+            // A legacy caller's staff_no is deliberately ignored; existing hires keep their original number.
             $employee = Employee::create([
                 'organization_id' => $organization->id,
                 'member_id' => null,
                 'hire_offer_id' => $lockedOffer->id,
-                'staff_no' => Str::upper(trim($data['staff_no'])),
+                'staff_no' => $this->numbers->next($organization->id, 'employee', $data['hired_on']),
                 'legal_name' => $lockedOffer->application->candidate->full_name,
                 'manager_id' => null,
                 'location_id' => $data['location_id'],
