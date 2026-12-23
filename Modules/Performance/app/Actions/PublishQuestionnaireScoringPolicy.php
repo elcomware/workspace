@@ -8,6 +8,7 @@ use App\Models\Organization;
 use Brick\Math\BigDecimal;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Modules\Performance\Models\QuestionnaireModerationSnapshot;
 use Modules\Performance\Models\QuestionnaireScoringPolicy;
 use Modules\Performance\Models\ReviewCycle;
 use Modules\Performance\Models\ReviewTemplateVersion;
@@ -25,6 +26,9 @@ final class PublishQuestionnaireScoringPolicy
     public function handle(Organization $org, Membership $actor, int $cycleId, int $templateVersionId, ?int $previousId, array $bands, array $thresholds, string $reason): QuestionnaireScoringPolicy
     {
         $this->authorizer->manager($org, $actor);
+        if (! mb_check_encoding($reason, 'UTF-8') || str_contains($reason, chr(0))) {
+            $this->invalid('reason', 'Enter a reason of up to 500 characters.');
+        }
         $reason = trim($reason);
         if ($reason === '' || mb_strlen($reason) > 500) {
             $this->invalid('reason', 'Enter a reason of up to 500 characters.');
@@ -35,6 +39,12 @@ final class PublishQuestionnaireScoringPolicy
             Membership::query()->where('organization_id', $org->id)->whereKey($actor->id)->lockForUpdate()->firstOrFail();
             ReviewCycle::query()->where('organization_id', $org->id)->where('workflow', 'questionnaire')->whereKey($cycleId)->lockForUpdate()->firstOrFail();
             $manager = $this->authorizer->manager($org, $actor);
+            // Cycle lock serializes this check with every first moderation.
+            // Never mix different grade bands within the same cohort.
+            if (QuestionnaireModerationSnapshot::query()->where('organization_id', $org->id)
+                ->where('cycle_id', $cycleId)->where('template_version_id', $templateVersionId)->exists()) {
+                $this->invalid('gradeBands', 'Scoring policy is locked after moderation begins.');
+            }
             $template = ReviewTemplateVersion::query()->where('organization_id', $org->id)->whereKey($templateVersionId)->firstOrFail();
             $assessed = [];
             foreach ($template->definition['reviewers'] as $reviewer) {
