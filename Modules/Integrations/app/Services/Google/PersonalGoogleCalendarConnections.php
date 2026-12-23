@@ -19,10 +19,10 @@ final class PersonalGoogleCalendarConnections
     {
         $member = $this->current($organization, $user);
         abort_if($member === null, 403);
-        $connection = PersonalGoogleCalendarConnection::query()->where('organization_id', $organization->id)->where('membership_id', $member->id)->first(['subject', 'account_email', 'access_expires_at', 'verified_at', 'grant_client_binding']);
+        $connection = PersonalGoogleCalendarConnection::query()->where('organization_id', $organization->id)->where('membership_id', $member->id)->first(['subject', 'account_email', 'access_expires_at', 'verified_at', 'grant_client_binding', 'generation', 'grant_generation', 'state_digest']);
         $binding = $this->oauth->clientBinding();
         $state = $binding === null ? 'not_configured' : ($connection?->subject === null ? 'disconnected' : (
-            $connection->grant_client_binding === $binding && $connection->access_expires_at?->isFuture() === true ? 'connected' : 'reauthorization_required'
+            $connection->grant_client_binding === $binding && $connection->grant_generation === $connection->generation && $connection->state_digest === null && $connection->access_expires_at?->isFuture() === true ? 'connected' : 'reauthorization_required'
         ));
 
         return ['provider' => 'google_calendar', 'state' => $state, 'displayName' => $connection?->account_email, 'lastVerifiedAt' => $connection?->verified_at?->toIso8601String()];
@@ -41,6 +41,7 @@ final class PersonalGoogleCalendarConnections
             abort_unless($this->current($organization, $user)?->id === $member->id, 403);
             $state = bin2hex(random_bytes(32));
             $verifier = bin2hex(random_bytes(32));
+            StagePersonalCalendarEvent::cancelPending($connection);
             $connection->update(['generation' => $connection->generation + 1, 'state_digest' => hash('sha256', $state), 'session_digest' => hash('sha256', $session), 'attempt_client_binding' => $binding, 'verifier' => $verifier, 'attempt_expires_at' => now()->addMinutes(10)]);
 
             return $this->oauth->authorizationUrl($state, rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '='));
@@ -95,7 +96,8 @@ final class PersonalGoogleCalendarConnections
             if ($refresh === null) {
                 return false;
             }
-            $connection->update(['generation' => $connection->generation + 1, 'subject' => $identity['subject'], 'grant_client_binding' => $binding, 'account_email' => $identity['email'], 'access_token' => $grant->accessToken, 'refresh_token' => $refresh, 'access_expires_at' => now()->addSeconds($grant->expiresIn), 'verified_at' => now()]);
+            StagePersonalCalendarEvent::cancelPending($connection);
+            $connection->update(['generation' => $connection->generation + 1, 'grant_generation' => $connection->generation + 1, 'subject' => $identity['subject'], 'grant_client_binding' => $binding, 'account_email' => $identity['email'], 'access_token' => $grant->accessToken, 'refresh_token' => $refresh, 'access_expires_at' => now()->addSeconds($grant->expiresIn), 'verified_at' => now()]);
 
             return true;
         }, 3);
@@ -108,7 +110,8 @@ final class PersonalGoogleCalendarConnections
             abort_if($member === null, 403);
             $connection = $this->locked($organization, $member);
             abort_unless($this->current($organization, $user)?->id === $member->id, 403);
-            $connection->update(['generation' => $connection->generation + 1, 'subject' => null, 'grant_client_binding' => null, 'account_email' => null, 'access_token' => null, 'refresh_token' => null, 'access_expires_at' => null, 'verified_at' => null, 'state_digest' => null, 'session_digest' => null, 'attempt_client_binding' => null, 'verifier' => null, 'attempt_expires_at' => null]);
+            StagePersonalCalendarEvent::cancelPending($connection);
+            $connection->update(['generation' => $connection->generation + 1, 'grant_generation' => null, 'subject' => null, 'grant_client_binding' => null, 'account_email' => null, 'access_token' => null, 'refresh_token' => null, 'access_expires_at' => null, 'verified_at' => null, 'state_digest' => null, 'session_digest' => null, 'attempt_client_binding' => null, 'verifier' => null, 'attempt_expires_at' => null]);
         }, 3);
     }
 
