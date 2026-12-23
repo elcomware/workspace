@@ -13,7 +13,7 @@ class ExampleTest extends TestCase
     {
         $response = $this->get(route('home'));
 
-        $response->assertStatus(301)->assertHeader('Location', '/en/');
+        $response->assertOk();
         $this->get('/en/')->assertOk();
     }
 }

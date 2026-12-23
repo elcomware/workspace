@@ -4,7 +4,7 @@ Owner decision of 23 December 2026: the new Laravel public site follows the same
 
 - English home: `/en/` (the `/en` alias also works).
 - French home: `/fr/` (the `/fr` alias also works).
-- The former Astro apex `/` is a permanent redirect to `/en/` preserving the query string.
+- The former Astro apex `/` initially renders English with `/en/` canonical. The interim Worker historically returned permanent redirects in the opposite direction; a returning browser might otherwise enter a redirect loop, including after rollback. The opt-in `WORKSPACE_PUBLIC_APEX_REDIRECT` enables a non-cacheable temporary redirect that preserves query strings only after the operator verifies cutover and rollback compatibility. Keep it off for initial cutover.
 - Both language menus, homepage links, page-builder visit/preview links and localized authored links use their language prefix. Canonical, hreflang, x-default and sitemap reflect the two canonical home addresses. Legacy editor previews remain renderable and noindexed.
 
 This supersedes the earlier Laravel English-apex canonical decision only. The 15 other historical Astro URLs are retained and staging remains private/noindexed. This does not change the currently published one-page site or authorize the final switch.

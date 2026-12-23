@@ -73,11 +73,14 @@ it('does not use an invalid configured origin or fall back to the request host',
     $this->get('/sitemap.xml')->assertServiceUnavailable();
 });
 
-it('redirects the root to symmetric locale homes', function () {
+it('keeps the apex compatible while providing symmetric locale homes', function () {
     config(['app.url' => 'https://public.example.test', 'inertia.ssr.enabled' => false]);
 
-    $this->get('/')->assertStatus(301)->assertHeader('Location', '/en/');
-    $this->get('/?utm_source=launch')->assertStatus(301)->assertHeader('Location', '/en/?utm_source=launch');
+    $this->get('/')->assertOk()->assertSee('<link rel="canonical" href="https://public.example.test/en/">', false);
+    config(['workspace.public_apex_redirect' => true]);
+    $this->get('/')->assertStatus(302)->assertHeader('Location', '/en/');
+    $this->get('/?utm_source=launch')->assertStatus(302)->assertHeader('Location', '/en/?utm_source=launch')
+        ->assertHeader('Cache-Control', 'no-store, private');
     $this->get('/en')->assertOk()->assertSee('<link rel="canonical" href="https://public.example.test/en/">', false);
     $this->get('/fr')->assertOk()->assertSee('<link rel="canonical" href="https://public.example.test/fr/">', false);
     $this->get('/en/')->assertOk()->assertSee('<link rel="canonical" href="https://public.example.test/en/">', false);
