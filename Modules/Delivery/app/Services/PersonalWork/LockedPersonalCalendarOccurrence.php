@@ -27,4 +27,11 @@ final class LockedPersonalCalendarOccurrence implements PersonalCalendarOccurren
             'end' => $row->end_at === null ? null : (string) $row->end_at,
         ];
     }
+
+    public function eligibleVersions(int $organization, int $owner, array $occurrences): array
+    {
+        return DB::table('personal_todo_occurrences')->where(['organization_id' => $organization, 'owner_membership_id' => $owner])
+            ->whereIntegerInRaw('id', array_slice($occurrences, 0, 25))->whereIn('status', ['todo', 'in_progress', 'done'])
+            ->pluck('version', 'id')->mapWithKeys(static fn ($version, $id): array => [(int) $id => (int) $version])->all();
+    }
 }

@@ -28,7 +28,9 @@ final class EnqueuePersonalCalendarOccurrence
         }
 
         DB::transaction(function () use ($organization, $actor, $occurrence, $version, $generation): void {
-            $outbox = $this->stage->stage($organization, $actor, $occurrence, $version, $generation);
+            $this->activation->requireEnabled();
+            $outbox = $this->stage->stage($organization, $actor, $occurrence, $version, $generation, true);
+            $this->activation->requireEnabled();
             // Same default DB and immediate insertion: outbox + queue row commit or roll back together.
             // No actor/model/token/payload serialization; duplicate queue receipts are harmless.
             Queue::connection('personal_calendar_database')->pushOn('personal-calendar', new DeliverPersonalCalendarOccurrence($outbox));
