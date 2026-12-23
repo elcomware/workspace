@@ -38,6 +38,12 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { HelpTip } from '@/components/v11/HelpTip';
+import {
+    isAllowedEditorVisit,
+    matchesScope,
+    type ConfirmedDeparture,
+    type ParkedPageDraft,
+} from './page-draft-guard';
 import { Slider } from '@/components/v11/Slider';
 import type { Entry } from '@/components/v11/cmsModel';
 import { Glyph } from '@/pages/site/components/Glyph';
@@ -68,6 +74,28 @@ type BuilderLayout = Omit<Layout, 'blocks'> & {
     blocks: BuilderBlock[];
     description?: Record<Lang, string>;
 };
+
+// One fallback slot for a live tab when sessionStorage cannot retain edits.
+// Never restore it to a different actor, organisation or page.
+let parkedHistoryDraft: ParkedPageDraft<BuilderLayout> | null = null;
+
+if (typeof window !== 'undefined') {
+    router.on('navigate', ({ detail: { page } }) => {
+        if (!parkedHistoryDraft) return;
+        const { auth, workspace } = page.props;
+        if (
+            String(auth?.user?.id ?? '') !== parkedHistoryDraft.scope.user ||
+            (workspace?.currentOrganization &&
+                (workspace.currentOrganization.id !==
+                    parkedHistoryDraft.scope.organization ||
+                    !workspace.permissions.some((code) =>
+                        ['publishing.manage', 'access.manage'].includes(code),
+                    )))
+        ) {
+            parkedHistoryDraft = null;
+        }
+    });
+}
 
 type BuilderPage = {
     id: string;
@@ -601,9 +629,8 @@ function Editor({
     const isPublishedOffer = (code: string) =>
         publishedOffers.some((offer) => offer.code === code);
     const key = 'ew-editor:layout:' + member + ':' + saved.id;
-    const [local] = useState(() => readLocal(key));
-    const [draft, setDraft] = useState<BuilderLayout>(local?.page ?? saved);
-    const [baseSerial, setBaseSerial] = useState(local?.base ?? serial(saved));
+    const [draft, setDraft] = useState<BuilderLayout>(saved);
+    const [baseSerial, setBaseSerial] = useState(serial(saved));
     const [selected, setSelected] = useState(draft.blocks[0]?.id ?? '');
     const [lang, setLang] = useState<Lang>('en');
     const [dialog, setDialog] = useState<
@@ -614,6 +641,9 @@ function Editor({
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const [stored, setStored] = useState(true);
+    const confirmation = useRef<ConfirmedDeparture | null>(null);
+    const translateRef = useRef(t);
+    const [restoring, setRestoring] = useState(false);
     const [tab, setTab] = useState<'copy' | 'style' | 'settings'>('copy');
     const uiKey = 'ew-pg-ui-v1:' + member;
     const [ui, setUi] = useState<{ device: Device; inspector: boolean }>(() => {
@@ -647,6 +677,190 @@ function Editor({
     const dirty = serial(draft) !== serial(saved);
     const published = live !== undefined && serial(live) === serial(draft);
     const stale = baseSerial !== serial(saved) && !busy;
+
+    useEffect(() => {
+        translateRef.current = t;
+    }, [t]);
+
+    // Both existing sessionStorage recovery and the volatile history fallback
+    // wait for a fresh authorised response before exposing unsaved edits.
+    useEffect(() => {
+        const scope = {
+            user: member,
+            organization: organization.id,
+            page: active.id,
+        };
+        if (!capabilities.manage) {
+            if (
+                parkedHistoryDraft &&
+                matchesScope(parkedHistoryDraft.scope, scope)
+            ) {
+                parkedHistoryDraft = null;
+            }
+            setRestoring(false);
+            return;
+        }
+        const local = readLocal(key);
+        const candidate =
+            parkedHistoryDraft && matchesScope(parkedHistoryDraft.scope, scope)
+                ? parkedHistoryDraft
+                : local &&
+                    typeof local.base === 'string' &&
+                    local.page?.id === active.id &&
+                    Array.isArray(local.page.blocks)
+                  ? { scope, page: local.page, base: local.base }
+                  : null;
+        if (!candidate) return;
+        let currentRequest = true;
+        let cancel: (() => void) | undefined;
+        setRestoring(true);
+        router.reload({
+            onCancelToken: (token) => {
+                cancel = token.cancel;
+            },
+            onSuccess: (page) => {
+                if (!currentRequest) return;
+                const fresh = page.props as typeof page.props & {
+                    organization?: { id: number };
+                    capabilities?: { manage: boolean };
+                    view?: string;
+                    pageBuilder?: PageBuilderProp;
+                };
+                const current = Array.isArray(fresh.pageBuilder?.pages)
+                    ? fresh.pageBuilder.pages.find(
+                          (entry) => entry.id === candidate.scope.page,
+                      )
+                    : undefined;
+                if (
+                    page.component !== 'publishing/index' ||
+                    fresh.view !== 'pages' ||
+                    String(fresh.auth?.user?.id ?? '') !==
+                        candidate.scope.user ||
+                    fresh.organization?.id !== candidate.scope.organization ||
+                    fresh.capabilities?.manage !== true ||
+                    !current?.draft ||
+                    current.draft.id !== candidate.scope.page
+                ) {
+                    if (parkedHistoryDraft === candidate)
+                        parkedHistoryDraft = null;
+                    setError(
+                        translateRef.current(
+                            'The unsaved page could not be restored. Review the saved draft.',
+                        ),
+                    );
+                    return;
+                }
+                if (parkedHistoryDraft === candidate) parkedHistoryDraft = null;
+                // A changed saved version must retain the existing stale
+                // conflict guard; never relabel this as a current saved base.
+                setDraft(candidate.page);
+                setBaseSerial(candidate.base);
+                setSelected(candidate.page.blocks[0]?.id ?? '');
+                setStored(
+                    remember(key, {
+                        page: candidate.page,
+                        base: candidate.base,
+                    }),
+                );
+            },
+            onError: () => {
+                if (currentRequest)
+                    setError(
+                        translateRef.current(
+                            'The unsaved page could not be restored. Review the saved draft.',
+                        ),
+                    );
+            },
+            onNetworkError: () => {
+                if (currentRequest)
+                    setError(
+                        translateRef.current(
+                            'The unsaved page could not be restored. Review the saved draft.',
+                        ),
+                    );
+                return false;
+            },
+            onFinish: () => {
+                if (currentRequest) setRestoring(false);
+            },
+        });
+        return () => {
+            currentRequest = false;
+            cancel?.();
+        };
+    }, [active.id, capabilities.manage, key, member, organization.id]);
+
+    useEffect(() => {
+        if (!dirty || !capabilities.manage || restoring) return;
+        const retain = () => {
+            const retained = remember(key, { page: draft, base: baseSerial });
+            setStored(retained);
+            return retained;
+        };
+        const removeGuard = router.on('before', ({ detail: { visit } }) => {
+            if (visit.prefetch) return;
+            const approved = confirmation.current;
+            confirmation.current = null;
+            if (
+                isAllowedEditorVisit(
+                    visit,
+                    window.location.origin,
+                    base,
+                    active.id,
+                    approved,
+                )
+            )
+                return;
+            const retained = retain();
+            if (
+                !window.confirm(
+                    t(
+                        retained
+                            ? 'Leave without saving? Your edits are kept in this tab.'
+                            : 'Leave without saving? Your edits may be lost.',
+                    ),
+                )
+            )
+                return false;
+        });
+        const protectUnload = (event: BeforeUnloadEvent) => {
+            event.preventDefault();
+            event.returnValue = '';
+        };
+        const retainForHistory = () => {
+            if (!retain()) {
+                parkedHistoryDraft = {
+                    scope: {
+                        user: member,
+                        organization: organization.id,
+                        page: active.id,
+                    },
+                    page: draft,
+                    base: baseSerial,
+                };
+            }
+        };
+        window.addEventListener('beforeunload', protectUnload);
+        window.addEventListener('popstate', retainForHistory);
+        return () => {
+            removeGuard();
+            window.removeEventListener('beforeunload', protectUnload);
+            window.removeEventListener('popstate', retainForHistory);
+        };
+    }, [
+        active.id,
+        base,
+        baseSerial,
+        capabilities.manage,
+        dirty,
+        draft,
+        key,
+        member,
+        organization.id,
+        restoring,
+        t,
+    ]);
+
     const chosen =
         draft.blocks.find((b) => b.id === selected) ?? draft.blocks[0];
     const info = (item: BuilderBlock) =>
@@ -885,7 +1099,16 @@ function Editor({
         router.post(endpoint, payload, {
             preserveScroll: true,
             onSuccess: () => {
-                remember(key, null);
+                setStored(remember(key, null));
+                if (
+                    parkedHistoryDraft &&
+                    matchesScope(parkedHistoryDraft.scope, {
+                        user: member,
+                        organization: organization.id,
+                        page: active.id,
+                    })
+                )
+                    parkedHistoryDraft = null;
                 setBaseSerial(serial(draft));
                 setDialog('');
                 setBusy(false);
@@ -904,7 +1127,16 @@ function Editor({
         setDialog('');
         setError('');
         setBaseSerial(serial(saved));
-        remember(key, null);
+        setStored(remember(key, null));
+        if (
+            parkedHistoryDraft &&
+            matchesScope(parkedHistoryDraft.scope, {
+                user: member,
+                organization: organization.id,
+                page: active.id,
+            })
+        )
+            parkedHistoryDraft = null;
         setDraft(saved);
         setSelected(saved.blocks[0]?.id ?? '');
         setTab('copy');
@@ -965,6 +1197,7 @@ function Editor({
     function choosePage(id: string) {
         if (id === active.id) return;
         if (dirty) {
+            setStored(remember(key, { page: draft, base: baseSerial }));
             setSwitchTarget(id);
         } else {
             switchPage(id);
@@ -980,6 +1213,18 @@ function Editor({
             item.summary.en.title;
         return title || (item.template === 'home' ? t('Homepage') : item.path);
     };
+
+    if (restoring) {
+        return (
+            <section
+                className="pg pg-studio"
+                aria-busy="true"
+                aria-label={t('Page builder')}
+            >
+                <p>{t('Checking saved page before restoring edits…')}</p>
+            </section>
+        );
+    }
 
     return (
         <section
@@ -1050,7 +1295,27 @@ function Editor({
                         <Button
                             type="button"
                             disabled={busy}
-                            onClick={() => setDialog('create')}
+                            onClick={() => {
+                                if (dirty) {
+                                    const retained = remember(key, {
+                                        page: draft,
+                                        base: baseSerial,
+                                    });
+                                    setStored(retained);
+                                    if (
+                                        !window.confirm(
+                                            t(
+                                                retained
+                                                    ? 'Leave without saving? Your edits are kept in this tab.'
+                                                    : 'Leave without saving? Your edits may be lost.',
+                                            ),
+                                        )
+                                    )
+                                        return;
+                                    confirmation.current = { kind: 'create' };
+                                }
+                                setDialog('create');
+                            }}
                         >
                             <Plus size={17} aria-hidden="true" />{' '}
                             {t('New page')}
@@ -2091,10 +2356,11 @@ function Editor({
                 </div>
             </div>
             <div className="pg-panel pg-save">
-                {!stored && (
+                {!stored && dirty && (
                     <p className="pg-warning">
-                        Save this draft before changing pages. The browser could
-                        not retain edits.
+                        {t(
+                            'Save this draft before leaving. Your browser could not retain edits.',
+                        )}
                     </p>
                 )}
                 {error && (
@@ -2118,10 +2384,12 @@ function Editor({
                             className="pg-action"
                             onClick={() => {
                                 setBaseSerial(serial(saved));
-                                remember(key, {
-                                    page: draft,
-                                    base: serial(saved),
-                                });
+                                setStored(
+                                    remember(key, {
+                                        page: draft,
+                                        base: serial(saved),
+                                    }),
+                                );
                             }}
                         >
                             keep my edits
@@ -2199,7 +2467,9 @@ function Editor({
                     <div className="pg-form">
                         <p>
                             {t(
-                                'This draft has unsaved changes. Switch without saving?',
+                                stored
+                                    ? 'Leave without saving? Your edits are kept in this tab.'
+                                    : 'Leave without saving? Your edits may be lost.',
                             )}
                         </p>
                         <div className="pg-end">
@@ -2215,6 +2485,10 @@ function Editor({
                                 variant="primary"
                                 onClick={() => {
                                     setSwitchTarget(null);
+                                    confirmation.current = {
+                                        kind: 'switch',
+                                        page: switchTarget,
+                                    };
                                     switchPage(switchTarget);
                                 }}
                             >
@@ -2242,7 +2516,10 @@ function Editor({
                 <NewPage
                     all={all}
                     createUrl={`${base}/page-builder/pages`}
-                    close={() => setDialog('')}
+                    close={() => {
+                        confirmation.current = null;
+                        setDialog('');
+                    }}
                 />
             )}
             {dialog && dialog !== 'preview' && dialog !== 'create' && (
