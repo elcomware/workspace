@@ -141,7 +141,7 @@ function ContactSettings({
                     setError('');
                 },
                 onError: (errors) =>
-                    setError(Object.values(errors)[0] ?? 'Not saved.'),
+                    setError(Object.values(errors)[0] ?? t('Not saved.')),
                 onFinish: () => setSaving(false),
             },
         );
@@ -158,23 +158,24 @@ function ContactSettings({
                         <Building2 size={19} /> {t('Organisation settings')}
                     </h2>
                     <p>
-                        Choose what appears on the public website. Empty fields
-                        stay hidden.
+                        {t(
+                            'Choose what appears on the public website. Empty fields stay hidden.',
+                        )}
                     </p>
                 </div>
                 <strong>
                     {dirty
-                        ? 'Unsaved changes'
+                        ? t('Unsaved changes')
                         : pending
-                          ? 'Draft saved'
-                          : 'Up to date'}
+                          ? t('Draft saved')
+                          : t('Up to date')}
                 </strong>
             </div>
             <fieldset disabled={blocked} className="org-panels">
                 <div className="org-card">
-                    <h3>Public contact details</h3>
+                    <h3>{t('Public contact details')}</h3>
                     <label>
-                        Company name
+                        {t('Company name')}
                         <input
                             value={current.organisation}
                             maxLength={90}
@@ -184,7 +185,7 @@ function ContactSettings({
                         />
                     </label>
                     <label>
-                        Public email
+                        {t('Public email')}
                         <input
                             type="email"
                             value={current.email}
@@ -193,7 +194,7 @@ function ContactSettings({
                         />
                     </label>
                     <label>
-                        Public phone
+                        {t('Public phone')}
                         <input
                             type="tel"
                             value={current.phone}
@@ -202,7 +203,7 @@ function ContactSettings({
                         />
                     </label>
                     <label>
-                        Office or postal address
+                        {t('Office or postal address')}
                         <textarea
                             rows={3}
                             maxLength={350}
@@ -215,7 +216,7 @@ function ContactSettings({
                 </div>
                 <div className="org-card">
                     <div className="org-heading">
-                        <h3>Social profiles</h3>
+                        <h3>{t('Social profiles')}</h3>
                         <button
                             disabled={socials.length >= 30}
                             onClick={() =>
@@ -228,43 +229,57 @@ function ContactSettings({
                             }
                         >
                             <Plus size={16} />
-                            Add link
+                            {t('Add link')}
                         </button>
                     </div>
                     <p>
-                        Add any network with a public HTTPS link. The order here
-                        matches the footer.
+                        {t(
+                            'Add any network with a public HTTPS link. The order here matches the footer.',
+                        )}
                     </p>
                     {!socials.length && (
                         <div className="org-empty">
-                            No social links to display.
+                            {t('No social links to display.')}
                         </div>
                     )}
                     {socials.map((row, i) => (
                         <div className="org-social" key={i}>
                             <div className="org-heading">
-                                <strong>Profile {i + 1}</strong>
+                                <strong>
+                                    {t('Profile :number', { number: i + 1 })}
+                                </strong>
                                 <div className="org-tools">
                                     <button
-                                        aria-label={
-                                            'Move profile ' + (i + 1) + ' up'
-                                        }
+                                        aria-label={t(
+                                            'Move profile :number up',
+                                            {
+                                                number: i + 1,
+                                            },
+                                        )}
                                         disabled={!i}
                                         onClick={() => move(i, -1)}
                                     >
                                         <ArrowUp size={15} />
                                     </button>
                                     <button
-                                        aria-label={
-                                            'Move profile ' + (i + 1) + ' down'
-                                        }
+                                        aria-label={t(
+                                            'Move profile :number down',
+                                            {
+                                                number: i + 1,
+                                            },
+                                        )}
                                         disabled={i === socials.length - 1}
                                         onClick={() => move(i, 1)}
                                     >
                                         <ArrowDown size={15} />
                                     </button>
                                     <button
-                                        aria-label={'Remove profile ' + (i + 1)}
+                                        aria-label={t(
+                                            'Remove profile :number',
+                                            {
+                                                number: i + 1,
+                                            },
+                                        )}
                                         onClick={() =>
                                             update({
                                                 socials: socials.filter(
@@ -281,8 +296,8 @@ function ContactSettings({
                                 {(['label', 'url'] as const).map((field) => (
                                     <label key={field}>
                                         {field === 'label'
-                                            ? 'Network name'
-                                            : 'Profile URL'}
+                                            ? t('Network name')
+                                            : t('Profile URL')}
                                         <input
                                             type={
                                                 field === 'url' ? 'url' : 'text'
@@ -290,7 +305,7 @@ function ContactSettings({
                                             placeholder={
                                                 field === 'url'
                                                     ? 'https://…'
-                                                    : 'Network'
+                                                    : t('Network')
                                             }
                                             value={row[field]}
                                             maxLength={
@@ -321,8 +336,12 @@ function ContactSettings({
                 </div>
             </fieldset>
             {error && <p role="alert">{error}</p>}
-            {!can && <p>Only organisation managers can edit these details.</p>}
-            {pending && <p>Saved changes are waiting for publication.</p>}
+            {!can && (
+                <p>{t('Only organisation managers can edit these details.')}</p>
+            )}
+            {pending && (
+                <p>{t('Saved changes are waiting for publication.')}</p>
+            )}
             <div className="ew-contact-actions">
                 {dirty && (
                     <button
@@ -330,7 +349,7 @@ function ContactSettings({
                         disabled={saving}
                     >
                         <Undo2 size={15} />
-                        Discard edits
+                        {t('Discard edits')}
                     </button>
                 )}
                 <button
@@ -338,7 +357,7 @@ function ContactSettings({
                     onClick={() => save(false)}
                 >
                     <Save size={16} />
-                    Save contact draft
+                    {t('Save contact draft')}
                 </button>
                 <button
                     className="ws-action"
@@ -346,7 +365,7 @@ function ContactSettings({
                     onClick={() => save(true)}
                 >
                     <Globe2 size={16} />
-                    Publish contact details
+                    {t('Publish contact details')}
                 </button>
             </div>
         </section>

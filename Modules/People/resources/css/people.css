@@ -195,9 +195,14 @@
 }
 .hr-careers-cover {
     padding: clamp(26px, 6vw, 80px);
-    background:
-        linear-gradient(90deg, #11151aef, #101317c2 54%, #12141622),
-        var(--slot-site-image-studio-w1024) center 58% / cover;
+    /* A missing media variable must not invalidate the whole cover. */
+    --careers-cover-image: var(--slot-site-image-studio-w1024, none);
+    background-color: var(--elcomware-obsidian-ink, #12161f);
+    background-image:
+        linear-gradient(105deg, #12161ff8, #181e2ae8 62%, #181e2ac9),
+        var(--careers-cover-image);
+    background-position: center 58%;
+    background-size: cover;
     color: #fffdf8;
     border-radius: var(--r-sm);
     box-shadow: var(--cut-frame);
@@ -228,9 +233,10 @@
 }
 @media (max-width: 500px) {
     .hr-careers-cover {
-        background-image:
-            linear-gradient(90deg, #11151ae8, #101317a8),
-            var(--slot-site-image-studio-w640);
+        --careers-cover-image: var(
+            --slot-site-image-studio-w640,
+            var(--slot-site-image-studio-w1024, none)
+        );
     }
 }
 

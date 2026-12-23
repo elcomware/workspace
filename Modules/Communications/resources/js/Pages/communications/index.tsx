@@ -1,4 +1,5 @@
 import { useFormat, type Formatter } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { Head, router } from '@inertiajs/react';
 import {
     CheckCheck,
@@ -102,11 +103,6 @@ const initials = (text: string) =>
         .map((word) => word[0])
         .join('')
         .toUpperCase();
-const channels: Record<string, string> = {
-    email: 'Email',
-    phone: 'Phone',
-    whatsapp: 'WhatsApp',
-};
 
 function threads(conversations: Conversation[]) {
     return conversations
@@ -144,6 +140,35 @@ export default function CommunicationsIndex({
     mailQueueTable,
 }: Props) {
     const formatter = useFormat();
+    const { t, tc } = useT();
+    const channelLabel = (value: string): string => {
+        switch (value) {
+            case 'email':
+                return t('Email');
+            case 'phone':
+                return t('Phone');
+            case 'whatsapp':
+                return t('WhatsApp');
+            default:
+                return value;
+        }
+    };
+    const readLabel = (value: string): string =>
+        value === 'Read' ? t('Read') : value === 'Unread' ? t('Unread') : value;
+    const mailStatusLabel = (value: string): string => {
+        switch (value) {
+            case 'queued':
+                return t('Queued');
+            case 'sent':
+                return t('Sent');
+            case 'failed':
+                return t('Failed');
+            case 'cancelled':
+                return t('Cancelled');
+            default:
+                return value;
+        }
+    };
     const base = `/work/${organization.slug}/communications`;
     const [tab, setTab] = useState<'inbox' | 'threads' | 'queue'>(initialView);
     const [id, setId] = useState<number | null>(openParam);
@@ -184,7 +209,7 @@ export default function CommunicationsIndex({
     const threadColumns: DataColumn<ThreadRow>[] = [
         {
             key: 'title',
-            label: 'Conversation',
+            label: t('Conversation'),
             value: (r) => r.title,
             render: (r) => (
                 <button
@@ -206,44 +231,50 @@ export default function CommunicationsIndex({
         },
         {
             key: 'contact',
-            label: 'Contact',
+            label: t('Contact'),
             value: (r) => r.contact_name,
         },
         {
             key: 'channel',
-            label: 'Channel',
+            label: t('Channel'),
             filter: true,
             value: (r) => r.channel,
-            render: (r) => channels[r.channel] ?? r.channel,
+            facetLabel: channelLabel,
+            render: (r) => channelLabel(r.channel),
         },
         {
             key: 'read_state',
-            label: 'State',
+            label: t('State'),
             filter: true,
             sortable: false,
             value: (r) => r.read_state,
+            facetLabel: readLabel,
             render: (r) => (
                 <span className={r.unread > 0 ? 'comm-count' : 'dt-muted'}>
-                    {r.unread > 0 ? `${r.unread} unread` : 'Read'}
+                    {r.unread > 0
+                        ? tc(':formatted unread|:formatted unread', r.unread, {
+                              formatted: formatter.number(r.unread),
+                          })
+                        : t('Read')}
                 </span>
             ),
         },
         {
             key: 'messages',
-            label: 'Messages',
+            label: t('Messages'),
             align: 'right',
             value: (r) => r.messages,
         },
         {
             key: 'owner',
-            label: 'Owner',
+            label: t('Owner'),
             sortable: false,
             hidden: true,
             value: (r) => r.owner,
         },
         {
             key: 'updated',
-            label: 'Updated',
+            label: t('Updated'),
             value: (r) => r.updated,
             render: (r) => shortDate(formatter, r.updated),
         },
@@ -252,36 +283,46 @@ export default function CommunicationsIndex({
     const mailColumns: DataColumn<MailQueueRow>[] = [
         {
             key: 'recipient',
-            label: 'Recipient',
+            label: t('Recipient'),
             value: (r) => r.recipient,
         },
         {
             key: 'document_title',
-            label: 'Document',
+            label: t('Document'),
             sortable: false,
             value: (r) => `${r.document_title} rev ${r.revision}`,
+            render: (r) => (
+                <>
+                    {r.document_title} ·{' '}
+                    {t('Revision :number', {
+                        number: formatter.number(r.revision),
+                    })}
+                </>
+            ),
         },
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             filter: true,
             value: (r) => r.status,
+            facetLabel: mailStatusLabel,
+            render: (r) => mailStatusLabel(r.status),
         },
         {
             key: 'provider_ref',
-            label: 'Reference',
+            label: t('Reference'),
             sortable: false,
             value: (r) => r.provider_ref,
         },
         {
             key: 'send_after',
-            label: 'Scheduled',
+            label: t('Scheduled'),
             value: (r) => r.send_after,
             render: (r) => shortDate(formatter, r.send_after),
         },
         {
             key: 'sent_at',
-            label: 'Sent',
+            label: t('Sent'),
             value: (r) => r.sent_at ?? '',
             render: (r) => (r.sent_at ? shortDate(formatter, r.sent_at) : '—'),
         },
@@ -362,13 +403,13 @@ export default function CommunicationsIndex({
 
     return (
         <>
-            <Head title="Inbox" />
+            <Head title={t('Inbox')} />
             <div className="comm-root">
                 <div className="comm-toolbar">
                     <div
                         className="suite-tabs ws-view-strip"
                         role="tablist"
-                        aria-label="Inbox views"
+                        aria-label={t('Inbox views')}
                     >
                         <button
                             type="button"
@@ -378,7 +419,7 @@ export default function CommunicationsIndex({
                             onClick={() => switchTab('inbox')}
                         >
                             <Inbox size={15} />
-                            Inbox
+                            {t('Inbox view')}
                         </button>
                         <button
                             type="button"
@@ -390,7 +431,7 @@ export default function CommunicationsIndex({
                             onClick={() => switchTab('threads')}
                         >
                             <ListFilter size={15} />
-                            All threads
+                            {t('All threads')}
                         </button>
                         <button
                             type="button"
@@ -400,20 +441,21 @@ export default function CommunicationsIndex({
                             onClick={() => switchTab('queue')}
                         >
                             <Mail size={15} />
-                            Mail queue
+                            {t('Mail queue')}
                         </button>
                     </div>
                     <p className="comm-summary" aria-live="polite">
                         <span>
                             <Mail size={17} />
-                            <strong>{total}</strong> unread
+                            <strong>{formatter.number(total)}</strong>{' '}
+                            {tc('unread|unread', total)}
                         </span>
                         <span>
                             <MessagesSquare size={17} />
-                            <strong>{list.length}</strong>{' '}
-                            {list.length === 1
-                                ? 'conversation'
-                                : 'conversations'}
+                            <strong>
+                                {formatter.number(list.length)}
+                            </strong>{' '}
+                            {tc('conversation|conversations', list.length)}
                         </span>
                     </p>
                     {tab === 'inbox' &&
@@ -429,7 +471,7 @@ export default function CommunicationsIndex({
                                 }}
                             >
                                 <PencilLine size={16} />
-                                New message
+                                {t('New message')}
                             </button>
                         ) : (
                             <button
@@ -441,22 +483,22 @@ export default function CommunicationsIndex({
                                 }
                             >
                                 <PencilLine size={16} />
-                                Go to CRM
+                                {t('Go to CRM')}
                             </button>
                         ))}
                 </div>
                 {tab === 'threads' && threadTable && (
                     <DataTable<ThreadRow>
                         id="communications-threads"
-                        title="All conversations"
+                        title={t('All conversations')}
                         rows={threadTable.rows}
                         columns={threadColumns}
                         serverState={threadTable.serverState}
                         onQueryChange={(q) => queryTable('threads', q)}
-                        empty="No conversations match these filters."
+                        empty={t('No conversations match these filters.')}
                         actions={(row) => [
                             {
-                                label: 'Open thread',
+                                label: t('Open thread'),
                                 icon: actionIcons.open,
                                 run: () => {
                                     setId(row.id);
@@ -471,7 +513,7 @@ export default function CommunicationsIndex({
                             ...(canManage && row.unread > 0
                                 ? [
                                       {
-                                          label: 'Mark read',
+                                          label: t('Mark read'),
                                           icon: actionIcons.approve,
                                           run: () =>
                                               router.post(
@@ -490,7 +532,7 @@ export default function CommunicationsIndex({
                             canManage
                                 ? [
                                       {
-                                          label: 'Mark read',
+                                          label: t('Mark read'),
                                           icon: actionIcons.approve,
                                           run: (selected) =>
                                               router.post(
@@ -514,17 +556,17 @@ export default function CommunicationsIndex({
                 {tab === 'queue' && mailQueueTable && (
                     <DataTable<MailQueueRow>
                         id="communications-mail-queue"
-                        title="Outbound mail queue"
+                        title={t('Outbound mail queue')}
                         rows={mailQueueTable.rows}
                         columns={mailColumns}
                         serverState={mailQueueTable.serverState}
                         onQueryChange={(q) => queryTable('queue', q)}
-                        empty="No queued messages match these filters."
+                        empty={t('No queued messages match these filters.')}
                         actions={(row) =>
                             canManage && row.status === 'queued'
                                 ? [
                                       {
-                                          label: 'Mark sent',
+                                          label: t('Mark sent'),
                                           icon: actionIcons.approve,
                                           run: () =>
                                               router.post(
@@ -550,19 +592,24 @@ export default function CommunicationsIndex({
                                 : 'comm-browse')
                         }
                     >
-                        <section className="comm-list" aria-label="Enquiries">
+                        <section
+                            className="comm-list"
+                            aria-label={t('Enquiries')}
+                        >
                             <div className="comm-tools">
                                 <div className="comm-row">
                                     <h2>
                                         {choosing
-                                            ? 'Choose a contact'
-                                            : 'Conversations'}
+                                            ? t('Choose a contact')
+                                            : t('Conversations')}
                                     </h2>
                                     {choosing ? (
                                         <button
                                             className="comm-button"
                                             onClick={() => setChoosing(false)}
-                                            aria-label="Close contact picker"
+                                            aria-label={t(
+                                                'Close contact picker',
+                                            )}
                                         >
                                             <X size={17} />
                                         </button>
@@ -574,7 +621,7 @@ export default function CommunicationsIndex({
                                                 setUnreadOnly(!unreadOnly)
                                             }
                                         >
-                                            Unread
+                                            {t('Unread')}
                                         </button>
                                     )}
                                 </div>
@@ -586,21 +633,22 @@ export default function CommunicationsIndex({
                                         onChange={(e) =>
                                             setQuery(e.target.value)
                                         }
-                                        placeholder="Search conversations"
-                                        aria-label="Search conversations"
+                                        placeholder={t('Search conversations')}
+                                        aria-label={t('Search conversations')}
                                     />
                                 </label>
                             </div>
                             <div className="comm-threads">
-                                {results.map((t) => (
+                                {results.map((thread) => (
                                     <button
                                         className="comm-choice"
                                         type="button"
                                         disabled={busy}
-                                        key={t.c.id}
-                                        onClick={() => select(t.c.id)}
+                                        key={thread.c.id}
+                                        onClick={() => select(thread.c.id)}
                                         aria-current={
-                                            !choosing && lead?.id === t.c.id
+                                            !choosing &&
+                                            lead?.id === thread.c.id
                                                 ? 'true'
                                                 : undefined
                                         }
@@ -609,15 +657,17 @@ export default function CommunicationsIndex({
                                             className="comm-avatar"
                                             aria-hidden="true"
                                         >
-                                            {initials(t.c.title)}
+                                            {initials(thread.c.title)}
                                         </span>
                                         <span className="comm-title">
                                             <span className="comm-row">
-                                                <strong>{t.c.title}</strong>
-                                                <time dateTime={t.stamp}>
+                                                <strong>
+                                                    {thread.c.title}
+                                                </strong>
+                                                <time dateTime={thread.stamp}>
                                                     {shortDate(
                                                         formatter,
-                                                        t.stamp,
+                                                        thread.stamp,
                                                         true,
                                                     )}
                                                 </time>
@@ -625,25 +675,36 @@ export default function CommunicationsIndex({
                                             <span className="comm-row">
                                                 <small>
                                                     {choosing
-                                                        ? t.c.contact_name
-                                                        : (t.latest
+                                                        ? thread.c.contact_name
+                                                        : (thread.latest
                                                               ?.direction ===
                                                           'team'
-                                                              ? 'Team · '
+                                                              ? t('Team') +
+                                                                ' · '
                                                               : '') +
-                                                          (t.latest?.body ||
-                                                              t.c.summary ||
+                                                          (thread.latest
+                                                              ?.body ||
+                                                              thread.c
+                                                                  .summary ||
                                                               '')}
                                                 </small>
-                                                {t.unread > 0 && (
+                                                {thread.unread > 0 && (
                                                     <span
                                                         className="comm-count"
-                                                        aria-label={
-                                                            t.unread +
-                                                            ' unread messages'
-                                                        }
+                                                        aria-label={tc(
+                                                            ':formatted unread message|:formatted unread messages',
+                                                            thread.unread,
+                                                            {
+                                                                formatted:
+                                                                    formatter.number(
+                                                                        thread.unread,
+                                                                    ),
+                                                            },
+                                                        )}
                                                     >
-                                                        {t.unread}
+                                                        {formatter.number(
+                                                            thread.unread,
+                                                        )}
                                                     </span>
                                                 )}
                                             </span>
@@ -655,8 +716,12 @@ export default function CommunicationsIndex({
                                         <Inbox size={26} />
                                         <p>
                                             {!list.length
-                                                ? 'A new website brief will appear here.'
-                                                : 'No matching conversations.'}
+                                                ? t(
+                                                      'A new website brief will appear here.',
+                                                  )
+                                                : t(
+                                                      'No matching conversations.',
+                                                  )}
                                         </p>
                                         {list.length > 0 && (
                                             <button
@@ -666,7 +731,7 @@ export default function CommunicationsIndex({
                                                     setUnreadOnly(false);
                                                 }}
                                             >
-                                                Clear filters
+                                                {t('Clear filters')}
                                             </button>
                                         )}
                                     </div>
@@ -675,7 +740,7 @@ export default function CommunicationsIndex({
                         </section>
                         <section
                             className="comm-detail"
-                            aria-label="Conversation"
+                            aria-label={t('Conversation')}
                         >
                             <button
                                 className="comm-back"
@@ -683,15 +748,19 @@ export default function CommunicationsIndex({
                                 disabled={busy}
                             >
                                 <Inbox size={16} />
-                                All conversations
+                                {t('All conversations')}
                             </button>
                             {!lead || !active || choosing ? (
                                 <div className="comm-empty">
                                     <UsersRound size={32} />
                                     <p>
                                         {list.length
-                                            ? 'Choose a contact to open their conversation.'
-                                            : 'Create an enquiry to start a conversation.'}
+                                            ? t(
+                                                  'Choose a contact to open their conversation.',
+                                              )
+                                            : t(
+                                                  'Create an enquiry to start a conversation.',
+                                              )}
                                     </p>
                                 </div>
                             ) : (
@@ -701,7 +770,7 @@ export default function CommunicationsIndex({
                                             <div>
                                                 <h2>
                                                     {preview
-                                                        ? 'Client preview'
+                                                        ? t('Client preview')
                                                         : lead.title}
                                                 </h2>
                                                 <small>
@@ -711,9 +780,9 @@ export default function CommunicationsIndex({
                                                           lead.title
                                                         : [
                                                               lead.contact_name,
-                                                              channels[
-                                                                  lead.channel
-                                                              ] || lead.channel,
+                                                              channelLabel(
+                                                                  lead.channel,
+                                                              ),
                                                               lead.contact,
                                                           ]
                                                               .filter(Boolean)
@@ -731,7 +800,7 @@ export default function CommunicationsIndex({
                                                     }
                                                 >
                                                     <ContactRound size={16} />
-                                                    Open CRM
+                                                    {t('Open CRM')}
                                                 </button>
                                             )}
                                         </div>
@@ -739,7 +808,7 @@ export default function CommunicationsIndex({
                                             <button
                                                 className="comm-switch"
                                                 role="switch"
-                                                aria-label="Client preview"
+                                                aria-label={t('Client preview')}
                                                 aria-checked={preview}
                                                 disabled={busy}
                                                 onClick={() =>
@@ -747,7 +816,7 @@ export default function CommunicationsIndex({
                                                 }
                                             >
                                                 <span aria-hidden="true" />
-                                                Client preview
+                                                {t('Client preview')}
                                             </button>
                                             {!preview &&
                                                 active.unread > 0 &&
@@ -758,7 +827,7 @@ export default function CommunicationsIndex({
                                                         onClick={markRead}
                                                     >
                                                         <CheckCheck size={16} />
-                                                        Mark as read
+                                                        {t('Mark as read')}
                                                     </button>
                                                 )}
                                         </div>
@@ -775,10 +844,12 @@ export default function CommunicationsIndex({
                                             </summary>
                                             <p>{lead.summary}</p>
                                             <small>
-                                                Owner ·{' '}
-                                                {lead.owner ?? 'Unassigned'}
+                                                {t('Owner')} ·{' '}
+                                                {lead.owner ?? t('Unassigned')}
                                                 {lead.next_action
-                                                    ? ' · Next action · ' +
+                                                    ? ' · ' +
+                                                      t('Next action') +
+                                                      ' · ' +
                                                       lead.next_action
                                                     : ''}
                                             </small>
@@ -788,15 +859,16 @@ export default function CommunicationsIndex({
                                         className="comm-stream"
                                         ref={threadBody}
                                         role="log"
-                                        aria-label="Message history"
+                                        aria-label={t('Message history')}
                                         tabIndex={0}
                                     >
                                         {!active.messages.length && (
                                             <div className="comm-empty">
                                                 <Mail size={26} />
                                                 <p>
-                                                    No messages yet. Start the
-                                                    conversation below.
+                                                    {t(
+                                                        'No messages yet. Start the conversation below.',
+                                                    )}
                                                 </p>
                                             </div>
                                         )}
@@ -833,14 +905,15 @@ export default function CommunicationsIndex({
                                     >
                                         <label htmlFor="comm-draft">
                                             {preview
-                                                ? 'Reply as ' +
-                                                  lead.contact_name
-                                                : 'Reply as Elcomware'}
+                                                ? t('Reply as :name', {
+                                                      name: lead.contact_name,
+                                                  })
+                                                : t('Reply as Elcomware')}
                                         </label>
                                         <textarea
                                             id="comm-draft"
                                             rows={2}
-                                            placeholder="Write a message…"
+                                            placeholder={t('Write a message…')}
                                             disabled={busy || !canManage}
                                             value={body}
                                             maxLength={2000}
@@ -862,12 +935,13 @@ export default function CommunicationsIndex({
                                         />
                                         <div className="comm-row">
                                             <small>
-                                                Ctrl + Enter to send{' '}
-                                                <HelpTip label="Sending replies">
-                                                    Press Ctrl + Enter or ⌘ +
-                                                    Enter to send a reply within
-                                                    this workspace. External
-                                                    messages are disabled.
+                                                {t('Ctrl + Enter to send')}{' '}
+                                                <HelpTip
+                                                    label={t('Sending replies')}
+                                                >
+                                                    {t(
+                                                        'Press Ctrl + Enter or ⌘ + Enter to send a reply within this workspace. External messages are disabled.',
+                                                    )}
                                                 </HelpTip>
                                             </small>
                                             <button
@@ -881,8 +955,8 @@ export default function CommunicationsIndex({
                                             >
                                                 <Send size={16} />
                                                 {preview
-                                                    ? 'Add client reply'
-                                                    : 'Send reply'}
+                                                    ? t('Add client reply')
+                                                    : t('Send reply')}
                                             </button>
                                         </div>
                                     </form>

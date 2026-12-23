@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useT } from '@/lib/i18n';
+import { useFormat } from '@/lib/format';
 import { Glyph } from '@/pages/site/components/Glyph';
 import { today, type Ctx, type Job } from './people-model';
 
@@ -6,6 +8,8 @@ const published = (j: Job) =>
     j.status === 'Published' && (!j.closing || j.closing >= today());
 
 function RoleFacts({ role }: { role: Job }) {
+    const { t } = useT();
+    const formatter = useFormat();
     return (
         <div className="vac-facts">
             <span>
@@ -20,11 +24,13 @@ function RoleFacts({ role }: { role: Job }) {
                 <Glyph name="calendar" size={17} />
                 {role.closing ? (
                     <>
-                        Apply by{' '}
-                        <time dateTime={role.closing}>{role.closing}</time>
+                        {t('Apply by')}{' '}
+                        <time dateTime={role.closing}>
+                            {formatter.date(role.closing)}
+                        </time>
                     </>
                 ) : (
-                    'Open until filled'
+                    t('Open until filled')
                 )}
             </span>
         </div>
@@ -33,6 +39,7 @@ function RoleFacts({ role }: { role: Job }) {
 
 /** Staff view of the public vacancy board, with applications recorded in Hiring. */
 export function Careers({ c }: { c: Ctx }) {
+    const { t } = useT();
     const jobs = c.jobs.filter(published);
     const [choice, setChoice] = useState<number | null>(Number(c.open) || null);
     const [query, setQuery] = useState('');
@@ -50,18 +57,21 @@ export function Careers({ c }: { c: Ctx }) {
         setError('');
     };
     const title = applied
-        ? 'Application received'
+        ? t('Application received')
         : role
           ? role.title
-          : 'Open positions';
+          : t('Open positions');
     return (
         <main className="suite people-desk hr-careers">
             <div className="hr-careers-cover">
-                <span>Careers · {c.organization.name}</span>
-                <h1>Make everyday work easier.</h1>
+                <span>
+                    {t('Careers')} · {c.organization.name}
+                </span>
+                <h1>{t('Make everyday work easier.')}</h1>
                 <p>
-                    Help institutions connect the spaces, software and everyday
-                    tools their teams rely on.
+                    {t(
+                        'Help institutions connect the spaces, software and everyday tools their teams rely on.',
+                    )}
                 </p>
             </div>
             <section className="vac-board" aria-labelledby="vac-title">
@@ -72,7 +82,9 @@ export function Careers({ c }: { c: Ctx }) {
                         onClick={() => select(null)}
                     >
                         <Glyph name="briefcase" size={18} />
-                        {applied ? 'View open positions' : 'All open positions'}
+                        {applied
+                            ? t('View open positions')
+                            : t('All open positions')}
                     </button>
                 )}
                 <div className="vac-head">
@@ -82,7 +94,7 @@ export function Careers({ c }: { c: Ctx }) {
                     {!applied && (
                         <span>
                             <Glyph name="shield" size={17} />
-                            Published on the public careers page
+                            {t('Published on the public careers page')}
                         </span>
                     )}
                 </div>
@@ -92,8 +104,9 @@ export function Careers({ c }: { c: Ctx }) {
                         <div>
                             <h3>{applied}</h3>
                             <p>
-                                The application is now in the hiring pipeline
-                                for review.
+                                {t(
+                                    'The application is now in the hiring pipeline for review.',
+                                )}
                             </p>
                         </div>
                     </div>
@@ -106,7 +119,7 @@ export function Careers({ c }: { c: Ctx }) {
                                 .map((paragraph, i) => (
                                     <p key={i}>{paragraph.trim()}</p>
                                 ))}
-                            <h3>What we look for</h3>
+                            <h3>{t('What we look for')}</h3>
                             <ul>
                                 {role.criteria.map((item) => (
                                     <li key={item}>
@@ -115,7 +128,7 @@ export function Careers({ c }: { c: Ctx }) {
                                     </li>
                                 ))}
                             </ul>
-                            <h3>Interview stages</h3>
+                            <h3>{t('Interview stages')}</h3>
                             <ol>
                                 {role.stages.map((item, i) => (
                                     <li key={item.id}>
@@ -150,14 +163,16 @@ export function Careers({ c }: { c: Ctx }) {
                                     );
                                 }}
                             >
-                                <h3 id="apply-title">Record an application</h3>
+                                <h3 id="apply-title">
+                                    {t('Record an application')}
+                                </h3>
                                 <p>
-                                    Enter an application received for this role.
-                                    It joins the hiring pipeline at the first
-                                    interview stage.
+                                    {t(
+                                        'Enter an application received for this role. It joins the hiring pipeline at the first interview stage.',
+                                    )}
                                 </p>
                                 <label>
-                                    Full name
+                                    {t('Full name')}
                                     <input
                                         name="name"
                                         type="text"
@@ -166,7 +181,7 @@ export function Careers({ c }: { c: Ctx }) {
                                     />
                                 </label>
                                 <label>
-                                    Email address
+                                    {t('Email address')}
                                     <input
                                         name="email"
                                         type="email"
@@ -177,7 +192,7 @@ export function Careers({ c }: { c: Ctx }) {
                                     />
                                 </label>
                                 <label>
-                                    Portfolio reference (optional)
+                                    {t('Portfolio reference (optional)')}
                                     <input
                                         name="reference"
                                         type="text"
@@ -187,7 +202,7 @@ export function Careers({ c }: { c: Ctx }) {
                                 {error && <p role="alert">{error}</p>}
                                 <button className="vac-primary" type="submit">
                                     <Glyph name="file" size={18} />
-                                    Record application
+                                    {t('Record application')}
                                 </button>
                             </form>
                         )}
@@ -198,10 +213,10 @@ export function Careers({ c }: { c: Ctx }) {
                             <div className="vac-search">
                                 <input
                                     type="search"
-                                    aria-label="Search positions"
+                                    aria-label={t('Search positions')}
                                     value={query}
                                     onChange={(e) => setQuery(e.target.value)}
-                                    placeholder="Role, team or location"
+                                    placeholder={t('Role, team or location')}
                                 />
                                 {query && (
                                     <button
@@ -209,7 +224,7 @@ export function Careers({ c }: { c: Ctx }) {
                                         className="vac-all"
                                         onClick={() => setQuery('')}
                                     >
-                                        Clear search
+                                        {t('Clear search')}
                                     </button>
                                 )}
                             </div>
@@ -217,8 +232,10 @@ export function Careers({ c }: { c: Ctx }) {
                         {!matches.length && (
                             <p role="status">
                                 {jobs.length
-                                    ? 'No positions match your search.'
-                                    : 'No positions are currently open. Publish a position from Hiring.'}
+                                    ? t('No positions match your search.')
+                                    : t(
+                                          'No positions are currently open. Publish a position from Hiring.',
+                                      )}
                             </p>
                         )}
                         {matches.map((job) => (
@@ -238,13 +255,13 @@ export function Careers({ c }: { c: Ctx }) {
                                 <button
                                     type="button"
                                     className="vac-primary"
-                                    aria-label={
-                                        'View ' + job.title + ' and apply'
-                                    }
+                                    aria-label={t('View :role and apply', {
+                                        role: job.title,
+                                    })}
                                     onClick={() => select(job.id)}
                                 >
                                     <Glyph name="pen" size={18} />
-                                    View role and apply
+                                    {t('View role and apply')}
                                 </button>
                             </article>
                         ))}

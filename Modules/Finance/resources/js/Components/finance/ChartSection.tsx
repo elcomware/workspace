@@ -106,12 +106,12 @@ export function ChartSection({ shared, base, data }: Props) {
                                             className="fw-chip"
                                             data-tone="warn"
                                         >
-                                            Not in the chart
+                                            {t('Not in the chart')}
                                         </span>
                                     )}
                                     {!a.active && (
                                         <span className="fw-chip">
-                                            Deactivated
+                                            {t('Deactivated')}
                                         </span>
                                     )}
                                 </span>
@@ -142,14 +142,18 @@ export function ChartSection({ shared, base, data }: Props) {
         <div className="fw-page">
             {!shared.rules.verified && (
                 <p className="fw-notice" data-tone="warn">
-                    The {shared.rules.name} chart has not been confirmed by an
-                    accountant yet. Check account names and numbers before you
-                    rely on them.
+                    {t(
+                        'The :country chart has not been confirmed by an accountant. Check account names and numbers before using it.',
+                        { country: shared.rules.name },
+                    )}
                 </p>
             )}
             <Panel
-                title="Chart of accounts"
-                description={`${shared.rules.name} · ${data.accounts.length} accounts. Post only to detailed accounts; headings group them.`}
+                title={t('Chart of accounts')}
+                description={t(
+                    ':country · :count accounts. Post only to detailed accounts; headings group them.',
+                    { country: shared.rules.name, count: data.accounts.length },
+                )}
                 actions={
                     <Link
                         href={
@@ -158,15 +162,15 @@ export function ChartSection({ shared, base, data }: Props) {
                             '/jurisdictions'
                         }
                     >
-                        Country rules
+                        {t('Country rules')}
                     </Link>
                 }
             >
                 <div className="fw-scope">
                     <input
                         className="fw-input"
-                        aria-label="Search accounts"
-                        placeholder="Search by number or name"
+                        aria-label={t('Search accounts')}
+                        placeholder={t('Search by number or name')}
                         value={term}
                         onChange={(e) => setTerm(e.target.value)}
                     />
@@ -180,8 +184,8 @@ export function ChartSection({ shared, base, data }: Props) {
             </Panel>
             <SplitPane
                 id="finance-chart"
-                startLabel="Accounts"
-                endLabel="Account"
+                startLabel={t('Accounts')}
+                endLabel={t('Account')}
                 defaultSize={62}
                 start={
                     <Panel>
@@ -190,14 +194,15 @@ export function ChartSection({ shared, base, data }: Props) {
                         </Tree>
                         {data.accounts.length === 0 && (
                             <p className="fw-empty">
-                                No chart yet. Apply the country rules to create
-                                it.
+                                {t(
+                                    'No chart yet. Apply the country rules to create it.',
+                                )}
                             </p>
                         )}
                         <p className="fw-empty">
-                            Balances are as at today. Class 5 holds bank, mobile
-                            money and cash: add each mobile money wallet as a
-                            sub-account of the mobile money heading.
+                            {t(
+                                'Balances are as at today. Class 5 holds bank, mobile money and cash: add each mobile money wallet as a sub-account of the mobile money heading.',
+                            )}
                         </p>
                     </Panel>
                 }
@@ -217,10 +222,11 @@ export function ChartSection({ shared, base, data }: Props) {
                             addSub={() => setAdding(selected)}
                         />
                     ) : (
-                        <Panel title="Account details">
+                        <Panel title={t('Account details')}>
                             <p className="fw-empty">
-                                Choose an account to rename it, add a
-                                sub-account or see its ledger.
+                                {t(
+                                    'Choose an account to rename it, add a sub-account or see its ledger.',
+                                )}
                             </p>
                             {shared.canManage && (
                                 <Button
@@ -236,8 +242,8 @@ export function ChartSection({ shared, base, data }: Props) {
                                         )
                                     }
                                 >
-                                    <Plus size={14} aria-hidden="true" /> Add a
-                                    sub-account
+                                    <Plus size={14} aria-hidden="true" />{' '}
+                                    {t('Add a sub-account')}
                                 </Button>
                             )}
                         </Panel>

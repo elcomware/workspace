@@ -600,6 +600,14 @@ function EmployeeCard({ c, e, select }: Browse & { e: Employee }) {
 function Leave({ c }: { c: Ctx }) {
     const { hr, staff, person } = c;
     const { t } = useT();
+    const leaveStatus = (status: string) =>
+        status === 'Requested'
+            ? t('Leave request: Pending')
+            : status === 'Approved'
+              ? t('Leave request: Approved')
+              : status === 'Declined'
+                ? t('Leave request: Declined')
+                : status;
     const { permissions } = usePage().props.workspace;
     const [employee, setEmployee] = useState<number>(
         c.currentEmployeeId ?? (hr ? staff[0]?.id : undefined) ?? 0,
@@ -651,7 +659,7 @@ function Leave({ c }: { c: Ctx }) {
                 <div className="suite-row hr-leave-scope">
                     {hr && (
                         <label>
-                            Employee
+                            {t('Employee')}
                             <select
                                 value={employee}
                                 onChange={(e) => {
@@ -669,7 +677,7 @@ function Leave({ c }: { c: Ctx }) {
                         </label>
                     )}
                     <label>
-                        Leave year
+                        {t('Leave year')}
                         <input
                             type="number"
                             min={2000}
@@ -683,10 +691,10 @@ function Leave({ c }: { c: Ctx }) {
             <div className="suite-stats">
                 {(
                     [
-                        ['Annual entitlement', allowance],
-                        ['Approved', approved],
-                        ['Pending', days('Requested')],
-                        ['Balance', remaining],
+                        [t('Annual entitlement'), allowance],
+                        [t('Approved leave days'), approved],
+                        [t('Pending'), days('Requested')],
+                        [t('Balance'), remaining],
                     ] as const
                 ).map(([name, n]) => (
                     <div key={name}>
@@ -700,17 +708,19 @@ function Leave({ c }: { c: Ctx }) {
                 <section className="suite-card">
                     <div className="suite-head">
                         <h3>
-                            {person(current.employee)} · {current.status}
+                            {person(current.employee)} ·{' '}
+                            {leaveStatus(current.status)}
                         </h3>
                         <button
                             className="suite-btn"
                             onClick={() => setSelected(null)}
                         >
-                            Close details
+                            {t('Close details')}
                         </button>
                     </div>
                     <p>
-                        {current.from} – {current.to} · {current.days} days
+                        {current.from} – {current.to} ·{' '}
+                        {t(':count days', { count: current.days })}
                     </p>
                     <p>{current.reason}</p>
                     {current.status === 'Requested' && hr && (
@@ -731,20 +741,24 @@ function Leave({ c }: { c: Ctx }) {
                             }}
                         >
                             <label>
-                                Decision
+                                {t('Decision')}
                                 <select required name="status" defaultValue="">
-                                    <option value="">Choose</option>
-                                    <option>Approved</option>
-                                    <option>Declined</option>
+                                    <option value="">{t('Choose')}</option>
+                                    <option value="Approved">
+                                        {leaveStatus('Approved')}
+                                    </option>
+                                    <option value="Declined">
+                                        {leaveStatus('Declined')}
+                                    </option>
                                 </select>
                             </label>
                             <label>
-                                Message to employee
+                                {t('Message to employee')}
                                 <input name="note" required />
                             </label>
                             <div className="wide">
                                 <button className="suite-btn primary">
-                                    Save leave decision
+                                    {t('Save leave decision')}
                                 </button>
                             </div>
                         </form>
@@ -752,7 +766,9 @@ function Leave({ c }: { c: Ctx }) {
                 </section>
             ) : canRequest && c.leaveTypes.length > 0 ? (
                 <section className="suite-card">
-                    <h3>Request leave · {person(employee)}</h3>
+                    <h3>
+                        {t('Request leave')} · {person(employee)}
+                    </h3>
                     <form
                         key={employee + year}
                         className="suite-form"
@@ -808,7 +824,7 @@ function Leave({ c }: { c: Ctx }) {
                         }}
                     >
                         <label>
-                            From
+                            {t('From')}
                             <input
                                 name="from"
                                 type="date"
@@ -818,7 +834,7 @@ function Leave({ c }: { c: Ctx }) {
                             />
                         </label>
                         <label>
-                            Through
+                            {t('Through')}
                             <input
                                 name="to"
                                 type="date"
@@ -828,7 +844,7 @@ function Leave({ c }: { c: Ctx }) {
                             />
                         </label>
                         <label>
-                            Working days
+                            {t('Working days')}
                             <input
                                 type="number"
                                 name="days"
@@ -838,12 +854,12 @@ function Leave({ c }: { c: Ctx }) {
                             />
                         </label>
                         <label>
-                            Handover plan
+                            {t('Handover plan')}
                             <input required name="reason" />
                         </label>
                         <div className="wide">
                             <button className="suite-btn primary">
-                                Request leave
+                                {t('Request leave')}
                             </button>
                         </div>
                     </form>
@@ -865,23 +881,23 @@ function Leave({ c }: { c: Ctx }) {
                         aria-pressed={showAll}
                         onClick={() => setShowAll(true)}
                     >
-                        All requests
+                        {t('All requests')}
                     </button>
                     <button
                         aria-pressed={!showAll}
                         onClick={() => setShowAll(false)}
                     >
-                        Selected employee and year
+                        {t('Selected employee and year')}
                     </button>
                 </div>
             )}
             <DataTable
-                title="Leave register"
+                title={t('Leave register')}
                 rows={rows}
                 columns={[
                     {
                         key: 'employee',
-                        label: 'Employee',
+                        label: t('Employee'),
                         value: (l) => person(l.employee),
                         render: (l) => (
                             <button className="hr-link" onClick={() => open(l)}>
@@ -889,20 +905,22 @@ function Leave({ c }: { c: Ctx }) {
                             </button>
                         ),
                     },
-                    { key: 'from', label: 'From', value: (l) => l.from },
-                    { key: 'to', label: 'Through', value: (l) => l.to },
-                    { key: 'days', label: 'Days', value: (l) => l.days },
+                    { key: 'from', label: t('From'), value: (l) => l.from },
+                    { key: 'to', label: t('Through'), value: (l) => l.to },
+                    { key: 'days', label: t('Days'), value: (l) => l.days },
                     {
                         key: 'status',
-                        label: 'Status',
+                        label: t('Status'),
                         value: (l) => l.status,
                         filter: true,
+                        facetLabel: leaveStatus,
+                        render: (l) => leaveStatus(l.status),
                     },
                 ]}
                 actions={(l) => [
                     {
                         icon: actionIcons.open,
-                        label: 'View request',
+                        label: t('View request'),
                         run: () => open(l),
                     },
                 ]}
