@@ -97,7 +97,7 @@ final class IndicatorSourcePolicies
             $this->audit->record($organization, $member, 'strategy.indicator.source.configured', 'indicator_source_period', $period->id, ['indicator_id' => $indicatorId, 'source' => $period->source, 'reducer' => $period->reducer, 'period_start' => $start, 'period_end' => $end, 'allocated' => count($allocations)]);
 
             return $period;
-        });
+        }, 3);
     }
 
     /** @param list<int> $ids
@@ -112,7 +112,7 @@ final class IndicatorSourcePolicies
         if ($versions->count() !== count($ids)) {
             $this->invalid('Choose validated contribution definitions.');
         }
-        $records = StrategicContribution::query()->where('organization_id', $organization->id)->whereIn('id', $versions->pluck('contribution_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        $records = StrategicContribution::query()->where('organization_id', $organization->id)->whereIn('id', $versions->pluck('contribution_id'))->get()->keyBy('id');
         $kind = $reducer === 'ratio' ? 'ratio' : 'scalar';
         $scope = null;
         $keys = [];
@@ -125,7 +125,6 @@ final class IndicatorSourcePolicies
                 || $version->starts->toDateString() > $start || $version->ends->toDateString() < $end) {
                 $this->invalid('Choose compatible candidate results that cover this reporting window.');
             }
-            $this->windows->assertUsable($record, $version->id, $start, $end);
             if ($scope !== null && $scope !== $record->scope) {
                 $this->invalid('Use one non-overlapping level of contributions.');
             }
@@ -158,6 +157,13 @@ final class IndicatorSourcePolicies
                 }
             }
         }
+
+        // Reject overlapping/ancestor scopes before acquiring multiple root locks.
+        // Root identities and validated version contents are immutable.
+        $definitionIds = array_column($allocations, 'definition_id', 'contribution_id');
+        StrategicContribution::query()->where('organization_id', $organization->id)->whereIntegerInRaw('id', array_keys($definitionIds))
+            ->orderBy('id')->lockForUpdate()->get();
+        $this->windows->assertUsableMany($organization->id, $definitionIds, $start, $end);
 
         return $allocations;
     }

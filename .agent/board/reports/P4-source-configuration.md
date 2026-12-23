@@ -16,3 +16,10 @@
 ## Remaining
 
 All real provider/deployment permissions, P5–P8 and M0–M6 remain separate. No historical source rewrite, continuous-scope claim, production or provider credentials.
+
+### Independent-review corrections
+
+- Oversized numeric KPI route IDs now return 404 for managers, rather than a PHP argument overflow.
+- Source/calculation controls use the shared searchable, keyboard-operable v11 Combobox. Non-overlapping scopes are checked before ordered multi-root locks; exact-period allocation validation uses three bulk queries independent of 1, 25 or 100 allocation IDs. Transaction deadlocks can retry.
+- Actual Chromium contribution journey: configure two separate unit ratio allocations in the shared controls, validate a newer North definition, submit both due pinned Version 1 check-ins (9/10 and 45/90), validate as the separate reviewer, then verify 54.0%, 2/2 validated and no private checklist note in Direction. No browser errors. All used synthetic records.
+- Focused SQLite rerun 37/619; full hosted checks and independent exact review gate the revised head.

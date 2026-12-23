@@ -2,6 +2,7 @@ import { useT } from '@/lib/i18n';
 import { useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/v11/Button';
+import { Combobox } from '@/components/v11/Controls';
 import { DateField } from '@/components/v11/DateField';
 import { HelpTip } from '@/components/v11/HelpTip';
 import { type KpiItem } from './types';
@@ -198,12 +199,14 @@ export function IndicatorSourceForm({
             <div className="dir-form-row">
                 <label className="dir-field">
                     {t('Source')}
-                    <select
-                        className="dir-input"
-                        aria-label={t('Source')}
+                    <Combobox
+                        label={t('Source')}
                         value={source}
-                        onChange={(e) => {
-                            const next = e.target.value;
+                        options={Object.keys(options).map((v) => ({
+                            label: sourceLabel(v),
+                            value: v,
+                        }))}
+                        onChange={(next) => {
                             resetChoices();
                             form.setData((d) => ({
                                 ...d,
@@ -213,23 +216,19 @@ export function IndicatorSourceForm({
                                 definition_ids: [],
                             }));
                         }}
-                    >
-                        {Object.keys(options).map((v) => (
-                            <option key={v} value={v}>
-                                {sourceLabel(v)}
-                            </option>
-                        ))}
-                    </select>
+                    />
                 </label>
                 <label className="dir-field">
                     {t('Calculation')}
-                    <select
-                        className="dir-input"
-                        aria-label={t('Calculation')}
+                    <Combobox
+                        label={t('Calculation')}
                         value={reducer}
-                        onChange={(e) => {
+                        options={(options[source] ?? []).map((v) => ({
+                            label: reducerLabel(v),
+                            value: v,
+                        }))}
+                        onChange={(next) => {
                             resetChoices();
-                            const next = e.target.value;
                             form.setData((d) => ({
                                 ...d,
                                 reducer: next,
@@ -237,13 +236,7 @@ export function IndicatorSourceForm({
                                 definition_ids: [],
                             }));
                         }}
-                    >
-                        {(options[source] ?? []).map((v) => (
-                            <option key={v} value={v}>
-                                {reducerLabel(v)}
-                            </option>
-                        ))}
-                    </select>
+                    />
                 </label>
             </div>
             {source !== 'manual' && (

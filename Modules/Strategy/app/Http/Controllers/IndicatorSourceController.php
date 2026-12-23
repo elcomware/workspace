@@ -18,9 +18,10 @@ final class IndicatorSourceController
 {
     public function __construct(private readonly ContributionScope $scopes) {}
 
-    public function choices(Request $request, Organization $organization, int $kpi, IndicatorSourceChoices $choices): JsonResponse
+    public function choices(Request $request, Organization $organization, string $kpi, IndicatorSourceChoices $choices): JsonResponse
     {
         $this->manager($request, $organization);
+        $kpi = $this->positiveId($kpi);
         $indicator = Indicator::query()->where('organization_id', $organization->id)->whereKey($kpi)->whereHas('objective', fn ($q) => $q->where('organization_id', $organization->id)->whereNull('archived_at'))->firstOrFail();
         $data = $request->validate(['source' => ['required', 'in:key_result,contribution'], 'reducer' => ['required', 'in:latest,single,sum,ratio'], 'period_start' => ['required', 'date_format:Y-m-d'], 'period_end' => ['required', 'date_format:Y-m-d', 'after_or_equal:period_start'], 'search' => ['nullable', 'string', 'max:120'], 'page' => ['nullable', 'integer', 'min:1', 'max:10000']]);
         $year = (string) $indicator->objective()->with('annualPlan')->firstOrFail()->annualPlan->year;
@@ -31,13 +32,22 @@ final class IndicatorSourceController
         return response()->json($choices->read($indicator, $data['source'], $data['reducer'], $data['period_start'], $data['period_end'], $data['search'] ?? '', (int) ($data['page'] ?? 1)))->header('Cache-Control', 'private, no-store');
     }
 
-    public function store(Request $request, Organization $organization, int $kpi, IndicatorSourcePolicies $policies): RedirectResponse
+    public function store(Request $request, Organization $organization, string $kpi, IndicatorSourcePolicies $policies): RedirectResponse
     {
         $manager = $this->manager($request, $organization);
+        $kpi = $this->positiveId($kpi);
         $policies->configure($organization, $manager, $kpi, $request->except('_token'));
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Reporting source saved')]);
 
         return back();
+    }
+
+    private function positiveId(string $value): int
+    {
+        $id = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        abort_if($id === false, 404);
+
+        return $id;
     }
 
     private function manager(Request $request, Organization $organization): Membership

@@ -27,10 +27,12 @@ use Modules\Strategy\Models\Measurement;
 use Modules\Strategy\Models\Objective;
 use Modules\Strategy\Models\Stakeholder;
 use Modules\Strategy\Models\StakeholderInterest;
+use Modules\Strategy\Models\StrategicContribution;
 use Modules\Strategy\Models\StrategicPlan;
 use Modules\Strategy\Services\AuthoritativeIndicatorReadings;
 use Modules\Strategy\Services\ContributionCheckins;
 use Modules\Strategy\Services\ContributionDefinitions;
+use Modules\Strategy\Services\ContributionReportingWindows;
 use Modules\Strategy\Services\ContributionScope;
 use Modules\Strategy\Services\ContributionWorkspace;
 use Modules\Strategy\Services\DirectionDashboardData;
@@ -87,6 +89,10 @@ it('uses an explicit disjoint validated contribution source and never counts pen
     expect(DB::table('indicator_source_periods')->where('organization_id', $org->id)->count())->toBe(0);
     $endpoint = '/work/'.$org->slug.'/strategy/kpis/'.$indicator->id;
     $query = http_build_query(['source' => 'contribution', 'reducer' => 'ratio', 'period_start' => $start, 'period_end' => $end]);
+    $oversized = '/work/'.$org->slug.'/strategy/kpis/9999999999999999999999999999999';
+    $this->actingAs($founder->user)->getJson($oversized.'/source-choices?'.$query)->assertNotFound();
+    $this->postJson($oversized.'/source-periods', $configure)->assertNotFound();
+
     $this->actingAs($outsider->user)->getJson($endpoint.'/source-choices?'.$query)->assertForbidden();
     $this->postJson($endpoint.'/source-periods', $configure)->assertForbidden();
     $this->actingAs($founder->user)->getJson($endpoint.'/source-choices?'.$query)->assertOk()->assertJsonPath('more', false)->assertJsonFragment(['id' => $a->id])->assertJsonMissing(['id' => $support->id]);
@@ -173,6 +179,30 @@ it('uses an explicit disjoint validated contribution source and never counts pen
     $mixed = app(DirectionDashboardData::class)->forOrganization($org, $founder);
     $mixedItem = collect($mixed['direction']['annualKpis'])->firstWhere('id', $indicator->id);
     expect($mixedItem['actual'])->toBeNull()->and($mixedItem['quarterlyActuals']['Q4'])->toBeNull()->and($mixedItem['measurements'])->toHaveCount(2);
+    // The exact-period pin validator makes three SELECTs regardless of allocation count.
+    $batch = [];
+    $original = StrategicContribution::query()->where('organization_id', $org->id)->findOrFail($a->getAttribute('contribution_id'));
+    for ($i = 0; $i < 100; $i++) {
+        $unit = Unit::create(['organization_id' => $org->id, 'name' => 'Test department '.$i, 'code' => 'TEST'.$i]);
+        $rootCopy = $original->replicate();
+        $rootCopy->unit_id = $unit->id;
+        $rootCopy->save();
+        $definitionCopy = $a->replicate();
+        $definitionCopy->setAttribute('contribution_id', $rootCopy->id);
+        $definitionCopy->save();
+        $batch[$rootCopy->id] = $definitionCopy->id;
+    }
+    $windowValidator = app(ContributionReportingWindows::class);
+    DB::enableQueryLog();
+    try {
+        foreach ([1, 25, 100] as $size) {
+            DB::flushQueryLog();
+            $windowValidator->assertUsableMany($org->id, array_slice($batch, 0, $size, true), '2026-12-01', '2026-12-20');
+            expect(count(DB::getQueryLog()))->toBe(3);
+        }
+    } finally {
+        DB::disableQueryLog();
+    }
     $extra = [];
     for ($i = 0; $i < 499; $i++) {
         $extra[] = Indicator::create(['organization_id' => $org->id, 'objective_id' => $objective->id, 'name' => 'Additional '.$i, 'unit' => '%', 'baseline' => '30', 'target' => '65', 'direction' => 'increase', 'cadence' => 'monthly'])->id;
