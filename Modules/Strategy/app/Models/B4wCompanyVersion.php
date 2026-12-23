@@ -14,13 +14,17 @@ use LogicException;
  * @property array<string,mixed> $configuration
  * @property list<int> $available_anchors
  * @property array<string,mixed>|null $presentation_policy
+ * @property string|null $presentation_reason
  */
 final class B4wCompanyVersion extends Model
 {
     public $timestamps = false;
 
     /** @var list<string> */
-    protected $fillable = ['organization_id', 'plan_id', 'year', 'revision', 'previous_id', 'recorded_by', 'configuration', 'available_anchors', 'presentation_policy'];
+    protected $fillable = ['organization_id', 'plan_id', 'year', 'revision', 'previous_id', 'recorded_by', 'configuration', 'available_anchors', 'presentation_policy', 'presentation_reason'];
+
+    /** @var list<string> */
+    protected $hidden = ['presentation_reason'];
 
     /** @return array<string,string> */
     protected function casts(): array

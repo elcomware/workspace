@@ -14,6 +14,7 @@ import {
     UsersRound,
 } from 'lucide-react';
 import { useState } from 'react';
+import { B4wAttainmentEditor } from '../../Components/strategy/B4wAttainmentEditor';
 import '../../../css/strategy.css';
 
 const pillars = ['people', 'process', 'purpose'] as const;
@@ -78,6 +79,7 @@ type Props = {
     years: number[];
     history: { id: number; revision: number }[];
     assessment: Assessment | null;
+    currentRule: { id: number; revision: number } | null;
 };
 const pillarMeta = {
     people: { label: 'B4W People', icon: UsersRound },
@@ -101,6 +103,7 @@ export default function B4wCompanyScorecard({
     years,
     history,
     assessment,
+    currentRule,
 }: Props) {
     const { t } = useT();
     const fmt = useFormat();
@@ -215,6 +218,15 @@ export default function B4wCompanyScorecard({
                     </p>
                 )}
             </Panel>
+            {currentRule !== null && (
+                <B4wAttainmentEditor
+                    key={currentRule.id}
+                    url={view}
+                    year={year}
+                    version={currentRule.id}
+                    thresholds={five?.thresholds ?? null}
+                />
+            )}
             {assessment === null ? (
                 <Panel title={t('No B4W rules for this year')}>
                     <p>{t('Choose a year with recorded scorecard rules.')}</p>
