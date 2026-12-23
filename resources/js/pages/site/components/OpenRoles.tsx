@@ -83,11 +83,13 @@ function Application({
             }
             setError(
                 t(
-                    response.status === 409
-                        ? 'The workspace is busy. Please submit again.'
-                        : response.status === 413
-                          ? 'Please shorten your answers.'
-                          : 'Check your details, the deadline and whether you have already applied for this role.',
+                    response.status === 429
+                        ? 'Too many attempts. Wait a moment and try again. Your answers are still here.'
+                        : response.status === 409
+                          ? 'The workspace is busy. Please submit again.'
+                          : response.status === 413
+                            ? 'Please shorten your answers.'
+                            : 'Check your details, the deadline and whether you have already applied for this role.',
                 ),
             );
         } catch {

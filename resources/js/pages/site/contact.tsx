@@ -420,6 +420,14 @@ export default function BriefPage({ lang, path, contact }: SitePageProps) {
                                     )}
                                 </p>
                             </div>
+                            <div id="brief-rate-limit" hidden>
+                                <p tabIndex={-1} role="alert">
+                                    {t(
+                                        'Too many attempts. Wait a moment and try again. Your answers are still here.',
+                                        'Trop de tentatives. Patientez un instant puis réessayez. Vos réponses sont conservées.',
+                                    )}
+                                </p>
+                            </div>
                             <div id="brief-conflict" hidden>
                                 <p tabIndex={-1} role="alert">
                                     {t(

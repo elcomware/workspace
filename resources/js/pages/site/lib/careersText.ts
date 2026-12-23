@@ -117,6 +117,11 @@ const copy: Record<string, [string, string]> = {
         'La connexion a été interrompue. Vos réponses sont toujours affichées.',
         'انقطع الاتصال. ما زالت بياناتكم هنا.',
     ],
+    'Too many attempts. Wait a moment and try again. Your answers are still here.':
+        [
+            'Trop de tentatives. Patientez un instant puis réessayez. Vos réponses sont conservées.',
+            'محاولات كثيرة. يرجى الانتظار قليلاً ثم المحاولة مجدداً. ما زالت إجاباتكم محفوظة.',
+        ],
     'The workspace is busy. Please submit again.': [
         'L’espace est occupé. Veuillez renvoyer votre candidature.',
         'مساحة العمل مشغولة. يرجى إعادة الإرسال.',
