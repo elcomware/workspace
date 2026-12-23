@@ -60,6 +60,7 @@ function buildSections(
     canManagePeople: boolean,
     canAssignTasks: boolean,
     canManageControls: boolean,
+    canManageEntities: boolean,
     canManageClientSpaces: boolean,
     canReadFinance: boolean,
     canViewProcessHealth: boolean,
@@ -131,12 +132,16 @@ function buildSections(
                     href: work('strategy', 'units'),
                     icon: Building2,
                 },
-                {
-                    key: 'legal-entities',
-                    label: t('Legal entities'),
-                    href: org ? `/work/${org}/access/entities` : '/work',
-                    icon: Landmark,
-                },
+                ...(org && canManageEntities
+                    ? [
+                          {
+                              key: 'legal-entities',
+                              label: t('Legal entities'),
+                              href: work('access/entities'),
+                              icon: Landmark,
+                          },
+                      ]
+                    : []),
                 {
                     key: 'reports',
                     label: t('Reporting'),
@@ -506,12 +511,16 @@ function buildSections(
                     href: org ? `/work/${org}/access/numbering` : '/work',
                     icon: Hash,
                 },
-                {
-                    key: 'country-rules',
-                    label: t('Country rules'),
-                    href: work('jurisdictions'),
-                    icon: Scale,
-                },
+                ...(org && canReadFinance
+                    ? [
+                          {
+                              key: 'country-rules',
+                              label: t('Country rules'),
+                              href: work('jurisdictions'),
+                              icon: Scale,
+                          },
+                      ]
+                    : []),
             ],
         },
     ];
@@ -541,11 +550,12 @@ export function staffNavigation(
         workspace.navigation?.canManagePeople ?? false,
         workspace.navigation?.canAssignTasks ?? false,
         workspace.navigation?.canManageControls ?? false,
+        workspace.navigation?.canManageEntities ?? false,
         workspace.navigation?.canManageClientSpaces ?? false,
         workspace.navigation?.canReadFinance ?? false,
         workspace.navigation?.canViewProcessHealth ?? false,
         url,
-    );
+    ).filter((section) => section.links.length > 0);
     if (!org)
         for (const section of sections)
             for (const link of section.links)
