@@ -176,6 +176,13 @@ it('uses an explicit disjoint validated contribution source and never counts pen
     $rows = $reader->series($org->id, [$indicator->id], '2026-01-01', '2026-12-31')[$indicator->id];
     expect($rows)->toHaveCount(2)->and($rows[0]['actual'])->toBe('45.000000')->and($rows[0]['numerator'])->toBe('45.000000')->and($rows[0]['denominator'])->toBe('100.000000')
         ->and($rows[1]['actual'])->toBe('0.000000')->and(json_encode($rows))->not->toContain('Private checklist note');
+    $traced = $reader->series($org->id, [$indicator->id], '2026-01-01', '2026-12-31', true)[$indicator->id];
+    $krCheckin = KeyResultCheckin::query()->where('organization_id', $org->id)->where('key_result_id', $kr->id)->whereDate('observed_on', '2026-12-22')->firstOrFail();
+    expect($rows[0])->not->toHaveKey('observations')
+        ->and(collect($traced[0]['observations'])->pluck('id')->sort()->values()->all())->toBe(collect([$corrected->id, $be->id])->sort()->values()->all())
+        ->and(collect($traced[0]['observations'])->firstWhere('id', $corrected->id))->toMatchArray(['kind' => 'contribution_checkin', 'revision' => $corrected->revision, 'numerator' => '0.000000', 'denominator' => '10.000000'])
+        ->and($traced[1]['observations'])->toBe([['kind' => 'key_result_checkin', 'id' => $krCheckin->id, 'revision' => null, 'observed_on' => '2026-12-22', 'value' => '0.000000', 'numerator' => null, 'denominator' => null]])
+        ->and(json_encode($traced))->not->toContain('Private checklist note');
     $mixed = app(DirectionDashboardData::class)->forOrganization($org, $founder);
     $mixedItem = collect($mixed['direction']['annualKpis'])->firstWhere('id', $indicator->id);
     expect($mixedItem['actual'])->toBeNull()->and($mixedItem['quarterlyActuals']['Q4'])->toBeNull()->and($mixedItem['measurements'])->toHaveCount(2);
