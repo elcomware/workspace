@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use Modules\Performance\Http\Controllers\AnnualReviewController;
 use Modules\Performance\Http\Controllers\PerformanceController;
+use Modules\Performance\Http\Controllers\QuestionnaireWorkbenchController;
 use Modules\Performance\Http\Controllers\ReviewTemplateController;
 
 Route::middleware(['auth', 'verified', 'org.member'])
@@ -12,6 +13,15 @@ Route::middleware(['auth', 'verified', 'org.member'])
         Route::get('/', [PerformanceController::class, 'index'])->name('index');
         Route::get('/review-roster', [PerformanceController::class, 'reviewRoster'])->name('reviews.roster');
         Route::post('/review-roster', [PerformanceController::class, 'confirmRoster'])->name('reviews.roster.confirm');
+        Route::prefix('questionnaires')->name('questionnaires.')->controller(QuestionnaireWorkbenchController::class)->group(function (): void {
+            Route::get('/manage', 'manage')->name('manage');
+            Route::post('/manage/cycles', 'createCycle')->name('cycle');
+            Route::post('/manage/confirm', 'confirm')->name('confirm');
+            Route::post('/manage/launch', 'launch')->name('launch');
+            Route::get('/assignments', 'assignments')->name('assignments');
+            Route::get('/assignments/{assignment}', 'assignment')->where('assignment', '[1-9][0-9]{0,17}')->name('assignment');
+            Route::post('/assignments/{assignment}', 'submit')->where('assignment', '[1-9][0-9]{0,17}')->name('submit');
+        });
         Route::get('/templates', [ReviewTemplateController::class, 'index'])->name('templates.index');
         Route::post('/templates/preview-answer', [ReviewTemplateController::class, 'previewAnswer'])->name('templates.preview-answer');
         Route::post('/templates', [ReviewTemplateController::class, 'store'])->name('templates.store');

@@ -39,8 +39,12 @@ function safeLink(input: string): string | null {
 /** Lazy-loaded sample answer; uses the same strict JSON format as future review responses. */
 export default function ReviewRichTextEditor({
     endpoint,
+    label,
+    onAnswer,
 }: {
-    endpoint: string;
+    endpoint?: string;
+    label?: string;
+    onAnswer?: (content: JSONContent | undefined) => void;
 }) {
     const { t } = useT();
     const [linkOpen, setLinkOpen] = useState(false);
@@ -74,18 +78,19 @@ export default function ReviewRichTextEditor({
         shouldRerenderOnTransaction: true,
         editorProps: {
             attributes: {
-                'aria-label': t('Rich-text sample answer'),
+                'aria-label': label ?? t('Rich-text sample answer'),
                 'aria-multiline': 'true',
                 role: 'textbox',
             },
         },
-        onUpdate: () => {
+        onUpdate: ({ editor }) => {
+            onAnswer?.(editor.isEmpty ? undefined : editor.getJSON());
             setVerified(false);
             setError('');
         },
     });
     const verify = async () => {
-        if (!editor || busy) return;
+        if (!editor || busy || !endpoint) return;
         setBusy(true);
         editor.setEditable(false, false);
         setError('');
@@ -183,10 +188,12 @@ export default function ReviewRichTextEditor({
     ];
     return (
         <div className="suite-card suite">
-            <div className="suite-head">
-                <h3>{t('Rich-text sample answer')}</h3>
-                <span className="suite-muted">{t('Preview only')}</span>
-            </div>
+            {endpoint && (
+                <div className="suite-head">
+                    <h3>{t('Rich-text sample answer')}</h3>
+                    <span className="suite-muted">{t('Preview only')}</span>
+                </div>
+            )}
             <div
                 className="suite-row"
                 role="group"
@@ -257,15 +264,17 @@ export default function ReviewRichTextEditor({
                     {t('Sample format verified')}
                 </p>
             )}
-            <div className="suite-row">
-                <Button
-                    loading={busy}
-                    disabled={busy}
-                    onClick={() => void verify()}
-                >
-                    {t('Verify sample answer')}
-                </Button>
-            </div>
+            {endpoint && (
+                <div className="suite-row">
+                    <Button
+                        loading={busy}
+                        disabled={busy}
+                        onClick={() => void verify()}
+                    >
+                        {t('Verify sample answer')}
+                    </Button>
+                </div>
+            )}
         </div>
     );
 }
