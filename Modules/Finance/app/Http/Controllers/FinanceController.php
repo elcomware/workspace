@@ -32,7 +32,7 @@ final class FinanceController
         $membership = $request->attributes->get('active_membership');
         $entity = $this->entities->current($request, $organization);
         // The cash bridge is a read of the posted books, including an unprepared entity.
-        if ($request->input('section') !== 'reports' || $request->input('view') !== 'cash-bridge') {
+        if ($request->input('section') !== 'reports' || ! in_array($request->input('view'), ['cash-bridge', 'cash-scenario'], true)) {
             $this->entities->prepare($organization, $entity);
         }
 

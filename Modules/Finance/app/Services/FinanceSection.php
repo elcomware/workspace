@@ -101,7 +101,7 @@ final class FinanceSection
     {
         $org = $organization->id;
         $requestedView = $request->input('view');
-        $reportView = is_string($requestedView) && in_array($requestedView, ['income', 'balance', 'cash-flow', 'cash-bridge', 'health', 'projects', 'ratios', 'postings'], true) ? $requestedView : 'income';
+        $reportView = is_string($requestedView) && in_array($requestedView, ['income', 'balance', 'cash-flow', 'cash-bridge', 'cash-scenario', 'health', 'projects', 'ratios', 'postings'], true) ? $requestedView : 'income';
 
         return match ($section) {
             'overview' => $this->overview->forEntity(
