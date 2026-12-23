@@ -559,6 +559,12 @@ export default function QuestionnaireManage({
                 </ul>
                 {summary && (
                     <>
+                        <Link
+                            className="qw-link"
+                            href={base + '/assignments?cycle=' + selectedCycle}
+                        >
+                            {t('Questionnaire assignments')}
+                        </Link>
                         <ul className="qw-rows">
                             {summary.items.map((row) => (
                                 <li key={row.launch_id}>
