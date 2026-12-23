@@ -8,7 +8,7 @@ Portfolio list reads must use the visible admitted project IDs. Scope charter, a
 
 | Check                          | Real evidence                                                                                                                                                                |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Scoped Finance test-first      | Red undefined scoped API, green positive posted/draft/reversal evidence, SQLite 1/13.                                                                                        |
+| Scoped Finance test-first      | Red undefined scoped API, green positive posted/draft/offsetting-credit evidence, SQLite 1/13.                                                                               |
 | Portfolio scope test-first     | Red 14 assertions, charter SELECT had no project ID constraint. Green normalized metrics, positive 10 time + 21.5 expense + 50 adjustment, title access, empty-scope no SQL. |
 | Detail-only eager test-first   | Red 44 assertions, populated project-member query on ordinary list.                                                                                                          |
 | SQLite list/graph/cost/setup   | 5 passed, 199 assertions; bounded cost suite 4/82.                                                                                                                           |
@@ -17,7 +17,7 @@ Portfolio list reads must use the visible admitted project IDs. Scope charter, a
 | Scoped Pint                    | Passed (formatting applied).                                                                                                                                                 |
 | Actual Chromium                | EN1440 light and FR390 dark ordinary and selected project navigation, filtered-out live finder task, keyboard/focus and no global horizontal overflow or page errors.        |
 
-Independent source review approved the scope, compatibility and existing list consumers. Whole repository exact CI and matched HTTP performance rerun are still required.
+Independent source review approved the scope, compatibility and existing list consumers. Whole repository exact CI remains required. Matched exact candidate HTTP rerun completed.
 
 ## Screenshots
 
@@ -33,7 +33,7 @@ No migrations or seeders. Balanced synthetic posted and draft records isolated t
 
 ## Speed
 
-The scoped expense reader uses one SQL on admitted IDs, none when empty, preserving exact same-day grouped net and title visibility. The portfolio constrains the related queries to the current page instead of hydrating all tenant costs. Five populated detail query families are absent on ordinary list and present on selected detail in the regression. The 10,000-project measured graph candidate previously had 35 SQL and 20-client p95 370.258 ms; verify exact new candidate with the same tier. No unverified claim of 30-query or latency target. Other workload scale, soak and release acceptance remain open.
+The scoped expense reader uses one SQL on admitted IDs, none when empty, preserving exact same-day grouped net and title visibility. The portfolio constrains the related queries to the current page instead of hydrating all tenant costs. Five populated detail query families are absent on ordinary list and present on selected detail in the regression. The 10,000-project measured graph candidate previously had 35 SQL and 20-client p95 370.258 ms; exact candidate `7d62fd1788419697befd9a61e69c6b50dae2540a` at same 10,000 rows, OPcache active, 300/300 timed requests succeeded; 1/5/20-client p95 87.308 / 113.614 / 298.698 ms, SQL 35→33, body unchanged 12,975 bytes at 20. The 5 populated family deletions are tested; only two of them produced queries in the synthetic benchmark. The 30-query target remains open despite passing the local latency target. Other workload scale, soak and release acceptance remain open.
 
 ## Questions and gaps
 
