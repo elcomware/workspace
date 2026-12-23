@@ -6,6 +6,7 @@ use App\Contracts\Access\Approvals;
 use App\Contracts\Access\LegalEntities;
 use App\Contracts\Access\LegalEntitySummary;
 use App\Contracts\Access\OrganizationProvisioning;
+use App\Contracts\Finance\ClientInvoices;
 use App\Contracts\Workspace\PriorityContext;
 use App\Models\Membership;
 use App\Models\Organization;
@@ -255,6 +256,154 @@ final class IssuedInvoiceTaxBillingReadTest extends TestCase
         }
     }
 
+    public function test_client_reader_does_not_expose_frozen_or_malformed_allocation_amounts(): void
+    {
+        [, $org, $actor, $entity] = $this->fixture();
+        $frozen = $this->invoice($org, $actor, $entity);
+        $this->frozenFixture($org, $actor, $entity, $frozen);
+        $legacy = $this->invoice($org, $actor, $entity, 'TEST-PORTAL-LEGACY');
+        $legacy->forceFill(['status' => 'issued', 'reference' => 'LEGACY-PORTAL', 'account_id' => $frozen->account_id, 'project_id' => $frozen->project_id])->save();
+        $legacy->lines()->update(['quantity' => '1', 'unit_price' => '100.0000', 'tax_rate' => '0']);
+        $payment = DB::table('payments')->insertGetId([
+            'organization_id' => $org->id, 'account_id' => $frozen->account_id, 'reference' => 'SYNTHETIC-PORTAL-RECEIPT',
+            'currency' => $legacy->currency, 'paid_on' => '2026-06-10', 'method' => 'bank', 'amount' => '60.0000',
+        ]);
+        DB::table('allocations')->insert([
+            'organization_id' => $org->id, 'payment_id' => $payment, 'invoice_id' => $legacy->id, 'amount' => '30.0000',
+        ]);
+        $client = app(ClientInvoices::class);
+        $read = fn () => collect($client->issued($org->id, $frozen->account_id, (int) $frozen->project_id))->keyBy('id');
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        try {
+            $rows = $read();
+            $queries = DB::getQueryLog();
+        } finally {
+            DB::disableQueryLog();
+        }
+        $this->assertCount(2, $rows);
+        $this->assertSame('unavailable', $rows[(string) $frozen->id]->amountState ?? null);
+        $this->assertNull($rows[(string) $frozen->id]->amount);
+        $this->assertNull($rows[(string) $frozen->id]->balance);
+        $this->assertSame([], $rows[(string) $frozen->id]->lines);
+        $this->assertSame([], $rows[(string) $frozen->id]->receipts);
+        $this->assertSame('Unavailable', $rows[(string) $frozen->id]->status);
+        $this->assertSame('legacy', $rows[(string) $legacy->id]->amountState);
+        $this->assertSame(100.0, $rows[(string) $legacy->id]->amount);
+        $this->assertSame(70.0, $rows[(string) $legacy->id]->balance);
+        $this->assertSame([['reference' => 'SYNTHETIC-PORTAL-RECEIPT', 'paid' => '2026-06-10', 'method' => 'bank', 'amount' => 30.0]], $rows[(string) $legacy->id]->receipts);
+        $this->assertSame([], $client->issued($org->id, $frozen->account_id, (int) $frozen->project_id + 1000));
+        foreach ($queries as $query) {
+            $this->assertMatchesRegularExpression('/^select\\b/i', ltrim($query['query']));
+        }
+        $markerQueries = array_values(array_filter($queries, static fn (array $query): bool => str_contains($query['query'], '"issued_invoice_tax_snapshots"')));
+        $this->assertCount(1, $markerQueries);
+        $this->assertCount(1, array_filter($queries, static fn (array $query): bool => str_contains($query['query'], 'as allocated_total')));
+        $this->assertMatchesRegularExpression('/^select "invoice_id" from /i', ltrim($markerQueries[0]['query']));
+        $this->assertStringNotContainsString('Fictional source', json_encode($rows, JSON_THROW_ON_ERROR));
+
+        foreach ([
+            ['currency' => $legacy->currency === 'EUR' ? 'USD' : 'EUR'],
+            ['currency' => $legacy->currency, 'amount' => '10.0000'],
+        ] as $badPayment) {
+            DB::table('payments')->where('id', $payment)->update($badPayment);
+            $row = $read()[(string) $legacy->id];
+            $this->assertSame('unavailable', $row->amountState);
+            $this->assertSame('Unavailable', $row->status);
+            $this->assertNull($row->amount);
+            $this->assertNull($row->balance);
+            $this->assertSame([], $row->lines);
+            $this->assertSame([], $row->receipts);
+        }
+    }
+
+    public function test_client_read_validates_payment_wide_totals_without_exposing_other_project_allocations(): void
+    {
+        [, $org, $actor, $entity] = $this->fixture();
+        $one = $this->invoice($org, $actor, $entity, 'TEST-PORTAL-ONE');
+        $two = $this->invoice($org, $actor, $entity, 'TEST-PORTAL-TWO', $one->account_id);
+        $one->forceFill(['status' => 'issued', 'reference' => 'PORTAL-ONE'])->save();
+        $two->forceFill(['status' => 'issued', 'reference' => 'PORTAL-TWO'])->save();
+        $this->assertNotSame($one->project_id, $two->project_id);
+        foreach ([$one, $two] as $i) {
+            $i->lines()->update(['quantity' => '1', 'unit_price' => '100.0000', 'tax_rate' => '0']);
+        }
+        $payment = DB::table('payments')->insertGetId([
+            'organization_id' => $org->id, 'account_id' => $one->account_id, 'reference' => 'SYNTHETIC-SHARED-RECEIPT',
+            'currency' => $one->currency, 'paid_on' => '2026-06-10', 'method' => 'bank', 'amount' => '60.0000',
+        ]);
+        foreach ([$one, $two] as $i) {
+            DB::table('allocations')->insert(['organization_id' => $org->id, 'payment_id' => $payment, 'invoice_id' => $i->id, 'amount' => '30.0000']);
+        }
+        $reader = app(ClientInvoices::class);
+        $row = static fn (Invoice $i) => $reader->issued($org->id, $i->account_id, (int) $i->project_id)[0];
+        foreach ([$one, $two] as $i) {
+            $this->assertSame('legacy', $row($i)->amountState);
+            $this->assertSame(70.0, $row($i)->balance);
+            $this->assertSame([30.0], array_column($row($i)->receipts, 'amount'));
+            $this->assertSame($i->reference, $row($i)->reference);
+        }
+        DB::table('allocations')->where('payment_id', $payment)->update(['amount' => '40.0000']);
+        foreach ([$one, $two] as $i) {
+            $this->assertSame('unavailable', $row($i)->amountState);
+            $this->assertSame([], $row($i)->receipts);
+        }
+        DB::table('allocations')->where('payment_id', $payment)->where('invoice_id', $two->id)->update([
+            'amount' => DB::getDriverName() === 'pgsql' ? 'NaN' : 'not-a-decimal',
+        ]);
+        $this->assertSame('unavailable', $row($one)->amountState);
+        $this->assertSame([], $row($one)->receipts);
+        DB::table('allocations')->where('payment_id', $payment)->where('invoice_id', $two->id)->delete();
+        DB::table('allocations')->where('payment_id', $payment)->update(['amount' => '99999999999.9700']);
+        DB::table('payments')->where('id', $payment)->update(['amount' => '99999999999.9800']);
+        $one->lines()->update(['unit_price' => '99999999999.9600']);
+        $this->assertSame('unavailable', $row($one)->amountState);
+        $one->lines()->update(['unit_price' => '99999999999.9800']);
+        $this->assertSame('legacy', $row($one)->amountState);
+        $this->assertSame(0.01, $row($one)->balance);
+        $one->lines()->update(['unit_price' => '9999999999999999.9900']);
+        $this->assertSame('unavailable', $row($one)->amountState);
+    }
+
+    public function test_client_read_refuses_malformed_stored_decimals_without_throwing(): void
+    {
+        [, $org, $actor, $entity] = $this->fixture();
+        $invoice = $this->invoice($org, $actor, $entity, 'MALFORMED-PORTAL');
+        $invoice->forceFill(['status' => 'issued', 'reference' => 'MALFORMED-PORTAL'])->save();
+        $payment = DB::table('payments')->insertGetId([
+            'organization_id' => $org->id, 'account_id' => $invoice->account_id, 'reference' => 'MALFORMED-RECEIPT',
+            'currency' => $invoice->currency, 'paid_on' => '2026-06-10', 'method' => 'bank', 'amount' => '60.0000',
+        ]);
+        DB::table('allocations')->insert(['organization_id' => $org->id, 'payment_id' => $payment, 'invoice_id' => $invoice->id, 'amount' => '30.0000']);
+        $read = fn () => app(ClientInvoices::class)->issued($org->id, $invoice->account_id, (int) $invoice->project_id)[0];
+        $this->assertSame('legacy', $read()->amountState);
+        $invalid = DB::getDriverName() === 'pgsql' ? ['NaN'] : ['not-a-decimal', '0.00001', '0'];
+        foreach ($invalid as $value) {
+            DB::table('allocations')->where('payment_id', $payment)->update(['amount' => $value]);
+            $this->assertSame('unavailable', $read()->amountState);
+            $this->assertSame([], $read()->receipts);
+            DB::table('allocations')->where('payment_id', $payment)->update(['amount' => '30.0000']);
+            DB::table('payments')->where('id', $payment)->update(['amount' => $value]);
+            $this->assertSame('unavailable', $read()->amountState);
+            $this->assertNull($read()->balance);
+            DB::table('payments')->where('id', $payment)->update(['amount' => '60.0000']);
+        }
+        foreach (DB::getDriverName() === 'pgsql' ? ['NaN'] : ['not-a-decimal', '1.00001'] as $value) {
+            foreach (DB::getDriverName() === 'pgsql' ? ['unit_price', 'quantity'] : ['unit_price', 'tax_rate', 'quantity'] as $field) {
+                $fieldValue = $field === 'quantity' && $value === '1.00001' ? '1.0000001' : $value;
+                $invoice->lines()->update([$field => $fieldValue]);
+                $row = $read();
+                $this->assertSame('unavailable', $row->amountState);
+                $this->assertNull($row->amount);
+                $this->assertSame([], $row->lines);
+                $invoice->lines()->update([$field => match ($field) {
+                    'tax_rate' => '0', 'quantity' => '1', default => '100'
+                }]);
+            }
+        }
+    }
+
     /** @return array{int,int} */
     private function frozenFixture(Organization $org, Membership $actor, LegalEntitySummary $entity, Invoice $invoice): array
     {
@@ -301,13 +450,13 @@ final class IssuedInvoiceTaxBillingReadTest extends TestCase
         return [$owner, $org, $actor, $entity];
     }
 
-    private function invoice(Organization $org, Membership $actor, LegalEntitySummary $entity, string $code = 'TEST-REVIEW'): Invoice
+    private function invoice(Organization $org, Membership $actor, LegalEntitySummary $entity, string $code = 'TEST-REVIEW', ?int $accountId = null): Invoice
     {
-        $account = app(CreateAccount::class)->handle($org, $actor, [
+        $accountId ??= app(CreateAccount::class)->handle($org, $actor, [
             'name' => 'Fictional client', 'kind' => 'public', 'status' => 'active', 'website' => null, 'country' => 'TG', 'owner_id' => $actor->id,
-        ]);
+        ])->id;
         $project = app(CreateProject::class)->handle($org, $actor, [
-            'account_id' => $account->id, 'contract_id' => null, 'code' => $code, 'name' => 'Fictional internal work',
+            'account_id' => $accountId, 'contract_id' => null, 'code' => $code, 'name' => 'Fictional internal work',
             'manager_id' => $actor->id, 'status' => 'active', 'starts' => '2026-01-01', 'ends' => '2026-12-31', 'currency' => 'XOF',
         ]);
 

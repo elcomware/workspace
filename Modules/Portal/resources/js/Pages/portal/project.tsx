@@ -14,6 +14,7 @@ import { FilesView } from '../../Components/project/FilesView';
 import { MessagesView } from '../../Components/project/MessagesView';
 import { SupportView } from '../../Components/project/SupportView';
 import { InvoicesView } from '../../Components/project/InvoicesView';
+import { hasAvailableAmounts } from '../../Components/billingDocument';
 import { ProjectOverview } from '../../Components/overview/ProjectOverview';
 import type { Props } from '../../Components/project/types';
 function BrandImage({ src, slot }: { src: string; slot: 'logo' | 'cover' }) {
@@ -64,7 +65,12 @@ export default function ClientProject(props: Props) {
             counts={{
                 files: files.filter((f) => f.status === 'Pending').length,
                 support: tickets.filter((t) => t.status !== 'Resolved').length,
-                invoices: props.invoices.filter((i) => i.balance > 0).length,
+                ...(props.invoices.every(hasAvailableAmounts)
+                    ? {
+                          invoices: props.invoices.filter((i) => i.balance > 0)
+                              .length,
+                      }
+                    : {}),
             }}
         >
             {readOnly && (

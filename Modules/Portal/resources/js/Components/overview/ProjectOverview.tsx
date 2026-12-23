@@ -10,6 +10,7 @@ import { WhatsNew } from './WhatsNew';
 import { OpenPoints } from './OpenPoints';
 import { actionItems, newsItems, openPoints } from './model';
 import type { Props } from '../project/types';
+import { hasAvailableAmounts } from '../billingDocument';
 import './overview.css';
 export function ProjectOverview(props: Props & { url: string }) {
     const { t } = useT();
@@ -60,7 +61,9 @@ export function ProjectOverview(props: Props & { url: string }) {
     const open = tickets
         .filter((t) => t.status !== 'Resolved')
         .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-    const outstanding = invoices.filter((i) => i.balance > 0);
+    const outstanding = invoices.filter(
+        (i) => !hasAvailableAmounts(i) || i.balance > 0,
+    );
     const billing = (
         outstanding.length
             ? [...outstanding].sort((a, b) => a.due.localeCompare(b.due))
@@ -128,21 +131,25 @@ export function ProjectOverview(props: Props & { url: string }) {
                                         <span>
                                             <strong>{invoice.reference}</strong>
                                             <small>
-                                                {invoice.status === 'Paid'
-                                                    ? t('Paid')
-                                                    : t('Due :date', {
-                                                          date: f.date(
-                                                              invoice.due,
-                                                          ),
-                                                      })}
+                                                {!hasAvailableAmounts(invoice)
+                                                    ? t('Unavailable')
+                                                    : invoice.status === 'Paid'
+                                                      ? t('Paid')
+                                                      : t('Due :date', {
+                                                            date: f.date(
+                                                                invoice.due,
+                                                            ),
+                                                        })}
                                             </small>
                                         </span>
                                         <strong>
-                                            {f.money(
-                                                invoice.balance ||
-                                                    invoice.amount,
-                                                invoice.currency,
-                                            )}
+                                            {hasAvailableAmounts(invoice)
+                                                ? f.money(
+                                                      invoice.balance ||
+                                                          invoice.amount,
+                                                      invoice.currency,
+                                                  )
+                                                : t('Amount unavailable')}
                                         </strong>
                                     </Link>
                                 </li>
