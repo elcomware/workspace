@@ -13,6 +13,7 @@ use Illuminate\Support\ServiceProvider;
 use Modules\Media\Console\CreateDemoLibrary;
 use Modules\Media\Console\MediaDoctorCommand;
 use Modules\Media\Console\ReviewLaunchMediaCommand;
+use Modules\Media\Console\ReviewLaunchSlotsCommand;
 use Modules\Media\Models\MediaLibrary;
 use Modules\Media\Policies\MediaLibraryPolicy;
 use Modules\Media\Services\Contracts\AssetDirectory;
@@ -51,7 +52,7 @@ final class MediaServiceProvider extends ServiceProvider
         Gate::policy(MediaLibrary::class, MediaLibraryPolicy::class);
 
         if ($this->app->runningInConsole()) {
-            $commands = [MediaDoctorCommand::class, ReviewLaunchMediaCommand::class];
+            $commands = [MediaDoctorCommand::class, ReviewLaunchMediaCommand::class, ReviewLaunchSlotsCommand::class];
             if ($this->app->environment('local', 'testing')) {
                 $commands[] = CreateDemoLibrary::class;
             }
