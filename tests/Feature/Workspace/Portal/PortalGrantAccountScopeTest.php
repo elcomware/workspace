@@ -7,9 +7,9 @@ use App\Contracts\Sales\ClientContacts;
 use App\Models\Membership;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Delivery\Actions\CreateProject;
-use Modules\Delivery\Actions\UpdateProject;
 use Modules\Finance\Models\Invoice;
 use Modules\Portal\Actions\GrantPortalAccess;
 use Modules\Sales\Actions\CreateAccount;
@@ -45,9 +45,8 @@ final class PortalGrantAccountScopeTest extends TestCase
         $this->get('/portal')->assertInertia(fn (Assert $p) => $p->has('projects', 1));
 
         $project->forceFill(['client_access' => false])->save();
-        app(UpdateProject::class)->handle($org, $actor, $project, [
-            'name' => $project->name, 'account_id' => $newAccount->id, 'manager_id' => $actor->id, 'ends' => null, 'stage' => 'Discover', 'description' => null,
-        ]);
+        // Synthetic imported legacy mismatch: current account transfer now refuses this.
+        DB::table('projects')->where('organization_id', $org->id)->where('id', $project->id)->update(['account_id' => $newAccount->id]);
         $project->refresh()->forceFill(['client_access' => true])->save();
         $invoice = Invoice::create([
             'organization_id' => $org->id, 'account_id' => $newAccount->id, 'project_id' => $project->id,

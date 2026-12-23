@@ -4501,5 +4501,6 @@
     "Invoice amounts are unavailable. Ask the team for details.": "Les montants sont indisponibles. Contactez l’équipe.",
     "The document preview could not be prepared. The billing details are shown below.": "L’aperçu n’a pas pu être créé. Les détails figurent ci-dessous.",
     "Retry preview": "Réessayer l’aperçu",
-    "Document preview loads when JavaScript is available.": "L’aperçu se charge lorsque JavaScript est disponible."
+    "Document preview loads when JavaScript is available.": "L’aperçu se charge lorsque JavaScript est disponible.",
+    "Client history cannot be transferred. Create a new project for the other client.": "L’historique client ne peut pas être transféré. Créez un nouveau projet pour l’autre client."
 }

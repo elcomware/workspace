@@ -13,6 +13,9 @@ use Illuminate\Container\Attributes\Bind;
 #[Bind(NullClientSupport::class)]
 interface ClientSupport
 {
+    /** True only when this module confirms no retained client-facing history for the project. */
+    public function confirmsNoProjectClientHistory(int $organizationId, int $projectId): bool;
+
     /** @return list<ConversationMessage> Client-visible project messages, oldest first. */
     public function conversation(int $organizationId, int $projectId): array;
 

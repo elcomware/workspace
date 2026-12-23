@@ -4,6 +4,12 @@ namespace App\Contracts\Support;
 
 final class NullClientSupport implements ClientSupport
 {
+    public function confirmsNoProjectClientHistory(int $organizationId, int $projectId): bool
+    {
+        // An unavailable module is not proof that its historical records are absent.
+        return false;
+    }
+
     public function conversation(int $organizationId, int $projectId): array
     {
         return [];

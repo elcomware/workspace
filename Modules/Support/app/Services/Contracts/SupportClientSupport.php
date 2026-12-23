@@ -30,6 +30,12 @@ final class SupportClientSupport implements ClientSupport
         private readonly PostMessage $postMessage,
     ) {}
 
+    public function confirmsNoProjectClientHistory(int $organizationId, int $projectId): bool
+    {
+        return ! Thread::query()->where('organization_id', $organizationId)->where('project_id', $projectId)->where('visibility', 'client')->exists()
+            && ! Ticket::query()->where('organization_id', $organizationId)->where('project_id', $projectId)->exists();
+    }
+
     public function conversation(int $organizationId, int $projectId): array
     {
         $staff = Membership::query()->where('organization_id', $organizationId)->pluck('user_id')->all();
