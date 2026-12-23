@@ -44,9 +44,8 @@ const locales: { id: Lang; label: string }[] = [
 ];
 
 export function pairedPath(path: string, code: Lang) {
-    return path === '404'
-        ? '/' + code + '/'
-        : '/' + code + '/' + (path ? path + '/' : '');
+    if (!path || path === '404') return code === 'en' ? '/' : '/fr/';
+    return '/' + code + '/' + path + '/';
 }
 
 function readTheme(): 'light' | 'dark' {
@@ -165,7 +164,7 @@ export function SiteLayout({
     children,
 }: SiteLayoutProps) {
     const t = (en: string, fr: string) => (lang === 'en' ? en : fr);
-    const home = '/' + lang + '/';
+    const home = pairedPath('', lang);
     const studio = path === 'concepts/studio' || !path;
     const mast = useRef<HTMLElement>(null);
     const primary = useRef<HTMLElement>(null);

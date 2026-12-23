@@ -16,7 +16,7 @@ use function Pest\Laravel\withSession;
 uses(TestCase::class, RefreshDatabase::class);
 
 it('renders both public languages and returns a real localized 404', function () {
-    get('/en/')->assertInertia(fn ($page) => $page->component('welcome')->where('lang', 'en'));
+    get('/')->assertInertia(fn ($page) => $page->component('welcome')->where('lang', 'en'));
     get('/fr/services/identity')->assertInertia(fn ($page) => $page->component('site/interior')->where('path', 'services/identity')->where('lang', 'fr'));
     get('/fr/no-such-page')->assertNotFound()->assertInertia(fn ($page) => $page->component('site/not-found')->where('lang', 'fr'));
 });

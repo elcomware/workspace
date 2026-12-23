@@ -905,7 +905,7 @@ function Editor({
         // Public routes are /{lang}/{path}/ (see routes/web.php), not the
         // internal /site/{org}/{locale-tag}/ form.
         const path = active.path.replace(/^\/|\/$/g, '');
-        return path ? `/${l}/${path}/` : `/${l}/`;
+        return path ? `/${l}/${path}/` : l === 'en' ? '/' : '/fr/';
     };
 
     const pageLink = (page: BuilderPage) => {
