@@ -151,9 +151,6 @@ final class DirectionDashboardData
             $objectiveModels = $dedupedAllObjectives
                 ->filter(static fn (Objective $o): bool => (int) $o->getAttribute('plan_year') === $activeYear)
                 ->values();
-            if ($objectiveModels->isEmpty()) {
-                $objectiveModels = $dedupedAllObjectives;
-            }
 
             $objIds = $objectiveModels->pluck('id')->all();
             $krModels = $objIds === [] ? collect() : KeyResult::query()

@@ -219,6 +219,22 @@ final class DirectionWorkspaceTest extends TestCase
         $this->travelBack();
     }
 
+    public function test_review_agenda_does_not_borrow_objectives_from_another_year(): void
+    {
+        $f = $this->seedDirectionFixtures();
+        $f['objective']->update(['status' => 'off_track']);
+        $action = app(SaveStrategyReview::class);
+        expect($action->buildSuggestedAgenda($f['org']->id, $f['plan']->id, year: 2025))->toBe([])
+            ->and($action->buildSuggestedAgenda($f['org']->id, $f['plan']->id, year: 2027))->toBe([])
+            ->and($action->buildSuggestedAgenda($f['org']->id, $f['plan']->id, year: 2026))->not->toBeEmpty();
+        $this->travelTo(now()->setDate(2027, 6, 1));
+        $props = app(DirectionDashboardData::class)->forOrganization($f['org'], $f['founderMember']);
+        expect($props['direction']['activeYear'])->toBe(2027)
+            ->and($props['direction']['kpis'])->toBe([])
+            ->and($props['direction']['suggestedAgenda'])->toBe([]);
+        $this->travelBack();
+    }
+
     public function test_direction_uses_one_planning_history_snapshot_per_request(): void
     {
         $f = $this->seedDirectionFixtures();

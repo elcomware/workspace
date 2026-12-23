@@ -80,12 +80,6 @@ final class SaveStrategyReview
 
         $planObjectives = $snapshot->objectives->filter(static fn (Objective $objective): bool => (int) $objective->getAttribute('plan_id') === $planId);
         $year ??= (int) substr($snapshot->asOf, 0, 4);
-        $availableYears = $planObjectives->map(static fn (Objective $objective): int => (int) $objective->getAttribute('plan_year'))->unique()->sort()->values();
-        if ($availableYears->isNotEmpty()) {
-            $minYear = $availableYears->first();
-            $maxYear = $availableYears->last();
-            $year = max($minYear, min($maxYear, $year));
-        }
         $planObjectives = $planObjectives->filter(static fn (Objective $objective): bool => (int) $objective->getAttribute('plan_year') === $year);
         $objectives = $planObjectives->filter(static fn (Objective $objective): bool => in_array($objective->status, ['at_risk', 'off_track'], true))
             ->sortBy(static fn (Objective $o): array => [$o->status === 'off_track' ? 0 : 1, (int) $o->id])
