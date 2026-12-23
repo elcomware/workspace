@@ -8,15 +8,15 @@ The bounded picker disambiguates same-name indicators by objective title and sta
 
 ## Checks
 
-| Check | Result |
-| --- | --- |
-| PHPUnit/Pest SQLite HTTP, scoped finder, paging, frozen/repin rules | 1 passed, 81 assertions |
-| PostgreSQL 17 rules, previous company plans and five-point presentation | 3 passed, 159 assertions |
-| PHPStan whole repository | 0 errors |
-| Pint scoped | passed |
-| TypeScript and browser/SSR builds | passed |
-| Browser synthetic manager | EN 1440 first rules, save, preview, explicit target repin, saved revision; FR dark 390 no overflow or page errors |
-| Hosted exact CI | pending |
+| Check                                                                   | Result                                                                                                            |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| PHPUnit/Pest SQLite HTTP, scoped finder, paging, frozen/repin rules     | 1 passed, 81 assertions                                                                                           |
+| PostgreSQL 17 rules, previous company plans and five-point presentation | 3 passed, 159 assertions                                                                                          |
+| PHPStan whole repository                                                | 0 errors                                                                                                          |
+| Pint scoped                                                             | passed                                                                                                            |
+| TypeScript and browser/SSR builds                                       | passed                                                                                                            |
+| Browser synthetic manager                                               | EN 1440 first rules, save, preview, explicit target repin, saved revision; FR dark 390 no overflow or page errors |
+| Hosted exact CI                                                         | pending                                                                                                           |
 
 ## Screenshots
 
