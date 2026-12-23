@@ -73,5 +73,5 @@ echo
 echo "BACKUP COPIED AND CHECKED"
 echo "Tables: $copied of $tables | website files: $(grep -vc '/$' "$out/website-files.txt") | size: $(du -h "$out.tar" | cut -f1)"
 echo "Database test restore: $restore"
-echo "File to download: ${out#"$HOME"/}.tar"
+echo "Copy in Cloud Shell: ~/${out#"$HOME"/}.tar"
 echo "Keep it private: it contains the site's passwords and data."
