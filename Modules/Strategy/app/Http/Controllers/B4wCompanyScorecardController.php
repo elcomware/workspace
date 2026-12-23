@@ -6,6 +6,7 @@ use App\Models\Membership;
 use App\Models\Organization;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use Modules\Strategy\Models\AnnualPlan;
 use Modules\Strategy\Models\B4wCompanyPublication;
 use Modules\Strategy\Models\B4wCompanyVersion;
 use Modules\Strategy\Models\StrategicPlan;
@@ -32,7 +33,8 @@ final class B4wCompanyScorecardController
         $year = (int) $yearInput;
         $planRow = StrategicPlan::query()->where('organization_id', $organization->id)->whereKey((int) $plan)->firstOrFail();
         $versions = B4wCompanyVersion::query()->where('organization_id', $organization->id)->where('plan_id', $planRow->id);
-        $years = (clone $versions)->select('year')->distinct()->orderByDesc('year')->limit(30)->pluck('year')->map(static fn (mixed $v): int => (int) $v)->values()->all();
+        $annualYears = AnnualPlan::query()->where('organization_id', $organization->id)->where('plan_id', $planRow->id)->select('year')->distinct()->orderByDesc('year')->limit(30)->pluck('year');
+        $years = (clone $versions)->select('year')->distinct()->orderByDesc('year')->limit(30)->pluck('year')->merge($annualYears)->push($year)->map(static fn (mixed $v): int => (int) $v)->unique()->sortDesc()->values()->all();
         $current = (clone $versions)->where('year', $year)->orderByDesc('revision')->first();
         $publications = B4wCompanyPublication::query()->where('organization_id', $organization->id)->where('plan_id', $planRow->id)->where('year', $year);
         $history = (clone $publications)->orderByDesc('revision')->limit(20)->get(['id', 'revision'])->map(static fn (B4wCompanyPublication $row): array => ['id' => $row->id, 'revision' => $row->revision])->values()->all();
@@ -52,6 +54,7 @@ final class B4wCompanyScorecardController
             'mode' => $publication !== null ? 'published' : 'preview',
             'publication' => $publication === null ? null : ['id' => $publication->id, 'revision' => $publication->revision],
             'assessment' => $assessment === null ? null : $view->project($assessment),
+            'canEditRules' => $publication === null && $planRow->starts->toDateString() <= $year.'-01-01' && $planRow->ends->toDateString() >= $year.'-12-31',
             'currentRule' => $publication === null && $current !== null ? ['id' => $current->id, 'revision' => $current->revision] : null,
             'canReview' => $publication === null && $assessment !== null && now()->toDateString() > $year.'-12-31'
                 && $assessment['anchor_coverage']['complete'] && $assessment['coverage']['known_indicators'] === $assessment['coverage']['configured_indicators']

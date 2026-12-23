@@ -82,6 +82,7 @@ type Props = {
     assessment: Assessment | null;
     currentRule: { id: number; revision: number } | null;
     canReview: boolean;
+    canEditRules: boolean;
 };
 const pillarMeta = {
     people: { label: 'B4W People', icon: UsersRound },
@@ -129,6 +130,7 @@ function B4wCompanyScorecardScreen({
     assessment: pageAssessment,
     currentRule,
     canReview,
+    canEditRules,
 }: Props) {
     const { t } = useT();
     const fmt = useFormat();
@@ -271,7 +273,10 @@ function B4wCompanyScorecardScreen({
                     options={(years.includes(year)
                         ? years
                         : [year, ...years]
-                    ).map((y) => ({ value: y, label: String(y) }))}
+                    ).map((y) => ({
+                        value: y,
+                        label: String(y),
+                    }))}
                     value={year}
                     onChange={(value) => router.get(view, { year: value })}
                 />
@@ -281,6 +286,18 @@ function B4wCompanyScorecardScreen({
                 description={plan.name + ' · ' + year}
                 actions={
                     <div className="dir-row-actions">
+                        {canEditRules && !review && (
+                            <Link
+                                className="v-button v-secondary v-size-sm"
+                                href={view + '/rules?year=' + year}
+                            >
+                                {t(
+                                    currentRule
+                                        ? 'Edit measurement rules'
+                                        : 'Set up rules',
+                                )}
+                            </Link>
+                        )}
                         {history.length > 0 && (
                             <Link
                                 className="v-button v-secondary v-size-sm"

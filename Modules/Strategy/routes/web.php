@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use Modules\Strategy\Http\Controllers\B4wAttainmentPolicyController;
 use Modules\Strategy\Http\Controllers\B4wCompanyIssueController;
+use Modules\Strategy\Http\Controllers\B4wCompanyRulesController;
 use Modules\Strategy\Http\Controllers\B4wCompanyScorecardController;
 use Modules\Strategy\Http\Controllers\ContributionController;
 use Modules\Strategy\Http\Controllers\IndicatorSourceController;
@@ -19,6 +20,9 @@ Route::middleware(['auth', 'verified', 'org.member'])
     ->group(function (): void {
         Route::get('/', [StrategyController::class, 'index'])->name('index');
         Route::get('/b4w/company/{plan}', B4wCompanyScorecardController::class)->where('plan', '[1-9][0-9]{0,17}')->name('b4w.company.show');
+        Route::get('/b4w/company/{plan}/rules', [B4wCompanyRulesController::class, 'show'])->where('plan', '[1-9][0-9]{0,17}')->name('b4w.company.rules');
+        Route::get('/b4w/company/{plan}/rules/indicators', [B4wCompanyRulesController::class, 'indicators'])->where('plan', '[1-9][0-9]{0,17}')->middleware('throttle:60,1,b4w-rules-picker')->name('b4w.company.rules.indicators');
+        Route::post('/b4w/company/{plan}/rules', [B4wCompanyRulesController::class, 'store'])->where('plan', '[1-9][0-9]{0,17}')->middleware('throttle:10,1,b4w-rules-write')->name('b4w.company.rules.store');
         Route::post('/b4w/company/{plan}/attainment-policy', B4wAttainmentPolicyController::class)->where('plan', '[1-9][0-9]{0,17}')->middleware('throttle:10,1')->name('b4w.company.attainment-policy');
         Route::post('/b4w/company/{plan}/review', [B4wCompanyIssueController::class, 'review'])->where('plan', '[1-9][0-9]{0,17}')->middleware('throttle:10,1')->name('b4w.company.review');
         Route::post('/b4w/company/{plan}/publications', [B4wCompanyIssueController::class, 'store'])->where('plan', '[1-9][0-9]{0,17}')->middleware('throttle:10,1')->name('b4w.company.issue');
