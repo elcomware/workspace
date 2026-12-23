@@ -261,7 +261,7 @@ export function WorkspaceShell({
                             <img
                                 src={
                                     slotUrl('brand.app_icon') ||
-                                    '/brand/app-icon.png'
+                                    '/android-chrome-192x192.png'
                                 }
                                 alt=""
                             />
