@@ -25,13 +25,13 @@ No migrations, seeders, real host requests or customer data. Lab used current lo
 
 Actual origin response bytes for static CSS dependency sets from the current Vite manifest:
 
-| Route | Identity | Negotiated gzip |
-| --- | ---: | ---: |
-| Delivery | 387459 | 75266 |
-| Finance | 381850 | 74510 |
-| My Work | 374387 | 72345 |
-| Sales | 384670 | 73925 |
-| App JS (main module) | 84519 | 25185 |
+| Route                | Identity | Negotiated gzip |
+| -------------------- | -------: | --------------: |
+| Delivery             |   387459 |           75266 |
+| Finance              |   381850 |           74510 |
+| My Work              |   374387 |           72345 |
+| Sales                |   384670 |           73925 |
+| App JS (main module) |    84519 |           25185 |
 
 The verified decoded bytes are identical. This is a measured static asset transfer improvement, not a full cold-browser route budget or host CPU and memory measurement.
 
