@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\Strategy\Http\Controllers\B4wCompanyScorecardController;
 use Modules\Strategy\Http\Controllers\ContributionController;
 use Modules\Strategy\Http\Controllers\IndicatorSourceController;
 use Modules\Strategy\Http\Controllers\InitiativeController;
@@ -15,6 +16,7 @@ Route::middleware(['auth', 'verified', 'org.member'])
     ->name('strategy.')
     ->group(function (): void {
         Route::get('/', [StrategyController::class, 'index'])->name('index');
+        Route::get('/b4w/company/{plan}', B4wCompanyScorecardController::class)->where('plan', '[1-9][0-9]{0,17}')->name('b4w.company.show');
         Route::get('/contributions', [ContributionController::class, 'index'])->name('contributions.index');
         Route::get('/contributions/choices', [ContributionController::class, 'choices'])->name('contributions.choices');
         Route::post('/contributions', [ContributionController::class, 'store'])->name('contributions.store');

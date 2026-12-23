@@ -6,6 +6,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Inertia\Testing\AssertableInertia;
 use Modules\Access\Actions\BootstrapOrganization;
 use Modules\Access\Models\Unit;
 use Modules\Strategy\Models\AnnualPlan;
@@ -69,7 +70,19 @@ it('publishes a closed consistent company score and appends corrections without 
         ->and(fn () => $stored->update(['reason' => 'Overwrite']))->toThrow(LogicException::class)
         ->and(fn () => $stored->delete())->toThrow(LogicException::class)
         ->and(fn () => $publish->handle($org, $owner, $plan->id, 2026, $version, null, 'Stale'))->toThrow(ValidationException::class);
+    $scorecardUrl = '/work/company-publication/strategy/b4w/company/'.$plan->id.'?year=2026';
+    $this->get($scorecardUrl)->assertRedirect('/login');
+    $this->actingAs($nonManager->user)->get($scorecardUrl)->assertForbidden();
+    $this->actingAs($owner->user)->get($scorecardUrl)->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertHeader('Referrer-Policy', 'no-referrer')
+        ->assertInertia(fn (AssertableInertia $page) => $page->component('strategy/b4w-company-scorecard')->where('mode', 'published')->where('assessment.score', '50.00')
+            ->missing('assessment.basis')->missing('assessment.rules')->missing('assessment.anchor_coverage')->etc());
     Measurement::query()->where('indicator_id', $metrics[2]->id)->update(['actual' => '100']);
+    $this->get($scorecardUrl)->assertInertia(fn (AssertableInertia $page) => $page->where('assessment.score', '50.00')->etc());
+    $this->get($scorecardUrl.'&preview=1')->assertInertia(fn (AssertableInertia $page) => $page->where('mode', 'preview')->where('assessment.score', '100.00')->etc());
+    $this->get($scorecardUrl.'&preview=1&publication='.$first)->assertUnprocessable();
+    $this->get($scorecardUrl.'&publication=999999999')->assertNotFound();
+    $this->get(str_replace('year=2026', 'year[]=2026', $scorecardUrl))->assertUnprocessable();
+
     $version2 = $plans->record($org, $owner, $plan->id, 2026, $version, $rules);
     expect(fn () => $publish->handle($org, $owner, $plan->id, 2026, $version, $first, 'Old rules'))->toThrow(ValidationException::class);
     $second = $publish->handle($org, $owner, $plan->id, 2026, $version2, $first, 'Verified correction');
