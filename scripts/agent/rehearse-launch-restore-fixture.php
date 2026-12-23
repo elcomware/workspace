@@ -82,16 +82,19 @@ foreach ($items as $item) {
     $bytes = Storage::disk($asset->disk)->get($asset->object_key);
     if (! is_string($bytes)) {
         throw new RuntimeException('Private original missing.');
-    }$hash = hash('sha256', $bytes);
+    }
+    $hash = hash('sha256', $bytes);
     if ($hash !== $asset->sha256) {
         throw new RuntimeException('Private original hash mismatch.');
-    }$private[$item->title] = $hash;
+    }
+    $private[$item->title] = $hash;
 }
 $public = [];
 foreach (Storage::disk('public')->allFiles() as $file) {
     $bytes = Storage::disk('public')->get($file);
     $public[$file] = hash('sha256', $bytes);
-}ksort($public);
+}
+ksort($public);
 if (count($private) !== 2 || count($public) < 1 || ! app(AccessControl::class)->hasPermission($owner, $org, 'publishing.manage')) {
     throw new RuntimeException('Fixture measurements incomplete.');
 }
@@ -104,4 +107,4 @@ $result = ['trial_balance' => $trial, 'migrations' => DB::table('migrations')->o
 if (count($result['published']) !== 4 || $result['private_publication_count'] !== 0 || $result['public_copy_rows'] !== count($public)) {
     throw new RuntimeException('Expected synthetic catalogue and media state.');
 }
-echo json_encode($result,JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)."\n";
+echo json_encode($result, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)."\n";
