@@ -1191,7 +1191,8 @@
     html[data-theme='light'] .pg-panel,
     html[data-theme='light'] .pg-modal,
     html[data-theme='light'] .pg-add button,
-    html[data-theme='light'] .pg-form label {
+    html[data-theme='light'] .pg-form label,
+    html[data-theme='light'] .pg-form .pg-choice-field {
         color: var(--ink);
     }
     html[data-theme='light'] .pg-row.pg-on {
