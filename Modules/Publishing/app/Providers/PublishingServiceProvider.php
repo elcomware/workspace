@@ -7,6 +7,7 @@ use App\Contracts\Publishing\PublishedWebsite;
 use App\Contracts\Publishing\SiteContent;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Modules\Publishing\Console\Commands\ImportPublicReviewDraftsCommand;
+use Modules\Publishing\Console\Commands\PrepareElcomwareWebsiteCommand;
 use Modules\Publishing\Models\ContentBlock;
 use Modules\Publishing\Models\PageVersion;
 use Modules\Publishing\Models\ResourceItem;
@@ -39,7 +40,7 @@ class PublishingServiceProvider extends ModuleServiceProvider
         parent::boot();
         $this->app->tag([PublishingMediaSpace::class], 'media.space_providers');
         if ($this->app->runningInConsole()) {
-            $this->commands([ImportPublicReviewDraftsCommand::class]);
+            $this->commands([ImportPublicReviewDraftsCommand::class, PrepareElcomwareWebsiteCommand::class]);
         }
 
         // Polymorphic aliases for this module's records (media attachments point at them).
