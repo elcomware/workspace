@@ -12,11 +12,11 @@ python3 deploy/production/content-review/build-review-manifest.py --check deploy
 
 ## One public page review list
 
-Both languages need full-site approval; all 60 fixed URLs are listed below. All dynamic catalogue offers and custom pages must be added to this inventory with exact prices/quote labels and canonical slugs before publication.
+The canonical English home is `/en/` and the French home is `/fr/`; the apex remains compatible with earlier browser-cached redirects. The locale decision updates the manifest fingerprint before any real intake. Both languages need full-site approval; all 60 fixed URLs are listed below. All dynamic catalogue offers and custom pages must be added to this inventory with exact prices/quote labels and canonical slugs before publication.
 
 | Page                 | English                     | French                      | Basis                                                            |
 | -------------------- | --------------------------- | --------------------------- | ---------------------------------------------------------------- |
-| home                 | `/`                         | `/fr/`                      | interim-copy-candidate                                           |
+| home                 | `/en/`                      | `/fr/`                      | interim-copy-candidate                                           |
 | about                | `/en/about/`                | `/fr/about/`                | full-site editorial/tool review required                         |
 | services             | `/en/services/`             | `/fr/services/`             | interim-service-summary-candidate; full detail pending           |
 | services/identity    | `/en/services/identity/`    | `/fr/services/identity/`    | interim-service-summary-candidate; full detail pending           |
