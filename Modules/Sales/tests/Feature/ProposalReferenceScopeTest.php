@@ -13,6 +13,9 @@ use Modules\Sales\Models\PipelineStage;
 use Modules\Sales\Models\Proposal;
 use Tests\TestCase;
 
+use function Pest\Laravel\actingAs;
+use function Pest\Laravel\postJson;
+
 uses(TestCase::class, RefreshDatabase::class);
 
 it('accepts only opportunity-owned references on both proposal routes without changing historic global revisions', function () {
@@ -44,7 +47,7 @@ it('accepts only opportunity-owned references on both proposal routes without ch
     $other = $action->handle($org, $actor, $two, ['reference' => 'PROP-OTHER'] + $data);
     $outside = $action->handle($foreign, $foreignActor, $three, ['reference' => 'PROP-FOREIGN'] + $data);
 
-    $this->actingAs($founder);
+    actingAs($founder);
     $base = '/work/proposal-scope/sales';
     $legacy = $base.'/opportunities/'.$one->id.'/proposals';
     $lead = $base.'/leads/o'.$one->id.'/proposals';
@@ -52,31 +55,31 @@ it('accepts only opportunity-owned references on both proposal routes without ch
     $messages = [];
     foreach ([$legacy, $lead] as $route) {
         foreach ([$other->reference, $outside->reference, 'PROP-UNKNOWN'] as $invalid) {
-            $response = $this->postJson($route, ['reference' => $invalid] + $payload)->assertUnprocessable()->assertJsonValidationErrors('reference');
+            $response = postJson($route, ['reference' => $invalid] + $payload)->assertUnprocessable()->assertJsonValidationErrors('reference');
             $messages[] = $response->json('errors.reference.0');
         }
     }
-    $this->postJson($base.'/leads', ['name' => 'New customer', 'organisation' => 'New account', 'preferred' => 'email', 'contact' => 'new@example.com', 'objective' => 'New work', 'service' => 'identity', 'goal' => 'launch', 'timeframe' => 'soon', 'source' => 'Direct', 'owner_id' => $actor->id])->assertRedirect();
+    postJson($base.'/leads', ['name' => 'New customer', 'organisation' => 'New account', 'preferred' => 'email', 'contact' => 'new@example.com', 'objective' => 'New work', 'service' => 'identity', 'goal' => 'launch', 'timeframe' => 'soon', 'source' => 'Direct', 'owner_id' => $actor->id])->assertRedirect();
     $enquiry = Enquiry::query()->where('organization_id', $org->id)->sole();
-    $this->postJson($base.'/leads/e'.$enquiry->id.'/proposals', ['reference' => $other->reference] + $payload)->assertUnprocessable()->assertJsonValidationErrors('reference');
+    postJson($base.'/leads/e'.$enquiry->id.'/proposals', ['reference' => $other->reference] + $payload)->assertUnprocessable()->assertJsonValidationErrors('reference');
     expect(Opportunity::query()->where('organization_id', $org->id)->where('enquiry_id', $enquiry->id)->exists())->toBeFalse();
-    $this->postJson($base.'/opportunities/'.$three->id.'/proposals', $payload)->assertNotFound();
-    $this->postJson($base.'/leads/o'.$three->id.'/proposals', $payload)->assertNotFound();
+    postJson($base.'/opportunities/'.$three->id.'/proposals', $payload)->assertNotFound();
+    postJson($base.'/leads/o'.$three->id.'/proposals', $payload)->assertNotFound();
     expect(array_unique($messages))->toHaveCount(1)
         ->and(Proposal::count())->toBe(4)
         ->and($other->refresh()->status)->toBe('draft')
         ->and($outside->refresh()->status)->toBe('draft');
 
-    $this->postJson($legacy, ['reference' => ' prop-historic '] + $payload)->assertRedirect();
+    postJson($legacy, ['reference' => ' prop-historic '] + $payload)->assertRedirect();
     expect(Proposal::query()->where('organization_id', $org->id)->where('reference', $own->reference)->max('revision'))->toBe(3);
-    $this->postJson($lead, ['reference' => $own->reference] + $payload)->assertRedirect();
+    postJson($lead, ['reference' => $own->reference] + $payload)->assertRedirect();
     expect($own->refresh()->status)->toBe('superseded')
         ->and($historic->refresh()->status)->toBe('draft')
         ->and($other->refresh()->status)->toBe('draft')
         ->and($outside->refresh()->status)->toBe('draft')
         ->and(Proposal::query()->where('organization_id', $org->id)->where('reference', $own->reference)->orderBy('revision')->pluck('status')->all())->toBe(['superseded', 'draft', 'superseded', 'draft']);
     foreach ([$legacy, $lead] as $route) {
-        $this->postJson($route, ['reference' => ' '] + $payload)->assertRedirect();
+        postJson($route, ['reference' => ' '] + $payload)->assertRedirect();
     }
     expect(Proposal::query()->where('opportunity_id', $one->id)->where('reference', '!=', $own->reference)->pluck('revision')->all())->toBe([1, 1]);
 });
