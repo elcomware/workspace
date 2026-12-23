@@ -4,13 +4,13 @@ Rehearsed the extracted x86_64 archive from exact main 2f03e5aadd5b58eabaf5aba92
 
 ## Checks
 
-| Check | Command | Observed result |
-| --- | --- | --- |
-| Exact artifact source CI | GitHub Actions 51405524110 | success |
-| This PR source CI | GitHub Actions 51406600010 | success |
-| Archive | build-release, check-release-candidate | 100,573,909 bytes; SHA256 447649da93af30648f6944c2177efe244b8a765adead644fe4b5f76e76accfdb; eight assets verified |
-| No-demo rehearsal | smoke-launch-archive.php | four bilingual drafts ready, eight originals verified, no records imported |
-| Public review | scan-launch-public-review.mjs | 60/60 HTTP 200, SSR main HTML and canonical match |
+| Check                    | Command                                | Observed result                                                                                                   |
+| ------------------------ | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Exact artifact source CI | GitHub Actions 51405524110             | success                                                                                                           |
+| This PR source CI        | GitHub Actions 51406600010             | success                                                                                                           |
+| Archive                  | build-release, check-release-candidate | 100,573,909 bytes; SHA256 447649da93af30648f6944c2177efe244b8a765adead644fe4b5f76e76accfdb; eight assets verified |
+| No-demo rehearsal        | smoke-launch-archive.php               | four bilingual drafts ready, eight originals verified, no records imported                                        |
+| Public review            | scan-launch-public-review.mjs          | 60/60 HTTP 200, SSR main HTML and canonical match                                                                 |
 
 No new application source, CSS or migrations in this slice. Full checks are recorded by the linked workflow, not asserted individually from this rehearsal.
 
