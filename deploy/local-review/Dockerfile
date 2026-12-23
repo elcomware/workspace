@@ -33,15 +33,17 @@ FROM build AS runtime
 ARG SOURCE_SHA
 LABEL org.opencontainers.image.revision=$SOURCE_SHA
 RUN rm -rf docs tests .agent .github \
+    && chmod -R a+rX /app \
     && mkdir -p storage/app/private storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache /run/workspace-fpm \
     && chown -R 10001:10001 storage bootstrap/cache /run/workspace-fpm \
     && chmod 0750 storage/app/private /run/workspace-fpm \
     && chmod 0755 storage/app/public \
     && ln -s ../storage/app/public public/storage
-COPY deploy/production/container/php-fpm.conf /etc/workspace/php-fpm.conf
-COPY deploy/local-review/php.ini /usr/local/etc/php/conf.d/99-workspace-review.ini
+COPY --chmod=644 deploy/production/container/php-fpm.conf /etc/workspace/php-fpm.conf
+COPY --chmod=644 deploy/local-review/php.ini /usr/local/etc/php/conf.d/99-workspace-review.ini
 COPY --chmod=755 deploy/local-review/runtime-entry /usr/local/bin/review-runtime
 USER 10001:10001
+RUN test -r /app/artisan && test -r /app/vendor/autoload.php && test -r /app/public/index.php && test -r /etc/workspace/php-fpm.conf
 ENTRYPOINT ["/usr/local/bin/review-runtime"]
 CMD ["php-fpm", "-F", "-y", "/etc/workspace/php-fpm.conf"]
 
@@ -50,6 +52,7 @@ RUN apk add --no-cache curl
 ARG SOURCE_SHA
 LABEL org.opencontainers.image.revision=$SOURCE_SHA
 COPY --from=runtime /app/public /app/public
-COPY deploy/local-review/nginx.conf /etc/workspace/nginx.conf
+COPY --chmod=644 deploy/local-review/nginx.conf /etc/workspace/nginx.conf
 USER 10002:10002
+RUN test -r /etc/workspace/nginx.conf && test -r /app/public/index.php && test -r /app/public/build/manifest.json
 ENTRYPOINT ["nginx","-c","/etc/workspace/nginx.conf","-g","daemon off;"]

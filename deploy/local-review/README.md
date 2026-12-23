@@ -29,6 +29,9 @@ Never enter actual client, employee or accounting records in this environment.
   Use the local review runtime role, not administrator credentials. Its randomly generated
   password is in the private launcher state; do not paste it into chat or GitHub.
 - Status: `bash deploy/local-review/review status`.
+- To apply a **review-profile-only repair** without changing application source or deleting data,
+  stop the stack, check out the corrected revision, then run `bash deploy/local-review/review repair --demo`.
+  This retains the original secrets and volumes and refuses application-source changes.
 - Stop: `bash deploy/local-review/review stop` (preserves data).
 - Logs: `bash deploy/local-review/review logs web` (operational logs only).
 

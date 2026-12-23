@@ -16,14 +16,35 @@ chmod 700 "$state"
 secret_file="$state/private.env"
 active="$state/active-sha"
 action=${1:-up}
+repair=false
+if [[ "$action" == repair ]]; then
+    repair=true
+    action=up
+    [[ -f "$active" ]] || { echo 'No previous review installation to repair.' >&2; exit 2; }
+fi
 if [[ "$action" == up ]]; then
     [[ $# -le 2 && ${2:-} == '' || $# == 2 && ${2:-} == --demo ]] || { echo 'Usage: review up [--demo]' >&2; exit 2; }
     source_sha=$(git -C "$repo" rev-parse HEAD)
     [[ "$source_sha" =~ ^[0-9a-f]{40}$ ]]
-    [[ ! -f "$active" || $(cat "$active") == "$source_sha" ]] || {
-        echo 'A different revision is installed. Stop and review the local upgrade before changing revisions.' >&2
-        exit 2
-    }
+    if [[ -f "$active" && $(cat "$active") != "$source_sha" ]]; then
+        previous_sha=$(cat "$active")
+        [[ "$repair" == true && "$previous_sha" =~ ^[0-9a-f]{40}$ ]] || {
+            echo 'A different revision is installed. Use repair only for local profile fixes.' >&2
+            exit 2
+        }
+        git -C "$repo" merge-base --is-ancestor "$previous_sha" "$source_sha"
+        git -C "$repo" diff --quiet "$previous_sha" "$source_sha" -- . ':(exclude)deploy/local-review/**' ':(exclude).agent/board/reports/LOCAL-PRODUCTION-REVIEW.md' || {
+            echo 'Application source changed; this repair cannot be used as a database upgrade.' >&2
+            exit 2
+        }
+        for service in web ssr worker mail scheduler edge; do
+            if [[ -n $(docker ps -q --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=$service") ]]; then
+                echo 'Stop the existing local review stack before repairing it.' >&2
+                exit 2
+            fi
+        done
+        [[ -f "$secret_file" ]] || { echo 'Restore the original local review secrets before repair.' >&2; exit 2; }
+    fi
     if [[ ! -e "$secret_file" ]]; then
         # Never regenerate credentials if this Compose project's persistent data already exists.
         if docker volume ls --filter "label=com.docker.compose.project=$project" -q | grep -q .; then
@@ -53,7 +74,7 @@ export REVIEW_BUILD_CONTEXT="$state/source-$source_sha"
 unset REVIEW_APP_KEY REVIEW_DB_PASSWORD REVIEW_MIGRATION_PASSWORD REVIEW_REDIS_PASSWORD
 if [[ "$action" == up && ! -e "$REVIEW_BUILD_CONTEXT" ]]; then
     staging=$(mktemp -d "$state/archive.XXXXXX")
-    git -C "$repo" archive "$source_sha" | tar -x -C "$staging"
+    git -C "$repo" -c tar.umask=0022 archive "$source_sha" | tar --same-permissions -x -C "$staging"
     test -f "$staging/deploy/local-review/compose.yaml"
     test ! -e "$staging/.env"
     mv "$staging" "$REVIEW_BUILD_CONTEXT"
@@ -68,6 +89,7 @@ case "$action" in
         printf '%s\n' "$source_sha" > "$active"
         compose build web edge
         compose up -d --wait --wait-timeout 300 postgres redis mailpit
+        compose exec -T postgres sh /docker-entrypoint-initdb.d/01-review.sh
         compose run --rm --no-deps certs
         compose run --rm --no-deps migrate
         if [[ ${2:-} == --demo ]]; then
@@ -82,5 +104,5 @@ case "$action" in
     logs) compose logs --tail=50 "${@:2}" ;;
     tools) compose --profile tools up -d --no-build adminer ;;
     cert) compose cp edge:/run/tls/fullchain.pem "${2:-$state/localhost.crt}" ;;
-    *) echo 'Usage: review up [--demo] | status | stop | logs [service] | tools | cert [path]' >&2; exit 2 ;;
+    *) echo 'Usage: review up [--demo] | repair [--demo] | status | stop | logs [service] | tools | cert [path]' >&2; exit 2 ;;
 esac
