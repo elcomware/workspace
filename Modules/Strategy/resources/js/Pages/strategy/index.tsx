@@ -3,6 +3,7 @@ import {
     CalendarCheck2,
     CalendarRange,
     ChartLine,
+    Gauge,
     LayoutDashboard,
     Network,
     Pencil,
@@ -322,6 +323,22 @@ export default function StrategyIndex({
                                 >
                                     {t('Contributions')}
                                 </Button>
+                                {activePlan && (
+                                    <Button
+                                        size="sm"
+                                        onClick={() =>
+                                            router.get(
+                                                base +
+                                                    '/b4w/company/' +
+                                                    activePlan.id,
+                                                { year: currentYear },
+                                            )
+                                        }
+                                    >
+                                        <Gauge size={14} aria-hidden />
+                                        {t('B4W company scorecard')}
+                                    </Button>
+                                )}
                                 {activePlan && (
                                     <Button
                                         size="sm"

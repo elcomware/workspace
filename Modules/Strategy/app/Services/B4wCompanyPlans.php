@@ -99,7 +99,7 @@ final class B4wCompanyPlans
                         $anchor = $objective->annual_plan_id;
                         $anchors[$anchor] = $anchor;
                         $credits[$metric->id] = ['anchor' => $anchor, 'objective' => $objective->id];
-                        $leaves[] = ['indicator' => $metric->id, 'objective' => $metric->objective_id, 'annual_plan_id' => $anchor,
+                        $leaves[] = ['indicator' => $metric->id, 'label' => $metric->name, 'objective' => $metric->objective_id, 'annual_plan_id' => $anchor,
                             'weight' => (int) $leaf['weight'], 'domain' => $leaf['domain'], 'function' => $leaf['function'],
                             'direction' => $metric->direction, 'unit' => $metric->unit, 'method' => $metric->method, 'baseline' => $metric->baseline, 'target' => $metric->target];
                     }
