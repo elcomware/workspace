@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+umask 077
+cd /app
+for d in storage/app/private storage/app/public bootstrap/cache storage/framework storage/logs; do
+    [ -d "$d" ] && [ -w "$d" ] || { echo 'Required production storage mount is not writable.' >&2; exit 2; }
+done
+mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs
+# Check effective configuration before and after producing private, per-container caches.
+/usr/local/bin/workspace-check-runtime
+php artisan config:cache --no-interaction
+php artisan route:cache --no-interaction
+/usr/local/bin/workspace-check-runtime
+exec "$@"

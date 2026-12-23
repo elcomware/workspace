@@ -1,0 +1,25 @@
+# Build context: reviewed release.tar.gz, entrypoint, check-runtime, workspace-check-effective.php, php-fpm.conf only.
+# Set PHP_RUNTIME_IMAGE to a reviewed, compatible image@sha256:<digest>; never use a mutable tag.
+ARG PHP_RUNTIME_IMAGE
+FROM ${PHP_RUNTIME_IMAGE}
+ARG SOURCE_SHA
+ARG RELEASE_SHA256
+LABEL org.opencontainers.image.revision=$SOURCE_SHA
+LABEL org.elcomware.workspace.archive-sha256=$RELEASE_SHA256
+USER root
+WORKDIR /app
+COPY release.tar.gz /tmp/release.tar.gz
+RUN test "${#RELEASE_SHA256}" = 64 && printf '%s  %s\n' "$RELEASE_SHA256" /tmp/release.tar.gz | sha256sum -c -
+RUN tar -xzf /tmp/release.tar.gz -C /app && rm /tmp/release.tar.gz \
+    && chown -R 0:10001 /app && chmod -R g+rX,g-w,o-rwx /app \
+    && mkdir -p storage/app/private storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
+    && chown -R 10001:10001 storage bootstrap/cache \
+    && ln -s ../storage/app/public public/storage \
+    && php -r 'require "vendor/autoload.php"; foreach (["pdo_pgsql","bcmath","gd","intl","pcntl","openssl"] as $extension) { if (!extension_loaded($extension)) exit(1); } if (!function_exists("imagewebp")) exit(1);'
+COPY --chmod=755 entrypoint /usr/local/bin/workspace-entrypoint
+COPY --chmod=755 check-runtime /usr/local/bin/workspace-check-runtime
+COPY workspace-check-effective.php /usr/local/bin/workspace-check-effective.php
+COPY php-fpm.conf /etc/workspace/php-fpm.conf
+USER 10001:10001
+ENTRYPOINT ["/usr/local/bin/workspace-entrypoint"]
+CMD ["php-fpm", "-F", "-y", "/etc/workspace/php-fpm.conf"]
