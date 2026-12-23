@@ -149,6 +149,12 @@ final class B4wScorer
     }
 
     /** @param Leaf $leaf */
+    public static function normalizedMetric(array $leaf): ?BigRational
+    {
+        return self::normalize($leaf);
+    }
+
+    /** @param Leaf $leaf */
     private static function normalize(array $leaf): ?BigRational
     {
         $base = self::decimal($leaf['baseline']);

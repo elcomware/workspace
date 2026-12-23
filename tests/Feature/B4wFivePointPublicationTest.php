@@ -4,6 +4,7 @@ use App\Models\Membership;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Validation\ValidationException;
+use Inertia\Testing\AssertableInertia;
 use Modules\Access\Actions\BootstrapOrganization;
 use Modules\Access\Models\Unit;
 use Modules\Strategy\Models\AnnualPlan;
@@ -94,10 +95,37 @@ it('freezes explicit five-point annual policy and preserves legacy and classifie
     expect($new['five_point']['score'])->toBe('2.50')->and($new['five_point']['attainment_level'])->toBe(2)
         ->and(B4wCompanyPublication::query()->findOrFail($second)->snapshot)->toBe($original)
         ->and(B4wCompanyPublication::query()->findOrFail($first)->snapshot)->toBe($legacySnapshot);
+    $screen = '/work/company-publication/strategy/b4w/company/'.$plan->id.'?year=2026';
+    $this->withoutVite();
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+    $this->actingAs($owner->user)->get($screen.'&publication='.$first)->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('movement.state', 'no_prior'));
+    $firstQueries = collect(DB::getQueryLog())->filter(fn (array $q) => str_contains($q['query'], 'b4w_company_publications'))->count();
+    DB::disableQueryLog();
+    $this->get($screen.'&publication='.$third)->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('movement.state', 'methodology_changed'));
+    $this->get($screen.'&preview=1')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('movement', null));
+    // Correct evidence with identical period/method/rules. Only a new immutable revision changes.
+    Measurement::query()->where('indicator_id', $metrics[2]->id)->where('organization_id', $org->id)->sole()->update(['actual' => '25', 'note' => 'Synthetic private correction']);
+    $fourth = $publish->handleReviewed($org, $owner, $plan->id, $reviewer->handle($org, $owner, $plan->id, 2026)['token'], 'Corrected observation');
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+    $response = $this->get($screen.'&publication='.$fourth)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('movement.state', 'comparable')->where('movement.priorRevision', 3)->where('movement.currentRevision', 4)
+        ->where('movement.overallBefore', '2.50')->where('movement.overallAfter', '3.15')
+        ->where('movement.pillars.purpose.delta', '12.500000')
+        ->where('movement.metrics.0.actualDelta', '12.5')->where('movement.metrics.0.pillarDelta', '12.500000')->missing('movement.metrics.0.observations'));
+    $comparisonQueries = collect(DB::getQueryLog())->filter(fn (array $q) => str_contains($q['query'], 'b4w_company_publications'))->count();
+    DB::disableQueryLog();
+    expect($comparisonQueries)->toBe($firstQueries + 1);
+    expect(json_encode($response->inertiaProps()['movement'], JSON_THROW_ON_ERROR))->not->toContain('Synthetic private correction', 'provenance', 'observations');
+    expect(B4wCompanyPublication::query()->findOrFail($third)->snapshot)->toBe($new);
     $endpoint = '/work/company-publication/strategy/b4w/company/'.$plan->id.'/attainment-policy';
     $payload = ['year' => 2026, 'expected' => $versionB, 'thresholds' => ['0.6', '2', '3', '4'], 'reason' => 'Confidential synthetic policy review sentinel'];
     $ordinary = Membership::create(['organization_id' => $org->id, 'user_id' => User::factory()->create()->id, 'status' => 'active']);
-    $this->actingAs($ordinary->user)->postJson($endpoint, $payload)->assertForbidden();
+    $this->actingAs($ordinary->user)->get($screen.'&publication='.$fourth)->assertForbidden();
+    $this->postJson($endpoint, $payload)->assertForbidden();
     $this->actingAs($owner->user)->post($endpoint, $payload, ['Accept' => 'application/json'])->assertStatus(406)->assertSessionMissing('_old_input.reason');
     $this->postJson($endpoint, [...$payload, 'expected' => $versionA])->assertUnprocessable();
     $this->postJson($endpoint, [...$payload, 'thresholds' => ['0.6', '2', '2', '4']])->assertUnprocessable();

@@ -16,6 +16,10 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { B4wAttainmentEditor } from '../../Components/strategy/B4wAttainmentEditor';
+import {
+    B4wPublicationMovement,
+    type Movement,
+} from '../../Components/strategy/B4wPublicationMovement';
 import '../../../css/strategy.css';
 
 const pillars = ['people', 'process', 'purpose'] as const;
@@ -80,6 +84,7 @@ type Props = {
     years: number[];
     history: { id: number; revision: number }[];
     assessment: Assessment | null;
+    movement: Movement | null;
     currentRule: { id: number; revision: number } | null;
     canReview: boolean;
     canEditRules: boolean;
@@ -128,6 +133,7 @@ function B4wCompanyScorecardScreen({
     years,
     history,
     assessment: pageAssessment,
+    movement,
     currentRule,
     canReview,
     canEditRules,
@@ -573,6 +579,9 @@ function B4wCompanyScorecardScreen({
                             )}
                         </Panel>
                     </div>
+                    {mode === 'published' && movement && (
+                        <B4wPublicationMovement movement={movement} />
+                    )}
                     <Panel title={t('Pillar breakdown')}>
                         <div className="b4w-breakdown">
                             {pillars.map((pillar) => (

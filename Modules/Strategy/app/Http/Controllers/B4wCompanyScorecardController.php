@@ -12,12 +12,13 @@ use Modules\Strategy\Models\B4wCompanyVersion;
 use Modules\Strategy\Models\StrategicPlan;
 use Modules\Strategy\Services\B4wAnnualPlans;
 use Modules\Strategy\Services\B4wCompanyEvidence;
+use Modules\Strategy\Services\B4wCompanyPublicationMovement;
 use Modules\Strategy\Services\B4wCompanyScorecardView;
 use Symfony\Component\HttpFoundation\Response;
 
 final class B4wCompanyScorecardController
 {
-    public function __invoke(Request $request, Organization $organization, string $plan, B4wAnnualPlans $authorization, B4wCompanyEvidence $evidence, B4wCompanyScorecardView $view): Response
+    public function __invoke(Request $request, Organization $organization, string $plan, B4wAnnualPlans $authorization, B4wCompanyEvidence $evidence, B4wCompanyScorecardView $view, B4wCompanyPublicationMovement $comparison): Response
     {
         $actor = $request->attributes->get('active_membership');
         abort_unless($actor instanceof Membership, 403);
@@ -46,6 +47,9 @@ final class B4wCompanyScorecardController
             $publication = (clone $publications)->orderByDesc('revision')->first();
         }
         $assessment = $publication !== null ? $publication->snapshot : ($current === null ? null : $evidence->capture($organization, $member, $current->id));
+        $prior = $publication !== null && $publication->getAttribute('previous_id') !== null
+            ? (clone $publications)->whereKey((int) $publication->getAttribute('previous_id'))->first() : null;
+        $movement = $publication === null ? null : $comparison->compare($publication, $prior);
         $authorization->manager($organization, $actor);
         $page = Inertia::render('strategy/b4w-company-scorecard', [
             'organization' => ['slug' => $organization->slug],
@@ -54,6 +58,7 @@ final class B4wCompanyScorecardController
             'mode' => $publication !== null ? 'published' : 'preview',
             'publication' => $publication === null ? null : ['id' => $publication->id, 'revision' => $publication->revision],
             'assessment' => $assessment === null ? null : $view->project($assessment),
+            'movement' => $movement,
             'canEditRules' => $publication === null && $planRow->starts->toDateString() <= $year.'-01-01' && $planRow->ends->toDateString() >= $year.'-12-31',
             'currentRule' => $publication === null && $current !== null ? ['id' => $current->id, 'revision' => $current->revision] : null,
             'canReview' => $publication === null && $assessment !== null && now()->toDateString() > $year.'-12-31'
