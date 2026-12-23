@@ -565,6 +565,12 @@ export default function QuestionnaireManage({
                         >
                             {t('Questionnaire assignments')}
                         </Link>
+                        <Link
+                            className="qw-link"
+                            href={base + '/moderation?cycle=' + selectedCycle}
+                        >
+                            {t('Moderate questionnaires')}
+                        </Link>
                         <ul className="qw-rows">
                             {summary.items.map((row) => (
                                 <li key={row.launch_id}>

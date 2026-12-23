@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use Modules\Performance\Http\Controllers\AnnualReviewController;
 use Modules\Performance\Http\Controllers\PerformanceController;
+use Modules\Performance\Http\Controllers\QuestionnaireModerationController;
 use Modules\Performance\Http\Controllers\QuestionnaireReassignmentController;
 use Modules\Performance\Http\Controllers\QuestionnaireWorkbenchController;
 use Modules\Performance\Http\Controllers\ReviewTemplateController;
@@ -16,6 +17,9 @@ Route::middleware(['auth', 'verified', 'org.member'])
         Route::post('/review-roster', [PerformanceController::class, 'confirmRoster'])->name('reviews.roster.confirm');
         Route::prefix('questionnaires')->name('questionnaires.')->controller(QuestionnaireWorkbenchController::class)->group(function (): void {
             Route::get('/manage', 'manage')->name('manage');
+            Route::get('/manage/moderation', [QuestionnaireModerationController::class, 'index'])->name('moderation.index');
+            Route::post('/manage/moderation/policy', [QuestionnaireModerationController::class, 'policy'])->name('moderation.policy');
+            Route::post('/manage/moderation/record', [QuestionnaireModerationController::class, 'record'])->name('moderation.record');
             Route::get('/manage/assignments', [QuestionnaireReassignmentController::class, 'index'])->name('reassignment.index');
             Route::get('/manage/assignments/{assignment}/reassign', [QuestionnaireReassignmentController::class, 'detail'])->where('assignment', '[1-9][0-9]{0,17}')->name('reassignment.detail');
             Route::post('/manage/assignments/{assignment}/reassign', [QuestionnaireReassignmentController::class, 'replace'])->where('assignment', '[1-9][0-9]{0,17}')->name('reassignment.replace');
