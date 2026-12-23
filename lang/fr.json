@@ -3541,5 +3541,14 @@
     "Choose distinct scoped indicators with one domain and function each.": "Choisissez des indicateurs distincts, avec un domaine et une fonction.",
     "Invalid evidence identity.": "Référence de mesure invalide.",
     "This indicator is in a recorded company scorecard. Create a new indicator to move it.": "Cet indicateur figure dans un scorecard enregistré. Créez un autre indicateur pour le déplacer.",
-    "The indicator hierarchy changed. Refresh and try again.": "La hiérarchie a changé. Actualisez."
+    "The indicator hierarchy changed. Refresh and try again.": "La hiérarchie a changé. Actualisez.",
+    "Enter a reason of up to 500 characters.": "Saisissez un motif de 500 caractères maximum.",
+    "Choose thresholds only for assessed axes.": "Choisissez des seuils uniquement pour les axes évalués.",
+    "Set grade bands only when performance is assessed.": "Définissez des niveaux de note uniquement si la performance est évaluée.",
+    "The scoring policy changed. Refresh before publishing.": "Le barème a changé. Actualisez avant de publier.",
+    "Choose between two and twenty ordered grade bands beginning at zero.": "Choisissez de deux à vingt niveaux croissants, à partir de zéro.",
+    "Choose distinct grade keys.": "Choisissez des codes de niveau distincts.",
+    "Set both ordered thresholds for each included axis.": "Définissez deux seuils croissants pour chaque axe retenu.",
+    "Set grade bands or axis thresholds.": "Définissez des niveaux de note ou des seuils par axe.",
+    "Choose a threshold from zero to 100 with up to six decimal places.": "Choisissez un seuil de 0 à 100, avec six décimales au maximum."
 }

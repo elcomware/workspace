@@ -3541,5 +3541,14 @@
     "Choose distinct scoped indicators with one domain and function each.": "Choose distinct scoped indicators with one domain and function each.",
     "Invalid evidence identity.": "Invalid evidence identity.",
     "This indicator is in a recorded company scorecard. Create a new indicator to move it.": "This indicator is in a recorded company scorecard. Create a new indicator to move it.",
-    "The indicator hierarchy changed. Refresh and try again.": "The indicator hierarchy changed. Refresh and try again."
+    "The indicator hierarchy changed. Refresh and try again.": "The indicator hierarchy changed. Refresh and try again.",
+    "Enter a reason of up to 500 characters.": "Enter a reason of up to 500 characters.",
+    "Choose thresholds only for assessed axes.": "Choose thresholds only for assessed axes.",
+    "Set grade bands only when performance is assessed.": "Set grade bands only when performance is assessed.",
+    "The scoring policy changed. Refresh before publishing.": "The scoring policy changed. Refresh before publishing.",
+    "Choose between two and twenty ordered grade bands beginning at zero.": "Choose between two and twenty ordered grade bands beginning at zero.",
+    "Choose distinct grade keys.": "Choose distinct grade keys.",
+    "Set both ordered thresholds for each included axis.": "Set both ordered thresholds for each included axis.",
+    "Set grade bands or axis thresholds.": "Set grade bands or axis thresholds.",
+    "Choose a threshold from zero to 100 with up to six decimal places.": "Choose a threshold from zero to 100 with up to six decimal places."
 }
