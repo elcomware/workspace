@@ -34,6 +34,16 @@ it('refuses manual writes through both routes or CSV for a configured source but
     $kr = KeyResult::create(['organization_id' => $org->id, 'objective_id' => $objective->id, 'title' => 'KR', 'unit' => '%', 'metric_type' => 'percent', 'target' => 65, 'current_value' => 99, 'direction' => 'increase']);
     $source = app(IndicatorSourcePolicies::class);
     $source->configure($org, $founder, $indicator->id, ['period_start' => '2026-12-01', 'period_end' => '2026-12-20', 'source' => 'key_result', 'reducer' => 'latest', 'key_result_id' => $kr->id, 'reason' => 'Use recorded KR']);
+    $secondKpi = $indicator->replicate();
+    $secondKpi->name = 'Second measure';
+    $secondKpi->save();
+    expect(fn () => $source->configure($org, $founder, $secondKpi->id, ['period_start' => '2026-12-01', 'period_end' => '2026-12-20', 'source' => 'key_result', 'reducer' => 'latest', 'key_result_id' => $kr->id, 'reason' => 'Duplicate source']))->toThrow(ValidationException::class);
+    for ($i = 0; $i < 26; $i++) {
+        KeyResult::create(['organization_id' => $org->id, 'objective_id' => $objective->id, 'title' => 'Candidate '.str_pad((string) $i, 2, '0', STR_PAD_LEFT), 'unit' => '%', 'metric_type' => 'percent', 'target' => 65, 'current_value' => 0, 'direction' => 'increase']);
+    }
+    $choices = '/work/'.$org->slug.'/strategy/kpis/'.$secondKpi->id.'/source-choices?'.http_build_query(['source' => 'key_result', 'reducer' => 'latest', 'period_start' => '2026-12-01', 'period_end' => '2026-12-20']);
+    $this->actingAs($user)->getJson($choices)->assertOk()->assertJsonCount(25, 'items')->assertJsonPath('more', true)->assertJsonMissing(['id' => $kr->id]);
+    $this->getJson($choices.'&page=2')->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('more', false);
     $writer = app(RecordManualIndicatorReading::class);
     expect(fn () => $writer->handle($org, $founder, $indicator->id, '2026-12-01', '5', 'Start'))->toThrow(ValidationException::class);
     expect(fn () => $writer->handle($org, $founder, $indicator->id, '2026-12-20', '5', 'End'))->toThrow(ValidationException::class);

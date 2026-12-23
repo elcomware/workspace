@@ -19,16 +19,17 @@ use Modules\Strategy\Models\StrategicContribution;
 /** Independent evidence review; never writes an indicator measurement or appraisal score. */
 final class ContributionCheckins
 {
-    public function __construct(private readonly ContributionScope $scopes, private readonly AuditTrail $audit) {}
+    public function __construct(private readonly ContributionScope $scopes, private readonly AuditTrail $audit, private readonly ContributionReportingWindows $windows) {}
 
     /** @param array<string,mixed> $data */
     public function submit(Organization $organization, Membership $actor, int $id, int $definitionId, int $expectedRevision, array $data): ContributionCheckin
     {
-        [$member,$admin] = $this->scopes->actor($organization, $actor);
+        $this->scopes->actor($organization, $actor);
         $entry = $this->validate($data);
 
-        return DB::transaction(function () use ($organization, $member, $admin, $id, $definitionId, $expectedRevision, $entry): ContributionCheckin {
+        return DB::transaction(function () use ($organization, $actor, $id, $definitionId, $expectedRevision, $entry): ContributionCheckin {
             $record = $this->lock($organization, $id);
+            [$member, $admin] = $this->scopes->actor($organization, $actor);
             $current = $this->scopes->facts($organization->id, now()->toDateString());
             if (! $admin && ! $this->scopes->owns($current, $record->scope, $record->subjectId(), $member->id)) {
                 throw new AuthorizationException;
@@ -40,8 +41,12 @@ final class ContributionCheckins
             }
             // Existing period revisions remain bound to the first validated definition, despite later changes.
             $versions = $record->definitions()->where('organization_id', $organization->id)->where('status', 'validated');
-            if ($previous !== null) {
-                $versions->whereKey($previous->definition_id);
+            $pinned = $this->windows->pinned($organization->id, $id, $entry['period_start'], $entry['period_end']);
+            if ($previous !== null || $pinned !== null) {
+                if ($previous !== null && $pinned !== null && $previous->definition_id !== $pinned) {
+                    $this->invalid('Use the validated contribution definition for this period.');
+                }
+                $versions->whereKey($previous->definition_id ?? $pinned);
             } else {
                 $versions->whereDate('starts', '<=', $entry['period_start'])->whereDate('ends', '>=', $entry['period_end'])->orderByDesc('revision');
             }
@@ -63,15 +68,16 @@ final class ContributionCheckins
 
     public function decide(Organization $organization, Membership $actor, int $entryId, string $decision, string $reason): ContributionCheckin
     {
-        [$member,$admin] = $this->scopes->actor($organization, $actor);
+        $this->scopes->actor($organization, $actor);
         if (! in_array($decision, ['validated', 'returned'], true) || ($decision === 'returned' && trim($reason) === '') || mb_strlen($reason) > 1500) {
             $this->invalid('Choose a decision and explain a return.');
         }
 
-        return DB::transaction(function () use ($organization, $member, $admin, $entryId, $decision, $reason): ContributionCheckin {
+        return DB::transaction(function () use ($organization, $actor, $entryId, $decision, $reason): ContributionCheckin {
             $entry = ContributionCheckin::query()->where('organization_id', $organization->id)->whereKey($entryId)->firstOrFail();
             $record = $this->lock($organization, $entry->contribution_id);
             $entry->refresh();
+            [$member, $admin] = $this->scopes->actor($organization, $actor);
             $current = $this->scopes->facts($organization->id, now()->toDateString());
             $observed = $this->scopes->facts($organization->id, $entry->observed_on->toDateString());
             $parent = $this->parent($organization, $record);

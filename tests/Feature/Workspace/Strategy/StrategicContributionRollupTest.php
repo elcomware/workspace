@@ -14,11 +14,13 @@ use Modules\Access\Actions\BootstrapOrganization;
 use Modules\Access\Actions\GrantRoleAssignment;
 use Modules\Access\Models\Role;
 use Modules\Access\Models\Unit;
+use Modules\Strategy\Actions\RecordManualIndicatorReading;
 use Modules\Strategy\Actions\SaveKeyResult;
 use Modules\Strategy\Actions\SaveKpi;
 use Modules\Strategy\Actions\SaveStrategyReview;
 use Modules\Strategy\Models\AnnualPlan;
 use Modules\Strategy\Models\Indicator;
+use Modules\Strategy\Models\IndicatorSourcePeriod;
 use Modules\Strategy\Models\KeyResult;
 use Modules\Strategy\Models\KeyResultCheckin;
 use Modules\Strategy\Models\Measurement;
@@ -30,6 +32,7 @@ use Modules\Strategy\Services\AuthoritativeIndicatorReadings;
 use Modules\Strategy\Services\ContributionCheckins;
 use Modules\Strategy\Services\ContributionDefinitions;
 use Modules\Strategy\Services\ContributionScope;
+use Modules\Strategy\Services\ContributionWorkspace;
 use Modules\Strategy\Services\DirectionDashboardData;
 use Modules\Strategy\Services\IndicatorSourcePolicies;
 use Modules\Strategy\Services\PlanningState;
@@ -82,7 +85,14 @@ it('uses an explicit disjoint validated contribution source and never counts pen
     $revoked = new IndicatorSourcePolicies(new ContributionScope(app(ReviewStaffDirectory::class), app(ReviewScopeDirectory::class), $control), app(AuditTrail::class));
     expect(fn () => $revoked->configure($org, $founder, $indicator->id, $configure))->toThrow(AuthorizationException::class);
     expect(DB::table('indicator_source_periods')->where('organization_id', $org->id)->count())->toBe(0);
-    $policy = $policies->configure($org, $founder, $indicator->id, $configure);
+    $endpoint = '/work/'.$org->slug.'/strategy/kpis/'.$indicator->id;
+    $query = http_build_query(['source' => 'contribution', 'reducer' => 'ratio', 'period_start' => $start, 'period_end' => $end]);
+    $this->actingAs($outsider->user)->getJson($endpoint.'/source-choices?'.$query)->assertForbidden();
+    $this->postJson($endpoint.'/source-periods', $configure)->assertForbidden();
+    $this->actingAs($founder->user)->getJson($endpoint.'/source-choices?'.$query)->assertOk()->assertJsonPath('more', false)->assertJsonFragment(['id' => $a->id])->assertJsonMissing(['id' => $support->id]);
+    $this->postJson($endpoint.'/source-periods', $configure + ['unsupported' => true])->assertUnprocessable();
+    $this->from('/work/'.$org->slug.'/strategy?section=kpis')->post($endpoint.'/source-periods', $configure)->assertRedirect();
+    $policy = IndicatorSourcePeriod::query()->where('organization_id', $org->id)->where('indicator_id', $indicator->id)->firstOrFail();
     expect(fn () => $policy->update(['reducer' => 'sum']))->toThrow(LogicException::class);
     expect(fn () => $policies->configure($org, $founder, $indicator->id, array_replace($configure, ['period_end' => '2026-12-21'])))->toThrow(ValidationException::class);
     expect(fn () => $reader->period($org, $indicator->id, $start, '2026-12-21'))->toThrow(ValidationException::class);
@@ -90,6 +100,16 @@ it('uses an explicit disjoint validated contribution source and never counts pen
     expect($blank['actual'])->toBeNull()->and($blank['expected'])->toBe(2)->and($blank['received'])->toBe(0);
     $checkins = app(ContributionCheckins::class);
     $entry = ['period_start' => $start, 'period_end' => $end, 'observed_on' => $end, 'kind' => 'ratio', 'numerator' => '9', 'denominator' => '10', 'note' => 'Private checklist note'];
+    $newRevision = $definitions->revise($org, $founder, (int) $a->getAttribute('contribution_id'), 1, array_replace($definition, ['title' => 'Inspection revision']));
+    $definitions->submit($org, $founder, (int) $a->getAttribute('contribution_id'), $newRevision->revision);
+    $newRevision = $definitions->decide($org, $reviewer, (int) $a->getAttribute('contribution_id'), $newRevision->revision, 'validated', 'Confirmed');
+    expect(fn () => $checkins->submit($org, $founder, (int) $a->getAttribute('contribution_id'), $newRevision->id, 0, $entry))->toThrow(ValidationException::class);
+    $projection = app(ContributionWorkspace::class)->read($org, $founder, 'all', 1, (int) $a->getAttribute('contribution_id'));
+    expect($projection['detail']['pending_windows'][0]['definition']['definition_id'])->toBe($a->id);
+
+    expect(fn () => $checkins->submit($org, $founder, (int) $a->getAttribute('contribution_id'), $a->id, 0, array_replace($entry, ['period_start' => '2026-12-02'])))->toThrow(ValidationException::class);
+    expect(fn () => $policies->configure($org, $founder, $indicator->id, array_replace($configure, ['period_start' => '2026-12-21', 'period_end' => '2026-12-22'])))->toThrow(ValidationException::class);
+    expect(fn () => app(RecordManualIndicatorReading::class)->handle($org, $founder, $indicator->id, '2026-12-21', '20', 'Missing ratio evidence'))->toThrow(ValidationException::class);
     $ae = $checkins->submit($org, $founder, (int) $a->getAttribute('contribution_id'), $a->id, 0, $entry);
     expect($reader->period($org, $indicator->id, $start, $end)['pending'])->toBe(1);
     $checkins->decide($org, $reviewer, $ae->id, 'validated', 'Checked');
@@ -130,7 +150,9 @@ it('uses an explicit disjoint validated contribution source and never counts pen
     expect(fn () => $reader->period($foreign, $indicator->id, $start, $end))->toThrow(ModelNotFoundException::class);
     // A new period can select a recorded KR; changing mutable KR current_value cannot change it.
     $kr = KeyResult::create(['organization_id' => $org->id, 'objective_id' => $objective->id, 'title' => 'KR', 'unit' => '%', 'metric_type' => 'percent', 'target' => 65, 'current_value' => 99, 'direction' => 'increase']);
-    $policies->configure($org, $founder, $indicator->id, ['period_start' => '2026-12-21', 'period_end' => '2026-12-22', 'source' => 'key_result', 'reducer' => 'latest', 'key_result_id' => $kr->id, 'reason' => 'Use recorded KR']);
+    expect(fn () => $policies->configure($org, $founder, $indicator->id, ['period_start' => '2026-12-21', 'period_end' => '2026-12-22', 'source' => 'key_result', 'reducer' => 'latest', 'key_result_id' => $kr->id, 'reason' => 'Use recorded KR']))->toThrow(ValidationException::class);
+    // Existing legacy mixed source history is still read honestly, never silently blended.
+    IndicatorSourcePeriod::create(['organization_id' => $org->id, 'indicator_id' => $indicator->id, 'period_start' => '2026-12-21', 'period_end' => '2026-12-22', 'source' => 'key_result', 'reducer' => 'latest', 'key_result_id' => $kr->id, 'unit' => '%', 'direction' => 'increase', 'configured_by' => $founder->id, 'reason' => 'Synthetic legacy mixed history']);
     expect($reader->period($org, $indicator->id, '2026-12-21', '2026-12-22')['actual'])->toBeNull();
     foreach ([['2026-12-22', '0'], ['2026-12-21', '12']] as [$date, $value]) {
         KeyResultCheckin::create(['organization_id' => $org->id, 'key_result_id' => $kr->id, 'recorded_by' => $founder->id, 'observed_on' => $date, 'value' => $value]);
