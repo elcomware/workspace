@@ -1,7 +1,10 @@
 // A link must render identically during SSR and hydration. Use an inert
 // origin to validate a root-relative path, then preserve that path.
 export const fileLink = (raw: string) => {
-    if (/[\u0000-\u0020\u007f\\]/.test(raw)) return;
+    for (const character of raw) {
+        const code = character.charCodeAt(0);
+        if (code <= 0x20 || code === 0x7f || character === '\\') return;
+    }
     const origin = 'https://workspace.invalid';
     try {
         const parsed = new URL(raw, origin);
