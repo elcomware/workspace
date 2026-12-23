@@ -32,9 +32,9 @@ class ProductionPreflight extends Command
                 && config('session.http_only') === true
                 && config('session.same_site') === 'lax'
                 && config('session.encrypt') === true
-                && in_array(config('session.driver'), ['database', 'redis'], true)
                 && config('session.domain') === null
                 && config('session.path') === '/',
+            'Database session driver supports account revocation' => config('session.driver') === 'database',
             'Public registration and web organization creation disabled' => config('workspace.public_registration') === false
                 && config('workspace.web_organization_creation') === false,
             'Direct HTTPS topology declared' => $this->option('topology') === 'direct',

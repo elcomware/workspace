@@ -67,6 +67,11 @@ services:
                 '--timeout=60',
                 '--sleep=1',
             ]
+    scheduler:
+        <<: *runtime
+        profiles: [scheduler]
+        container_name: workspace-staging-scheduler
+        command: ['php', 'artisan', 'schedule:work', '--no-interaction']
     edge:
         depends_on:
             web:
