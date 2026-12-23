@@ -1,12 +1,19 @@
 #!/usr/bin/env bash
 # Only inspect approved existing local images and compose configuration; never pull/run.
 set -euo pipefail
-[[ $# == 2 && $1 =~ ^[0-9a-f]{40}$ ]] || { echo 'Usage: check-image-contract EXACT_COMMIT COMPOSE_FILE' >&2; exit 2; }
+[[ $# == 3 && $1 =~ ^[0-9a-f]{40}$ ]] || { echo 'Usage: check-image-contract EXACT_COMMIT COMPOSE_FILE ARTIFACT_DIR' >&2; exit 2; }
 sha=$1; compose_file=$2
+archive_sha=$("$(dirname -- "$0")/check-release-archive" "$sha" "$3")
+# A dedicated rootful Linux host directory, provisioned separately. Fail before
+# inspecting containers if absent, aliased or not the expected restricted owner.
+socket_dir=${STAGING_FPM_DIR:-}
+[[ "$socket_dir" == /* && -d "$socket_dir" && ! -L "$socket_dir" && $(realpath -e -- "$socket_dir") == "$socket_dir" && $(stat -c '%u:%g:%a' "$socket_dir") == 10001:10001:750 ]] || { echo 'Dedicated FPM directory must be canonical, 10001:10001, mode 0750; qualify engine UID mapping separately.' >&2; exit 2; }
 for value in "${STAGING_RUNTIME_IMAGE:-}" "${STAGING_EDGE_IMAGE:-}"; do
     [[ $value =~ ^[^[:space:]@]+@sha256:[0-9a-f]{64}$ ]] || { echo 'Image must be referenced by reviewed SHA256 digest.' >&2; exit 2; }
-    actual=$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$value")
+    actual=$(docker --host unix:///var/run/docker.sock image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$value")
     [[ $actual == "$sha" ]] || { echo 'Image source revision does not match.' >&2; exit 2; }
+    actual_archive=$(docker --host unix:///var/run/docker.sock image inspect --format '{{ index .Config.Labels "org.elcomware.workspace.archive-sha256" }}' "$value")
+    [[ $actual_archive == "$archive_sha" ]] || { echo 'Image archive checksum does not match verified artifact.' >&2; exit 2; }
 done
 python3 - "${STAGING_BIND_IP:-}" <<'PY'
 import ipaddress
@@ -23,5 +30,5 @@ PY
 mode=$(stat -c '%a' "$STAGING_RUNTIME_ENV_FILE")
 [[ $mode == 600 || $mode == 640 ]] || { echo 'Restrict permissions of runtime environment.' >&2; exit 2; }
 [[ -f "${STAGING_EDGE_CONFIG:-}" && -d "${STAGING_TLS_DIR:-}" ]] || { echo 'Rendered edge config or TLS mount missing.' >&2; exit 2; }
-docker compose -f "$compose_file" config --quiet
-echo 'Static image/revision/config check passed. No services started.'
+docker --host unix:///var/run/docker.sock compose -f "$compose_file" config --quiet
+echo 'Static image/revision/archive/config check passed. No services started.'

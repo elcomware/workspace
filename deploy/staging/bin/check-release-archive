@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Verify only the expected release files; never treat the manifest as arbitrary paths.
+set -euo pipefail
+[[ $# == 2 && $1 =~ ^[0-9a-f]{40}$ ]] || { echo 'Usage: check-release-archive EXACT_COMMIT ARTIFACT_DIR' >&2; exit 2; }
+sha=$1
+artifact=$(realpath -e -- "$2")
+[[ -d "$artifact" && ! -L "$2" ]] || { echo 'Artifact directory missing or symbolic.' >&2; exit 2; }
+for file in release.tar.gz build-manifest.txt SHA256SUMS; do
+    [[ -f "$artifact/$file" && ! -L "$artifact/$file" ]] || { echo 'Expected regular release files.' >&2; exit 2; }
+done
+[[ $(stat -c '%s' "$artifact/SHA256SUMS") -le 512 && $(stat -c '%s' "$artifact/build-manifest.txt") -le 65536 ]] || { echo 'Release manifest exceeds expected size.' >&2; exit 2; }
+mapfile -t sums < "$artifact/SHA256SUMS"
+[[ ${#sums[@]} == 2 && ${sums[0]} =~ ^[a-f0-9]{64}[[:space:]][[:space:]]release\.tar\.gz$ && ${sums[1]} =~ ^[a-f0-9]{64}[[:space:]][[:space:]]build-manifest\.txt$ ]] || { echo 'Unexpected checksum manifest format.' >&2; exit 2; }
+archive=$(sha256sum < "$artifact/release.tar.gz"); archive=${archive%% *}
+manifest=$(sha256sum < "$artifact/build-manifest.txt"); manifest=${manifest%% *}
+[[ "$archive" == "${sums[0]:0:64}" && "$manifest" == "${sums[1]:0:64}" ]] || { echo 'Release archive or build manifest checksum mismatch.' >&2; exit 2; }
+{
+    IFS= read -r commit
+    IFS= read -r tree
+} < "$artifact/build-manifest.txt"
+[[ "$commit" == "commit=$sha" && "$tree" =~ ^tree=[0-9a-f]{40}$ ]] || { echo 'Build manifest revision mismatch.' >&2; exit 2; }
+printf '%s\n' "$archive"

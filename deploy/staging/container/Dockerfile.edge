@@ -1,15 +1,19 @@
 # Exact same checked release archive as runtime. Nginx base must be approved and digest-pinned.
 ARG NGINX_RUNTIME_IMAGE
 FROM ${NGINX_RUNTIME_IMAGE} AS extract
+ARG RELEASE_SHA256
 USER root
 WORKDIR /extract
 COPY release.tar.gz /tmp/release.tar.gz
+RUN test "${#RELEASE_SHA256}" = 64 && printf '%s  %s\n' "$RELEASE_SHA256" /tmp/release.tar.gz | sha256sum -c -
 RUN tar -xzf /tmp/release.tar.gz -C /extract ./public
 
 # The final image never receives the full private archive in any image layer.
 FROM ${NGINX_RUNTIME_IMAGE}
 ARG SOURCE_SHA
+ARG RELEASE_SHA256
 LABEL org.opencontainers.image.revision=$SOURCE_SHA
+LABEL org.elcomware.workspace.archive-sha256=$RELEASE_SHA256
 USER root
 WORKDIR /app
 COPY --from=extract --chown=0:10002 /extract/public /app/public

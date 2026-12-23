@@ -3,10 +3,13 @@
 ARG PHP_RUNTIME_IMAGE
 FROM ${PHP_RUNTIME_IMAGE}
 ARG SOURCE_SHA
+ARG RELEASE_SHA256
 LABEL org.opencontainers.image.revision=$SOURCE_SHA
+LABEL org.elcomware.workspace.archive-sha256=$RELEASE_SHA256
 USER root
 WORKDIR /app
 COPY release.tar.gz /tmp/release.tar.gz
+RUN test "${#RELEASE_SHA256}" = 64 && printf '%s  %s\n' "$RELEASE_SHA256" /tmp/release.tar.gz | sha256sum -c -
 RUN tar -xzf /tmp/release.tar.gz -C /app && rm /tmp/release.tar.gz \
     && chown -R 0:10001 /app && chmod -R g+rX,g-w,o-rwx /app \
     && mkdir -p storage/app/private storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \

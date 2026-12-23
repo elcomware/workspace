@@ -18,18 +18,25 @@ x-runtime: &runtime
     volumes:
         - private_media:/app/storage/app/private
         - public_media:/app/storage/app/public
-    networks: [backend, services]
+    networks: [services]
 services:
     web:
         <<: *runtime
         command: ['php-fpm', '-F', '-y', '/etc/workspace/php-fpm.conf']
+        volumes:
+            - private_media:/app/storage/app/private
+            - public_media:/app/storage/app/public
+            - type: bind
+              source: ${STAGING_FPM_DIR:?existing private FPM socket directory required}
+              target: /run/workspace-fpm
+              bind: { create_host_path: false }
         healthcheck:
             test:
                 [
                     'CMD',
                     'php',
                     '-r',
-                    'exit(@fsockopen("127.0.0.1", 9000) ? 0 : 1);',
+                    'exit(@stream_socket_client("unix:///run/workspace-fpm/fpm.sock") ? 0 : 1);',
                 ]
             interval: 30s
             timeout: 5s
@@ -70,6 +77,7 @@ services:
         cap_drop: [ALL]
         security_opt: [no-new-privileges:true]
         user: '10002:10002'
+        group_add: ['10001']
         ports:
             - '${STAGING_BIND_IP:?private interface required}:443:8443'
         tmpfs: [/tmp]
@@ -77,10 +85,14 @@ services:
             - public_media:/app/storage/app/public:ro
             - ${STAGING_EDGE_CONFIG:?required}:/etc/workspace/nginx.conf:ro
             - ${STAGING_TLS_DIR:?required}:/run/tls:ro
-        networks: [backend]
+            - type: bind
+              source: ${STAGING_FPM_DIR:?existing private FPM socket directory required}
+              target: /run/workspace-fpm
+              read_only: true
+              bind: { create_host_path: false }
+        networks: [edge]
 networks:
-    backend:
-        internal: true
+    edge: {}
     services:
         external: true
         name: ${STAGING_PRIVATE_SERVICE_NETWORK:?required}
