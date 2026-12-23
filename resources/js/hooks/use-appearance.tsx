@@ -12,6 +12,44 @@ export type UseAppearanceReturn = {
 const listeners = new Set<() => void>();
 let currentAppearance: Appearance = 'light';
 
+// The quick switch is a device preference, distinct from the saved account theme.
+const quickAppearanceKey = (userId: number) =>
+    'workspace-quick-appearance:' + userId;
+
+export function getQuickAppearance(userId: number): Appearance | null {
+    if (typeof window === 'undefined') return null;
+
+    try {
+        const mode = localStorage.getItem(quickAppearanceKey(userId));
+        return mode === 'light' || mode === 'dark' || mode === 'system'
+            ? mode
+            : null;
+    } catch {
+        return null;
+    }
+}
+
+export function setQuickAppearance(userId: number, mode: Appearance): void {
+    try {
+        localStorage.setItem(quickAppearanceKey(userId), mode);
+    } catch {
+        // The current session can still change its appearance.
+    }
+}
+
+export function clearQuickAppearance(
+    userId: number,
+    expected: Appearance | null,
+): void {
+    if (expected !== null && getQuickAppearance(userId) === expected) {
+        try {
+            localStorage.removeItem(quickAppearanceKey(userId));
+        } catch {
+            // Storage may be unavailable.
+        }
+    }
+}
+
 const prefersDark = (): boolean => {
     if (typeof window === 'undefined') {
         return false;

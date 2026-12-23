@@ -233,6 +233,25 @@
     gap: 0.75rem;
 }
 
+.le-add-dialog:not([open]) {
+    display: none;
+}
+
+.le-add-dialog:modal {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(36rem, calc(100% - 2rem));
+    max-inline-size: none;
+    overscroll-behavior: contain;
+    border: 0;
+    color: var(--ink);
+}
+
+.le-add-dialog::backdrop {
+    background: color-mix(in srgb, var(--ink) 38%, transparent);
+}
+
 .le-dialog-head {
     display: flex;
     align-items: center;

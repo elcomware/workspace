@@ -16,7 +16,7 @@ import {
     X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useAppearance } from '@/hooks/use-appearance';
+import { setQuickAppearance, useAppearance } from '@/hooks/use-appearance';
 import { Button } from '@/components/v11/Button';
 import { update as updateLanguage } from '@/routes/language';
 import { logout } from '@/routes';
@@ -662,9 +662,15 @@ export function WorkspaceShell({
                                             type="button"
                                             role="radio"
                                             aria-checked={appearance === mode}
-                                            onClick={() =>
-                                                updateAppearance(mode)
-                                            }
+                                            onClick={() => {
+                                                if (auth.user) {
+                                                    setQuickAppearance(
+                                                        auth.user.id,
+                                                        mode,
+                                                    );
+                                                }
+                                                updateAppearance(mode);
+                                            }}
                                         >
                                             <Icon size={15} />
                                             {t(label)}
