@@ -1,6 +1,6 @@
 # L04 · Public content review and first import manifest
 
-The reviewed temporary one-page source is a candidate for a full Laravel release, not an approval to publish all Laravel routes. This manifest is a deterministic **review-only** artifact; it performs no database or media writes. Draft import implementation and explicit publication review are separate. The existing live one-page site remains in place.
+The reviewed temporary one-page source is a candidate for a full Laravel release, not an approval to publish all Laravel routes. This manifest is a deterministic **review-only** artifact; it performs no database or media writes. The draft import command is separate from explicit publication review. The existing live one-page site remains in place.
 
 Candidate home copy in both languages and 8 source-asset hashes are in `manifest.json`. The company mailbox, LinkedIn and Lomé location come from the already approved temporary public page. No temporary coming-soon or no-accounts/no-forms privacy wording is taken into the full site. Concept imagery must be reviewed as illustration, not claimed work; placement and rights are marked pending. Approve the full app's actual text, offers, claims, form/privacy policy and media rights before publication.
 
@@ -47,8 +47,14 @@ Both languages need full-site approval; all 60 fixed URLs are listed below. All 
 | letterhead           | `/en/letterhead/`           | `/fr/letterhead/`           | full-site editorial/tool review required                         |
 | careers              | `/en/careers/`              | `/fr/careers/`              | full-site editorial/tool review required                         |
 
-## First safe draft import, to implement separately
+## First safe editorial draft import
 
-Use the explicit existing Elcomware organization/site with an actual authorized application actor and the exact reviewed manifest hash. Default to a read-only preview of changes; applying creates only unpublished drafts and explicitly identified media records, never demo organizations, users, clients, accounting history or offer values. Re-running the same manifest must not duplicate identical drafts, asset copies or audit records. A changed or conflicting existing draft needs explicit editor review rather than silent overwrite. Use current CMS revision and media services and retain normal application access controls.
+First provision the verified founding owner, organization, primary website and one enabled English and French locale through the existing authorized application setup. This operator command previews four bilingual editorial records without writing. The explicit draft application requires the exact canonical manifest hash and a current authorized publishing editor; it creates eight unpublished route drafts, not demo organizations, users, clients, accounting history or offer values. Production draft writes additionally require an explicit confirmation and must wait for the owner-approved environment. Never publish as part of this command.
+
+```sh
+php artisan workspace:import-public-review-drafts <editor-membership-id> <primary-site-id>
+```
+
+After approval, the operator can add `--apply-drafts --manifest-sha=<reviewed-canonical-sha256>` and the production confirmation when appropriate. Re-running the same manifest creates no new draft or audit record. An existing partial/changed/published site is refused for manual review rather than overwritten. The import uses the existing draft revision and Access contracts and deliberately does not ingest or publish media until the separately reviewed asset phase.
 
 Only the exact approved draft versions/media should be published in a distinct owner-approved release step. Validate the homepage and all public source routes against actual approved copy, public metadata and assets, no demo seeders, no provider calls in local tests, no production deployment or DNS change during this preparation.
