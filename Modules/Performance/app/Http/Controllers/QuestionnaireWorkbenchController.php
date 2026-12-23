@@ -4,6 +4,7 @@ namespace Modules\Performance\Http\Controllers;
 
 use App\Models\Membership;
 use App\Models\Organization;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,11 +15,13 @@ use Modules\Performance\Actions\CreateQuestionnaireCycle;
 use Modules\Performance\Actions\LaunchReviewQuestionnaire;
 use Modules\Performance\Actions\SubmitReviewQuestionnaire;
 use Modules\Performance\Models\ReviewTemplateVersion;
+use Modules\Performance\Services\QuestionnairePublishedResult;
 use Modules\Performance\Services\QuestionnaireRosterPreview;
 use Modules\Performance\Services\QuestionnaireWorkbench;
 use Modules\Performance\Services\ReviewRoster;
 use Modules\Performance\Support\ReviewTemplateAuthorizer;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 final class QuestionnaireWorkbenchController
 {
@@ -114,14 +117,25 @@ final class QuestionnaireWorkbenchController
         return $this->page($request, 'performance/questionnaire-review', $organization, ['inbox' => $inbox, 'assignment' => null, 'subjects' => $this->subjects($organization, array_column($inbox['items'], 'subject_key'))]);
     }
 
-    public function assignment(Request $request, Organization $organization, string $assignment): Response
+    public function assignment(Request $request, Organization $organization, string $assignment, QuestionnairePublishedResult $results): Response
     {
-        $detail = $this->workbench->detail($organization, $this->actor($request), (int) $assignment);
+        $actor = $this->actor($request);
+        $detail = $this->workbench->detail($organization, $actor, (int) $assignment);
+        $resultTarget = null;
+        $target = DB::table('review_questionnaire_assignments')->where('organization_id', $organization->id)->where('id', (int) $assignment)->where('reviewer_membership_id', $actor->id)->value('target_id');
+        if ($target !== null) {
+            try {
+                $results->show($organization, $actor, (int) $target);
+                $resultTarget = (int) $target;
+            } catch (ModelNotFoundException|NotFoundHttpException) {
+                // No released result visible to this account.
+            }
+        }
         $today = now()->toDateString();
         $detail['can_submit'] = DB::table('review_cycles')->where('organization_id', $organization->id)->where('id', $detail['cycle_id'])
             ->where('workflow', 'questionnaire')->where('status', 'open')->whereDate('starts', '<=', $today)->whereDate('ends', '>=', $today)->exists();
 
-        return $this->page($request, 'performance/questionnaire-review', $organization, ['inbox' => null, 'assignment' => $detail, 'subjects' => $this->subjects($organization, [$detail['subject_key']])]);
+        return $this->page($request, 'performance/questionnaire-review', $organization, ['inbox' => null, 'assignment' => $detail, 'resultTarget' => $resultTarget, 'subjects' => $this->subjects($organization, [$detail['subject_key']])]);
     }
 
     public function submit(Request $request, Organization $organization, string $assignment, SubmitReviewQuestionnaire $action): RedirectResponse

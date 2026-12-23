@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Inertia\Testing\AssertableInertia;
 use Modules\Access\Actions\BootstrapOrganization;
 use Modules\Access\Models\Location;
 use Modules\Access\Models\Team;
@@ -23,6 +24,7 @@ use Modules\Performance\Actions\PublishReviewTemplate;
 use Modules\Performance\Actions\RecordQuestionnaireModerationSnapshot;
 use Modules\Performance\Actions\SaveReviewTemplateDraft;
 use Modules\Performance\Actions\SubmitReviewQuestionnaire;
+use Modules\Performance\Models\QuestionnaireResultPublication;
 use Modules\Performance\Services\QuestionnairePublishedResult;
 use Modules\Performance\Services\QuestionnaireRosterPreview;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -211,7 +213,34 @@ it('restricts released results to frozen subject and lead while their current re
     $read = app(QuestionnairePublishedResult::class);
     // Legacy target without launch column can use the immutable individual self seat, never the live mapping alone.
     DB::table('review_questionnaire_targets')->where('id', $target)->update(['subject_membership_id_at_launch' => null]);
-    $issued = $publish->handle($org, $owner, $target, $second->id, null, true, 'Reviewed synthetic result');
+
+    $scope = '/work/'.$org->slug.'/performance/questionnaires';
+    $resultUrl = $scope.'/results/'.$target;
+    $detailUrl = $scope.'/manage/moderation?cycle='.$cycle->id.'&target='.$target;
+    $publishUrl = $scope.'/manage/moderation/publish';
+    $payload = ['target' => $target, 'moderation' => $second->id, 'previous' => null, 'confirmed' => true, 'reason' => 'Reviewed synthetic result'];
+    $this->actingAs($member->user()->firstOrFail())->get($resultUrl)->assertNotFound();
+    $this->postJson($publishUrl, $payload)->assertForbidden();
+    $this->actingAs($owner->user()->firstOrFail())->get($detailUrl)
+        ->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('detail.draft.id', $second->id)->where('detail.publication', null));
+    $this->post($publishUrl, $payload, ['Accept' => 'application/json'])->assertStatus(406)->assertSessionMissing('_old_input.reason');
+    $this->postJson($publishUrl, [...$payload, 'confirmed' => false])->assertUnprocessable();
+    $this->postJson($publishUrl, [...$payload, 'moderation' => $first->id])->assertUnprocessable();
+    $this->postJson($publishUrl, $payload)->assertCreated()
+        ->assertHeader('Cache-Control', 'no-store, private')
+        ->assertExactJson(['version' => 1]);
+    $this->actingAs($member->user()->firstOrFail())->get($resultUrl)
+        ->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertHeader('Referrer-Policy', 'no-referrer')
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('performance/questionnaire-result')->where('result.axes.development', '64.000000')
+            ->missing('result.reason')->missing('result.evidence')->missing('result.subject_membership_id')->missing('result.audience_membership_id'));
+    $this->actingAs($lead->user()->firstOrFail())->get($resultUrl)->assertOk();
+    $this->actingAs($newLead->user()->firstOrFail())->get($resultUrl)->assertNotFound();
+    $this->actingAs($member->user()->firstOrFail())->get($scope.'/assignments/'.$assignment)
+        ->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('resultTarget', $target));
+    $issued = QuestionnaireResultPublication::query()->where('organization_id', $org->id)->where('target_id', $target)->sole();
+
     expect($issued->subject_membership_id)->toBe($member->id)
         ->and($issued->audience_membership_id)->toBe($lead->id)
         ->and($read->show($org, $member, $target)['axes']['development'])->toBe('64.000000')
