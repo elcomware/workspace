@@ -38,16 +38,7 @@ final class SubmitReviewQuestionnaire
             if ($cycle->workflow !== 'questionnaire' || $cycle->status !== 'open' || $today < $cycle->starts->toDateString() || $today > $cycle->ends->toDateString()) {
                 $this->invalid('The review cycle is not open.');
             }
-            $eligible = false;
-            foreach ($this->staff->onDate($org->id, $today) as $person) {
-                if ($person->employeeId === (int) $assignment->reviewer_employee_id && $person->membershipId === $member->id) {
-                    $eligible = true;
-                    break;
-                }
-            }
-            if (! $eligible) {
-                throw new AuthorizationException;
-            }
+            $this->eligible($org, $member, (int) $assignment->reviewer_employee_id, $today);
             $versionId = DB::table('review_questionnaire_targets as t')
                 ->join('review_questionnaire_launches as l', fn ($j) => $j->on('t.organization_id', 'l.organization_id')->on('t.launch_id', 'l.id')->on('t.cycle_id', 'l.cycle_id'))
                 ->where('t.organization_id', $org->id)->where('t.id', (int) $assignment->target_id)->where('t.cycle_id', $cycle->id)->value('l.template_version_id');
@@ -57,11 +48,22 @@ final class SubmitReviewQuestionnaire
             }
             $checked = $this->validator->validate($version->definition, $answers);
             $member = $this->current($org, $actor);
+            $this->eligible($org, $member, (int) $assignment->reviewer_employee_id, $today);
             $id = (int) DB::table('review_questionnaire_submissions')->insertGetId(['organization_id' => $org->id, 'assignment_id' => $assignmentId, 'submitted_by' => $member->id, 'answers' => json_encode($checked, JSON_THROW_ON_ERROR), 'submitted_at' => now()]);
             $this->audit->record($org, $member, 'performance.questionnaire.submitted', 'review_questionnaire_submission', $id, ['assignment_id' => $assignmentId, 'template_version_id' => $version->id, 'answers' => count($checked)]);
 
             return $id;
         }, 3);
+    }
+
+    private function eligible(Organization $org, Membership $member, int $employeeId, string $today): void
+    {
+        foreach ($this->staff->onDate($org->id, $today) as $person) {
+            if ($person->employeeId === $employeeId && $person->membershipId === $member->id) {
+                return;
+            }
+        }
+        throw new AuthorizationException;
     }
 
     private function current(Organization $org, Membership $actor): Membership

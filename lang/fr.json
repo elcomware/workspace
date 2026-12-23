@@ -3394,5 +3394,12 @@
     "tasks": "tâches",
     "today": "aujourd’hui",
     "you": "vous",
-    "{0} No accounts|{1} :count account|[2,*] :count accounts": "{0} Aucun compte|{1} :count compte|[2,*] :count comptes"
+    "{0} No accounts|{1} :count account|[2,*] :count accounts": "{0} Aucun compte|{1} :count compte|[2,*] :count comptes",
+    "Choose a valid questionnaire subject.": "Choisissez un sujet valide.",
+    "Choose a published questionnaire with valid review roles.": "Choisissez un questionnaire publié avec des rôles valides.",
+    "Choose a current group member as its representative.": "Choisissez un membre actuel pour représenter le groupe.",
+    "Choose only the reviewers required by this questionnaire.": "Choisissez uniquement les évaluateurs requis.",
+    "Choose a valid current review roster.": "Choisissez un groupe valide.",
+    "Choose the published questionnaire confirmed for this roster.": "Choisissez le questionnaire publié confirmé pour ce groupe.",
+    "A subject already has a review in this cycle.": "Ce sujet a déjà une évaluation dans ce cycle."
 }
