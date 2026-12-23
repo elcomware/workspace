@@ -269,6 +269,43 @@ Verify replacement worker revision and grace on restart. Do not enable the
 scheduler timer until schedule:list confirms reviewed tasks and one scheduler
 owner is assigned. Review native service paths/ownership and actual limits first.
 
+### Ledger statistics after restore or bulk import
+
+Before reopening an approved restored database or completing a large ledger-data
+import, keep application traffic and workers paused until the statistics check
+and normal smoke checks pass. This applies to native and container distributions.
+Fresh bulk-loaded PostgreSQL tables can choose costly plans until statistics exist.
+Do not run analysis in application startup or each web request, or change global
+planner/autovacuum settings to avoid the gate.
+
+Use the dedicated maintenance/table-owner role with its owner-only libpq service,
+verified independently against the approved server, certificate, database and
+schema. Require `sslmode=verify-full`; do not use the application's runtime login,
+a superuser, credentials on the command line or a copied production secret.
+Substitute the approved values; do not use these placeholder names literally:
+
+```sh
+psql -X -v ON_ERROR_STOP=1 \
+  -v expected_db=APPROVED_DB -v expected_owner=APPROVED_OWNER \
+  -v app_schema=APPROVED_SCHEMA 'service=workspace-maintenance' \
+  -f deploy/staging/bin/ledger-statistics.sql
+```
+
+The script checks the exact database, TLS connection and table owner, then runs
+bounded PostgreSQL `ANALYZE` on the journal tables. It neither modifies ledger
+records nor grants privileges. Require `workspace ledger statistics ready`.
+If statistics publication is not yet visible, keep the target closed; use the
+reported gate timestamp and a fresh verified owner connection to recheck both
+tables' `last_analyze` within a bounded retry. Any other error also keeps the
+target closed; investigate the approved database instead of bypassing the check.
+
+Record elapsed maintenance time, the fresh statistics timestamps and a real
+authorized ledger export including complete rows and a representative balance;
+test the first request, not just a warmed one. Test denied or mixed-currency
+paths in a disposable fixture. Observe ordinary PostgreSQL autoanalyze activity
+and report tail latency through normal monitoring. A full-database recovery
+statistics procedure is a separate approved operational step where required.
+
 ## 5. Approval-gated migration, verification and recovery (both modes)
 
 1. Verify the private approved host, target identity, existing data, exact revision
