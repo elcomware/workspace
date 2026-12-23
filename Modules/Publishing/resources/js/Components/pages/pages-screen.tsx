@@ -1181,6 +1181,7 @@ function Editor({
                 {t(fieldNames[k])}
                 {k === 'text' ? (
                     <textarea
+                        aria-label={t(fieldNames[k])}
                         lang={lang}
                         rows={5}
                         value={text}
@@ -1190,6 +1191,7 @@ function Editor({
                     />
                 ) : (
                     <input
+                        aria-label={t(fieldNames[k])}
                         lang={lang}
                         value={text}
                         maxLength={250}
