@@ -197,8 +197,8 @@ function Home({
         identity: {
             action: t('Clarify our identity', 'Définir notre identité'),
             description: t(
-                'Name, messages and visual style',
-                'Nom, messages et style visuel',
+                'Brand, templates and media',
+                'Identité, modèles et médias',
             ),
             headline: t(
                 'Put purpose into words.',
@@ -214,10 +214,13 @@ function Home({
             ),
         },
         technology: {
-            action: t('Build a tool or space', 'Créer un outil ou un espace'),
+            action: t(
+                'Build a digital workflow',
+                'Concevoir un processus numérique',
+            ),
             description: t(
-                'Website, software or room design',
-                'Site, logiciel ou plan d’aménagement',
+                'Websites, portals and software',
+                'Sites, portails et logiciels',
             ),
             headline: t('Tools built to fit.', 'Des outils sur mesure.'),
             example: t(
@@ -230,19 +233,25 @@ function Home({
             ),
         },
         environment: {
-            action: t('Set up existing tools', 'Mettre nos outils en service'),
-            description: t(
-                'Launch, installation or training',
-                'Mise en service, installation ou formation',
+            action: t(
+                'Plan a workspace or lab',
+                'Aménager un espace ou un laboratoire',
             ),
-            headline: t('Ready for day one.', 'Prêts dès le départ.'),
+            description: t(
+                'Layouts, equipment and installation',
+                'Plans, équipements et installation',
+            ),
+            headline: t(
+                'Spaces shaped around people.',
+                'Des espaces pensés pour leurs utilisateurs.',
+            ),
             example: t(
                 'A reception desk ready for visitors',
                 'Un accueil prêt pour les visiteurs',
             ),
             caption: t(
-                'A school has already bought its equipment. We fit the workstation, adjust it with the reception team and practise a busy morning together.',
-                'Une école a déjà acheté son matériel. Nous installons le poste, le réglons avec le personnel d’accueil et simulons ensemble une matinée chargée.',
+                'An example: test the height of a school reception desk with staff and families before deciding what to order.',
+                'Par exemple, testez la hauteur d’un bureau d’accueil avec le personnel et les familles avant de décider quoi commander.',
             ),
         },
     };
@@ -822,8 +831,8 @@ function Home({
                             </div>
                             <p className="fr-choice">
                                 {t(
-                                    'Each service stands on its own. Already have the software or equipment? Ask us to set it up or train your team.',
-                                    'Chaque service est disponible séparément. Vous avez déjà le logiciel ou le matériel ? Confiez-nous son installation ou la formation de votre équipe.',
+                                    'Start with one service or combine them in a single brief. If you already have the tools, ask about installation or training.',
+                                    'Choisissez une prestation ou combinez-en plusieurs. Si vous avez déjà les outils, parlons de leur installation ou de la formation de votre équipe.',
                                 )}
                             </p>
                             <div className="fr-disciplines">

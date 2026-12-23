@@ -39,45 +39,45 @@ export const editorial = {
         services: [
             {
                 id: 'identity',
-                title: 'Brand & identity',
-                intro: 'Give your team the words, logo and everyday documents to explain what you do and who you serve.',
+                title: 'Identity and media',
+                intro: 'Give people a clear, consistent way to recognise your organisation and understand its work.',
                 problem:
-                    'Ask three colleagues to describe your organisation. If their answers sound like three different organisations, we sit down with your team and the people you serve to find what they have in common.',
+                    'When each team describes the organisation differently, start with what they do and who they serve.',
                 deliverables: [
-                    'A statement of purpose grounded in the work your team actually does',
-                    'A shared way to introduce your services to staff, partners and the public',
-                    'A visual language for your logo, colours, typography and everyday documents',
+                    'Positioning, messages and visual identity',
+                    'Editable templates for everyday communication',
+                    'Photography or video when the brief calls for it',
                 ],
                 handover:
-                    'Together we try the new identity on a live task, such as preparing a letter or explaining a service. Your team takes away the approved language, design files and guidance for the work you selected.',
+                    'Try the new identity on a real document. We hand over the approved files and explain how to use them.',
             },
             {
                 id: 'technology',
-                title: 'Websites, software & spaces',
-                intro: 'Make a website easier to use, replace a manual task with software or redesign a shared workspace.',
+                title: 'Digital workflows',
+                intro: 'Build a website, portal or software around the way your team actually works.',
                 problem:
-                    'A family completes a form online. A receptionist types it again. We follow that request from the screen to the front desk, then design the parts that need to change.',
+                    'A family fills in a form online. At reception, someone types the same details again. We follow the request before deciding what to change.',
                 deliverables: [
-                    'An editable website organised around visitors’ questions and next steps',
-                    'A digital workflow with clear responsibilities and access for each role',
-                    'A measured room plan and equipment choices suited to people of different ages and abilities',
+                    'Editable websites organised around visitors’ needs',
+                    'Staff and client portals with clear access for each role',
+                    'Education management and other workflows for forms, records and approvals',
                 ],
                 handover:
-                    'Your staff try a working version before sign-off. Depending on the brief, you receive the website, application code or measured plans, along with instructions for the people who will maintain them.',
+                    'Your staff try a working version before sign-off. We hand over the agreed tools and instructions for the people who will maintain them.',
             },
             {
                 id: 'environment',
-                title: 'Installation & training',
-                intro: 'Already have a system or equipment? We can handle the launch, set it up on site or train your staff.',
+                title: 'Workspaces and labs',
+                intro: 'Plan and equip work and learning spaces around the people who use them.',
                 problem:
-                    'Who opens the office on Monday, restores access if someone is locked out or adjusts the equipment between shifts? We rehearse an ordinary working day and agree who handles each step.',
+                    'Before ordering furniture or equipment, try an ordinary task at the proposed workstation and see where people reach, turn or need room.',
                 deliverables: [
-                    'A launch sequence with data checks, named owners and a fallback plan',
-                    'Installed equipment checked in place with staff and visitors',
-                    'Practical training, a handover record and an agreed support period',
+                    'Measured layouts for offices, reception areas and IT or science labs',
+                    'Hardware and ergonomic furniture suited to users’ age and needs',
+                    'Installation and a practical handover when included in the brief',
                 ],
                 handover:
-                    'Your team completes a real task independently. We agree which remaining issues need attention, who will resolve them and how to contact support.',
+                    'We agree what to plan, supply or install. Before handover, staff check the agreed setup through an everyday task.',
             },
         ],
         work: [
@@ -214,45 +214,45 @@ export const editorial = {
         services: [
             {
                 id: 'identity',
-                title: 'Marque et identité',
-                intro: 'Donnez à votre équipe les mots, le logo et les documents pour présenter votre travail et les personnes que vous accompagnez.',
+                title: 'Identité et communication',
+                intro: 'Aidez vos publics à reconnaître votre organisation et à comprendre son travail, quel que soit le support.',
                 problem:
-                    'Demandez à trois collègues de présenter votre organisation. Si leurs réponses semblent décrire trois structures différentes, nous écoutons votre équipe et vos publics pour trouver ce qui les réunit.',
+                    'Lorsque les équipes présentent l’organisation de différentes façons, partons de leur travail et des publics qu’elles accompagnent.',
                 deliverables: [
-                    'Une raison d’être ancrée dans le travail quotidien de votre équipe',
-                    'Des mots communs pour présenter vos services au personnel, aux partenaires et au public',
-                    'Une identité visuelle pour votre logo, vos couleurs, vos polices et vos documents courants',
+                    'Positionnement, messages et identité visuelle',
+                    'Modèles modifiables pour la communication quotidienne',
+                    'Photographie ou vidéo selon les besoins du projet',
                 ],
                 handover:
-                    'Nous testons ensemble la nouvelle identité sur un cas concret, par exemple un courrier ou la présentation d’un service. Votre équipe reçoit les textes, les fichiers et les consignes correspondant à la prestation choisie.',
+                    'Testons la nouvelle identité sur un document concret. Nous remettons les fichiers validés et expliquons comment les utiliser.',
             },
             {
                 id: 'technology',
-                title: 'Sites, logiciels et espaces',
-                intro: 'Simplifiez la navigation sur votre site, automatisez une tâche ou repensez un espace de travail partagé.',
+                title: 'Outils et processus numériques',
+                intro: 'Créez un site, un portail ou un logiciel adapté au fonctionnement réel de votre équipe.',
                 problem:
-                    'Une famille remplit un formulaire en ligne. À l’accueil, un collègue saisit les mêmes informations. Nous suivons la demande de l’écran au comptoir pour concevoir ce qui doit changer.',
+                    'Une famille remplit un formulaire en ligne. À l’accueil, un collègue ressaisit les mêmes informations. Nous suivons la demande avant de décider ce qui doit changer.',
                 deliverables: [
-                    'Un site modifiable qui répond aux questions des visiteurs et facilite leurs démarches',
-                    'Un circuit numérique avec des responsabilités et des droits d’accès adaptés à chaque rôle',
-                    'Un plan coté et des équipements adaptés à des personnes d’âges et de capacités différents',
+                    'Sites modifiables organisés autour des besoins des visiteurs',
+                    'Portails pour les équipes et les clients, avec des accès adaptés à chaque rôle',
+                    'Gestion scolaire et autres processus pour les formulaires, les dossiers et les validations',
                 ],
                 handover:
-                    'Votre équipe essaie une version fonctionnelle avant validation. Selon le projet, vous recevez le site, le code de l’application ou les plans cotés, avec les consignes d’entretien et de mise à jour.',
+                    'Votre équipe essaie une version fonctionnelle avant validation. Nous transmettons les outils convenus et les consignes aux personnes chargées de leur maintenance.',
             },
             {
                 id: 'environment',
-                title: 'Installation et formation',
-                intro: 'Vous avez déjà un logiciel ou du matériel ? Nous pouvons assurer la mise en service, l’installation sur place ou la formation du personnel.',
+                title: 'Espaces de travail et laboratoires',
+                intro: 'Aménagez et équipez vos espaces de travail et d’apprentissage en fonction de leurs utilisateurs.',
                 problem:
-                    'Qui ouvre le bureau lundi, rétablit un accès bloqué ou ajuste les équipements entre deux équipes ? Nous simulons une journée habituelle pour attribuer chaque responsabilité.',
+                    'Avant de commander le mobilier ou le matériel, essayez un geste du quotidien au futur poste et repérez les mouvements difficiles ou le manque de place.',
                 deliverables: [
-                    'Un calendrier de lancement avec contrôle des données, responsables et solution de repli',
-                    'Un équipement installé et vérifié sur place avec le personnel et les visiteurs',
-                    'Une formation pratique, un dossier de passation et une période d’assistance convenue',
+                    'Plans cotés pour les bureaux, les accueils et les laboratoires informatiques ou scientifiques',
+                    'Matériel et mobilier ergonomique adaptés à l’âge et aux besoins des utilisateurs',
+                    'Installation et prise en main lorsque le projet le prévoit',
                 ],
                 handover:
-                    'Votre équipe réalise une tâche réelle en autonomie. Nous identifions les questions en suspens, les personnes qui les traiteront et les moyens de joindre l’assistance.',
+                    'Nous convenons de ce qu’il faut concevoir, fournir ou installer. Avant la remise, l’équipe vérifie l’aménagement lors d’une tâche quotidienne.',
             },
         ],
         work: [

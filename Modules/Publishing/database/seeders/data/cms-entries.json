@@ -4,14 +4,14 @@
         "kind": "home",
         "published": {
             "en": {
-                "title": "Work should fit people.",
-                "summary": "We design brand identities, digital tools and physical spaces around the people who use them.",
-                "body": "From a school’s first admissions letter to the software and desk behind it, we design your identity, digital tools and physical spaces together."
+                "title": "Build for how you work.",
+                "summary": "We design digital workflows, equip work and learning spaces, and create communication systems for the people who use them.",
+                "body": "From a school’s first admissions letter to the software and desk behind it, we connect the tools, spaces and communications people use every day."
             },
             "fr": {
-                "title": "Le travail à votre mesure.",
-                "summary": "Nous concevons des identités, des outils numériques et des espaces adaptés à celles et ceux qui les utilisent.",
-                "body": "De la première lettre d’admission au logiciel et au bureau d’accueil, nous concevons ensemble votre identité, vos outils numériques et vos espaces."
+                "title": "Conçu pour votre façon de travailler.",
+                "summary": "Nous concevons des outils numériques, équipons des espaces de travail et d’apprentissage et créons des supports de communication adaptés à leurs utilisateurs.",
+                "body": "De la première lettre d’admission au logiciel et au bureau d’accueil, nous relions les outils, les espaces et les supports de communication du quotidien."
             },
             "image": "atelier",
             "service": "unsure",
@@ -46,14 +46,14 @@
         "kind": "service",
         "published": {
             "en": {
-                "title": "Brand & identity",
-                "summary": "Give your team the words, logo and everyday documents to explain what you do and who you serve.",
-                "body": "Ask three colleagues to describe your organisation. If their answers sound like three different organisations, we sit down with your team and the people you serve to find what they have in common.\n\n- A statement of purpose grounded in the work your team actually does\n- A shared way to introduce your services to staff, partners and the public\n- A visual language for your logo, colours, typography and everyday documents\n\nTogether we try the new identity on a live task, such as preparing a letter or explaining a service. Your team takes away the approved language, design files and guidance for the work you selected."
+                "title": "Identity and media",
+                "summary": "Give people a clear, consistent way to recognise your organisation and understand its work.",
+                "body": "When each team describes the organisation differently, start with what they do and who they serve.\n\n- Positioning, messages and visual identity\n- Editable templates for everyday communication\n- Photography or video when the brief calls for it\n\nTry the new identity on a real document. We hand over the approved files and explain how to use them."
             },
             "fr": {
-                "title": "Marque et identité",
-                "summary": "Donnez à votre équipe les mots, le logo et les documents pour présenter votre travail et les personnes que vous accompagnez.",
-                "body": "Demandez à trois collègues de présenter votre organisation. Si leurs réponses semblent décrire trois structures différentes, nous écoutons votre équipe et vos publics pour trouver ce qui les réunit.\n\n- Une raison d’être ancrée dans le travail quotidien de votre équipe\n- Des mots communs pour présenter vos services au personnel, aux partenaires et au public\n- Une identité visuelle pour votre logo, vos couleurs, vos polices et vos documents courants\n\nNous testons ensemble la nouvelle identité sur un cas concret, par exemple un courrier ou la présentation d’un service. Votre équipe reçoit les textes, les fichiers et les consignes correspondant à la prestation choisie."
+                "title": "Identité et communication",
+                "summary": "Aidez vos publics à reconnaître votre organisation et à comprendre son travail, quel que soit le support.",
+                "body": "Lorsque les équipes présentent l’organisation de différentes façons, partons de leur travail et des publics qu’elles accompagnent.\n\n- Positionnement, messages et identité visuelle\n- Modèles modifiables pour la communication quotidienne\n- Photographie ou vidéo selon les besoins du projet\n\nTestons la nouvelle identité sur un document concret. Nous remettons les fichiers validés et expliquons comment les utiliser."
             },
             "image": "kit",
             "service": "identity",
@@ -67,14 +67,14 @@
         "kind": "service",
         "published": {
             "en": {
-                "title": "Websites, software & spaces",
-                "summary": "Make a website easier to use, replace a manual task with software or redesign a shared workspace.",
-                "body": "A family completes a form online. A receptionist types it again. We follow that request from the screen to the front desk, then design the parts that need to change.\n\n- An editable website organised around visitors’ questions and next steps\n- A digital workflow with clear responsibilities and access for each role\n- A measured room plan and equipment choices suited to people of different ages and abilities\n\nYour staff try a working version before sign-off. Depending on the brief, you receive the website, application code or measured plans, along with instructions for the people who will maintain them."
+                "title": "Digital workflows",
+                "summary": "Build a website, portal or software around the way your team actually works.",
+                "body": "A family fills in a form online. At reception, someone types the same details again. We follow the request before deciding what to change.\n\n- Editable websites organised around visitors’ needs\n- Staff and client portals with clear access for each role\n- Education management and other workflows for forms, records and approvals\n\nYour staff try a working version before sign-off. We hand over the agreed tools and instructions for the people who will maintain them."
             },
             "fr": {
-                "title": "Sites, logiciels et espaces",
-                "summary": "Simplifiez la navigation sur votre site, automatisez une tâche ou repensez un espace de travail partagé.",
-                "body": "Une famille remplit un formulaire en ligne. À l’accueil, un collègue saisit les mêmes informations. Nous suivons la demande de l’écran au comptoir pour concevoir ce qui doit changer.\n\n- Un site modifiable qui répond aux questions des visiteurs et facilite leurs démarches\n- Un circuit numérique avec des responsabilités et des droits d’accès adaptés à chaque rôle\n- Un plan coté et des équipements adaptés à des personnes d’âges et de capacités différents\n\nVotre équipe essaie une version fonctionnelle avant validation. Selon le projet, vous recevez le site, le code de l’application ou les plans cotés, avec les consignes d’entretien et de mise à jour."
+                "title": "Outils et processus numériques",
+                "summary": "Créez un site, un portail ou un logiciel adapté au fonctionnement réel de votre équipe.",
+                "body": "Une famille remplit un formulaire en ligne. À l’accueil, un collègue ressaisit les mêmes informations. Nous suivons la demande avant de décider ce qui doit changer.\n\n- Sites modifiables organisés autour des besoins des visiteurs\n- Portails pour les équipes et les clients, avec des accès adaptés à chaque rôle\n- Gestion scolaire et autres processus pour les formulaires, les dossiers et les validations\n\nVotre équipe essaie une version fonctionnelle avant validation. Nous transmettons les outils convenus et les consignes aux personnes chargées de leur maintenance."
             },
             "image": "console",
             "service": "technology",
@@ -88,14 +88,14 @@
         "kind": "service",
         "published": {
             "en": {
-                "title": "Installation & training",
-                "summary": "Already have a system or equipment? We can handle the launch, set it up on site or train your staff.",
-                "body": "Who opens the office on Monday, restores access if someone is locked out or adjusts the equipment between shifts? We rehearse an ordinary working day and agree who handles each step.\n\n- A launch sequence with data checks, named owners and a fallback plan\n- Installed equipment checked in place with staff and visitors\n- Practical training, a handover record and an agreed support period\n\nYour team completes a real task independently. We agree which remaining issues need attention, who will resolve them and how to contact support."
+                "title": "Workspaces and labs",
+                "summary": "Plan and equip work and learning spaces around the people who use them.",
+                "body": "Before ordering furniture or equipment, try an ordinary task at the proposed workstation and see where people reach, turn or need room.\n\n- Measured layouts for offices, reception areas and IT or science labs\n- Hardware and ergonomic furniture suited to users’ age and needs\n- Installation and a practical handover when included in the brief\n\nWe agree what to plan, supply or install. Before handover, staff check the agreed setup through an everyday task."
             },
             "fr": {
-                "title": "Installation et formation",
-                "summary": "Vous avez déjà un logiciel ou du matériel ? Nous pouvons assurer la mise en service, l’installation sur place ou la formation du personnel.",
-                "body": "Qui ouvre le bureau lundi, rétablit un accès bloqué ou ajuste les équipements entre deux équipes ? Nous simulons une journée habituelle pour attribuer chaque responsabilité.\n\n- Un calendrier de lancement avec contrôle des données, responsables et solution de repli\n- Un équipement installé et vérifié sur place avec le personnel et les visiteurs\n- Une formation pratique, un dossier de passation et une période d’assistance convenue\n\nVotre équipe réalise une tâche réelle en autonomie. Nous identifions les questions en suspens, les personnes qui les traiteront et les moyens de joindre l’assistance."
+                "title": "Espaces de travail et laboratoires",
+                "summary": "Aménagez et équipez vos espaces de travail et d’apprentissage en fonction de leurs utilisateurs.",
+                "body": "Avant de commander le mobilier ou le matériel, essayez un geste du quotidien au futur poste et repérez les mouvements difficiles ou le manque de place.\n\n- Plans cotés pour les bureaux, les accueils et les laboratoires informatiques ou scientifiques\n- Matériel et mobilier ergonomique adaptés à l’âge et aux besoins des utilisateurs\n- Installation et prise en main lorsque le projet le prévoit\n\nNous convenons de ce qu’il faut concevoir, fournir ou installer. Avant la remise, l’équipe vérifie l’aménagement lors d’une tâche quotidienne."
             },
             "image": "environment",
             "service": "environment",

@@ -5,7 +5,7 @@ import type { Lang } from '../lib/model';
 export function pageMeta(lang: Lang, path: string) {
     const t = (en: string, fr: string) => (lang === 'en' ? en : fr);
     const names: Record<string, string> = {
-        '': t('Helping people work better', 'Aider chacun à mieux travailler'),
+        '': t('Build for how you work', 'Conçu pour votre façon de travailler'),
         page: t('Studio page', 'Page du studio'),
         concepts: t('Website design concepts', 'Concepts de sites web'),
         'concepts/studio': t(
@@ -39,8 +39,8 @@ export function pageMeta(lang: Lang, path: string) {
     };
     const descriptions: Record<string, string> = {
         '': t(
-            'Elcomware designs customised brand identities, digital workflows and ergonomic spaces to help institutions and their people work better.',
-            'Elcomware conçoit des identités, des outils numériques et des espaces ergonomiques sur mesure pour aider les institutions à mieux travailler.',
+            'Elcomware designs digital workflows, workspaces and labs, and identity and media for institutions and their teams.',
+            'Elcomware conçoit des outils numériques, des espaces de travail et des supports de communication pour les institutions et leurs équipes.',
         ),
         page: t(
             'Explore a published page from the Elcomware studio.',
@@ -99,7 +99,7 @@ export function pageMeta(lang: Lang, path: string) {
             'Découvrez comment le site Elcomware traite les demandes de projet et les copies téléchargées.',
         ),
         services: t(
-            'Discover Elcomware’s three connected areas: brand identity, custom digital workflows and ergonomic environments.',
+            'Explore Elcomware’s services: digital workflows, workspaces and labs, and identity and media.',
             'Découvrez les trois domaines complémentaires d’Elcomware : identité, outils numériques sur mesure et espaces ergonomiques.',
         ),
         work: t(

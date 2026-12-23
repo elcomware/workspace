@@ -22,17 +22,20 @@ export default function BriefPage({ lang, path, contact }: SitePageProps) {
             id: 'service',
             label: t('Service', 'Service'),
             options: [
-                ['identity', t('Brand & identity', 'Marque et identité')],
+                [
+                    'identity',
+                    t('Identity and media', 'Identité et communication'),
+                ],
                 [
                     'technology',
-                    t(
-                        'Websites, software & spaces',
-                        'Sites, logiciels et espaces',
-                    ),
+                    t('Digital workflows', 'Outils et processus numériques'),
                 ],
                 [
                     'environment',
-                    t('Installation & training', 'Installation et formation'),
+                    t(
+                        'Workspaces and labs',
+                        'Espaces de travail et laboratoires',
+                    ),
                 ],
                 [
                     'unsure',

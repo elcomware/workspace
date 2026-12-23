@@ -142,8 +142,8 @@ const services = group(
     [
         column(
             'discover',
-            'Brand & identity',
-            'Marque et identité',
+            'Identity and media',
+            'Identité et communication',
             'compass',
             discover,
             [
@@ -178,8 +178,8 @@ const services = group(
         ),
         column(
             'develop',
-            'Websites, software & spaces',
-            'Sites, logiciels et espaces',
+            'Digital workflows',
+            'Outils et processus numériques',
             'layers',
             develop,
             [
@@ -202,24 +202,6 @@ const services = group(
                     'Reliez tâches, dossiers et validations.',
                 ),
                 link(
-                    'spaces',
-                    'Ergonomic spaces',
-                    'Espaces ergonomiques',
-                    'armchair',
-                    develop + '#offer-spaces',
-                    'A measured layout and equipment list.',
-                    'Un plan coté et une liste d’équipements.',
-                ),
-            ],
-        ),
-        column(
-            'deploy',
-            'Installation & training',
-            'Installation et formation',
-            'rocket',
-            deploy,
-            [
-                link(
                     'launch',
                     'Launch & migration',
                     'Mise en ligne et migration',
@@ -227,6 +209,24 @@ const services = group(
                     deploy + '#offer-launch',
                     'Test a migration and plan the switch.',
                     'Testez la migration et planifiez la bascule.',
+                ),
+            ],
+        ),
+        column(
+            'deploy',
+            'Workspaces and labs',
+            'Espaces de travail et laboratoires',
+            'rocket',
+            deploy,
+            [
+                link(
+                    'spaces',
+                    'Ergonomic spaces',
+                    'Espaces ergonomiques',
+                    'armchair',
+                    develop + '#offer-spaces',
+                    'A measured layout and equipment list.',
+                    'Un plan coté et une liste d’équipements.',
                 ),
                 link(
                     'installation',
@@ -243,8 +243,8 @@ const services = group(
                     'Formation et assistance',
                     'graduation',
                     deploy + '#offer-training',
-                    'A practical session and two weeks of support.',
-                    'Un atelier pratique et deux semaines de suivi.',
+                    'Training and support agreed for your project.',
+                    'Une formation et un accompagnement convenus pour votre projet.',
                 ),
             ],
         ),
@@ -390,7 +390,7 @@ const about = group('about', 'About us', 'À propos', 'people', '/en/about/', [
             link(
                 'brief',
                 'Start a project',
-                'Parler d’un projet',
+                'Parlons de votre projet',
                 'pen',
                 '/en/contact/',
                 'Tell us about your team and its priorities.',
@@ -528,8 +528,8 @@ const journal = group(
 );
 const planner = link(
     'estimate',
-    'Compare options',
-    'Comparer les offres',
+    'Offers & pricing',
+    'Offres et tarifs',
     'plans',
     '/en/pricing/',
 );
@@ -589,22 +589,22 @@ export const defaultMenus: MenuConfig = {
             [
                 link(
                     'foot-discover',
-                    'Brand & identity',
-                    'Marque et identité',
+                    'Identity and media',
+                    'Identité et communication',
                     'compass',
                     discover,
                 ),
                 link(
                     'foot-develop',
-                    'Websites, software & spaces',
-                    'Sites, logiciels et espaces',
+                    'Digital workflows',
+                    'Outils et processus numériques',
                     'layers',
                     develop,
                 ),
                 link(
                     'foot-deploy',
-                    'Installation & training',
-                    'Installation et formation',
+                    'Workspaces and labs',
+                    'Espaces de travail et laboratoires',
                     'rocket',
                     deploy,
                 ),
@@ -697,7 +697,7 @@ export const defaultMenus: MenuConfig = {
                 link(
                     'foot-contact',
                     'Start a project',
-                    'Parler d’un projet',
+                    'Parlons de votre projet',
                     'mail',
                     '/en/contact/',
                 ),
@@ -719,16 +719,16 @@ export const defaultMenus: MenuConfig = {
         ),
     ],
     tagline: {
-        en: 'We provide customisable digital solutions that help people work better.',
-        fr: 'Nous proposons des solutions numériques personnalisables pour aider chacun à mieux travailler.',
+        en: 'Build for how you work.',
+        fr: 'Conçu pour votre façon de travailler.',
     },
     cta: link(
         'cta',
         'Start a project',
-        'Parler d’un projet',
+        'Parlons de votre projet',
         'messages',
         '/en/contact/',
-        'What would make work easier for your team?',
-        'Comment faciliter le travail de votre équipe ?',
+        'What would make work easier?',
+        'Qu’est-ce qui faciliterait votre travail ?',
     ),
 };
