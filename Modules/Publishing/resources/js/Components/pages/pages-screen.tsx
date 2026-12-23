@@ -102,6 +102,7 @@ type BuilderPage = {
     template: string;
     path: string;
     publicSlug?: string;
+    publicHome?: true;
     locales: { en: string; fr: string | null };
     updated: string | null;
     summary: {
@@ -272,6 +273,11 @@ function Preview({
     const [device, setDevice] = useState<Device>('desktop');
     const [token] = useState(() => uid());
     const frame = useRef<HTMLIFrameElement>(null);
+    const source = draft
+        ? previewUrl +
+          (previewUrl.includes('?') ? '&' : '?') +
+          new URLSearchParams({ 'layout-preview': token }).toString()
+        : previewUrl;
     useEffect(() => {
         if (!draft) return;
         function send(event: MessageEvent) {
@@ -331,9 +337,7 @@ function Preview({
                 className={device === 'desktop' ? '' : 'pg-' + device}
                 title={t('Website draft')}
                 ref={frame}
-                src={
-                    draft ? previewUrl + '&layout-preview=' + token : previewUrl
-                }
+                src={source}
             />
         </Modal>
     );
@@ -883,6 +887,7 @@ function Editor({
             ? 'Draft changes'
             : 'Draft';
     const publishReady = draft.blocks.some((b) => b.visible);
+    const nativePreview = active.publicHome === true || !!active.publicSlug;
     const untitled = lang === 'en' ? 'Untitled page' : 'Page sans titre';
     const liveTitle = draft.title[lang] || draft.title.en || untitled;
     const liveUrl = (l: Lang) => {
@@ -2503,9 +2508,9 @@ function Editor({
                     pageId={active.id}
                     title={liveTitle}
                     lang={lang}
-                    draft={active.publicSlug ? draft : undefined}
+                    draft={nativePreview ? draft : undefined}
                     previewUrl={
-                        active.publicSlug
+                        nativePreview
                             ? liveUrl(lang)
                             : `${base}/page-builder/pages/${active.id}/preview?lang=${lang}`
                     }
