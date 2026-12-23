@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { Plus, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/v11/Button';
@@ -76,6 +77,8 @@ export function EntryDialog({
     draft,
     close,
 }: Props) {
+    const { t } = useT();
+    const title = draft ? t('Edit draft entry') : t('New journal entry');
     const money = useMoney(shared.entity.currency);
     const ref = useRef<HTMLDialogElement>(null);
     const { send, busy, error, setError } = useSend(base, shared.entity.id);
@@ -171,7 +174,7 @@ export function EntryDialog({
     return (
         <dialog
             ref={ref}
-            aria-label={draft ? 'Edit draft entry' : 'New journal entry'}
+            aria-label={title}
             className="fw-dialog"
             onCancel={(e) => {
                 e.preventDefault();
@@ -186,10 +189,10 @@ export function EntryDialog({
                 }}
             >
                 <header>
-                    <h2>{draft ? 'Edit draft entry' : 'New journal entry'}</h2>
+                    <h2>{title}</h2>
                     <button
                         type="button"
-                        aria-label="Close"
+                        aria-label={t('Close')}
                         disabled={busy}
                         onClick={close}
                     >
@@ -199,15 +202,16 @@ export function EntryDialog({
                 {!draft && templates.length > 0 && (
                     <div className="fw-field">
                         <span>
-                            Start from a common entry{' '}
-                            <HelpTip label="Common entries">
-                                Fills the two accounts for you. You can still
-                                change every line.
+                            {t('Start from a common entry')}{' '}
+                            <HelpTip label={t('Common entries')}>
+                                {t(
+                                    'Fills the two accounts for you. You can still change every line.',
+                                )}
                             </HelpTip>
                         </span>
                         <Combobox
-                            label="Common entries"
-                            placeholder="Choose a common entry"
+                            label={t('Common entries')}
+                            placeholder={t('Choose a common entry')}
                             options={templates.map((t) => t[0])}
                             value=""
                             onChange={template}
@@ -222,70 +226,79 @@ export function EntryDialog({
                     }}
                 >
                     <div className="fw-field">
-                        <span>Date</span>
+                        <span>{t('Date')}</span>
                         <DateField
-                            label="Entry date"
+                            label={t('Entry date')}
                             value={date}
                             onChange={setDate}
                         />
                     </div>
                     <div className="fw-field">
-                        <span>Journal</span>
+                        <span>{t('Journal')}</span>
                         <Combobox
-                            label="Journal"
-                            options={JOURNALS}
+                            label={t('Journal')}
+                            options={JOURNALS.map(({ value, label }) => ({
+                                value,
+                                label: t(label),
+                            }))}
                             value={journal}
                             onChange={setJournal}
                         />
                     </div>
                     <div className="fw-field">
-                        <span>Number</span>
+                        <span>{t('Number')}</span>
                         <small>
                             {draft && !draft.isDraft
                                 ? draft.reference
-                                : 'Assigned when posted'}
+                                : t('Assigned when posted')}
                         </small>
                     </div>
                 </div>
                 <label className="fw-field">
-                    <span>Description</span>
+                    <span>{t('Description')}</span>
                     <input
                         value={description}
                         onChange={(e) => setDescription(e.target.value)}
                         maxLength={500}
-                        placeholder="What happened, in a few words"
+                        placeholder={t('What happened, in a few words')}
                     />
                 </label>
                 <div className="fw-lines">
                     <div className="fw-line fw-line-head">
-                        <span>Account</span>
-                        <span>Note</span>
-                        <span>Debit</span>
-                        <span>Credit</span>
+                        <span>{t('Account')}</span>
+                        <span>{t('Note')}</span>
+                        <span>{t('Debit')}</span>
+                        <span>{t('Credit')}</span>
                         <span />
                     </div>
                     {lines.map((l, i) => (
                         <div className="fw-line" key={l.key}>
                             <Combobox
-                                label={'Account, line ' + (i + 1)}
-                                placeholder="Choose an account"
+                                label={t('Account, line :line', {
+                                    line: i + 1,
+                                })}
+                                placeholder={t('Choose an account')}
                                 options={options}
                                 value={l.account}
                                 onChange={(v) => setLine(l.key, { account: v })}
                             />
                             <input
                                 className="fw-input"
-                                aria-label={'Note, line ' + (i + 1)}
+                                aria-label={t('Note, line :line', {
+                                    line: i + 1,
+                                })}
                                 value={l.memo}
                                 onChange={(e) =>
                                     setLine(l.key, { memo: e.target.value })
                                 }
-                                placeholder="Optional"
+                                placeholder={t('Optional')}
                             />
                             <input
                                 className="fw-input fw-num"
                                 inputMode="decimal"
-                                aria-label={'Debit, line ' + (i + 1)}
+                                aria-label={t('Debit, line :line', {
+                                    line: i + 1,
+                                })}
                                 value={l.debit}
                                 onChange={(e) =>
                                     setLine(l.key, {
@@ -297,7 +310,9 @@ export function EntryDialog({
                             <input
                                 className="fw-input fw-num"
                                 inputMode="decimal"
-                                aria-label={'Credit, line ' + (i + 1)}
+                                aria-label={t('Credit, line :line', {
+                                    line: i + 1,
+                                })}
                                 value={l.credit}
                                 onChange={(e) =>
                                     setLine(l.key, {
@@ -308,7 +323,9 @@ export function EntryDialog({
                             />
                             <Button
                                 variant="icon"
-                                aria-label={'Remove line ' + (i + 1)}
+                                aria-label={t('Remove line :line', {
+                                    line: i + 1,
+                                })}
                                 disabled={lines.length <= 2}
                                 onClick={() =>
                                     setLines((all) =>
@@ -325,7 +342,8 @@ export function EntryDialog({
                             size="sm"
                             onClick={() => setLines((all) => [...all, blank()])}
                         >
-                            <Plus size={14} aria-hidden="true" /> Add a line
+                            <Plus size={14} aria-hidden="true" />{' '}
+                            {t('Add a line')}
                         </Button>
                     </div>
                 </div>
@@ -335,19 +353,23 @@ export function EntryDialog({
                     aria-live="polite"
                 >
                     <span>
-                        Debits<b>{money(text(debits))}</b>
+                        {t('Debits')}
+                        <b>{money(text(debits))}</b>
                     </span>
                     <span>
-                        Credits<b>{money(text(credits))}</b>
+                        {t('Credits')}
+                        <b>{money(text(credits))}</b>
                     </span>
                     <span>
-                        Difference<b>{money(text(diff))}</b>
+                        {t('Difference')}
+                        <b>{money(text(diff))}</b>
                     </span>
                 </div>
                 {invalid && (
                     <p className="fw-error">
-                        Amounts must be plain numbers, for example 25000 or
-                        1500.5.
+                        {t(
+                            'Amounts must be plain numbers, for example 25000 or 1500.5.',
+                        )}
                     </p>
                 )}
                 {error && (
@@ -357,7 +379,7 @@ export function EntryDialog({
                 )}
                 <footer>
                     <Button onClick={close} disabled={busy}>
-                        Cancel
+                        {t('Cancel')}
                     </Button>
                     <Button
                         disabled={
@@ -368,7 +390,7 @@ export function EntryDialog({
                         }
                         onClick={() => submit('draft')}
                     >
-                        Save as draft
+                        {t('Save as draft')}
                     </Button>
                     <Button
                         variant="primary"
@@ -378,7 +400,7 @@ export function EntryDialog({
                         }
                         loading={busy}
                     >
-                        Post entry
+                        {t('Post entry')}
                     </Button>
                 </footer>
             </form>

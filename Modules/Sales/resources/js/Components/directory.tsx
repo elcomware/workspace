@@ -1,5 +1,5 @@
 import { useFormat } from '@/lib/format';
-import { useT } from '@/lib/i18n';
+import { msg, useT } from '@/lib/i18n';
 import { usePage } from '@inertiajs/react';
 import { tableVisit } from '@/components/v11/tableVisit';
 import type { DataServerState } from '@/components/v11/DataTable';
@@ -71,6 +71,8 @@ const sampleSheet = [
     'Isa Demo,Sample College,isa@example.org,Event,Train the admissions team,Staff training session',
 ].join('\n');
 
+class ProspectSheetError extends Error {}
+
 function readSheet(text: string) {
     const rows: string[][] = [];
     const input = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
@@ -98,15 +100,27 @@ function readSheet(text: string) {
             }
         } else word += char;
     }
-    if (quoted) throw Error('A quoted cell is missing its closing quote.');
+    if (quoted)
+        throw new ProspectSheetError(
+            msg('A quoted cell is missing its closing quote.'),
+        );
     if (rows.length < 2)
-        throw Error('Include a heading row and at least one contact.');
-    if (rows.length > 101) throw Error('Preview up to 100 contacts per file.');
+        throw new ProspectSheetError(
+            msg('Include a heading row and at least one contact.'),
+        );
+    if (rows.length > 101)
+        throw new ProspectSheetError(
+            msg('Preview up to 100 contacts per file.'),
+        );
     const names = rows.shift()!.map((s) => s.toLowerCase());
     if (!['name', 'contact', 'need'].every((key) => names.includes(key)))
-        throw Error('Include name, contact and need in the first row.');
+        throw new ProspectSheetError(
+            msg('Include name, contact and need in the first row.'),
+        );
     if (new Set(names).size !== names.length)
-        throw Error('Use a different heading for each column.');
+        throw new ProspectSheetError(
+            msg('Use a different heading for each column.'),
+        );
     return rows.map((row, index) => {
         const get = (key: string) => row[names.indexOf(key)] || '';
         const contact = get('contact');
@@ -116,17 +130,18 @@ function readSheet(text: string) {
             /^\d{7,15}$/.test(contactKey(contact));
         const reason =
             row.length !== names.length
-                ? 'Check the number of columns'
+                ? msg('Check the number of columns')
                 : !get('name') || !get('need')
-                  ? 'Missing name or need'
+                  ? msg('Missing name or need')
                   : !validEmail && !validPhone
-                    ? 'Invalid email or number'
+                    ? msg('Invalid email or number')
                     : row.some((s) => s.length > 2500) ||
                         contact.length > 254 ||
                         get('name').length > 120 ||
                         get('organisation').length > 160
-                      ? 'Field too long'
+                      ? msg('Field too long')
                       : '';
+        const source = get('source');
         return {
             id: String(index + 2),
             reason,
@@ -134,7 +149,8 @@ function readSheet(text: string) {
             name: get('name'),
             organisation: get('organisation'),
             objective: get('need'),
-            source: get('source') || 'Imported list',
+            source: source || 'Imported list',
+            sourceDefaulted: !source,
             deliverables: get('deliverables'),
         };
     });
@@ -198,6 +214,7 @@ function ImportProspects({
     done: (count: number) => void;
 }) {
     const { t } = useT();
+    const formatter = useFormat();
     const [text, setText] = useState('');
     const [rows, setRows] = useState<ImportRow[]>([]);
     const [error, setError] = useState('');
@@ -229,7 +246,13 @@ function ImportProspects({
             try {
                 parsed = readSheet(text);
             } catch (err) {
-                setError((err as Error).message);
+                setError(
+                    t(
+                        err instanceof ProspectSheetError
+                            ? err.message
+                            : 'Could not read these rows.',
+                    ),
+                );
                 return;
             }
             const contacts = parsed
@@ -244,7 +267,8 @@ function ImportProspects({
                 parsed.map((r) => {
                     const key = contactKey(r.contact);
                     const reason =
-                        r.reason || (known.has(key) ? 'Duplicate contact' : '');
+                        r.reason ||
+                        (known.has(key) ? msg('Duplicate contact') : '');
                     if (!reason) known.add(key);
                     return { ...r, reason };
                 }),
@@ -283,22 +307,28 @@ function ImportProspects({
                 if (ok) done(ready.length);
                 else
                     setError(
-                        'Could not import this batch. Review the records and try again.',
+                        t(
+                            'Could not import this batch. Review the records and try again.',
+                        ),
                     );
             },
         );
     }
     return (
-        <Dialog label="Import prospects" close={close}>
+        <Dialog
+            label={t('Import prospects')}
+            closeLabel={t('Close')}
+            close={close}
+        >
             <p className="sales-help">
-                Paste spreadsheet rows or open a CSV with a header. Include
-                name, contact and need. Organisation, source and deliverables
-                are optional. Separate deliverables with |.
+                {t(
+                    'Paste spreadsheet rows or open a CSV with a header. Include name, contact and need. Organisation, source and deliverables are optional. Separate deliverables with |.',
+                )}
             </p>
             <div className="sales-import">
                 <div className="sales-between">
                     <input
-                        aria-label="Prospect file"
+                        aria-label={t('Prospect file')}
                         type="file"
                         accept=".csv,.tsv,text/csv"
                         onChange={async (e) => {
@@ -307,12 +337,16 @@ function ImportProspects({
                             change('');
                             if (file.size > 250000)
                                 return setError(
-                                    'Please choose a file smaller than 250 KB.',
+                                    t(
+                                        'Please choose a file smaller than 250 KB.',
+                                    ),
                                 );
                             try {
                                 change(await file.text());
                             } catch {
-                                setError('Could not read the selected file.');
+                                setError(
+                                    t('Could not read the selected file.'),
+                                );
                             }
                         }}
                     />
@@ -320,11 +354,11 @@ function ImportProspects({
                         className="sales-link"
                         onClick={() => change(sampleSheet)}
                     >
-                        Load example
+                        {t('Load example')}
                     </button>
                 </div>
                 <label>
-                    Prospect rows
+                    {t('Prospect rows')}
                     <textarea
                         rows={4}
                         maxLength={250000}
@@ -335,7 +369,7 @@ function ImportProspects({
                 </label>
                 <div className="sales-grid">
                     <label>
-                        Assign to
+                        {t('Assign to')}
                         <select
                             value={owner}
                             onChange={(e) => setOwner(e.target.value)}
@@ -344,29 +378,29 @@ function ImportProspects({
                         </select>
                     </label>
                     <label>
-                        Service area
+                        {t('Service area')}
                         <select
                             value={service}
                             onChange={(e) => setService(e.target.value)}
                         >
                             {Object.entries(serviceNames).map(([id, label]) => (
                                 <option key={id} value={id}>
-                                    {label}
+                                    {t(label)}
                                 </option>
                             ))}
                         </select>
                     </label>
                     <label>
-                        Override source
+                        {t('Override source')}
                         <input
                             value={source}
                             maxLength={120}
-                            placeholder="Keep source from file"
+                            placeholder={t('Keep source from file')}
                             onChange={(e) => setSource(e.target.value)}
                         />
                     </label>
                     <label>
-                        First follow-up
+                        {t('First follow-up')}
                         <input
                             type="date"
                             value={followUp}
@@ -377,8 +411,12 @@ function ImportProspects({
                 {!!rows.length && (
                     <div>
                         <strong>
-                            {ready.length} ready · {rows.length - ready.length}{' '}
-                            skipped
+                            {t(':ready ready · :skipped skipped', {
+                                ready: formatter.number(ready.length),
+                                skipped: formatter.number(
+                                    rows.length - ready.length,
+                                ),
+                            })}
                         </strong>
                         <div role="list" className="sales-preview">
                             {rows.map((r) => (
@@ -393,14 +431,17 @@ function ImportProspects({
                                         </strong>
                                         <small>
                                             {r.contact} ·{' '}
-                                            {source.trim() || r.source}
+                                            {source.trim() ||
+                                                (r.sourceDefaulted
+                                                    ? t('Imported list')
+                                                    : r.source)}
                                         </small>
                                         <small>{r.objective}</small>
                                     </div>
                                     <span
                                         className={r.reason ? 'sales-warn' : ''}
                                     >
-                                        {r.reason || 'New prospect'}
+                                        {t(r.reason || 'New prospect')}
                                     </span>
                                 </div>
                             ))}
@@ -418,7 +459,7 @@ function ImportProspects({
                         disabled={busy}
                         onClick={close}
                     >
-                        Cancel
+                        {t('Cancel')}
                     </button>
                     {rows.length ? (
                         <button
@@ -426,8 +467,12 @@ function ImportProspects({
                             disabled={!ready.length || busy || !followUp}
                             onClick={add}
                         >
-                            Import {ready.length}{' '}
-                            {ready.length === 1 ? 'prospect' : 'prospects'}
+                            {t(
+                                ready.length === 1
+                                    ? 'Import :count prospect'
+                                    : 'Import :count prospects',
+                                { count: formatter.number(ready.length) },
+                            )}
                         </button>
                     ) : (
                         <button
@@ -1758,9 +1803,12 @@ export function Directory({ c }: { c: Ctx }) {
                         setList(false);
                         setImporting(false);
                         setMessage(
-                            'Added ' +
-                                n +
-                                ' to your pipeline. Open a record to review needs and prepare a proposal.',
+                            t(
+                                n === 1
+                                    ? 'Added :count prospect to your pipeline. Open a record to review needs and prepare a proposal.'
+                                    : 'Added :count prospects to your pipeline. Open a record to review needs and prepare a proposal.',
+                                { count: formatter.number(n) },
+                            ),
                         );
                     }}
                 />
