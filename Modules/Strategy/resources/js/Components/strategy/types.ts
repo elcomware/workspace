@@ -105,11 +105,25 @@ export type ObjectiveLink = {
 };
 
 export type KpiReading = {
-    id: number;
+    id: string;
     date: string;
     value: number;
     note: string;
-    by: string;
+    by: string | null;
+    source: string;
+};
+
+export type IndicatorSourceWindow = {
+    id: string;
+    start: string;
+    end: string;
+    source: string;
+    expected: number;
+    received: number;
+    pending: number;
+    returned: number;
+    actual: number | null;
+    overdue: boolean;
 };
 
 export type KpiItem = {
@@ -141,6 +155,7 @@ export type KpiItem = {
     quarterlyTargets: Record<string, number | null> | null;
     quarterlyActuals: Record<string, number | null>;
     measurements: KpiReading[];
+    sourceWindows: IndicatorSourceWindow[];
 };
 
 export type DeliveryProjectHealth = {
@@ -183,11 +198,12 @@ export type InitiativeItem = {
 };
 
 export type StakeReadingItem = {
-    id: number;
+    id: number | string;
     date: string;
     value: number;
     note: string;
-    by: string;
+    by: string | null;
+    source: string;
 };
 
 export type StakeCommitment = {

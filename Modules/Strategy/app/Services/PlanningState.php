@@ -2,10 +2,7 @@
 
 namespace Modules\Strategy\Services;
 
-use Illuminate\Support\Collection;
 use Modules\Strategy\Models\Indicator;
-use Modules\Strategy\Models\Measurement;
-use Modules\Strategy\Models\Objective;
 use Modules\Strategy\Models\OfferResult;
 use Modules\Strategy\Models\OfferStrategy;
 use Modules\Strategy\Models\Stakeholder;
@@ -19,9 +16,9 @@ use Modules\Strategy\Models\StrategicPlan;
  * goal_key), their measurements, the stakeholder register and offer
  * positioning. Plain arrays, ready for Inertia and for the scorecard.
  *
- * @phpstan-type AnnualEntry array{year: int, target: float|null, task: string, objectiveId: int|null, indicatorId: int|null}
+ * @phpstan-type AnnualEntry array{year: int, target: float|null, task: string, objectiveId: int|null, indicatorId: int|null, actual: float|null}
  * @phpstan-type Goal array{id: string, planId: int, title: string, area: string, unitId: int, owner: int, measure: string, symbol: string, audience: string, baseline: float, lower: bool, method: string, annual: list<AnnualEntry>}
- * @phpstan-type Update array{id: int, goalId: string, date: string, value: float, by: int, note: string}
+ * @phpstan-type Update array{id: string, goalId: string, date: string, value: float, by: int|null, note: string, source: string}
  * @phpstan-type Plan array{id: int, name: string, start: int, end: int, approach: string, intent: string}
  * @phpstan-type Stake array{id: string, groupId: int, goalId: string, title: string, source: string, measure: string, symbol: string, method: string, lower: bool, targets: list<array{year: int, value: float|null}>}
  * @phpstan-type Reading array{id: int, stakeId: string, by: int, date: string, value: float, note: string}
@@ -35,21 +32,18 @@ final class PlanningState
 
     public const METHODS = ['Latest', 'Average', 'Total'];
 
+    public function __construct(private readonly AuthoritativeIndicatorReadings $readings) {}
+
     /** @return State */
-    public function load(int $organizationId, bool $includeOffers = true): array
+    public function load(int $organizationId, bool $includeOffers = true, ?IndicatorReportingSnapshot $snapshot = null): array
     {
+        $snapshot ??= IndicatorReportingSnapshot::load($organizationId, $this->readings);
+        abort_unless($snapshot->organizationId === $organizationId, 403);
         $plans = StrategicPlan::query()->where('organization_id', $organizationId)->orderByDesc('id')->get();
 
-        /** @var Collection<int, Objective> $objectives */
-        $objectives = Objective::query()
-            ->where('objectives.organization_id', $organizationId)
-            ->whereNull('objectives.archived_at')
-            ->join('annual_plans', 'annual_plans.id', '=', 'objectives.annual_plan_id')
-            ->orderBy('objectives.id')
-            ->get(['objectives.*', 'annual_plans.plan_id as plan_id', 'annual_plans.year as plan_year', 'annual_plans.unit_id as plan_unit_id']);
+        $objectives = $snapshot->objectives;
 
-        $indicators = Indicator::query()->where('organization_id', $organizationId)->orderBy('id')->get()->groupBy('objective_id');
-        $measurements = Measurement::query()->where('organization_id', $organizationId)->orderBy('period_end')->orderBy('id')->get();
+        $indicators = $snapshot->indicators->groupBy('objective_id');
 
         $goals = [];
         $indicatorGoal = [];
@@ -85,6 +79,7 @@ final class PlanningState
                 'task' => $objective->milestone ?? '',
                 'objectiveId' => $objective->id,
                 'indicatorId' => $indicator?->id,
+                'actual' => $indicator instanceof Indicator ? $snapshot->actual($indicator, $year.'-01-01', $year.'-12-31') : null,
             ];
         }
 
@@ -97,7 +92,7 @@ final class PlanningState
         foreach ($goals as $goal) {
             $annual = [];
             foreach ($planYears[$goal['planId']] ?? array_keys($goal['years']) as $year) {
-                $annual[] = $goal['years'][$year] ?? ['year' => $year, 'target' => null, 'task' => '', 'objectiveId' => null, 'indicatorId' => null];
+                $annual[] = $goal['years'][$year] ?? ['year' => $year, 'target' => null, 'task' => '', 'objectiveId' => null, 'indicatorId' => null, 'actual' => null];
             }
             unset($goal['years']);
             $goal['annual'] = $annual;
@@ -105,19 +100,23 @@ final class PlanningState
         }
 
         $updates = [];
-        foreach ($measurements as $m) {
-            if (! isset($indicatorGoal[$m->indicator_id])) {
-                continue;
+        foreach ($indicatorGoal as $indicatorId => $goalId) {
+            foreach ($snapshot->rows($indicatorId) as $row) {
+                if ($row['actual'] === null || $row['end'] > $snapshot->asOf || (int) substr($row['end'], 0, 4) !== $indicatorYears[$indicatorId]) {
+                    continue;
+                }
+                $updates[] = [
+                    'id' => $row['id'],
+                    'goalId' => $goalId,
+                    'date' => $row['end'],
+                    'value' => (float) $row['actual'],
+                    'by' => $row['recorded_by'],
+                    'note' => $row['note'],
+                    'source' => $row['source'],
+                ];
             }
-            $updates[] = [
-                'id' => $m->id,
-                'goalId' => $indicatorGoal[$m->indicator_id],
-                'date' => $m->period_end->toDateString(),
-                'value' => (float) $m->actual,
-                'by' => $m->recorded_by,
-                'note' => $m->note ?? '',
-            ];
         }
+        usort($updates, static fn (array $a, array $b): int => strcmp($a['date'], $b['date']) ?: strcmp($a['id'], $b['id']));
 
         return [
             'plans' => array_values($plans->map(static fn (StrategicPlan $p): array => [
@@ -221,24 +220,17 @@ final class PlanningState
      * method, and progress from baseline (0%) to the year's target (100%).
      *
      * @param  Goal  $goal
-     * @param  list<Update>  $updates
      * @return array{actual: float|null, progress: int|null, target: float|null}
      */
-    public static function annualResult(array $goal, array $updates, int $year): array
+    public static function annualResult(array $goal, int $year): array
     {
-        $values = [];
-        foreach ($updates as $u) {
-            if ($u['goalId'] === $goal['id'] && (int) substr($u['date'], 0, 4) === $year) {
-                $values[] = $u['value'];
-            }
-        }
-        $target = null;
+        $actual = $target = null;
         foreach ($goal['annual'] as $a) {
             if ($a['year'] === $year) {
                 $target = $a['target'];
+                $actual = $a['actual'];
             }
         }
-        $actual = self::reduce($goal['method'], $values);
         $progress = $actual === null || $target === null || $target === $goal['baseline']
             ? null
             : (int) round(($actual - $goal['baseline']) * 100 / ($target - $goal['baseline']));
@@ -281,7 +273,7 @@ final class PlanningState
         $values = [];
         $target = null;
         if ($linked) {
-            $result = self::annualResult($goal, $state['updates'], $year);
+            $result = self::annualResult($goal, $year);
             $actual = $result['actual'];
             $target = $result['target'];
             $lower = $goal['lower'];

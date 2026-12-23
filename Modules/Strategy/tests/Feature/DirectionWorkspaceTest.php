@@ -165,7 +165,20 @@ final class DirectionWorkspaceTest extends TestCase
             DB::disableQueryLog();
         }
 
-        expect($count)->toBeLessThanOrEqual(2);
+        expect($count)->toBeLessThanOrEqual(9);
+        for ($i = 0; $i < 37; $i++) {
+            $extra = $f['kpi']->replicate();
+            $extra->name = 'Agenda candidate '.$i;
+            $extra->save();
+        }
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        try {
+            app(SaveStrategyReview::class)->buildSuggestedAgenda($f['org']->id, $f['plan']->id);
+            expect(count(DB::getQueryLog()))->toBe($count);
+        } finally {
+            DB::disableQueryLog();
+        }
         $items = collect($agenda)->where('kind', 'kpi')->keyBy('ref_id');
         expect($items->get($f['kpi']->id)['notes'])->toContain('Actual 3.2')
             ->and($items->get($second->id)['notes'])->toContain('Actual 0')
@@ -179,13 +192,15 @@ final class DirectionWorkspaceTest extends TestCase
         DB::enableQueryLog();
         try {
             $props = app(DirectionDashboardData::class)->forOrganization($f['org'], $f['founderMember']);
-            $historyQueries = collect(DB::getQueryLog())->filter(fn (array $q): bool => str_contains($q['query'], 'from "measurements"') && ! str_contains($q['query'], '"indicator_id" in') &&
+            $queries = collect(DB::getQueryLog());
+            $historyQueries = $queries->filter(fn (array $q): bool => str_contains($q['query'], 'from "measurements"') &&
                 str_contains($q['query'], 'order by "period_end" asc, "id" asc'))->count();
         } finally {
             DB::disableQueryLog();
         }
 
         expect($historyQueries)->toBe(1)
+            ->and($queries->filter(fn (array $q): bool => str_contains($q['query'], 'from "indicator_source_periods"'))->count())->toBe(1)
             ->and($props['direction']['activePlanId'])->toBe($f['plan']->id)
             ->and($props['strategy']['goals'])->not->toBeEmpty();
         $regular = app(DirectionDashboardData::class)->forOrganization($f['org'], $f['regularMember']);

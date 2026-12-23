@@ -1,4 +1,5 @@
 import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { router } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/v11/Button';
@@ -26,6 +27,7 @@ export function KpiDetailPanel({
     base: string;
 }) {
     const formatter = useFormat();
+    const { t } = useT();
     const [date, setDate] = useState(data.today);
     const [value, setValue] = useState('');
     const [note, setNote] = useState('');
@@ -36,9 +38,23 @@ export function KpiDetailPanel({
     const targets = series.map(() => kpi.target);
 
     const canRecord = data.canManage || kpi.ownerId === data.me;
+    const sourceWindows = kpi.sourceWindows;
+    const automated = sourceWindows.some(
+        (window) =>
+            window.source !== 'manual' &&
+            window.start <= date &&
+            date <= window.end,
+    );
+    const sourceLabel = (source: string) =>
+        source === 'key_result'
+            ? t('Key result source')
+            : source === 'contribution'
+              ? t('Contribution source')
+              : t('Manual reading');
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
+        if (automated) return;
         router.post(
             `${base}/kpis/${kpi.id}/readings`,
             { date, value: Number(value), note },
@@ -55,9 +71,15 @@ export function KpiDetailPanel({
     return (
         <Panel
             className="dir-side"
-            aria-label="Indicator details"
+            aria-label={t('Indicator details')}
             title={kpi.name}
-            description={`Measured ${kpi.cadence} · ${directionLabel(kpi.direction)} · Linked to ${kpi.objectiveTitle}`}
+            description={t('Measured :cadence · :direction · :objective', {
+                cadence: t(
+                    kpi.cadence.charAt(0).toUpperCase() + kpi.cadence.slice(1),
+                ),
+                direction: t(directionLabel(kpi.direction)),
+                objective: kpi.objectiveTitle,
+            })}
             actions={<StatusPill status={kpi.status} />}
         >
             <div className="dir-row-actions">
@@ -72,31 +94,31 @@ export function KpiDetailPanel({
 
             <div className="dir-threshold-strip">
                 <div className="dir-well dir-stat-mini">
-                    <small>Actual</small>
+                    <small>{t('Actual')}</small>
                     <strong className="dir-num">
                         {fmtNum(formatter, kpi.actual, kpi.unit)}
                     </strong>
                 </div>
                 <div className="dir-well dir-stat-mini">
-                    <small>Target</small>
+                    <small>{t('Target')}</small>
                     <strong className="dir-num">
                         {fmtNum(formatter, kpi.target, kpi.unit)}
                     </strong>
                 </div>
                 <div className="dir-well dir-stat-mini">
-                    <small>On track</small>
+                    <small>{t('On track')}</small>
                     <strong className="dir-num is-ok">
                         {fmtNum(formatter, kpi.thresholdGreen, kpi.unit)}
                     </strong>
                 </div>
                 <div className="dir-well dir-stat-mini">
-                    <small>At risk</small>
+                    <small>{t('At risk')}</small>
                     <strong className="dir-num is-warn">
                         {fmtNum(formatter, kpi.thresholdAmber, kpi.unit)}
                     </strong>
                 </div>
                 <div className="dir-well dir-stat-mini">
-                    <small>Off track</small>
+                    <small>{t('Off track')}</small>
                     <strong className="dir-num is-bad">
                         {fmtNum(formatter, kpi.thresholdRed, kpi.unit)}
                     </strong>
@@ -107,10 +129,11 @@ export function KpiDetailPanel({
             {kpi.formula && (
                 <div className="dir-well dir-formula">
                     <span className="dir-eyebrow">
-                        How it is calculated
-                        <HelpTip label="Indicator formula">
-                            Keep calculations consistent so month-to-month
-                            readings stay comparable.
+                        {t('How it is calculated')}
+                        <HelpTip label={t('Indicator formula')}>
+                            {t(
+                                'Keep calculations consistent so readings stay comparable.',
+                            )}
                         </HelpTip>
                     </span>
                     <code>{kpi.formula}</code>
@@ -120,28 +143,78 @@ export function KpiDetailPanel({
             {series.length > 0 ? (
                 <Chart
                     kind="area"
-                    label={`${kpi.name} trend compared with target`}
+                    label={t(
+                        ':indicator recorded readings compared with target',
+                        { indicator: kpi.name },
+                    )}
                     categories={categories}
                     ticks={categories}
                     series={[
-                        { name: 'Actual', values, tone: 1 },
-                        { name: 'Target', values: targets, tone: 3 },
+                        { name: t('Actual'), values, tone: 1 },
+                        { name: t('Target'), values: targets, tone: 3 },
                     ]}
                     unit={kpi.unit}
                     height={190}
                 />
             ) : (
-                <p className="dir-muted">
-                    Record a reading below to draw the trend chart.
-                </p>
+                <p className="dir-muted">{t('No recorded readings yet.')}</p>
+            )}
+
+            {sourceWindows.length > 0 && (
+                <div className="dir-spark-wrap">
+                    <span className="dir-eyebrow">
+                        {t('Reporting windows')}
+                        <HelpTip label={t('Reporting windows')}>
+                            {t(
+                                'Closed windows with missing evidence leave the result unreported. Open windows are provisional.',
+                            )}
+                        </HelpTip>
+                    </span>
+                    {sourceWindows
+                        .slice(-6)
+                        .reverse()
+                        .map((window) => (
+                            <div key={window.id} className="dir-well dir-stack">
+                                <div className="dir-spark-meta">
+                                    <b>{sourceLabel(window.source)}</b>
+                                    <span className="dir-num">
+                                        {window.end > data.today
+                                            ? t('Open window')
+                                            : fmtNum(
+                                                  formatter,
+                                                  window.actual,
+                                                  kpi.unit,
+                                              )}
+                                    </span>
+                                </div>
+                                <small>
+                                    {fmtDate(formatter, window.start)} –{' '}
+                                    {fmtDate(formatter, window.end)}
+                                </small>
+                                <small>
+                                    {t(':received / :expected validated', {
+                                        received: window.received,
+                                        expected: window.expected,
+                                    })}
+                                    {' · '}
+                                    {t('Pending')}: {window.pending}
+                                    {' · '}
+                                    {t('Returned')}: {window.returned}
+                                    {window.overdue && <> · {t('Overdue')}</>}
+                                </small>
+                            </div>
+                        ))}
+                </div>
             )}
 
             {canRecord && (
                 <form className="dir-well dir-form" onSubmit={submit}>
-                    <span className="dir-eyebrow">Record new reading</span>
+                    <span className="dir-eyebrow">
+                        {t('Record new reading')}
+                    </span>
                     <div className="dir-form-row">
                         <label className="dir-field">
-                            Period end
+                            {t('Period end')}
                             <DateField
                                 value={date}
                                 onChange={setDate}
@@ -149,7 +222,7 @@ export function KpiDetailPanel({
                             />
                         </label>
                         <label className="dir-field">
-                            Value ({kpi.unit})
+                            {t('Reading value')} ({kpi.unit})
                             <input
                                 className="dir-input"
                                 type="number"
@@ -163,19 +236,31 @@ export function KpiDetailPanel({
                     <input
                         className="dir-input"
                         required
-                        placeholder="Source or verification note…"
+                        placeholder={t('Source or verification note…')}
                         value={note}
                         onChange={(e) => setNote(e.target.value)}
                     />
-                    <Button type="submit" variant="primary" size="sm">
-                        Save reading
+                    {automated && (
+                        <small role="status">
+                            {t(
+                                'This date uses a configured result source. Record evidence in that source instead.',
+                            )}
+                        </small>
+                    )}
+                    <Button
+                        type="submit"
+                        variant="primary"
+                        size="sm"
+                        disabled={automated}
+                    >
+                        {t('Save reading')}
                     </Button>
                 </form>
             )}
 
             {series.length > 0 && (
                 <div className="dir-spark-wrap">
-                    <span className="dir-eyebrow">Latest readings</span>
+                    <span className="dir-eyebrow">{t('Latest readings')}</span>
                     {series
                         .slice(-4)
                         .reverse()
@@ -187,7 +272,8 @@ export function KpiDetailPanel({
                                     </b>
                                 </span>
                                 <span>
-                                    {fmtDate(formatter, m.date)} · {m.by}
+                                    {fmtDate(formatter, m.date)} ·{' '}
+                                    {m.by ?? sourceLabel(m.source)}
                                 </span>
                             </div>
                         ))}

@@ -1,4 +1,5 @@
 import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { router } from '@inertiajs/react';
 import { ChartLine, List, ListTree, Upload, X } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
@@ -33,6 +34,9 @@ export function KpisSection({
     onSelectId: (id: number | null) => void;
 }) {
     const formatter = useFormat();
+    const { t } = useT();
+    const cadence = (value: string) =>
+        t(value.charAt(0).toUpperCase() + value.slice(1));
     const [csvOpen, setCsvOpen] = useState(false);
     const [csvText, setCsvText] = useState(
         'indicator,date,value,note\nPartner retention rate,2026-12-20,91,Year-end confirmed',
@@ -55,7 +59,7 @@ export function KpisSection({
     const columns: DataColumn<KpiRow>[] = [
         {
             key: 'name',
-            label: 'Indicator',
+            label: t('Indicator'),
             value: (r) => r.name,
             render: (r) => (
                 <button
@@ -70,21 +74,21 @@ export function KpisSection({
                             name={r.ownerName}
                             size={18}
                         />
-                        {r.objectiveTitle} · {r.cadence}
+                        {r.objectiveTitle} · {cadence(r.cadence)}
                     </span>
                 </button>
             ),
         },
         {
             key: 'unitName',
-            label: 'Unit',
+            label: t('Unit'),
             filter: true,
             hidden: true,
             value: (r) => r.unitName,
         },
         {
             key: 'actual',
-            label: 'Actual / Target',
+            label: t('Actual / Target'),
             align: 'right',
             value: (r) => r.actual ?? -1,
             render: (r) => (
@@ -93,14 +97,14 @@ export function KpisSection({
                         {fmtNum(formatter, r.actual, r.unit)}
                     </strong>
                     <small className="dir-cell-sub dir-num">
-                        Target {fmtNum(formatter, r.target, r.unit)}
+                        {t('Target')} {fmtNum(formatter, r.target, r.unit)}
                     </small>
                 </div>
             ),
         },
         {
             key: 'target',
-            label: 'Target',
+            label: t('Target'),
             align: 'right',
             hidden: true,
             value: (r) => r.target,
@@ -112,7 +116,7 @@ export function KpisSection({
         },
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             filter: true,
             value: (r) => r.status,
             render: (r) => <StatusPill status={r.status} />,
@@ -182,7 +186,7 @@ export function KpisSection({
     };
 
     const mobileCards = (
-        <div className="dir-mobile-cards" aria-label="Indicators">
+        <div className="dir-mobile-cards" aria-label={t('Indicators')}>
             {data.kpis.map((k) => (
                 <button
                     key={k.id}
@@ -198,12 +202,12 @@ export function KpisSection({
                         <StatusPill status={k.status} />
                     </div>
                     <small className="dir-muted">
-                        {k.objectiveTitle} · {k.cadence}
+                        {k.objectiveTitle} · {cadence(k.cadence)}
                     </small>
                     <div className="dir-mobile-card-meta">
                         <span className="dir-num">
-                            <b>{fmtNum(formatter, k.actual, k.unit)}</b> of{' '}
-                            {fmtNum(formatter, k.target, k.unit)}
+                            <b>{fmtNum(formatter, k.actual, k.unit)}</b>{' '}
+                            {t('of')} {fmtNum(formatter, k.target, k.unit)}
                         </span>
                         <PersonAvatar
                             id={k.ownerId ?? undefined}
@@ -221,27 +225,27 @@ export function KpisSection({
             <div className="dir-toolbar">
                 <div className="dir-row-actions">
                     <Segmented
-                        label="Indicator view"
+                        label={t('Indicator view')}
                         value={view}
                         onChange={onChangeView}
                         items={[
-                            { id: 'list', label: 'Library', icon: List },
+                            { id: 'list', label: t('Library'), icon: List },
                             {
                                 id: 'tree',
-                                label: 'Driver tree',
+                                label: t('Driver tree'),
                                 icon: ListTree,
                             },
                         ]}
                     />
-                    <HelpTip label="Key performance indicators">
-                        Indicators track ongoing health (such as retention,
-                        margin, or response time). Select any indicator to view
-                        its trend and record a new reading.
+                    <HelpTip label={t('Key performance indicators')}>
+                        {t(
+                            'Select an indicator to view its trend and record a reading.',
+                        )}
                     </HelpTip>
                 </div>
                 {data.canManage && (
                     <Button onClick={() => setCsvOpen(true)}>
-                        <Upload size={14} /> Import CSV
+                        <Upload size={14} /> {t('Import CSV')}
                     </Button>
                 )}
             </div>
@@ -252,21 +256,23 @@ export function KpisSection({
                 min={36}
                 max={70}
                 stackBelow={760}
-                startLabel="Indicator library"
-                endLabel="Indicator detail"
+                startLabel={t('Indicator library')}
+                endLabel={t('Indicator detail')}
                 start={
                     view === 'list' ? (
                         <>
                             <div className="dir-desktop-table">
                                 <DataTable<KpiRow>
                                     id="direction-kpis-table-v2"
-                                    title="Indicators"
+                                    title={t('Indicators')}
                                     rows={rows}
                                     columns={columns}
-                                    empty="No indicators configured for this plan."
+                                    empty={t(
+                                        'No indicators configured for this plan.',
+                                    )}
                                     actions={(r) => [
                                         {
-                                            label: 'Inspect trend',
+                                            label: t('Inspect trend'),
                                             icon: actionIcons.chart,
                                             run: () => onSelectId(r.rawId),
                                         },
@@ -277,11 +283,13 @@ export function KpisSection({
                         </>
                     ) : (
                         <Panel
-                            title="Indicator driver tree"
-                            description="How operational indicators roll up into headline outcomes."
+                            title={t('Indicator driver tree')}
+                            description={t(
+                                'How operational indicators roll up into headline outcomes.',
+                            )}
                         >
                             <Tree
-                                label="Indicator driver tree"
+                                label={t('Indicator driver tree')}
                                 className="dir-tree"
                             >
                                 {renderBranch(null, 0)}
@@ -299,8 +307,9 @@ export function KpisSection({
                     ) : (
                         <Panel>
                             <p className="dir-muted">
-                                Select an indicator to inspect its formula,
-                                thresholds and trend.
+                                {t(
+                                    'Select an indicator to inspect its formula, thresholds and trend.',
+                                )}
                             </p>
                         </Panel>
                     )
@@ -312,21 +321,21 @@ export function KpisSection({
                     <button
                         type="button"
                         className="dir-backdrop"
-                        aria-label="Close"
+                        aria-label={t('Close')}
                         onClick={() => setCsvOpen(false)}
                     />
                     <div
                         className="dir-dialog"
                         role="dialog"
                         aria-modal="true"
-                        aria-label="Import indicator readings from CSV"
+                        aria-label={t('Import indicator readings from CSV')}
                     >
                         <header className="dir-dialog-head">
-                            <h2>Import indicator readings</h2>
+                            <h2>{t('Import indicator readings')}</h2>
                             <Button
                                 variant="icon"
                                 size="sm"
-                                aria-label="Close"
+                                aria-label={t('Close')}
                                 onClick={() => setCsvOpen(false)}
                             >
                                 <X size={15} />
@@ -334,8 +343,9 @@ export function KpisSection({
                         </header>
                         <form className="dir-form" onSubmit={submitCsv}>
                             <p className="dir-muted">
-                                Columns: <code>indicator,date,value,note</code>.
-                                Match by indicator ID or exact name; dates use{' '}
+                                {t('CSV columns')}:{' '}
+                                <code>indicator,date,value,note</code>.{' '}
+                                {t('Match by ID or exact name. Dates use')}{' '}
                                 <code>YYYY-MM-DD</code>.
                             </p>
                             <textarea
@@ -347,10 +357,10 @@ export function KpisSection({
                             />
                             <footer className="dir-dialog-foot">
                                 <Button onClick={() => setCsvOpen(false)}>
-                                    Cancel
+                                    {t('Cancel')}
                                 </Button>
                                 <Button type="submit" variant="primary">
-                                    Import readings
+                                    {t('Import readings')}
                                 </Button>
                             </footer>
                         </form>
