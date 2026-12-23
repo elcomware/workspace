@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Inertia\Testing\AssertableInertia;
 use Modules\Access\Actions\BootstrapOrganization;
 use Modules\Access\Models\Location;
 use Modules\People\Models\Employee;
@@ -78,6 +79,47 @@ it('counts latest released results only in a bounded exact launched cohort', fun
     } finally {
         DB::disableQueryLog();
     }
+    $matrixUrl = "/work/{$org->slug}/performance/questionnaires/manage/development-matrix";
+    $selectionUrl = $matrixUrl.'?cycle='.$cycle->id.'&launch='.$launch;
+    $this->actingAs($owner->user()->firstOrFail())->get($matrixUrl)
+        ->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertHeader('Referrer-Policy', 'no-referrer')
+        ->assertInertia(fn (AssertableInertia $page) => $page->component('performance/talent-matrix')
+            ->has('launches', 1)->where('launches.0.id', $launch)->where('launches.0.scope', 'organization')
+            ->where('matrix', null)->where('selection', null)->where('next', null));
+    $this->get($selectionUrl)->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertHeader('Referrer-Policy', 'no-referrer')
+        ->assertInertia(fn (AssertableInertia $page) => $page->component('performance/talent-matrix')
+            ->where('selection.launchId', $launch)->where('matrix.counts.targets', 2)->where('matrix.counts.released', 1)
+            ->where('matrix.counts.classified', $expectedClassified)
+            ->where('matrix.counts.policies.0.thresholds.performance', $thresholds['performance'] ?? null)
+            ->where('matrix.counts.policies.0.thresholds.development', $thresholds['development'] ?? null))
+        ->assertDontSee('Private synthetic evidence')->assertDontSee('Synthetic reviewer')->assertDontSee('Corrected release');
+    $this->get($matrixUrl.'?cycle='.$cycle->id)->assertStatus(422);
+    $this->get($matrixUrl.'?cycle[]=1&launch=1')->assertStatus(422);
+    $this->actingAs($member->user()->firstOrFail())->get($matrixUrl)->assertForbidden();
+    $this->get($selectionUrl)->assertForbidden();
+    $this->actingAs($owner->user()->firstOrFail());
+
+    if ($thresholdMode === 'partial') {
+        // Real confirmed launch in another cycle using the same bounded cohort.
+        $individualPreview = app(QuestionnaireRosterPreview::class)->handle($org, $owner, $version->id, '2026-12-22', 'individual', $employee->id, false, 'individual');
+        $individualRoster = app(ConfirmQuestionnaireRoster::class)->handle($org, $owner, $version->id, '2026-12-22', 'individual', $employee->id, false, 'individual', $individualPreview['fingerprint'], null, ['employee:'.$employee->id => []]);
+        $individualCycle = app(CreateQuestionnaireCycle::class)->handle($org, $owner, ['name' => 'Individual only', 'starts' => '2026-12-01', 'ends' => '2026-12-31']);
+        $individualLaunch = app(LaunchReviewQuestionnaire::class)->handle($org, $owner, $individualCycle->id, $individualRoster, $version->id);
+        $this->get($matrixUrl.'?cycle='.$individualCycle->id.'&launch='.$individualLaunch)->assertNotFound();
+        for ($i = 1; $i <= 26; $i++) {
+            $pageCycle = app(CreateQuestionnaireCycle::class)->handle($org, $owner, ['name' => 'Cohort page '.$i, 'starts' => '2026-12-01', 'ends' => '2026-12-31']);
+            app(LaunchReviewQuestionnaire::class)->handle($org, $owner, $pageCycle->id, $roster, $version->id);
+        }
+        $cursor = (int) DB::table('review_questionnaire_launches')->where('organization_id', $org->id)
+            ->where('id', '<>', $individualLaunch)->orderByDesc('id')->skip(24)->firstOrFail(['id'])->id;
+        $this->get($matrixUrl)->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->has('launches', 25)->where('next', $cursor)->where('matrix', null));
+        $this->get($selectionUrl.'&before='.$cursor)->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->has('launches', 2)
+                ->where('launches.1.id', $launch)->where('next', null)
+                ->where('selection.launchId', $launch)->where('matrix.counts.targets', 2));
+    }
+
     if ($thresholdMode === 'both') {
         // Synthetic corruption only: a historical payload must not be classified on a look-alike value.
         foreach ([
@@ -107,6 +149,11 @@ it('counts latest released results only in a bounded exact launched cohort', fun
         $foreign = app(BootstrapOrganization::class)->handle(User::factory()->create(), 'Other matrix', 'other-matrix', 'XOF');
         $foreignOwner = Membership::query()->where('organization_id', $foreign->id)->sole();
         expect(fn () => $matrix->cohort($foreign, $foreignOwner, $cycle->id, $launch))->toThrow(ModelNotFoundException::class);
+        $foreignUrl = "/work/{$foreign->slug}/performance/questionnaires/manage/development-matrix";
+        $this->actingAs($foreignOwner->user()->firstOrFail())->get($foreignUrl)->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->has('launches', 0)->where('matrix', null));
+        $this->get($foreignUrl.'?cycle='.$cycle->id.'&launch='.$launch)->assertNotFound();
+        $this->actingAs($owner->user()->firstOrFail());
         expect(fn () => $matrix->cohort($org, $owner, $cycle->id, $launch + 900000))->toThrow(NotFoundHttpException::class);
 
         // Deliberately enlarged synthetic launched target rows to exercise the server's hard bound.
@@ -135,6 +182,9 @@ it('counts latest released results only in a bounded exact launched cohort', fun
         expect($bounded['counts']['targets'])->toBe(500)->and($bounded['counts']['released'])->toBe(1);
         DB::table('review_questionnaire_targets')->insert($extra);
         expect(fn () => $matrix->cohort($org, $owner, $cycle->id, $launch))->toThrow(ValidationException::class);
+        $this->get($selectionUrl)->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('matrix', null)
+                ->where('selection.launchId', $launch)->where('issue', __('Choose a smaller confirmed review cohort.')));
     }
     Carbon::setTestNow();
 })->with(['none', 'partial', 'both']);
