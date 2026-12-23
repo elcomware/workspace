@@ -16,21 +16,27 @@ final class PortfolioData
      * @param  Collection<int,Project>|null  $pageProjects
      * @return array<string,mixed>
      */
-    public function forOrganization(Organization $org, ?int $selected, ?array $ids = null, bool $showJournal = false, bool $includeOutsidePage = true, ?Collection $pageProjects = null): array
+    public function forOrganization(Organization $org, ?int $selected, ?array $ids = null, bool $showJournal = false, bool $includeOutsidePage = true, ?Collection $pageProjects = null, bool $includeRecordLinks = true, bool $includeTemplates = true): array
     {
         $projects = $this->matchingPageGraph($org, $selected, $ids, $pageProjects)
             ?? Project::where('organization_id', $org->id)->when($ids !== null, fn ($q) => $q->whereKey($ids))->with(['phases', 'baselines', 'tasks'])->get();
         $otherProjects = $ids === null || ! $includeOutsidePage ? [] : $this->outsidePage($org->id, $ids);
         $pageScoped = $ids !== null;
         $ids = array_values($projects->map(static fn (Project $project): int => $project->id)->all());
-        $directory = DB::table('delivery_records')->whereIn('project_id', $ids)->where('kind', '!=', 'Process')->orderBy('title')->get(['project_id', 'id', 'title', 'kind'])->groupBy('project_id');
-        $charters = $pageScoped && $ids === [] ? collect() : DB::table('project_charters')->where('organization_id', $org->id)->when($pageScoped, fn ($query) => $query->whereIntegerInRaw('project_id', $ids))->get()->keyBy('project_id');
+        $directory = ! $includeRecordLinks ? collect() : DB::table('delivery_records')->whereIn('project_id', $ids)->where('kind', '!=', 'Process')->orderBy('title')->get(['project_id', 'id', 'title', 'kind'])->groupBy('project_id');
         $records = DB::table('delivery_records')->whereIn('project_id', $ids)->whereIn('kind', ['Risk', 'Change'])->whereNotIn('status', ['Closed', 'Done', 'Rejected', 'Approved'])->get()->groupBy('project_id');
         $gates = DB::table('phase_gates')->whereIn('project_id', $ids)->orderByDesc('revision')->get()->unique('phase_id')->keyBy('phase_id');
         $approved = $pageScoped && $ids === [] ? collect() : DB::table('change_requests')->where('organization_id', $org->id)->where('decision', 'Approved')->when($pageScoped, fn ($query) => $query->whereIntegerInRaw('project_id', $ids))->groupBy('project_id')->selectRaw('project_id,sum(cost_delta) as delta,sum(days_delta) as days')->get()->keyBy('project_id');
         $costs = [];
-        foreach (DB::table('time_entries as t')->join('tasks as j', 't.task_id', '=', 'j.id')->where('t.organization_id', $org->id)->whereIn('j.project_id', $ids)->select('j.project_id', 't.worked_on', 'j.phase_id', 'j.id', 'j.title', 't.minutes')->get() as $row) {
-            $costs[$row->project_id][] = [$row->worked_on, 'time', $row->minutes / 60 * ($charters->get($row->project_id)->hourly_rate ?? 0), $row->title.' · '.$row->minutes.' min', $row->phase_id, $row->id];
+        $time = DB::table('time_entries as t')
+            ->join('tasks as j', 't.task_id', '=', 'j.id')
+            ->leftJoin('project_charters as c', static fn ($join) => $join
+                ->on('c.organization_id', '=', 't.organization_id')
+                ->on('c.project_id', '=', 'j.project_id'))
+            ->where('t.organization_id', $org->id)->whereIn('j.project_id', $ids)
+            ->select('j.project_id', 't.worked_on', 'j.phase_id', 'j.id', 'j.title', 't.minutes', 'c.hourly_rate');
+        foreach ($time->get() as $row) {
+            $costs[$row->project_id][] = [$row->worked_on, 'time', $row->minutes / 60 * ($row->hourly_rate ?? 0), $row->title.' · '.$row->minutes.' min', $row->phase_id, $row->id];
         }
         foreach (DB::table('project_delivery_logs')->where('organization_id', $org->id)->whereIn('project_id', $ids)->get() as $row) {
             $costs[$row->project_id][] = [$row->logged_on, 'logs', (float) $row->cost, $row->title, null, null];
@@ -122,7 +128,7 @@ final class PortfolioData
             }
         }
 
-        return ['otherProjects' => $otherProjects, 'processNames' => array_column(RegisterData::processes(), 4, 0), 'performance' => $stats, 'space' => $space, 'templates' => DB::table('delivery_templates')->where('organization_id', $org->id)->get(['id', 'name'])];
+        return ['otherProjects' => $otherProjects, 'processNames' => array_column(RegisterData::processes(), 4, 0), 'performance' => $stats, 'space' => $space, 'templates' => ! $includeTemplates ? [] : DB::table('delivery_templates')->where('organization_id', $org->id)->get(['id', 'name'])];
     }
 
     /**
