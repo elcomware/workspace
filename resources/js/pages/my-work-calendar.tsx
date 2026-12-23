@@ -236,7 +236,11 @@ export default function MyWorkCalendar(props: Props) {
                 )}
                 {!props.entries.length && (
                     <p className="mc-quiet">
-                        {t('No scheduled entries in this period.')}
+                        {t(
+                            partial
+                                ? 'No entries on this page'
+                                : 'No scheduled entries in this period.',
+                        )}
                     </p>
                 )}
                 <div className={'mc-days mc-view-' + props.view}>

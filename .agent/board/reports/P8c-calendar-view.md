@@ -11,3 +11,7 @@ Fresh SQLite and PostgreSQL 17 calendar tests covered invalid dates, private rec
 ## Limits
 
 No external provider calls, connection, delivery or Google synchronization. Pinned event date is preserved; only assigned tasks link to their authorized work destination. No deployment.
+
+## Review correction: authenticated browser history
+
+Independent review found a separate client history privacy issue beyond HTTP no-store. Reproduced in Chromium: both My Work and Calendar placed personal titles in raw history state and sign-out then Back recovered three private entries. Now authenticated Inertia page history is encrypted using its native implementation, with native history-key clearing on a new session or changed actor. Regression tests and actual browser confirm encrypted, non-plaintext state, zero private entries after sign-out and Back, and no old personal entries after a second account signs in and goes Back. This covers same-tab actor/session transitions; it is not a claim of remote erasure from another already-open browser tab.

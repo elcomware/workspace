@@ -46,6 +46,15 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $user = $request->user();
+        // HTTP no-store does not prevent the Inertia client from retaining
+        // sensitive props in window.history. Encrypt authenticated pages,
+        // and invalidate previous keys on a new session or changed actor.
+        Inertia::encryptHistory($user !== null);
+        $historyActor = $user === null ? 'guest' : 'user:'.$user->getAuthIdentifier();
+        if ($request->session()->get('workspace.history_actor') !== $historyActor) {
+            Inertia::clearHistory();
+            $request->session()->put('workspace.history_actor', $historyActor);
+        }
         $locale = App::currentLocale();
         $organizations = [];
         $currentOrganization = null;
