@@ -88,17 +88,13 @@ final class WebsiteController
 
     public function home(Request $request, string $lang = 'en'): Response|HttpResponse
     {
-        // Keep legacy editor previews renderable and noindexed. Normal visitors
-        // retain the already published English apex. French aliases keep
-        // their existing response with a trailing-slash canonical.
-        $target = match (true) {
-            $lang === 'en' && in_array($request->getPathInfo(), ['/en', '/en/'], true) => '/',
-            default => null,
-        };
-        if ($target !== null && ! $request->has('layout-preview')) {
+        // The currently published interim site permanently redirected /en to
+        // the apex. Keep the apex renderable during cutover to avoid conflicting
+        // browser-cached redirects. The optional redirect is reversible.
+        if ($request->getPathInfo() === '/' && config('workspace.public_apex_redirect') === true && ! $request->has('layout-preview')) {
             $query = $request->getQueryString();
 
-            return new RedirectResponse($target.($query === null || $query === '' ? '' : '?'.$query), 301);
+            return new RedirectResponse('/en/'.($query === null || $query === '' ? '' : '?'.$query), 302, ['Cache-Control' => 'no-store']);
         }
 
         $id = (int) Organization::where('slug', $this->organizationSlug())->value('id');

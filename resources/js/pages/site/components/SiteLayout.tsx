@@ -44,7 +44,7 @@ const locales: { id: Lang; label: string }[] = [
 ];
 
 export function pairedPath(path: string, code: Lang) {
-    if (!path || path === '404') return code === 'en' ? '/' : '/fr/';
+    if (!path || path === '404') return '/' + code + '/';
     return '/' + code + '/' + path + '/';
 }
 

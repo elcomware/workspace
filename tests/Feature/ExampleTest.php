@@ -14,5 +14,6 @@ class ExampleTest extends TestCase
         $response = $this->get(route('home'));
 
         $response->assertOk();
+        $this->get('/en/')->assertOk();
     }
 }

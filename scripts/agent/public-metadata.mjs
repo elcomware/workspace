@@ -42,9 +42,7 @@ for (const lang of ['en', 'fr']) {
     for (const route of routes) {
         try {
             const url = new URL(
-                lang === 'en' && !route
-                    ? '/'
-                    : '/' + lang + '/' + (route ? route + '/' : ''),
+                '/' + lang + '/' + (route ? route + '/' : ''),
                 base,
             );
             const response = await fetch(url, {
