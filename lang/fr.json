@@ -4484,5 +4484,6 @@
     "Only organisation managers can edit these details.": "Seuls les responsables de l’organisation peuvent modifier ces coordonnées.",
     "Saved changes are waiting for publication.": "Les modifications enregistrées attendent leur publication.",
     "Save contact draft": "Enregistrer le brouillon",
-    "Publish contact details": "Publier les coordonnées"
+    "Publish contact details": "Publier les coordonnées",
+    "Discard unsaved template changes?": "Ignorer les modifications non enregistrées du modèle ?"
 }

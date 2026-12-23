@@ -4484,5 +4484,6 @@
     "Only organisation managers can edit these details.": "Only organisation managers can edit these details.",
     "Saved changes are waiting for publication.": "Saved changes are waiting for publication.",
     "Save contact draft": "Save contact draft",
-    "Publish contact details": "Publish contact details"
+    "Publish contact details": "Publish contact details",
+    "Discard unsaved template changes?": "Discard unsaved template changes?"
 }
