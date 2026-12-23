@@ -15,6 +15,9 @@ interface ReviewScopeDirectory
      */
     public function onDate(int $organizationId, string $date): ReviewScopeSnapshot;
 
+    /** Current active lead of one exact unit or team. */
+    public function leadMembershipId(int $organizationId, string $scope, int $scopeId, string $date): ?int;
+
     /**
      * Current units or teams led by one active member; no roster or names.
      *

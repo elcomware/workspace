@@ -48,6 +48,36 @@ final class EmployeeReviewStaffDirectory implements ReviewStaffDirectory
             ->all());
     }
 
+    public function membershipIdForEmployee(int $organizationId, int $employeeId, string $date): ?int
+    {
+        if ($date !== now()->toDateString()) {
+            return null;
+        }
+        $member = DB::table('employees as e')->join('memberships as m', fn ($j) => $j->on('m.organization_id', 'e.organization_id')->on('m.id', 'e.member_id'))
+            ->join('users as u', 'u.id', '=', 'm.user_id')->where('e.organization_id', $organizationId)->where('e.id', $employeeId)
+            ->where('e.hired_on', '<=', $date)->where(fn ($q) => $q->whereNull('e.left_on')->orWhere('e.left_on', '>=', $date))
+            ->where('m.status', 'active')->whereNotNull('u.email_verified_at')->value('m.id');
+
+        return $member === null ? null : (int) $member;
+    }
+
+    public function managerMembershipId(int $organizationId, int $employeeId, string $date): ?int
+    {
+        if ($date !== now()->toDateString()) {
+            return null;
+        }
+        $lead = DB::table('employees as e')
+            ->join('employees as manager', fn ($j) => $j->on('manager.organization_id', 'e.organization_id')->on('manager.id', 'e.manager_id'))
+            ->join('memberships as m', fn ($j) => $j->on('m.organization_id', 'manager.organization_id')->on('m.id', 'manager.member_id'))
+            ->join('users as u', 'u.id', '=', 'm.user_id')
+            ->where('e.organization_id', $organizationId)->where('e.id', $employeeId)->whereColumn('e.id', '<>', 'manager.id')
+            ->where('e.hired_on', '<=', $date)->where(fn ($q) => $q->whereNull('e.left_on')->orWhere('e.left_on', '>=', $date))
+            ->where('manager.hired_on', '<=', $date)->where(fn ($q) => $q->whereNull('manager.left_on')->orWhere('manager.left_on', '>=', $date))
+            ->where('m.status', 'active')->whereNotNull('u.email_verified_at')->value('m.id');
+
+        return $lead === null ? null : (int) $lead;
+    }
+
     public function employeeIdsForMember(int $organizationId, int $membershipId, string $date, ?array $candidates = null): array
     {
         if ($candidates === []) {

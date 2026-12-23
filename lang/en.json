@@ -3670,5 +3670,9 @@
     "Manager review": "Manager review",
     "Peer review": "Peer review",
     "Not scored": "Not scored",
-    "Unable to save. Try again.": "Unable to save. Try again."
+    "Unable to save. Try again.": "Unable to save. Try again.",
+    "Confirm the reviewed result and enter a reason.": "Confirm the reviewed result and enter a reason.",
+    "The reviewed result changed. Refresh before publishing.": "The reviewed result changed. Refresh before publishing.",
+    "Save a new moderation correction before publishing again.": "Save a new moderation correction before publishing again.",
+    "Only complete moderated results can be published.": "Only complete moderated results can be published."
 }

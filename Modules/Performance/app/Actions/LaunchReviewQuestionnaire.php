@@ -98,7 +98,7 @@ final class LaunchReviewQuestionnaire
             $launchId = (int) DB::table('review_questionnaire_launches')->insertGetId(['organization_id' => $org->id, 'cycle_id' => $cycleId, 'roster_id' => $rosterId, 'template_version_id' => $versionId, 'launched_by' => $manager->id, 'launched_at' => now()]);
             $targets = [];
             foreach ($ids as $id) {
-                $targets[] = ['organization_id' => $org->id, 'cycle_id' => $cycleId, 'launch_id' => $launchId, 'subject_kind' => 'employee', 'subject_key' => 'employee:'.$id, 'employee_id' => $id];
+                $targets[] = ['organization_id' => $org->id, 'cycle_id' => $cycleId, 'launch_id' => $launchId, 'subject_kind' => 'employee', 'subject_key' => 'employee:'.$id, 'employee_id' => $id, 'subject_membership_id_at_launch' => isset($active[$people[$id] ?? 0]) ? $people[$id] : null];
             }
             foreach (array_chunk($targets, 100) as $chunk) {
                 DB::table('review_questionnaire_targets')->insert($chunk);

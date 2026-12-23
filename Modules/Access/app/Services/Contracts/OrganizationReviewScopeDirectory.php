@@ -46,6 +46,21 @@ final class OrganizationReviewScopeDirectory implements ReviewScopeDirectory
         return new ReviewScopeSnapshot($units, $teams, array_values($active));
     }
 
+    public function leadMembershipId(int $organizationId, string $scope, int $scopeId, string $date): ?int
+    {
+        $table = match ($scope) {
+            'unit' => 'units', 'team' => 'teams', default => null
+        };
+        if ($table === null || $date !== now()->toDateString()) {
+            return null;
+        }
+        $lead = DB::table($table.' as s')->join('memberships as m', fn ($j) => $j->on('m.organization_id', 's.organization_id')->on('m.id', 's.lead_id'))
+            ->join('users as u', 'u.id', '=', 'm.user_id')->where('s.organization_id', $organizationId)->where('s.id', $scopeId)
+            ->where('m.status', 'active')->whereNotNull('u.email_verified_at')->value('m.id');
+
+        return $lead === null ? null : (int) $lead;
+    }
+
     public function ledIds(int $organizationId, int $membershipId, string $scope, ?array $candidates = null): array
     {
         $table = match ($scope) {

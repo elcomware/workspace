@@ -3670,5 +3670,9 @@
     "Manager review": "Évaluation du responsable",
     "Peer review": "Évaluation par les pairs",
     "Not scored": "Non noté",
-    "Unable to save. Try again.": "Échec de l’enregistrement. Réessayez."
+    "Unable to save. Try again.": "Échec de l’enregistrement. Réessayez.",
+    "Confirm the reviewed result and enter a reason.": "Confirmez le résultat vérifié et saisissez un motif.",
+    "The reviewed result changed. Refresh before publishing.": "Le résultat vérifié a changé. Actualisez avant de publier.",
+    "Save a new moderation correction before publishing again.": "Enregistrez une correction de la modération avant de republier.",
+    "Only complete moderated results can be published.": "Seuls les résultats complets et modérés peuvent être publiés."
 }
