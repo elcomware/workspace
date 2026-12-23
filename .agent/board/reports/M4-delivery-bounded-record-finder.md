@@ -13,11 +13,11 @@ The portfolio previously loaded an unbounded outside-page record graph even if n
 | Focused PostgreSQL Delivery | 3 passed, 123 assertions.                                                                                                                                         |
 | Scoped PHPStan              | `{"tool":"phpstan","result":"passed","errors":0}`                                                                                                                 |
 | Scoped Pint and VP          | Formatting applied; no warnings or lint errors in changed TSX.                                                                                                    |
-| TypeScript                  | Project-wide `tsc --noEmit` exited 0 before final translation-only follow-up.                                                                                     |
+| TypeScript                  | Project-wide `tsc --noEmit` exited 0 again after final translation follow-up.                                                                                     |
 | Actual build                | `npm run build:ssr` exited 0.                                                                                                                                     |
 | Chromium 156                | EN 1440 light and FR 390 dark: filter-excluded task, keyboard Enter and Escape/focus restoration, localized finder, page-width check and zero page errors passed. |
 
-Whole repository CI and exact candidate HTTP reruns remain required before acceptance. Independent source review approved the revised Unicode, localized label, tenant and deep-link behavior.
+Whole repository CI remains required before acceptance. Exact candidate HTTP rerun completed as below. Independent source review approved the revised Unicode, localized label, tenant and deep-link behavior.
 
 ## Screenshots
 
@@ -33,7 +33,7 @@ No migrations or seeders changed. Local temporarily seeded database only. Tenant
 
 ## Speed
 
-Exact pre-change source `c7c1b9c6fdd69dca9977a30cbb28fff36f3ebb26` and browser-equivalent warm translations, isolated PostgreSQL + Redis TLS, nginx/FPM with PHP OPcache enabled. At 10,000 synthetic projects, all 100 ordinary Delivery requests at concurrency 20 succeeded but p95 772.88 ms, 43 SQL and 700,130 decoded bytes. The unbounded outside-project prop was 687,157 bytes. The new candidate skips that graph altogether and only searches on request, with per-kind SQL limit, overall result limit and debounced/cancellable client reads. The independent old direct service compatibility API remains for its existing test, not the HTTP portfolio. No cache or index changes; measure actual new candidate payload/SQL at equivalent 25/500/10000 scale, then pursue graph reuse and remaining SQL budget. Do not claim the target met from code alone.
+Exact pre-change source `c7c1b9c6fdd69dca9977a30cbb28fff36f3ebb26` and browser-equivalent warm translations, isolated PostgreSQL + Redis TLS, nginx/FPM with PHP OPcache enabled. At 10,000 synthetic projects, all 100 ordinary Delivery requests at concurrency 20 succeeded but p95 772.88 ms, 43 SQL and 700,130 decoded bytes. The unbounded outside-project prop was 687,157 bytes. The new candidate skips that graph altogether and only searches on request, with per-kind SQL limit, overall result limit and debounced/cancellable client reads. The independent old direct service compatibility API remains for its existing test, not the HTTP portfolio. Exact candidate `f4851cff04233988ade6c087a0b2015f02808c20` (assets manifest SHA256 `3f4b0e07cadab9e7d3dcc11820bb66af3ba5d079d0a48c9c60bb0aef9d4ad727`) at the same 10,000 rows: 300/300 timed requests passed; 1/5/20-client p95 97.298 / 111.370 / 313.664 ms versus 214.430 / 288.370 / 772.880 ms. SQL 43 → 38; 700,130 → 12,975 bytes at 20 clients (98.1% reduction). OPcache confirmed active throughout. The latency gate passes on this diagnostic; 30 SQL target still fails. No cache or index changes; graph reuse and other query work remain.
 
 ## Questions and gaps
 
