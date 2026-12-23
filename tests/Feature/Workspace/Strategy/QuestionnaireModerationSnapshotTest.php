@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Inertia\Testing\AssertableInertia;
 use Modules\Access\Actions\BootstrapOrganization;
 use Modules\Access\Models\Location;
 use Modules\People\Models\Employee;
@@ -94,5 +95,44 @@ it('pins exact evidence and policy and never rounds a score up to a grade', func
         ->and(fn () => $first->update(['reason' => 'Rewrite']))->toThrow(LogicException::class);
     $this->assertDatabaseCount('questionnaire_moderation_snapshots', 2);
     $this->assertDatabaseCount('review_questionnaire_submissions', 1);
+
+    $base = '/work/moderation/performance/questionnaires/manage/moderation';
+    $desk = $base.'?cycle='.$cycle->id.'&target='.$target;
+    $this->actingAs($member->user()->firstOrFail())->get($desk)->assertForbidden();
+    $this->postJson($base.'/record', ['target' => $target])->assertForbidden();
+    $this->actingAs($foreignOwner->user()->firstOrFail())->get($desk)->assertNotFound();
+    $this->actingAs($owner->user()->firstOrFail())->get($desk)
+        ->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('performance/questionnaire-moderation')
+            ->where('detail.frozen', true)
+            ->where('detail.policy.id', $policy->id)
+            ->where('detail.reviews.0.role', 'self')
+            ->where('detail.reviews.0.evidence.1.value', 'Private synthetic evidence')
+            ->where('detail.draft.grade', 'base')
+            ->where('detail.draft.axes.performance.score', '66.666667')
+            ->missing('detail.reviews.0.reviewer_membership_id')
+            ->missing('detail.draft.exactAxes')
+            ->missing('detail.draft.evidence')
+            ->missing('detail.draft.reason'));
+    $this->post($base.'/record', ['target' => $target, 'reason' => 'Unflashed confidential text'], ['Accept' => 'application/json'])
+        ->assertStatus(406)->assertSessionMissing('_old_input.reason');
+    $this->postJson($base.'/policy', [
+        'cycle' => $cycle->id, 'template' => $version->id, 'previous' => $policy->id,
+        'bands' => [['key' => 'base', 'minimum' => '0'], ['key' => 'new', 'minimum' => '30']],
+        'thresholds' => [], 'reason' => 'Attempt to change frozen policy',
+    ])->assertUnprocessable()->assertJsonValidationErrors('gradeBands');
+    $correction = $this->postJson($base.'/record', [
+        'target' => $target, 'policy' => $policy->id, 'previous' => $second->id,
+        'submissions' => ['self' => $id], 'rubrics' => ['self' => ['example' => 'early']], 'reason' => 'Synthetic correction via desk',
+    ])->assertCreated();
+    $this->get($desk)->assertInertia(fn (AssertableInertia $page) => $page
+        ->component('performance/questionnaire-moderation')
+        ->where('detail.draft.id', $correction->json('id'))
+        ->where('detail.draft.axes.development.score', '17.000000')
+        ->missing('detail.draft.reason'));
+    $this->assertDatabaseCount('questionnaire_moderation_snapshots', 3);
+    $this->assertDatabaseCount('review_questionnaire_submissions', 1);
+
     $this->travelBack();
 });

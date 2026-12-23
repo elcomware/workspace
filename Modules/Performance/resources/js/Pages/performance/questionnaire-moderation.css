@@ -1,0 +1,132 @@
+.qm-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 23rem) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--ws-gap);
+}
+.qm-grid > *,
+.qm-control-row > * {
+    min-inline-size: 0;
+}
+.qm-control-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: end;
+    gap: 0.5rem;
+}
+.qm-targets {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.qm-targets a {
+    display: block;
+    padding: 0.55rem;
+    overflow-wrap: anywhere;
+}
+.qm-targets a[aria-current='page'] {
+    background: var(--chip);
+    box-shadow: var(--cut-well);
+}
+.qm-targets small {
+    display: block;
+    color: var(--quiet);
+}
+.qm-policy-facts {
+    display: grid;
+    gap: 0.35rem;
+    margin-block: 0.5rem 0;
+}
+.qm-policy-facts div {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+.qm-policy-facts dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+.qm-answer {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+    .qm-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.qm-workbench :where(h1, h2, h3, p, ul, dl) {
+    margin: 0;
+}
+.qm-workbench header {
+    display: grid;
+    gap: 0.2rem;
+}
+.qm-workbench header h1 {
+    font-size: var(--fs-xl);
+}
+.qm-workbench header p {
+    color: var(--quiet);
+}
+.qm-back {
+    justify-self: start;
+}
+.qm-workbench .v-panel {
+    gap: 0.55rem;
+    padding: 0.7rem 0.8rem;
+}
+.qm-workbench .v-panel-head {
+    flex-wrap: wrap;
+}
+.qm-grid {
+    gap: 0.7rem;
+}
+.qm-targets a {
+    border-radius: var(--r-sm);
+}
+.qm-draft {
+    display: grid;
+    gap: 0.5rem;
+}
+.qm-score-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+    gap: 0.5rem;
+}
+.qm-score-grid > div {
+    padding: 0.6rem;
+    background: color-mix(
+        in srgb,
+        var(--surface),
+        var(--qm-tone, var(--ws-people)) 8%
+    );
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-well);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.qm-score-grid > div[data-axis='development'] {
+    --qm-tone: var(--ws-delivery);
+}
+.qm-score-grid > div[data-axis='grade'] {
+    --qm-tone: var(--ws-gold);
+}
+.qm-score-grid dt {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+.qm-score-grid dt svg {
+    color: var(--qm-tone, var(--ws-people));
+}
+.qm-score-grid dd {
+    margin: 0.2rem 0 0;
+    font-size: var(--fs-xl);
+    font-weight: 620;
+}
+.qm-control-row > button {
+    justify-self: start;
+}
