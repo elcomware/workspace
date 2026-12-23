@@ -2,6 +2,7 @@
 # Copy a WordPress site that runs directly on a server. Run in OCI Cloud Shell.
 # Reads only: the site keeps running and nothing on the server is changed.
 # Files that its private GitHub repository already holds, byte for byte, are listed instead of copied.
+# Old site exports made by the All-in-One WP Migration plugin are left out, and listed. They are not deleted.
 # Usage: backup-wordpress-server.sh USER@SERVER SSH_KEY SITE_NAME SITE_FOLDER OWNER/PRIVATE_REPO
 set -euo pipefail
 umask 077
@@ -29,14 +30,16 @@ on "t=\$(sudo -n mariadb -N -e \"select table_name from information_schema.table
 
 echo "3/6 Listing the website files (this reads every file, so it can take 10 minutes or more)"
 on "sudo -n nice -n 19 python3 - '$folder'" >"$work/server.jsonl" <<'PY' || stop "could not read every website file."
-import hashlib, json, os, stat, sys
+import hashlib, json, os, stat, sys, time
 root = sys.argv[1]
 def failed(error): raise error
 for folder, dirs, files in os.walk(root, onerror=failed):
     for name in files + [d for d in dirs if os.path.islink(os.path.join(folder, d))]:
         path = os.path.join(folder, name); info = os.lstat(path)
         item = {"path": os.path.relpath(path, root)}
-        if stat.S_ISLNK(info.st_mode): item["link"] = os.readlink(path)
+        if item["path"].startswith("wp-content/ai1wm-backups/") and name.endswith(".wpress"):
+            item.update(left_out=True, size=info.st_size, date=time.strftime("%Y-%m-%d", time.gmtime(info.st_mtime)))
+        elif stat.S_ISLNK(info.st_mode): item["link"] = os.readlink(path)
         elif stat.S_ISREG(info.st_mode):
             data = hashlib.sha1(b"blob %d\0" % info.st_size); size = 0   # the name Git gives this content
             with open(path, "rb") as f:
@@ -58,6 +61,8 @@ work, out, limit, base = sys.argv[1:]; limit = int(limit)
 known = set(open(f"{work}/known").read().split())
 library = {"wp-content/uploads/" + l.rstrip("\n") for l in open(f"{work}/library", encoding="utf-8", errors="surrogateescape")}
 files = [json.loads(l) for l in open(f"{work}/server.jsonl")]
+left_out = sorted((f for f in files if f.get("left_out")), key=lambda f: f["date"])
+files = [f for f in files if not f.get("left_out")]
 names = {f["path"] for f in files}
 copy, git, resized = [], [], []
 for f in files:
@@ -71,6 +76,11 @@ mb = lambda rows: sum(f.get("size", 0) for f in rows) // 1048576
 print(f"    {len(git)} files, {mb(git)} MB: already in GitHub")
 print(f"    {len(resized)} files, {mb(resized)} MB: resized pictures WordPress can make again")
 print(f"    {len(copy)} files, {mb(copy)} MB: to copy now")
+if left_out:
+    print(f"    {len(left_out)} old plugin exports, {mb(left_out)} MB: LEFT OUT of this backup, still on the server")
+    for f in left_out:
+        n = os.path.basename(f["path"])   # a full name could be enough to download the file, so it is shortened here
+        print(f"        {f['date']}  {f['size'] // 1048576:>5} MB  {n[:12]}...{n[-10:]}")
 free = shutil.disk_usage(base).free // 1048576
 if mb(copy) > limit or mb(copy) * 7 // 2 > free:
     size = collections.Counter()
@@ -83,6 +93,7 @@ with open(f"{work}/copy.list", "w", **enc) as f: f.write("".join(x["path"] + "\0
 with open(f"{work}/copy.json", "w") as f: json.dump(copy, f)
 for name, rows in (("files-in-github.tsv", git), ("resized-pictures.tsv", resized)):
     with open(f"{out}/{name}", "w", **enc) as f: f.write("".join(f"{x['sha']}\t{x['path']}\n" for x in rows))
+with open(f"{out}/left-out.tsv", "w", **enc) as f: f.write("".join(f"{x['date']}\t{x['size']}\t{x['path']}\n" for x in left_out))
 PY
 
 echo "5/6 Copying the remaining files and the settings"
@@ -128,6 +139,8 @@ The files are in three groups, so the backup stays small.
 1. website.tar.gz: files that exist nowhere else.
 2. files-in-github.tsv: files already in https://github.com/$repo at commit $commit. Keep that commit.
 3. resized-pictures.tsv: smaller copies of pictures, which WordPress makes again.
+
+left-out.tsv lists old plugin exports that are NOT in this backup. They were left on the server.
 
 Clone the repository, then run: bash restore-files.sh EMPTY_FOLDER CLONE_FOLDER
 Load database.sql.gz, then run: wp media regenerate --only-missing --yes
