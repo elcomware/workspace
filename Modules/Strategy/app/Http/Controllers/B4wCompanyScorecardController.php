@@ -53,6 +53,9 @@ final class B4wCompanyScorecardController
             'publication' => $publication === null ? null : ['id' => $publication->id, 'revision' => $publication->revision],
             'assessment' => $assessment === null ? null : $view->project($assessment),
             'currentRule' => $publication === null && $current !== null ? ['id' => $current->id, 'revision' => $current->revision] : null,
+            'canReview' => $publication === null && $assessment !== null && now()->toDateString() > $year.'-12-31'
+                && $assessment['anchor_coverage']['complete'] && $assessment['coverage']['known_indicators'] === $assessment['coverage']['configured_indicators']
+                && ($assessment['five_point']['attainment_level'] ?? null) !== null,
         ])->toResponse($request);
         $page->headers->set('Cache-Control', 'private, no-store');
         $page->headers->set('Referrer-Policy', 'no-referrer');

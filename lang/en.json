@@ -3622,5 +3622,19 @@
     "Revise thresholds": "Revise thresholds",
     "Level :level starts at": "Level :level starts at",
     "Reason for revision": "Reason for revision",
-    "Save new rules version": "Save new rules version"
+    "Save new rules version": "Save new rules version",
+    "This review expired or changed. Review the scorecard again.": "This review expired or changed. Review the scorecard again.",
+    "Review a closed reporting year.": "Review a closed reporting year.",
+    "Record the annual attainment thresholds before review.": "Record the annual attainment thresholds before review.",
+    "Review the scorecard before publishing.": "Review the scorecard before publishing.",
+    "Review snapshot ready. Check the refreshed results below before confirming publication.": "Review snapshot ready. Check the refreshed results below before confirming publication.",
+    "Review correction": "Review correction",
+    "Review to issue": "Review to issue",
+    "The prepared review expires after ten minutes. Any change to the evidence requires a new review.": "The prepared review expires after ten minutes. Any change to the evidence requires a new review.",
+    "Check publication history before trying again.": "Check publication history before trying again.",
+    "Unable to prepare the review. Try again.": "Unable to prepare the review. Try again.",
+    "Issue scorecard": "Issue scorecard",
+    "Issue correction": "Issue correction",
+    "Reason for issue": "Reason for issue",
+    "Cancel review": "Cancel review"
 }

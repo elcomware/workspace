@@ -23,7 +23,21 @@ final class PublishB4wCompany
         private readonly AuditTrail $audit,
     ) {}
 
+    /** Internal foundation interface; the HTTP boundary only accepts reviewed tokens. */
     public function handle(Organization $org, Membership $actor, int $planId, int $year, int $versionId, ?int $expectedPublicationId, string $reason): int
+    {
+        return $this->publish($org, $actor, $planId, $year, $versionId, $expectedPublicationId, $reason, null);
+    }
+
+    public function handleReviewed(Organization $org, Membership $actor, int $planId, #[\SensitiveParameter] string $token, string $reason): int
+    {
+        $review = app(B4wCompanyReviewToken::class)->open($token, $org->id, $actor->id, $planId);
+
+        return $this->publish($org, $actor, $planId, $review['year'], $review['version'], $review['prior'], $reason, $review);
+    }
+
+    /** @param array{year:int,version:int,prior:?int,expires:int,digest:string}|null $review */
+    private function publish(Organization $org, Membership $actor, int $planId, int $year, int $versionId, ?int $expectedPublicationId, string $reason, ?array $review): int
     {
         if ($year < 1900 || $year > 9999 || now()->toDateString() <= $year.'-12-31' || ! mb_check_encoding($reason, 'UTF-8')
             || str_contains($reason, chr(0)) || trim($reason) === '' || mb_strlen(trim($reason)) > 500) {
@@ -34,7 +48,7 @@ final class PublishB4wCompany
         }
 
         try {
-            return DB::transaction(function () use ($org, $actor, $planId, $year, $versionId, $expectedPublicationId, $reason): int {
+            return DB::transaction(function () use ($org, $actor, $planId, $year, $versionId, $expectedPublicationId, $reason, $review): int {
                 if (DB::getDriverName() === 'pgsql') {
                     // One coherent MVCC snapshot, including every numeric query.
                     DB::statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
@@ -48,6 +62,9 @@ final class PublishB4wCompany
                 $current = B4wCompanyVersion::query()->where('organization_id', $org->id)->where('plan_id', $planId)->where('year', $year)->orderByDesc('revision')->first();
                 if ($current === null || $current->id !== $versionId) {
                     $this->invalid('Choose the current company rules.');
+                }
+                if ($review === null && $current->presentation_policy !== null) {
+                    $this->invalid('Review the scorecard before publishing.');
                 }
                 $previous = B4wCompanyPublication::query()->where('organization_id', $org->id)->where('plan_id', $planId)->where('year', $year)->orderByDesc('revision')->first();
                 if ($previous?->id !== $expectedPublicationId) {
@@ -63,6 +80,12 @@ final class PublishB4wCompany
                 // A locked positive witness cannot be revoked before commit;
                 // wall-clock expiry can still occur and is checked again.
                 $manager = $this->authorization->lockGlobalPermission($org, $actor, 'strategy.manage');
+                if ($review !== null) {
+                    B4wCompanyReviewToken::current($review['expires']);
+                    if (($snapshot['five_point']['method'] ?? null) !== B4wFivePointPresentation::METHOD || ($snapshot['five_point']['attainment_level'] ?? null) === null || ! hash_equals($review['digest'], B4wCompanyReviewToken::digest($snapshot))) {
+                        B4wCompanyReviewToken::stale();
+                    }
+                }
                 $revision = ($previous->revision ?? 0) + 1;
                 $publication = B4wCompanyPublication::query()->create([
                     'organization_id' => $org->id, 'plan_id' => $planId, 'year' => $year, 'version_id' => $versionId, 'revision' => $revision,

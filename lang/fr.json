@@ -3622,5 +3622,19 @@
     "Revise thresholds": "Réviser les seuils",
     "Level :level starts at": "Niveau :level à partir de",
     "Reason for revision": "Motif de révision",
-    "Save new rules version": "Enregistrer la nouvelle version"
+    "Save new rules version": "Enregistrer la nouvelle version",
+    "This review expired or changed. Review the scorecard again.": "La vérification a expiré ou les données ont changé. Vérifiez de nouveau le bilan.",
+    "Review a closed reporting year.": "Vérifiez une année clôturée.",
+    "Record the annual attainment thresholds before review.": "Enregistrez les seuils annuels avant vérification.",
+    "Review the scorecard before publishing.": "Vérifiez le bilan avant publication.",
+    "Review snapshot ready. Check the refreshed results below before confirming publication.": "Bilan à vérifier. Consultez les résultats actualisés avant publication.",
+    "Review correction": "Vérifier le rectificatif",
+    "Review to issue": "Vérifier avant publication",
+    "The prepared review expires after ten minutes. Any change to the evidence requires a new review.": "La vérification expire après dix minutes. Toute modification des données exige une nouvelle vérification.",
+    "Check publication history before trying again.": "Consultez l’historique avant de réessayer.",
+    "Unable to prepare the review. Try again.": "Impossible de préparer la vérification. Réessayez.",
+    "Issue scorecard": "Publier le bilan",
+    "Issue correction": "Publier le rectificatif",
+    "Reason for issue": "Motif de publication",
+    "Cancel review": "Annuler la vérification"
 }

@@ -1,3 +1,4 @@
+import { Button } from '@/components/v11/Button';
 import { Combobox } from '@/components/v11/Controls';
 import { HelpTip } from '@/components/v11/HelpTip';
 import { Panel } from '@/components/v11/Panel';
@@ -13,7 +14,7 @@ import {
     Target,
     UsersRound,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { B4wAttainmentEditor } from '../../Components/strategy/B4wAttainmentEditor';
 import '../../../css/strategy.css';
 
@@ -80,6 +81,7 @@ type Props = {
     history: { id: number; revision: number }[];
     assessment: Assessment | null;
     currentRule: { id: number; revision: number } | null;
+    canReview: boolean;
 };
 const pillarMeta = {
     people: { label: 'B4W People', icon: UsersRound },
@@ -94,7 +96,29 @@ const groups = {
     direction: 'Direction',
     management: 'Management',
 } as const;
-export default function B4wCompanyScorecard({
+type Review = {
+    assessment: Assessment;
+    token: string;
+    previousRevision: number | null;
+};
+
+export default function B4wCompanyScorecard(props: Props) {
+    return (
+        <B4wCompanyScorecardScreen
+            key={[
+                props.organization.slug,
+                props.plan.id,
+                props.year,
+                props.mode,
+                props.publication?.id,
+                props.currentRule?.id,
+            ].join(':')}
+            {...props}
+        />
+    );
+}
+
+function B4wCompanyScorecardScreen({
     organization,
     plan,
     mode,
@@ -102,18 +126,97 @@ export default function B4wCompanyScorecard({
     year,
     years,
     history,
-    assessment,
+    assessment: pageAssessment,
     currentRule,
+    canReview,
 }: Props) {
     const { t } = useT();
     const fmt = useFormat();
     const [lens, setLens] = useState<Lens>('domains');
+    const [review, setReview] = useState<Review | null>(null);
+    const [reason, setReason] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [reviewError, setReviewError] = useState('');
+    const lock = useRef(false);
+    const errorRef = useRef<HTMLParagraphElement>(null);
+    useEffect(() => {
+        if (reviewError) errorRef.current?.focus();
+    }, [reviewError]);
+    const assessment = review?.assessment ?? pageAssessment;
     const base = '/work/' + encodeURIComponent(organization.slug) + '/strategy';
     const view = base + '/b4w/company/' + plan.id;
     const url = (params: Record<string, string>) =>
         view +
         '?' +
         new URLSearchParams({ year: String(year), ...params }).toString();
+    async function requestReview(event?: FormEvent) {
+        event?.preventDefault();
+        if (lock.current || (!review && !canReview)) return;
+        lock.current = true;
+        setBusy(true);
+        setReviewError('');
+        const issuing = review !== null;
+        try {
+            const cookie = document.cookie
+                .split('; ')
+                .find((part) => part.startsWith('XSRF-TOKEN='));
+            const response = await fetch(
+                view + (issuing ? '/publications' : '/review'),
+                {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    cache: 'no-store',
+                    headers: {
+                        Accept: 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-XSRF-TOKEN': decodeURIComponent(
+                            cookie?.slice(11) ?? '',
+                        ),
+                    },
+                    body: JSON.stringify(
+                        review ? { token: review.token, reason } : { year },
+                    ),
+                },
+            );
+            if (response.status === 422) {
+                const data = (await response.json()) as {
+                    errors?: Record<string, string[]>;
+                };
+                setReviewError(
+                    Object.values(data.errors ?? {}).flat()[0] ??
+                        t(
+                            'This review expired or changed. Review the scorecard again.',
+                        ),
+                );
+                if (issuing) {
+                    setReview(null);
+                    setReason('');
+                }
+                return;
+            }
+            if (issuing) {
+                if (response.status !== 201) throw new Error();
+                const result = (await response.json()) as { id: number };
+                setReview(null);
+                setReason('');
+                router.visit(url({ publication: String(result.id) }));
+            } else {
+                if (!response.ok) throw new Error();
+                setReview((await response.json()) as Review);
+            }
+        } catch {
+            setReview(null);
+            setReason('');
+            setReviewError(
+                issuing
+                    ? t('Check publication history before trying again.')
+                    : t('Unable to prepare the review. Try again.'),
+            );
+        } finally {
+            lock.current = false;
+            setBusy(false);
+        }
+    }
     const number = (value: string | null) =>
         value === null ? '—' : fmt.decimal(value);
     const scaled = (value: string | null, max: number) =>
@@ -208,6 +311,37 @@ export default function B4wCompanyScorecard({
                           })
                         : t('Company draft for selected annual plans')}
                 </p>
+                {review && (
+                    <p role="status">
+                        {t(
+                            'Review snapshot ready. Check the refreshed results below before confirming publication.',
+                        )}
+                    </p>
+                )}
+                {canReview && !review && (
+                    <div className="dir-row-actions">
+                        <Button
+                            size="sm"
+                            variant="primary"
+                            loading={busy}
+                            onClick={() => void requestReview()}
+                        >
+                            {history.length > 0
+                                ? t('Review correction')
+                                : t('Review to issue')}
+                        </Button>
+                        <HelpTip label={t('Review to issue')}>
+                            {t(
+                                'The prepared review expires after ten minutes. Any change to the evidence requires a new review.',
+                            )}
+                        </HelpTip>
+                    </div>
+                )}
+                {reviewError && (
+                    <p role="alert" tabIndex={-1} ref={errorRef}>
+                        {reviewError}
+                    </p>
+                )}
                 {assessment && (
                     <p className="dir-muted">
                         {fmt.date(assessment.period.start)} –{' '}
@@ -218,7 +352,7 @@ export default function B4wCompanyScorecard({
                     </p>
                 )}
             </Panel>
-            {currentRule !== null && (
+            {currentRule !== null && !review && (
                 <B4wAttainmentEditor
                     key={currentRule.id}
                     url={view}
@@ -631,6 +765,51 @@ export default function B4wCompanyScorecard({
                         </div>
                     </Panel>
                 </>
+            )}
+            {review && (
+                <Panel
+                    title={
+                        review.previousRevision === null
+                            ? t('Issue scorecard')
+                            : t('Issue correction')
+                    }
+                >
+                    <form className="dir-form" onSubmit={requestReview}>
+                        <label className="dir-field">
+                            {t('Reason for issue')}
+                            <textarea
+                                className="dir-textarea"
+                                rows={2}
+                                required
+                                maxLength={500}
+                                value={reason}
+                                onChange={(e) => setReason(e.target.value)}
+                            />
+                        </label>
+                        <div className="dir-row-actions">
+                            <Button
+                                variant="primary"
+                                type="submit"
+                                loading={busy}
+                                disabled={reason.trim() === ''}
+                            >
+                                {review.previousRevision === null
+                                    ? t('Issue scorecard')
+                                    : t('Issue correction')}
+                            </Button>
+                            <Button
+                                disabled={busy}
+                                onClick={() => {
+                                    setReview(null);
+                                    setReason('');
+                                    setReviewError('');
+                                }}
+                            >
+                                {t('Cancel review')}
+                            </Button>
+                        </div>
+                    </form>
+                </Panel>
             )}
             {history.length > 0 && (
                 <Panel title={t('Publication history')}>
