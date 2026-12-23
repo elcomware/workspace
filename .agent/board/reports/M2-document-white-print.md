@@ -14,3 +14,7 @@ Document Studio's named A4 print page now explicitly has a white background and 
 ## Remaining
 
 Physical Word/Writer rendering and multi-page template acceptance are separate checks. These are generated test drafts, not approved employment, payroll, customer or legal records. No production mail or external provider was involved.
+
+## Extended physical report
+
+A fresh actual French dark-mode 390 px editor generated a 19-page A4 report with a deliberate page break, 128 sequential synthetic section markers, and a custom long footer/contact applied only to the unsaved draft. Independent PDF extraction and raster checks passed every page: all 128 markers once and in order, final marker retained, manual break starts page 2, and complete wrapped footer and contact once per page. The footer occupied y=747.48–808.82 pt on every page, with at least 32.65 pt clearance from body, white margins and 15.2:1 measured footer contrast. A comparator was narrowed to preserve an authored hyphen broken by PDF line wrapping; the visual page and full extracted band confirmed the entire footer. Earlier [physical Word footer report](T15-document-word-footer.md) includes a prior Writer render; the current extension is Chromium physical print only. No actual client data or persistent custom stationery modification.
