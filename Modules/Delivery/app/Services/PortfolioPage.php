@@ -28,7 +28,8 @@ final class PortfolioPage
         if ($stage !== '') {
             $base->where('stage', $stage);
         }
-        match ((string) request()->string('filter', $default)) {
+        $filter = (string) request()->string('filter', $default);
+        match ($filter) {
             'mine' => $base->where(fn ($q) => $q->where('p.manager_id', $member->id)->orWhere('t.assigned', 1)),
             'blocked' => $base->where('t.blocked', 1),
             'active' => $base->where('stage', '!=', 'Complete'),
@@ -39,7 +40,14 @@ final class PortfolioPage
         $base->select(['p.id', 'p.name', 'p.code', 'p.stage'])->selectRaw('cast(p.ends as text) as due');
         TableQuery::label($base, 'p.manager_id', 'lead', $names, 'Unassigned');
         TableQuery::label($base, 'p.account_id', 'client', $clients, '');
-        $result = TableQuery::page($base, ['name', 'stage', 'lead', 'due'], ['stage', 'lead'], 'id asc', ['client', 'code']);
+        // The summary counted the same tenant projection before the outer
+        // predicates. Give its total to the ordinary all-projects page only.
+        $unfilteredTotal = $stage === '' && $filter === 'all' ? (int) $summary->total : null;
+        $result = TableQuery::page(
+            $base, ['name', 'stage', 'lead', 'due'], ['stage', 'lead'], 'id asc', ['client', 'code'],
+            batchFacets: true,
+            unfilteredTotal: $unfilteredTotal,
+        );
 
         return ['summary' => $summary, 'state' => $result['state'], 'ids' => $result['ids']];
     }

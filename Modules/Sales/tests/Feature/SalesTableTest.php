@@ -118,8 +118,25 @@ it('pages filtered Sales contacts in the requested order', function () {
 
     $groups = array_filter($statements, static fn (string $sql): bool => str_contains($sql, 'grouping sets'));
     $rankReads = array_filter($statements, static fn (string $sql): bool => str_contains($sql, 'partition by address_key'));
-    expect($groups)->toHaveCount(DB::getDriverName() === 'pgsql' ? 1 : 0)
-        ->and($rankReads)->toHaveCount(DB::getDriverName() === 'pgsql' ? 3 : 5);
+    $sharedPage = array_filter($statements, static fn (string $sql): bool => str_contains($sql, 'with filtered as materialized'));
+    $postgres = DB::getDriverName() === 'pgsql';
+    expect($groups)->toHaveCount($postgres ? 1 : 0)
+        ->and($sharedPage)->toHaveCount($postgres ? 1 : 0)
+        ->and($rankReads)->toHaveCount($postgres ? 2 : 5);
+
+    $filtered = ['filters' => ['stage' => ['Contact']], 'search' => 'studio', 'sort' => ['key' => 'name', 'dir' => 'asc'], 'perPage' => 1];
+    $contactUrl = static fn (array $state): string => $base.'/sales?view=contacts&table='.urlencode(json_encode($state, JSON_THROW_ON_ERROR));
+    $end = get($contactUrl($filtered + ['page' => PHP_INT_MAX]), $headers)->assertOk()
+        ->assertJsonPath('props.contactPage.state.page', 2)
+        ->assertJsonPath('props.contactPage.state.total', 2)
+        ->assertJsonCount(1, 'props.contactPage.ids');
+    expect($end->json('props.contactPage'))->toBe(get($contactUrl($filtered + ['page' => 2]), $headers)->assertOk()->json('props.contactPage'));
+    get($contactUrl(array_replace($filtered, ['search' => '%_', 'page' => 999])), $headers)->assertOk()
+        ->assertJsonPath('props.contactPage.state.total', 0)
+        ->assertJsonPath('props.contactPage.state.page', 1)
+        ->assertJsonPath('props.contactPage.ids', [])
+        ->assertJsonPath('props.contactPage.counts', [])
+        ->assertJsonPath('props.contactPage.state.facets', $ranked->json('props.contactPage.state.facets'));
     get($base.'/sales?view=contacts', array_merge($headers, ['X-Inertia-Partial-Data' => 'duplicateChecks']))
         ->assertOk()->assertJsonMissingPath('props.duplicateChecks');
 });
