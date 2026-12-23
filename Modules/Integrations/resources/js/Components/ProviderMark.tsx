@@ -1,7 +1,7 @@
 import {
     Boxes,
     Bot,
-    Globe2,
+    HardDrive,
     GitBranch,
     MessageCircle,
     MessagesSquare,
@@ -15,7 +15,7 @@ const marks = {
         tone: 'marketing',
         image: '/brand/providers/slack.png',
     },
-    google: { icon: Globe2, tone: 'publishing' },
+    google: { icon: HardDrive, tone: 'publishing' },
     hubspot: { icon: Waypoints, tone: 'sales' },
     whatsapp: { icon: MessageCircle, tone: 'finance' },
     github: { icon: GitBranch, tone: 'governance' },

@@ -32,22 +32,28 @@ final class EcosystemData
     ) {}
 
     /** @return array<string, mixed> */
-    public function forOrganization(Organization $organization, bool $canReadFinance): array
+    public function forOrganization(Organization $organization, bool $canReadFinance, bool $journey): array
     {
         $org = $organization->id;
+        $projects = $this->projects->projects($org);
+        if ($journey) {
+            return [
+                'canReadFinance' => $canReadFinance,
+                'journeys' => $this->journeys($org, $projects, $canReadFinance),
+            ];
+        }
+
         $published = 0;
         foreach ($this->content->contentItems($org) as $item) {
             $published += $item->published ? 1 : 0;
         }
 
-        $projects = $this->projects->projects($org);
-        $active = array_values(array_filter($projects, static fn (ProjectSummary $p): bool => ! in_array($p->status, ['closed', 'cancelled', 'archived'], true)));
+        $active = array_values(array_filter($projects, static fn (ProjectSummary $p): bool => ! in_array(strtolower(trim($p->status)), ['completed', 'closed', 'cancelled', 'archived'], true)));
 
         return [
             'published' => $published,
-            'sharedProjects' => count($active),
+            'activeProjects' => count($active),
             'canReadFinance' => $canReadFinance,
-            'journeys' => $this->journeys($org, $projects, $canReadFinance),
         ];
     }
 

@@ -25,7 +25,7 @@ it('enables a channel, runs a test event and disables it again', function () {
             ->where('channels.slack.enabled', true)
             ->has('channels.slack.events', 1)
             ->where('channels.hubspot.enabled', false)
-            ->has('ecosystem.journeys'));
+            ->missing('ecosystem'));
 
     $this->actingAs($owner)->post('/work/channel-org/integrations/channels/slack/toggle')->assertRedirect();
     expect(Integration::query()->where('provider', 'slack')->value('status'))->toBe('disabled');

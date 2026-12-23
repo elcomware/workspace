@@ -49,7 +49,6 @@ import {
 } from '@/components/v11/DataTable';
 import { actionIcons } from '@/components/v11/actionIcons';
 import { HelpTip } from '@/components/v11/HelpTip';
-import { useView } from '@/hooks/use-view';
 import { brandMark } from '@/lib/media-slots';
 
 type ChannelState = {
@@ -113,12 +112,18 @@ type Props = {
         rows: SyncLogRow[];
         serverState: DataServerState;
     } | null;
-    ecosystem: {
-        published: number;
-        sharedProjects: number;
-        canReadFinance: boolean;
-        journeys: Journey[];
-    };
+    ecosystem?: EcosystemMap | EcosystemJourney;
+};
+
+type EcosystemMap = {
+    published: number;
+    activeProjects: number;
+    canReadFinance: boolean;
+};
+
+type EcosystemJourney = {
+    canReadFinance: boolean;
+    journeys: Journey[];
 };
 
 const providers = [
@@ -250,7 +255,9 @@ function Integrations({ organization, channels, canManage }: Props) {
                             onClick={() => go(item.key)}
                         >
                             <ProviderMark provider={item.key} />
-                            <span className="comm-title">{item.name}</span>
+                            <span className="comm-title">
+                                {item.key === 'ai' ? t('AI') : item.name}
+                            </span>
                             {!['slack', 'google', 'hubspot', 'github'].includes(
                                 item.key,
                             ) && (
@@ -277,7 +284,11 @@ function Integrations({ organization, channels, canManage }: Props) {
                     />
                 ) : (
                     <Panel
-                        title={nativeProvider.name}
+                        title={
+                            nativeProvider.key === 'ai'
+                                ? t('AI')
+                                : nativeProvider.name
+                        }
                         description={
                             ['slack', 'google', 'hubspot', 'github'].includes(
                                 nativeProvider.key,
@@ -307,17 +318,17 @@ function Integrations({ organization, channels, canManage }: Props) {
                     <div className="comm-shell">
                         <nav
                             className="comm-list comm-providers"
-                            aria-label="Integration previews"
+                            aria-label={t('Integration previews')}
                         >
                             <h2>
-                                Channels{' '}
+                                {t('Channels')}{' '}
                                 <small>
-                                    {
-                                        providers.filter(
+                                    {t(':count of :total enabled', {
+                                        count: providers.filter(
                                             (item) => state(item.key).enabled,
-                                        ).length
-                                    }{' '}
-                                    of {providers.length} enabled
+                                        ).length,
+                                        total: providers.length,
+                                    })}
                                 </small>
                             </h2>
                             {providers.map((item) => (
@@ -345,7 +356,7 @@ function Integrations({ organization, channels, canManage }: Props) {
                                     </span>
                                     <span className="comm-title">
                                         {item.name}
-                                        <small>{item.trigger}</small>
+                                        <small>{t(item.trigger)}</small>
                                     </span>
                                     <span
                                         className={
@@ -355,14 +366,18 @@ function Integrations({ organization, channels, canManage }: Props) {
                                                 : '')
                                         }
                                     >
-                                        {state(item.key).enabled ? 'On' : 'Off'}
+                                        {state(item.key).enabled
+                                            ? t('On')
+                                            : t('Off')}
                                     </span>
                                 </button>
                             ))}
                         </nav>
                         <section
                             className="comm-provider"
-                            aria-label={provider.name + ' simulation'}
+                            aria-label={t(':provider simulation', {
+                                provider: provider.name,
+                            })}
                         >
                             <div className="comm-row">
                                 <div className="comm-row">
@@ -378,53 +393,59 @@ function Integrations({ organization, channels, canManage }: Props) {
                                         {provider.name}
                                     </h2>
                                     <HelpTip
-                                        label={
-                                            provider.name +
-                                            ' simulation workflow'
-                                        }
+                                        label={t(
+                                            ':provider simulation workflow',
+                                            { provider: provider.name },
+                                        )}
                                     >
-                                        {provider.summary}
+                                        {t(provider.summary)}
                                     </HelpTip>
                                 </div>
                                 <button
                                     role="switch"
-                                    aria-label={provider.name + ' simulation'}
+                                    aria-label={t(':provider simulation', {
+                                        provider: provider.name,
+                                    })}
                                     aria-checked={enabled}
                                     disabled={busy || !canManage}
                                     className="comm-switch"
                                     onClick={() => change(false)}
                                 >
                                     <span aria-hidden="true" />
-                                    {enabled ? 'Enabled' : 'Disabled'}
+                                    {enabled ? t('Enabled') : t('Disabled')}
                                 </button>
                             </div>
 
                             <div
                                 className="comm-flow"
-                                aria-label="Integration workflow"
+                                aria-label={t('Integration workflow')}
                             >
                                 <div>
                                     <Activity size={17} />
-                                    <small>Trigger</small>
-                                    <b>{provider.trigger}</b>
+                                    <small>{t('Trigger')}</small>
+                                    <b>{t(provider.trigger)}</b>
                                 </div>
                                 <div>
                                     <Waypoints size={17} />
-                                    <small>Transport</small>
-                                    <b>Simulation</b>
+                                    <small>{t('Transport')}</small>
+                                    <b>{t('Simulation')}</b>
                                 </div>
                                 <div>
                                     <Radio size={17} />
-                                    <small>Destination</small>
-                                    <b>{provider.destination}</b>
+                                    <small>{t('Destination')}</small>
+                                    <b>
+                                        {provider.destination.startsWith('#')
+                                            ? provider.destination
+                                            : t(provider.destination)}
+                                    </b>
                                 </div>
                             </div>
                             <div className="comm-example">
                                 <div className="comm-context">
-                                    <span>Event preview</span>
+                                    <span>{t('Event preview')}</span>
                                     <span>{provider.name}</span>
                                 </div>
-                                <p>{provider.example}</p>
+                                <p>{t(provider.example)}</p>
                             </div>
                             <div className="comm-row">
                                 <button
@@ -433,19 +454,23 @@ function Integrations({ organization, channels, canManage }: Props) {
                                     onClick={() => change(true)}
                                 >
                                     <CirclePlay size={17} />
-                                    Run test
+                                    {t('Run test')}
                                 </button>
                                 <small>
                                     {enabled
-                                        ? 'Test with a sample event.'
-                                        : 'Enable the simulation to run a test.'}
+                                        ? t('Test with a sample event.')
+                                        : t(
+                                              'Enable the simulation to run a test.',
+                                          )}
                                 </small>
                             </div>
                             <div className="comm-log">
-                                <h3>Event history</h3>
+                                <h3>{t('Event history')}</h3>
                                 {!events.length && (
                                     <p className="comm-muted">
-                                        No {provider.name} events yet.
+                                        {t('No :provider events yet.', {
+                                            provider: provider.name,
+                                        })}
                                     </p>
                                 )}
                                 <ol aria-live="polite">
@@ -463,7 +488,7 @@ function Integrations({ organization, channels, canManage }: Props) {
                                         className="comm-button"
                                         onClick={() => setLimit(limit + 6)}
                                     >
-                                        Show earlier events
+                                        {t('Show earlier events')}
                                     </button>
                                 )}
                             </div>
@@ -500,56 +525,62 @@ function Connections({ split = false }: { split?: boolean }) {
     );
 }
 
-function Architecture({ organization, channels, ecosystem }: Props) {
+function Architecture({
+    organization,
+    channels,
+    ecosystem,
+}: Omit<Props, 'ecosystem'> & { ecosystem: EcosystemMap }) {
+    const { t } = useT();
     const work = (path: string) =>
         path.startsWith('/') ? path : `/work/${organization.slug}/${path}`;
-    const active = ecosystem.sharedProjects;
+    const active = ecosystem.activeProjects;
     return (
         <div
             className="eco-map"
-            aria-label="Proposed production architecture"
+            aria-label={t('System architecture')}
             role="group"
         >
             <div className="eco-pair">
                 <section className="eco-panel">
                     <div className="eco-title">
                         <Globe2 />
-                        <h3>Public website</h3>
+                        <h3>{t('Public website')}</h3>
                         <span>Laravel + Inertia</span>
                     </div>
                     <p>
-                        Services, portfolio, articles and enquiries in multiple
-                        languages.
+                        {t(
+                            'Services, portfolio, articles and enquiries in multiple languages.',
+                        )}
                     </p>
                     <div className="eco-links">
-                        <a href="/en">English site</a>
+                        <a href="/en">{t('English site')}</a>
                         <a href="/fr" lang="fr">
                             Site français
                         </a>
                         <Link href={work('publishing')}>
-                            CMS · {ecosystem.published} published
+                            {t('CMS · :count published', {
+                                count: ecosystem.published,
+                            })}
                         </Link>
                     </div>
                 </section>
                 <section className="eco-panel">
                     <div className="eco-title">
                         <ShieldCheck />
-                        <h3>Client portal</h3>
-                        <span>Scoped external access</span>
+                        <h3>{t('Client portal')}</h3>
+                        <span>{t('Scoped external access')}</span>
                     </div>
                     <p>
-                        Project progress, messages, approvals, deliverables and
-                        support.
+                        {t(
+                            'Project progress, messages, approvals, deliverables and support.',
+                        )}
                     </p>
                     <div className="eco-links">
-                        <Link href={work('portal')}>Portal preview</Link>
+                        <Link href={work('portal')}>{t('Portal preview')}</Link>
                         <Link href={work('delivery')}>
-                            {active}{' '}
-                            {active === 1
-                                ? 'shared project'
-                                : 'shared projects'}
+                            {t(':count active', { count: active })}
                         </Link>
-                        <Link href={work('communications')}>Inbox</Link>
+                        <Link href={work('communications')}>{t('Inbox')}</Link>
                     </div>
                 </section>
             </div>
@@ -557,7 +588,7 @@ function Architecture({ organization, channels, ecosystem }: Props) {
             <section className="eco-panel eco-core">
                 <div className="eco-title">
                     <img src={brandMark()} alt="" />
-                    <h3>Business operations platform</h3>
+                    <h3>{t('Business operations platform')}</h3>
                     <span>Laravel / Inertia / React</span>
                 </div>
                 <div className="eco-modules">
@@ -569,7 +600,7 @@ function Architecture({ organization, channels, ecosystem }: Props) {
                         .map(([key, name, Icon]) => (
                             <Link href={work(key)} key={name}>
                                 <Icon />
-                                {name}
+                                {t(name)}
                             </Link>
                         ))}
                 </div>
@@ -579,25 +610,26 @@ function Architecture({ organization, channels, ecosystem }: Props) {
                 <section className="eco-panel">
                     <div className="eco-title">
                         <Server />
-                        <h3>Data &amp; files</h3>
-                        <span>Production storage</span>
+                        <h3>{t('Data & files')}</h3>
+                        <span>{t('Production storage')}</span>
                     </div>
                     <div className="eco-storage">
                         <div>
                             <Database />
-                            PostgreSQL<small>Business records</small>
+                            PostgreSQL<small>{t('Business records')}</small>
                         </div>
                         <div>
                             <PackageOpen />
-                            Object storage<small>Files &amp; versions</small>
+                            {t('Object storage')}
+                            <small>{t('Files & versions')}</small>
                         </div>
                     </div>
                 </section>
                 <section className="eco-panel">
                     <div className="eco-title">
                         <Plug />
-                        <h3>Integration layer</h3>
-                        <span>Simulated</span>
+                        <h3>{t('Integration layer')}</h3>
+                        <span>{t('Provider connections')}</span>
                     </div>
                     <div className="eco-providers">
                         {[
@@ -615,13 +647,17 @@ function Architecture({ organization, channels, ecosystem }: Props) {
                                 <Link
                                     href={work('integrations?provider=' + key)}
                                     key={key}
-                                    title={'Open ' + name + ' simulation'}
+                                    title={t('Open :provider connection', {
+                                        provider: name,
+                                    })}
                                 >
                                     {name}
                                     <small
                                         className={enabled ? 'eco-live' : ''}
                                     >
-                                        {enabled ? 'Test on' : 'Off'}
+                                        {enabled
+                                            ? t('Preview on')
+                                            : t('Preview off')}
                                     </small>
                                 </Link>
                             );
@@ -632,10 +668,12 @@ function Architecture({ organization, channels, ecosystem }: Props) {
             <div className="eco-caption">
                 <CodeXml />
                 <div>
-                    <strong>Production architecture</strong> · Open a module to
-                    work in it. This workspace runs on Laravel, Inertia and
-                    React with PostgreSQL. Client access and provider
-                    connections are simulated.
+                    <strong>{t('System architecture')}</strong>
+                    {' · '}
+                    {t('Open a module to work in it.')}{' '}
+                    {t(
+                        'This workspace runs on Laravel, Inertia and React with PostgreSQL. Local previews do not send data to providers.',
+                    )}
                 </div>
             </div>
         </div>
@@ -652,7 +690,10 @@ type Stage = {
     links: [string, string][];
 };
 
-function JourneyView({ organization, ecosystem }: Props) {
+function JourneyView({
+    organization,
+    ecosystem,
+}: Omit<Props, 'ecosystem'> & { ecosystem: EcosystemJourney }) {
     const formatter = useFormat();
     const { t } = useT();
     const work = (path: string) => `/work/${organization.slug}/${path}`;
@@ -679,24 +720,24 @@ function JourneyView({ organization, ecosystem }: Props) {
     if (!lead)
         return (
             <div className="eco-panel">
-                <h3>No enquiries yet</h3>
+                <h3>{t('No enquiries yet')}</h3>
                 <div className="eco-links">
-                    <a href="/en/contact">Submit a test brief</a>
-                    <Link href={work('sales')}>Open CRM</Link>
+                    <a href="/en/contact">{t('Submit a test brief')}</a>
+                    <Link href={work('sales')}>{t('Open CRM')}</Link>
                 </div>
             </div>
         );
     const project = lead.project;
     const quote = lead.proposal;
-    const crm: [string, string] = [work('sales'), 'Open CRM record'];
+    const crm: [string, string] = [work('sales'), t('Open CRM record')];
     const job: [string, string] = project
-        ? [work('delivery'), 'Open project']
+        ? [work('delivery'), t('Open project')]
         : crm;
     const next: [string, string] = quote
-        ? [work('sales?view=proposals'), 'View proposal']
+        ? [work('sales?view=proposals'), t('View proposal')]
         : crm;
     const projectLink = project ? job : next;
-    const owner = lead.owner ?? 'Unassigned';
+    const owner = lead.owner ?? t('Unassigned');
     const outstanding = project
         ? Math.max(0, (project.invoiced ?? 0) - (project.received ?? 0))
         : 0;
@@ -708,11 +749,11 @@ function JourneyView({ organization, ecosystem }: Props) {
             title: lead.name,
             body: lead.needs,
             facts: [
-                ['Contact', lead.contact ?? '—'],
-                ['Source', lead.source],
-                ['Timeframe', lead.expectedClose ?? 'To confirm'],
+                [t('Contact'), lead.contact ?? '—'],
+                [t('Source'), lead.source],
+                [t('Timeframe'), lead.expectedClose ?? t('To confirm')],
             ],
-            links: [crm, ['/en/contact', 'Try a new brief']],
+            links: [crm, ['/en/contact', t('Try a new brief')]],
         },
         {
             name: 'Discovery',
@@ -720,85 +761,97 @@ function JourneyView({ organization, ecosystem }: Props) {
             status: lead.stage,
             title:
                 lead.stage === 'Won'
-                    ? 'Brief won'
+                    ? t('Brief won')
                     : lead.stage === 'Lost'
-                      ? 'Closed enquiry'
-                      : 'Qualify the brief',
+                      ? t('Closed enquiry')
+                      : t('Qualify the brief'),
             body:
                 lead.title ||
-                'Assign an owner, clarify priorities and set a date for the next conversation.',
+                t(
+                    'Assign an owner, clarify priorities and set a date for the next conversation.',
+                ),
             facts: [
-                ['Owner', owner],
-                ['Opportunity', lead.title],
+                [t('Owner'), owner],
+                [t('Opportunity'), lead.title],
                 [
-                    'Budget',
+                    t('Budget'),
                     lead.forecast
                         ? money(formatter, lead.forecast, lead.currency)
-                        : 'To confirm',
+                        : t('To confirm'),
                 ],
             ],
-            links: [[work('communications'), 'Open conversation'], crm],
+            links: [[work('communications'), t('Open conversation')], crm],
         },
         {
             name: 'Proposal',
             icon: FileText,
-            status: quote?.status || (project ? 'No record' : 'Pending'),
-            title: quote?.title || 'Scope and price',
+            status: quote?.status || (project ? t('No record') : t('Pending')),
+            title: quote?.title || t('Scope and price'),
             body:
                 quote?.items.join(' · ') ||
                 (project
-                    ? 'This project has no saved proposal. Its brief is available in the CRM.'
-                    : 'Create a proposal from the enquiry. Acceptance creates a project with its first delivery tasks.'),
+                    ? t(
+                          'This project has no saved proposal. Its brief is available in the CRM.',
+                      )
+                    : t(
+                          'Create a proposal from the enquiry. Acceptance creates a project with its first delivery tasks.',
+                      )),
             facts: quote
                 ? [
-                      ['Status', quote.status],
+                      [t('Status'), quote.status],
                       [
-                          'Amount',
+                          t('Amount'),
                           money(formatter, quote.amount, quote.currency),
                       ],
-                      ['Valid until', quote.validUntil || 'Open'],
+                      [t('Valid until'), quote.validUntil || t('Open status')],
                   ]
                 : [
-                      ['Opportunity', lead.stage],
-                      ['Owner', owner],
+                      [t('Opportunity'), lead.stage],
+                      [t('Owner'), owner],
                   ],
             links: quote
                 ? [next, project ? job : crm]
-                : [crm, [work('sales?view=proposals'), 'All proposals']],
+                : [crm, [work('sales?view=proposals'), t('All proposals')]],
         },
         {
             name: 'Delivery',
             icon: Kanban,
-            status: project?.phase || project?.status || 'Awaiting project',
-            title: project?.name || 'Plan delivery',
+            status: project?.phase || project?.status || t('Awaiting project'),
+            title: project?.name || t('Plan delivery'),
             body: project
-                ? 'Plan a sprint, assign work and track it through review.'
-                : 'An accepted proposal creates the project. Plan a sprint, assign work and track it through review.',
+                ? t('Plan a sprint, assign work and track it through review.')
+                : t(
+                      'An accepted proposal creates the project. Plan a sprint, assign work and track it through review.',
+                  ),
             facts: project
                 ? [
-                      ['Project lead', project.lead ?? 'Unassigned'],
-                      ['Status', project.status],
+                      [t('Project lead'), project.lead ?? t('Unassigned')],
+                      [t('Status'), project.status],
                       [
-                          'Tasks done',
+                          t('Tasks done'),
                           project.tasksDone + ' / ' + project.tasksTotal,
                       ],
                   ]
                 : [],
             links: project
-                ? [[work('delivery?view=board'), 'Open sprint board'], job]
+                ? [[work('delivery?view=board'), t('Open sprint board')], job]
                 : [next],
         },
         {
             name: 'Review',
             icon: BadgeCheck,
-            status: project ? 'Portal open' : 'Private',
-            title: 'Share a deliverable',
+            status: project ? t('Portal open') : t('Private'),
+            title: t('Share a deliverable'),
             body: project
-                ? 'Add a version to the project and share it for client review.'
-                : 'Enable client access on the project to share selected versions for comments and approval.',
-            facts: [['Project', project?.name ?? '—']],
+                ? t(
+                      'Add a version to the project and share it for client review.',
+                  )
+                : t(
+                      'Enable client access on the project to share selected versions for comments and approval.',
+                  ),
+            facts: [[t('Project'), project?.name ?? '—']],
             links: project
-                ? [[work('portal'), 'Preview client portal'], job]
+                ? [[work('portal'), t('Preview client portal')], job]
                 : [projectLink],
         },
         {
@@ -806,37 +859,41 @@ function JourneyView({ organization, ecosystem }: Props) {
             icon: CircleDollarSign,
             status: ecosystem.canReadFinance
                 ? project?.invoiced
-                    ? 'Invoiced'
-                    : 'No invoices'
+                    ? t('Invoiced')
+                    : t('No invoices')
                 : t('Finance access required'),
             title: t('Invoices and payments'),
             body: ecosystem.canReadFinance
-                ? 'Issue an invoice for agreed work. The client can see issued invoices and the team can record payment in Finance.'
+                ? t(
+                      'Issue an invoice for agreed work. The client can see issued invoices and the team can record payment in Finance.',
+                  )
                 : t('Finance details are restricted.'),
             facts: ecosystem.canReadFinance
                 ? [
-                      ['Invoiced', money(formatter, project?.invoiced ?? 0)],
-                      ['Outstanding', money(formatter, outstanding)],
-                      ['Paid', money(formatter, project?.received ?? 0)],
+                      [t('Invoiced'), money(formatter, project?.invoiced ?? 0)],
+                      [t('Outstanding'), money(formatter, outstanding)],
+                      [t('Paid'), money(formatter, project?.received ?? 0)],
                   ]
                 : [],
             links: ecosystem.canReadFinance
-                ? [[work('finance'), 'Open finance'], projectLink]
+                ? [[work('finance'), t('Open finance')], projectLink]
                 : [projectLink],
         },
         {
             name: 'Support',
             icon: Headphones,
             status: project?.openTickets
-                ? project.openTickets + ' open'
-                : 'No requests',
-            title: 'After handover',
-            body: 'Clients can send support requests from the portal. Assign each ticket, respond and mark it resolved in the team queue.',
-            facts: [['Open tickets', String(project?.openTickets ?? 0)]],
+                ? t(':count open', { count: project.openTickets })
+                : t('No requests'),
+            title: t('After handover'),
+            body: t(
+                'Clients can send support requests from the portal. Assign each ticket, respond and mark it resolved in the team queue.',
+            ),
+            facts: [[t('Open tickets'), String(project?.openTickets ?? 0)]],
             links: [
-                [work('support'), 'Open support'],
+                [work('support'), t('Open support')],
                 project
-                    ? [work('portal'), 'Preview client portal']
+                    ? [work('portal'), t('Preview client portal')]
                     : projectLink,
             ],
         },
@@ -856,9 +913,9 @@ function JourneyView({ organization, ecosystem }: Props) {
         <div className="eco-journey eco-panel">
             <div className="eco-title">
                 <Route />
-                <h3>Follow an enquiry</h3>
+                <h3>{t('Follow an enquiry')}</h3>
                 <select
-                    aria-label="Choose an enquiry"
+                    aria-label={t('Choose an enquiry')}
                     value={lead.id}
                     onChange={(e) => showStep(0, Number(e.target.value))}
                 >
@@ -870,7 +927,7 @@ function JourneyView({ organization, ecosystem }: Props) {
                 </select>
             </div>
             <div className="eco-path">
-                <nav aria-label="Journey stages">
+                <nav aria-label={t('Journey stages')}>
                     {stages.map(({ name, icon: Icon, status }, i) => (
                         <button
                             key={name}
@@ -878,14 +935,14 @@ function JourneyView({ organization, ecosystem }: Props) {
                             onClick={() => showStep(i)}
                         >
                             <Icon />
-                            <span>{name}</span>
+                            <span>{t(name)}</span>
                             <small>{status}</small>
                         </button>
                     ))}
                 </nav>
                 <div className="eco-focus" aria-live="polite">
                     <span className="eco-kicker">
-                        {lead.name} · {item.name}
+                        {lead.name} · {t(item.name)}
                     </span>
                     <h3>{item.title}</h3>
                     <p>{item.body}</p>
@@ -917,7 +974,7 @@ function JourneyView({ organization, ecosystem }: Props) {
                             disabled={!index}
                             onClick={() => showStep(index - 1)}
                         >
-                            Previous
+                            {t('Previous')}
                         </button>
                         <span>
                             {index + 1} / {stages.length}
@@ -928,8 +985,8 @@ function JourneyView({ organization, ecosystem }: Props) {
                             }
                         >
                             {index + 1 === stages.length
-                                ? 'Start again'
-                                : 'Next stage'}
+                                ? t('Start again')
+                                : t('Next stage')}
                         </button>
                     </div>
                 </div>
@@ -939,20 +996,22 @@ function JourneyView({ organization, ecosystem }: Props) {
 }
 
 function Ecosystem(props: Props) {
+    const { t } = useT();
     const journey = useParam('tab') === 'journey';
     const base = `/work/${props.organization.slug}/integrations?view=ecosystem`;
+    const data = props.ecosystem;
     return (
         <div className="eco">
             <header>
-                <h2>One connected business ecosystem</h2>
-                <nav aria-label="Ecosystem views">
+                <h2>{t('One connected business ecosystem')}</h2>
+                <nav aria-label={t('Ecosystem views')}>
                     <Link
                         aria-current={!journey ? 'page' : undefined}
                         href={base}
                         preserveScroll
                     >
                         <Network />
-                        System map
+                        {t('System map')}
                     </Link>
                     <Link
                         aria-current={journey ? 'page' : undefined}
@@ -960,16 +1019,22 @@ function Ecosystem(props: Props) {
                         preserveScroll
                     >
                         <Activity />
-                        Client journey
+                        {t('Client journey')}
                     </Link>
                 </nav>
             </header>
-            {journey ? <JourneyView {...props} /> : <Architecture {...props} />}
+            {data && 'journeys' in data && journey && (
+                <JourneyView {...props} ecosystem={data} />
+            )}
+            {data && 'published' in data && !journey && (
+                <Architecture {...props} ecosystem={data} />
+            )}
         </div>
     );
 }
 
 function SyncLog(props: Props) {
+    const { t } = useT();
     const formatter = useFormat();
     const base = `/work/${props.organization.slug}/integrations`;
     const table = props.syncLogTable;
@@ -992,45 +1057,63 @@ function SyncLog(props: Props) {
         );
     };
 
+    const directionLabel = (value: string) => {
+        if (value === 'inbound') return t('Inbound');
+        if (value === 'outbound') return t('Outbound');
+        return value;
+    };
+    const statusLabel = (value: string) => {
+        if (value === 'pending') return t('Pending');
+        if (value === 'delivered') return t('Delivered');
+        if (value === 'failed') return t('Failed');
+        if (value === 'retrying') return t('Retrying');
+        if (value === 'quarantined') return t('Quarantined');
+        if (value === 'superseded') return t('Superseded');
+        return value;
+    };
     const columns: DataColumn<SyncLogRow>[] = [
         {
             key: 'provider',
-            label: 'Provider',
+            label: t('Provider'),
             filter: true,
             value: (r) => r.provider,
         },
         {
             key: 'topic',
-            label: 'Topic',
+            label: t('Topic'),
             value: (r) => r.topic,
         },
         {
             key: 'direction',
-            label: 'Direction',
+            label: t('Direction'),
             filter: true,
             value: (r) => r.direction,
+            facetLabel: directionLabel,
+            render: (r) => directionLabel(r.direction),
         },
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             filter: true,
             value: (r) => r.status,
+            facetLabel: statusLabel,
+            render: (r) => statusLabel(r.status),
         },
         {
             key: 'external_key',
-            label: 'Reference',
+            label: t('Reference'),
             sortable: false,
             value: (r) => r.external_key,
         },
         {
             key: 'attempts',
-            label: 'Attempts',
+            label: t('Attempts'),
             align: 'right',
             value: (r) => r.attempts,
         },
         {
             key: 'created_at',
-            label: 'Recorded',
+            label: t('Recorded'),
             value: (r) => r.created_at,
             render: (r) =>
                 r.created_at ? formatter.dateTime(r.created_at) : '—',
@@ -1040,17 +1123,17 @@ function SyncLog(props: Props) {
     return (
         <DataTable<SyncLogRow>
             id="integrations-sync-log"
-            title="Sync event log"
+            title={t('Sync event log')}
             rows={table.rows}
             columns={columns}
             serverState={table.serverState}
             onQueryChange={queryLog}
-            empty="No sync events recorded yet."
+            empty={t('No sync events recorded yet.')}
             actions={(row) =>
                 props.canManage && providers.some((p) => p.key === row.provider)
                     ? [
                           {
-                              label: 'Run local preview',
+                              label: t('Run local preview'),
                               icon: actionIcons.start,
                               run: () =>
                                   router.post(
@@ -1071,20 +1154,27 @@ function SyncLog(props: Props) {
 
 export default function IntegrationsIndex(props: Props) {
     const { t } = useT();
-    const [view, setView] = useView(
-        ['integrations', 'log', 'ecosystem'] as const,
-        'integrations',
-    );
+    const selected = useParam('view');
+    const view =
+        selected === 'log' || selected === 'ecosystem'
+            ? selected
+            : 'integrations';
+    const setView = (next: 'integrations' | 'log') =>
+        router.get(
+            `/work/${props.organization.slug}/integrations`,
+            next === 'log' ? { view: 'log' } : {},
+            { preserveScroll: true, replace: true },
+        );
     const ecosystem = view === 'ecosystem';
     return (
         <>
             <Head
                 title={
                     ecosystem
-                        ? 'Ecosystem'
+                        ? t('Ecosystem')
                         : view === 'log'
-                          ? 'Sync event log'
-                          : 'Integrations'
+                          ? t('Sync event log')
+                          : t('Integrations')
                 }
             />
             {ecosystem ? (
