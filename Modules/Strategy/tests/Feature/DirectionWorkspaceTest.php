@@ -200,7 +200,7 @@ final class DirectionWorkspaceTest extends TestCase
         $annual = AnnualPlan::create(['organization_id' => $f['org']->id, 'plan_id' => $f['plan']->id, 'year' => 2027, 'unit_id' => $f['unit']->id, 'owner_id' => $f['founderMember']->id]);
         $next = $f['objective']->replicate();
         $next->annual_plan_id = $annual->id;
-        $next->due_on = '2027-12-31';
+        $next->due_on = now()->setDate(2027, 12, 31);
         $next->save();
         $indicator = $f['kpi']->replicate();
         $indicator->objective_id = $next->id;
