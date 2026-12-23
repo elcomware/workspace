@@ -22,6 +22,7 @@ use Modules\Portal\Actions\RecordClientDecision;
 use Modules\Portal\Actions\RevokePortalAccess;
 use Modules\Portal\Models\PortalAccess;
 use Modules\Portal\Notifications\SpaceInvitation;
+use Modules\Portal\Services\PortalGrantEligibility;
 use Modules\Portal\Services\PortalProjectData;
 use Modules\Portal\Services\ProjectBranding;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
@@ -33,6 +34,7 @@ final class PortalController
         private readonly AccessControl $access,
         private readonly ClientProjects $projects,
         private readonly ClientSupport $support,
+        private readonly PortalGrantEligibility $eligibility,
     ) {}
 
     public function index(Request $request, Organization $organization, PortalProjectData $data): Response
@@ -92,10 +94,13 @@ final class PortalController
         abort_unless($canManagePortal || $this->access->hasPermission($request->user(), $organization, 'delivery.manage'), 403);
         $found = $this->projects->find($organization->id, $project);
         abort_unless($found && $found->clientAccess, 404);
-        $grant = PortalAccess::where('organization_id', $organization->id)->where('project_id', $project)->when($request->filled('grant'), fn ($q) => $q->whereKey($request->integer('grant')))->get()->first(fn ($g) => $g->isActive());
+        $grants = PortalAccess::where('organization_id', $organization->id)->where('project_id', $project)->when($request->filled('grant'), fn ($q) => $q->whereKey($request->integer('grant')))->orderBy('id')->get();
+        $accounts = $this->eligibility->contactAccounts($organization->id, array_values($grants->map(static fn (PortalAccess $grant): int => $grant->contact_id)->unique()->all()));
+        $grant = $grants->first(fn ($g) => $this->eligibility->allows($g, $found, $accounts));
         if (! $grant) {
             return Inertia::render('portal/no-preview');
         }
+        $grant->load('user');
         $props = $data->clientProjection($organization, $found, $grant, $grant->user, staffPreview: true);
         $props['projects'] = array_values(array_filter($props['projects'], fn ($p) => (int) $p['id'] === $project));
 
@@ -174,9 +179,10 @@ final class PortalController
     {
         $user = $request->user();
         abort_unless($this->access->hasPermission($user, $organization, 'portal.manage') || $this->access->hasPermission($user, $organization, 'delivery.manage'), 403);
-        abort_unless($this->projects->find($organization->id, $project)?->clientAccess, 404);
+        $found = $this->projects->find($organization->id, $project);
+        abort_unless($found instanceof ClientProject && $found->clientAccess, 404);
         $grant = PortalAccess::query()->where('organization_id', $organization->id)->where('project_id', $project)->find($request->integer('grant'));
-        abort_unless($grant instanceof PortalAccess && $grant->isActive(), 404);
+        abort_unless($grant instanceof PortalAccess && $this->eligibility->allows($grant, $found), 404);
 
         return $branding->image($organization->id, $project, $slot, $this->membership($request));
     }
@@ -322,7 +328,7 @@ final class PortalController
             ->where('user_id', $user->id)
             ->first();
 
-        abort_unless($project->clientAccess && $grant instanceof PortalAccess && $grant->isActive(), 403);
+        abort_unless($grant instanceof PortalAccess && $this->eligibility->allows($grant, $project), 403);
 
         return [$project, $grant];
     }

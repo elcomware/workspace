@@ -26,6 +26,7 @@ final class PortalProjectData
         private readonly ClientContacts $contacts,
         private readonly ClientSupport $support,
         private readonly ClientInvoices $invoices,
+        private readonly PortalGrantEligibility $eligibility,
     ) {}
 
     /** @return array<string, mixed> */
@@ -106,10 +107,12 @@ final class PortalProjectData
             ->where('organization_id', $organization->id)
             ->where('user_id', $user->id)
             ->get();
-        $allowed = $grants->filter(fn (PortalAccess $grant) => $grant->isActive())->keyBy('project_id');
+        $allowed = $grants->keyBy('project_id');
+        $accounts = $this->eligibility->contactAccounts($organization->id, array_values($grants->map(static fn (PortalAccess $grant): int => $grant->contact_id)->unique()->all()));
         foreach ($this->projects->projects($organization->id) as $other) {
 
-            if ($allowed->has($other->id) && $other->clientAccess) {
+            $grant = $allowed->get($other->id);
+            if ($grant instanceof PortalAccess && $this->eligibility->allows($grant, $other, $accounts)) {
                 $available[] = ['id' => (string) $other->id, 'name' => $other->name, 'client' => $other->client];
             }
         }

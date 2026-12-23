@@ -8,10 +8,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Portal\Models\ClientDecision;
 use Modules\Portal\Models\PortalAccess;
+use Modules\Portal\Services\PortalGrantEligibility;
 
 final class RecordClientDecision
 {
-    public function __construct(private readonly ClientProjects $projects) {}
+    public function __construct(private readonly ClientProjects $projects, private readonly PortalGrantEligibility $eligibility) {}
 
     /**
      * Re-checks portal access expiry, revocation and can_approve at decision
@@ -32,6 +33,9 @@ final class RecordClientDecision
             if (! $locked instanceof PortalAccess || ! $locked->isActive()) {
                 abort(403, __('Portal access is missing, expired, or revoked.'));
             }
+
+            $project = $this->projects->find($organization->id, $locked->project_id);
+            abort_unless($project !== null && $this->eligibility->allows($locked, $project), 403);
 
             if (! $locked->can_approve) {
                 abort(403, __('Your portal grant does not allow deliverable approvals.'));
