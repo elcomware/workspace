@@ -2,19 +2,21 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\WorkspaceIngressPolicy;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * The direct ingress server supplies the request's authoritative transport fields.
- * Future tunnel ingress must be separately qualified; no header can activate it.
+ * The trusted origin supplies authoritative transport fields. Tunnel mode
+ * requires an independently qualified normalized FastCGI boundary.
  */
 final class WorkspaceIngress
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (config('workspace.ingress_topology') !== 'direct') {
+        $topology = config('workspace.ingress_topology');
+        if (! WorkspaceIngressPolicy::configured($topology)) {
             return response('', 503);
         }
 
@@ -29,6 +31,10 @@ final class WorkspaceIngress
                 $request->headers->remove($name);
                 $request->server->remove('HTTP_'.strtoupper(str_replace('-', '_', $name)));
             }
+        }
+
+        if ($topology === 'tunnel' && ! WorkspaceIngressPolicy::acceptsNormalizedTransport($request)) {
+            return response('', 503);
         }
 
         return $next($request);
