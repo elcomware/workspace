@@ -7,6 +7,7 @@ use App\Contracts\Delivery\ClientProjects;
 use App\Contracts\Delivery\ClientProjectUsage;
 use App\Contracts\Delivery\ClientReviews;
 use App\Contracts\Delivery\InitiativeProjects;
+use App\Contracts\Delivery\PersonalCalendarOccurrence;
 use App\Contracts\Delivery\PersonalWorkDesk;
 use App\Contracts\Delivery\PortfolioSnapshot;
 use App\Contracts\Delivery\ProjectIntake;
@@ -33,6 +34,7 @@ use Modules\Delivery\Services\Contracts\DeliveryPortfolio;
 use Modules\Delivery\Services\Contracts\DeliveryProjectIntake;
 use Modules\Delivery\Services\Contracts\DeliveryProjectPortfolio;
 use Modules\Delivery\Services\Contracts\SharedReviewCounts;
+use Modules\Delivery\Services\PersonalWork\LockedPersonalCalendarOccurrence;
 use Modules\Delivery\Services\PersonalWork\PersonalCalendarSource;
 use Nwidart\Modules\Support\ModuleServiceProvider;
 
@@ -66,6 +68,8 @@ class DeliveryServiceProvider extends ModuleServiceProvider
     public function register(): void
     {
         parent::register();
+
+        $this->app->bind(PersonalCalendarOccurrence::class, LockedPersonalCalendarOccurrence::class);
 
         $this->app->tag([AssignedTaskCalendarSource::class, PersonalCalendarSource::class], CalendarSource::TAG);
         $this->app->tag([DeliveryMediaSpaces::class], 'media.space_providers');
