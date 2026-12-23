@@ -58,6 +58,11 @@ HSTS/CSP are not configured by this command; require an ingress decision and bro
    target using the migration identity. Immediately record `php artisan migrate:status`, require
    no unexpected pending migrations, and confirm compatibility checks. Never seed production or
    run `migrate:fresh`, `migrate:refresh` or `db:wipe` there.
+   After a committed logical restore or a bulk ledger import, complete the
+   [ledger statistics gate](deploy/staging/README.md#ledger-statistics-after-restore-or-bulk-import)
+   before promoting or reopening traffic. Ordinary code releases do not need
+   a redundant manual analyze. The app runtime does not perform database maintenance.
+
 4. Promote the candidate artifact and gracefully switch supervised workers to it. Run the host
    checks below before reopening writes. If promotion fails, revert to the retained artifact
    only when its compatibility with the current schema is confirmed. Otherwise keep writes
