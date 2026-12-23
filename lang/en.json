@@ -3528,5 +3528,18 @@
     "View assignment": "View assignment",
     "Choose an eligible replacement and enter a reason.": "Choose an eligible replacement and enter a reason.",
     "Refresh the assignment and choose an open, unsubmitted review.": "Refresh the assignment and choose an open, unsubmitted review.",
-    "An individual self review cannot be reassigned.": "An individual self review cannot be reassigned."
+    "An individual self review cannot be reassigned.": "An individual self review cannot be reassigned.",
+    "Choose a calendar reporting year.": "Choose a calendar reporting year.",
+    "Choose no more than 300 distinct indicators.": "Choose no more than 300 distinct indicators.",
+    "Choose a complete year covered by this strategic plan.": "Choose a complete year covered by this strategic plan.",
+    "The company rules changed. Refresh and try again.": "The company rules changed. Refresh and try again.",
+    "Choose a plan year with no more than 300 annual anchors.": "Choose a plan year with no more than 300 annual anchors.",
+    "Choose indicators from the selected strategic plan and year.": "Choose indicators from the selected strategic plan and year.",
+    "Choose an indicator belonging to the same pillar.": "Choose an indicator belonging to the same pillar.",
+    "Choose no more than 30 selected annual anchors.": "Choose no more than 30 selected annual anchors.",
+    "Choose non-overlapping indicators without parent and child credit.": "Choose non-overlapping indicators without parent and child credit.",
+    "Choose distinct scoped indicators with one domain and function each.": "Choose distinct scoped indicators with one domain and function each.",
+    "Invalid evidence identity.": "Invalid evidence identity.",
+    "This indicator is in a recorded company scorecard. Create a new indicator to move it.": "This indicator is in a recorded company scorecard. Create a new indicator to move it.",
+    "The indicator hierarchy changed. Refresh and try again.": "The indicator hierarchy changed. Refresh and try again."
 }
