@@ -14,6 +14,7 @@ export function DateField({
     emptyLabel: providedEmptyLabel,
     clearLabel,
     disabled,
+    mode = 'date',
 }: {
     value?: string;
     defaultValue?: string;
@@ -25,6 +26,7 @@ export function DateField({
     emptyLabel?: string;
     clearLabel?: string;
     disabled?: boolean;
+    mode?: 'date' | 'month';
 }) {
     const formatter = useFormat();
     const { t } = useT();
@@ -33,6 +35,11 @@ export function DateField({
     const picker = useRef<HTMLInputElement>(null);
     const [local, setLocal] = useState(defaultValue);
     const day = value ?? local;
+    const display = day
+        ? mode === 'month'
+            ? formatter.monthYear(day + '-01')
+            : formatter.date(day)
+        : emptyLabel;
     function change(next: string) {
         setLocal(next);
         onChange?.(next);
@@ -43,17 +50,15 @@ export function DateField({
                 type="button"
                 className={className}
                 disabled={disabled}
-                aria-label={
-                    label + ' · ' + (day ? formatter.date(day) : emptyLabel)
-                }
+                aria-label={label + ' · ' + display}
                 onClick={() => picker.current?.showPicker()}
             >
                 <actionIcons.remind size={14} />
-                <span>{day ? formatter.date(day) : emptyLabel}</span>
+                <span>{display}</span>
             </button>
             <input
                 ref={picker}
-                type="date"
+                type={mode}
                 tabIndex={-1}
                 aria-label={label}
                 name={name}

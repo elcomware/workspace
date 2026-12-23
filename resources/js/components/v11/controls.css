@@ -22,7 +22,7 @@
     vertical-align: middle;
 }
 .vc-wrap input.vc-submit,
-.vc-date input[type='date'] {
+.vc-date input:is([type='date'], [type='month']) {
     position: absolute !important;
     inset: auto auto 0 0 !important;
     width: 1px !important;

@@ -6,6 +6,7 @@ import { Calculator } from 'lucide-react';
 import { Head, router } from '@inertiajs/react';
 import { useState } from 'react';
 import { DataTable } from '@/components/v11/DataTable';
+import { DateField } from '@/components/v11/DateField';
 import { HelpTip } from '@/components/v11/HelpTip';
 import { field, submit } from '@/components/v11/OperationsKit';
 import { actionIcons } from '@/components/v11/actionIcons';
@@ -699,10 +700,12 @@ export default function PayrollIndex({
                     </div>
                     <label>
                         {t('Pay period')}
-                        <input
-                            type="month"
+                        <DateField
+                            mode="month"
+                            label={t('Pay period')}
+                            emptyLabel={t('All periods')}
                             value={period}
-                            onChange={(e) => setPeriod(e.target.value)}
+                            onChange={setPeriod}
                         />
                     </label>
                 </div>
