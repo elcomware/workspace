@@ -25,20 +25,6 @@ final class CreateProposal
     ) {}
 
     /**
-     * The reference of an earlier proposal that a person asked to revise, or '' for a new proposal.
-     * People never type a new proposal reference: new ones are numbered automatically.
-     */
-    public function existingReference(Organization $organization, ?string $typed): string
-    {
-        $reference = Str::upper(trim((string) $typed));
-        if ($reference === '') {
-            return '';
-        }
-
-        return Proposal::query()->where('organization_id', $organization->id)->where('reference', $reference)->exists() ? $reference : '';
-    }
-
-    /**
      * Creates a versioned proposal revision and snapshots its line items.
      * When an offer_id is supplied without unit_price, the active OfferPrice is snapshotted.
      *
@@ -58,7 +44,7 @@ final class CreateProposal
      *     }>,
      * }  $data
      */
-    public function handle(Organization $organization, Membership $actor, Opportunity $opportunity, array $data): Proposal
+    public function handle(Organization $organization, Membership $actor, Opportunity $opportunity, array $data, bool $requireExistingReference = false): Proposal
     {
         if ($opportunity->organization_id !== $organization->id) {
             abort(404);
@@ -74,7 +60,7 @@ final class CreateProposal
         $status = in_array($data['status'], ['draft', 'sent', 'rejected', 'expired'], true) ? $data['status'] : 'draft';
         $expiresOn = Carbon::parse($data['expires_on'])->toDateString();
 
-        return DB::transaction(function () use ($organization, $actor, $opportunity, $data, $currency, $status, $expiresOn): Proposal {
+        return DB::transaction(function () use ($organization, $actor, $opportunity, $data, $currency, $status, $expiresOn, $requireExistingReference): Proposal {
             // Revision numbers are organization + reference scoped, even across opportunities.
             // Lock the stable parent before numbering or reading MAX; there may be no proposal yet.
             $parent = Organization::query()->whereKey($organization->id);
@@ -88,6 +74,14 @@ final class CreateProposal
             $reference = Str::upper(trim((string) ($data['reference'] ?? '')));
             if ($reference === '') {
                 $reference = $this->numbers->next($organization->id, 'proposal', now()->toDateString());
+            } elseif ($requireExistingReference && ! Proposal::query()
+                ->where('organization_id', $organization->id)
+                ->where('opportunity_id', $opportunity->id)
+                ->where('reference', $reference)
+                ->exists()) {
+                throw ValidationException::withMessages([
+                    'reference' => 'Choose an existing proposal for this opportunity.',
+                ]);
             }
 
             $maxRevision = Proposal::query()

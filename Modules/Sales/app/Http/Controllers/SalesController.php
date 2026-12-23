@@ -303,13 +303,13 @@ final class SalesController
         /** @var Membership $actor */
         $actor = $request->attributes->get('active_membership');
         $action->handle($organization, $actor, $opportunity, [
-            'reference' => $action->existingReference($organization, $request->string('reference')->toString()),
+            'reference' => $request->string('reference')->toString(),
             'currency' => $request->string('currency')->toString(),
             'status' => $request->string('status')->toString(),
             'expires_on' => $request->string('expires_on')->toString(),
             'terms' => $request->string('terms')->toString(),
             'lines' => $lines,
-        ]);
+        ], requireExistingReference: true);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Proposal saved.']);
 
