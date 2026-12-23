@@ -282,9 +282,11 @@ if (form) {
             });
             state = response.ok
                 ? 'success'
-                : response.status === 409
-                  ? 'conflict'
-                  : 'error';
+                : response.status === 429
+                  ? 'rate-limit'
+                  : response.status === 409
+                    ? 'conflict'
+                    : 'error';
         } catch {
             // The server may already have received it. Retry with the same ID.
         } finally {
@@ -293,10 +295,16 @@ if (form) {
         result.dataset.state = state;
         pick('#brief-error').hidden = state !== 'error';
         pick('#brief-conflict').hidden = state !== 'conflict';
+        pick('#brief-rate-limit').hidden = state !== 'rate-limit';
         pick('#brief-success').hidden = state !== 'success';
         result.hidden = false;
-        submit.textContent = state === 'error' ? copy.retry! : copy.submit!;
-        pick('#brief-' + state + ' p').focus();
+        submit.textContent =
+            state === 'error' || state === 'rate-limit'
+                ? copy.retry!
+                : copy.submit!;
+        const notice = pick('#brief-' + state + ' p');
+        notice.focus({ preventScroll: true });
+        notice.scrollIntoView({ block: 'center', behavior: 'instant' });
     });
     pick('#brief-new').addEventListener('click', () => {
         requestId = crypto.randomUUID();
