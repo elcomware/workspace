@@ -2,6 +2,7 @@
 
 namespace Modules\Strategy\Services;
 
+use App\Contracts\Access\AccessControl;
 use App\Contracts\Access\AuditTrail;
 use App\Models\Membership;
 use App\Models\Organization;
@@ -18,7 +19,7 @@ use Modules\Strategy\Models\StrategicPlan;
 /** Company scope is one named strategic plan / calendar year, not a fiscal-year guess. */
 final class B4wCompanyPlans
 {
-    public function __construct(private readonly B4wAnnualPlans $authorization, private readonly B4wCompanyAssessment $assessment, private readonly AuditTrail $audit) {}
+    public function __construct(private readonly B4wAnnualPlans $authorization, private readonly B4wCompanyAssessment $assessment, private readonly AuditTrail $audit, private readonly AccessControl $permissionWitness, private readonly B4wCompanyEpoch $epoch) {}
 
     /** @param array<string,mixed> $configuration */
     public function record(Organization $org, Membership $actor, int $planId, int $year, ?int $expectedPreviousId, array $configuration): int
@@ -58,9 +59,9 @@ final class B4wCompanyPlans
         return DB::transaction(function () use ($org, $actor, $planId, $year, $expectedPreviousId, $validated, $ids): int {
             // Same strategy-plan lock for record and publish; a competing change
             // must re-read previous revision and fail the compare-and-swap.
-            Membership::query()->where('organization_id', $org->id)->whereKey($actor->id)->lockForUpdate()->firstOrFail();
-            $this->authorization->manager($org, $actor);
+            $this->permissionWitness->lockGlobalPermission($org, $actor, 'strategy.manage');
             $plan = StrategicPlan::query()->where('organization_id', $org->id)->whereKey($planId)->lockForUpdate()->firstOrFail();
+            $this->epoch->bump($org->id, $planId, $year);
             $start = $year.'-01-01';
             $end = $year.'-12-31';
             if ($plan->starts->toDateString() > $start || $plan->ends->toDateString() < $end) {
@@ -113,7 +114,7 @@ final class B4wCompanyPlans
             } catch (InvalidArgumentException $e) {
                 $this->invalid($e->getMessage());
             }
-            $manager = $this->authorization->manager($org, $actor);
+            $manager = $this->permissionWitness->lockGlobalPermission($org, $actor, 'strategy.manage');
             $revision = ($prior === null ? 0 : (int) $prior->revision) + 1;
             $record = B4wCompanyVersion::query()->create([
                 'organization_id' => $org->id, 'plan_id' => $planId, 'year' => $year, 'revision' => $revision, 'previous_id' => $expectedPreviousId,

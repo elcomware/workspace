@@ -22,6 +22,12 @@ interface AccessControl
     /** @return array<int, string> */
     public function effectivePermissionCodes(Membership $membership, ?int $unitId = null): array;
 
+    /**
+     * Transactional positive global permission witness for durable sensitive actions.
+     * Lock a current verified actor and at least one qualifying permission grant.
+     */
+    public function lockGlobalPermission(Organization $organization, Membership $actor, string $permissionCode): Membership;
+
     /** True when the user holds the permission (or "access.manage"). */
     public function hasPermission(User $user, Organization $organization, string $permissionCode, ?int $unitId = null): bool;
 }

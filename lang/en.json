@@ -3559,5 +3559,11 @@
     "Complete the scored evidence and rubric choices before moderating.": "Complete the scored evidence and rubric choices before moderating.",
     "Scoring policy is locked after moderation begins.": "Scoring policy is locked after moderation begins.",
     "Review the annual anchor coverage before publishing.": "Review the annual anchor coverage before publishing.",
-    "The configured evidence is too large for one scorecard. Review its measurement scope.": "The configured evidence is too large for one scorecard. Review its measurement scope."
+    "The configured evidence is too large for one scorecard. Review its measurement scope.": "The configured evidence is too large for one scorecard. Review its measurement scope.",
+    "Publish a closed reporting year with a recorded reason.": "Publish a closed reporting year with a recorded reason.",
+    "Publish outside an existing transaction.": "Publish outside an existing transaction.",
+    "Choose the current company rules.": "Choose the current company rules.",
+    "The publication changed. Refresh and try again.": "The publication changed. Refresh and try again.",
+    "Complete the configured evidence before publishing.": "Complete the configured evidence before publishing.",
+    "The publication changed or is busy. Refresh and try again.": "The publication changed or is busy. Refresh and try again."
 }

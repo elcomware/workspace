@@ -5,6 +5,7 @@ namespace App\Contracts\Access;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 
 /**
  * Without the Access module nobody holds any permission: memberships still
@@ -28,6 +29,11 @@ final class NullAccessControl implements AccessControl
     public function effectivePermissionCodes(Membership $membership, ?int $unitId = null): array
     {
         return [];
+    }
+
+    public function lockGlobalPermission(Organization $organization, Membership $actor, string $permissionCode): Membership
+    {
+        throw new AuthorizationException;
     }
 
     public function hasPermission(User $user, Organization $organization, string $permissionCode, ?int $unitId = null): bool
