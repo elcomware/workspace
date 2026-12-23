@@ -18,7 +18,8 @@ seen=$(curl -s -o /dev/null -w '%{http_code}' "https://api.github.com/repos/$rep
 [ "$seen" != 200 ] || stop "$repo is public. Make it private first."
 [ "$seen" = 404 ] || stop "could not confirm that $repo is private (GitHub answered $seen). Try again later."
 
-[ -f "$key" ] || ssh-keygen -q -t ed25519 -N '' -C 'site backups from Oracle Cloud Shell' -f "$key"
+# Cloud Shell runs in FIPS mode, which refuses ed25519 keys.
+[ -f "$key" ] || ssh-keygen -q -t ecdsa -b 256 -N '' -C 'site backups from Oracle Cloud Shell' -f "$key" || stop "could not make the upload key."
 curl -fsS https://api.github.com/meta | jq -r '.ssh_keys[] | "[ssh.github.com]:443 " + .' >"$work/hosts"
 export GIT_SSH_COMMAND="ssh -i '$key' -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes -o UserKnownHostsFile='$work/hosts'"
 url=ssh://git@ssh.github.com:443/$repo.git

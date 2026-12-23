@@ -85,7 +85,8 @@ echo "It will try: ${zones[*]}"
 echo
 if [ -z "$vcn" ]; then read -rp "Type yes to start: " answer </dev/stdin; [ "$answer" = yes ] || stop "nothing was created."; fi
 
-[ -f "$key" ] || ssh-keygen -q -t ed25519 -N '' -C elcomware-servers -f "$key"
+# RSA, because Cloud Shell runs in FIPS mode and refuses ed25519 keys.
+[ -f "$key" ] || ssh-keygen -q -t rsa -b 3072 -N '' -C elcomware-servers -f "$key" || stop "could not make the login key, so nothing was created."
 if [ -z "$vcn" ]; then
   vcn=$(make network vcn create --compartment-id "$T" --display-name $VCN --cidr-blocks '["10.20.0.0/16"]' --dns-label elcomwareapps --wait-for-state AVAILABLE) || stop "could not create the network: $(tail -c 400 "$work/make-error")"
 fi

@@ -53,25 +53,11 @@ grep -qx './wp-config.php' "$out/website-files.txt" && grep -q '^./wp-content/' 
 tar -tzf "$out/project.tar.gz" >/dev/null || stop "the settings copy cannot be read."
 (cd "$out" && sha256sum database.sql.gz website.tar.gz project.tar.gz versions.txt >SHA256SUMS)
 
-# Optional proof: load the database into a throwaway container here in Cloud Shell.
-restore="not tested here"
-if command -v docker >/dev/null && timeout 20 docker info >/dev/null 2>&1; then
-  echo "    Trying a test restore of the database (about a minute)"
-  box=restore-test-$$
-  trap 'docker rm -fv "$box" >/dev/null 2>&1 || true' EXIT
-  if timeout 240 docker run -d --name "$box" -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 -e MARIADB_DATABASE=restored mariadb:11.4 >/dev/null 2>&1; then
-    for _ in $(seq 40); do docker exec "$box" mariadb -h127.0.0.1 -e 'select 1' restored >/dev/null 2>&1 && break; sleep 2; done
-    if zcat "$out/database.sql.gz" | docker exec -i "$box" mariadb restored 2>/dev/null; then
-      got=$(docker exec "$box" mariadb -N -e "select count(*) from information_schema.tables where table_schema='restored' and table_type='BASE TABLE'")
-      [ "$got" = "$tables" ] && restore="passed, $got of $tables tables restored" || restore="FAILED, $got of $tables tables restored"
-    else restore="FAILED, the copy did not load"; fi
-  fi
-fi
 tar -C "$(dirname "$out")" -cf "$out.tar" "$(basename "$out")"
 
 echo
-echo "BACKUP COPIED AND CHECKED"
+echo "BACKUP COPIED, NOT YET VERIFIED"
+echo "Next: check-backup.sh $project loads the database to prove that it works."
 echo "Tables: $copied of $tables | website files: $(grep -vc '/$' "$out/website-files.txt") | size: $(du -h "$out.tar" | cut -f1)"
-echo "Database test restore: $restore"
 echo "Copy in Cloud Shell: ~/${out#"$HOME"/}.tar"
 echo "Keep it private: it contains the site's passwords and data."
