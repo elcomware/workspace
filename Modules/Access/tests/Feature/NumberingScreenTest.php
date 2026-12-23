@@ -5,6 +5,7 @@ use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Modules\Access\Actions\BootstrapOrganization;
 use Modules\Access\Models\LegalEntity;
@@ -138,14 +139,16 @@ it('explains an unknown token and a rejected numbering change in French', functi
 });
 
 it('distinguishes unconnected numbering rules and protects their historical configuration', function () {
-    $this->withoutVite();
     [$founder, $org] = numberingScreenFixture();
     $entity = LegalEntity::query()->where('organization_id', $org->id)->firstOrFail();
     $endpoint = "/work/{$org->slug}/access/numbering";
     $planned = ['supplier', 'credit_note', 'supplier_bill', 'expense_claim', 'fixed_asset'];
     $response = actingAs($founder)->get($endpoint)->assertOk();
     $response->assertInertia(fn ($page) => $page->where('schemes', function ($schemes) use ($planned): bool {
-        $rows = collect($schemes);
+        if (! $schemes instanceof Collection) {
+            return false;
+        }
+        $rows = $schemes;
         $unconnected = $rows->where('availability', 'planned');
         expect($unconnected->pluck('document_type')->sort()->values()->all())
             ->toBe(collect($planned)->sort()->values()->all());
