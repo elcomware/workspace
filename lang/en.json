@@ -3613,5 +3613,14 @@
     "Limiting pillars": "Limiting pillars",
     "Annual attainment thresholds": "Annual attainment thresholds",
     "Level :level from :score": "Level :level from :score",
-    "No five-point attainment policy recorded.": "No five-point attainment policy recorded."
+    "No five-point attainment policy recorded.": "No five-point attainment policy recorded.",
+    "Choose a reporting year and record a reason for the threshold revision.": "Choose a reporting year and record a reason for the threshold revision.",
+    "Change at least one annual attainment threshold.": "Change at least one annual attainment threshold.",
+    "Use the scorecard form.": "Use the scorecard form.",
+    "The request is too large.": "The request is too large.",
+    "Set four increasing boundaries on the five-point scale. Level one starts at zero. A revision keeps the measurement rules and published history unchanged.": "Set four increasing boundaries on the five-point scale. Level one starts at zero. A revision keeps the measurement rules and published history unchanged.",
+    "Revise thresholds": "Revise thresholds",
+    "Level :level starts at": "Level :level starts at",
+    "Reason for revision": "Reason for revision",
+    "Save new rules version": "Save new rules version"
 }

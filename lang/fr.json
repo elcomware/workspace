@@ -3613,5 +3613,14 @@
     "Limiting pillars": "Piliers limitants",
     "Annual attainment thresholds": "Seuils annuels",
     "Level :level from :score": "Niveau :level à partir de :score",
-    "No five-point attainment policy recorded.": "Aucun barème sur cinq enregistré."
+    "No five-point attainment policy recorded.": "Aucun barème sur cinq enregistré.",
+    "Choose a reporting year and record a reason for the threshold revision.": "Choisissez l’année et indiquez le motif de révision des seuils.",
+    "Change at least one annual attainment threshold.": "Modifiez au moins un seuil annuel.",
+    "Use the scorecard form.": "Utilisez le formulaire du bilan.",
+    "The request is too large.": "La demande est trop volumineuse.",
+    "Set four increasing boundaries on the five-point scale. Level one starts at zero. A revision keeps the measurement rules and published history unchanged.": "Définissez quatre seuils croissants sur cinq. Le niveau un commence à zéro. La révision conserve les mesures et les publications.",
+    "Revise thresholds": "Réviser les seuils",
+    "Level :level starts at": "Niveau :level à partir de",
+    "Reason for revision": "Motif de révision",
+    "Save new rules version": "Enregistrer la nouvelle version"
 }

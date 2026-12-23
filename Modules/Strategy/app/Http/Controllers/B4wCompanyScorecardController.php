@@ -52,6 +52,7 @@ final class B4wCompanyScorecardController
             'mode' => $publication !== null ? 'published' : 'preview',
             'publication' => $publication === null ? null : ['id' => $publication->id, 'revision' => $publication->revision],
             'assessment' => $assessment === null ? null : $view->project($assessment),
+            'currentRule' => $publication === null && $current !== null ? ['id' => $current->id, 'revision' => $current->revision] : null,
         ])->toResponse($request);
         $page->headers->set('Cache-Control', 'private, no-store');
         $page->headers->set('Referrer-Policy', 'no-referrer');

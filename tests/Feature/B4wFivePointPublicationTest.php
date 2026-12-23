@@ -8,6 +8,7 @@ use Modules\Access\Actions\BootstrapOrganization;
 use Modules\Access\Models\Unit;
 use Modules\Strategy\Models\AnnualPlan;
 use Modules\Strategy\Models\B4wCompanyPublication;
+use Modules\Strategy\Models\B4wCompanyVersion;
 use Modules\Strategy\Models\Indicator;
 use Modules\Strategy\Models\Measurement;
 use Modules\Strategy\Models\Objective;
@@ -16,6 +17,7 @@ use Modules\Strategy\Services\B4wCompanyPlans;
 use Modules\Strategy\Services\B4wCompanyScorecardView;
 use Modules\Strategy\Services\B4wFivePointPresentation;
 use Modules\Strategy\Services\PublishB4wCompany;
+use Modules\Strategy\Services\ReviseB4wAttainmentPolicy;
 use Tests\TestCase;
 
 uses(TestCase::class);
@@ -67,7 +69,17 @@ it('freezes explicit five-point annual policy and preserves legacy and classifie
     expect($original['five_point']['score'])->toBe('2.50')
         ->and($original['five_point']['attainment_level'])->toBe(1)
         ->and($original['five_point']['thresholds'])->toBe(['1.0000', '2.0000', '3.0000', '4.0000']);
-    $versionB = $plans->record($org, $owner, $plan->id, 2026, $versionA, $rules, ['method' => $method, 'thresholds' => ['0.5', '2', '3', '4']]);
+    $originalVersion = B4wCompanyVersion::query()->findOrFail($versionA);
+    // Threshold-only revision must not silently capture altered live targets.
+    $metrics[0]->update(['target' => '200']);
+    $reviser = app(ReviseB4wAttainmentPolicy::class);
+    $versionB = $reviser->handle($org, $owner, $plan->id, 2026, $versionA, ['0.5', '2', '3', '4'], 'Reviewed boundaries');
+    $revisedVersion = B4wCompanyVersion::query()->findOrFail($versionB);
+    expect($revisedVersion->configuration)->toBe($originalVersion->configuration)
+        ->and($revisedVersion->available_anchors)->toBe($originalVersion->available_anchors)
+        ->and(fn () => $reviser->handle($org, $owner, $plan->id, 2026, $versionA, ['1', '2', '3', '4'], 'Stale'))->toThrow(ValidationException::class)
+        ->and(fn () => $reviser->handle($org, $owner, $plan->id, 2026, $versionB, ['0.5', '2', '3', '4'], 'No change'))->toThrow(ValidationException::class);
+    $this->assertDatabaseCount('b4w_company_versions', 3);
     $third = $publish->handle($org, $owner, $plan->id, 2026, $versionB, $second, 'Corrected explicit policy');
     $new = B4wCompanyPublication::query()->findOrFail($third)->snapshot;
 
@@ -79,5 +91,20 @@ it('freezes explicit five-point annual policy and preserves legacy and classifie
     expect($new['five_point']['score'])->toBe('2.50')->and($new['five_point']['attainment_level'])->toBe(2)
         ->and(B4wCompanyPublication::query()->findOrFail($second)->snapshot)->toBe($original)
         ->and(B4wCompanyPublication::query()->findOrFail($first)->snapshot)->toBe($legacySnapshot);
+    $endpoint = '/work/company-publication/strategy/b4w/company/'.$plan->id.'/attainment-policy';
+    $payload = ['year' => 2026, 'expected' => $versionB, 'thresholds' => ['0.6', '2', '3', '4'], 'reason' => 'Confidential synthetic policy review sentinel'];
+    $ordinary = Membership::create(['organization_id' => $org->id, 'user_id' => User::factory()->create()->id, 'status' => 'active']);
+    $this->actingAs($ordinary->user)->postJson($endpoint, $payload)->assertForbidden();
+    $this->actingAs($owner->user)->post($endpoint, $payload, ['Accept' => 'application/json'])->assertStatus(406)->assertSessionMissing('_old_input.reason');
+    $this->postJson($endpoint, [...$payload, 'expected' => $versionA])->assertUnprocessable();
+    $this->postJson($endpoint, [...$payload, 'thresholds' => ['0.6', '2', '2', '4']])->assertUnprocessable();
+    $response = $this->postJson($endpoint, $payload)->assertCreated()->assertHeader('Cache-Control', 'no-store, private');
+    $newPolicy = B4wCompanyVersion::query()->findOrFail($response->json('id'));
+    expect($newPolicy->configuration)->toBe($originalVersion->configuration)
+        ->and($newPolicy->presentation_policy['thresholds'])->toBe(['0.6000', '2.0000', '3.0000', '4.0000'])
+        ->and($newPolicy->presentation_reason)->toBe('Confidential synthetic policy review sentinel')
+        ->and(json_encode($newPolicy))->not->toContain('Confidential synthetic policy review sentinel')
+        ->and(json_encode(DB::table('audit_events')->where('action', 'strategy.b4w.company_rules_recorded')->get()))->not->toContain('Confidential synthetic policy review sentinel')
+        ->and(B4wCompanyPublication::query()->findOrFail($third)->snapshot)->toBe($new);
     $this->travelBack();
 });
