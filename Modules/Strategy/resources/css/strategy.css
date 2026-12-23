@@ -1339,3 +1339,24 @@ button.dir-feed-row:hover {
 .b4w-company .b4w-breakdown h3 {
     font-size: var(--fs-md);
 }
+
+.b4w-rules-grid {
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 0.36fr);
+    align-items: start;
+}
+.b4w-rule-leaf {
+    border-top: 1px solid var(--border);
+    padding-top: 0.65rem;
+}
+@media (max-width: 850px) {
+    .b4w-rules-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (max-width: 480px) {
+    .b4w-rules-grid .dir-form-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

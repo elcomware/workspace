@@ -23,12 +23,16 @@ final class B4wCompanyPlans
 
     /** @param array<string,mixed> $configuration
      * @param  array<string,mixed>|null  $presentationPolicy
+     * @param  array<array-key,mixed>|null  $reviewPins
      */
-    public function record(Organization $org, Membership $actor, int $planId, int $year, ?int $expectedPreviousId, array $configuration, ?array $presentationPolicy = null): int
+    public function record(Organization $org, Membership $actor, int $planId, int $year, ?int $expectedPreviousId, array $configuration, ?array $presentationPolicy = null, ?array $reviewPins = null): int
     {
         $this->authorization->manager($org, $actor);
         if ($year < 1900 || $year > 9999) {
             $this->invalid('Choose a calendar reporting year.');
+        }
+        if ($reviewPins !== null && $presentationPolicy !== null) {
+            $this->invalid('Revise attainment thresholds separately.');
         }
         try {
             $policy = $presentationPolicy === null ? null : B4wFivePointPresentation::policy($presentationPolicy);
@@ -63,7 +67,18 @@ final class B4wCompanyPlans
             }
         }
 
-        return DB::transaction(function () use ($org, $actor, $planId, $year, $expectedPreviousId, $validated, $ids, $policy): int {
+        if ($reviewPins !== null) {
+            $checkedPins = [];
+            foreach ($reviewPins as $id => $stamp) {
+                if (! is_int($id) || ! isset($ids[$id]) || ! is_string($stamp) || preg_match('/^[a-f0-9]{64}$/D', $stamp) !== 1) {
+                    $this->invalid('Review each new indicator before saving.');
+                }
+                $checkedPins[$id] = $stamp;
+            }
+            $reviewPins = $checkedPins;
+        }
+
+        return DB::transaction(function () use ($org, $actor, $planId, $year, $expectedPreviousId, $validated, $ids, $policy, $reviewPins): int {
             // Same strategy-plan lock for record and publish; a competing change
             // must re-read previous revision and fail the compare-and-swap.
             $this->permissionWitness->lockGlobalPermission($org, $actor, 'strategy.manage');
@@ -78,7 +93,20 @@ final class B4wCompanyPlans
             if (($prior === null ? null : (int) $prior->id) !== $expectedPreviousId) {
                 $this->invalid('The company rules changed. Refresh and try again.');
             }
-            if ($prior !== null && $prior->presentation_policy !== null && $policy === null) {
+            $effectivePolicy = $policy;
+            $previousPins = [];
+            if ($reviewPins !== null && $prior !== null) {
+                $previous = B4wCompanyVersion::query()->where('organization_id', $org->id)->where('plan_id', $planId)->where('year', $year)->whereKey((int) $prior->id)->firstOrFail();
+                $effectivePolicy = $previous->presentation_policy;
+                foreach ($previous->configuration as $elements) {
+                    foreach ($elements as $element) {
+                        foreach ($element['leaves'] as $pin) {
+                            $previousPins[(int) $pin['indicator']] = $pin;
+                        }
+                    }
+                }
+            }
+            if ($reviewPins === null && $prior !== null && $prior->presentation_policy !== null && $policy === null) {
                 $this->invalid('Keep or explicitly revise the annual attainment thresholds.');
             }
             $available = AnnualPlan::query()->where('organization_id', $org->id)->where('plan_id', $planId)->where('year', $year)->orderBy('id')->limit(301)->lockForUpdate()->get(['id'])->keyBy('id');
@@ -109,9 +137,26 @@ final class B4wCompanyPlans
                         $anchor = $objective->annual_plan_id;
                         $anchors[$anchor] = $anchor;
                         $credits[$metric->id] = ['anchor' => $anchor, 'objective' => $objective->id];
-                        $leaves[] = ['indicator' => $metric->id, 'label' => $metric->name, 'objective' => $metric->objective_id, 'annual_plan_id' => $anchor,
-                            'weight' => (int) $leaf['weight'], 'domain' => $leaf['domain'], 'function' => $leaf['function'],
+                        $live = ['indicator' => $metric->id, 'label' => $metric->name, 'objective' => $metric->objective_id, 'annual_plan_id' => $anchor,
                             'direction' => $metric->direction, 'unit' => $metric->unit, 'method' => $metric->method, 'baseline' => $metric->baseline, 'target' => $metric->target];
+                        $pin = $live;
+                        if ($reviewPins !== null) {
+                            $previousPin = $previousPins[$metric->id] ?? null;
+                            $stamp = $reviewPins[$metric->id] ?? null;
+                            if ($stamp !== null) {
+                                if (! hash_equals(B4wMeasurementPin::stamp($org->id, $planId, $year, $live), $stamp)) {
+                                    $this->invalid('An indicator changed. Review its current setup again.');
+                                }
+                            } elseif ($previousPin === null) {
+                                $this->invalid('Review each new indicator before saving.');
+                            } else {
+                                if ($previousPin['objective'] !== $live['objective'] || $previousPin['annual_plan_id'] !== $live['annual_plan_id']) {
+                                    $this->invalid('An indicator moved. Remove it or review its current setup.');
+                                }
+                                $pin = $previousPin;
+                            }
+                        }
+                        $leaves[] = array_replace($pin, ['weight' => (int) $leaf['weight'], 'domain' => $leaf['domain'], 'function' => $leaf['function']]);
                     }
                     $frozen[$pillar][] = ['key' => $element['key'], 'label' => $element['label'], 'weight' => (int) $element['weight'], 'leaves' => $leaves];
                 }
@@ -120,7 +165,7 @@ final class B4wCompanyPlans
                 $this->invalid('Choose no more than 30 selected annual anchors.');
             }
             try {
-                $this->assessment->evaluate($frozen, [], $policy);
+                $this->assessment->evaluate($frozen, [], $effectivePolicy);
             } catch (InvalidArgumentException $e) {
                 $this->invalid($e->getMessage());
             }
@@ -129,7 +174,7 @@ final class B4wCompanyPlans
             $record = B4wCompanyVersion::query()->create([
                 'organization_id' => $org->id, 'plan_id' => $planId, 'year' => $year, 'revision' => $revision, 'previous_id' => $expectedPreviousId,
                 'recorded_by' => $manager->id, 'configuration' => $frozen,
-                'available_anchors' => $available->keys()->all(), 'presentation_policy' => $policy]);
+                'available_anchors' => $available->keys()->all(), 'presentation_policy' => $effectivePolicy]);
             $id = $record->id;
             DB::table('b4w_company_anchors')->insert(array_map(fn (int $anchor): array => ['organization_id' => $org->id, 'plan_id' => $planId, 'year' => $year, 'version_id' => $id, 'annual_plan_id' => $anchor], array_values($anchors)));
             $rows = [];

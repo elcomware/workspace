@@ -12,6 +12,15 @@ final class OrganizationUnitDirectory implements OrganizationUnits
 {
     public function __construct(private readonly MemberDirectory $members) {}
 
+    public function namesForIds(int $organizationId, array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        return Unit::query()->where('organization_id', $organizationId)->whereIntegerInRaw('id', $ids)->get(['id', 'name'])->mapWithKeys(fn (Unit $unit): array => [$unit->id => $unit->name])->all();
+    }
+
     public function forOrganization(int $organizationId): array
     {
         $names = $this->members->displayNames($organizationId);
