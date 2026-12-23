@@ -29,6 +29,7 @@ final class PortalInvitations
         private readonly ClientContacts $contacts,
         private readonly InvitedIdentity $identities,
         private readonly GrantPortalAccess $grants,
+        private readonly PortalGrantEligibility $eligibility,
     ) {}
 
     /** @param array{project_id:int, contact_id:int, can_approve:bool, expires_at:?string} $data */
@@ -41,6 +42,10 @@ final class PortalInvitations
             $contact = $this->contacts->find($organization->id, $data['contact_id']);
             if ($project === null || ! $project->clientAccess || $contact === null || $contact->accountId !== $project->accountId || $contact->email === null || trim($contact->email) === '') {
                 throw ValidationException::withMessages(['contact_id' => __('Choose a contact with an email address on this shared project.')]);
+            }
+
+            if (! isset($this->eligibility->verifiedProjects($organization->id, [$project->id => $project->accountId])[$project->id])) {
+                throw ValidationException::withMessages(['contact_id' => __('This contact cannot receive a client invitation.')]);
             }
 
             $email = Str::lower(trim($contact->email));
@@ -140,7 +145,7 @@ final class PortalInvitations
             return null;
         }
 
-        return $project;
+        return isset($this->eligibility->verifiedProjects($invite->organization_id, [$project->id => $project->accountId])[$project->id]) ? $project : null;
     }
 
     private function issuer(Organization $organization, int $id): ?Membership

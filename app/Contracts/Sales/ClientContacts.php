@@ -3,6 +3,7 @@
 namespace App\Contracts\Sales;
 
 use Illuminate\Container\Attributes\Bind;
+use Illuminate\Database\Query\Builder;
 
 /**
  * People at client accounts and the contracts signed with those accounts, for
@@ -21,6 +22,12 @@ interface ClientContacts
      * @return array<int,int> Current scoped account ids keyed by requested contact id.
      */
     public function accountIdsForContacts(int $organizationId, array $contactIds): array;
+
+    /**
+     * Composable, tenant/account-scoped SELECT exposing only contact_id.
+     * Null means the source is unavailable, not a confirmed empty account.
+     */
+    public function accountContactIdQuery(int $organizationId, int $accountId): ?Builder;
 
     /** @return array<int, string> Contract reference keyed by id, sorted by reference. */
     public function contractReferences(int $organizationId): array;

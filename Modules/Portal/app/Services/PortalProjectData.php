@@ -102,18 +102,26 @@ final class PortalProjectData
      */
     public function clientProjection(Organization $organization, ClientProject $project, PortalAccess $access, User $user, bool $staffPreview = false, ?string $supportOpen = null, bool $openOnly = false): array
     {
-        $available = [];
-        $grants = PortalAccess::query()
-            ->where('organization_id', $organization->id)
-            ->where('user_id', $user->id)
-            ->get();
-        $allowed = $grants->keyBy('project_id');
-        $accounts = $this->eligibility->contactAccounts($organization->id, array_values($grants->map(static fn (PortalAccess $grant): int => $grant->contact_id)->unique()->all()));
-        foreach ($this->projects->projects($organization->id) as $other) {
-
-            $grant = $allowed->get($other->id);
-            if ($grant instanceof PortalAccess && $this->eligibility->allows($grant, $other, $accounts)) {
-                $available[] = ['id' => (string) $other->id, 'name' => $other->name, 'client' => $other->client];
+        // The selected project is verified independently of optional navigation.
+        abort_unless($this->eligibility->allows($access, $project), 403);
+        $available = [['id' => (string) $project->id, 'name' => $project->name, 'client' => $project->client]];
+        if (! $staffPreview) {
+            $grants = PortalAccess::query()->where('organization_id', $organization->id)->where('user_id', $user->id)
+                ->where('project_id', '!=', $project->id)->active()->orderByDesc('id')
+                ->limit(PortalGrantEligibility::MAX_PROJECTS)->get();
+            $allowed = $grants->keyBy('project_id');
+            $projects = $this->projects->sharedProjects($organization->id, array_values($grants->pluck('project_id')->all()));
+            $projectAccounts = [];
+            foreach ($projects as $other) {
+                $projectAccounts[$other->id] = $other->accountId;
+            }
+            $verified = $this->eligibility->verifiedProjects($organization->id, $projectAccounts);
+            $accounts = $this->eligibility->contactAccounts($organization->id, array_values($grants->map(static fn (PortalAccess $grant): int => $grant->contact_id)->unique()->all()));
+            foreach ($projects as $other) {
+                $grant = $allowed->get($other->id);
+                if ($grant instanceof PortalAccess && $this->eligibility->allows($grant, $other, $accounts, $verified)) {
+                    $available[] = ['id' => (string) $other->id, 'name' => $other->name, 'client' => $other->client];
+                }
             }
         }
 

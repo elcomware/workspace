@@ -5,6 +5,7 @@ namespace Modules\Portal\Models;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -43,6 +44,13 @@ class PortalAccess extends Model
             'expires_at' => 'datetime',
             'revoked_at' => 'datetime',
         ];
+    }
+
+    /** @param Builder<PortalAccess> $query */
+    public function scopeActive(Builder $query): void
+    {
+        $query->whereNull('revoked_at')
+            ->where(fn ($expiry) => $expiry->whereNull('expires_at')->orWhere('expires_at', '>', now()));
     }
 
     public function isActive(): bool

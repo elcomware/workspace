@@ -94,9 +94,14 @@ final class PortalController
         abort_unless($canManagePortal || $this->access->hasPermission($request->user(), $organization, 'delivery.manage'), 403);
         $found = $this->projects->find($organization->id, $project);
         abort_unless($found && $found->clientAccess, 404);
-        $grants = PortalAccess::where('organization_id', $organization->id)->where('project_id', $project)->when($request->filled('grant'), fn ($q) => $q->whereKey($request->integer('grant')))->orderBy('id')->get();
+        $verified = $this->eligibility->verifiedProjects($organization->id, [$found->id => $found->accountId]);
+        if (! isset($verified[$found->id])) {
+            return Inertia::render('portal/no-preview');
+        }
+
+        $grants = PortalAccess::where('organization_id', $organization->id)->where('project_id', $project)->active()->when($request->filled('grant'), fn ($q) => $q->whereKey($request->integer('grant')))->orderBy('id')->limit(1)->get();
         $accounts = $this->eligibility->contactAccounts($organization->id, array_values($grants->map(static fn (PortalAccess $grant): int => $grant->contact_id)->unique()->all()));
-        $grant = $grants->first(fn ($g) => $this->eligibility->allows($g, $found, $accounts));
+        $grant = $grants->first(fn ($g) => $this->eligibility->allows($g, $found, $accounts, $verified));
         if (! $grant) {
             return Inertia::render('portal/no-preview');
         }
