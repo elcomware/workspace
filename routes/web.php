@@ -11,11 +11,11 @@ Route::get('/', [WebsiteController::class, 'home'])->name('home');
 Route::get('{lang}', [WebsiteController::class, 'home'])->whereIn('lang', ['en', 'fr'])->name('site.home');
 Route::post('{lang}/contact', [WebsiteController::class, 'brief'])
     ->whereIn('lang', ['en', 'fr'])
-    ->middleware('throttle:10,1')
+    ->middleware('throttle:public-contact')
     ->name('site.brief');
 Route::post('{lang}/careers/apply', [WebsiteController::class, 'apply'])
     ->whereIn('lang', ['en', 'fr'])
-    ->middleware('throttle:10,1')
+    ->middleware('throttle:public-careers')
     ->name('site.apply');
 Route::get('{lang}/{path}', [WebsiteController::class, 'show'])
     ->whereIn('lang', ['en', 'fr'])
