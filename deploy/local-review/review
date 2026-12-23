@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# All builds and application processes are in Docker. Never point this at a remote engine.
+set -euo pipefail
+umask 077
+repo=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
+state="${XDG_STATE_HOME:-$HOME/.local/state}/elcomware/workspace-local-review"
+project=workspace-local-review
+command -v docker >/dev/null
+docker compose version >/dev/null
+endpoint=${DOCKER_HOST:-$(docker context inspect --format '{{.Endpoints.docker.Host}}')}
+[[ "$endpoint" == unix://* ]] || { echo 'Use a local Linux Docker engine, not a remote context.' >&2; exit 2; }
+docker info >/dev/null
+mkdir -p "$state"
+[[ -d "$state" && ! -L "$state" ]] || exit 2
+chmod 700 "$state"
+secret_file="$state/private.env"
+active="$state/active-sha"
+action=${1:-up}
+if [[ "$action" == up ]]; then
+    [[ $# -le 2 && ${2:-} == '' || $# == 2 && ${2:-} == --demo ]] || { echo 'Usage: review up [--demo]' >&2; exit 2; }
+    source_sha=$(git -C "$repo" rev-parse HEAD)
+    [[ "$source_sha" =~ ^[0-9a-f]{40}$ ]]
+    [[ ! -f "$active" || $(cat "$active") == "$source_sha" ]] || {
+        echo 'A different revision is installed. Stop and review the local upgrade before changing revisions.' >&2
+        exit 2
+    }
+    if [[ ! -e "$secret_file" ]]; then
+        # Never regenerate credentials if this Compose project's persistent data already exists.
+        if docker volume ls --filter "label=com.docker.compose.project=$project" -q | grep -q .; then
+            echo 'Existing review volumes without their original secret file; restore the secret file first.' >&2
+            exit 2
+        fi
+        command -v openssl >/dev/null
+        temporary=$(mktemp "$state/private.XXXXXX")
+        {
+            printf 'REVIEW_APP_KEY=base64:%s\n' "$(openssl rand -base64 32)"
+            printf 'REVIEW_DB_PASSWORD=%s\n' "$(openssl rand -hex 32)"
+            printf 'REVIEW_MIGRATION_PASSWORD=%s\n' "$(openssl rand -hex 32)"
+            printf 'REVIEW_REDIS_PASSWORD=%s\n' "$(openssl rand -hex 32)"
+        } > "$temporary"
+        mv "$temporary" "$secret_file"
+    fi
+else
+    [[ -f "$active" ]] || { echo 'Review stack has not been set up.' >&2; exit 2; }
+    source_sha=$(cat "$active")
+    [[ "$source_sha" =~ ^[0-9a-f]{40}$ ]]
+fi
+[[ -f "$secret_file" && ! -L "$secret_file" ]] || exit 2
+chmod 600 "$secret_file"
+export REVIEW_SOURCE_SHA="$source_sha"
+export REVIEW_BUILD_CONTEXT="$state/source-$source_sha"
+# Shell environment cannot override the locally generated secrets.
+unset REVIEW_APP_KEY REVIEW_DB_PASSWORD REVIEW_MIGRATION_PASSWORD REVIEW_REDIS_PASSWORD
+if [[ "$action" == up && ! -e "$REVIEW_BUILD_CONTEXT" ]]; then
+    staging=$(mktemp -d "$state/archive.XXXXXX")
+    git -C "$repo" archive "$source_sha" | tar -x -C "$staging"
+    test -f "$staging/deploy/local-review/compose.yaml"
+    test ! -e "$staging/.env"
+    mv "$staging" "$REVIEW_BUILD_CONTEXT"
+fi
+[[ -f "$REVIEW_BUILD_CONTEXT/deploy/local-review/compose.yaml" ]] || exit 2
+compose() {
+    docker compose --project-name "$project" --env-file "$secret_file" -f "$REVIEW_BUILD_CONTEXT/deploy/local-review/compose.yaml" "$@"
+}
+case "$action" in
+    up)
+        compose config --quiet
+        printf '%s\n' "$source_sha" > "$active"
+        compose build web edge
+        compose up -d --wait --wait-timeout 300 postgres redis mailpit
+        compose run --rm --no-deps certs
+        compose run --rm --no-deps migrate
+        if [[ ${2:-} == --demo ]]; then
+            compose run --rm --no-deps demo
+        fi
+        compose up -d --no-build --wait --wait-timeout 300 web ssr worker mail scheduler edge
+        compose ps
+        printf '\nOpen https://localhost:8443 (local self-signed certificate)\nMailpit: http://localhost:18025\n'
+        ;;
+    stop) compose stop ;;
+    status) compose ps ;;
+    logs) compose logs --tail=50 "${@:2}" ;;
+    tools) compose --profile tools up -d --no-build adminer ;;
+    cert) compose cp edge:/run/tls/fullchain.pem "${2:-$state/localhost.crt}" ;;
+    *) echo 'Usage: review up [--demo] | status | stop | logs [service] | tools | cert [path]' >&2; exit 2 ;;
+esac
