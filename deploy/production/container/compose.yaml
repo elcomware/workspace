@@ -82,9 +82,48 @@ services:
         profiles: [scheduler]
         container_name: workspace-production-scheduler
         command: ['php', 'artisan', 'schedule:work', '--no-interaction']
+    ssr:
+        depends_on:
+            web:
+                condition: service_healthy
+        image: ${PRODUCTION_RUNTIME_IMAGE:?reviewed runtime digest required}
+        # Share only the web runtime network namespace; the renderer binds to loopback.
+        network_mode: service:web
+        working_dir: /app
+        user: '10001:10001'
+        read_only: true
+        cap_drop: [ALL]
+        security_opt: [no-new-privileges:true]
+        init: true
+        restart: unless-stopped
+        stop_grace_period: 30s
+        mem_limit: 320m
+        cpus: '0.20'
+        entrypoint: ['node', '/app/deploy/production/bin/ssr-supervisor.mjs']
+        command: []
+        tmpfs:
+            - /tmp:uid=10001,gid=10001,mode=0700
+        healthcheck:
+            test:
+                [
+                    'CMD',
+                    'node',
+                    '-e',
+                    'fetch("http://127.0.0.1:13714/health").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1));',
+                ]
+            interval: 30s
+            timeout: 5s
+            retries: 3
+        logging:
+            driver: local
+            options:
+                max-size: '5m'
+                max-file: '3'
     edge:
         depends_on:
             web:
+                condition: service_healthy
+            ssr:
                 condition: service_healthy
         image: ${PRODUCTION_EDGE_IMAGE:?reviewed edge digest required}
         read_only: true

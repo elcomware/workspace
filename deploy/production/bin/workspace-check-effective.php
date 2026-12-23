@@ -21,6 +21,8 @@ if ($raw('WORKSPACE_PRODUCTION_GUARD') !== 'production-only' || config('app.env'
 // The production profile accepts only the declared tunnel mode after qualification.
 if ($raw('WORKSPACE_INGRESS_TOPOLOGY') !== 'tunnel'
     || config('workspace.ingress_topology') !== 'tunnel'
+    || $raw('WORKSPACE_TUNNEL_TRANSPORT') !== 'normalized-fastcgi'
+    || config('workspace.tunnel_transport') !== 'normalized-fastcgi'
     || ! in_array(config('trustedproxy.proxies'), [null, []], true)
     || config('workspace.public_apex_redirect') !== false) {
     $fail('ingress topology or apex compatibility');

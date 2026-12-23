@@ -20,6 +20,7 @@ COPY --chmod=755 entrypoint /usr/local/bin/workspace-entrypoint
 COPY --chmod=755 check-runtime /usr/local/bin/workspace-check-runtime
 COPY workspace-check-effective.php /usr/local/bin/workspace-check-effective.php
 COPY php-fpm.conf /etc/workspace/php-fpm.conf
+RUN test -r /app/deploy/production/bin/ssr-supervisor.mjs && node --version
 USER 10001:10001
 ENTRYPOINT ["/usr/local/bin/workspace-entrypoint"]
 CMD ["php-fpm", "-F", "-y", "/etc/workspace/php-fpm.conf"]
