@@ -45,7 +45,21 @@ it('uses one visible portfolio project, task and baseline graph with identical m
 
     // Selected and unpaginated modes retain their existing props and are never optimized by this slice.
     $this->get($url.'?project='.$expectedId)->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('delivery/project')
         ->where('projectId', $expectedId)->where('portfolioPage', null)->has('performance.'.$expectedId.'.series', 9)->has('control'));
+    $this->get($url.'?project='.$expectedId, ['X-Inertia' => 'true', 'X-Inertia-Version' => (string) hash_file('xxh128', public_path('build/manifest.json')), 'X-Inertia-Partial-Component' => 'delivery/project', 'X-Inertia-Partial-Data' => 'work'])
+        ->assertOk()->assertJsonPath('component', 'delivery/project')->assertJsonStructure(['props' => ['work']]);
+    $this->get($url.'?project='.$expectedId, ['X-Inertia' => 'true', 'X-Inertia-Version' => (string) hash_file('xxh128', public_path('build/manifest.json')), 'X-Inertia-Partial-Component' => 'delivery/index', 'X-Inertia-Partial-Data' => 'work'])
+        ->assertOk()->assertJsonPath('component', 'delivery/project')->assertJsonStructure(['props' => ['organization', 'projectId', 'work']]);
+    $this->get($url.'?view=board')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('delivery/project')
+        ->where('view', 'board')->where('portfolioPage', null));
+    foreach (['control', 'client'] as $view) {
+        $this->get($url.'?view='.$view)->assertOk()->assertInertia(fn (Assert $page) => $page->component('delivery/project')->where('view', $view));
+    }
+    $this->get($url.'?project=2147483647')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('delivery/index')
+        ->where('projectId', '2147483647')->where('portfolioPage', null));
     $this->get($url.'?portfolio=timeline')->assertOk()->assertInertia(fn (Assert $page) => $page
-        ->where('portfolioPage', null)->where('projectId', ''));
+        ->component('delivery/index')->where('portfolioPage', null)->where('projectId', ''));
 });

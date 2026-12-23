@@ -40,7 +40,7 @@ it('renders Delivery and the client portal after changing to French regional for
         ->get("/work/{$organization->slug}/delivery?project={$project->id}&tab=budget")
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('delivery/index')
+            ->component('delivery/project')
             ->where('auth.user.locale', 'fr-FR')
             ->where('organization.currency', 'EUR'));
 
