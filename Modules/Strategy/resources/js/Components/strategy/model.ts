@@ -17,6 +17,11 @@ export type Annual = {
     target: number | null;
     task: string;
     actual: number | null;
+    baseline: number | null;
+    lower: boolean;
+    measure: string;
+    symbol: string;
+    method: string;
 };
 export type Goal = {
     id: string;
@@ -155,15 +160,38 @@ export function annualResult(g: Goal, s: StrategyState, year: number) {
         target: null,
         task: '',
         actual: null,
+        baseline: null,
+        lower: g.lower,
+        measure: g.measure,
+        symbol: g.symbol,
+        method: g.method,
     };
     const actual = annual.actual;
     const target = annual.target ?? 0;
     const progress =
-        actual === null || annual.target === null || target === g.baseline
+        actual === null ||
+        annual.target === null ||
+        annual.baseline === null ||
+        target === annual.baseline
             ? null
-            : Math.round(((actual - g.baseline) * 100) / (target - g.baseline));
+            : Math.round(
+                  ((actual - annual.baseline) * 100) /
+                      (target - annual.baseline),
+              );
 
-    return { ...g, task: annual.task, target, records, actual, progress };
+    return {
+        ...g,
+        baseline: annual.baseline ?? g.baseline,
+        lower: annual.lower,
+        symbol: annual.symbol,
+        measure: annual.measure,
+        method: annual.method,
+        task: annual.task,
+        target,
+        records,
+        actual,
+        progress,
+    };
 }
 export type Result = ReturnType<typeof annualResult>;
 
@@ -203,7 +231,7 @@ function stakeResult(
     }
 
     const linked = stake.source === 'Objective';
-    const metric = linked ? objective : stake;
+    const metric = linked ? annualResult(objective, s, year) : stake;
     const target =
         (linked
             ? objective.annual.find((a) => a.year === year)?.target

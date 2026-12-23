@@ -452,7 +452,7 @@ final class DirectionDashboardData
                     'summary' => $r->summary ?? '',
                 ])->all());
 
-            $suggestedAgenda = $this->reviewHelper->buildSuggestedAgenda($orgId, $activePlanId, $reporting);
+            $suggestedAgenda = $this->reviewHelper->buildSuggestedAgenda($orgId, $activePlanId, $reporting, $activeYear);
         }
 
         // Enrich stakeholder profiles with power/interest coordinates, commitments & last reading.
@@ -462,7 +462,7 @@ final class DirectionDashboardData
         foreach ($legacyGoals as $lg) {
             $legacyGoalMap[$lg['id']] = $lg;
         }
-        $currentYear = (int) substr($today, 0, 4);
+        $currentYear = $activeYear;
         $readingsByStake = [];
         foreach ($legacyBook['readings'] as $lr) {
             $readingsByStake[$lr['stakeId']][] = $lr;
@@ -475,19 +475,19 @@ final class DirectionDashboardData
         $stakesByGroup = [];
         foreach ($legacyBook['stakes'] as $st) {
             $goal = $legacyGoalMap[$st['goalId']] ?? null;
-            $status = PlanningState::stakeStatus($typedState, $st, $currentYear);
-            $source = $st['source'];
-            $measure = $source === 'Direct' ? $st['measure'] : ($goal['measure'] ?? $st['measure']);
-            $symbol = $source === 'Direct' ? $st['symbol'] : ($goal['symbol'] ?? $st['symbol']);
-            $target = null;
-            foreach ($st['targets'] as $t) {
-                if ($t['year'] === $currentYear) {
-                    $target = $t['value'];
-                }
+            if ($activePlanId !== null && ($goal['planId'] ?? null) !== $activePlanId) {
+                continue;
             }
+            $outcome = PlanningState::stakeResult($typedState, $st, $currentYear);
+            $status = $outcome['status'];
+            $source = $st['source'];
+            $annual = $goal === null ? null : PlanningState::annualResult($goal, $currentYear);
+            $measure = $source === 'Direct' ? $st['measure'] : ($annual['measure'] ?? $st['measure']);
+            $symbol = $source === 'Direct' ? $st['symbol'] : ($annual['symbol'] ?? $st['symbol']);
             $rawReadings = $source === 'Direct'
                 ? ($readingsByStake[$st['id']] ?? [])
                 : ($updatesByGoal[$st['goalId']] ?? []);
+            $rawReadings = array_values(array_filter($rawReadings, static fn (array $row): bool => (int) substr($row['date'], 0, 4) === $currentYear));
             usort($rawReadings, static fn (array $a, array $b): int => strcmp($b['date'], $a['date']) ?: ($b['id'] <=> $a['id']));
             $formatted = array_map(static fn (array $r): array => [
                 'id' => $r['id'],
@@ -505,7 +505,9 @@ final class DirectionDashboardData
                 'source' => $source,
                 'measure' => $measure,
                 'symbol' => $symbol,
-                'target' => $target,
+                'target' => $outcome['target'],
+                'actual' => $outcome['actual'],
+                'year' => $currentYear,
                 'status' => $status,
                 'lastReading' => $formatted[0] ?? null,
                 'readings' => $formatted,

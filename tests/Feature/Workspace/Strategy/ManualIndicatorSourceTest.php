@@ -16,6 +16,8 @@ use Modules\Strategy\Models\KeyResult;
 use Modules\Strategy\Models\Measurement;
 use Modules\Strategy\Models\Objective;
 use Modules\Strategy\Models\StrategicPlan;
+use Modules\Strategy\Services\AuthoritativeIndicatorReadings;
+use Modules\Strategy\Services\IndicatorReportingSnapshot;
 use Modules\Strategy\Services\IndicatorSourcePolicies;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -42,6 +44,15 @@ it('refuses manual writes through both routes or CSV for a configured source but
     expect(Measurement::query()->where('organization_id', $org->id)->count())->toBe(1);
     expect($writer->handle($org, $founder, $indicator->id, '2026-12-21', '12.345678', 'Correction')->actual)->toBe('12.345678');
     expect(fn () => $source->configure($org, $founder, $indicator->id, ['period_start' => '2026-12-21', 'period_end' => '2026-12-22', 'source' => 'key_result', 'reducer' => 'latest', 'key_result_id' => $kr->id, 'reason' => 'Blocked historical overlap']))->toThrow(ValidationException::class);
+    $average = Indicator::create(['organization_id' => $org->id, 'objective_id' => $objective->id, 'name' => 'Manual average', 'unit' => '%', 'baseline' => '0', 'target' => '100', 'direction' => 'increase', 'cadence' => 'monthly', 'method' => 'Average']);
+    $source->configure($org, $founder, $average->id, ['period_start' => '2026-11-01', 'period_end' => '2026-11-30', 'source' => 'manual', 'reducer' => 'average', 'reason' => 'Reporting window']);
+    $writer->handle($org, $founder, $average->id, '2026-11-01', '30', 'First observation');
+    $writer->handle($org, $founder, $average->id, '2026-11-20', '70', 'Second observation');
+    $writer->handle($org, $founder, $average->id, '2026-12-01', '20', 'Third observation');
+    $snapshot = IndicatorReportingSnapshot::load($org->id, app(AuthoritativeIndicatorReadings::class));
+    expect($snapshot->rows($average->id)[0]['scalar_count'])->toBe(2)
+        ->and($snapshot->rows($average->id)[0]['scalar_sum'])->toBe('100.000000')
+        ->and($snapshot->actual($average, '2026-01-01', '2026-12-31'))->toBe(40.0);
     $this->travelBack();
 });
 

@@ -100,12 +100,14 @@ it('uses an explicit disjoint validated contribution source and never counts pen
     expect($result['actual'])->toBe('54.000000')->and($result['numerator'])->toBe('54.000000')->and($result['denominator'])->toBe('100.000000')->and($result['received'])->toBe(2)
         ->and(json_encode($result))->not->toContain('Private checklist note');
     $group = Stakeholder::create(['organization_id' => $org->id, 'name' => 'Clients', 'kind' => 'group']);
-    StakeholderInterest::create(['organization_id' => $org->id, 'stakeholder_id' => $group->id, 'indicator_id' => $indicator->id, 'interest' => 'Safe spaces', 'source' => 'Objective', 'target' => '65', 'weight' => '0']);
+    StakeholderInterest::create(['organization_id' => $org->id, 'stakeholder_id' => $group->id, 'indicator_id' => $indicator->id, 'interest' => 'Safe spaces', 'source' => 'Objective', 'target' => null, 'weight' => '0']);
     $direction = app(DirectionDashboardData::class)->forOrganization($org, $founder);
     $item = collect($direction['direction']['annualKpis'])->firstWhere('id', $indicator->id);
     expect($item['actual'])->toBe(54.0)->and($item['quarterlyActuals']['Q4'])->toBe(54.0)
         ->and($item['measurements'][0]['by'])->toBeNull()->and($item['sourceWindows'][0]['received'])->toBe(2)
         ->and(json_encode($direction))->not->toContain('Private checklist note');
+    $commitment = collect($direction['direction']['stakeholderProfiles'])->firstWhere('id', $group->id)['stakes'][0];
+    expect($commitment['actual'])->toBe(54.0)->and($commitment['target'])->toBe(65.0)->and($commitment['year'])->toBe(2026);
     $state = app(PlanningState::class)->load($org->id);
     expect(PlanningState::annualResult($state['goals'][0], 2026)['actual'])->toBe(54.0)
         ->and(PlanningState::stakeStatus($state, $state['stakeholders']['stakes'][0], 2026))->toBe('Shortfall');

@@ -16,7 +16,7 @@ use Modules\Strategy\Models\StrategicPlan;
  * goal_key), their measurements, the stakeholder register and offer
  * positioning. Plain arrays, ready for Inertia and for the scorecard.
  *
- * @phpstan-type AnnualEntry array{year: int, target: float|null, task: string, objectiveId: int|null, indicatorId: int|null, actual: float|null}
+ * @phpstan-type AnnualEntry array{year: int, target: float|null, task: string, objectiveId: int|null, indicatorId: int|null, actual: float|null, baseline: float|null, lower: bool, measure: string, symbol: string, method: string}
  * @phpstan-type Goal array{id: string, planId: int, title: string, area: string, unitId: int, owner: int, measure: string, symbol: string, audience: string, baseline: float, lower: bool, method: string, annual: list<AnnualEntry>}
  * @phpstan-type Update array{id: string, goalId: string, date: string, value: float, by: int|null, note: string, source: string}
  * @phpstan-type Plan array{id: int, name: string, start: int, end: int, approach: string, intent: string}
@@ -80,6 +80,11 @@ final class PlanningState
                 'objectiveId' => $objective->id,
                 'indicatorId' => $indicator?->id,
                 'actual' => $indicator instanceof Indicator ? $snapshot->actual($indicator, $year.'-01-01', $year.'-12-31') : null,
+                'baseline' => $indicator instanceof Indicator ? (float) $indicator->baseline : null,
+                'lower' => $indicator instanceof Indicator && $indicator->direction === 'decrease',
+                'measure' => $indicator instanceof Indicator ? $indicator->name : '',
+                'symbol' => $indicator instanceof Indicator ? $indicator->unit : '',
+                'method' => $indicator instanceof Indicator ? $indicator->method : 'Latest',
             ];
         }
 
@@ -92,7 +97,7 @@ final class PlanningState
         foreach ($goals as $goal) {
             $annual = [];
             foreach ($planYears[$goal['planId']] ?? array_keys($goal['years']) as $year) {
-                $annual[] = $goal['years'][$year] ?? ['year' => $year, 'target' => null, 'task' => '', 'objectiveId' => null, 'indicatorId' => null, 'actual' => null];
+                $annual[] = $goal['years'][$year] ?? ['year' => $year, 'target' => null, 'task' => '', 'objectiveId' => null, 'indicatorId' => null, 'actual' => null, 'baseline' => null, 'lower' => $goal['lower'], 'measure' => $goal['measure'], 'symbol' => $goal['symbol'], 'method' => $goal['method']];
             }
             unset($goal['years']);
             $goal['annual'] = $annual;
@@ -220,22 +225,29 @@ final class PlanningState
      * method, and progress from baseline (0%) to the year's target (100%).
      *
      * @param  Goal  $goal
-     * @return array{actual: float|null, progress: int|null, target: float|null}
+     * @return array{actual: float|null, progress: int|null, target: float|null, lower:bool, measure:string, symbol:string}
      */
     public static function annualResult(array $goal, int $year): array
     {
-        $actual = $target = null;
+        $actual = $target = $baseline = null;
+        $lower = $goal['lower'];
+        $measure = $goal['measure'];
+        $symbol = $goal['symbol'];
         foreach ($goal['annual'] as $a) {
             if ($a['year'] === $year) {
                 $target = $a['target'];
                 $actual = $a['actual'];
+                $baseline = $a['baseline'];
+                $lower = $a['lower'];
+                $measure = $a['measure'];
+                $symbol = $a['symbol'];
             }
         }
-        $progress = $actual === null || $target === null || $target === $goal['baseline']
+        $progress = $actual === null || $target === null || $baseline === null || $target === $baseline
             ? null
-            : (int) round(($actual - $goal['baseline']) * 100 / ($target - $goal['baseline']));
+            : (int) round(($actual - $baseline) * 100 / ($target - $baseline));
 
-        return ['actual' => $actual, 'progress' => $progress, 'target' => $target];
+        return ['actual' => $actual, 'progress' => $progress, 'target' => $target, 'lower' => $lower, 'measure' => $measure, 'symbol' => $symbol];
     }
 
     /** @param  list<float>  $values */
@@ -260,6 +272,16 @@ final class PlanningState
      */
     public static function stakeStatus(array $state, array $stake, int $year): string
     {
+        return self::stakeResult($state, $stake, $year)['status'];
+    }
+
+    /**
+     * @param  State  $state
+     * @param  Stake  $stake
+     * @return array{actual:float|null,target:float|null,status:string}
+     */
+    public static function stakeResult(array $state, array $stake, int $year): array
+    {
         $goal = null;
         foreach ($state['goals'] as $g) {
             if ($g['id'] === $stake['goalId']) {
@@ -267,7 +289,7 @@ final class PlanningState
             }
         }
         if ($goal === null) {
-            return 'Unreported';
+            return ['actual' => null, 'target' => null, 'status' => 'Unreported'];
         }
         $linked = $stake['source'] === 'Objective';
         $values = [];
@@ -276,7 +298,7 @@ final class PlanningState
             $result = self::annualResult($goal, $year);
             $actual = $result['actual'];
             $target = $result['target'];
-            $lower = $goal['lower'];
+            $lower = $result['lower'];
         } else {
             foreach ($state['stakeholders']['readings'] as $r) {
                 if ($r['stakeId'] === $stake['id'] && (int) substr($r['date'], 0, 4) === $year) {
@@ -292,10 +314,10 @@ final class PlanningState
             $lower = $stake['lower'];
         }
         if ($actual === null || $target === null) {
-            return 'Unreported';
+            return ['actual' => $actual, 'target' => $target, 'status' => 'Unreported'];
         }
         $gap = round(($lower ? $target - $actual : $actual - $target) * 1e8) / 1e8;
 
-        return $gap >= 0 ? 'Met' : 'Shortfall';
+        return ['actual' => $actual, 'target' => $target, 'status' => $gap >= 0 ? 'Met' : 'Shortfall'];
     }
 }

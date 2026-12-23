@@ -214,6 +214,8 @@ export type StakeCommitment = {
     measure: string;
     symbol: string;
     target: number | null;
+    actual: number | null;
+    year: number;
     status: string;
     lastReading: StakeReadingItem | null;
     readings: StakeReadingItem[];

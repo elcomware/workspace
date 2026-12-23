@@ -11,7 +11,7 @@ use Modules\Strategy\Models\Objective;
  * Request-local, organisation-scoped indicator metadata and canonical evidence.
  * Pass explicitly to downstream readers; never cache across users or requests.
  *
- * @phpstan-type Row array{id:string,start:string,end:string,source:string,reducer:string,actual:string|null,numerator:string|null,denominator:string|null,expected:int,received:int,pending:int,returned:int,overdue:bool,recorded_by:int|null,note:string}
+ * @phpstan-type Row array{id:string,start:string,end:string,source:string,reducer:string,actual:string|null,numerator:string|null,denominator:string|null,scalar_sum:string|null,scalar_count:int,expected:int,received:int,pending:int,returned:int,overdue:bool,recorded_by:int|null,note:string}
  */
 final readonly class IndicatorReportingSnapshot
 {

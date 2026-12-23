@@ -192,10 +192,15 @@ export function KpiDetailPanel({
                                     {fmtDate(formatter, window.end)}
                                 </small>
                                 <small>
-                                    {t(':received / :expected validated', {
-                                        received: window.received,
-                                        expected: window.expected,
-                                    })}
+                                    {t(
+                                        window.source === 'contribution'
+                                            ? ':received / :expected validated'
+                                            : ':received / :expected recorded',
+                                        {
+                                            received: window.received,
+                                            expected: window.expected,
+                                        },
+                                    )}
                                     {' · '}
                                     {t('Pending')}: {window.pending}
                                     {' · '}

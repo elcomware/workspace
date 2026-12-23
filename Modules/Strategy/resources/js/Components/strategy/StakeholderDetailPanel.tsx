@@ -127,7 +127,8 @@ export function StakeholderDetailPanel({
                                         />
                                     </div>
                                     <small className="dir-muted">
-                                        {st.measure || st.goalTitle} · Target{' '}
+                                        {st.measure || st.goalTitle} ·{' '}
+                                        {t('Target')}{' '}
                                         {fmtNum(
                                             formatter,
                                             st.target,
@@ -137,10 +138,22 @@ export function StakeholderDetailPanel({
                                             ? ' · Measured directly'
                                             : ' · Pulled from objective'}
                                     </small>
+                                    <div className="dir-spark-meta">
+                                        <span>
+                                            {t('Annual result')} · {st.year}
+                                        </span>
+                                        <strong className="dir-num">
+                                            {fmtNum(
+                                                formatter,
+                                                st.actual,
+                                                st.symbol,
+                                            )}
+                                        </strong>
+                                    </div>
                                     {st.lastReading ? (
                                         <div className="dir-spark-meta">
                                             <span className="dir-num">
-                                                Latest:{' '}
+                                                {t('Latest reading')}:{' '}
                                                 <b>
                                                     {fmtNum(
                                                         formatter,

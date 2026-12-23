@@ -46,7 +46,7 @@ export type DataColumn<T> = {
     key: string;
     label: string;
     /** Plain value: used for search, sort, value filters and CSV export. */
-    value: (row: T) => string | number;
+    value: (row: T) => string | number | null;
     render?: (row: T) => ReactNode;
     /** Offer a tick-box value filter for this column. */
     filter?: boolean;
@@ -528,7 +528,7 @@ export function RowMenu({
 
 /* ----------------------------------------------------------------- table */
 
-type Entry<T> = { row: T; cells: (string | number)[]; hay: string };
+type Entry<T> = { row: T; cells: (string | number | null)[]; hay: string };
 
 function TableToolbar({
     host,
@@ -728,8 +728,10 @@ export function DataTable<T extends { id: RowId }>({
         const dir = q.sort.dir === 'asc' ? 1 : -1;
         const byRow = new Map(entries.map((e) => [e.row, e.cells[ci]]));
         return [...filtered].sort((a, b) => {
-            const l = byRow.get(a) ?? '';
-            const r = byRow.get(b) ?? '';
+            const l = byRow.get(a) ?? null;
+            const r = byRow.get(b) ?? null;
+            if (l === null || r === null)
+                return l === r ? 0 : l === null ? 1 : -1;
             return (
                 dir *
                 (typeof l === 'number' && typeof r === 'number'

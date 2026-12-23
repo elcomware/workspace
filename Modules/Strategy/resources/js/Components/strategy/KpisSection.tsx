@@ -90,7 +90,7 @@ export function KpisSection({
             key: 'actual',
             label: t('Actual / Target'),
             align: 'right',
-            value: (r) => r.actual ?? -1,
+            value: (r) => r.actual,
             render: (r) => (
                 <div className="dir-reading-cell">
                     <strong className="dir-num">

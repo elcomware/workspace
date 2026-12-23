@@ -66,7 +66,7 @@ final class AuthoritativeIndicatorReadings
      * Query count is independent of indicators, windows and allocation count.
      *
      * @param  list<int>  $indicatorIds
-     * @return array<int,list<array{id:string,start:string,end:string,source:string,reducer:string,actual:string|null,numerator:string|null,denominator:string|null,expected:int,received:int,pending:int,returned:int,overdue:bool,recorded_by:int|null,note:string}>>
+     * @return array<int,list<array{id:string,start:string,end:string,source:string,reducer:string,actual:string|null,numerator:string|null,denominator:string|null,scalar_sum:string|null,scalar_count:int,expected:int,received:int,pending:int,returned:int,overdue:bool,recorded_by:int|null,note:string}>>
      */
     public function series(int $organizationId, array $indicatorIds, ?string $start = null, ?string $end = null): array
     {
@@ -120,12 +120,17 @@ final class AuthoritativeIndicatorReadings
                 while (isset($remaining[$position]) && $remaining[$position]->period_end->toDateString() <= $last) {
                     $window[] = $remaining[$position++];
                 }
-                $row = ['id' => 'source-'.$policy->id, 'start' => $first, 'end' => $last, 'source' => $policy->source, 'reducer' => $policy->reducer, 'actual' => null, 'numerator' => null, 'denominator' => null, 'expected' => 1, 'received' => 0, 'pending' => 0, 'returned' => 0, 'overdue' => false, 'recorded_by' => null, 'note' => ''];
+                $row = ['id' => 'source-'.$policy->id, 'start' => $first, 'end' => $last, 'source' => $policy->source, 'reducer' => $policy->reducer, 'actual' => null, 'numerator' => null, 'denominator' => null, 'scalar_sum' => null, 'scalar_count' => 0, 'expected' => 1, 'received' => 0, 'pending' => 0, 'returned' => 0, 'overdue' => false, 'recorded_by' => null, 'note' => ''];
                 if ($policy->source === 'manual' && $window !== []) {
-                    $row['actual'] = $this->reduce($policy->reducer, array_map(static fn (Measurement $m): string => $m->actual, $window));
+                    $values = array_map(static fn (Measurement $m): string => $m->actual, $window);
+                    $row['actual'] = $this->reduce($policy->reducer, $values);
+                    $row['scalar_sum'] = $this->reduce('sum', $values);
+                    $row['scalar_count'] = count($values);
                     $row['received'] = 1;
                 } elseif ($policy->source === 'key_result' && $kr->has($policy->id)) {
                     $row['actual'] = (string) BigDecimal::of((string) $kr->get($policy->id))->toScale(6);
+                    $row['scalar_sum'] = $row['actual'];
+                    $row['scalar_count'] = 1;
                     $row['received'] = 1;
                 } elseif ($policy->source === 'contribution') {
                     $row['expected'] = (int) $allocations->get($policy->id, 0);
@@ -157,6 +162,8 @@ final class AuthoritativeIndicatorReadings
                             $row['received'] = count($values);
                             if ($row['received'] === $row['expected']) {
                                 $row['actual'] = $this->reduce($policy->reducer, $values);
+                                $row['scalar_sum'] = $row['actual'];
+                                $row['scalar_count'] = 1;
                             }
                         }
                     }
@@ -173,12 +180,12 @@ final class AuthoritativeIndicatorReadings
         return $series;
     }
 
-    /** @return array{id:string,start:string,end:string,source:string,reducer:string,actual:string|null,numerator:string|null,denominator:string|null,expected:int,received:int,pending:int,returned:int,overdue:bool,recorded_by:int|null,note:string} */
+    /** @return array{id:string,start:string,end:string,source:string,reducer:string,actual:string|null,numerator:string|null,denominator:string|null,scalar_sum:string|null,scalar_count:int,expected:int,received:int,pending:int,returned:int,overdue:bool,recorded_by:int|null,note:string} */
     private function manualRow(Measurement $measurement): array
     {
         $date = $measurement->period_end->toDateString();
 
-        return ['id' => 'manual-'.$measurement->id, 'start' => $date, 'end' => $date, 'source' => 'manual', 'reducer' => 'latest', 'actual' => $measurement->actual, 'numerator' => null, 'denominator' => null, 'expected' => 1, 'received' => 1, 'pending' => 0, 'returned' => 0, 'overdue' => false, 'recorded_by' => $measurement->recorded_by, 'note' => $measurement->note ?? ''];
+        return ['id' => 'manual-'.$measurement->id, 'start' => $date, 'end' => $date, 'source' => 'manual', 'reducer' => 'latest', 'actual' => $measurement->actual, 'numerator' => null, 'denominator' => null, 'scalar_sum' => $measurement->actual, 'scalar_count' => 1, 'expected' => 1, 'received' => 1, 'pending' => 0, 'returned' => 0, 'overdue' => false, 'recorded_by' => $measurement->recorded_by, 'note' => $measurement->note ?? ''];
     }
 
     /** @param list<int> $policyIds
