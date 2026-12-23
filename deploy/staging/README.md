@@ -65,7 +65,8 @@ the required configuration contract; credentials, host and origin are intentiona
 | DB_DATABASE                                                 | workspace_staging                                                               |
 | DB_HOST/PORT/USERNAME/PASSWORD                              | Dedicated staging host, port and identity from approved secret store            |
 | DB_URL / DB_SSLMODE                                         | Unset / verify-full (trust and verify the CA via operator-installed root)       |
-| SESSION_DRIVER / SESSION_ENCRYPT                            | database or redis / true                                                        |
+| SESSION_DRIVER / SESSION_ENCRYPT                            | database / true                                                                 |
+| SESSION_CONNECTION / SESSION_TABLE                          | pgsql / sessions                                                                |
 | SESSION_SECURE_COOKIE / SESSION_HTTP_ONLY                   | true / true                                                                     |
 | SESSION_SAME_SITE / SESSION_PATH / SESSION_DOMAIN           | lax / / / unset or null                                                         |
 | CACHE_STORE / QUEUE_CONNECTION / REDIS_CLIENT               | redis / redis / predis                                                          |
@@ -80,9 +81,12 @@ the required configuration contract; credentials, host and origin are intentiona
 | LOG_CHANNEL                                                 | staging-discard until a safe redacted application logging channel is approved   |
 
 The included guard refuses unexpected raw and effective database, runtime, cache, transport and queue
-configuration, then calls the application's production preflight. The guard cannot
-validate actual TLS, enforce network ACLs, confirm mail sink isolation or identify a
-production host; operator verification is mandatory. The staging database name differs
+configuration, then calls the application's production preflight. It also requires
+the effective default disk to be local and the configured Google, HubSpot, GitHub,
+Slack bot, cloud storage and external mail providers to be disabled or empty, even
+when config is cached. This does not read tenant connections (including stored Slack
+webhooks), test egress, verify actual TLS or identify a production host. Keep staging
+data synthetic, external egress blocked and SMTP restricted to the verified sink. The staging database name differs
 from the freshcheck database intentionally: this is a production-mode configuration
 rehearsal, not permission to bypass the freshcheck storage guard. Never run destructive
 database Artisan commands here. Rehearsal data must be purpose-built synthetic data.
@@ -176,10 +180,16 @@ and route caches may contain secrets, so per-container protected tmpfs is intent
 After an approved backup, migration and smoke sequence below, and only with an
 approved private staging host, start the exact compose candidate. A FPM socket
 healthcheck is not proof of app health; check HTTPS /up and dependency canaries.
-Mail and default workers are separate. The scheduler is intentionally not enabled
-until the actual release schedule has been reviewed (personal task recurrence is
-registered). Elect a single scheduler owner, verify a synthetic recurrence and
-never start one scheduler per web replica.
+Mail and default workers are separate. The optional `scheduler` profile is off
+during ordinary startup. After the exact candidate's `schedule:list` confirms only
+approved work (personal task recurrence currently runs hourly), elect one scheduler
+for this database and Redis namespace. For container staging only, start the
+dedicated service with `docker compose --profile scheduler up -d scheduler`.
+Its fixed name prevents scaling or duplicating it on the same Docker host; still
+check for another host, native timer or operator scheduler on the same data.
+Verify an eligible synthetic recurrence is scheduled, processed by the default
+worker and not duplicated after restart. Do not start a personal-calendar worker
+or enable any provider during this isolated rehearsal.
 
 ## 4. Native Linux mode
 

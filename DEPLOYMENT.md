@@ -15,8 +15,8 @@ APP_KEY stable and escrow it in a restricted recovery system; configuration cach
 secrets and need appropriate protections too.
 
 Set production/debug-off; use the exact public HTTPS origin as APP_URL (no path or trailing slash).
-Use Secure, HttpOnly, SameSite=Lax, host-only and encrypted sessions (database or Redis; scope path
-`/`). Keep HTTP port traffic out of the application and only expose `public/`. Set `MAIL_MAILER=smtp`
+Use Secure, HttpOnly, SameSite=Lax, host-only and encrypted sessions (database; scope path
+`/`). Redis remains required for cache and queues. The account session list and removal controls require the database session store; use the configured PostgreSQL connection and migrated sessions table. Verify individual and bulk removal in separate nonremembered browser sessions. Remembered sign-ins may create a new session and already-authorized requests may finish; session removal alone does not revoke those credentials. Keep HTTP port traffic out of the application and only expose `public/`. Set `MAIL_MAILER=smtp`
 and a real relay/sender; do not use the log mailer for bearer links. For the current local-disk storage
 binding, mount private and public media durably under the paths below. See deployment checks before
 mutating data. Use a separate migration identity if possible.
@@ -90,6 +90,7 @@ Log method, fixed route template, status, opaque request ID and duration only:
 | `GET /portal/invitations/{token}`                                              | `/portal/invitations/{token}` |
 | `GET /reset-password/{token}`, `POST /reset-password`, `POST /forgot-password` | Matched route template only   |
 | `GET /email/verify/{id}/{hash}` (query contains signature)                     | `/email/verify/{id}/{hash}`   |
+| `DELETE /settings/sessions/{sessionId}`                                        | Matched route template only   |
 
 Use an unmistakable synthetic sentinel and confirm it is absent from all request/error traces,
 including rejected/malformed paths; test redirects and failures too. Do not capture request bodies on the token-free `GET/POST /portal/invitation`, or the linked sign-in
@@ -115,8 +116,9 @@ grace exceeds the longest job, and worker reload during releases is graceful. Ch
 cache delivers `queue:restart` signals and replace/restart worker processes on release switch.
 Monitor queue depth/age, worker heartbeat, failures and safe retries; do not replay failed
 invitations blindly. Add workers for exports/imports only when workloads actually use them. Run
-`schedule:list`; the current app has no scheduled tasks. Configure a single elected scheduler and
-monitor it when tasks are introduced, not as a substitute for workers.
+`schedule:list` against the exact candidate: personal recurring to-dos register an hourly task that
+hands work to the default queue. Review the scheduled tasks, elect one scheduler per data and cache
+target, and monitor both scheduling and worker execution.
 
 Private media lives in `storage/app/private`; published media in `storage/app/public`. Expose
 only `public/storage` to the latter (`storage:link`); verify permissions and persistent volumes.

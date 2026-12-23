@@ -7,6 +7,7 @@ fail() { printf '%s\n' "$1" >&2; exit 2; }
 [ "${APP_ENV:-}" = production ] && [ "${APP_DEBUG:-}" = false ] || fail 'Production-mode staging required.'
 [ "${DB_CONNECTION:-}" = pgsql ] && [ "${DB_DATABASE:-}" = workspace_staging ] && [ -z "${DB_URL:-}" ] || fail 'Dedicated staging PostgreSQL database required.'
 [ "${DB_SSLMODE:-}" = verify-full ] || fail 'Verified PostgreSQL TLS required.'
+[ "${SESSION_DRIVER:-}" = database ] || fail 'Database session driver required for account session management.'
 [ -n "${DB_HOST:-}" ] && [ -n "${DB_USERNAME:-}" ] && [ -n "${DB_PASSWORD:-}" ] || fail 'Explicit staging DB identity required.'
 [ "${REDIS_CLIENT:-}" = predis ] && [ "${CACHE_STORE:-}" = redis ] && [ "${QUEUE_CONNECTION:-}" = redis ] || fail 'Private Predis/cache/queue required.'
 case "${REDIS_URL:-}" in rediss://*) ;; *) fail 'Explicit TLS Redis URL required.';; esac

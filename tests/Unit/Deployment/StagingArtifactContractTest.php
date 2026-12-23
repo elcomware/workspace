@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Support\Arr;
 use Symfony\Component\Process\Process;
 use Symfony\Component\Yaml\Yaml;
 
@@ -115,5 +116,95 @@ it('separates the container fastcgi socket from data-network peers and pins both
         ->not->toContain('listen = 9000');
     foreach (['Dockerfile.runtime', 'Dockerfile.edge'] as $file) {
         expect(file_get_contents($root.'/'.$file))->toContain('ARG RELEASE_SHA256', 'sha256sum -c -', 'org.elcomware.workspace.archive-sha256');
+    }
+});
+
+it('keeps the container scheduler opt-in and on the same isolated runtime as its workers', function (): void {
+    $root = dirname(__DIR__, 3).'/deploy/staging';
+    $services = Yaml::parseFile($root.'/container/compose.yaml')['services'];
+    $scheduler = $services['scheduler'];
+    expect($scheduler['profiles'])->toBe(['scheduler'])
+        ->and($scheduler['container_name'])->toBe('workspace-staging-scheduler')
+        ->and($scheduler['command'])->toBe(['php', 'artisan', 'schedule:work', '--no-interaction'])
+        ->and(array_key_exists('ports', $scheduler))->toBeFalse()
+        ->and(array_key_exists('privileged', $scheduler))->toBeFalse();
+    foreach (['image', 'env_file', 'user', 'read_only', 'cap_drop', 'security_opt', 'init', 'restart', 'stop_grace_period', 'tmpfs', 'volumes', 'networks'] as $key) {
+        expect($scheduler[$key])->toBe($services['worker'][$key]);
+    }
+    expect(file_get_contents($root.'/native/workspace-staging-scheduler.service'))->toContain('ExecStart=/usr/bin/php artisan schedule:run')
+        ->and(file_get_contents($root.'/native/workspace-staging-scheduler.timer'))->toContain('Persistent=false');
+});
+
+it('rejects external storage or providers in effective cached staging configuration without disclosing settings', function (): void {
+    $root = dirname(__DIR__, 3);
+    $dir = sys_get_temp_dir().'/workspace-staging-effective-'.bin2hex(random_bytes(10));
+    mkdir($dir, 0700);
+    $cache = $dir.'/config.php';
+    $packages = $dir.'/packages.php';
+    $services = $dir.'/services.php';
+    $env = [
+        'WORKSPACE_STAGING_GUARD' => 'staging-only', 'APP_ENV' => 'production', 'APP_DEBUG' => 'false',
+        'APP_URL' => 'https://staging.test', 'APP_KEY' => 'base64:'.base64_encode(random_bytes(32)),
+        'APP_CONFIG_CACHE' => $cache, 'APP_PACKAGES_CACHE' => $packages, 'APP_SERVICES_CACHE' => $services,
+        'DB_CONNECTION' => 'pgsql', 'DB_DATABASE' => 'workspace_staging', 'DB_SSLMODE' => 'verify-full',
+        'DB_HOST' => '127.0.0.1', 'DB_PORT' => '1', 'DB_USERNAME' => 'synthetic', 'DB_PASSWORD' => 'test-only', 'DB_URL' => '',
+        'SESSION_DRIVER' => 'database', 'SESSION_CONNECTION' => 'pgsql', 'SESSION_TABLE' => 'sessions',
+        'REDIS_CLIENT' => 'predis', 'CACHE_STORE' => 'redis', 'REDIS_URL' => 'rediss://127.0.0.1:1',
+        'REDIS_PREFIX' => 'workspace-staging:test:redis:', 'CACHE_PREFIX' => 'workspace-staging:test:cache:',
+        'REDIS_CACHE_CONNECTION' => 'cache', 'REDIS_QUEUE_CONNECTION' => 'default',
+        'QUEUE_CONNECTION' => 'redis', 'REDIS_QUEUE' => 'default', 'REDIS_QUEUE_RETRY_AFTER' => '90',
+        'MAIL_MAILER' => 'smtp', 'STAGING_MAIL_SINK_CONFIRMED' => 'yes',
+        'MAIL_HOST' => '127.0.0.1', 'MAIL_PORT' => '1', 'MAIL_SCHEME' => 'smtp', 'MAIL_USERNAME' => '', 'MAIL_PASSWORD' => '', 'MAIL_URL' => '',
+        'BROADCAST_CONNECTION' => 'null', 'LOG_CHANNEL' => 'staging-discard', 'INERTIA_SSR_ENABLED' => 'false',
+        'FILESYSTEM_DISK' => 'local', 'WORKSPACE_GOOGLE_CALENDAR_ENABLED' => 'false',
+        'WORKSPACE_HUBSPOT_COMPANY_PREVIEW_ENABLED' => 'false', 'GITHUB_CI_ENABLED' => 'false', 'GITHUB_CI_BINDINGS' => '{}',
+    ];
+    foreach ([
+        'WORKSPACE_GOOGLE_CALENDAR_EVENT_NAMESPACE', 'WORKSPACE_GOOGLE_CALENDAR_CLIENT_ID',
+        'WORKSPACE_GOOGLE_CALENDAR_CLIENT_SECRET', 'WORKSPACE_GOOGLE_CALENDAR_REDIRECT_URI',
+        'WORKSPACE_GOOGLE_CLIENT_ID', 'WORKSPACE_GOOGLE_CLIENT_SECRET', 'WORKSPACE_GOOGLE_REDIRECT_URI',
+        'WORKSPACE_HUBSPOT_CLIENT_ID', 'WORKSPACE_HUBSPOT_CLIENT_SECRET', 'WORKSPACE_HUBSPOT_REDIRECT_URI',
+        'GITHUB_CI_APP_PRIVATE_KEY_FILE', 'SLACK_BOT_USER_OAUTH_TOKEN', 'POSTMARK_API_KEY', 'RESEND_API_KEY',
+        'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY',
+    ] as $key) {
+        $env[$key] = '';
+    }
+    $run = fn (array $args): Process => (new Process([PHP_BINARY, ...$args], $root, $env, timeout: 15))->mustRun();
+    $guard = fn (): Process => new Process([PHP_BINARY, $root.'/deploy/staging/bin/workspace-check-effective.php'], $root, $env, timeout: 15);
+    try {
+        $uncached = $guard();
+        expect($uncached->run())->toBe(0)->and($uncached->getOutput())->toContain('No connection attempted.');
+        $run(['artisan', 'config:cache', '--no-interaction']);
+        $good = require $cache;
+        expect($guard()->run())->toBe(0);
+        $privateMarker = 'PRIVATE-CONFIG-DO-NOT-OUTPUT';
+        foreach ([
+            ['session.driver', 'redis', 'session driver'],
+            ['session.connection', 'other_database', 'session driver'],
+            ['session.table', 'other_sessions', 'session driver'],
+            ['filesystems.default', 's3', 'local storage'],
+            ['integrations-google-calendar.enabled', true, 'outbound integration configuration'],
+            ['integrations-google.client_secret', $privateMarker, 'outbound integration configuration'],
+            ['integrations-hubspot.company_preview_enabled', true, 'outbound integration configuration'],
+            ['integrations-github-ci.bindings', ['synthetic' => $privateMarker], 'outbound integration configuration'],
+            ['services.slack.notifications.bot_user_oauth_token', $privateMarker, 'outbound integration configuration'],
+            ['filesystems.disks.s3.secret', $privateMarker, 'outbound integration configuration'],
+        ] as [$setting, $value, $failure]) {
+            $cached = $good;
+            Arr::set($cached, $setting, $value);
+            file_put_contents($cache, '<?php return '.var_export($cached, true).';');
+            $check = $guard();
+            expect($check->run())->toBe(2)
+                ->and($check->getErrorOutput())->toBe("Effective staging configuration rejected: {$failure}.\n")
+                ->and($check->getOutput())->toBeEmpty()
+                ->and($check->getErrorOutput())->not->toContain($privateMarker);
+        }
+    } finally {
+        foreach ([$cache, $packages, $services, $dir.'/modules.php'] as $file) {
+            if (is_file($file)) {
+                unlink($file);
+            }
+        }
+        rmdir($dir);
     }
 });

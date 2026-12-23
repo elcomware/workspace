@@ -72,6 +72,13 @@ class ProductionPreflightTest extends TestCase
         $this->assertStringContainsString('Effective configuration passed; the deployment itself is not verified.', $output);
         $this->assertStringNotContainsString(base64_encode(str_repeat('k', 32)), $output);
 
+        foreach (['redis', 'array', 'file'] as $driver) {
+            config(['session.driver' => $driver]);
+            $this->assertSame(1, Artisan::call('workspace:production-preflight', $parameters));
+            $this->assertStringContainsString('FAIL: Database session driver supports account revocation', Artisan::output());
+        }
+        config(['session.driver' => 'database']);
+
         foreach (['workspace.public_registration', 'workspace.web_organization_creation'] as $flag) {
             config([$flag => true]);
             $this->assertSame(1, Artisan::call('workspace:production-preflight', $parameters));
