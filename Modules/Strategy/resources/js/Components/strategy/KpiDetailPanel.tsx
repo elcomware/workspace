@@ -9,6 +9,7 @@ import { Panel } from '@/components/v11/Panel';
 import { PersonChip } from '@/components/v11/PersonChip';
 import { Chart } from '@/components/v11/charts';
 import { StatusPill } from './StatusPill';
+import { IndicatorSourceForm } from './IndicatorSourceForm';
 import { fmtDate, fmtNum, type DirectionData, type KpiItem } from './types';
 
 function directionLabel(dir: string): string {
@@ -31,6 +32,7 @@ export function KpiDetailPanel({
     const [date, setDate] = useState(data.today);
     const [value, setValue] = useState('');
     const [note, setNote] = useState('');
+    const [configure, setConfigure] = useState(false);
 
     const series = kpi.measurements.slice(-12);
     const categories = series.map((m) => m.date.slice(0, 7));
@@ -39,12 +41,19 @@ export function KpiDetailPanel({
 
     const canRecord = data.canManage || kpi.ownerId === data.me;
     const sourceWindows = kpi.sourceWindows;
-    const automated = sourceWindows.some(
+    const ratioYear = sourceWindows.some(
         (window) =>
-            window.source !== 'manual' &&
-            window.start <= date &&
-            date <= window.end,
+            window.reducer === 'ratio' &&
+            window.start.slice(0, 4) === date.slice(0, 4),
     );
+    const automated =
+        ratioYear ||
+        sourceWindows.some(
+            (window) =>
+                window.source !== 'manual' &&
+                window.start <= date &&
+                date <= window.end,
+        );
     const sourceLabel = (source: string) =>
         source === 'key_result'
             ? t('Key result source')
@@ -160,6 +169,23 @@ export function KpiDetailPanel({
                 <p className="dir-muted">{t('No recorded readings yet.')}</p>
             )}
 
+            {data.canManage && Object.keys(kpi.allowedSources).length > 0 && (
+                <div className="dir-stack-sm">
+                    {!configure && (
+                        <Button size="sm" onClick={() => setConfigure(true)}>
+                            {t('Configure reporting source')}
+                        </Button>
+                    )}
+                    {configure && (
+                        <IndicatorSourceForm
+                            key={kpi.id}
+                            kpi={kpi}
+                            base={base}
+                            onClose={() => setConfigure(false)}
+                        />
+                    )}
+                </div>
+            )}
             {sourceWindows.length > 0 && (
                 <div className="dir-spark-wrap">
                     <span className="dir-eyebrow">
@@ -248,7 +274,9 @@ export function KpiDetailPanel({
                     {automated && (
                         <small role="status">
                             {t(
-                                'This date uses a configured result source. Record evidence in that source instead.',
+                                ratioYear
+                                    ? 'Ratio results need a separate indicator from scalar readings.'
+                                    : 'This date uses a configured result source. Record evidence in that source instead.',
                             )}
                         </small>
                     )}

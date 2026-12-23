@@ -118,6 +118,7 @@ export type IndicatorSourceWindow = {
     start: string;
     end: string;
     source: string;
+    reducer: string;
     expected: number;
     received: number;
     pending: number;
@@ -156,6 +157,7 @@ export type KpiItem = {
     quarterlyActuals: Record<string, number | null>;
     measurements: KpiReading[];
     sourceWindows: IndicatorSourceWindow[];
+    allowedSources: Record<string, string[]>;
 };
 
 export type DeliveryProjectHealth = {

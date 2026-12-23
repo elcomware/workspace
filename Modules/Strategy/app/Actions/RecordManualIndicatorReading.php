@@ -40,6 +40,12 @@ final class RecordManualIndicatorReading
                 throw ValidationException::withMessages(['date' => __('This date uses a configured result source. Record evidence in that source instead.')]);
             }
 
+            $year = substr($date, 0, 4);
+            if (IndicatorSourcePeriod::query()->where('organization_id', $organization->id)->where('indicator_id', $indicatorId)
+                ->where('reducer', 'ratio')->whereDate('period_start', '>=', $year.'-01-01')->whereDate('period_end', '<=', $year.'-12-31')->exists()) {
+                throw ValidationException::withMessages(['date' => __('Ratio results need a separate indicator from scalar readings.')]);
+            }
+
             $payload = ['actual' => $value, 'note' => $note, 'recorded_by' => $member->id, 'recorded_at' => now()];
             if ($clearEvidence) {
                 $payload['evidence_id'] = null;

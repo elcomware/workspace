@@ -376,8 +376,9 @@ final class DirectionDashboardData
                         'by' => $row['recorded_by'] === null ? null : ($memberNames[$row['recorded_by']] ?? 'Member'),
                         'source' => $row['source'],
                     ], array_filter($series, static fn (array $row): bool => $row['actual'] !== null && $row['end'] <= $reporting->asOf && (int) substr($row['end'], 0, 4) === $objYear))),
+                    'allowedSources' => $canManage ? IndicatorSourceCompatibility::available($ind, $objYear, $series) : [],
                     'sourceWindows' => array_values(array_map(static fn (array $row): array => [
-                        'id' => $row['id'], 'start' => $row['start'], 'end' => $row['end'], 'source' => $row['source'],
+                        'id' => $row['id'], 'start' => $row['start'], 'end' => $row['end'], 'source' => $row['source'], 'reducer' => $row['reducer'],
                         'expected' => $row['expected'], 'received' => $row['received'], 'pending' => $row['pending'],
                         'returned' => $row['returned'], 'actual' => $row['actual'] === null ? null : (float) $row['actual'], 'overdue' => $row['overdue'],
                     ], array_filter($series, static fn (array $row): bool => str_starts_with($row['id'], 'source-')))),

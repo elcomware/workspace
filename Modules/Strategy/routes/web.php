@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Modules\Strategy\Http\Controllers\ContributionController;
+use Modules\Strategy\Http\Controllers\IndicatorSourceController;
 use Modules\Strategy\Http\Controllers\InitiativeController;
 use Modules\Strategy\Http\Controllers\KpiController;
 use Modules\Strategy\Http\Controllers\ObjectiveController;
@@ -41,6 +42,8 @@ Route::middleware(['auth', 'verified', 'org.member'])
         // KPI library, readings & CSV import
         Route::post('/kpis', [KpiController::class, 'store'])->name('kpis.store');
         Route::put('/kpis/{kpi}', [KpiController::class, 'update'])->whereNumber('kpi')->name('kpis.update');
+        Route::get('/kpis/{kpi}/source-choices', [IndicatorSourceController::class, 'choices'])->whereNumber('kpi')->name('kpis.sources.choices');
+        Route::post('/kpis/{kpi}/source-periods', [IndicatorSourceController::class, 'store'])->whereNumber('kpi')->name('kpis.sources.store');
         Route::post('/kpis/{kpi}/readings', [KpiController::class, 'storeReading'])->whereNumber('kpi')->name('kpis.readings.store');
         Route::post('/kpis/import', [KpiController::class, 'importCsv'])->name('kpis.import');
 

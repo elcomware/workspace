@@ -292,6 +292,23 @@ final class ContributionWorkspace
             $entryDefinition = $entryDefinitions->get($e->definition_id) ?? throw new \LogicException('Missing scoped definition.');
             $checkins[] = ['id' => $e->id, 'definition_id' => $e->definition_id, 'definition' => $this->definitionData($entryDefinition), 'revision' => $e->revision, 'status' => $e->status, 'period_start' => $e->period_start->toDateString(), 'period_end' => $e->period_end->toDateString(), 'observed_on' => $e->observed_on->toDateString(), 'kind' => $e->getAttribute('kind'), 'value' => $e->value, 'numerator' => $e->numerator, 'denominator' => $e->denominator, 'note' => $e->getAttribute('note'), 'reason' => $e->getAttribute('decision_reason'), 'can_correct' => ($owner || $admin) && $e->revision === (int) $e->getAttribute('last_period_revision') && $e->status !== 'submitted', 'can_decide' => $e->status === 'submitted' && $supervisor && ! $owner && $e->submitted_by !== $member && ! $ownsAt($e->observed_on->toDateString())];
         }
+        $pendingWindows = [];
+        if ($owner || $admin) {
+            $windows = DB::table('indicator_source_allocations as a')
+                ->join('indicator_source_periods as p', fn ($join) => $join->on('p.organization_id', 'a.organization_id')->on('p.id', 'a.source_period_id'))
+                ->where('a.organization_id', $org)->where('a.contribution_id', $id)->whereDate('p.period_end', '<=', now()->toDateString())
+                ->whereNotExists(fn (Builder $q) => $q->selectRaw('1')->from('contribution_checkins as e')
+                    ->whereColumn('e.organization_id', 'a.organization_id')->whereColumn('e.contribution_id', 'a.contribution_id')
+                    ->whereColumn('e.period_start', 'p.period_start')->whereColumn('e.period_end', 'p.period_end'))
+                ->orderBy('p.period_end')->orderBy('p.id')->limit(25)->get(['p.id', 'p.period_start', 'p.period_end', 'a.definition_id']);
+            $pinnedDefinitions = $record->definitions()->where('organization_id', $org)->whereIn('id', $windows->pluck('definition_id'))->where('status', 'validated')->get()->keyBy('id');
+            foreach ($windows as $window) {
+                $pinned = $pinnedDefinitions->get((int) $window->definition_id);
+                if ($pinned instanceof ContributionDefinition) {
+                    $pendingWindows[] = ['id' => (int) $window->id, 'start' => substr((string) $window->period_start, 0, 10), 'end' => substr((string) $window->period_end, 0, 10), 'definition' => $this->definitionData($pinned)];
+                }
+            }
+        }
         $subject = match ($record->scope) {
             'unit' => $facts['structure']->units[$record->unit_id]->name ?? null,
             'team' => $facts['structure']->teams[$record->team_id]->name ?? null,
@@ -303,7 +320,7 @@ final class ContributionWorkspace
             'validated_definition_id' => $validated?->id, 'validated_definition' => $validated === null ? null : $this->definitionData($validated),
             'can_submit' => $isCurrent && $version->status === 'draft' && ($owner || $admin), 'can_revise' => $isCurrent && in_array($version->status, ['draft', 'returned', 'validated'], true) && ($owner || $admin),
             'can_decide' => $version->status === 'submitted' && $supervisor && ! $owner && $version->submitted_by !== $member && ! ($record->scope === 'employee' && $ownsAt($version->starts->toDateString())),
-            'can_checkin' => $validated !== null && ($owner || $admin),
+            'can_checkin' => $validated !== null && ($owner || $admin), 'pending_windows' => $pendingWindows,
             'history' => array_map(fn (ContributionDefinition $d) => $this->definitionData($d), $versions->items()), 'history_total' => $versions->total(), 'history_page' => $versions->currentPage(), 'history_last_page' => $versions->lastPage(),
             'checkins' => $checkins, 'checkin_total' => $entries->total(), 'checkin_page' => $entries->currentPage(), 'checkin_last_page' => $entries->lastPage(),
         ];

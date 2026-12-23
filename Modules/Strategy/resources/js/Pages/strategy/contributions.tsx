@@ -66,6 +66,12 @@ type Checkin = {
     can_decide: boolean;
     can_correct: boolean;
 };
+type PinnedWindow = {
+    id: number;
+    start: string;
+    end: string;
+    definition: Definition;
+};
 type Detail = Definition & {
     id: number;
     scope: string;
@@ -77,6 +83,7 @@ type Detail = Definition & {
     can_revise: boolean;
     can_decide: boolean;
     can_checkin: boolean;
+    pending_windows: PinnedWindow[];
     history: Definition[];
     history_total: number;
     history_page: number;
@@ -636,11 +643,13 @@ function CheckinForm({
     base,
     definition,
     old,
+    window,
     onCancel,
 }: {
     base: string;
     definition: Definition;
     old?: Checkin;
+    window?: PinnedWindow;
     onCancel: () => void;
 }) {
     const { t } = useT();
@@ -648,9 +657,10 @@ function CheckinForm({
         definition_id: definition.definition_id,
         revision: old?.revision ?? 0,
         entry: {
-            period_start: old?.period_start ?? definition.starts,
-            period_end: old?.period_end ?? '',
-            observed_on: old?.observed_on ?? '',
+            period_start:
+                old?.period_start ?? window?.start ?? definition.starts,
+            period_end: old?.period_end ?? window?.end ?? '',
+            observed_on: old?.observed_on ?? window?.end ?? '',
             kind: definition.measurement_kind,
             value: old?.value ?? '',
             numerator: old?.numerator ?? '',
@@ -694,7 +704,7 @@ function CheckinForm({
                         label={t('Period start')}
                         emptyLabel={t('Select date')}
                         value={form.data.entry.period_start}
-                        disabled={!!old}
+                        disabled={!!old || !!window}
                         required
                         onChange={(v) => change('period_start', v)}
                     />
@@ -705,7 +715,7 @@ function CheckinForm({
                         label={t('Period end')}
                         emptyLabel={t('Select date')}
                         value={form.data.entry.period_end}
-                        disabled={!!old}
+                        disabled={!!old || !!window}
                         required
                         onChange={(v) => change('period_end', v)}
                     />
@@ -924,8 +934,9 @@ function DetailView({
     const { t } = useT();
     const fmt = useFormat();
     const [action, setAction] = useState<
-        'revise' | 'decide' | 'checkin' | null
+        'revise' | 'decide' | 'checkin' | 'pinned' | null
     >(null);
+    const [pinned, setPinned] = useState<PinnedWindow | null>(null);
     const [entry, setEntry] = useState<{
         kind: 'decide' | 'correct';
         entry: Checkin;
@@ -935,6 +946,7 @@ function DetailView({
     const close = () => {
         setAction(null);
         setEntry(null);
+        setPinned(null);
     };
     const pages = (kind: 'history' | 'checkin', page: number, last: number) => (
         <div className="dir-row-actions">
@@ -1132,6 +1144,41 @@ function DetailView({
                         {fmt.date(detail.validated_definition.starts)} –{' '}
                         {fmt.date(detail.validated_definition.ends)}
                     </p>
+                    {detail.pending_windows.length > 0 && (
+                        <div className="dir-stack-sm">
+                            <span className="dir-eyebrow">
+                                {t('Reporting windows')}
+                            </span>
+                            {detail.pending_windows.map((window) => (
+                                <div className="dir-spark-meta" key={window.id}>
+                                    <span>
+                                        {fmt.date(window.start)} –{' '}
+                                        {fmt.date(window.end)} · {t('Version')}{' '}
+                                        {window.definition.revision}
+                                    </span>
+                                    <Button
+                                        size="sm"
+                                        onClick={() => {
+                                            close();
+                                            setPinned(window);
+                                            setAction('pinned');
+                                        }}
+                                    >
+                                        {t('Add check-in')}
+                                    </Button>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                    {action === 'pinned' && pinned && (
+                        <CheckinForm
+                            key={pinned.id}
+                            base={path + '/checkins'}
+                            definition={pinned.definition}
+                            window={pinned}
+                            onCancel={close}
+                        />
+                    )}
                     {action === 'checkin' && (
                         <CheckinForm
                             base={path + '/checkins'}
@@ -1144,7 +1191,7 @@ function DetailView({
             <Panel
                 title={t('Check-ins')}
                 description={t(
-                    'Reviewed evidence does not change the strategic indicator automatically.',
+                    'Validated evidence updates an indicator only for its configured source window.',
                 )}
             >
                 {detail.checkins.length === 0 && (
@@ -1345,7 +1392,7 @@ export default function Contributions({
                                 )}
                                 <HelpTip label={t('About evidence')}>
                                     {t(
-                                        'Reviewed evidence does not change the strategic indicator automatically.',
+                                        'Validated evidence updates an indicator only for its configured source window.',
                                     )}
                                 </HelpTip>
                             </div>

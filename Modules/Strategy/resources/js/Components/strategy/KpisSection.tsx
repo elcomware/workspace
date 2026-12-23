@@ -300,6 +300,7 @@ export function KpisSection({
                 end={
                     selected ? (
                         <KpiDetailPanel
+                            key={selected.id}
                             kpi={selected}
                             data={data}
                             base={base}

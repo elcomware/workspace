@@ -20,7 +20,7 @@ use Modules\Strategy\Models\StrategicContribution;
 /** Explicit, immutable authority for one indicator and one reporting window. */
 final class IndicatorSourcePolicies
 {
-    public function __construct(private readonly ContributionScope $scopes, private readonly AuditTrail $audit) {}
+    public function __construct(private readonly ContributionScope $scopes, private readonly AuditTrail $audit, private readonly ContributionReportingWindows $windows = new ContributionReportingWindows) {}
 
     /** @param array<string,mixed> $data */
     public function configure(Organization $organization, Membership $actor, int $indicatorId, array $data): IndicatorSourcePeriod
@@ -65,11 +65,16 @@ final class IndicatorSourcePolicies
             if ($valid['source'] !== 'manual' && Measurement::query()->where('organization_id', $organization->id)->where('indicator_id', $indicatorId)->whereDate('period_end', '>=', $start)->whereDate('period_end', '<=', $end)->exists()) {
                 $this->invalid('This window already has manual readings.');
             }
+            IndicatorSourceCompatibility::assertCompatible($indicator, $year, $valid['source'], $valid['reducer']);
             $allocations = [];
             if ($valid['source'] === 'key_result') {
                 $kr = KeyResult::query()->where('organization_id', $organization->id)->where('objective_id', $indicator->objective_id)->whereKey($valid['key_result_id'])->lockForUpdate()->first();
                 if ($kr === null || $kr->unit !== $indicator->unit || $kr->direction !== $indicator->direction) {
                     $this->invalid('Choose a key result with the same objective, unit and direction.');
+                }
+                if (IndicatorSourcePeriod::query()->where('organization_id', $organization->id)->where('key_result_id', $kr->id)
+                    ->whereDate('period_start', '<=', $end)->whereDate('period_end', '>=', $start)->exists()) {
+                    $this->invalid('This key result already supplies a reporting window.');
                 }
             } elseif ($valid['source'] === 'contribution') {
                 $allocations = $this->allocations($organization, $indicator, array_values(array_map('intval', $valid['definition_ids'])), $valid['reducer'], $start, $end);
@@ -92,7 +97,7 @@ final class IndicatorSourcePolicies
             $this->audit->record($organization, $member, 'strategy.indicator.source.configured', 'indicator_source_period', $period->id, ['indicator_id' => $indicatorId, 'source' => $period->source, 'reducer' => $period->reducer, 'period_start' => $start, 'period_end' => $end, 'allocated' => count($allocations)]);
 
             return $period;
-        });
+        }, 3);
     }
 
     /** @param list<int> $ids
@@ -152,6 +157,13 @@ final class IndicatorSourcePolicies
                 }
             }
         }
+
+        // Reject overlapping/ancestor scopes before acquiring multiple root locks.
+        // Root identities and validated version contents are immutable.
+        $definitionIds = array_column($allocations, 'definition_id', 'contribution_id');
+        StrategicContribution::query()->where('organization_id', $organization->id)->whereIntegerInRaw('id', array_keys($definitionIds))
+            ->orderBy('id')->lockForUpdate()->get();
+        $this->windows->assertUsableMany($organization->id, $definitionIds, $start, $end);
 
         return $allocations;
     }
