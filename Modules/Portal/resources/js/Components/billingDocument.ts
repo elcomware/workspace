@@ -1,13 +1,18 @@
 import { type Formatter } from '@/lib/format';
+import type { Translate } from '@/lib/i18n';
 import { date, type Summary } from './ClientShell';
 
-export type Invoice = {
+type InvoiceIdentity = {
     id: string;
     reference: string;
     issued: string;
     due: string;
-    status: string;
     currency: string;
+};
+
+export type AvailableInvoice = InvoiceIdentity & {
+    amountState: 'legacy';
+    status: string;
     amount: number;
     balance: number;
     lines: {
@@ -24,6 +29,58 @@ export type Invoice = {
     }[];
 };
 
+export type Invoice =
+    | AvailableInvoice
+    | (InvoiceIdentity & {
+          amountState: 'unavailable';
+          status: 'Unavailable';
+          amount: null;
+          balance: null;
+          lines: [];
+          receipts: [];
+      });
+
+// Keep the same per-row cap as the legacy read contract, and refuse
+// an aggregate before a JavaScript cent or subsequent display conversion can
+// become unsafe. Half the safe integer range retains sub-cent float spacing.
+const LEGACY_MAJOR_LIMIT = 100_000_000_000;
+const MAX_AGGREGATE_CENTS = Math.floor(Number.MAX_SAFE_INTEGER / 2);
+
+function legacyCents(value: unknown): number | null {
+    if (
+        typeof value !== 'number' ||
+        !Number.isFinite(value) ||
+        value < 0 ||
+        value >= LEGACY_MAJOR_LIMIT
+    )
+        return null;
+    const cents = Math.round(value * 100);
+    return Number.isSafeInteger(cents) && cents / 100 === value ? cents : null;
+}
+
+export function hasAvailableAmounts(
+    invoice: Invoice,
+): invoice is AvailableInvoice {
+    if (invoice.amountState !== 'legacy') return false;
+    const total = legacyCents(invoice.amount);
+    const balance = legacyCents(invoice.balance);
+    return total !== null && balance !== null && balance <= total;
+}
+
+export function outstandingBalance(
+    invoices: readonly Invoice[],
+): number | null {
+    let sum = 0;
+    for (const invoice of invoices) {
+        if (!hasAvailableAmounts(invoice)) return null;
+        const cents = legacyCents(invoice.balance);
+        if (cents === null || cents > MAX_AGGREGATE_CENTS - sum) return null;
+        sum += cents;
+    }
+    const value = sum / 100;
+    return Math.round(value * 100) === sum ? value : null;
+}
+
 export const money = (formatter: Formatter, value: number, currency: string) =>
     formatter.money(value, currency);
 
@@ -31,8 +88,9 @@ export function billingPages(
     formatter: Formatter,
     issuer: string,
     project: Summary,
-    invoice: Invoice,
-    receipt?: Invoice['receipts'][number],
+    invoice: AvailableInvoice,
+    t: Translate,
+    receipt?: AvailableInvoice['receipts'][number],
 ) {
     const pages: HTMLCanvasElement[] = [];
     const amount = (n: number) => money(formatter, n, invoice.currency);
@@ -80,7 +138,7 @@ export function billingPages(
             365,
         );
         text(
-            receipt ? 'Payment receipt' : 'Invoice',
+            t(receipt ? 'Payment receipt' : 'Invoice'),
             738,
             59,
             31,
@@ -100,7 +158,15 @@ export function billingPages(
         );
         box(56, 1043, 682, 1, '#cfd7dd');
         text(issuer, 56, 1076, 14, muted, 480);
-        text('Page ' + pages.length, 738, 1076, 14, muted, 120, true);
+        text(
+            t('Page :number', { number: formatter.number(pages.length) }),
+            738,
+            1076,
+            14,
+            muted,
+            120,
+            true,
+        );
         y = 194;
     }
     function space(height: number) {
@@ -121,7 +187,9 @@ export function billingPages(
     }
     newPage();
     text(
-        receipt ? 'RECEIVED FROM' : 'BILL TO',
+        t(receipt ? 'Received from' : 'Bill to').toLocaleUpperCase(
+            formatter.locale,
+        ),
         56,
         y,
         13,
@@ -131,7 +199,7 @@ export function billingPages(
         700,
     );
     text(project.client, 56, y + 36, 23, ink, 390, false, 700);
-    text(receipt ? 'Payment date' : 'Issued', 480, y, 14, muted, 109);
+    text(t(receipt ? 'Payment date' : 'Issued'), 480, y, 14, muted, 109);
     text(
         date(formatter, receipt?.paid ?? invoice.issued),
         738,
@@ -141,7 +209,7 @@ export function billingPages(
         156,
         true,
     );
-    text(receipt ? 'Invoice' : 'Due', 480, y + 34, 14, muted, 109);
+    text(t(receipt ? 'Invoice' : 'Due'), 480, y + 34, 14, muted, 109);
     text(
         receipt ? invoice.reference : date(formatter, invoice.due),
         738,
@@ -153,11 +221,11 @@ export function billingPages(
     );
     y += 105;
     if (receipt) {
-        detail('Payment method', receipt.method);
-        detail('Applied to invoice', invoice.reference);
-        banner('Amount applied', amount(receipt.amount));
+        detail(t('Payment method'), receipt.method);
+        detail(t('Applied to invoice'), invoice.reference);
+        banner(t('Amount applied'), amount(receipt.amount));
         text(
-            'This receipt covers the amount applied to this invoice only.',
+            t('This receipt covers the amount applied to this invoice only.'),
             56,
             y,
             15,
@@ -166,11 +234,11 @@ export function billingPages(
     } else {
         const heading = () => {
             box(56, y - 26, 682, 41, '#edf1f3');
-            text('Description', 68, y, 14, muted);
-            text('Qty', 418, y, 14, muted, 65, true);
-            text('Unit price', 541, y, 14, muted, 110, true);
-            text('Tax', 600, y, 14, muted, 50, true);
-            text('Total', 726, y, 14, muted, 121, true);
+            text(t('Description'), 68, y, 14, muted);
+            text(t('Qty'), 418, y, 14, muted, 65, true);
+            text(t('Unit price'), 541, y, 14, muted, 110, true);
+            text(t('Tax'), 600, y, 14, muted, 50, true);
+            text(t('Total'), 726, y, 14, muted, 121, true);
             y += 48;
         };
         heading();
@@ -234,10 +302,10 @@ export function billingPages(
             y += 31;
         }
         space(225);
-        detail('Invoice total incl. tax', amount(invoice.amount));
-        detail('Paid', amount(invoice.amount - invoice.balance));
-        banner('Balance due', amount(invoice.balance));
-        detail('Status', invoice.status);
+        detail(t('Invoice total incl. tax'), amount(invoice.amount));
+        detail(t('Paid'), amount(invoice.amount - invoice.balance));
+        banner(t('Balance due'), amount(invoice.balance));
+        detail(t('Status'), t(invoice.status));
         for (const payment of invoice.receipts)
             detail(
                 date(formatter, payment.paid),

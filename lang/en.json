@@ -4485,5 +4485,21 @@
     "Saved changes are waiting for publication.": "Saved changes are waiting for publication.",
     "Save contact draft": "Save contact draft",
     "Publish contact details": "Publish contact details",
-    "Discard unsaved template changes?": "Discard unsaved template changes?"
+    "Discard unsaved template changes?": "Discard unsaved template changes?",
+    "Payment receipt": "Payment receipt",
+    "Received from": "Received from",
+    "Bill to": "Bill to",
+    "Payment method": "Payment method",
+    "Applied to invoice": "Applied to invoice",
+    "Amount applied": "Amount applied",
+    "This receipt covers the amount applied to this invoice only.": "This receipt covers the amount applied to this invoice only.",
+    "Qty": "Qty",
+    "Invoice total incl. tax": "Invoice total incl. tax",
+    "Balance due": "Balance due",
+    "Part paid": "Part paid",
+    "Outstanding balance unavailable · :currency": "Outstanding balance unavailable · :currency",
+    "Invoice amounts are unavailable. Ask the team for details.": "Invoice amounts are unavailable. Ask the team for details.",
+    "The document preview could not be prepared. The billing details are shown below.": "The document preview could not be prepared. The billing details are shown below.",
+    "Retry preview": "Retry preview",
+    "Document preview loads when JavaScript is available.": "Document preview loads when JavaScript is available."
 }

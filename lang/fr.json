@@ -4485,5 +4485,21 @@
     "Saved changes are waiting for publication.": "Les modifications enregistrées attendent leur publication.",
     "Save contact draft": "Enregistrer le brouillon",
     "Publish contact details": "Publier les coordonnées",
-    "Discard unsaved template changes?": "Ignorer les modifications non enregistrées du modèle ?"
+    "Discard unsaved template changes?": "Ignorer les modifications non enregistrées du modèle ?",
+    "Payment receipt": "Reçu de paiement",
+    "Received from": "Reçu de",
+    "Bill to": "Facturé à",
+    "Payment method": "Mode de paiement",
+    "Applied to invoice": "Affecté à la facture",
+    "Amount applied": "Montant affecté",
+    "This receipt covers the amount applied to this invoice only.": "Ce reçu couvre uniquement le montant affecté à cette facture.",
+    "Qty": "Qté",
+    "Invoice total incl. tax": "Total TTC",
+    "Balance due": "Solde à payer",
+    "Part paid": "Partiellement payée",
+    "Outstanding balance unavailable · :currency": "Solde indisponible · :currency",
+    "Invoice amounts are unavailable. Ask the team for details.": "Les montants sont indisponibles. Contactez l’équipe.",
+    "The document preview could not be prepared. The billing details are shown below.": "L’aperçu n’a pas pu être créé. Les détails figurent ci-dessous.",
+    "Retry preview": "Réessayer l’aperçu",
+    "Document preview loads when JavaScript is available.": "L’aperçu se charge lorsque JavaScript est disponible."
 }

@@ -4,7 +4,11 @@ import { Link } from '@inertiajs/react';
 import { ArrowRight, Eye } from 'lucide-react';
 import { DataTable } from '@/components/v11/DataTable';
 import { date } from '../ClientShell';
-import { money } from '../billingDocument';
+import {
+    hasAvailableAmounts,
+    money,
+    outstandingBalance,
+} from '../billingDocument';
 import { InvoicePreview } from './InvoicePreview';
 import type { Props } from './types';
 export function InvoicesView({
@@ -40,18 +44,27 @@ export function InvoicesView({
                     <div className="cp-actions">
                         {Array.from(
                             new Set(invoices.map((i) => i.currency)),
-                        ).map((c) => (
-                            <strong key={c}>
-                                {money(
-                                    formatter,
-                                    invoices
-                                        .filter((i) => i.currency === c)
-                                        .reduce((sum, i) => sum + i.balance, 0),
-                                    c,
-                                )}{' '}
-                                {t('Outstanding balance')}
-                            </strong>
-                        ))}
+                        ).map((c) => {
+                            const group = invoices.filter(
+                                (i) => i.currency === c,
+                            );
+                            const balance = outstandingBalance(group);
+                            return (
+                                <strong key={c}>
+                                    {balance !== null ? (
+                                        <>
+                                            {money(formatter, balance, c)}{' '}
+                                            {t('Outstanding balance')}
+                                        </>
+                                    ) : (
+                                        t(
+                                            'Outstanding balance unavailable · :currency',
+                                            { currency: c },
+                                        )
+                                    )}
+                                </strong>
+                            );
+                        })}
                     </div>
                     <DataTable
                         id="client-invoices"
@@ -92,8 +105,16 @@ export function InvoicesView({
                             {
                                 key: 'status',
                                 label: t('Status'),
-                                value: (i) => i.status,
-                                render: (i) => t(i.status),
+                                value: (i) =>
+                                    hasAvailableAmounts(i)
+                                        ? i.status
+                                        : 'Unavailable',
+                                render: (i) =>
+                                    t(
+                                        hasAvailableAmounts(i)
+                                            ? i.status
+                                            : 'Unavailable',
+                                    ),
                                 facetLabel: (value) => t(value),
                                 filter: true,
                             },
@@ -107,18 +128,28 @@ export function InvoicesView({
                             {
                                 key: 'amount',
                                 label: t('Total'),
-                                value: (i) => i.amount,
+                                value: (i) =>
+                                    hasAvailableAmounts(i) ? i.amount : null,
                                 align: 'right',
                                 render: (i) =>
-                                    money(formatter, i.amount, i.currency),
+                                    hasAvailableAmounts(i)
+                                        ? money(formatter, i.amount, i.currency)
+                                        : t('Amount unavailable'),
                             },
                             {
                                 key: 'balance',
                                 label: t('Balance'),
-                                value: (i) => i.balance,
+                                value: (i) =>
+                                    hasAvailableAmounts(i) ? i.balance : null,
                                 align: 'right',
                                 render: (i) =>
-                                    money(formatter, i.balance, i.currency),
+                                    hasAvailableAmounts(i)
+                                        ? money(
+                                              formatter,
+                                              i.balance,
+                                              i.currency,
+                                          )
+                                        : t('Amount unavailable'),
                             },
                         ]}
                     />
