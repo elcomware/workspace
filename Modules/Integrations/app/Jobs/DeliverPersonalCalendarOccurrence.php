@@ -9,7 +9,9 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\DB;
 use Modules\Integrations\Services\Google\DeliverPersonalCalendarEvent;
 use Modules\Integrations\Services\Google\PersonalCalendarActivation;
+use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Throwable;
 
 final class DeliverPersonalCalendarOccurrence implements ShouldQueue
 {
@@ -52,8 +54,11 @@ final class DeliverPersonalCalendarOccurrence implements ShouldQueue
             $worker->deliver($organization, $actor, $this->outboxId, $activation->requireEnabled(...));
         } catch (HttpExceptionInterface $error) {
             if (! in_array($error->getStatusCode(), [404, 409], true)) {
-                throw $error;
+                throw new RuntimeException('Personal calendar delivery interrupted.');
             }
+        } catch (Throwable) {
+            // Preserve the durable lease and report a generic failure without provider details.
+            throw new RuntimeException('Personal calendar delivery interrupted.');
         }
     }
 }

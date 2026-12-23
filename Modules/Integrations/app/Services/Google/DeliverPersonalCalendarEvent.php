@@ -132,7 +132,7 @@ final class DeliverPersonalCalendarEvent
         abort_unless($provision instanceof PersonalCalendarProvision && $provision->state === 'confirmed'
             && $provision->generation === $grant->generation && $provision->client_binding === $binding
             && hash_equals($provision->subject_fingerprint, hash_hmac('sha256', "pcal-provision-subject:v1\0".$grant->subject, $key))
-            && is_string($provision->provider_calendar_id) && $provision->provider_calendar_id !== '', 409);
+            && is_string($provision->provider_calendar_id) && preg_match('/\A[a-zA-Z0-9_+.-]{1,128}@[a-zA-Z0-9][a-zA-Z0-9.-]{1,124}\z/', $provision->provider_calendar_id) === 1, 409);
         $map = DB::table('personal_calendar_event_maps')->where([
             'id' => $hint->map_id, 'organization_id' => $organization->id,
             'connection_id' => $grant->id, 'occurrence_id' => $hint->occurrence_id, 'generation' => $grant->generation,

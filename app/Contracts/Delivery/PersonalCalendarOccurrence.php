@@ -9,4 +9,12 @@ interface PersonalCalendarOccurrence
 
     /** @return array{version:int,day:string,start:?string,end:?string}|null */
     public function lockEligibleTiming(int $organization, int $owner, int $occurrence): ?array;
+
+    /**
+     * Only eligible current owned rows, never title, timing, notes or foreign IDs.
+     *
+     * @param  list<int>  $occurrences
+     * @return array<int,int>
+     */
+    public function eligibleVersions(int $organization, int $owner, array $occurrences): array;
 }
