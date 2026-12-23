@@ -23,7 +23,7 @@ it('verifies and stages the exact launch media privately without duplicates or p
     $actor = Membership::query()->where('organization_id', $org->id)->firstOrFail();
     app(MediaSpaces::class)->syncOrganizationSpaces($org->id, $actor->id);
     $args = ['membership' => $actor->id];
-    $sha = 'e9bf72fe57a16071ac924c3325cae6acc2755e53d43613f0d630127ce1541813';
+    $sha = '2770f54d6f56df70958b8dbce37d918e78ce81bc5c23d525ba44a85a1566257c';
     $this->artisan('workspace:review-launch-media', $args)
         ->expectsOutputToContain('Verified: 8, staged: 0, unchanged: 0. Nothing published.')
         ->assertSuccessful();

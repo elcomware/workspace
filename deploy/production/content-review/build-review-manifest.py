@@ -60,12 +60,12 @@ def manifest() -> dict:
         elif path=='pricing': basis='rates and offers require explicit owner approval'
         elif path.startswith('work'): basis='project evidence and image rights required; no fictional claims'
         else: basis='full-site editorial/tool review required'
-        review.append({'family': path or 'home', 'en': '/en/'+path+'/' if path else '/', 'fr': '/fr/'+path+'/' if path else '/fr/',
+        review.append({'family': path or 'home', 'en': '/en/'+path+'/' if path else '/en/', 'fr': '/fr/'+path+'/' if path else '/fr/',
                        'review': 'pending-full-site-approval','basis': basis})
     return {
         'schema': 1,
         'status':'review-only; no production import or publish approval',
-        'target': {'organization':'elcomware-studio','site':'elcomware.com','home':'/','languages':['en','fr']},
+        'target': {'organization':'elcomware-studio','site':'elcomware.com','home':'/en/','languages':['en','fr']},
         'source': {'path':SOURCE.relative_to(ROOT).as_posix(),'sha256':digest(SOURCE),'provenance':'Owner-approved temporary one-page release (PR 308); full Laravel use and placements need review'},
         'home':source_copy, 'public_contacts':{'email':c['EMAIL'],'linkedin':c['LINKEDIN'],'location':'Lomé, Togo'},
         'media':media,'route_review':review,

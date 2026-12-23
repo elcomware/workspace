@@ -25,7 +25,7 @@ it('previews, drafts, and repeats the reviewed Elcomware content without publish
     $site = app(CreateSite::class)->handle($org, $member, ['hostname' => 'elcomware.com', 'default_locale_id' => $en->id, 'name' => 'Elcomware']);
     app(SyncSiteLocale::class)->handle($org, $member, $site, $fr->id, true);
     $arguments = ['membership' => $member->id, 'site' => $site->id];
-    $sha = 'e9bf72fe57a16071ac924c3325cae6acc2755e53d43613f0d630127ce1541813';
+    $sha = '2770f54d6f56df70958b8dbce37d918e78ce81bc5c23d525ba44a85a1566257c';
     $this->artisan('workspace:import-public-review-drafts', $arguments)
         ->expectsOutputToContain('Ready to create four bilingual editorial drafts. No writes made.')
         ->assertSuccessful();

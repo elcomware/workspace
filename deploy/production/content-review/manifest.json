@@ -4,7 +4,7 @@
     "target": {
         "organization": "elcomware-studio",
         "site": "elcomware.com",
-        "home": "/",
+        "home": "/en/",
         "languages": ["en", "fr"]
     },
     "source": {
@@ -210,7 +210,7 @@
     "route_review": [
         {
             "family": "home",
-            "en": "/",
+            "en": "/en/",
             "fr": "/fr/",
             "review": "pending-full-site-approval",
             "basis": "interim-copy-candidate"
