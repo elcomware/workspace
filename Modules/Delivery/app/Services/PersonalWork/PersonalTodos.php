@@ -8,6 +8,7 @@ use App\Contracts\Strategy\PersonalGoalLinks;
 use App\Models\Membership;
 use App\Models\Organization;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -136,6 +137,14 @@ final class PersonalTodos
             ->where('status', '<>', 'cancelled')->whereBetween('due_on', [$from, $through])->orderBy('due_on')->orderBy('id')
             ->paginate(25, ['id', 'title', 'due_on', 'status', 'version', 'contribution_id', 'project_id'], page: max(1, $page));
 
+        return $this->display($org, $owner, $rows);
+    }
+
+    /** @param LengthAwarePaginator<int, \stdClass> $rows
+     * @return array{items:list<array{id:int,title:string,due_on:string,status:string,version:int,contribution:?array{id:int,label:string},contribution_unavailable:bool,project:?array{id:int,label:string},project_unavailable:bool}>,total:int,page:int,last_page:int}
+     */
+    private function display(Organization $org, Membership $owner, LengthAwarePaginator $rows): array
+    {
         $ids = array_values(array_unique(array_map('intval', array_filter(array_column($rows->items(), 'contribution_id')))));
         $goals = $this->goals->byIds($org, $owner, $ids);
         $projectIds = array_values(array_unique(array_map('intval', array_filter(array_column($rows->items(), 'project_id')))));
@@ -151,6 +160,45 @@ final class PersonalTodos
             'items' => $items,
             'total' => $rows->total(), 'page' => $rows->currentPage(), 'last_page' => $rows->lastPage(),
         ];
+    }
+
+    /** @return array<string,mixed> */
+    public function desk(Organization $org, Membership $actor, string $today, string $filter, int $page): array
+    {
+        $owner = $this->owner($org, $actor);
+        $filter = in_array($filter, ['open', 'today', 'overdue', 'upcoming', 'done', 'all', 'skipped'], true) ? $filter : 'open';
+        $query = DB::table('personal_todo_occurrences')->where('organization_id', $org->id)->where('owner_membership_id', $owner->id);
+        if (in_array($filter, ['done', 'skipped'], true)) {
+            $query->where('status', $filter);
+        } elseif ($filter === 'all') {
+            $query->whereIn('status', ['todo', 'in_progress', 'done']);
+        } else {
+            $query->whereIn('status', ['todo', 'in_progress']);
+            match ($filter) {
+                'today' => $query->where('due_on', $today),
+                'overdue' => $query->where('due_on', '<', $today),
+                'upcoming' => $query->where('due_on', '>', $today),
+                default => null,
+            };
+        }
+        $columns = ['id', 'title', 'due_on', 'status', 'version', 'contribution_id', 'project_id'];
+        $query->orderBy('due_on')->orderBy('id');
+        $rows = (clone $query)->paginate(25, $columns, page: max(1, $page));
+        if ($rows->currentPage() > $rows->lastPage()) {
+            $rows = $query->paginate(25, $columns, page: $rows->lastPage());
+        }
+
+        return $this->display($org, $owner, $rows) + ['filter' => $filter];
+    }
+
+    /** @return array<string,mixed> */
+    public function detail(Organization $org, Membership $actor, int $id): array
+    {
+        $owner = $this->owner($org, $actor);
+        $row = DB::table('personal_todo_occurrences')->where('organization_id', $org->id)->where('owner_membership_id', $owner->id)->where('id', $id)->where('status', '<>', 'cancelled')->first();
+        abort_unless($row !== null, 404);
+
+        return ['id' => (int) $row->id, 'title' => $row->title, 'notes' => $row->notes, 'due_on' => substr((string) $row->due_on, 0, 10), 'version' => (int) $row->version, 'status' => $row->status];
     }
 
     public function setStatus(Organization $org, Membership $actor, int $occurrenceId, int $version, string $status): void

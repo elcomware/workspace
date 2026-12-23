@@ -83,6 +83,7 @@ type Detail = Definition & {
     can_revise: boolean;
     can_decide: boolean;
     can_checkin: boolean;
+    can_personal_todo: boolean;
     pending_windows: PinnedWindow[];
     history: Definition[];
     history_total: number;
@@ -1032,6 +1033,19 @@ function DetailView({
                     .join(' · ')}
                 actions={
                     <div className="dir-row-actions">
+                        {detail.can_personal_todo && (
+                            <Link
+                                className="v-button v-secondary v-size-md"
+                                href={
+                                    '/dashboard?view=mine&organization=' +
+                                    encodeURIComponent(base.split('/')[2]) +
+                                    '&goal=' +
+                                    detail.id
+                                }
+                            >
+                                {t('New personal task')}
+                            </Link>
+                        )}
                         {detail.can_revise && (
                             <Button
                                 onClick={() => {

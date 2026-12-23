@@ -11,4 +11,9 @@ final class NullPersonalGoalLinks implements PersonalGoalLinks
     {
         return [];
     }
+
+    public function choices(Organization $org, Membership $actor, string $search, int $page, ?int $selected = null): array
+    {
+        return ['items' => [], 'more' => false];
+    }
 }

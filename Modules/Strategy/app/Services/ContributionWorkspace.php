@@ -320,7 +320,7 @@ final class ContributionWorkspace
             'validated_definition_id' => $validated?->id, 'validated_definition' => $validated === null ? null : $this->definitionData($validated),
             'can_submit' => $isCurrent && $version->status === 'draft' && ($owner || $admin), 'can_revise' => $isCurrent && in_array($version->status, ['draft', 'returned', 'validated'], true) && ($owner || $admin),
             'can_decide' => $version->status === 'submitted' && $supervisor && ! $owner && $version->submitted_by !== $member && ! ($record->scope === 'employee' && $ownsAt($version->starts->toDateString())),
-            'can_checkin' => $validated !== null && ($owner || $admin), 'pending_windows' => $pendingWindows,
+            'can_checkin' => $validated !== null && ($owner || $admin), 'can_personal_todo' => $owner && $isCurrent && $version->status === 'validated' && $record->scope !== 'organization', 'pending_windows' => $pendingWindows,
             'history' => array_map(fn (ContributionDefinition $d) => $this->definitionData($d), $versions->items()), 'history_total' => $versions->total(), 'history_page' => $versions->currentPage(), 'history_last_page' => $versions->lastPage(),
             'checkins' => $checkins, 'checkin_total' => $entries->total(), 'checkin_page' => $entries->currentPage(), 'checkin_last_page' => $entries->lastPage(),
         ];

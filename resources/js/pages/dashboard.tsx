@@ -1,8 +1,9 @@
 import { Head, usePage } from '@inertiajs/react';
-import { MyWork } from './dashboard/my-work';
+import { useT } from '@/lib/i18n';
+import { PersonalWork } from './dashboard/personal-work';
 import { Notebook } from './dashboard/notebook';
 import { Overview } from './dashboard/overview';
-import { Assignments, RoleDesk } from './dashboard/role-desk';
+import { RoleDesk } from './dashboard/role-desk';
 import type { DashboardProps } from './dashboard/types';
 
 /**
@@ -17,6 +18,7 @@ export default function Dashboard({
     notes,
 }: DashboardProps) {
     const { url } = usePage();
+    const { t } = useT();
     const task =
         Number(new URLSearchParams(url.split('?')[1] ?? '').get('task')) ||
         undefined;
@@ -30,31 +32,21 @@ export default function Dashboard({
     if (view === 'notebook' || !workspace) {
         return (
             <>
-                <Head title={title} />
+                <Head title={t(title)} />
                 <Notebook week={week} notes={notes} />
             </>
         );
     }
 
-    const delivery = workspace.me.permissions.includes('delivery.manage');
-
     return (
         <>
-            <Head title={title} />
+            <Head title={t(title)} />
             {view === 'mine' ? (
-                delivery ? (
-                    <MyWork
-                        panel={{ ...workspace, today }}
-                        focus={task}
-                        key={task}
-                    />
-                ) : (
-                    <Assignments
-                        panel={{ ...workspace, today }}
-                        focus={task}
-                        key={task}
-                    />
-                )
+                <PersonalWork
+                    panel={{ ...workspace, today }}
+                    focus={task}
+                    key={task}
+                />
             ) : workspace.me.director ? (
                 <Overview {...workspace} today={today} />
             ) : (

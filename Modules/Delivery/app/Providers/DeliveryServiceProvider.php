@@ -6,6 +6,7 @@ use App\Contracts\Delivery\ClientProjects;
 use App\Contracts\Delivery\ClientProjectUsage;
 use App\Contracts\Delivery\ClientReviews;
 use App\Contracts\Delivery\InitiativeProjects;
+use App\Contracts\Delivery\PersonalWorkDesk;
 use App\Contracts\Delivery\PortfolioSnapshot;
 use App\Contracts\Delivery\ProjectIntake;
 use App\Contracts\Delivery\ProjectPortfolio;
@@ -25,6 +26,7 @@ use Modules\Delivery\Services\Contracts\DeliveryClientProjects;
 use Modules\Delivery\Services\Contracts\DeliveryClientProjectUsage;
 use Modules\Delivery\Services\Contracts\DeliveryInitiativeProjects;
 use Modules\Delivery\Services\Contracts\DeliveryMediaSpaces;
+use Modules\Delivery\Services\Contracts\DeliveryPersonalWorkDesk;
 use Modules\Delivery\Services\Contracts\DeliveryPortfolio;
 use Modules\Delivery\Services\Contracts\DeliveryProjectIntake;
 use Modules\Delivery\Services\Contracts\DeliveryProjectPortfolio;
@@ -54,6 +56,7 @@ class DeliveryServiceProvider extends ModuleServiceProvider
         TaskAssignments::class => BoardTaskAssignments::class,
         ProjectPortfolio::class => DeliveryProjectPortfolio::class,
         PortfolioSnapshot::class => DeliveryPortfolio::class,
+        PersonalWorkDesk::class => DeliveryPersonalWorkDesk::class,
         InitiativeProjects::class => DeliveryInitiativeProjects::class,
     ];
 

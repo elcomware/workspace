@@ -49,4 +49,35 @@ final class StrategyPersonalGoalLinks implements PersonalGoalLinks
 
         return $result;
     }
+
+    public function choices(Organization $org, Membership $actor, string $search, int $page, ?int $selected = null): array
+    {
+        $member = $this->access->activeMembership($actor->user()->firstOrFail(), $org);
+        if ($member?->id !== $actor->id) {
+            throw new AuthorizationException;
+        }
+        if ($selected !== null) {
+            $label = $this->byIds($org, $member, [$selected]);
+
+            return ['items' => isset($label[$selected]) ? [['id' => $selected, 'label' => $label[$selected]]] : [], 'more' => false];
+        }
+        $owned = [
+            'unit' => $this->structure->ledIds($org->id, $member->id, 'unit'),
+            'team' => $this->structure->ledIds($org->id, $member->id, 'team'),
+            'employee' => $this->staff->employeeIdsForMember($org->id, $member->id, now()->toDateString()),
+        ];
+        $latest = DB::table('contribution_definitions')->where('organization_id', $org->id)->selectRaw('contribution_id,max(revision) as revision')->groupBy('contribution_id');
+        $query = DB::table('strategic_contributions as c')
+            ->join('objectives as o', fn ($join) => $join->on('o.organization_id', 'c.organization_id')->on('o.id', 'c.objective_id'))
+            ->joinSub($latest, 'latest', 'latest.contribution_id', '=', 'c.id')
+            ->join('contribution_definitions as d', fn ($join) => $join->on('d.organization_id', 'c.organization_id')->on('d.contribution_id', 'c.id')->on('d.revision', 'latest.revision'))
+            ->where('c.organization_id', $org->id)->whereNull('o.archived_at')->where('d.status', 'validated')
+            ->where(fn ($q) => $q->where(fn ($q) => $q->where('c.scope', 'unit')->whereIn('c.unit_id', $owned['unit']))
+                ->orWhere(fn ($q) => $q->where('c.scope', 'team')->whereIn('c.team_id', $owned['team']))
+                ->orWhere(fn ($q) => $q->where('c.scope', 'employee')->whereIn('c.employee_id', $owned['employee'])))
+            ->when($search !== '', fn ($q) => $q->whereRaw('lower(d.title) like ?', ['%'.mb_strtolower($search).'%']))
+            ->orderBy('d.title')->orderBy('c.id')->offset((max(1, $page) - 1) * 25)->limit(26)->get(['c.id', 'd.title as label']);
+
+        return ['items' => array_values($query->take(25)->map(fn ($row) => ['id' => (int) $row->id, 'label' => (string) $row->label])->all()), 'more' => $query->count() > 25];
+    }
 }

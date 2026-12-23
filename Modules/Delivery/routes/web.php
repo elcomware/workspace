@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use Modules\Delivery\Http\Controllers\DeliveryBoardController;
 use Modules\Delivery\Http\Controllers\DeliveryController;
+use Modules\Delivery\Http\Controllers\PersonalTodoController;
 
 Route::middleware(['auth', 'verified', 'org.member'])
     ->prefix('/work/{organization:slug}/delivery')
@@ -37,3 +38,14 @@ require __DIR__.'/control.php';
 require __DIR__.'/gates.php';
 require __DIR__.'/work.php';
 require __DIR__.'/registers.php';
+
+Route::middleware(['auth', 'verified', 'org.member'])
+    ->prefix('/work/{organization:slug}/delivery/personal-todos')
+    ->name('delivery.personal-todos.')
+    ->group(function (): void {
+        Route::post('/', [PersonalTodoController::class, 'store'])->name('store');
+        Route::get('/choices', [PersonalTodoController::class, 'choices'])->name('choices');
+        Route::get('/{id}', [PersonalTodoController::class, 'show'])->where('id', '[1-9][0-9]{0,17}')->name('show');
+        Route::patch('/{id}', [PersonalTodoController::class, 'update'])->where('id', '[1-9][0-9]{0,17}')->name('update');
+        Route::patch('/{id}/status', [PersonalTodoController::class, 'status'])->where('id', '[1-9][0-9]{0,17}')->name('status');
+    });

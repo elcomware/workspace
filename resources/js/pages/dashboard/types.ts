@@ -100,10 +100,34 @@ export type Workspace = {
     >;
 };
 
+export type PersonalLink = { id: number; label: string };
+export type PersonalItem = {
+    id: number;
+    title: string;
+    due_on: string;
+    status: 'todo' | 'in_progress' | 'done' | 'skipped';
+    version: number;
+    contribution: PersonalLink | null;
+    project: PersonalLink | null;
+    contribution_unavailable: boolean;
+    project_unavailable: boolean;
+};
+export type PersonalPage = {
+    items: PersonalItem[];
+    total: number;
+    page: number;
+    last_page: number;
+    filter: string;
+};
 export type WorkDesk = Pick<
     Workspace,
     'organization' | 'me' | 'members' | 'portfolio'
->;
+> & {
+    personal?: PersonalPage;
+    assigned_total?: number;
+    assigned_page?: number;
+    assigned_last_page?: number;
+};
 export type WorkPanel = WorkDesk & { today: string };
 
 export type DashboardProps = {
