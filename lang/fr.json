@@ -3559,5 +3559,11 @@
     "Complete the scored evidence and rubric choices before moderating.": "Complétez les éléments notés et les choix de niveau avant la modération.",
     "Scoring policy is locked after moderation begins.": "Barème verrouillé dès le début de la modération.",
     "Review the annual anchor coverage before publishing.": "Vérifiez les plans annuels inclus avant publication.",
-    "The configured evidence is too large for one scorecard. Review its measurement scope.": "Trop de mesures pour un seul scorecard. Révisez le périmètre."
+    "The configured evidence is too large for one scorecard. Review its measurement scope.": "Trop de mesures pour un seul scorecard. Révisez le périmètre.",
+    "Publish a closed reporting year with a recorded reason.": "Publiez une année clôturée avec un motif.",
+    "Publish outside an existing transaction.": "Publiez hors d’une transaction en cours.",
+    "Choose the current company rules.": "Sélectionnez le référentiel actuel.",
+    "The publication changed. Refresh and try again.": "La publication a changé. Actualisez.",
+    "Complete the configured evidence before publishing.": "Complétez les mesures avant de publier.",
+    "The publication changed or is busy. Refresh and try again.": "La publication est occupée ou a changé. Actualisez."
 }

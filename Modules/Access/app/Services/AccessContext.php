@@ -6,7 +6,9 @@ use App\Contracts\Access\AccessControl;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use LogicException;
 use Modules\Access\Models\ApprovalRequest;
 use Modules\Access\Models\ApprovalStep;
 
@@ -61,6 +63,36 @@ final class AccessContext implements AccessControl
             ->pluck('permissions.code')
             ->map(fn (mixed $code): string => (string) $code)
             ->all();
+    }
+
+    public function lockGlobalPermission(Organization $organization, Membership $actor, string $permissionCode): Membership
+    {
+        if (DB::transactionLevel() === 0) {
+            throw new LogicException('Permission witness requires an open transaction.');
+        }
+        $user = User::query()->whereKey($actor->user_id)->sharedLock()->first();
+        $member = Membership::query()->where('organization_id', $organization->id)
+            ->where('user_id', $actor->user_id)->whereKey($actor->id)->sharedLock()->first();
+        if ($user === null || ! $user->hasVerifiedEmail() || $member === null || $member->status !== 'active') {
+            throw new AuthorizationException;
+        }
+        $time = now();
+        $grant = DB::table('role_assignments as ra')
+            ->join('role_permissions as rp', fn ($join) => $join->on('rp.organization_id', 'ra.organization_id')->on('rp.role_id', 'ra.role_id'))
+            ->join('permissions as p', fn ($join) => $join->on('p.organization_id', 'rp.organization_id')->on('p.id', 'rp.permission_id'))
+            ->where('ra.organization_id', $organization->id)->where('ra.member_id', $member->id)->whereNull('ra.unit_id')
+            ->where('ra.starts', '<=', $time)
+            // Exclusive end protects a transaction at the instant of revocation.
+            ->where(fn ($query) => $query->whereNull('ra.ends')->orWhere('ra.ends', '>', $time))
+            ->whereIn('p.code', [$permissionCode, 'access.manage'])
+            ->orderBy('ra.id')->orderBy('rp.id')
+            ->lock(DB::getDriverName() === 'pgsql' ? 'for share of ra, rp, p' : true)
+            ->first(['ra.id as assignment_id', 'rp.id as grant_id', 'p.id as permission_id']);
+        if ($grant === null) {
+            throw new AuthorizationException;
+        }
+
+        return $member;
     }
 
     public function hasPermission(User $user, Organization $organization, string $permissionCode, ?int $unitId = null): bool

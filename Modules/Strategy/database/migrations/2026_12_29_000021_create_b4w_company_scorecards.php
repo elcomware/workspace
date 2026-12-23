@@ -65,7 +65,9 @@ return new class extends Migration
     {
         Schema::dropIfExists('b4w_company_metrics');
         Schema::dropIfExists('b4w_company_anchors');
-        Schema::dropIfExists('b4w_company_versions');
+        // SQLite DROP with a self-referencing RESTRICT FK otherwise attempts
+        // to delete referenced rows before dropping the whole table.
+        Schema::withoutForeignKeyConstraints(fn () => Schema::dropIfExists('b4w_company_versions'));
         Schema::table('indicators', fn (Blueprint $t) => $t->dropUnique('b4w_company_indicator_scope_unique'));
         Schema::table('objectives', fn (Blueprint $t) => $t->dropUnique('b4w_company_objective_scope_unique'));
         Schema::table('annual_plans', fn (Blueprint $t) => $t->dropUnique('b4w_company_annual_scope_unique'));
