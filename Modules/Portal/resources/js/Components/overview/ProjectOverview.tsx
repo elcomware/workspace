@@ -205,8 +205,12 @@ export function ProjectOverview(props: Props & { url: string }) {
                                                 {ticket.title}
                                             </strong>
                                             <small>
-                                                {t(ticket.status)} ·{' '}
-                                                {f.date(ticket.at)}
+                                                {t(
+                                                    ticket.status === 'Open'
+                                                        ? 'Open status'
+                                                        : ticket.status,
+                                                )}{' '}
+                                                · {f.date(ticket.at)}
                                             </small>
                                         </span>
                                         <ChevronRight size={16} />

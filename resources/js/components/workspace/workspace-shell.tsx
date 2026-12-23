@@ -22,7 +22,7 @@ import { update as updateLanguage } from '@/routes/language';
 import { logout } from '@/routes';
 import type { BreadcrumbItem } from '@/types';
 import type { WorkspaceNavigation } from './navigation';
-import { brandMark, slotUrl } from '@/lib/media-slots';
+import { slotUrl } from '@/lib/media-slots';
 
 type Props = {
     children: ReactNode;
@@ -259,7 +259,10 @@ export function WorkspaceShell({
                             })}
                         >
                             <img
-                                src={slotUrl('brand.app_icon') || brandMark()}
+                                src={
+                                    slotUrl('brand.app_icon') ||
+                                    '/android-chrome-192x192.png'
+                                }
                                 alt=""
                             />
                             <span>

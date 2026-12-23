@@ -28,7 +28,7 @@ final class ClientNews
             $news[] = ['ref' => ['type' => 'phase', 'id' => $gate->id], 'title' => $gate->name, 'kind' => 'Phase agreement', 'at' => $gate->responded_at ?? $gate->created_at, 'by' => $names->get($gate->author_id), 'state' => $gate->response ? str_replace('_', ' ', ucfirst($gate->response)) : ($gate->approval ? 'Waiting for approval' : 'Shared'), 'summary' => $gate->comment ?? implode(' · ', array_column(array_filter(json_decode($gate->items, true), fn ($i) => $i['shared'] ?? false), 'title'))];
         }
         foreach (DB::table('delivery_records as r')->leftJoin('delivery_record_history as h', fn ($q) => $q->on('h.record_id', '=', 'r.id')->on('h.revision', '=', 'r.revision'))->where('r.project_id', $project)->where('r.shared', true)->whereIn('r.kind', ['Report', 'Decision', 'Change', 'Risk', 'Issue'])->get(['r.id', 'r.kind', 'r.title', 'r.summary', 'r.status', 'r.updated_at', 'h.actor']) as $r) {
-            $news[] = ['ref' => ['type' => 'record', 'id' => $r->id], 'title' => $r->title, 'kind' => $r->kind, 'summary' => $r->summary, 'at' => $r->updated_at, 'by' => preg_match('/^Member |Legacy control import/i', (string) $r->actor) ? 'Project team' : $r->actor, 'state' => $r->status];
+            $news[] = ['ref' => ['type' => 'record', 'id' => $r->id], 'title' => $r->title, 'kind' => $r->kind, 'summary' => $r->summary, 'at' => $r->updated_at, 'by' => preg_match('/^Member |Legacy control import/i', (string) $r->actor) ? __('Project team') : $r->actor, 'state' => $r->status];
         }
         usort($news, fn ($a, $b) => strtotime($b['at']) <=> strtotime($a['at']));
 
