@@ -2,6 +2,10 @@
 
 This is the single page-by-page review checklist for Frankline. All decisions are pending. It records the actual headings observed in the isolated no-demo release-shaped rehearsal of commit `2f03e5aadd5b58eabaf5aba92363314abc57097d`, not approval of the underlying text or claims. The real approved staging link will be provided when the hosting owner completes setup. No live website changed.
 
+## Stage the actual reviewed content before signing off
+
+The observed headings below are from the empty-feed rehearsal, not a populated production candidate. Review the same URLs again after staging the exact draft revisions, publishing the owner-approved bilingual versions in isolated staging, resolving approved media selections, and adding any approved catalogue entries. Record the release SHA, manifest fingerprint, two published revision IDs per editorial record, asset hashes/rights and offer IDs in the review record. Confirm the populated home hero, all three service links/cards, media and offers in both languages with and without JavaScript. A single-language edit must not blank the other language; approval covers the populated snapshot, not just the fallback.
+
 ## 60 fixed pages (30 bilingual pairs)
 
 | English route and observed heading                               | French route and observed heading                                             | Review focus                                 |

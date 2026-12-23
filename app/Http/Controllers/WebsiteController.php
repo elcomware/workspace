@@ -214,7 +214,7 @@ final class WebsiteController
         $offer['price'] = is_int($price) && $price > 0 ? $price : null;
         $path = 'offers/'.$slug;
 
-        return Inertia::render('site/offer', array_replace($this->props($lang, $path), ['offer' => $offer, 'entries' => $entries]))
+        return Inertia::render('site/offer', array_replace($this->props($lang, $path), ['offer' => $offer, 'entries' => $this->entriesForLanguage($entries, $lang)]))
             ->withViewData('publicSeo', PublicSiteSeo::page($lang, $path, $request->has('layout-preview'), $languages));
     }
 
@@ -264,7 +264,7 @@ final class WebsiteController
 
         $props = $this->props($lang, '404');
         if ($entries !== null) {
-            $props['entries'] = $entries;
+            $props['entries'] = $this->entriesForLanguage($entries, $lang);
         }
 
         return Inertia::render('site/not-found', $props)
@@ -380,8 +380,26 @@ final class WebsiteController
             'contact' => $this->contact(),
             'menuIcons' => fn () => app(PublishedMenuIcons::class)->forSite((int) Organization::where('slug', $this->organizationSlug())->value('id')),
             'signedIn' => auth()->check(),
-            'entries' => fn () => $this->feed()['entries'],
+            'entries' => fn () => $this->entriesForLanguage($this->feed()['entries'], $lang),
         ];
+    }
+
+    /**
+     * A bilingual feed can contain a record with only one published route.
+     * Never replace authored language fallbacks with an empty counterpart.
+     *
+     * @param  list<PublishedEntry>  $entries
+     * @return list<PublishedEntry>
+     */
+    private function entriesForLanguage(array $entries, string $lang): array
+    {
+        $language = $lang === 'fr' ? 'fr' : 'en';
+
+        return array_values(array_filter($entries, static function (PublishedEntry $entry) use ($language): bool {
+            $title = $entry->published[$language]['title'] ?? null;
+
+            return is_string($title) && trim($title) !== '';
+        }));
     }
 
     /**

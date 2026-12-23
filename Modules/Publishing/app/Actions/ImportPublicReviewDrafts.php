@@ -10,9 +10,11 @@ use DomainException;
 use Illuminate\Support\Facades\DB;
 use Modules\Publishing\Models\Page;
 use Modules\Publishing\Models\PageRoute;
+use Modules\Publishing\Models\PageVersion;
 use Modules\Publishing\Models\Site;
 use Modules\Publishing\Models\SiteLocale;
 use Modules\Publishing\Services\CmsEntries;
+use Modules\Publishing\Support\PageBuilderBlocks;
 
 /** First-time editorial draft import. Never publishes or overwrites an existing draft. */
 final class ImportPublicReviewDrafts
@@ -85,7 +87,7 @@ final class ImportPublicReviewDrafts
                         if ($version === null || $version->status !== 'draft' || $version->published_at !== null
                             || $version->title !== $entry['content'][$lang]['title']
                             || $version->description !== $entry['content'][$lang]['summary']
-                            || $actual !== $expected || $version->blocks->isNotEmpty()) {
+                            || $actual !== $expected || ! $this->matchesInitialBlocks($version, $path)) {
                             throw new DomainException('An existing draft differs; review it in the editor.');
                         }
                     }
@@ -116,13 +118,50 @@ final class ImportPublicReviewDrafts
                         'path' => $path,
                     ]);
                     $copy = $entry['content'][$lang];
-                    $this->drafts->handle($organization, $actor, $route, $copy['title'], $copy['summary'], [], CmsEntries::fields($entry['content'], $lang));
+                    $this->drafts->handle($organization, $actor, $route, $copy['title'], $copy['summary'], $this->initialBlocks($path), CmsEntries::fields($entry['content'], $lang));
                 }
                 $this->audit->record($organization, $actor, 'page.created', 'page', $page->id, ['path' => $path, 'source' => 'launch-content-review']);
             }
 
             return 'created';
         });
+    }
+
+    /** @return list<array{kind: string, settings: array<string, mixed>, body: array<string, mixed>}> */
+    private function initialBlocks(string $path): array
+    {
+        if ($path !== '/') {
+            return [];
+        }
+
+        // The authored home layout must be explicit: publishing an empty
+        // version otherwise hides every default section on the public page.
+        $sections = array_map(static fn (string $section): array => [
+            'id' => $section, 'kind' => 'built-in', 'section' => $section, 'visible' => true,
+        ], ['hero', 'band', 'story', 'services', 'tools', 'journal']);
+
+        return PageBuilderBlocks::toBlocks($sections, null);
+    }
+
+    private function matchesInitialBlocks(PageVersion $version, string $path): bool
+    {
+        $expected = $this->initialBlocks($path);
+        if ($version->blocks->count() !== count($expected)) {
+            return false;
+        }
+        foreach ($version->blocks as $position => $block) {
+            $settings = (array) $block->settings;
+            $wanted = $expected[$position];
+            ksort($settings);
+            ksort($wanted['settings']);
+            if ($block->position !== $position || $block->kind !== $wanted['kind']
+                || $settings !== $wanted['settings'] || (array) $block->body !== $wanted['body']
+                || $block->media_id !== null) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
