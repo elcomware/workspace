@@ -1,0 +1,142 @@
+[
+    {
+        "path": "/",
+        "status": "200",
+        "ok": true
+    },
+    {
+        "path": "/fr/",
+        "status": "200",
+        "ok": true
+    },
+    {
+        "path": "/en/about/",
+        "status": "200",
+        "ok": true
+    },
+    {
+        "path": "/en/services/",
+        "status": "200",
+        "ok": true
+    },
+    {
+        "path": "/en/services/identity/",
+        "status": "200",
+        "ok": true
+    },
+    {
+        "path": "/en/services/technology/",
+        "status": "200",
+        "ok": true
+    },
+    {
+        "path": "/en/services/environment/",
+        "status": "200",
+        "ok": true
+    },
+    {
+        "path": "/en/contact/",
+        "status": "200",
+        "ok": true
+    },
+    {
+        "path": "/en/privacy/",
+        "status": "200",
+        "ok": true
+    },
+    {
+        "path": "/fr/about/",
+        "status": "200",
+        "ok": true
+    },
+    {
+        "path": "/fr/services/",
+        "status": "200",
+        "ok": true
+    },
+    {
+        "path": "/fr/services/identity/",
+        "status": "200",
+        "ok": true
+    },
+    {
+        "path": "/fr/services/technology/",
+        "status": "200",
+        "ok": true
+    },
+    {
+        "path": "/fr/services/environment/",
+        "status": "200",
+        "ok": true
+    },
+    {
+        "path": "/fr/contact/",
+        "status": "200",
+        "ok": true
+    },
+    {
+        "path": "/fr/privacy/",
+        "status": "200",
+        "ok": true
+    },
+    {
+        "path": "/robots.txt",
+        "status": "200",
+        "ok": true
+    },
+    {
+        "path": "/sitemap.xml",
+        "status": "200",
+        "ok": true
+    },
+    {
+        "path": "/brand/share-en.jpg",
+        "status": "200",
+        "ok": true
+    },
+    {
+        "path": "/brand/share-fr.jpg",
+        "status": "200",
+        "ok": true
+    },
+    {
+        "path": "/images/elcomware.mp4",
+        "status": "200",
+        "ok": true
+    },
+    {
+        "path": "/office/",
+        "status": "404",
+        "ok": true
+    },
+    {
+        "path": "/api/public",
+        "status": "404",
+        "ok": true
+    },
+    {
+        "path": "/not-a-real-page",
+        "status": "404",
+        "ok": true
+    },
+    {
+        "path": "/en/",
+        "status": "301",
+        "ok": true
+    },
+    {
+        "path": "http://elcomware.com/",
+        "status": "301",
+        "ok": true
+    },
+    {
+        "path": "https://www.elcomware.com/fr/",
+        "status": "301",
+        "ok": true
+    },
+    {
+        "path": "POST https://elcomware.com/en/contact/",
+        "status": "405",
+        "ok": true
+    }
+]

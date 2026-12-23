@@ -1,0 +1,817 @@
+--- a/src/pages/[...path].astro
++++ b/src/pages/[...path].astro
+@@ -1,127 +1,18 @@
+ ---
+-import Pricing from '../components/Pricing.astro'
+-import Resources from '../components/Resources.astro'
+-import StageTool from '../components/StageTool.astro'
+-import Discover from '../components/Discover.astro'
+-import Letterhead from '../components/Letterhead.astro'
+ import PublicHome from '../components/PublicHome.astro'
+ import Site from '../layouts/Site.astro'
+-import Home from '../components/Home.astro'
+ import Interior from '../components/Interior.astro'
+-import Careers from '../components/Careers.astro'
+-import Brief from '../components/Brief.astro'
+ import { editorial } from '../data/editorial'
+-import type { GetStaticPaths } from 'astro'
+-
+-export const getStaticPaths = (() => {
+-  const concepts = ['concepts', 'concepts/studio', 'concepts/work', 'concepts/institution']
+-  const aliases = ['', ...concepts].map((path) => ({
+-    params: { path: path || undefined },
+-    props: { lang: 'en' as const, path },
+-  }))
+-  const pages = (['en', 'fr'] as const).flatMap((lang) => {
+-    const sections = ['services', 'work', 'insights'] as const
+-    const paths = [
+-      '',
+-      ...concepts,
+-      'pricing',
+-      'resources',
+-      'discover',
+-      'develop',
+-      'deploy',
+-      'letterhead',
+-      'contact',
+-      'careers',
+-      'page',
+-      'privacy',
+-      'about',
+-      'products',
+-      'sectors',
+-      ...sections.flatMap((section) => [
+-        section,
+-        ...editorial[lang][section].map((row) => section + '/' + row.id),
+-      ]),
+-    ]
+-    return paths.map((path) => ({
+-      params: { path: [lang, path].filter(Boolean).join('/') },
+-      props: { lang, path },
+-    }))
+-  })
+-  return [...aliases, ...pages]
+-}) satisfies GetStaticPaths
+-
+-interface Props {
+-  lang: 'en' | 'fr'
+-  path: string
++export function getStaticPaths() {
++  const paths = ['', 'about', 'services', 'contact', 'privacy', ...editorial.en.services.map(x => 'services/' + x.id)]
++  return [{params:{path:undefined},props:{lang:'en',path:''}}, ...(['en','fr'] as const).flatMap(lang => paths.map(path => ({params:{path:[lang,path].filter(Boolean).join('/')},props:{lang,path}})))]
+ }
+-const { lang, path } = Astro.props
+-const t = (en: string, fr: string) => (lang === 'en' ? en : fr)
+-const names: Record<string, string> = {
+-  '': t('Helping people work better', 'Aider chacun à mieux travailler'),
+-  concepts: t('Compare homepages', 'Comparer les pages d’accueil'),
+-  'concepts/studio': t('Studio concept', 'Concept Studio'),
+-  'concepts/work': t('Portfolio concept', 'Concept Projets'),
+-  'concepts/institution': t('Institution concept', 'Concept Institution'),
+-  page: t('Studio page', 'Page du studio'),
+-  pricing: t('Service planner', 'Sélection de services'),
+-  resources: t('Resource library', 'Bibliothèque de ressources'),
+-  develop: t('Workflow planner', 'Planificateur de processus'),
+-  deploy: t('Launch readiness check', 'Vérification avant lancement'),
+-  discover: t('Identity discovery', 'Diagnostic d’identité'),
+-  letterhead: t('Letterhead designer', 'Créateur de papier à en-tête'),
+-  careers: t('Careers', 'Carrières'),
+-  contact: t('Project brief', 'Demande de projet'),
+-  privacy: t('Privacy', 'Confidentialité'),
+-  services: 'Services',
+-  work: t('Our work', 'Nos projets'),
+-  insights: t('Studio journal', 'Journal du studio'),
+-  about: t('About', 'À propos'),
+-  products: t('Products', 'Produits'),
+-  sectors: t('Sectors', 'Secteurs'),
+-}
+-const [section, slug] = path.split('/')
+-const detail = ['work', 'services', 'insights'].includes(section)
+-  ? editorial[lang][section as keyof typeof editorial.en].find((item) => item.id === slug)
+-  : undefined
+-const title = detail?.title ?? names[path]
+-if (!title) throw new Error('Missing translation for ' + lang + '/' + path)
+-const description =
+-  path === 'careers'
+-    ? t(
+-        'Browse open positions at Elcomware, see how we hire and try a sample application.',
+-        'Découvrez les postes ouverts chez Elcomware et notre processus de recrutement. Essayez une candidature de démonstration.',
+-      )
+-    : (detail?.intro ??
+-      t(
+-        'Custom identity systems, software and ergonomic spaces for institutions.',
+-        'Identités de marque, logiciels et espaces ergonomiques sur mesure pour les institutions.',
+-      ))
++const {lang,path} = Astro.props
++const t = (en:string,fr:string) => lang==='fr'?fr:en
++const names:Record<string,string> = {'':t('Work should fit people','Le travail à votre mesure'),about:t('About Elcomware','À propos'),services:'Services',contact:t('Start a project','Parler d’un projet'),privacy:t('Privacy','Confidentialité')}
++const title=names[path] ?? editorial[lang].services.find(x=>'services/'+x.id===path)?.title ?? 'Elcomware'
+ ---
+-
+-<Site {lang} {path} {title} {description}>
+-  {path === 'page' ? (
+-    <div id="page-host">
+-      <h1>{t('Page unavailable', 'Page indisponible')}</h1>
+-    </div>
+-  ) : path === 'pricing' ? (
+-    <Pricing {lang} />
+-  ) : path === 'resources' ? (
+-    <Resources {lang} />
+-  ) : path === 'discover' ? (
+-    <Discover {lang} />
+-  ) : path === 'develop' || path === 'deploy' ? (
+-    <StageTool {lang} stage={path} />
+-  ) : path === 'letterhead' ? (
+-    <Letterhead {lang} />
+-  ) : path === 'careers' ? (
+-    <Careers {lang} />
+-  ) : path === 'contact' ? (
+-    <Brief {lang} />
+-  ) : !path ? (
+-    <PublicHome {lang} />
+-  ) : section === 'concepts' ? (
+-    <Home {lang} {path} />
+-  ) : (
+-    <Interior {lang} {path} />
+-  )}
++<Site {lang} {path} {title} description={t('Building customised solutions that help people work better.','Des solutions sur mesure pour mieux travailler.')}>
++{!path ? <PublicHome {lang}/> : path==='contact'||path==='privacy' ? <section class="wrap safe-contact"><p class="eyebrow">Elcomware · Lomé, Togo</p><h1>{title}</h1>{path==='contact' ? <><p>{t('Tell us about what would make work easier for your team. We start by listening.','Parlez-nous de ce qui faciliterait le travail de votre équipe. Nous commençons par vous écouter.')}</p><a class="btn" href="mailto:contact@elcomware.com">contact@elcomware.com</a></> : <><p>{t('This site provides information about Elcomware. It does not include an account or a project submission form. Your display preference is stored in your browser.','Ce site présente Elcomware. Il ne contient ni compte ni formulaire de demande. Votre préférence d’affichage est conservée dans votre navigateur.')}</p><p>{t('If you contact us by email, please only share information necessary for your enquiry.','Si vous nous contactez par courriel, ne communiquez que les informations nécessaires à votre demande.')}</p><a href="mailto:contact@elcomware.com">contact@elcomware.com</a></>}</section> : <Interior {lang} {path}/>}
+ </Site>
++<style>.safe-contact{padding-block:clamp(4rem,8vw,8rem);min-height:45vh}.safe-contact h1{font-size:clamp(2.5rem,5vw,5rem);max-width:20ch}.safe-contact p{max-width:58ch;margin:1.5rem 0;line-height:1.65}</style>
+--- a/src/pages/office.astro
++++ /dev/null
+@@ -1,27 +0,0 @@
+-<!doctype html>
+-<html lang="en" data-theme="light">
+-  <head>
+-    <script is:inline>
+-      try {
+-        document.documentElement.dataset.theme =
+-          localStorage.getItem('ew-theme-v2') === 'dark' ? 'dark' : 'light'
+-      } catch {}
+-    </script>
+-    <meta charset="UTF-8" />
+-    <meta name="robots" content="noindex,nofollow" />
+-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+-    <meta name="referrer" content="no-referrer" />
+-    <link rel="icon" href="/brand/favicon.svg" />
+-    <title>Workspace · Elcomware</title>
+-  </head>
+-  <body>
+-    <div id="workspace">
+-      <h1>Opening the Elcomware workspace…</h1>
+-      <noscript>Enable JavaScript to use the workspace.</noscript>
+-    </div>
+-    <script>
+-      import { mount } from '../office/App'
+-      mount()
+-    </script>
+-  </body>
+-</html>
+--- a/src/site/Front.tsx
++++ b/src/site/Front.tsx
+@@ -15,7 +15,6 @@
+ import { bodyHTML, hasRichMarkup } from '../office/documentMarkup'
+ import '../office/RichEditor.css'
+ import { Glyph } from './Glyph'
+-import { ToolShowcase } from './ToolShowcase'
+ import { entries, type PublicEntry } from '../office/content'
+ import { money, type Lang } from '../office/model'
+ 
+@@ -57,90 +56,11 @@
+ }
+ 
+ export function Front({ lang, view = 'home' }: FrontProps) {
+-  const [content, setContent] = useState(entries)
+-  const [offline, setOffline] = useState(false)
+-  // A same-origin CMS preview may replace one record in memory. Keep the
+-  // override across normal public refreshes and never send it to the API.
+-  const [proof, setProof] = useState<Pick<PublicEntry, 'id' | 'published'> | null>(null)
+-  useEffect(() => {
+-    const token = window.parent !== window && new URLSearchParams(location.search).get('layout-preview')
+-    if (!token || view !== 'home') return
+-    const receive = (e: MessageEvent) => {
+-      if (e.origin !== location.origin || e.source !== window.parent || e.data?.layoutToken !== token)
+-        return
+-      const draft = e.data.proof
+-      if (!draft || !['home', 'story'].includes(draft.id)) return
+-      const text = draft.content?.[lang]
+-      if (
+-        !text ||
+-        [text.title, text.summary, text.body, draft.content.image].some(
+-          (value) => typeof value !== 'string',
+-        )
+-      )
+-        return
+-      setProof({ id: draft.id, published: draft.content })
+-    }
+-    window.addEventListener('message', receive)
+-    return () => window.removeEventListener('message', receive)
+-  }, [lang, view])
+-  useEffect(() => {
+-    if (proof) document.dispatchEvent(new Event('ew:content-ready'))
+-  }, [proof])
+   useEffect(() => {
+     document.getElementById('front')?.setAttribute('data-hydrated', 'true')
+     document.dispatchEvent(new Event('ew:hydrated'))
+-    let stop = false,
+-      version = 0
+-    async function refresh() {
+-      if (document.hidden) return
+-      try {
+-        const r = await fetch('/api/public', { cache: 'no-store' })
+-        if (!r.ok) throw Error()
+-        const data = await r.json()
+-        if (!stop && data.rev > version) {
+-          version = data.rev
+-          setContent(data.entries)
+-        }
+-        if (!stop) setOffline(false)
+-      } catch {
+-        if (!stop) setOffline(true)
+-      }
+-    }
+-
+-    refresh()
+-    window.addEventListener('focus', refresh)
+-    const interval = window.setInterval(refresh, 6000)
+-    return () => {
+-      stop = true
+-      window.clearInterval(interval)
+-      window.removeEventListener('focus', refresh)
+-    }
+   }, [])
+-  return (
+-    <div className="front">
+-      {offline && (
+-        <div className="fr-offline">
+-          {lang === 'en'
+-            ? 'Showing the saved preview. Live updates will resume when connected.'
+-            : 'Aperçu enregistré. Mise à jour à la reconnexion.'}
+-        </div>
+-      )}
+-      {view === 'pricing' ? (
+-        <Planner lang={lang} content={content} />
+-      ) : (
+-        <Home
+-          lang={lang}
+-          content={
+-            proof
+-              ? content.map((entry) =>
+-                  entry.id === proof.id ? { ...entry, published: proof.published } : entry,
+-                )
+-              : content
+-          }
+-        />
+-      )}
+-    </div>
+-  )
++  return <div className="front"><Home lang={lang} content={entries}/></div>
+ }
+ 
+ type PageProps = { lang: Lang; content: PublicEntry[] }
+@@ -301,7 +221,7 @@
+     function hash() {
+       // Keep shared links and existing CMS menus working after the homepage was shortened.
+       if (location.hash === '#pricing' || location.hash === '#work') {
+-        const destination = new URL(root + location.hash.slice(1) + '/', location.origin)
++        const destination = new URL(root + 'services/', location.origin)
+         const query = new URLSearchParams(location.search)
+         for (const name of ['locale', 'service', 'offers', 'category']) {
+           const value = query.get(name)
+@@ -404,9 +324,9 @@
+               </a>
+               <a
+                 className="fr-explore"
+-                href={slide ? root + 'services/' + current.id + '/' : root + 'work/'}
++                href={slide ? root + 'services/' + current.id + '/' : root + 'services/'}
+               >
+-                {slide ? t('Explore service', 'Le service') : t('Explore our work', 'Nos projets')}
++                {slide ? t('Explore service', 'Le service') : t('Explore our services', 'Nos services')}
+               </a>
+             </div>
+           </div>
+@@ -533,8 +453,8 @@
+               <a className="text-link" href={root + 'services/'}>
+                 {t('All services', 'Tous nos services')} <MoveRight size={18} />
+               </a>
+-              <a className="text-link" href={root + 'pricing/'}>
+-                {t('Compare options', 'Comparer les offres')} <MoveRight size={18} />
++              <a className="text-link" href={root + 'contact/'}>
++                {t('Discuss your project', 'Parler de votre projet')} <MoveRight size={18} />
+               </a>
+             </div>
+           </div>
+@@ -598,7 +518,7 @@
+           </div>
+         </div>
+       </section>
+-      <ToolShowcase lang={lang} />
++
+       {!!notes.length && (
+         <section id="journal">
+           <div className="wrap fr-section">
+@@ -695,217 +615,3 @@
+   )
+ }
+ 
+-function Planner({ lang, content }: PageProps) {
+-  const t = (en: string, fr: string) => (lang === 'en' ? en : fr)
+-  const root = '/' + lang + '/'
+-  const brief = (service = 'unsure') => root + 'contact/?service=' + service
+-  const { services, offers } = catalogue(content)
+-  const [priceGroup, setPriceGroup] = useState('')
+-  const [selected, setSelected] = useState<string[]>([])
+-  const [estimate, setEstimate] = useState(false)
+-  const chosen = offers.filter((e) => selected.includes(e.id))
+-  const plan = chosen.reduce((n, e) => n + e.published!.price, 0)
+-  const menu = services
+-    .map(({ id, published }, i) => ({
+-      name: published![lang].title,
+-      icon: published!.icon || serviceIcons[i],
+-      id,
+-      items: offers.filter((item) => item.published?.service === id),
+-    }))
+-    .filter((group) => group.items.length)
+-  const additional = offers.filter(
+-    (item) => !services.some((service) => service.id === item.published?.service),
+-  )
+-  if (additional.length)
+-    menu.push({
+-      name: t('Other offers', 'Autres offres'),
+-      icon: 'grid',
+-      id: 'unsure',
+-      items: additional,
+-    })
+-  const activeGroup = menu.find((group) => group.id === priceGroup) ?? menu[0]
+-  const oneService = new Set(chosen.map((x) => x.published!.service)).size === 1
+-  // Share selected catalogue IDs across refresh and language changes. The brief stays private.
+-  function rememberSelection(ids: string[], group: string) {
+-    const url = new URL(location.href)
+-    url.hash = 'pricing'
+-    url.searchParams.set('service', group)
+-    if (ids.length) url.searchParams.set('offers', ids.join(','))
+-    else url.searchParams.delete('offers')
+-    history.replaceState(history.state, '', url)
+-  }
+-  function toggle(id: string) {
+-    const next = chosen.filter((x) => x.id !== id).map((x) => x.id)
+-    if (!selected.includes(id)) next.push(id)
+-    if (!next.length) setEstimate(false)
+-    setSelected(next)
+-    rememberSelection(next, activeGroup.id)
+-  }
+-
+-  useEffect(() => {
+-    const params = new URLSearchParams(location.search)
+-    const ids = (params.get('offers') ?? '').split(',').filter((id) => /^[A-Za-z0-9_-]{1,100}$/.test(id))
+-    setSelected(ids)
+-    setPriceGroup(params.get('service') ?? '')
+-  }, [])
+-  if (!offers.length)
+-    return (
+-      <section id="pricing" className="wrap fr-section">
+-        <a className="btn" href={root + 'contact/'}>
+-          {t('Discuss a project', 'Parler d’un projet')}
+-        </a>
+-      </section>
+-    )
+-  return (
+-    <section className="fr-tint" id="pricing">
+-      <div className="fr-section wrap">
+-        <div
+-          className="fr-pricing-nav"
+-          role="group"
+-          aria-label={t('Compare services', 'Comparer les services')}
+-        >
+-          {menu.map(({ id, name, icon, items }) => {
+-            const count = items.filter((o) => selected.includes(o.id)).length
+-            return (
+-              <button
+-                key={id}
+-                aria-pressed={activeGroup.id === id}
+-                aria-controls={'fr-pricing-' + id}
+-                onClick={() => {
+-                  setPriceGroup(id)
+-                  rememberSelection(
+-                    chosen.map((item) => item.id),
+-                    id,
+-                  )
+-                }}
+-              >
+-                <Glyph name={icon} size={21} />
+-                <span>{name}</span>
+-                {!!count && <b>{count}</b>}
+-              </button>
+-            )
+-          })}
+-        </div>
+-        <div className="fr-cards">
+-          {menu.map(({ id: groupId, items }) => (
+-            <div
+-              key={groupId}
+-              className={'fr-offers' + (activeGroup.id === groupId ? ' is-current' : '')}
+-              id={'fr-pricing-' + groupId}
+-            >
+-              {items.map(({ id, published: p }) => {
+-                const added = selected.includes(id)
+-                return (
+-                  <article key={id} className="fr-option" data-selected={added}>
+-                    <Glyph name={p!.icon || 'panels'} size={30} />
+-                    <h3>
+-                      {groupId === 'unsure' ? (
+-                        p![lang].title
+-                      ) : (
+-                        <a href={root + 'services/' + groupId + '/#' + id}>
+-                          {p![lang].title}
+-                          <ArrowUpRight size={20} />
+-                          <span className="sr-only"> {t('View details', 'Voir les détails')}</span>
+-                        </a>
+-                      )}
+-                    </h3>
+-                    <p>{p![lang].summary}</p>
+-                    <ul>
+-                      {p![lang].body
+-                        .split('\n')
+-                        .filter(Boolean)
+-                        .map((line, i) => (
+-                          <li key={i}>
+-                            <Check size={16} />
+-                            {line}
+-                          </li>
+-                        ))}
+-                    </ul>
+-                    <button type="button" aria-pressed={added} onClick={() => toggle(id)}>
+-                      {added ? <Check size={19} /> : <Plus size={19} />}
+-                      <span>
+-                        {added
+-                          ? t('Selected', 'Sélectionné')
+-                          : t('Add to brief', 'Ajouter à ma demande')}
+-                      </span>
+-                      <span className="sr-only"> {p![lang].title}</span>
+-                    </button>
+-                  </article>
+-                )
+-              })}
+-            </div>
+-          ))}
+-          <div className={'fr-summary' + (chosen.length ? ' has-selection' : '')}>
+-            {!!chosen.length && (
+-              <div className="fr-selection">
+-                {chosen.map(({ id, published: p }) => (
+-                  <button
+-                    key={id}
+-                    type="button"
+-                    onClick={() => toggle(id)}
+-                    title={t('Remove', 'Retirer')}
+-                  >
+-                    <span className="sr-only">{t('Remove', 'Retirer')} </span>
+-                    {p![lang].title}
+-                    {estimate && <bdi data-money={p!.price}>{money(p!.price)}</bdi>}
+-                    <X size={15} />
+-                  </button>
+-                ))}
+-              </div>
+-            )}
+-            <div className="fr-line fr-total">
+-              {!!chosen.length && (
+-                <button
+-                  className="fr-show-estimate"
+-                  type="button"
+-                  aria-expanded={estimate}
+-                  aria-controls="fr-estimate"
+-                  onClick={() => setEstimate(!estimate)}
+-                >
+-                  <ClipboardList size={20} />
+-                  {estimate
+-                    ? t('Hide estimate', 'Masquer l’estimation')
+-                    : t('Show estimate', 'Voir l’estimation')}
+-                </button>
+-              )}
+-              <div role="status" id="fr-estimate" aria-atomic="true">
+-                {chosen.length ? (
+-                  estimate ? (
+-                    <div>
+-                      <span>{t('Indicative total', 'Total indicatif')}</span>
+-                      <strong data-money={plan}>{money(plan)}</strong>
+-                    </div>
+-                  ) : (
+-                    <span className="sr-only">
+-                      {t('Selected', 'Sélectionné')} {chosen.length}
+-                    </span>
+-                  )
+-                ) : (
+-                  t(
+-                    'Need a different scope? Tell us what has to change.',
+-                    'Un besoin différent ? Parlez-nous de vos priorités.',
+-                  )
+-                )}
+-              </div>
+-              <a
+-                className="btn"
+-                href={
+-                  chosen.length
+-                    ? brief(oneService ? chosen[0].published!.service : 'unsure') +
+-                      '&offers=' +
+-                      encodeURIComponent(chosen.map((x) => x.id).join(','))
+-                    : root + 'contact/'
+-                }
+-              >
+-                {chosen.length
+-                  ? t('Prepare my brief', 'Préparer ma demande')
+-                  : t('Discuss a project', 'Parler d’un projet')}
+-                <MoveRight size={19} />
+-              </a>
+-            </div>
+-          </div>
+-        </div>
+-      </div>
+-    </section>
+-  )
+-}
+--- a/src/site/menus.ts
++++ b/src/site/menus.ts
+@@ -459,3 +459,11 @@
+     'Comment faciliter le travail de votre équipe ?',
+   ),
+ }
++
++
++const permitted = (href:string) => /^\/en\/(?:$|(?:about|services(?:\/(?:identity|technology|environment))?|contact|privacy)\/(?:#.*)?$)/.test(href)
++const cleanGroups = (groups:MenuGroup[]) => groups.filter(g=>permitted(g.href)).map(g=>({...g,columns:g.columns.filter(c=>permitted(c.href)).map(c=>({...c,links:c.links.filter(l=>permitted(l.href))}))}))
++defaultMenus.header=cleanGroups(defaultMenus.header)
++defaultMenus.footer=cleanGroups(defaultMenus.footer)
++defaultMenus.contact={organisation:'Elcomware',address:'Lomé, Togo',email:'contact@elcomware.com',phone:'',linkedin:'',github:'',whatsapp:'',facebook:'',instagram:'',youtube:'',x:''}
++defaultMenus.careersAdded=false
+--- a/src/site/Directory.tsx
++++ b/src/site/Directory.tsx
+@@ -158,8 +158,7 @@
+   if (slot === 'rail') {
+     const quick = [
+       ['services', 'layers', 'Services', 'Services'],
+-      ['pricing', 'plans', 'Compare', 'Choisir'],
+-      ['resources', 'tool', 'Tools', 'Outils'],
++      ['about', 'people', 'About', 'À propos'],
+       ['contact', 'messages', 'Contact', 'Contact'],
+     ]
+     return (
+--- a/src/site/directoryClient.ts
++++ b/src/site/directoryClient.ts
+@@ -1,11 +1,3 @@
+-import { createElement } from 'react'
+-import { createRoot } from 'react-dom/client'
+-import { Directory, type DirectoryProps } from './Directory'
+-import { defaultMenus, type MenuConfig } from './menus'
+-import type { PublicEntry } from '../office/content'
+-import { initLocale } from './locale'
+-import { applyPage } from './pageRuntime'
+-
+ const mast = document.querySelector<HTMLElement>('.mast')!
+ const mobile = document.getElementById('mobile-nav')!
+ const toggle = document.getElementById('menu-toggle')!
+@@ -86,56 +78,3 @@
+ window.addEventListener('resize', measure)
+ document.fonts.ready.then(measure)
+ new MutationObserver(measure).observe(primary, { childList: true, characterData: true, subtree: true })
+-function render(config: MenuConfig) {
+-  for (const node of document.querySelectorAll<HTMLElement>('[data-directory]')) {
+-    const slot = node.dataset.directory as DirectoryProps['slot']
+-    createRoot(node).render(createElement(Directory, { slot, config, lang, path }))
+-  }
+-}
+-// Keep hand-picked menu labels. Hide withdrawn work and offers, and direct
+-// reassigned offers to the service that now contains them.
+-function catalogueNavigation(custom: MenuConfig | undefined, entries: PublicEntry[]) {
+-  const config = structuredClone(custom ?? defaultMenus)
+-  const active = new Map(entries.map((entry) => [entry.id, entry]))
+-  if (!active.has('brand-guide'))
+-    document
+-      .querySelectorAll<HTMLElement>('.resource-library a[href*="/insights/brand-guide/"]')
+-      .forEach((link) => (link.hidden = true))
+-  let changed = false
+-  for (const group of [...config.header, ...config.footer]) {
+-    for (const column of group.columns) {
+-      for (const link of column.links) {
+-        const offer = link.href.match(/^\/(?:en|fr)\/services\/[a-z]+\/#(offer-[a-z0-9-]+)$/)
+-        if (!offer) continue
+-        const record = active.get(offer[1])?.published
+-        if (!record || record.service === 'unsure') {
+-          link.hidden = true
+-          changed = true
+-        } else if (!link.href.includes('/services/' + record.service + '/')) {
+-          link.href = '/en/services/' + record.service + '/#' + offer[1]
+-          changed = true
+-        }
+-      }
+-      const project = column.href.match(/^\/(?:en|fr)\/work\/([a-z-]+)\/$/)
+-      if (project && !active.has(project[1])) {
+-        column.hidden = true
+-        changed = true
+-      }
+-    }
+-  }
+-  if (custom || changed) render(config)
+-}
+-async function publish() {
+-  try {
+-    const result = await fetch('/api/public', { cache: 'no-store' })
+-    if (!result.ok) throw Error()
+-    const data = await result.json()
+-    catalogueNavigation(data.menus, data.entries)
+-    applyPage(data.pages)
+-    initLocale(data.locales)
+-  } catch {
+-    applyPage()
+-    initLocale()
+-  }
+-}
+-void publish()
+--- a/src/office/content.ts
++++ b/src/office/content.ts
+@@ -49,7 +49,7 @@
+   }
+   if (kind === 'work' && service !== 'unsure')
+     published.category = id === 'library' ? 'website' : service
+-  entries.push({ id, kind, published, updated: '2026-12-16T10:00:00Z' })
++  if (['home','story','service','offer'].includes(kind)) entries.push({ id, kind, published: {...published, price: 0}, updated: '2026-12-16T10:00:00Z' })
+ }
+ add(
+   'home',
+--- a/src/components/Interior.astro
++++ b/src/components/Interior.astro
+@@ -225,7 +225,7 @@
+   about: 'people',
+   privacy: 'shield',
+ }
+-const updated = (id: string) => entries.find((e) => e.id === id)!.updated
++const updated = (id: string) => entries.find((e) => e.id === id)?.updated ?? ''
+ const displayDate = (id: string) =>
+   new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'fr-TG', {
+     dateStyle: 'long',
+@@ -336,29 +336,6 @@
+     </div>
+   )}
+ 
+-  {path === 'services' && (
+-    <section class="service-index-next">
+-      <div class="compare">
+-        <a class="text-link" href={href('work')}>
+-          <Glyph name="briefcase" size={20} />
+-          {t('Explore our work', 'Découvrez nos projets')}
+-        </a>
+-        <a class="text-link" href={href('products')}>
+-          {t('Explore products in development', 'Produits en développement')}
+-        </a>
+-      </div>
+-      <div class="toolbox">
+-        <h2>{t('Try a free tool', 'Essayez un outil gratuit')}</h2>
+-        {Object.values(tools).map((entry) => (
+-          <a class="tool-link" href={href(entry.slug)}>
+-            <Glyph name={entry.icon} size={22} />
+-            <span>{entry.name}</span>
+-            <Glyph name="arrow" size={18} />
+-          </a>
+-        ))}
+-      </div>
+-    </section>
+-  )}
+   {path === 'work' && (
+     <section aria-label={t('Project index', 'Catalogue des projets')} data-work-index>
+       <div
+@@ -626,14 +603,7 @@
+             <dt>{t('What you receive', 'Ce que vous recevez')}</dt>
+             <dd>{stage.handover}</dd>
+           </dl>
+-          <a class="tool-link" data-free-tool href={href(tools[services[i].id].slug)}>
+-            <Glyph name={tools[services[i].id].icon} size={21} />
+-            <span>
+-              <small>{free}</small>
+-              {tools[services[i].id].name}
+-            </span>
+-            <Glyph name="arrow" size={18} />
+-          </a>
++          
+         </div>
+       </section>
+     ))}
+@@ -718,16 +688,7 @@
+               />
+               {detail.id === 'library' && <LibrarySample {lang} />}
+             </div>
+-            {!insight && (
+-              <a class="tool-link" data-free-tool href={href(tool.slug)}>
+-                <Glyph name={tool.icon} size={24} />
+-                <span>
+-                  <small>{free}</small>
+-                  {tool.name}
+-                </span>
+-                <Glyph name="arrow" size={20} />
+-              </a>
+-            )}
++            
+           </div>
+         </header>
+         {service && (
+@@ -787,10 +748,7 @@
+                         </ul>
+                       </details>
+                       <div class="offer-next">
+-                        <div class="package-price">
+-                          <span>{t('Example starting price', 'Tarif de départ indicatif')}</span>
+-                          <strong data-money={published.price}>{money(published.price)}</strong>
+-                        </div>
++                        
+                         <a class="btn" href={brief(service.id) + '&offers=' + encodeURIComponent(id)}>
+                           {t('Include in my brief', 'Ajouter à ma demande')}
+                           <Glyph name="arrow" size={18} />
+@@ -922,39 +880,15 @@
+               <span class="go">{relatedService.title}</span>
+             </a>
+           )}
+-          {!project && relatedProject && (
+-            <a data-related="work" href={href('work/' + relatedProject.id)}>
+-              <span class="eyebrow">
+-                <span class="glyph" data-glyph>
+-                  <Glyph name={icon(relatedProject.id)} size={20} />
+-                </span>
+-                {concept}
+-              </span>
+-              <span class="go">{relatedProject.title}</span>
+-            </a>
+-          )}
+-          {!insight && relatedInsight && (
+-            <a data-related="article" href={href('insights/' + relatedInsight.id)}>
+-              <span class="eyebrow">
+-                <span class="glyph" data-glyph>
+-                  <Glyph name={icon(relatedInsight.id)} size={20} />
+-                </span>
+-                Article
+-              </span>
+-              <span class="go">{relatedInsight.title}</span>
+-            </a>
+-          )}
++          
++          
+         </nav>
+       </article>
+     </>
+   )}
+ </div>
+ 
+-<script>
+-  import { initInterior } from '../data/interiorLive'
+-  const root = document.querySelector<HTMLElement>('[data-interior]')
+-  if (root) initInterior(root)
+-</script>
++
+ 
+ <style>
+   .inside {
+--- a/src/layouts/Site.astro
++++ b/src/layouts/Site.astro
+@@ -11,9 +11,11 @@
+ }
+ const { lang, path, title, description } = Astro.props
+ const t = (en: string, fr: string) => (lang === 'en' ? en : fr)
+-const home = '/' + lang + '/'
++const home = lang === 'en' ? '/' : '/fr/'
+ const paired = (code: string) =>
+-  path === '404' ? '/' + code + '/' : '/' + code + '/' + (path ? path + '/' : '')
++  path === '404' || !path ? (code === 'en' ? '/' : '/fr/') : '/' + code + '/' + path + '/'
++const canonical = 'https://elcomware.com' + paired(lang)
++const shareImage = 'https://elcomware.com/brand/share-' + lang + '.jpg'
+ const other = t('fr', 'en')
+ const studio = path === 'concepts/studio' || !path
+ ---
+@@ -25,11 +27,29 @@
+     <meta name="viewport" content="width=device-width, initial-scale=1" />
+     <title>{title} · Elcomware</title>
+     <meta name="description" content={description} />
+-    <meta name="robots" content="noindex, nofollow" />
++    <meta name="robots" content={path === '404' ? 'noindex, nofollow' : 'index, follow'} />
++    {path !== '404' && <>
++      <link rel="canonical" href={canonical} />
++      <meta property="og:type" content="website" />
++      <meta property="og:site_name" content="Elcomware" />
++      <meta property="og:title" content={title + ' · Elcomware'} />
++      <meta property="og:description" content={description} />
++      <meta property="og:url" content={canonical} />
++      <meta property="og:locale" content={t('en_GB','fr_FR')} />
++      <meta property="og:image" content={shareImage} />
++      <meta property="og:image:width" content="1200" />
++      <meta property="og:image:height" content="627" />
++      <meta property="og:image:alt" content={t('Elcomware — Work should fit people.','Elcomware — Le travail à votre mesure.')} />
++      <meta name="twitter:card" content="summary_large_image" />
++      <meta name="twitter:title" content={title + ' · Elcomware'} />
++      <meta name="twitter:description" content={description} />
++      <meta name="twitter:image" content={shareImage} />
++      <link rel="alternate" hreflang="x-default" href={'https://elcomware.com'+paired('en')} />
++    </>}
+     <meta name="referrer" content="no-referrer" />
+     <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml" />
+     {['en', 'fr'].map((code) => (
+-      <link rel="alternate" hreflang={code} href={paired(code)} />
++      <link rel="alternate" hreflang={code} href={'https://elcomware.com'+paired(code)} />
+     ))}
+     <link rel="preload" href="/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin />
+     <link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
