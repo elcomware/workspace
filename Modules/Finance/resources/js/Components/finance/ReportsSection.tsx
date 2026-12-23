@@ -14,6 +14,7 @@ import { Health } from './FinancialHealth';
 import { IncomeStatementSection } from './IncomeStatementSection';
 import { ManagementBalanceSheetSection } from './ManagementBalanceSheetSection';
 import { PostingsFeed } from './PostingsFeed';
+import { CashScenarioSection } from './CashScenarioSection';
 import { PostedCashBridgeSection } from './PostedCashBridgeSection';
 import { PostedCashMovementsSection } from './PostedCashMovementsSection';
 import { classes, lineMoney, lines, percent } from './report-lines';
@@ -27,6 +28,7 @@ const VIEWS = [
     ['balance', 'Balance sheet'],
     ['cash-flow', 'Posted cash movements'],
     ['cash-bridge', 'Cash balance bridge'],
+    ['cash-scenario', 'Cash scenario'],
     ['projects', 'Project returns'],
     ['ratios', 'Ratios'],
     ['postings', 'Postings'],
@@ -48,7 +50,7 @@ export function ReportsSection({
     reportView,
 }: {
     ctx: Ctx | null;
-    entity: { id: number; name: string };
+    entity: { id: number; name: string; currency: string };
     base: string;
     today: string;
     reportView: unknown;
@@ -136,6 +138,13 @@ export function ReportsSection({
                     entity={entity}
                     today={today}
                 />
+            ) : view === 'cash-scenario' ? (
+                <CashScenarioSection
+                    key={entity.id + ':' + entity.currency + ':' + today}
+                    base={base}
+                    entity={entity}
+                    today={today}
+                />
             ) : ctx ? (
                 <LegacyReports
                     ctx={ctx}
@@ -162,7 +171,7 @@ function LegacyReports({
     ctx: Ctx;
     view: Exclude<
         (typeof VIEW_IDS)[number],
-        'income' | 'balance' | 'cash-flow' | 'cash-bridge'
+        'income' | 'balance' | 'cash-flow' | 'cash-bridge' | 'cash-scenario'
     >;
     jump: (destination: string) => void;
 }) {

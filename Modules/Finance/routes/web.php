@@ -6,6 +6,7 @@ use Modules\Finance\Http\Controllers\BankStatementComparisonController;
 use Modules\Finance\Http\Controllers\BankStatementImportController;
 use Modules\Finance\Http\Controllers\BankTransactionMatchController;
 use Modules\Finance\Http\Controllers\BooksController;
+use Modules\Finance\Http\Controllers\CashScenarioController;
 use Modules\Finance\Http\Controllers\DraftInvoiceTaxEstimateController;
 use Modules\Finance\Http\Controllers\FinanceController;
 use Modules\Finance\Http\Controllers\InvoiceTaxConfigurationReviewController;
@@ -67,6 +68,7 @@ Route::middleware(['auth', 'verified', 'org.member'])
         Route::get('/reports/balance-sheet', [ManagementBalanceSheetController::class, 'show'])->middleware(EnsureFinanceRead::class)->name('reports.balance-sheet');
         Route::get('/export/balance-sheet', [ManagementBalanceSheetController::class, 'export'])->middleware(EnsureFinanceRead::class)->name('export.balance-sheet');
         Route::get('/export/balance-sheet.xlsx', [ManagementBalanceSheetController::class, 'exportWorkbook'])->middleware(EnsureFinanceRead::class)->name('export.balance-sheet.xlsx');
+        Route::post('/reports/cash-scenario', CashScenarioController::class)->middleware([EnsureFinanceRead::class, 'throttle:6,1,finance.cash-scenario'])->name('reports.cash-scenario');
         Route::get('/reports/cash-bridge', PostedCashBridgeController::class)->middleware([EnsureFinanceRead::class, 'throttle:12,1,finance.cash-bridge'])->name('reports.cash-bridge');
         Route::get('/reports/cash-movements', [PostedCashMovementsController::class, 'show'])->middleware(EnsureFinanceRead::class)->name('reports.cash-movements');
         Route::get('/export/cash-movements', [PostedCashMovementsController::class, 'export'])->middleware(EnsureFinanceRead::class)->name('export.cash-movements');
