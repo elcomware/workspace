@@ -1,6 +1,7 @@
 import { briefAttribution } from './briefAttribution';
 import { submissionHeaders } from './submission';
 import { takeDiscovery } from './discoveryBrief';
+import { plannerEstimate, startingPrice } from './planner-estimate';
 const form = document.querySelector<HTMLFormElement>('#brief-form');
 if (form) {
     type Field = HTMLSelectElement | HTMLInputElement | HTMLTextAreaElement;
@@ -78,11 +79,6 @@ if (form) {
         pick('#' + field.id + '-error').textContent = message;
         return !message;
     }
-    const attribution = briefAttribution(
-        params,
-        document.referrer,
-        location.origin,
-    );
     let requestId = crypto.randomUUID();
     let lastPayload = '';
     const requested = [
@@ -121,9 +117,14 @@ if (form) {
             name.textContent = item.published[lang].title;
             const price = document.createElement('span');
             price.className = 'line-price';
-            price.dataset.money = String(item.published.price);
-            price.textContent =
-                item.published.price.toLocaleString('fr-FR') + ' FCFA';
+            const amount = startingPrice(item.published.price);
+            if (amount === null) {
+                price.textContent =
+                    lang === 'fr' ? 'Sur devis' : 'Quote needed';
+            } else {
+                price.dataset.money = String(amount);
+                price.textContent = amount.toLocaleString('fr-FR') + ' FCFA';
+            }
             const remove = document.createElement('button');
             remove.type = 'button';
             remove.textContent = lang === 'en' ? 'Remove' : 'Retirer';
@@ -145,6 +146,10 @@ if (form) {
                     );
                     url.searchParams.set('service', service.value);
                 } else url.searchParams.delete('offers');
+                if (url.searchParams.get('from_offer') === item.id) {
+                    url.searchParams.delete('from_offer');
+                    url.searchParams.delete('from_offer_lang');
+                }
                 history.replaceState(null, '', url);
                 clearResult();
                 showSelection();
@@ -164,13 +169,18 @@ if (form) {
             else delete field.dataset.offers;
             field.value = titles.length ? titles.join(' + ') + '. ' : '';
         }
-        const total = chosen.reduce(
-            (sum, item) => sum + item.published.price,
-            0,
+        const total = plannerEstimate(
+            chosen.map((item) => item.published.price),
         );
         const totalLabel = pick('#offer-total');
-        totalLabel.dataset.money = String(total);
-        totalLabel.textContent = total.toLocaleString('fr-FR') + ' FCFA';
+        if (total === null) {
+            delete totalLabel.dataset.money;
+            totalLabel.textContent =
+                lang === 'fr' ? 'Sur devis' : 'Quote needed';
+        } else {
+            totalLabel.dataset.money = String(total);
+            totalLabel.textContent = total.toLocaleString('fr-FR') + ' FCFA';
+        }
         window.dispatchEvent(new CustomEvent('ew:offers'));
         updateProgress();
     }
@@ -209,6 +219,8 @@ if (form) {
         skipOffers.addEventListener('click', () => {
             const url = new URL(location.href);
             url.searchParams.delete('offers');
+            url.searchParams.delete('from_offer');
+            url.searchParams.delete('from_offer_lang');
             history.replaceState(null, '', url);
             unavailable.hidden = true;
             submit.disabled = false;
@@ -246,7 +258,12 @@ if (form) {
         );
         const payload = {
             ...data,
-            ...attribution,
+            ...briefAttribution(
+                new URLSearchParams(location.search),
+                document.referrer,
+                location.origin,
+                chosen.map((offer) => offer.id),
+            ),
             offerIds: chosen.map((o) => o.id),
         };
         const fingerprint = JSON.stringify(payload);

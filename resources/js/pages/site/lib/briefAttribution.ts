@@ -55,10 +55,36 @@ export function briefAcquisitionQuery(search: URLSearchParams) {
     return allowed;
 }
 
+const offerAlias = /^[a-zA-Z0-9-]{1,48}$/;
+
+/** Only a single exact pair bound to the current Contact selection. */
+export function briefOfferSourceQuery(
+    search: URLSearchParams,
+    selected: readonly string[] = (search.get('offers') ?? '').split(','),
+) {
+    const allowed = new URLSearchParams();
+    const aliases = search.getAll('from_offer');
+    const languages = search.getAll('from_offer_lang');
+    const alias = aliases[0];
+    const lang = languages[0];
+    if (
+        aliases.length === 1 &&
+        languages.length === 1 &&
+        offerAlias.test(alias) &&
+        (lang === 'en' || lang === 'fr') &&
+        selected.includes(alias)
+    ) {
+        allowed.set('from_offer', alias);
+        allowed.set('from_offer_lang', lang);
+    }
+    return allowed;
+}
+
 export function briefAttribution(
     search: URLSearchParams,
     referrer: string,
     siteOrigin: string,
+    selected: readonly string[] = [],
 ) {
     const tracking: Record<string, string> = {};
     const allowed = briefAcquisitionQuery(search);
@@ -94,6 +120,15 @@ export function briefAttribution(
         }
     } catch {
         // Privacy settings may leave the referrer blank.
+    }
+    if (!referrer || tracking.sourcePage === 'contact') {
+        const carried = briefOfferSourceQuery(search, selected);
+        const alias = carried.get('from_offer');
+        const lang = carried.get('from_offer_lang');
+        if (alias && lang) {
+            tracking.sourcePage = 'offers/' + alias;
+            tracking.sourceLanguage = lang;
+        }
     }
     return tracking;
 }

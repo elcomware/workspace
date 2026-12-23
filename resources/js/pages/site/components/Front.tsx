@@ -18,6 +18,7 @@ import { bodyHTML, hasRichMarkup } from '@/components/v11/documentMarkup';
 import { Glyph } from './Glyph';
 import { ToolShowcase } from './ToolShowcase';
 import { entries, useEntries } from '../lib/content';
+import { plannerEstimate, startingPrice } from '../lib/planner-estimate';
 import {
     offerDetailPath,
     money,
@@ -1260,7 +1261,7 @@ function Planner({ lang, content }: PageProps) {
     const [selected, setSelected] = useState<string[]>([]);
     const [estimate, setEstimate] = useState(false);
     const chosen = offers.filter((e) => selected.includes(e.id));
-    const plan = chosen.reduce((n, e) => n + e.published!.price, 0);
+    const plan = plannerEstimate(chosen.map((entry) => entry.published?.price));
     const menu = services
         .map(({ id, published }, i) => ({
             name: published![lang].title,
@@ -1311,10 +1312,29 @@ function Planner({ lang, content }: PageProps) {
     }, []);
     if (!offers.length)
         return (
-            <section id="pricing" className="wrap fr-section">
-                <a className="btn" href={root + 'contact/'}>
-                    {t('Discuss a project', 'Parler d’un projet')}
-                </a>
+            <section
+                id="pricing"
+                className="wrap fr-section"
+                aria-labelledby="pricing-empty"
+            >
+                <h2 id="pricing-empty">
+                    {t('No offers listed yet', 'Aucune offre en ligne')}
+                </h2>
+                <p>
+                    {t(
+                        'Explore what we do or tell us what you need.',
+                        'Découvrez nos services ou parlez-nous de votre besoin.',
+                    )}
+                </p>
+                <p>
+                    <a className="btn" href={root + 'contact/'}>
+                        {t('Discuss a project', 'Parler d’un projet')}
+                        <MoveRight size={19} />
+                    </a>{' '}
+                    <a className="text-link" href={root + 'services/'}>
+                        {t('Explore services', 'Voir les services')}
+                    </a>
+                </p>
             </section>
         );
     return (
@@ -1446,25 +1466,36 @@ function Planner({ lang, content }: PageProps) {
                     >
                         {!!chosen.length && (
                             <div className="fr-selection">
-                                {chosen.map(({ id, published: p }) => (
-                                    <button
-                                        key={id}
-                                        type="button"
-                                        onClick={() => toggle(id)}
-                                        title={t('Remove', 'Retirer')}
-                                    >
-                                        <span className="sr-only">
-                                            {t('Remove', 'Retirer')}{' '}
-                                        </span>
-                                        {p![lang].title}
-                                        {estimate && (
-                                            <bdi data-money={p!.price}>
-                                                {money(p!.price)}
-                                            </bdi>
-                                        )}
-                                        <X size={15} />
-                                    </button>
-                                ))}
+                                {chosen.map(({ id, published: p }) => {
+                                    const price = startingPrice(p?.price);
+                                    return (
+                                        <button
+                                            key={id}
+                                            type="button"
+                                            onClick={() => toggle(id)}
+                                            title={t('Remove', 'Retirer')}
+                                        >
+                                            <span className="sr-only">
+                                                {t('Remove', 'Retirer')}{' '}
+                                            </span>
+                                            {p![lang].title}
+                                            {estimate &&
+                                                (price === null ? (
+                                                    <span>
+                                                        {t(
+                                                            'Quote needed',
+                                                            'Sur devis',
+                                                        )}
+                                                    </span>
+                                                ) : (
+                                                    <bdi data-money={price}>
+                                                        {money(price)}
+                                                    </bdi>
+                                                ))}
+                                            <X size={15} />
+                                        </button>
+                                    );
+                                })}
                             </div>
                         )}
                         <div className="fr-line fr-total">
@@ -1495,17 +1526,26 @@ function Planner({ lang, content }: PageProps) {
                             >
                                 {chosen.length ? (
                                     estimate ? (
-                                        <div>
+                                        plan === null ? (
                                             <span>
                                                 {t(
-                                                    'Indicative total',
-                                                    'Total indicatif',
+                                                    'No total estimate is available for this selection.',
+                                                    'Pas d’estimation totale pour cette sélection.',
                                                 )}
                                             </span>
-                                            <strong data-money={plan}>
-                                                {money(plan)}
-                                            </strong>
-                                        </div>
+                                        ) : (
+                                            <div>
+                                                <span>
+                                                    {t(
+                                                        'Indicative total',
+                                                        'Total indicatif',
+                                                    )}
+                                                </span>
+                                                <strong data-money={plan}>
+                                                    {money(plan)}
+                                                </strong>
+                                            </div>
+                                        )
                                     ) : (
                                         <span className="sr-only">
                                             {t('Selected', 'Sélectionné')}{' '}

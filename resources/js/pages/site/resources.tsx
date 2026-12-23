@@ -8,10 +8,14 @@ import {
 } from './components/SiteLayout';
 import { pageMeta } from './content/titles';
 import { ToolShowcase } from './components/ToolShowcase';
-import { downloads, downloadPath } from './lib/resources';
+import { downloads } from './lib/resources';
+import { usePage } from '@inertiajs/react';
+import { downloadRoute, type MediaSlot } from '@/lib/media-slots';
 import '../../../css/v11/site/resources.css';
 import '../../../css/v11/site/showcase.css';
 export default function ResourcesPage({ lang, path, contact }: SitePageProps) {
+    const { mediaSlots } = usePage<{ mediaSlots?: Record<string, MediaSlot> }>()
+        .props;
     const meta = pageMeta(lang, path);
     const t = (en: string, fr: string) => (lang === 'fr' ? fr : en);
     const href = (slug: string) => '/' + lang + '/' + slug + '/';
@@ -39,6 +43,12 @@ export default function ResourcesPage({ lang, path, contact }: SitePageProps) {
 
                 {downloads.map((file) => {
                     const item = file[lang];
+                    const slot =
+                        mediaSlots?.[`site.download.${file.id}.${lang}`];
+                    const download = slot?.url
+                        ? downloadRoute(file.id, lang)
+                        : null;
+                    const preview = download ? slot?.preview : null;
                     const publication = file.id === 'letterhead-guide';
                     const related = {
                         'letterhead-guide': [
@@ -75,9 +85,13 @@ export default function ResourcesPage({ lang, path, contact }: SitePageProps) {
                     }[file.id];
                     return (
                         <section
+                            key={file.id}
                             className={cx([
                                 'resource',
-                                { feature: publication },
+                                {
+                                    feature: publication,
+                                    'without-sample': !preview,
+                                },
                             ])}
                             id={publication ? 'publications' : file.id}
                             aria-labelledby={'heading-' + file.id}
@@ -85,36 +99,42 @@ export default function ResourcesPage({ lang, path, contact }: SitePageProps) {
                             {file.id === 'letterhead' && (
                                 <span id="templates" aria-hidden="true"></span>
                             )}
-                            <figure className="sample">
-                                <img
-                                    src={downloadPath(file, lang, true)}
-                                    width="500"
-                                    height="707"
-                                    alt=""
-                                    loading="lazy"
-                                />
-                            </figure>
+                            {preview && (
+                                <figure className="sample">
+                                    <img
+                                        src={preview}
+                                        width="500"
+                                        height="707"
+                                        alt=""
+                                        loading="lazy"
+                                    />
+                                </figure>
+                            )}
                             <div className="copy">
                                 <div className="meta">
                                     <Glyph name={file.icon} size={20} />
                                     <p className="eyebrow">{item.marker}</p>
-                                    <span lang="en">
-                                        {file.format.toUpperCase()}
-                                    </span>
+                                    {download && (
+                                        <span lang="en">
+                                            {file.format.toUpperCase()}
+                                        </span>
+                                    )}
                                 </div>
                                 <h2 id={'heading-' + file.id}>{item.title}</h2>
                                 <p className="description">{item.text}</p>
                                 <div className="actions">
-                                    <a
-                                        className={
-                                            publication ? 'btn' : 'download'
-                                        }
-                                        href={downloadPath(file, lang)}
-                                        download
-                                    >
-                                        <Glyph name="cloud" size={19} />
-                                        {item.action}
-                                    </a>
+                                    {download && (
+                                        <a
+                                            className={
+                                                publication ? 'btn' : 'download'
+                                            }
+                                            href={download}
+                                            download
+                                        >
+                                            <Glyph name="cloud" size={19} />
+                                            {item.action}
+                                        </a>
+                                    )}
                                     <a className="tool" href={href(related[0])}>
                                         <Glyph name={related[1]} size={18} />
                                         {related[2]}

@@ -254,3 +254,7 @@
         gap: 0.3rem 1rem;
     }
 }
+
+.resource.without-sample {
+    grid-template-columns: minmax(0, 1fr);
+}
