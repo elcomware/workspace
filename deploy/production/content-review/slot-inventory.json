@@ -1,0 +1,399 @@
+{
+    "schema": 1,
+    "status": "pending-owner-review",
+    "target": "elcomware-studio",
+    "slots": [
+        {
+            "slot": "brand.logo.horizontal",
+            "required": true,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/brand/svg/elcomware_logo_horizontal_color_dark_text.svg",
+            "sha256": "1f36a062e10accb7bc82d7471b96b47b88d487d47ce9ab7619b33a1f34332385",
+            "bytes": 483822
+        },
+        {
+            "slot": "brand.logo.horizontal.inverse",
+            "required": true,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/brand/svg/elcomware_logo_horizontal_color_white_text.svg",
+            "sha256": "7c5a758f479091491ab873fa4210706b05c427d99aae58c03ca8032157fb539b",
+            "bytes": 483823
+        },
+        {
+            "slot": "brand.mark",
+            "required": true,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/brand/svg/elcomware_mark_color.svg",
+            "sha256": "fa27d85b6738f37710190be8ebd4f26be0825e6f13d36220381b86ba389e54b5",
+            "bytes": 483611
+        },
+        {
+            "slot": "brand.mark.inverse",
+            "required": true,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/brand/svg/elcomware_mark_inverse_white.svg",
+            "sha256": "93d5252a536dbc8825b86fb9eb1834c13b5b1dc18a4f771321bdd5a0fd2372fb",
+            "bytes": 77803
+        },
+        {
+            "slot": "brand.app_icon",
+            "required": true,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/brand/desktop_icons/dark/elcomware_app_icon_dark_128.png",
+            "sha256": "7196417c5062f3c34019f74a9d0cd32a515ea6592075c2ca51314d12d594a54c",
+            "bytes": 13412
+        },
+        {
+            "slot": "brand.echo",
+            "required": true,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/brand/extras/echo.svg",
+            "sha256": "6bf2c9b0650ebf35ed872e97ee83201ec250a6ea446364b15426a39a2a722086",
+            "bytes": 2172
+        },
+        {
+            "slot": "og.default",
+            "required": true,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/brand/social_and_banners/og_banner_light_1200x630.png",
+            "sha256": "6b56c6a03a9d4aa0410708ed777453bf188f1d4953fe6c57bd7e807b8ce46886",
+            "bytes": 63481
+        },
+        {
+            "slot": "og.dark",
+            "required": false,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/brand/social_and_banners/og_banner_dark_1200x630.png",
+            "sha256": "82cb944bbe18be071c269dcd3f3e90396fbaf16f9ebce0f9db20eb40b5d40239",
+            "bytes": 64010
+        },
+        {
+            "slot": "site.image.atelier",
+            "required": true,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/website/images/atelier.webp",
+            "sha256": "f0fd60e292b16eec7f3bebc12a359c0088f9dfabf0c554cf0c8cb78d28d19d8a",
+            "bytes": 126404
+        },
+        {
+            "slot": "site.image.console",
+            "required": true,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/website/images/console.webp",
+            "sha256": "ab95da246494bc84ceeed03d31721f714732afe785cedb45bda889ac5d1323f7",
+            "bytes": 210578
+        },
+        {
+            "slot": "site.image.kit",
+            "required": true,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/website/images/kit.webp",
+            "sha256": "fede0c58e78a0151fb9c348f8f79518f9bee5fe9f3f2a166cbe97640c77800be",
+            "bytes": 542474
+        },
+        {
+            "slot": "site.image.studio",
+            "required": true,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/website/images/studio-1536.webp",
+            "sha256": "5875a53a547a274310d9e8847d1ad423f334e3455905a43269c34c5dd67895e2",
+            "bytes": 111400
+        },
+        {
+            "slot": "site.image.identity",
+            "required": true,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/website/images/identity-1536.webp",
+            "sha256": "7857a78264d9fb5d60f2c09d20bbf43cf33453c432c06fc4c1f5b354225a4476",
+            "bytes": 160358
+        },
+        {
+            "slot": "site.image.environment",
+            "required": true,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/website/images/environment-1536.webp",
+            "sha256": "f0d1e7bad6f7bbb832640349ecd83c10cadd409572784625b38b0783c6195cd8",
+            "bytes": 223478
+        },
+        {
+            "slot": "site.image.school",
+            "required": true,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/website/images/school-1536.webp",
+            "sha256": "663d396eea6265a24114e068e55bfb48337a5001a079ec7f6dd2b39627cb167c",
+            "bytes": 207872
+        },
+        {
+            "slot": "site.image.technology",
+            "required": true,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/website/images/technology-1536.webp",
+            "sha256": "7f908f7c59eec1313320d15f370579b58a44cd2caacf4e1182f97361a5ae5b92",
+            "bytes": 128478
+        },
+        {
+            "slot": "site.film.home",
+            "required": true,
+            "kind": "video",
+            "path": "Modules/Media/database/seeders/assets/website/video/elcomware.mp4",
+            "sha256": "d0c4fe6e1525a1a3e2de82cde357d58c26a256ac31f3df149d74d862f905847a",
+            "bytes": 2598756
+        },
+        {
+            "slot": "site.film.home.webm",
+            "required": true,
+            "kind": "video",
+            "path": "Modules/Media/database/seeders/assets/website/video/elcomware.webm",
+            "sha256": "8e40cc7bc274e07ef422787fddc5b5734d4703e7b3279b5407491b99c61b786e",
+            "bytes": 1348116
+        },
+        {
+            "slot": "site.film.home.poster",
+            "required": true,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/website/video/elcomware-film.webp",
+            "sha256": "4d98a77b129cc716d555e08a88ec1ff11a667af4ad8364b01fc2c4836a66c5b2",
+            "bytes": 88800
+        },
+        {
+            "slot": "site.download.letterhead.en",
+            "required": true,
+            "kind": "document",
+            "path": "Modules/Media/database/seeders/assets/website/downloads/en/letterhead-en.docx",
+            "sha256": "adf632d458f8ddfca4e5020feb24877e1faacf841f37e3f8f65476b7082d38b6",
+            "bytes": 36823
+        },
+        {
+            "slot": "site.download.letterhead.en.preview",
+            "required": true,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/website/downloads/en/letterhead-en.jpg",
+            "sha256": "ef1514abf459f661dfe486128a4d8a7346ab2f19dc852d700834caab5ed7cac9",
+            "bytes": 19491
+        },
+        {
+            "slot": "site.download.letterhead.fr",
+            "required": true,
+            "kind": "document",
+            "path": "Modules/Media/database/seeders/assets/website/downloads/fr/letterhead-fr.docx",
+            "sha256": "da1d502a916bd83526d5b7a3f0597ec5e980261f234005c43b72023afd84a37f",
+            "bytes": 36905
+        },
+        {
+            "slot": "site.download.letterhead.fr.preview",
+            "required": true,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/website/downloads/fr/letterhead-fr.jpg",
+            "sha256": "06df464fb2dd7eb4a497f54a9a6a1cb567436b77250940de99582ddc813d42c4",
+            "bytes": 20080
+        },
+        {
+            "slot": "site.download.letterhead.ar",
+            "required": true,
+            "kind": "document",
+            "path": "Modules/Media/database/seeders/assets/website/downloads/ar/letterhead-ar.docx",
+            "sha256": "473753d010718f0785c580a0f0c50b0ea4d556e2ac86db241791228c8d62f80a",
+            "bytes": 37164
+        },
+        {
+            "slot": "site.download.letterhead.ar.preview",
+            "required": true,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/website/downloads/ar/letterhead-ar.jpg",
+            "sha256": "c151314eb9dc0d03027b123a780310d97435b78bdce616dd7cd09902ebe72ea6",
+            "bytes": 18129
+        },
+        {
+            "slot": "site.download.letterhead-guide.en",
+            "required": true,
+            "kind": "document",
+            "path": "Modules/Media/database/seeders/assets/website/downloads/en/letterhead-guide-en.pdf",
+            "sha256": "4391e2e0098a3dd25d35e66ae5060f87d94208a62c6875020bc7a7490c506a24",
+            "bytes": 27511
+        },
+        {
+            "slot": "site.download.letterhead-guide.en.preview",
+            "required": true,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/website/downloads/en/letterhead-guide-en.jpg",
+            "sha256": "511fd891ef138b857c924e3401f20ecd89994150e66ddd059ac89d9268506861",
+            "bytes": 37996
+        },
+        {
+            "slot": "site.download.letterhead-guide.fr",
+            "required": true,
+            "kind": "document",
+            "path": "Modules/Media/database/seeders/assets/website/downloads/fr/letterhead-guide-fr.pdf",
+            "sha256": "24d3a8fc84c5823257cfe496547ef61bbb94ee8220d0c13dfbeeccbb1ea67b41",
+            "bytes": 28249
+        },
+        {
+            "slot": "site.download.letterhead-guide.fr.preview",
+            "required": true,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/website/downloads/fr/letterhead-guide-fr.jpg",
+            "sha256": "d94ac1bd86f61181f898f0dd4666e7979f8b58ccab490b4e73438e397dc8e107",
+            "bytes": 38316
+        },
+        {
+            "slot": "site.download.letterhead-guide.ar",
+            "required": true,
+            "kind": "document",
+            "path": "Modules/Media/database/seeders/assets/website/downloads/ar/letterhead-guide-ar.pdf",
+            "sha256": "2a89ef462285449619c59a3943365ac00689a657be283abaff9c266abc181737",
+            "bytes": 88430
+        },
+        {
+            "slot": "site.download.letterhead-guide.ar.preview",
+            "required": true,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/website/downloads/ar/letterhead-guide-ar.jpg",
+            "sha256": "dc2f2653983831ecd301f0a1c0ece0b42c85940f785192419b76f3d6899b9794",
+            "bytes": 36793
+        },
+        {
+            "slot": "site.download.identity-profile.en",
+            "required": true,
+            "kind": "document",
+            "path": "Modules/Media/database/seeders/assets/website/downloads/en/identity-profile-en.docx",
+            "sha256": "844b7ec5107fc3e716c2314dd9d698ed1fc6e32ece5377a2c09d164dbe93b533",
+            "bytes": 37164
+        },
+        {
+            "slot": "site.download.identity-profile.en.preview",
+            "required": true,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/website/downloads/en/identity-profile-en.jpg",
+            "sha256": "71d3bee87232be7034a76c2895c1dc77d0b25779a87a7f137fe03621f54e76f2",
+            "bytes": 34623
+        },
+        {
+            "slot": "site.download.identity-profile.fr",
+            "required": true,
+            "kind": "document",
+            "path": "Modules/Media/database/seeders/assets/website/downloads/fr/identity-profile-fr.docx",
+            "sha256": "1ed3b2423a1466f68b6a4383f51d3dd1731266aefb1c2a2789222eb0ef9f953a",
+            "bytes": 37286
+        },
+        {
+            "slot": "site.download.identity-profile.fr.preview",
+            "required": true,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/website/downloads/fr/identity-profile-fr.jpg",
+            "sha256": "f382a747c8e9b0a73ccf93647109ada030358da825d0b471fadfe03f456d7779",
+            "bytes": 37349
+        },
+        {
+            "slot": "site.download.identity-profile.ar",
+            "required": true,
+            "kind": "document",
+            "path": "Modules/Media/database/seeders/assets/website/downloads/ar/identity-profile-ar.docx",
+            "sha256": "4678911560fc448d92bf6e5055f708268b540c4493ad80256dedfb52a525a04c",
+            "bytes": 37616
+        },
+        {
+            "slot": "site.download.identity-profile.ar.preview",
+            "required": true,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/website/downloads/ar/identity-profile-ar.jpg",
+            "sha256": "fa6c42bb5edb16cb222d2fed88a06553dd19f1d6359e1dec81fd54be000918a8",
+            "bytes": 33931
+        },
+        {
+            "slot": "site.download.launch-check.en",
+            "required": true,
+            "kind": "document",
+            "path": "Modules/Media/database/seeders/assets/website/downloads/en/launch-check-en.pdf",
+            "sha256": "6031c96b4aa71bf8aa6aac8585845cc5b32a97e8a184d715198888bb128c6459",
+            "bytes": 80485
+        },
+        {
+            "slot": "site.download.launch-check.en.preview",
+            "required": true,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/website/downloads/en/launch-check-en.jpg",
+            "sha256": "42966b9523900556f08aef2041277c96e75e6ccb7cc96b8c54c9ede9119fd64f",
+            "bytes": 38852
+        },
+        {
+            "slot": "site.download.launch-check.fr",
+            "required": true,
+            "kind": "document",
+            "path": "Modules/Media/database/seeders/assets/website/downloads/fr/launch-check-fr.pdf",
+            "sha256": "70d90e025f898295e2993832db9b22bd873a86ce8cf45174ec6648e87601b520",
+            "bytes": 81507
+        },
+        {
+            "slot": "site.download.launch-check.fr.preview",
+            "required": true,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/website/downloads/fr/launch-check-fr.jpg",
+            "sha256": "886a06cf4a92d4b115dd7ce5320c5a10818075aad89ee02ba016f40457da5f1d",
+            "bytes": 41432
+        },
+        {
+            "slot": "site.download.launch-check.ar",
+            "required": true,
+            "kind": "document",
+            "path": "Modules/Media/database/seeders/assets/website/downloads/ar/launch-check-ar.pdf",
+            "sha256": "33a157281f974bc36feeef52cbe66030a99cbd32e0e47edd6769346370cb5b47",
+            "bytes": 128637
+        },
+        {
+            "slot": "site.download.launch-check.ar.preview",
+            "required": true,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/website/downloads/ar/launch-check-ar.jpg",
+            "sha256": "f5379caab239175371032967257714f308619755af3f2cdb7ce6c420ce85a174",
+            "bytes": 37741
+        },
+        {
+            "slot": "site.download.workflow-plan.en",
+            "required": true,
+            "kind": "document",
+            "path": "Modules/Media/database/seeders/assets/website/downloads/en/workflow-plan-en.pdf",
+            "sha256": "0927d7be6e082ec24c9b8b5fea66a6627c5e2ba5ca50f3ec7202da2dbbaf60ed",
+            "bytes": 77017
+        },
+        {
+            "slot": "site.download.workflow-plan.en.preview",
+            "required": true,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/website/downloads/en/workflow-plan-en.jpg",
+            "sha256": "a9b929b49d97015f29db08507aab3f7d9bbd5ba5543fab11c465d16e1f9c50f9",
+            "bytes": 32828
+        },
+        {
+            "slot": "site.download.workflow-plan.fr",
+            "required": true,
+            "kind": "document",
+            "path": "Modules/Media/database/seeders/assets/website/downloads/fr/workflow-plan-fr.pdf",
+            "sha256": "4948e78e9b26cc352d4d471f6f306b755a6aede3e7807632deb8c2e410dbdcb5",
+            "bytes": 78158
+        },
+        {
+            "slot": "site.download.workflow-plan.fr.preview",
+            "required": true,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/website/downloads/fr/workflow-plan-fr.jpg",
+            "sha256": "5b09d33c8453f77bb4b65c7c9e2629f1037ea2b7cf590e433489f62fbc468cc4",
+            "bytes": 35797
+        },
+        {
+            "slot": "site.download.workflow-plan.ar",
+            "required": true,
+            "kind": "document",
+            "path": "Modules/Media/database/seeders/assets/website/downloads/ar/workflow-plan-ar.pdf",
+            "sha256": "0ee80597c9e5b400e3a26062a3f7596322f96e7d71cf776ceb711bcfc3ca531a",
+            "bytes": 122994
+        },
+        {
+            "slot": "site.download.workflow-plan.ar.preview",
+            "required": true,
+            "kind": "image",
+            "path": "Modules/Media/database/seeders/assets/website/downloads/ar/workflow-plan-ar.jpg",
+            "sha256": "10c3bc260b787c3a6b5803eef5b32a663f68cd61a83a6b7771b1ff456d334bf3",
+            "bytes": 31865
+        }
+    ]
+}

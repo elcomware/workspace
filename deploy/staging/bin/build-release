@@ -60,6 +60,7 @@ sha256sum -c "$work/locked"
 } > "$out/build-manifest.txt"
 # Preserve only the reviewed launch assets from the excluded reference tree.
 clean_run php deploy/production/content-review/stage-release-assets.php
+clean_run php deploy/production/content-review/check-slot-inventory.php
 # This is an immutable, checksummed artifact, not a claim of byte-for-byte reproducible packages.
 # Keep runtime source and locked dependencies. Remove all runtime state, tests/reference material.
 tar --sort=name --owner=0 --group=0 --numeric-owner \
