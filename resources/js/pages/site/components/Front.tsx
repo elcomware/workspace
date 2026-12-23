@@ -145,11 +145,20 @@ export function Front({ blocks, lang, view = 'home' }: FrontProps) {
                     lang={lang}
                     content={
                         proof
-                            ? content.map((entry) =>
-                                  entry.id === proof.id
-                                      ? { ...entry, published: proof.published }
-                                      : entry,
-                              )
+                            ? [
+                                  ...content.filter(
+                                      (entry) => entry.id !== proof.id,
+                                  ),
+                                  {
+                                      id: proof.id,
+                                      kind:
+                                          proof.id === 'story'
+                                              ? 'story'
+                                              : 'home',
+                                      updated: '',
+                                      published: proof.published,
+                                  },
+                              ]
                             : content
                     }
                 />

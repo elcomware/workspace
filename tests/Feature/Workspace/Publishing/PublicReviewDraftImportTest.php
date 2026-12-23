@@ -48,6 +48,16 @@ it('previews, drafts, and repeats the reviewed Elcomware content without publish
         ->expectsOutputToContain('Exact reviewed drafts already exist. No writes made.')
         ->assertSuccessful();
     expect(PageVersion::query()->where('organization_id', $org->id)->orderBy('id')->get()->toArray())->toBe($drafts->toArray());
+    $firstHomeBlock = $drafts->first()->blocks()->firstOrFail();
+    expect($firstHomeBlock->kind)->toBe('hero')
+        ->and($drafts->first()->blocks()->count())->toBe(6);
+    $settings = $firstHomeBlock->settings;
+    $firstHomeBlock->update(['settings' => array_replace($settings, ['hidden' => true])]);
+    $this->artisan('workspace:import-public-review-drafts', $arguments + ['--apply-drafts' => true, '--manifest-sha' => $sha])
+        ->expectsOutputToContain('An existing draft differs; review it in the editor.')
+        ->assertFailed();
+    expect($firstHomeBlock->fresh()->settings['hidden'])->toBeTrue();
+    $firstHomeBlock->update(['settings' => $settings]);
     $drafts->first()->update(['title' => 'Editor changed draft title']);
     $this->artisan('workspace:import-public-review-drafts', $arguments + ['--apply-drafts' => true, '--manifest-sha' => $sha])
         ->expectsOutputToContain('An existing draft differs; review it in the editor.')
