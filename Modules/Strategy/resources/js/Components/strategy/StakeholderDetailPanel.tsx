@@ -1,4 +1,5 @@
 import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { router } from '@inertiajs/react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/v11/Button';
@@ -25,6 +26,7 @@ export function StakeholderDetailPanel({
     base: string;
 }) {
     const formatter = useFormat();
+    const { t } = useT();
     const [name, setName] = useState(profile.name);
     const [power, setPower] = useState(String(profile.power));
     const [interest, setInterest] = useState(String(profile.interestLevel));
@@ -125,7 +127,8 @@ export function StakeholderDetailPanel({
                                         />
                                     </div>
                                     <small className="dir-muted">
-                                        {st.measure || st.goalTitle} · Target{' '}
+                                        {st.measure || st.goalTitle} ·{' '}
+                                        {t('Target')}{' '}
                                         {fmtNum(
                                             formatter,
                                             st.target,
@@ -135,10 +138,22 @@ export function StakeholderDetailPanel({
                                             ? ' · Measured directly'
                                             : ' · Pulled from objective'}
                                     </small>
+                                    <div className="dir-spark-meta">
+                                        <span>
+                                            {t('Annual result')} · {st.year}
+                                        </span>
+                                        <strong className="dir-num">
+                                            {fmtNum(
+                                                formatter,
+                                                st.actual,
+                                                st.symbol,
+                                            )}
+                                        </strong>
+                                    </div>
                                     {st.lastReading ? (
                                         <div className="dir-spark-meta">
                                             <span className="dir-num">
-                                                Latest:{' '}
+                                                {t('Latest reading')}:{' '}
                                                 <b>
                                                     {fmtNum(
                                                         formatter,
@@ -152,7 +167,20 @@ export function StakeholderDetailPanel({
                                                     formatter,
                                                     st.lastReading.date,
                                                 )}{' '}
-                                                · {st.lastReading.by}
+                                                ·{' '}
+                                                {st.lastReading.by ??
+                                                    (st.lastReading.source ===
+                                                    'key_result'
+                                                        ? t('Key result source')
+                                                        : st.lastReading
+                                                                .source ===
+                                                            'contribution'
+                                                          ? t(
+                                                                'Contribution source',
+                                                            )
+                                                          : t(
+                                                                'Manual reading',
+                                                            ))}
                                             </span>
                                         </div>
                                     ) : (

@@ -12,7 +12,17 @@ export type Plan = {
     approach: string;
     intent: string;
 };
-export type Annual = { year: number; target: number | null; task: string };
+export type Annual = {
+    year: number;
+    target: number | null;
+    task: string;
+    actual: number | null;
+    baseline: number | null;
+    lower: boolean;
+    measure: string;
+    symbol: string;
+    method: string;
+};
 export type Goal = {
     id: string;
     planId: number;
@@ -30,12 +40,13 @@ export type Goal = {
     annual: Annual[];
 };
 export type Update = {
-    id: number;
+    id: string;
     goalId: string;
     date: string;
     value: number;
-    by: number;
+    by: number | null;
     note: string;
+    source: string;
 };
 export type Position = {
     id: number;
@@ -144,44 +155,60 @@ export function annualResult(g: Goal, s: StrategyState, year: number) {
     const records = s.updates
         .filter((u) => u.goalId === g.id && +u.date.slice(0, 4) === year)
         .sort((a, b) => a.date.localeCompare(b.date));
-    const values = records.map((u) => u.value);
-    const last = values[values.length - 1];
-    const actual = !values.length
-        ? null
-        : g.method === 'Average'
-          ? avg(values)
-          : g.method === 'Total'
-            ? values.reduce((a, b) => a + b, 0)
-            : last;
     const annual = g.annual.find((a) => a.year === year) ?? {
         year,
         target: null,
         task: '',
+        actual: null,
+        baseline: null,
+        lower: g.lower,
+        measure: g.measure,
+        symbol: g.symbol,
+        method: g.method,
     };
+    const actual = annual.actual;
     const target = annual.target ?? 0;
     const progress =
-        actual === null || annual.target === null || target === g.baseline
+        actual === null ||
+        annual.target === null ||
+        annual.baseline === null ||
+        target === annual.baseline
             ? null
-            : Math.round(((actual - g.baseline) * 100) / (target - g.baseline));
+            : Math.round(
+                  ((actual - annual.baseline) * 100) /
+                      (target - annual.baseline),
+              );
 
-    return { ...g, task: annual.task, target, records, actual, progress };
+    return {
+        ...g,
+        baseline: annual.baseline ?? g.baseline,
+        lower: annual.lower,
+        symbol: annual.symbol,
+        measure: annual.measure,
+        method: annual.method,
+        task: annual.task,
+        target,
+        records,
+        actual,
+        progress,
+    };
 }
 export type Result = ReturnType<typeof annualResult>;
 
 export type StakeResult = {
     goal: Goal;
     records: {
-        id: number;
+        id: number | string;
         date: string;
         value: number;
         note: string;
-        by: number;
+        by: number | null;
     }[];
     measure: string;
     symbol: string;
     method: string;
     lower: boolean;
-    target: number;
+    target: number | null;
     actual: number | null;
     gap: number | null;
     status: 'Met' | 'Shortfall' | 'Unreported';
@@ -204,11 +231,11 @@ function stakeResult(
     }
 
     const linked = stake.source === 'Objective';
-    const metric = linked ? objective : stake;
+    const metric = linked ? annualResult(objective, s, year) : stake;
     const target =
         (linked
             ? objective.annual.find((a) => a.year === year)?.target
-            : stake.targets.find((a) => a.year === year)?.value) ?? 0;
+            : stake.targets.find((a) => a.year === year)?.value) ?? null;
     const records = (
         linked
             ? s.updates.filter((r) => r.goalId === objective.id)
@@ -218,15 +245,17 @@ function stakeResult(
         .sort((a, b) => a.date.localeCompare(b.date));
     const total = records.reduce((a, b) => a + b.value, 0);
     const last = records[records.length - 1];
-    const actual = !records.length
-        ? null
-        : metric.method === 'Total'
-          ? total
-          : metric.method === 'Average'
-            ? total / records.length
-            : last.value;
+    const actual = linked
+        ? annualResult(objective, s, year).actual
+        : !records.length
+          ? null
+          : metric.method === 'Total'
+            ? total
+            : metric.method === 'Average'
+              ? total / records.length
+              : last.value;
     const gap =
-        actual === null
+        actual === null || target === null
             ? null
             : Math.round(
                   (metric.lower ? target - actual : actual - target) * 1e8,

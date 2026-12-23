@@ -15,7 +15,6 @@ use Modules\Strategy\Models\Indicator;
 use Modules\Strategy\Models\Initiative;
 use Modules\Strategy\Models\KeyResult;
 use Modules\Strategy\Models\KeyResultCheckin;
-use Modules\Strategy\Models\Measurement;
 use Modules\Strategy\Models\Objective;
 use Modules\Strategy\Models\ObjectiveLink;
 use Modules\Strategy\Models\Stakeholder;
@@ -40,6 +39,7 @@ final class DirectionDashboardData
         private readonly KpiCalculator $calculator,
         private readonly SaveStrategyReview $reviewHelper,
         private readonly PlanningState $planningState,
+        private readonly AuthoritativeIndicatorReadings $readings,
         private readonly StrategyDashboardData $legacy,
         private readonly CompanyReportingYears $companyYears,
         private readonly QuotedWork $quotes,
@@ -50,7 +50,8 @@ final class DirectionDashboardData
     {
         $orgId = $organization->id;
         $permissions = $this->access->effectivePermissionCodes($membership);
-        $typedState = $this->planningState->load($orgId);
+        $reporting = IndicatorReportingSnapshot::load($orgId, $this->readings);
+        $typedState = $this->planningState->load($orgId, snapshot: $reporting);
         $unitList = $this->units->forOrganization($orgId);
         $legacyProps = $this->legacy->fromSnapshot($organization, $membership, $typedState, $permissions, $unitList);
         $canManage = in_array('strategy.manage', $permissions, true) || in_array('access.manage', $permissions, true);
@@ -142,52 +143,14 @@ final class DirectionDashboardData
                 ->orderBy('id')
                 ->get();
 
-            $allObjectiveModels = Objective::query()
-                ->join('annual_plans as ap', 'ap.id', '=', 'objectives.annual_plan_id')
-                ->where('objectives.organization_id', $orgId)
-                ->where('ap.plan_id', $activePlanId)
-                ->whereNull('objectives.archived_at')
-                ->orderBy('objectives.id')
-                ->get([
-                    'objectives.*',
-                    'ap.year as plan_year',
-                    'ap.unit_id as plan_unit_id',
-                    'ap.plan_id as plan_id',
-                ]);
-
-            $allObjIds = $allObjectiveModels->pluck('id')->all();
-            $krCountsByObj = $allObjIds === [] ? collect() : KeyResult::query()
-                ->where('organization_id', $orgId)
-                ->whereIn('objective_id', $allObjIds)
-                ->selectRaw('objective_id, count(*) as c')
-                ->groupBy('objective_id')
-                ->pluck('c', 'objective_id');
-
-            // Deduplicate per (goal_key|title, year), preferring rows with perspective_id and the most KRs.
-            $bestObjByKeyYear = [];
-            foreach ($allObjectiveModels as $cand) {
-                $yr = (int) $cand->getAttribute('plan_year');
-                $baseKey = $cand->goal_key !== null && $cand->goal_key !== '' ? $cand->goal_key : mb_strtolower(trim($cand->title));
-                $dedupeKey = "{$yr}:{$baseKey}";
-                $score = ($cand->perspective_id !== null ? 100000 : 0)
-                    + ((int) ($krCountsByObj->get($cand->id) ?? 0) * 100)
-                    + $cand->id;
-                if (! isset($bestObjByKeyYear[$dedupeKey]) || $score > $bestObjByKeyYear[$dedupeKey]['score']) {
-                    $bestObjByKeyYear[$dedupeKey] = ['score' => $score, 'model' => $cand];
-                }
-            }
-
-            $dedupedAllObjectives = collect(array_map(static fn (array $e): Objective => $e['model'], array_values($bestObjByKeyYear)))
-                ->sortBy('id')
+            $dedupedAllObjectives = $reporting->objectives
+                ->filter(static fn (Objective $objective): bool => (int) $objective->getAttribute('plan_id') === $activePlanId)
                 ->values();
 
             // Primary views (Overview, Map, OKRs, KPIs, Initiatives, Units) focus on the active plan year.
             $objectiveModels = $dedupedAllObjectives
                 ->filter(static fn (Objective $o): bool => (int) $o->getAttribute('plan_year') === $activeYear)
                 ->values();
-            if ($objectiveModels->isEmpty()) {
-                $objectiveModels = $dedupedAllObjectives;
-            }
 
             $objIds = $objectiveModels->pluck('id')->all();
             $krModels = $objIds === [] ? collect() : KeyResult::query()
@@ -336,19 +299,8 @@ final class DirectionDashboardData
                 ])->all());
 
             $dedupedAllObjIds = $dedupedAllObjectives->pluck('id')->all();
-            $allIndModels = $dedupedAllObjIds === [] ? collect() : Indicator::query()
-                ->where('organization_id', $orgId)
-                ->whereIn('objective_id', $dedupedAllObjIds)
-                ->orderBy('id')
-                ->get();
-            $indIds = $allIndModels->pluck('id')->all();
-            $measModels = $indIds === [] ? collect() : Measurement::query()
-                ->where('organization_id', $orgId)
-                ->whereIn('indicator_id', $indIds)
-                ->orderBy('period_end')
-                ->orderBy('id')
-                ->get()
-                ->groupBy('indicator_id');
+            $objectivesForKpis = array_fill_keys($dedupedAllObjIds, true);
+            $allIndModels = $reporting->indicators->filter(static fn (Indicator $indicator): bool => isset($objectivesForKpis[$indicator->objective_id]));
 
             $allObjLookup = [];
             foreach ($dedupedAllObjectives as $ao) {
@@ -368,9 +320,10 @@ final class DirectionDashboardData
             }
 
             foreach ($allIndModels as $ind) {
-                $series = ($measModels->get($ind->id) ?? collect())->values();
-                $last = $series->last();
-                $actual = $last instanceof Measurement ? (float) $last->actual : null;
+                $series = $reporting->rows($ind->id);
+                $objMeta = $allObjLookup[$ind->objective_id] ?? null;
+                $objYear = $objMeta !== null ? (int) $objMeta['year'] : $activeYear;
+                $actual = $reporting->actual($ind, $objYear.'-01-01', $objYear.'-12-31');
                 $eval = $this->calculator->evaluateWithThresholds(
                     $ind->direction,
                     (float) $ind->baseline,
@@ -382,19 +335,9 @@ final class DirectionDashboardData
                 );
 
                 // Compute quarterly actuals for the annual plan view.
-                $quarterlyActuals = ['Q1' => null, 'Q2' => null, 'Q3' => null, 'Q4' => null];
-                $byQ = ['Q1' => [], 'Q2' => [], 'Q3' => [], 'Q4' => []];
-                $objMeta = $allObjLookup[$ind->objective_id] ?? null;
-                $objYear = $objMeta !== null ? (int) $objMeta['year'] : $activeYear;
-                foreach ($series as $m) {
-                    if ((int) $m->period_end->format('Y') !== $objYear) {
-                        continue;
-                    }
-                    $q = 'Q'.(int) ceil(((int) $m->period_end->format('n')) / 3);
-                    $byQ[$q][] = (float) $m->actual;
-                }
-                foreach ($byQ as $qKey => $vals) {
-                    $quarterlyActuals[$qKey] = PlanningState::reduce($ind->method, $vals);
+                $quarterlyActuals = [];
+                foreach ([1 => ['01-01', '03-31'], 2 => ['04-01', '06-30'], 3 => ['07-01', '09-30'], 4 => ['10-01', '12-31']] as $quarter => [$start, $end]) {
+                    $quarterlyActuals['Q'.$quarter] = $reporting->actual($ind, $objYear.'-'.$start, $objYear.'-'.$end);
                 }
 
                 $kpiItem = [
@@ -425,13 +368,19 @@ final class DirectionDashboardData
                     'thresholdRed' => $ind->threshold_red !== null ? (float) $ind->threshold_red : null,
                     'quarterlyTargets' => is_array($ind->quarterly_targets) ? $ind->quarterly_targets : null,
                     'quarterlyActuals' => $quarterlyActuals,
-                    'measurements' => array_values($series->map(static fn (Measurement $m): array => [
-                        'id' => $m->id,
-                        'date' => $m->period_end->toDateString(),
-                        'value' => (float) $m->actual,
-                        'note' => $m->note ?? '',
-                        'by' => $memberNames[$m->recorded_by] ?? 'Member',
-                    ])->all()),
+                    'measurements' => array_values(array_map(static fn (array $row): array => [
+                        'id' => $row['id'],
+                        'date' => $row['end'],
+                        'value' => (float) $row['actual'],
+                        'note' => $row['note'],
+                        'by' => $row['recorded_by'] === null ? null : ($memberNames[$row['recorded_by']] ?? 'Member'),
+                        'source' => $row['source'],
+                    ], array_filter($series, static fn (array $row): bool => $row['actual'] !== null && $row['end'] <= $reporting->asOf && (int) substr($row['end'], 0, 4) === $objYear))),
+                    'sourceWindows' => array_values(array_map(static fn (array $row): array => [
+                        'id' => $row['id'], 'start' => $row['start'], 'end' => $row['end'], 'source' => $row['source'],
+                        'expected' => $row['expected'], 'received' => $row['received'], 'pending' => $row['pending'],
+                        'returned' => $row['returned'], 'actual' => $row['actual'] === null ? null : (float) $row['actual'], 'overdue' => $row['overdue'],
+                    ], array_filter($series, static fn (array $row): bool => str_starts_with($row['id'], 'source-')))),
                 ];
 
                 $annualKpis[] = $kpiItem;
@@ -500,7 +449,7 @@ final class DirectionDashboardData
                     'summary' => $r->summary ?? '',
                 ])->all());
 
-            $suggestedAgenda = $this->reviewHelper->buildSuggestedAgenda($orgId, $activePlanId);
+            $suggestedAgenda = $this->reviewHelper->buildSuggestedAgenda($orgId, $activePlanId, $reporting, $activeYear);
         }
 
         // Enrich stakeholder profiles with power/interest coordinates, commitments & last reading.
@@ -510,7 +459,7 @@ final class DirectionDashboardData
         foreach ($legacyGoals as $lg) {
             $legacyGoalMap[$lg['id']] = $lg;
         }
-        $currentYear = (int) substr($today, 0, 4);
+        $currentYear = $activeYear;
         $readingsByStake = [];
         foreach ($legacyBook['readings'] as $lr) {
             $readingsByStake[$lr['stakeId']][] = $lr;
@@ -523,26 +472,27 @@ final class DirectionDashboardData
         $stakesByGroup = [];
         foreach ($legacyBook['stakes'] as $st) {
             $goal = $legacyGoalMap[$st['goalId']] ?? null;
-            $status = PlanningState::stakeStatus($typedState, $st, $currentYear);
-            $source = $st['source'];
-            $measure = $source === 'Direct' ? $st['measure'] : ($goal['measure'] ?? $st['measure']);
-            $symbol = $source === 'Direct' ? $st['symbol'] : ($goal['symbol'] ?? $st['symbol']);
-            $target = null;
-            foreach ($st['targets'] as $t) {
-                if ($t['year'] === $currentYear) {
-                    $target = $t['value'];
-                }
+            if ($activePlanId !== null && ($goal['planId'] ?? null) !== $activePlanId) {
+                continue;
             }
+            $outcome = PlanningState::stakeResult($typedState, $st, $currentYear);
+            $status = $outcome['status'];
+            $source = $st['source'];
+            $annual = $goal === null ? null : PlanningState::annualResult($goal, $currentYear);
+            $measure = $source === 'Direct' ? $st['measure'] : ($annual['measure'] ?? $st['measure']);
+            $symbol = $source === 'Direct' ? $st['symbol'] : ($annual['symbol'] ?? $st['symbol']);
             $rawReadings = $source === 'Direct'
                 ? ($readingsByStake[$st['id']] ?? [])
                 : ($updatesByGoal[$st['goalId']] ?? []);
+            $rawReadings = array_values(array_filter($rawReadings, static fn (array $row): bool => (int) substr($row['date'], 0, 4) === $currentYear));
             usort($rawReadings, static fn (array $a, array $b): int => strcmp($b['date'], $a['date']) ?: ($b['id'] <=> $a['id']));
             $formatted = array_map(static fn (array $r): array => [
                 'id' => $r['id'],
                 'date' => $r['date'],
                 'value' => (float) $r['value'],
                 'note' => $r['note'],
-                'by' => $memberNames[$r['by']] ?? 'Member',
+                'by' => $r['by'] === null ? null : ($memberNames[$r['by']] ?? 'Member'),
+                'source' => $r['source'] ?? 'manual',
             ], array_slice($rawReadings, 0, 5));
 
             $stakesByGroup[$st['groupId']][] = [
@@ -552,7 +502,9 @@ final class DirectionDashboardData
                 'source' => $source,
                 'measure' => $measure,
                 'symbol' => $symbol,
-                'target' => $target,
+                'target' => $outcome['target'],
+                'actual' => $outcome['actual'],
+                'year' => $currentYear,
                 'status' => $status,
                 'lastReading' => $formatted[0] ?? null,
                 'readings' => $formatted,

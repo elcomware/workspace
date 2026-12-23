@@ -9,6 +9,7 @@ use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -139,8 +140,10 @@ final class DirectionWorkspaceTest extends TestCase
     public function test_review_agenda_uses_latest_measurements_with_bounded_queries(): void
     {
         $f = $this->seedDirectionFixtures();
+        $otherObjective = $f['objective']->replicate();
+        $otherObjective->save();
         $second = $f['kpi']->replicate();
-        $second->name = 'Second indicator';
+        $second->objective_id = $otherObjective->id;
         $second->save();
         $missing = $f['kpi']->replicate();
         $missing->name = 'Unmeasured indicator';
@@ -165,11 +168,72 @@ final class DirectionWorkspaceTest extends TestCase
             DB::disableQueryLog();
         }
 
-        expect($count)->toBeLessThanOrEqual(2);
+        expect($count)->toBeLessThanOrEqual(9);
+        for ($i = 0; $i < 37; $i++) {
+            $extra = $f['kpi']->replicate();
+            $extra->name = 'Agenda candidate '.$i;
+            $extra->save();
+        }
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        try {
+            app(SaveStrategyReview::class)->buildSuggestedAgenda($f['org']->id, $f['plan']->id);
+            expect(count(DB::getQueryLog()))->toBe($count);
+        } finally {
+            DB::disableQueryLog();
+        }
         $items = collect($agenda)->where('kind', 'kpi')->keyBy('ref_id');
         expect($items->get($f['kpi']->id)['notes'])->toContain('Actual 3.2')
             ->and($items->get($second->id)['notes'])->toContain('Actual 0')
             ->and($items->has($missing->id))->toBeFalse();
+        Measurement::query()->where('indicator_id', $f['kpi']->id)->whereDate('period_end', '2026-02-28')->update(['actual' => '6']);
+        $distinct = collect(app(SaveStrategyReview::class)->buildSuggestedAgenda($f['org']->id, $f['plan']->id))->where('kind', 'kpi')->keyBy('ref_id');
+        expect($distinct->has($f['kpi']->id))->toBeFalse()->and($distinct->has($second->id))->toBeTrue();
+
+    }
+
+    public function test_annual_goal_uses_its_own_baseline_direction_and_measure(): void
+    {
+        $this->travelTo(now()->setDate(2027, 12, 22));
+        $f = $this->seedDirectionFixtures();
+        $key = (string) Str::uuid();
+        $f['objective']->update(['goal_key' => $key]);
+        $annual = AnnualPlan::create(['organization_id' => $f['org']->id, 'plan_id' => $f['plan']->id, 'year' => 2027, 'unit_id' => $f['unit']->id, 'owner_id' => $f['founderMember']->id]);
+        $next = $f['objective']->replicate();
+        $next->annual_plan_id = $annual->id;
+        $next->due_on = Carbon::parse('2027-12-31');
+        $next->save();
+        $indicator = $f['kpi']->replicate();
+        $indicator->objective_id = $next->id;
+        $indicator->name = 'Response time';
+        $indicator->unit = 'days';
+        $indicator->direction = 'decrease';
+        $indicator->baseline = '20';
+        $indicator->target = '10';
+        $indicator->save();
+        Measurement::create(['organization_id' => $f['org']->id, 'indicator_id' => $indicator->id, 'period_end' => '2027-12-20', 'actual' => '15', 'recorded_by' => $f['founderMember']->id, 'recorded_at' => now()]);
+        $state = app(PlanningState::class)->load($f['org']->id);
+        $goal = collect($state['goals'])->firstWhere('id', $key);
+        $result = PlanningState::annualResult($goal, 2027);
+        expect($result['actual'])->toBe(15.0)->and($result['target'])->toBe(10.0)->and($result['progress'])->toBe(50)
+            ->and($result['lower'])->toBeTrue()->and($result['symbol'])->toBe('days');
+        $this->travelBack();
+    }
+
+    public function test_review_agenda_does_not_borrow_objectives_from_another_year(): void
+    {
+        $f = $this->seedDirectionFixtures();
+        $f['objective']->update(['status' => 'off_track']);
+        $action = app(SaveStrategyReview::class);
+        expect($action->buildSuggestedAgenda($f['org']->id, $f['plan']->id, year: 2025))->toBe([])
+            ->and($action->buildSuggestedAgenda($f['org']->id, $f['plan']->id, year: 2027))->toBe([])
+            ->and($action->buildSuggestedAgenda($f['org']->id, $f['plan']->id, year: 2026))->not->toBeEmpty();
+        $this->travelTo(now()->setDate(2027, 6, 1));
+        $props = app(DirectionDashboardData::class)->forOrganization($f['org'], $f['founderMember']);
+        expect($props['direction']['activeYear'])->toBe(2027)
+            ->and($props['direction']['kpis'])->toBe([])
+            ->and($props['direction']['suggestedAgenda'])->toBe([]);
+        $this->travelBack();
     }
 
     public function test_direction_uses_one_planning_history_snapshot_per_request(): void
@@ -179,13 +243,15 @@ final class DirectionWorkspaceTest extends TestCase
         DB::enableQueryLog();
         try {
             $props = app(DirectionDashboardData::class)->forOrganization($f['org'], $f['founderMember']);
-            $historyQueries = collect(DB::getQueryLog())->filter(fn (array $q): bool => str_contains($q['query'], 'from "measurements"') && ! str_contains($q['query'], '"indicator_id" in') &&
+            $queries = collect(DB::getQueryLog());
+            $historyQueries = $queries->filter(fn (array $q): bool => str_contains($q['query'], 'from "measurements"') &&
                 str_contains($q['query'], 'order by "period_end" asc, "id" asc'))->count();
         } finally {
             DB::disableQueryLog();
         }
 
         expect($historyQueries)->toBe(1)
+            ->and($queries->filter(fn (array $q): bool => str_contains($q['query'], 'from "indicator_source_periods"'))->count())->toBe(1)
             ->and($props['direction']['activePlanId'])->toBe($f['plan']->id)
             ->and($props['strategy']['goals'])->not->toBeEmpty();
         $regular = app(DirectionDashboardData::class)->forOrganization($f['org'], $f['regularMember']);

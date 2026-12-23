@@ -6,10 +6,11 @@ use App\Contracts\Access\AuditTrail;
 use App\Models\Membership;
 use App\Models\Organization;
 use Modules\Strategy\Models\Indicator;
-use Modules\Strategy\Models\Measurement;
 use Modules\Strategy\Models\Objective;
 use Modules\Strategy\Models\StrategicPlan;
 use Modules\Strategy\Models\StrategyReview;
+use Modules\Strategy\Services\AuthoritativeIndicatorReadings;
+use Modules\Strategy\Services\IndicatorReportingSnapshot;
 use Modules\Strategy\Services\KpiCalculator;
 
 final class SaveStrategyReview
@@ -17,6 +18,7 @@ final class SaveStrategyReview
     public function __construct(
         private readonly AuditTrail $audit,
         private readonly KpiCalculator $calculator,
+        private readonly AuthoritativeIndicatorReadings $readings,
     ) {}
 
     /**
@@ -39,7 +41,7 @@ final class SaveStrategyReview
 
         $agenda = $data['agenda'] ?? ($existing !== null ? $existing->agenda : null);
         if ($agenda === null || ! empty($data['generate_agenda'])) {
-            $agenda = $this->buildSuggestedAgenda($organization->id, $plan->id);
+            $agenda = $this->buildSuggestedAgenda($organization->id, $plan->id, year: max((int) $plan->starts->format('Y'), min((int) $plan->ends->format('Y'), (int) substr($data['scheduled_on'], 0, 4))));
         }
 
         $payload = [
@@ -70,29 +72,16 @@ final class SaveStrategyReview
     }
 
     /** @return list<array{id: string, kind: string, title: string, status: string, ref_id: int, notes: string}> */
-    public function buildSuggestedAgenda(int $organizationId, int $planId): array
+    public function buildSuggestedAgenda(int $organizationId, int $planId, ?IndicatorReportingSnapshot $snapshot = null, ?int $year = null): array
     {
         $items = [];
+        $snapshot ??= IndicatorReportingSnapshot::load($organizationId, $this->readings);
+        abort_unless($snapshot->organizationId === $organizationId, 403);
 
-        $rawObjectives = Objective::query()
-            ->join('annual_plans as ap', 'ap.id', '=', 'objectives.annual_plan_id')
-            ->where('objectives.organization_id', $organizationId)
-            ->where('ap.plan_id', $planId)
-            ->whereNull('objectives.archived_at')
-            ->whereIn('objectives.status', ['at_risk', 'off_track'])
-            ->select(['objectives.id', 'objectives.title', 'objectives.status', 'objectives.confidence', 'objectives.perspective_id'])
-            ->orderBy('objectives.id')
-            ->get();
-
-        $bestObjectives = [];
-        foreach ($rawObjectives as $cand) {
-            $key = mb_strtolower(trim($cand->title));
-            $score = ($cand->perspective_id !== null ? 100000 : 0) + (int) $cand->id;
-            if (! isset($bestObjectives[$key]) || $score > $bestObjectives[$key]['score']) {
-                $bestObjectives[$key] = ['score' => $score, 'model' => $cand];
-            }
-        }
-        $objectives = collect(array_map(static fn (array $e): Objective => $e['model'], array_values($bestObjectives)))
+        $planObjectives = $snapshot->objectives->filter(static fn (Objective $objective): bool => (int) $objective->getAttribute('plan_id') === $planId);
+        $year ??= (int) substr($snapshot->asOf, 0, 4);
+        $planObjectives = $planObjectives->filter(static fn (Objective $objective): bool => (int) $objective->getAttribute('plan_year') === $year);
+        $objectives = $planObjectives->filter(static fn (Objective $objective): bool => in_array($objective->status, ['at_risk', 'off_track'], true))
             ->sortBy(static fn (Objective $o): array => [$o->status === 'off_track' ? 0 : 1, (int) $o->id])
             ->take(6)
             ->values();
@@ -108,31 +97,12 @@ final class SaveStrategyReview
             ];
         }
 
-        $indicators = Indicator::query()
-            ->join('objectives as o', 'o.id', '=', 'indicators.objective_id')
-            ->join('annual_plans as ap', 'ap.id', '=', 'o.annual_plan_id')
-            ->where('indicators.organization_id', $organizationId)
-            ->where('ap.plan_id', $planId)
-            ->select(['indicators.*'])
-            ->selectSub(
-                Measurement::query()->select('actual')
-                    ->whereColumn('measurements.organization_id', 'indicators.organization_id')
-                    ->whereColumn('measurements.indicator_id', 'indicators.id')
-                    ->orderByDesc('period_end')->limit(1),
-                'latest_actual',
-            )
-            ->orderBy('indicators.id')
-            ->limit(40)
-            ->get();
+        $objectiveYears = $planObjectives->mapWithKeys(static fn (Objective $objective): array => [$objective->id => (int) $objective->getAttribute('plan_year')]);
+        $indicators = $snapshot->indicators->filter(static fn (Indicator $indicator): bool => $objectiveYears->has($indicator->objective_id));
 
-        $seenKpis = [];
         foreach ($indicators as $kpi) {
-            $kpiKey = mb_strtolower(trim($kpi->name));
-            if (isset($seenKpis[$kpiKey])) {
-                continue;
-            }
-            $seenKpis[$kpiKey] = true;
-            $latest = $kpi->getAttribute('latest_actual');
+            $year = $objectiveYears->get($kpi->objective_id);
+            $latest = $snapshot->actual($kpi, $year.'-01-01', $year.'-12-31');
 
             $eval = $this->calculator->evaluateWithThresholds(
                 $kpi->direction,
@@ -155,6 +125,10 @@ final class SaveStrategyReview
                 ];
             }
         }
+
+        // Prioritise genuine shortfalls before truncating; independent indicators
+        // with identical labels are not duplicates.
+        usort($items, static fn (array $a, array $b): int => [$a['status'] === 'off_track' ? 0 : 1, $a['kind'] === 'objective' ? 0 : 1, $a['ref_id']] <=> [$b['status'] === 'off_track' ? 0 : 1, $b['kind'] === 'objective' ? 0 : 1, $b['ref_id']]);
 
         return array_slice($items, 0, 10);
     }

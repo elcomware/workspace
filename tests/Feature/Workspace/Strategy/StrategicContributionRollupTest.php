@@ -16,18 +16,23 @@ use Modules\Access\Models\Role;
 use Modules\Access\Models\Unit;
 use Modules\Strategy\Actions\SaveKeyResult;
 use Modules\Strategy\Actions\SaveKpi;
+use Modules\Strategy\Actions\SaveStrategyReview;
 use Modules\Strategy\Models\AnnualPlan;
 use Modules\Strategy\Models\Indicator;
 use Modules\Strategy\Models\KeyResult;
 use Modules\Strategy\Models\KeyResultCheckin;
 use Modules\Strategy\Models\Measurement;
 use Modules\Strategy\Models\Objective;
+use Modules\Strategy\Models\Stakeholder;
+use Modules\Strategy\Models\StakeholderInterest;
 use Modules\Strategy\Models\StrategicPlan;
 use Modules\Strategy\Services\AuthoritativeIndicatorReadings;
 use Modules\Strategy\Services\ContributionCheckins;
 use Modules\Strategy\Services\ContributionDefinitions;
 use Modules\Strategy\Services\ContributionScope;
+use Modules\Strategy\Services\DirectionDashboardData;
 use Modules\Strategy\Services\IndicatorSourcePolicies;
+use Modules\Strategy\Services\PlanningState;
 
 it('uses an explicit disjoint validated contribution source and never counts pending corrections or manual readings twice', function () {
     $this->travelTo(now()->setDate(2026, 12, 22));
@@ -94,6 +99,20 @@ it('uses an explicit disjoint validated contribution source and never counts pen
     $result = $reader->period($org, $indicator->id, $start, $end);
     expect($result['actual'])->toBe('54.000000')->and($result['numerator'])->toBe('54.000000')->and($result['denominator'])->toBe('100.000000')->and($result['received'])->toBe(2)
         ->and(json_encode($result))->not->toContain('Private checklist note');
+    $group = Stakeholder::create(['organization_id' => $org->id, 'name' => 'Clients', 'kind' => 'group']);
+    StakeholderInterest::create(['organization_id' => $org->id, 'stakeholder_id' => $group->id, 'indicator_id' => $indicator->id, 'interest' => 'Safe spaces', 'source' => 'Objective', 'target' => null, 'weight' => '0']);
+    $direction = app(DirectionDashboardData::class)->forOrganization($org, $founder);
+    $item = collect($direction['direction']['annualKpis'])->firstWhere('id', $indicator->id);
+    expect($item['actual'])->toBe(54.0)->and($item['quarterlyActuals']['Q4'])->toBe(54.0)
+        ->and($item['measurements'][0]['by'])->toBeNull()->and($item['sourceWindows'][0]['received'])->toBe(2)
+        ->and(json_encode($direction))->not->toContain('Private checklist note');
+    $commitment = collect($direction['direction']['stakeholderProfiles'])->firstWhere('id', $group->id)['stakes'][0];
+    expect($commitment['actual'])->toBe(54.0)->and($commitment['target'])->toBe(65.0)->and($commitment['year'])->toBe(2026);
+    $state = app(PlanningState::class)->load($org->id);
+    expect(PlanningState::annualResult($state['goals'][0], 2026)['actual'])->toBe(54.0)
+        ->and(PlanningState::stakeStatus($state, $state['stakeholders']['stakes'][0], 2026))->toBe('Shortfall');
+    $agenda = app(SaveStrategyReview::class)->buildSuggestedAgenda($org->id, $plan->id);
+    expect(collect($agenda)->firstWhere('ref_id', $indicator->id)['notes'])->toContain('Actual 54');
     $correction = $checkins->submit($org, $founder, (int) $a->getAttribute('contribution_id'), $a->id, 1, array_replace($entry, ['numerator' => '0']));
     expect($reader->period($org, $indicator->id, $start, $end)['actual'])->toBe('54.000000');
     $checkins->decide($org, $reviewer, $correction->id, 'returned', 'Recheck');
@@ -129,6 +148,9 @@ it('uses an explicit disjoint validated contribution source and never counts pen
     $rows = $reader->series($org->id, [$indicator->id], '2026-01-01', '2026-12-31')[$indicator->id];
     expect($rows)->toHaveCount(2)->and($rows[0]['actual'])->toBe('45.000000')->and($rows[0]['numerator'])->toBe('45.000000')->and($rows[0]['denominator'])->toBe('100.000000')
         ->and($rows[1]['actual'])->toBe('0.000000')->and(json_encode($rows))->not->toContain('Private checklist note');
+    $mixed = app(DirectionDashboardData::class)->forOrganization($org, $founder);
+    $mixedItem = collect($mixed['direction']['annualKpis'])->firstWhere('id', $indicator->id);
+    expect($mixedItem['actual'])->toBeNull()->and($mixedItem['quarterlyActuals']['Q4'])->toBeNull()->and($mixedItem['measurements'])->toHaveCount(2);
     $extra = [];
     for ($i = 0; $i < 499; $i++) {
         $extra[] = Indicator::create(['organization_id' => $org->id, 'objective_id' => $objective->id, 'name' => 'Additional '.$i, 'unit' => '%', 'baseline' => '30', 'target' => '65', 'direction' => 'increase', 'cadence' => 'monthly'])->id;

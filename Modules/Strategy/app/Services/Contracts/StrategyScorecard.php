@@ -47,7 +47,7 @@ final class StrategyScorecard implements Scorecard
                     continue;
                 }
                 $total++;
-                $result = PlanningState::annualResult($goal, $state['updates'], $year);
+                $result = PlanningState::annualResult($goal, $year);
                 if ($result['progress'] !== null) {
                     $progress[] = max(0, min(100, $result['progress']));
                 }
