@@ -154,7 +154,7 @@ const unavailable = {
 };
 const base = '/portal/portal-qa/projects/1';
 
-test('direct selected authorized invoice can render on the server before canvas hydration', () => {
+await test('direct selected authorized invoice can render on the server before canvas hydration', () => {
     assert.equal(typeof globalThis.document, 'undefined');
     const html = renderToString(
         h(InvoicePreview, {
@@ -171,7 +171,7 @@ test('direct selected authorized invoice can render on the server before canvas 
     assert.doesNotMatch(html, /Télécharger le PDF|<canvas|class="sr-only"/);
 });
 
-test('unavailable or unqualified invoice exposes only neutral identity, no computed amount or PDF', () => {
+await test('unavailable or unqualified invoice exposes only neutral identity, no computed amount or PDF', () => {
     for (const invoice of [
         unavailable,
         // An unexpected stale/unknown discriminant must not revive amount rendering.
@@ -194,7 +194,7 @@ test('unavailable or unqualified invoice exposes only neutral identity, no compu
     }
 });
 
-test('mixed availability never presents a partial currency aggregate as the outstanding balance', () => {
+await test('mixed availability never presents a partial currency aggregate as the outstanding balance', () => {
     const html = renderToString(
         h(InvoicesView, {
             invoices: [authorized, unavailable],
@@ -210,7 +210,7 @@ test('mixed availability never presents a partial currency aggregate as the outs
     assert.doesNotMatch(html, /XOF:80<!-- --> <!-- -->Solde à payer/);
 });
 
-test('outstanding balance sums exact integer cents and withholds unsafe or incomplete totals', () => {
+await test('outstanding balance sums exact integer cents and withholds unsafe or incomplete totals', () => {
     const row = (value) => ({ ...authorized, amount: value, balance: value });
     assert.equal(billing.outstandingBalance([row(0.1), row(0.2)]), 0.3);
     assert.equal(billing.outstandingBalance([row(0.1 + 0.2)]), null);
@@ -228,7 +228,7 @@ test('outstanding balance sums exact integer cents and withholds unsafe or incom
     );
 });
 
-test('canvas uses localized fixed labels without changing authored words or legacy amounts', () => {
+await test('canvas uses localized fixed labels without changing authored words or legacy amounts', () => {
     const words = [];
     const oldDocument = globalThis.document;
     globalThis.document = {
