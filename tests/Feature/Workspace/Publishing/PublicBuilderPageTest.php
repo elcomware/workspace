@@ -84,7 +84,9 @@ it('renders the published home order and settings without leaking later drafts o
     $save = app(SavePageLayout::class);
     $save->handle($org, $actor, $page, null, $blocks, true);
     $blocks[0]['visible'] = false;
+    $blocks[1]['en']['title'] = 'INTERNAL-B4W-SYNTHETIC-TARGET';
     $save->handle($org, $actor, $page, null, $blocks, false);
+    get('/en/')->assertDontSee('INTERNAL-B4W-SYNTHETIC-TARGET');
     get('/fr/')->assertInertia(fn ($view) => $view->component('welcome')->has('homepage.blocks', 10)
         ->where('homepage.blocks.0.section', 'journal')->where('homepage.blocks.1.section', 'hero')
         ->where('homepage.blocks.6.fr.title', 'Publié')->where('homepage.blocks.6.anchor', 'text')

@@ -330,18 +330,23 @@ export const templates: Template[] = [
         },
         { id: 'next', name: 'Next steps', selector: '.service-index-next' },
     ]),
-    detail('services', 'identity', 'Brand & identity', 'Marque et identité'),
+    detail(
+        'services',
+        'identity',
+        'Identity and media',
+        'Identité et communication',
+    ),
     detail(
         'services',
         'technology',
-        'Websites, software & spaces',
-        'Sites, logiciels et espaces',
+        'Digital workflows',
+        'Outils et processus numériques',
     ),
     detail(
         'services',
         'environment',
-        'Installation & training',
-        'Installation et formation',
+        'Workspaces and labs',
+        'Espaces de travail et laboratoires',
     ),
     template('work', 'Our work', 'Nos projets', [
         intro,

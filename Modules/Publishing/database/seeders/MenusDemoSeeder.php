@@ -91,7 +91,7 @@ class MenusDemoSeeder extends Seeder
         $discover = '/services/identity/';
         $develop = '/services/technology/';
         $deploy = '/services/environment/';
-        $planner = $link('estimate', 'Compare options', 'Comparer les offres', 'plans', '/pricing/');
+        $planner = $link('estimate', 'Offers & pricing', 'Offres et tarifs', 'plans', '/pricing/');
 
         $document = [
             'contact' => [
@@ -109,20 +109,20 @@ class MenusDemoSeeder extends Seeder
             ],
             'header' => [
                 $grp('services', 'Our services', 'Nos services', 'layers', '/services/', [
-                    $col('discover', 'Brand & identity', 'Marque et identité', 'compass', $discover, [
+                    $col('discover', 'Identity and media', 'Identité et communication', 'compass', $discover, [
                         $link('purpose', 'Purpose & positioning', 'Mission et positionnement', 'target', $discover.'#offer-purpose', 'Who you serve and why your work matters.', 'Vos publics et votre raison d’être.'),
                         $link('voice', 'Naming & messaging', 'Nom et messages', 'messages', $discover.'#offer-voice', 'A name, a voice and the words to tell your story.', 'Un nom, un ton et les mots pour raconter votre histoire.'),
                         $link('identity', 'Visual identity', 'Identité visuelle', 'palette', $discover.'#offer-identity', 'Logo, colours, type and brand guidelines.', 'Logo, couleurs, typographie et charte graphique.'),
                     ]),
-                    $col('develop', 'Websites, software & spaces', 'Sites, logiciels et espaces', 'layers', $develop, [
+                    $col('develop', 'Digital workflows', 'Outils et processus numériques', 'layers', $develop, [
                         $link('websites', 'Websites', 'Sites web', 'monitor', $develop.'#offer-technology', 'A site your team can update.', 'Un site facile à mettre à jour.'),
                         $link('software', 'Software & workflows', 'Logiciels et processus', 'code', $develop.'#offer-software', 'Bring tasks, records and approvals together.', 'Reliez tâches, dossiers et validations.'),
-                        $link('spaces', 'Ergonomic spaces', 'Espaces ergonomiques', 'armchair', $develop.'#offer-spaces', 'A measured layout and equipment list.', 'Un plan coté et une liste d’équipements.'),
-                    ]),
-                    $col('deploy', 'Installation & training', 'Installation et formation', 'rocket', $deploy, [
                         $link('launch', 'Launch & migration', 'Mise en ligne et migration', 'cloud', $deploy.'#offer-launch', 'Test a migration and plan the switch.', 'Testez la migration et planifiez la bascule.'),
+                    ]),
+                    $col('deploy', 'Workspaces and labs', 'Espaces de travail et laboratoires', 'rocket', $deploy, [
+                        $link('spaces', 'Ergonomic spaces', 'Espaces ergonomiques', 'armchair', $develop.'#offer-spaces', 'A measured layout and equipment list.', 'Un plan coté et une liste d’équipements.'),
                         $link('installation', 'Installation & fit-out', 'Installation et aménagement', 'wrench', $deploy.'#offer-environment', 'Set up each workstation, from desk to device.', 'Installez chaque poste, du bureau à l’écran.'),
-                        $link('training', 'Training & support', 'Formation et assistance', 'graduation', $deploy.'#offer-training', 'A practical session and two weeks of support.', 'Un atelier pratique et deux semaines de suivi.'),
+                        $link('training', 'Training & support', 'Formation et assistance', 'graduation', $deploy.'#offer-training', 'Training and support agreed for your project.', 'Une formation et un accompagnement convenus pour votre projet.'),
                     ]),
                     $col('products', 'Our products', 'Nos produits', 'grid', '/products/', [
                         $link('studiora', 'Studiora', 'Studiora', 'panels', '/products/#studiora', 'Visual site builder in development.', 'Éditeur visuel de sites en développement.'),
@@ -150,7 +150,7 @@ class MenusDemoSeeder extends Seeder
                         $link('process', 'How we work', 'Notre méthode', 'compass', '/about/#method', 'Start with the work you need today.', 'Partir de vos besoins actuels.'),
                     ]),
                     $col('contact', 'Work with us', 'Travailler ensemble', 'briefcase', '/contact/', [
-                        $link('brief', 'Start a project', 'Parler d’un projet', 'pen', '/contact/', 'Tell us about your team and its priorities.', 'Présentez-nous votre équipe et ses priorités.'),
+                        $link('brief', 'Start a project', 'Parlons de votre projet', 'pen', '/contact/', 'Tell us about your team and its priorities.', 'Présentez-nous votre équipe et ses priorités.'),
                         $link('client', 'Client portal', 'Portail client', 'shield', '/work/elcomware-studio/portal', 'Review progress, files and support requests.', 'Suivre vos projets, fichiers et demandes d’aide.'),
                     ]),
                 ]),
@@ -181,10 +181,10 @@ class MenusDemoSeeder extends Seeder
             ],
             'footer' => [
                 $dir('foot-services', 'Services', 'Services', 'layers', '/services/', [
-                    $link('foot-discover', 'Brand & identity', 'Marque et identité', 'compass', $discover),
-                    $link('foot-develop', 'Websites, software & spaces', 'Sites, logiciels et espaces', 'layers', $develop),
-                    $link('foot-deploy', 'Installation & training', 'Installation et formation', 'rocket', $deploy),
-                    $link('foot-planner', 'Compare options', 'Comparer les offres', 'plans', '/pricing/'),
+                    $link('foot-discover', 'Identity and media', 'Identité et communication', 'compass', $discover),
+                    $link('foot-develop', 'Digital workflows', 'Outils et processus numériques', 'layers', $develop),
+                    $link('foot-deploy', 'Workspaces and labs', 'Espaces de travail et laboratoires', 'rocket', $deploy),
+                    $link('foot-planner', 'Offers & pricing', 'Offres et tarifs', 'plans', '/pricing/'),
                     $link('foot-products', 'Our products', 'Nos produits', 'grid', '/products/'),
                 ]),
                 $dir('foot-studio', 'Studio', 'Studio', 'building', '/about/', [
@@ -201,13 +201,13 @@ class MenusDemoSeeder extends Seeder
                     $link('foot-paper', 'Letterhead designer', 'Créateur de papier à en-tête', 'palette', '/letterhead/'),
                 ]),
                 $dir('foot-access', 'Get in touch', 'Nous contacter', 'mail', '/contact/', [
-                    $link('foot-contact', 'Start a project', 'Parler d’un projet', 'mail', '/contact/'),
+                    $link('foot-contact', 'Start a project', 'Parlons de votre projet', 'mail', '/contact/'),
                     $link('foot-portal', 'Client portal', 'Portail client', 'shield', '/work/elcomware-studio/portal'),
                     $link('foot-team', 'Team workspace', 'Espace équipe', 'grid', '/dashboard'),
                 ]),
             ],
-            'tagline' => $t('Building customised solutions that help people work better.', 'Des solutions sur mesure pour mieux travailler.'),
-            'cta' => $link('cta', 'Start a project', 'Parler d’un projet', 'messages', '/contact/', 'What would make work easier for your team?', 'Comment faciliter le travail de votre équipe ?'),
+            'tagline' => $t('Build for how you work.', 'Conçu pour votre façon de travailler.'),
+            'cta' => $link('cta', 'Start a project', 'Parlons de votre projet', 'messages', '/contact/', 'What would make work easier?', 'Qu’est-ce qui faciliterait votre travail ?'),
         ];
 
         app(SaveMenuBuilder::class)->publish($organization, $actor, $site, $document);
