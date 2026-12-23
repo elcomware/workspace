@@ -47,4 +47,16 @@ final class EmployeeReviewStaffDirectory implements ReviewStaffDirectory
             ))
             ->all());
     }
+
+    public function employeeIdsForMember(int $organizationId, int $membershipId, string $date, ?array $candidates = null): array
+    {
+        if ($candidates === []) {
+            return [];
+        }
+
+        return array_values(DB::table('employees')->where('organization_id', $organizationId)->where('member_id', $membershipId)
+            ->where('hired_on', '<=', $date)->where(fn ($q) => $q->whereNull('left_on')->orWhere('left_on', '>=', $date))
+            ->when($candidates !== null, fn ($q) => $q->whereIn('id', $candidates ?? []))
+            ->pluck('id')->map(fn ($id) => (int) $id)->all());
+    }
 }

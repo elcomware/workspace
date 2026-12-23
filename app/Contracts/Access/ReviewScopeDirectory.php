@@ -14,4 +14,12 @@ interface ReviewScopeDirectory
      * @param  string  $date  ISO local calendar date (YYYY-MM-DD)
      */
     public function onDate(int $organizationId, string $date): ReviewScopeSnapshot;
+
+    /**
+     * Current units or teams led by one active member; no roster or names.
+     *
+     * @param  list<int>|null  $candidates
+     * @return list<int>
+     */
+    public function ledIds(int $organizationId, int $membershipId, string $scope, ?array $candidates = null): array;
 }
