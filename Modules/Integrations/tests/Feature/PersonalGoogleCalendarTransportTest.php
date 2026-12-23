@@ -88,7 +88,7 @@ final class PersonalGoogleCalendarTransportTest extends TestCase
             Http::assertSentCount($count);
         }
         Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
-            && $request->data() === ['summary' => 'Elcomware Workspace Tasks', 'timeZone' => 'UTC']);
+            && $request->data() === ['summary' => 'Elcomware Tasks', 'timeZone' => 'UTC']);
     }
 
     public function test_calendar_create_quarantines_transport_failure_without_a_second_post(): void

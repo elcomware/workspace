@@ -95,7 +95,7 @@ function buildSections(
                 },
                 {
                     key: 'ecosystem',
-                    heading: t('Elcomware Workspace'),
+                    heading: t('Elcomware'),
                     label: t('Ecosystem'),
                     href: work('integrations', 'ecosystem'),
                     icon: Network,

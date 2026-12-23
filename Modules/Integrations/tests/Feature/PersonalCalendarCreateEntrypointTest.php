@@ -110,7 +110,7 @@ final class PersonalCalendarCreateEntrypointTest extends TestCase
             self::assertSame(0, DB::transactionLevel());
             self::assertSame('sending', PersonalCalendarProvision::query()->sole()->state);
             self::assertNotNull(PersonalCalendarProvision::query()->sole()->dispatched_at);
-            self::assertSame(['summary' => 'Elcomware Workspace Tasks', 'timeZone' => 'UTC'], $request->data());
+            self::assertSame(['summary' => 'Elcomware Tasks', 'timeZone' => 'UTC'], $request->data());
             self::assertTrue($request->hasHeader('Authorization', 'Bearer fixture-create-access'));
 
             return Http::response(['id' => 'fixture@group.calendar.google.com']);

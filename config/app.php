@@ -13,7 +13,7 @@ return [
     |
     */
 
-    'name' => env('APP_NAME', 'Elcomware Workspace'),
+    'name' => env('APP_NAME', 'Elcomware'),
 
     /*
     |--------------------------------------------------------------------------

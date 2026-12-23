@@ -60,7 +60,7 @@ export function ManagementReportPrintHeader({
     ];
     return (
         <header className="finance-report-print-header">
-            <p className="finance-report-print-brand">Elcomware Workspace</p>
+            <p className="finance-report-print-brand">Elcomware</p>
             <h1>{title}</h1>
             <p>{context}</p>
             <dl>

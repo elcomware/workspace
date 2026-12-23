@@ -29,7 +29,7 @@ final class PersonalGoogleCalendarTransport
         try {
             $beforeRequest?->__invoke();
             $response = $this->request($access)->withQueryParameters(['fields' => 'id'])
-                ->post(self::BASE, ['summary' => 'Elcomware Workspace Tasks', 'timeZone' => 'UTC']);
+                ->post(self::BASE, ['summary' => 'Elcomware Tasks', 'timeZone' => 'UTC']);
         } catch (ConnectionException) {
             return new CalendarTransportReceipt(CalendarTransportState::NeedsReview);
         }
