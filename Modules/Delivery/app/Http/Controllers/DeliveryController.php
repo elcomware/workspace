@@ -81,7 +81,15 @@ final class DeliveryController
 
         $isPortfolioList = $projectId === null && $props['portfolioPage'] !== null;
 
-        return Inertia::render('delivery/index', $props + app(PortfolioData::class)->forOrganization($organization, $projectId, $props['portfolioPage']['ids'] ?? null, $projectId !== null && $this->access->hasPermission($request->user(), $organization, 'finance.manage'), includeOutsidePage: false, pageProjects: $dashboard->portfolioProjects, includeRecordLinks: ! $isPortfolioList, includeTemplates: ! $isPortfolioList || ($request->query->has('new') && $props['canManage'] === true)));
+        // Match the existing page's lookup against the actual visible
+        // project rows, not a requested ID that may be absent or foreign.
+        $visibleProjects = $props['projects'] ?? [];
+        $component = $props['projectId'] !== '' && is_array($visibleProjects)
+            && in_array($props['projectId'], array_column($visibleProjects, 'id'), true)
+            ? 'delivery/project'
+            : 'delivery/index';
+
+        return Inertia::render($component, $props + app(PortfolioData::class)->forOrganization($organization, $projectId, $props['portfolioPage']['ids'] ?? null, $projectId !== null && $this->access->hasPermission($request->user(), $organization, 'finance.manage'), includeOutsidePage: false, pageProjects: $dashboard->portfolioProjects, includeRecordLinks: ! $isPortfolioList, includeTemplates: ! $isPortfolioList || ($request->query->has('new') && $props['canManage'] === true)));
     }
 
     public function storeProject(Request $request, Organization $organization, CreateProject $action): RedirectResponse
