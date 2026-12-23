@@ -22,7 +22,8 @@ case "${CACHE_PREFIX:-}" in workspace-production:*) ;; *) fail 'Production cache
 [ "${INERTIA_SSR_ENABLED:-}" = true ] || fail 'Public SSR must pass its separate launch gate.'
 [ "${WORKSPACE_PUBLIC_APEX_REDIRECT:-false}" = false ] || fail 'Initial release must retain compatible apex.'
 [ "${WORKSPACE_INGRESS_TOPOLOGY:-}" = tunnel ] || fail 'Approved private tunnel topology required.'
-# The current application explicitly refuses tunnel mode until L02 is qualified.
+[ "${WORKSPACE_TUNNEL_TRANSPORT:-}" = normalized-fastcgi ] || fail 'Qualified normalized tunnel transport required.'
+# Configuration admission does not certify the actual origin/connector boundary.
 # Do not bypass this command, the ingress middleware or the isolated host rehearsal.
 php "$(dirname "$0")/workspace-check-effective.php"
 php artisan workspace:production-preflight --origin="$APP_URL" --topology=tunnel
