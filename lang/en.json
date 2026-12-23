@@ -4502,5 +4502,6 @@
     "The document preview could not be prepared. The billing details are shown below.": "The document preview could not be prepared. The billing details are shown below.",
     "Retry preview": "Retry preview",
     "Document preview loads when JavaScript is available.": "Document preview loads when JavaScript is available.",
+    "Client changed. Reload the project and try again.": "Client changed. Reload the project and try again.",
     "Client history cannot be transferred. Create a new project for the other client.": "Client history cannot be transferred. Create a new project for the other client."
 }

@@ -38,7 +38,7 @@ it('allocates board references from the stored client code and rolls allocation 
     expect($manual->code)->toBe('OLD-99');
     expect(Project::query()->where('organization_id', $org->id)->count())->toBe(3);
 
-    $payload = ['project_id' => $second->id, 'access_id' => null, 'assigned_to' => null, 'subject' => 'Support QA', 'details' => 'Fixture', 'priority' => 3, 'respond_by' => null];
+    $payload = ['project_id' => $second->id, 'expected_account_id' => $account->id, 'access_id' => null, 'assigned_to' => null, 'subject' => 'Support QA', 'details' => 'Fixture', 'priority' => 3, 'respond_by' => null];
     $one = app(CreateTicket::class)->handle($org, $payload);
     $two = app(CreateTicket::class)->handle($org, $payload);
     expect($one->reference)->toBe('SUP-00001');

@@ -3,6 +3,7 @@
 namespace Modules\Support\Services\Contracts;
 
 use App\Contracts\Access\MemberDirectory;
+use App\Contracts\Delivery\ClientContextLock;
 use App\Contracts\Delivery\ClientProjects;
 use App\Contracts\Media\MediaAssets;
 use App\Contracts\Support\ClientSupport;
@@ -26,6 +27,7 @@ final class SupportClientSupport implements ClientSupport
     public function __construct(
         private readonly MemberDirectory $members,
         private readonly ClientProjects $projects,
+        private readonly ClientContextLock $context,
         private readonly CreateTicket $createTicket,
         private readonly PostMessage $postMessage,
     ) {}
@@ -61,25 +63,28 @@ final class SupportClientSupport implements ClientSupport
         return $rows;
     }
 
-    public function postMessage(int $organizationId, int $projectId, int $userId, string $body): void
+    public function postMessage(int $organizationId, int $projectId, int $expectedAccountId, int $userId, string $body): void
     {
         $organization = Organization::query()->findOrFail($organizationId);
         $user = User::query()->findOrFail($userId);
         $isClient = ! Membership::query()->where('organization_id', $organizationId)->where('user_id', $userId)->exists();
 
-        $thread = Thread::query()
-            ->where('organization_id', $organizationId)
-            ->where('project_id', $projectId)
-            ->where('visibility', 'client')
-            ->orderBy('id')
-            ->first() ?? Thread::create([
-                'organization_id' => $organizationId,
-                'project_id' => $projectId,
-                'subject' => 'Project conversation',
-                'visibility' => 'client',
-            ]);
+        DB::transaction(function () use ($organizationId, $projectId, $expectedAccountId, $organization, $user, $body, $isClient): void {
+            abort_unless($this->context->lockClientContext($organizationId, $projectId, $expectedAccountId), 403);
+            $thread = Thread::query()
+                ->where('organization_id', $organizationId)
+                ->where('project_id', $projectId)
+                ->where('visibility', 'client')
+                ->orderBy('id')
+                ->first() ?? Thread::create([
+                    'organization_id' => $organizationId,
+                    'project_id' => $projectId,
+                    'subject' => 'Project conversation',
+                    'visibility' => 'client',
+                ]);
 
-        $this->postMessage->handle($organization, $user, $thread, ['body' => $body], isClientActor: $isClient);
+            $this->postMessage->handle($organization, $user, $thread, ['body' => $body], isClientActor: $isClient);
+        });
     }
 
     public function requests(int $organizationId, int $projectId, ?int $accessId = null): array
@@ -172,13 +177,14 @@ final class SupportClientSupport implements ClientSupport
             ->where('ticket_id', $ticketId)->where('internal', false);
     }
 
-    public function openRequest(int $organizationId, int $projectId, ?int $accessId, string $title, string $body): int
+    public function openRequest(int $organizationId, int $projectId, int $expectedAccountId, ?int $accessId, string $title, string $body): int
     {
         $organization = Organization::query()->findOrFail($organizationId);
         $owner = $this->projects->find($organizationId, $projectId)?->ownerMemberId;
 
         return $this->createTicket->handle($organization, [
             'project_id' => $projectId,
+            'expected_account_id' => $expectedAccountId,
             'access_id' => $accessId,
             'assigned_to' => $owner,
             'subject' => $title,

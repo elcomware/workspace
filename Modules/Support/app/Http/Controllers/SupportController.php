@@ -60,6 +60,7 @@ final class SupportController
 
         $request->validate([
             'project_id' => ['required', 'integer', 'min:1'],
+            'expected_account_id' => ['required_if:visibility,client', 'nullable', 'integer', 'min:1'],
             'subject' => ['required', 'string', 'max:180'],
             'visibility' => ['required', 'string', 'in:internal,client'],
         ]);
@@ -68,6 +69,7 @@ final class SupportController
         $actor = $request->attributes->get('active_membership');
         $action->handle($organization, $actor, [
             'project_id' => $request->integer('project_id'),
+            'expected_account_id' => $request->filled('expected_account_id') ? $request->integer('expected_account_id') : null,
             'subject' => $request->string('subject')->toString(),
             'visibility' => $request->string('visibility')->toString(),
         ]);
@@ -103,6 +105,7 @@ final class SupportController
 
         $request->validate([
             'project_id' => ['required', 'integer', 'min:1'],
+            'expected_account_id' => ['required', 'integer', 'min:1'],
             'assigned_to' => ['nullable', 'integer', 'min:1'],
             'subject' => ['required', 'string', 'max:200'],
             'details' => ['required', 'string', 'max:10000'],
@@ -111,6 +114,7 @@ final class SupportController
 
         $action->handle($organization, [
             'project_id' => $request->integer('project_id'),
+            'expected_account_id' => $request->integer('expected_account_id'),
             'access_id' => null,
             'assigned_to' => $request->filled('assigned_to') ? $request->integer('assigned_to') : null,
             'subject' => $request->string('subject')->toString(),

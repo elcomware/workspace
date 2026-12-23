@@ -30,7 +30,7 @@ type Props = {
     me: string;
     tickets: Ticket[];
     members: Item[];
-    projects: (Item & { client: string })[];
+    projects: (Item & { client: string; accountId: string })[];
     organization: { slug: string };
     canManage: boolean;
     nativeInbox: boolean;

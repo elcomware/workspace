@@ -3,6 +3,7 @@
 namespace Modules\Delivery\Providers;
 
 use App\Contracts\Calendar\CalendarSource;
+use App\Contracts\Delivery\ClientContextLock;
 use App\Contracts\Delivery\ClientProjects;
 use App\Contracts\Delivery\ClientProjectUsage;
 use App\Contracts\Delivery\ClientReviews;
@@ -25,6 +26,7 @@ use Modules\Delivery\Models\Project;
 use Modules\Delivery\Models\Task;
 use Modules\Delivery\Services\Contracts\AssignedTaskCalendarSource;
 use Modules\Delivery\Services\Contracts\BoardTaskAssignments;
+use Modules\Delivery\Services\Contracts\DeliveryClientContextLock;
 use Modules\Delivery\Services\Contracts\DeliveryClientProjects;
 use Modules\Delivery\Services\Contracts\DeliveryClientProjectUsage;
 use Modules\Delivery\Services\Contracts\DeliveryInitiativeProjects;
@@ -57,6 +59,7 @@ class DeliveryServiceProvider extends ModuleServiceProvider
         ClientReviews::class => SharedReviewCounts::class,
         ProjectIntake::class => DeliveryProjectIntake::class,
         ClientProjects::class => DeliveryClientProjects::class,
+        ClientContextLock::class => DeliveryClientContextLock::class,
         ClientProjectUsage::class => DeliveryClientProjectUsage::class,
         TaskAssignments::class => BoardTaskAssignments::class,
         ProjectPortfolio::class => DeliveryProjectPortfolio::class,

@@ -15,7 +15,7 @@ final class NullClientSupport implements ClientSupport
         return [];
     }
 
-    public function postMessage(int $organizationId, int $projectId, int $userId, string $body): void {}
+    public function postMessage(int $organizationId, int $projectId, int $expectedAccountId, int $userId, string $body): void {}
 
     public function requests(int $organizationId, int $projectId, ?int $accessId = null): array
     {
@@ -39,7 +39,7 @@ final class NullClientSupport implements ClientSupport
         return false;
     }
 
-    public function openRequest(int $organizationId, int $projectId, ?int $accessId, string $title, string $body): int
+    public function openRequest(int $organizationId, int $projectId, int $expectedAccountId, ?int $accessId, string $title, string $body): int
     {
         return 0;
     }

@@ -72,7 +72,7 @@ final class ProjectTransferHistoryTest extends TestCase
 
         // A staff-authored client conversation must not travel to another client either.
         $withThread = $make('TRANSFER-THREAD');
-        app(CreateThread::class)->handle($org, $actor, ['project_id' => $withThread->id, 'subject' => 'Private context for client', 'visibility' => 'client']);
+        app(CreateThread::class)->handle($org, $actor, ['project_id' => $withThread->id, 'expected_account_id' => $old->id, 'subject' => 'Private context for client', 'visibility' => 'client']);
         $deny($withThread);
 
         $withPost = $make('TRANSFER-POST');

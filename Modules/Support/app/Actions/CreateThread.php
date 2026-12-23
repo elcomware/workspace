@@ -3,6 +3,7 @@
 namespace Modules\Support\Actions;
 
 use App\Contracts\Access\AuditTrail;
+use App\Contracts\Delivery\ClientContextLock;
 use App\Contracts\Delivery\ClientProjects;
 use App\Models\Membership;
 use App\Models\Organization;
@@ -15,9 +16,10 @@ final class CreateThread
     public function __construct(
         private readonly AuditTrail $audit,
         private readonly ClientProjects $projects,
+        private readonly ClientContextLock $context,
     ) {}
 
-    /** @param array{project_id: int, subject: string, visibility: string} $data */
+    /** @param array{project_id: int, expected_account_id?: int|null, subject: string, visibility: string} $data */
     public function handle(Organization $organization, Membership $actor, array $data): Thread
     {
         if ($this->projects->find($organization->id, $data['project_id']) === null) {
@@ -27,6 +29,10 @@ final class CreateThread
         $visibility = in_array($data['visibility'], ['internal', 'client'], true) ? $data['visibility'] : 'internal';
 
         return DB::transaction(function () use ($organization, $actor, $data, $visibility): Thread {
+            if ($visibility === 'client' && ! $this->context->lockClientContext($organization->id, $data['project_id'], $data['expected_account_id'] ?? 0)) {
+                throw ValidationException::withMessages(['expected_account_id' => __('Client changed. Reload the project and try again.')]);
+            }
+
             $thread = Thread::create([
                 'organization_id' => $organization->id,
                 'project_id' => $data['project_id'],

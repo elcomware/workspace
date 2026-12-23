@@ -61,7 +61,7 @@ it('isolates external client portal access, enforces approval permissions, and h
     $version = app(PublishDeliverableVersion::class)->handle($org, $actor, $deliverable, $asset->id);
 
     $clientThread = app(CreateThread::class)->handle($org, $actor, [
-        'project_id' => $project->id, 'subject' => 'Design feedback', 'visibility' => 'client',
+        'project_id' => $project->id, 'expected_account_id' => $account->id, 'subject' => 'Design feedback', 'visibility' => 'client',
     ]);
     $internalThread = app(CreateThread::class)->handle($org, $actor, [
         'project_id' => $project->id, 'subject' => 'Internal margin notes', 'visibility' => 'internal',
@@ -166,7 +166,7 @@ it('isolates external client portal access, enforces approval permissions, and h
 
     // Staff and the scoped client share the same organization numbering counter.
     $this->actingAs($founder)->post("/work/{$org->slug}/support/tickets", [
-        'project_id' => $project->id, 'subject' => 'Staff support request',
+        'project_id' => $project->id, 'expected_account_id' => $account->id, 'subject' => 'Staff support request',
         'details' => 'Internal fixture', 'priority' => 3,
     ])->assertSessionHasNoErrors()->assertRedirect();
     $staffTicket = Ticket::query()->where('organization_id', $org->id)->where('subject', 'Staff support request')->sole();
