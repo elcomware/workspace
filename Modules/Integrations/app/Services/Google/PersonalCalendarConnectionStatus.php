@@ -28,30 +28,34 @@ final class PersonalCalendarConnectionStatus
             ->select(['id', 'generation', 'grant_generation', 'subject', 'grant_client_binding', 'state_digest', 'attempt_expires_at', 'access_expires_at'])
             ->selectRaw('CASE WHEN access_token IS NOT NULL AND refresh_token IS NOT NULL THEN 1 ELSE 0 END AS has_credentials')->selectRaw('CASE WHEN access_token IS NOT NULL OR refresh_token IS NOT NULL OR verifier IS NOT NULL THEN 1 ELSE 0 END AS has_any_credential')->first();
         $canDisconnect = $connection !== null && ($connection->subject !== null || $connection->state_digest !== null || (int) $connection->getAttribute('has_any_credential') === 1);
+        $provision = $connection === null ? null : PersonalCalendarProvision::query()->where('organization_id', $organization->id)->where('connection_id', $connection->id)
+            ->first(['generation', 'client_binding', 'subject_fingerprint', 'state', 'sending_at', 'dispatched_at', 'provider_calendar_id']);
+        // A calendar may already exist after a claimed attempt. Losing authorization
+        // or switching the feature off must not make a past uncertain creation look new.
+        $unavailableCalendar = $provision !== null && ($provision->sending_at !== null || $provision->dispatched_at !== null
+            || $provision->provider_calendar_id !== null || $provision->state === 'needs_review') ? 'review_needed' : 'not_available';
         if (! $this->activation->enabled()) {
-            return $this->projection('disabled', canDisconnect: $canDisconnect);
+            return $this->projection('disabled', $unavailableCalendar, canDisconnect: $canDisconnect);
         }
         $binding = $this->oauth->clientBinding();
         if ($binding === null) {
-            return $this->projection('not_configured', canDisconnect: $canDisconnect);
+            return $this->projection('not_configured', $unavailableCalendar, canDisconnect: $canDisconnect);
         }
         if ($connection === null) {
             return $this->projection('disconnected');
         }
         if ($connection->state_digest !== null && $connection->attempt_expires_at?->isFuture() === true) {
-            return $this->projection('connecting', canDisconnect: true);
+            return $this->projection('connecting', $unavailableCalendar, canDisconnect: true);
         }
         if ($connection->subject === null) {
-            return $this->projection('disconnected', canDisconnect: $canDisconnect);
+            return $this->projection('disconnected', $unavailableCalendar, canDisconnect: $canDisconnect);
         }
         if ($connection->state_digest !== null || $connection->generation <= 0
             || (int) $connection->getAttribute('has_credentials') !== 1
             || $connection->generation !== $connection->grant_generation || $connection->grant_client_binding !== $binding
             || $connection->access_expires_at?->gt(now()->addSeconds(30)) !== true) {
-            return $this->projection('reauthorization_required', canDisconnect: true);
+            return $this->projection('reauthorization_required', $unavailableCalendar, canDisconnect: true);
         }
-        $provision = PersonalCalendarProvision::query()->where('organization_id', $organization->id)->where('connection_id', $connection->id)
-            ->first(['generation', 'client_binding', 'subject_fingerprint', 'state', 'sending_at', 'provider_calendar_id']);
         $calendar = 'not_created';
         $key = config('app.key');
         if ($provision !== null) {

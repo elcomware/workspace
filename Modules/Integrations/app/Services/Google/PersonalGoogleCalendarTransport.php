@@ -8,7 +8,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use InvalidArgumentException;
 
-/** Provider transport only. No retry, provisioning claims, persistence, or live callsites. */
+/** Provider transport only. No retry, provisioning claims or persistence. */
 final class PersonalGoogleCalendarTransport
 {
     private const string BASE = 'https://www.googleapis.com/calendar/v3/calendars';
@@ -17,15 +17,17 @@ final class PersonalGoogleCalendarTransport
 
     public function __construct(private readonly PersonalGoogleCalendarOAuth $oauth) {}
 
-    /** Future caller must already hold a durably committed, single-use provisioning claim. */
+    /** Caller must already hold a durably committed, single-use provisioning claim. */
     public function createSecondary(
         #[\SensitiveParameter] string $access,
         #[\SensitiveParameter] string $binding,
+        ?\Closure $beforeRequest = null,
     ): CalendarTransportReceipt {
         if (! $this->bound($binding)) {
             return new CalendarTransportReceipt(CalendarTransportState::Reauthorize);
         }
         try {
+            $beforeRequest?->__invoke();
             $response = $this->request($access)->withQueryParameters(['fields' => 'id'])
                 ->post(self::BASE, ['summary' => 'Elcomware Workspace Tasks', 'timeZone' => 'UTC']);
         } catch (ConnectionException) {

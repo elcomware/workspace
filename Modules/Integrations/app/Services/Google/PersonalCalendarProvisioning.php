@@ -19,10 +19,13 @@ final class PersonalCalendarProvisioning
     public function __construct(private readonly AccessControl $access, private readonly PersonalGoogleCalendarOAuth $oauth) {}
 
     /** @return array{id:int,state:string} */
-    public function request(Organization $organization, User $actor, int $generation): array
+    public function request(Organization $organization, User $actor, int $generation, bool $requireFreshAccess = false): array
     {
-        return DB::transaction(function () use ($organization, $actor, $generation): array {
+        return DB::transaction(function () use ($organization, $actor, $generation, $requireFreshAccess): array {
             $grant = $this->lockGrant($organization, $actor, $generation);
+            if ($requireFreshAccess) {
+                $this->freshAuthorization($grant['connection'], $grant['binding']);
+            }
             $query = PersonalCalendarProvision::query()->where([
                 'organization_id' => $organization->id, 'connection_id' => $grant['connection']->id,
             ]);
@@ -45,12 +48,16 @@ final class PersonalCalendarProvisioning
     }
 
     /** The one raw capability is returned only after the irrevocable sending transition commits. */
-    public function begin(Organization $organization, User $actor, int $generation, int $id): string
+    public function begin(Organization $organization, User $actor, int $generation, int $id, bool $requireFreshAccess = false): string
     {
         $this->outsideTransaction();
 
-        return DB::transaction(function () use ($organization, $actor, $generation, $id): string {
-            $row = $this->lockProvision($organization, $actor, $generation, $id);
+        return DB::transaction(function () use ($organization, $actor, $generation, $id, $requireFreshAccess): string {
+            $grant = $this->lockGrant($organization, $actor, $generation);
+            $row = $this->lockedProvision($organization, $id, $generation, $grant);
+            if ($requireFreshAccess) {
+                $this->freshAuthorization($grant['connection'], $grant['binding']);
+            }
             abort_unless($row->state === 'ready', 409);
             $capability = bin2hex(random_bytes(32));
             $row->update(['state' => 'sending', 'attempt_digest' => hash('sha256', $capability), 'sending_at' => now()]);
@@ -59,7 +66,7 @@ final class PersonalCalendarProvisioning
         }, 3);
     }
 
-    /** Commit a one-time pre-dispatch fence. No caller in this tranche issues a provider request. */
+    /** Internal compatibility mark. Actual worker uses credential-bound authorization. */
     public function authorizeDispatch(
         Organization $organization,
         User $actor,
@@ -67,14 +74,53 @@ final class PersonalCalendarProvisioning
         int $id,
         #[\SensitiveParameter] string $capability,
     ): void {
+        $this->claimDispatch($organization, $actor, $generation, $id, $capability, false);
+    }
+
+    /** A private credential leaves this transaction only after the dispatch mark commits. */
+    public function authorizeCreateDispatch(Organization $organization, User $actor, int $generation, int $id, #[\SensitiveParameter] string $capability): PersonalCalendarCreateAuthorization
+    {
+        return $this->claimDispatch($organization, $actor, $generation, $id, $capability, true) ?? throw new LogicException('Missing committed authorization.');
+    }
+
+    public function assertCurrentCreateDispatch(Organization $organization, User $actor, int $generation, int $id, #[\SensitiveParameter] string $capability, #[\SensitiveParameter] PersonalCalendarCreateAuthorization $authorization): void
+    {
         $this->outsideTransaction();
-        DB::transaction(function () use ($organization, $actor, $generation, $id, $capability): void {
-            $row = $this->lockProvision($organization, $actor, $generation, $id);
+        DB::transaction(function () use ($organization, $actor, $generation, $id, $capability, $authorization): void {
+            $grant = $this->lockGrant($organization, $actor, $generation);
+            $row = $this->lockedProvision($organization, $id, $generation, $grant);
+            $this->requireCapability($row, $capability);
+            abort_unless($row->state === 'sending' && $row->dispatched_at !== null
+                && $row->sending_at?->addSeconds(self::DISPATCH_SECONDS)->isFuture() === true, 409);
+            $current = $this->freshAuthorization($grant['connection'], $grant['binding']);
+            abort_unless(hash_equals($current->access(), $authorization->access()) && hash_equals($current->binding(), $authorization->binding()), 409);
+        }, 3);
+    }
+
+    private function claimDispatch(Organization $organization, User $actor, int $generation, int $id, #[\SensitiveParameter] string $capability, bool $fresh): ?PersonalCalendarCreateAuthorization
+    {
+        $this->outsideTransaction();
+
+        return DB::transaction(function () use ($organization, $actor, $generation, $id, $capability, $fresh): ?PersonalCalendarCreateAuthorization {
+            $grant = $this->lockGrant($organization, $actor, $generation);
+            $row = $this->lockedProvision($organization, $id, $generation, $grant);
             $this->requireCapability($row, $capability);
             abort_unless($row->state === 'sending' && $row->dispatched_at === null
                 && $row->sending_at?->addSeconds(self::DISPATCH_SECONDS)->isFuture() === true, 409);
+            $authorization = $fresh ? $this->freshAuthorization($grant['connection'], $grant['binding']) : null;
             $row->update(['dispatched_at' => now()]);
+
+            return $authorization;
         }, 3);
+    }
+
+    private function freshAuthorization(PersonalGoogleCalendarConnection $connection, string $binding): PersonalCalendarCreateAuthorization
+    {
+        $access = $connection->access_token;
+        abort_unless(is_string($access) && preg_match('/\A[!-~]{1,4096}\z/', $access) === 1
+            && $connection->access_expires_at?->gt(now()->addSeconds(30)) === true, 409);
+
+        return new PersonalCalendarCreateAuthorization($access, $binding);
     }
 
     /** Returns only a local state. A late provider receipt cannot recreate a local destination. */
@@ -144,7 +190,12 @@ final class PersonalCalendarProvisioning
 
     private function lockProvision(Organization $organization, User $actor, int $generation, int $id): PersonalCalendarProvision
     {
-        $grant = $this->lockGrant($organization, $actor, $generation);
+        return $this->lockedProvision($organization, $id, $generation, $this->lockGrant($organization, $actor, $generation));
+    }
+
+    /** @param array{connection:PersonalGoogleCalendarConnection,binding:string,fingerprint:string} $grant */
+    private function lockedProvision(Organization $organization, int $id, int $generation, array $grant): PersonalCalendarProvision
+    {
         $row = PersonalCalendarProvision::query()->where([
             'organization_id' => $organization->id, 'connection_id' => $grant['connection']->id, 'id' => $id,
         ])->lockForUpdate()->first();
