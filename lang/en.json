@@ -3890,5 +3890,21 @@
     "Share this occurrence": "Share this occurrence",
     "Confirm sharing": "Confirm sharing",
     "Google Calendar help": "Google Calendar help",
-    "All day": "All day"
+    "All day": "All day",
+    "Change since prior publication": "Change since prior publication",
+    "Publication comparison help": "Publication comparison help",
+    "This is the first published revision.": "This is the first published revision.",
+    "No comparable published revision is available.": "No comparable published revision is available.",
+    "The scoring rules changed. No movement is shown.": "The scoring rules changed. No movement is shown.",
+    "The evidence coverage changed. No movement is shown.": "The evidence coverage changed. No movement is shown.",
+    "Complete evidence is required in both revisions.": "Complete evidence is required in both revisions.",
+    ":before to :after; change :delta": ":before to :after; change :delta",
+    "Revision :before to :after · :total measures": "Revision :before to :after · :total measures",
+    "Actual: :before to :after · change :delta": "Actual: :before to :after · change :delta",
+    "Baseline :baseline · target :target": "Baseline :baseline · target :target",
+    "No measured values changed.": "No measured values changed.",
+    "Largest weighted sub-element changes": "Largest weighted sub-element changes",
+    "Largest weighted measure changes": "Largest weighted measure changes",
+    "Pillar points: :delta": "Pillar points: :delta",
+    "These are two published revisions of the same reporting year, not a trend or a cause. The overall score is out of 5; component changes are on the 100-point scale. The largest changes are ranked by their weighted contribution to a pillar, not to the overall score.": "These are two published revisions of the same reporting year, not a trend or a cause. The overall score is out of 5; component changes are on the 100-point scale. The largest changes are ranked by their weighted contribution to a pillar, not to the overall score."
 }

@@ -3890,5 +3890,21 @@
     "Share this occurrence": "Partager cette occurrence",
     "Confirm sharing": "Confirmer le partage",
     "Google Calendar help": "Aide Google Agenda",
-    "All day": "Toute la journée"
+    "All day": "Toute la journée",
+    "Change since prior publication": "Écart depuis la publication précédente",
+    "Publication comparison help": "Aide à la comparaison",
+    "This is the first published revision.": "Il s’agit de la première version publiée.",
+    "No comparable published revision is available.": "Aucune version publiée comparable.",
+    "The scoring rules changed. No movement is shown.": "Le barème a changé. Aucun écart affiché.",
+    "The evidence coverage changed. No movement is shown.": "Le périmètre des mesures a changé. Aucun écart affiché.",
+    "Complete evidence is required in both revisions.": "Les deux versions doivent reposer sur des mesures complètes.",
+    ":before to :after; change :delta": ":before à :after ; écart :delta",
+    "Revision :before to :after · :total measures": "Versions :before à :after · :total mesures",
+    "Actual: :before to :after · change :delta": "Réalisé : :before à :after · écart :delta",
+    "Baseline :baseline · target :target": "Référence :baseline · cible :target",
+    "No measured values changed.": "Aucune valeur mesurée n’a changé.",
+    "Largest weighted sub-element changes": "Principaux écarts pondérés par rubrique",
+    "Largest weighted measure changes": "Principaux écarts pondérés des mesures",
+    "Pillar points: :delta": "Points du pilier : :delta",
+    "These are two published revisions of the same reporting year, not a trend or a cause. The overall score is out of 5; component changes are on the 100-point scale. The largest changes are ranked by their weighted contribution to a pillar, not to the overall score.": "Deux publications de la même année, sans tendance ni lien causal. Le score global est sur 5, les variations des composantes sur 100. Les écarts sont classés selon leur contribution pondérée au pilier, non au score global."
 }
