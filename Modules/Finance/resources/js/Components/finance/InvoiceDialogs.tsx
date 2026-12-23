@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { Combobox } from '@/components/v11/Controls';
 import type { BillingState } from './invoice-utils';
 import { Editor, sum } from '@/components/v11/OperationsKit';
@@ -6,6 +7,7 @@ import { createPortal } from 'react-dom';
 import { invoiceNumber, invoiceReadLabel, balance } from './invoice-utils';
 
 export function InvoiceDialogs({ b }: { b: BillingState }) {
+    const { t } = useT();
     const {
         ctx,
         formatter,
@@ -33,15 +35,15 @@ export function InvoiceDialogs({ b }: { b: BillingState }) {
         <>
             {edit && (
                 <Editor
-                    title={current ? 'Edit invoice' : 'New invoice'}
-                    button="Save draft"
+                    title={current ? t('Edit invoice') : t('New invoice')}
+                    button={t('Save draft')}
                     save={save}
                     close={() => setEdit(undefined)}
                 >
                     <label>
-                        Project
+                        {t('Project')}
                         <Combobox
-                            label="Project"
+                            label={t('Project')}
                             name="projectId"
                             required
                             value={project}
@@ -53,7 +55,7 @@ export function InvoiceDialogs({ b }: { b: BillingState }) {
                         />
                     </label>
                     <label>
-                        Work billed
+                        {t('Work billed')}
                         <input
                             key={'title' + project}
                             name="title"
@@ -64,11 +66,11 @@ export function InvoiceDialogs({ b }: { b: BillingState }) {
                                 selected?.name ||
                                 ''
                             ).slice(0, 160)}
-                            placeholder="Discovery workshop"
+                            placeholder={t('Discovery workshop')}
                         />
                     </label>
                     <label>
-                        Amount (FCFA)
+                        {t('Amount')}
                         <input
                             name="amount"
                             key={project}
@@ -85,13 +87,19 @@ export function InvoiceDialogs({ b }: { b: BillingState }) {
                     </label>
                     {selected?.accepted ? (
                         <p>
-                            Accepted proposal ·{' '}
-                            {formatter.money(selected.accepted)}. Remaining
-                            before this invoice · {formatter.money(unbilled)}.
+                            {t(
+                                'Accepted proposal · :accepted. Remaining before this invoice · :remaining.',
+                                {
+                                    accepted: formatter.money(
+                                        selected.accepted,
+                                    ),
+                                    remaining: formatter.money(unbilled),
+                                },
+                            )}
                         </p>
                     ) : null}
                     <label>
-                        Due date
+                        {t('Due date')}
                         <input
                             name="due"
                             type="date"
@@ -108,14 +116,15 @@ export function InvoiceDialogs({ b }: { b: BillingState }) {
             )}
             {!!issuing.length && (
                 <Editor
-                    title="Review invoice issue"
-                    button="Confirm issue"
+                    title={t('Review invoice issue')}
+                    button={t('Confirm issue')}
                     save={issue}
                     close={() => setIssuing([])}
                 >
                     <p>
-                        Only drafts are shown. Issued invoices are locked and
-                        visible to clients with project access.
+                        {t(
+                            'Only drafts are shown. Issued invoices are locked and visible to clients with project access.',
+                        )}
                     </p>
                     {issuing.map((i) => (
                         <div key={i.id}>
@@ -123,21 +132,23 @@ export function InvoiceDialogs({ b }: { b: BillingState }) {
                                 {i.client} · {i.title}
                             </strong>
                             <small>
-                                {formatter.money(i.amount)} · Due{' '}
-                                {formatter.date(i.due)}
+                                {formatter.money(i.amount)} ·{' '}
+                                {t('Due :date', {
+                                    date: formatter.date(i.due),
+                                })}
                             </small>
                         </div>
                     ))}
                     <strong>
-                        Total ·{' '}
+                        {t('Total')} ·{' '}
                         {formatter.money(sum(issuing.map((i) => i.amount)))}
                     </strong>
                 </Editor>
             )}
             {payment && (
                 <Editor
-                    title="Record payment"
-                    button="Save payment"
+                    title={t('Record payment')}
+                    button={t('Save payment')}
                     save={collect}
                     close={() => setPayment(undefined)}
                 >
@@ -145,10 +156,10 @@ export function InvoiceDialogs({ b }: { b: BillingState }) {
                         {payment.title} · {payment.client}
                     </p>
                     <strong>
-                        Balance · {formatter.money(balance(payment))}
+                        {t('Balance')} · {formatter.money(balance(payment))}
                     </strong>
                     <label>
-                        Payment amount (FCFA)
+                        {t('Payment amount')}
                         <input
                             type="number"
                             name="amount"
@@ -160,7 +171,7 @@ export function InvoiceDialogs({ b }: { b: BillingState }) {
                         />
                     </label>
                     <label>
-                        Date received
+                        {t('Date received')}
                         <input
                             type="date"
                             name="date"
@@ -170,16 +181,17 @@ export function InvoiceDialogs({ b }: { b: BillingState }) {
                         />
                     </label>
                     <label>
-                        Transfer or mobile-money reference (optional)
+                        {t('Transfer or mobile-money reference (optional)')}
                         <input
                             name="reference"
                             maxLength={80}
-                            placeholder="Reference on the transfer"
+                            placeholder={t('Reference on the transfer')}
                         />
                     </label>
                     <small>
-                        A partial payment leaves the invoice open until the
-                        balance reaches zero.
+                        {t(
+                            'A partial payment leaves the invoice open until the balance reaches zero.',
+                        )}
                     </small>
                 </Editor>
             )}
@@ -187,28 +199,36 @@ export function InvoiceDialogs({ b }: { b: BillingState }) {
                 createPortal(
                     <div className="op-print">
                         <img width="180" src={brandLogo()} alt="Elcomware" />
-                        <h1>Invoice · {invoiceNumber(printed.reference)}</h1>
+                        <h1>
+                            {t('Invoice')} ·{' '}
+                            {printed.reference.startsWith('DRAFT-')
+                                ? t('Draft')
+                                : invoiceNumber(printed.reference)}
+                        </h1>
                         <p>
                             {printed.client}
                             <br />
                             {client(printed)?.name}
                         </p>
                         <p>
-                            {printed.status} · Due {formatter.date(printed.due)}
+                            {t(printed.status)} ·{' '}
+                            {t('Due :date', {
+                                date: formatter.date(printed.due),
+                            })}
                         </p>
                         <hr />
                         <h2>{printed.title}</h2>
                         <h2>{invoiceReadLabel(formatter, printed, 'gross')}</h2>
                         <p>
-                            Received ·{' '}
+                            {t('Received')} ·{' '}
                             {invoiceReadLabel(formatter, printed, 'received')}
                             <br />
-                            Balance ·{' '}
+                            {t('Balance')} ·{' '}
                             {invoiceReadLabel(formatter, printed, 'balance')}
                         </p>
                         <hr />
                         <p>{ctx.organization.name}</p>
-                        <p>For review only. No payment is requested.</p>
+                        <p>{t('For review only. No payment is requested.')}</p>
                     </div>,
                     document.body,
                 )}
