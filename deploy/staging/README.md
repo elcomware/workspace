@@ -18,8 +18,7 @@ tracked source before running locked dependency installs in its own temporary wo
 
 ```sh
 deploy/staging/bin/build-release /path/to/clean-checkout FULL_COMMIT_SHA /private/new-artifact
-cd /private/new-artifact
-sha256sum -c SHA256SUMS
+deploy/staging/bin/check-release-archive FULL_COMMIT_SHA /private/new-artifact
 ```
 
 For a network-restricted builder, populate a dedicated cache from reviewed, exact locked
@@ -98,13 +97,13 @@ current direct 50 MiB media intake, including chunked uploads; test actual limit
 runtime memory/duration rather than relying on this template. Worker pool sizes are
 provisional, not load-test results.
 
-| Placeholder    | Container                 | Native                                |
-| -------------- | ------------------------- | ------------------------------------- |
-| @LISTEN@       | 8443                      | APPROVED_PRIVATE_IP:443               |
-| @HOST@         | Approved staging DNS host | Same approved staging DNS host        |
-| @TLS_DIR@      | /run/tls                  | Protected operator TLS directory      |
-| @PUBLIC_ROOT@  | /app/public               | /srv/workspace-staging/current/public |
-| @FPM_UPSTREAM@ | web:9000                  | unix:/run/workspace-staging/fpm.sock  |
+| Placeholder    | Container                        | Native                                |
+| -------------- | -------------------------------- | ------------------------------------- |
+| @LISTEN@       | 8443                             | APPROVED_PRIVATE_IP:443               |
+| @HOST@         | Approved staging DNS host        | Same approved staging DNS host        |
+| @TLS_DIR@      | /run/tls                         | Protected operator TLS directory      |
+| @PUBLIC_ROOT@  | /app/public                      | /srv/workspace-staging/current/public |
+| @FPM_UPSTREAM@ | unix:/run/workspace-fpm/fpm.sock | unix:/run/workspace-staging/fpm.sock  |
 
 **SSR/realtime gate:** current Inertia SSR server defaults to 0.0.0.0:13714 and its
 error formatter can include the page URL. The current app also fixes its PHP SSR
@@ -125,11 +124,15 @@ dedicated external network. No database or Redis ports are published. Do not att
 unrelated service to either network. No Dockerfile installs OS packages; the approved
 PHP runtime base must already provide PHP 8.4 FPM, Composer lock platform extensions,
 the required PostgreSQL/GD-WebP/bcmath/intl/pcntl/openssl support, trusted service CAs,
-and the `php-fpm` command; the nginx base must provide nginx, GNU tar and the standard
+GNU tar and sha256sum, and the `php-fpm` command; the nginx base must provide nginx, GNU tar, sha256sum and the standard
 mime/FastCGI includes. Use exact image digests, architecture-compatible with the
 artifact; build contexts contain only the verified archive and respective template
-files, not the source worktree or secrets. Set `SOURCE_SHA` during build, and verify
-the image revision after build. No keys, credentials or certificate material in image
+files, not the source worktree or secrets. Use the exact `SOURCE_SHA` and the archive SHA256
+printed by `check-release-archive` as `RELEASE_SHA256` for **both** builds; each verifies
+the bytes before extraction. Verify both revision and archive label after build. These
+labels are consistency checks, not substitutes for reviewed immutable image digests or
+a trusted builder. The read-only image guard targets the local rootful Linux
+socket explicitly; it will not inspect a remote Docker context. No keys, credentials or certificate material in image
 layers. Do not publish private source images publicly.
 
 Provision dedicated named media volumes and initialize the **new empty** private/public
@@ -141,14 +144,27 @@ Render the nginx config outside source. Its only host port is 443 bound to the
 approved private IPv4 interface; reject unexpected hosts, forwarding headers and
 non-private access. Confirm this binding on the actual Compose implementation.
 
+For the FastCGI boundary, provision a **new dedicated existing** host directory for
+the socket, absolute canonical path, UID/GID 10001:10001, mode 0750. The application
+web process and edge alone mount it; edge is read-only with supplementary group
+10001 and the socket is mode 0660. No app FastCGI TCP listener or shared web/edge
+IP network exists. The external data network is for the application services only.
+The edge uses a separate bridge and the private host ingress binding; restrict its
+outbound access at the staging host. Never recursively chown an existing directory
+or share this directory with unrelated workloads. This is the rootful Linux host
+contract: rootless/remapped UIDs, read-only socket connection and host port binding
+must be separately qualified on the chosen engine, not assumed. Start one web
+replica per dedicated socket path. Never remove an existing socket without verifying
+that the old process is stopped and the directory and inode belong to this stack.
+
 Export the non-secret deployment vars in the operator's isolated shell:
 `STAGING_RUNTIME_IMAGE`, `STAGING_EDGE_IMAGE` (name@sha256:digest),
 `STAGING_RUNTIME_ENV_FILE`, `STAGING_BIND_IP`, `STAGING_EDGE_CONFIG`,
-`STAGING_TLS_DIR`, `STAGING_PRIVATE_SERVICE_NETWORK`. Keep runtime secrets in that file,
+`STAGING_TLS_DIR`, `STAGING_PRIVATE_SERVICE_NETWORK`, `STAGING_FPM_DIR`. Keep runtime secrets in that file,
 not the deploy vars. Verify both images with the included read-only guard:
 
 ```sh
-deploy/staging/bin/check-image-contract FULL_COMMIT_SHA deploy/staging/container/compose.yaml
+deploy/staging/bin/check-image-contract FULL_COMMIT_SHA deploy/staging/container/compose.yaml /private/new-artifact
 ```
 
 Use `docker compose config --quiet`, never dump the resolved config. Check the actual
@@ -161,8 +177,9 @@ After an approved backup, migration and smoke sequence below, and only with an
 approved private staging host, start the exact compose candidate. A FPM socket
 healthcheck is not proof of app health; check HTTPS /up and dependency canaries.
 Mail and default workers are separate. The scheduler is intentionally not enabled
-because current app has no scheduled tasks; if tasks are added, deploy a single
-reviewed scheduler only, never one scheduler per web replica.
+until the actual release schedule has been reviewed (personal task recurrence is
+registered). Elect a single scheduler owner, verify a synthetic recurrence and
+never start one scheduler per web replica.
 
 ## 4. Native Linux mode
 
@@ -223,7 +240,11 @@ owner is assigned. Review native service paths/ownership and actual limits first
    migrate:status, then only the approved additive/compatible
    migrate --force --no-interaction. Recheck migrate:status, media:doctor and
    db:index-audit. Return web/workers to restricted app identity.
-3. Verify HTTPS/certificate, wrong Host and forged forwarded headers rejected,
+3. Run the read-only smoke utility on the approved staging interface with the trusted
+   CA: `WORKSPACE_STAGING_GUARD=staging-only deploy/staging/bin/smoke-http STAGING_DNS PRIVATE_IPV4 CA_FILE FULL_COMMIT_SHA`.
+   It verifies fixed status codes without following redirects or dumping bodies;
+   separately confirm actual release identity via manifest and image digest. Verify
+   HTTPS/certificate, wrong Host and forged forwarded headers rejected,
    /up, public assets, protected private objects, real DB read and Redis cache
    roundtrip (using synthetic keys), queued test job and worker restart, scheduler
    list, invite-only registration, actual login and secure cookies, role/tenant
@@ -248,7 +269,8 @@ deployment attempted in this preparation. Static syntax checks do not prove a
 running stack. M5 acceptance requires actual successful isolated rehearsals in both
 modes and the outstanding SSR/realtime/logging/host gates handled explicitly.
 
-Before container activation, prove that the FastCGI listener is reachable only by
-the intended edge service (via a protected shared socket or backend-interface
-firewall/segmentation); the web service's external private data-service network
-alone is not proof of this. Never expose FastCGI publicly.
+Before container activation, prove that the mounted FastCGI socket is reachable
+only by the intended edge and app identities, the edge can connect read-only, there
+is no TCP 9000 listener reachable from the data network, and unrelated host/users
+cannot access the directory. Verify private/persistent storage isolation, and never
+expose FastCGI publicly.

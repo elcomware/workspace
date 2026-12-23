@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Read-only exact-status smoke on an independently approved private staging host.
+set -euo pipefail
+[[ ${WORKSPACE_STAGING_GUARD:-} == staging-only && $# == 4 ]] || {
+    echo 'Usage: WORKSPACE_STAGING_GUARD=staging-only smoke-http HOST PRIVATE_IPV4 TRUST_CA EXACT_SHA' >&2; exit 2;
+}
+host=$1 ip=$2 ca=$3 sha=$4
+[[ $host =~ ^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$ && ${#host} -le 253 && $host != *..* && ! $host =~ ^[0-9.]+$ && -f $ca && $sha =~ ^[a-f0-9]{40}$ ]] || exit 2
+python3 - "$ip" <<'PY'
+import ipaddress,sys
+try:
+    ip = ipaddress.IPv4Address(sys.argv[1])
+except ValueError:
+    sys.exit("Invalid private IPv4")
+if not any(ip in ipaddress.IPv4Network(n) for n in ("127.0.0.0/8","10.0.0.0/8","172.16.0.0/12","192.168.0.0/16")):
+    sys.exit("Invalid private IPv4")
+PY
+probe() {
+    local path=$1 want=$2 got
+    shift 2
+    got=$(env -u SSLKEYLOGFILE -u CURL_CA_BUNDLE -u SSL_CERT_FILE -u SSL_CERT_DIR curl -q --silent --show-error --noproxy '*' --proto '=https' --cacert "$ca" \
+        --connect-timeout 3 --max-time 12 --resolve "$host:443:$ip" \
+        --output /dev/null --write-out '%{http_code}' "$@" "https://$host$path")
+    [[ $got == "$want" ]] || { printf 'FAIL %s expected %s got %s\n' "$path" "$want" "$got" >&2; exit 1; }
+    printf 'PASS %s %s\n' "$path" "$got"
+}
+probe /up 200
+probe /en/ 200
+probe /fr/ 200
+probe /login 200
+probe /portal 200
+probe /build/manifest.json 200
+probe /register 404
+probe /.env 403
+probe /unexpected-synthetic-script.php 404
+probe /up 421 -H 'Host: synthetic-unexpected.invalid'
+printf 'HTTP smoke passed; candidate %s still requires out-of-band revision/image verification.\n' "$sha"
