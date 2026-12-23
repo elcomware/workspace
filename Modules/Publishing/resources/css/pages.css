@@ -513,7 +513,7 @@
     outline: 2px solid var(--ws-gold);
     outline-offset: 2px;
 }
-@container page-editor (max-width: 250px) {
+@container page-editor (max-width: 420px) {
     .pg-icon-tools {
         grid-template-columns: minmax(0, 1fr);
     }
