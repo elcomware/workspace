@@ -389,6 +389,11 @@ export default function PayrollIndex({
                                 {formatter.monthYear(activePeriod + '-01')}
                             </p>
                             <h2>{headerName}</h2>
+                            {(hr || finance) && (
+                                <p className="suite-muted">
+                                    {t('Statutory payroll unavailable')}
+                                </p>
+                            )}
                         </div>
                         <button
                             type="button"
@@ -697,6 +702,19 @@ export default function PayrollIndex({
                                         )}
                             </HelpTip>
                         </div>
+                        {(hr || finance) && (
+                            <p className="suite-muted">
+                                {t('Statutory payroll unavailable')}{' '}
+                                <HelpTip
+                                    label={t('Payroll scope')}
+                                    ariaLabel={t('Payroll scope')}
+                                >
+                                    {t(
+                                        'Vouchers and estimates are internal. Statutory payroll and official filings must be prepared separately.',
+                                    )}
+                                </HelpTip>
+                            </p>
+                        )}
                     </div>
                     <label>
                         {t('Pay period')}

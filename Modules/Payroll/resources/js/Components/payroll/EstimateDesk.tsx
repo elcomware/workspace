@@ -753,6 +753,9 @@ export function EstimateDesk({
             <div className="suite-head">
                 <div>
                     <h1>{t('Draft payroll estimates')}</h1>
+                    <p className="suite-muted">
+                        {t('Statutory payroll unavailable')}
+                    </p>
                     <p>
                         {t('Plan pay components before preparing vouchers.')}{' '}
                         <HelpTip label={t('About effective dates')}>
