@@ -48,17 +48,21 @@ function Switch({
     const [index, highlight] = useState(0);
     const list = useId();
     const key = storage + '.recent';
-    const [recent] = useState(
-        () => localStorage.getItem(key)?.split(',') ?? [],
-    );
+    const [recent, setRecent] = useState<string[]>([]);
     useEffect(() => {
-        localStorage.setItem(
-            key,
-            [current, ...recent.filter((id) => id !== current)]
-                .slice(0, 12)
-                .join(','),
-        );
-    }, [key, current, recent]);
+        try {
+            const stored = localStorage.getItem(key)?.split(',') ?? [];
+            setRecent(stored);
+            localStorage.setItem(
+                key,
+                [current, ...stored.filter((id) => id !== current)]
+                    .slice(0, 12)
+                    .join(','),
+            );
+        } catch {
+            setRecent([]);
+        }
+    }, [key, current]);
     const rank = (c: Choice) =>
         recent.includes(c.id) ? recent.indexOf(c.id) : 13;
     const options = [
@@ -218,9 +222,14 @@ export function WorkspaceNav({
     tools?: ReactNode;
     children: ReactNode;
 }) {
-    const [collapsed, setCollapsed] = useState(
-        () => localStorage.getItem(storageKey) === '1',
-    );
+    const [collapsed, setCollapsed] = useState(false);
+    useEffect(() => {
+        try {
+            setCollapsed(localStorage.getItem(storageKey) === '1');
+        } catch {
+            setCollapsed(false);
+        }
+    }, [storageKey]);
     const links = useRef<HTMLDivElement>(null);
     const active = items.concat(footer).find((i) => i.active)?.href;
     useEffect(() => {
@@ -272,11 +281,15 @@ export function WorkspaceNav({
                         title={action}
                         aria-label={action}
                         onClick={() => {
-                            localStorage.setItem(
-                                storageKey,
-                                collapsed ? '0' : '1',
-                            );
                             setCollapsed(!collapsed);
+                            try {
+                                localStorage.setItem(
+                                    storageKey,
+                                    collapsed ? '0' : '1',
+                                );
+                            } catch {
+                                // Keep the current navigation usable without storage.
+                            }
                         }}
                     >
                         <Collapse size={16} />

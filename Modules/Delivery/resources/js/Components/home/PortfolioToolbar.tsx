@@ -1,6 +1,6 @@
 import { useT, type Translate } from '@/lib/i18n';
 import { Button } from '@/components/v11/Button';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { Segmented } from '@/components/v11/charts';
 import { Combobox } from '@/components/v11/Controls';
@@ -39,9 +39,23 @@ export function PortfolioToolbar({
         shared: t('Client access'),
     }).map(([value, label]) => ({ value, label }));
     const key = 'delivery.views.' + p.organization.id + '.' + p.me;
-    const [views, setViews] = useState<string[]>(() =>
-        JSON.parse(localStorage.getItem(key) || '[]'),
-    );
+    const [views, setViews] = useState<string[]>([]);
+    useEffect(() => {
+        try {
+            const stored: unknown = JSON.parse(
+                localStorage.getItem(key) || '[]',
+            );
+            setViews(
+                Array.isArray(stored)
+                    ? stored.filter(
+                          (value): value is string => typeof value === 'string',
+                      )
+                    : [],
+            );
+        } catch {
+            setViews([]);
+        }
+    }, [key]);
     return (
         <div className="dx-row dx-tools">
             <Segmented
@@ -100,7 +114,11 @@ export function PortfolioToolbar({
                     onChange={(v) => {
                         if (v === 'clear') {
                             setViews([]);
-                            localStorage.removeItem(key);
+                            try {
+                                localStorage.removeItem(key);
+                            } catch {
+                                // The current session can still clear its views.
+                            }
                         } else router.visit(p.base + '?' + v);
                     }}
                 />
@@ -113,7 +131,11 @@ export function PortfolioToolbar({
                     params.sort();
                     const updated = [...new Set([...views, params.toString()])];
                     setViews(updated);
-                    localStorage.setItem(key, JSON.stringify(updated));
+                    try {
+                        localStorage.setItem(key, JSON.stringify(updated));
+                    } catch {
+                        // Keep navigation available when storage is blocked.
+                    }
                     router.get(
                         p.base + '?' + params,
                         {},
