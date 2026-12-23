@@ -15,6 +15,7 @@ export type WorkspaceContext = {
         canManagePeople: boolean;
         canAssignTasks: boolean;
         canManageControls?: boolean;
+        canManageEntities?: boolean;
         canManageClientSpaces?: boolean;
         canReadFinance?: boolean;
         canViewProcessHealth?: boolean;
