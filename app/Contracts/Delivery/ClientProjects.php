@@ -15,6 +15,12 @@ interface ClientProjects
     /** @return list<ClientProject> Projects sorted by name. */
     public function projects(int $organizationId): array;
 
+    /**
+     * @param  list<int>  $projectIds
+     * @return list<ClientProject>
+     */
+    public function sharedProjects(int $organizationId, array $projectIds): array;
+
     public function find(int $organizationId, int $projectId): ?ClientProject;
 
     /**

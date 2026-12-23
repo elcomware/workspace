@@ -34,6 +34,22 @@ final class DeliveryClientProjects implements ClientProjects
         return $this->summaries($organizationId, array_values($projects->all()));
     }
 
+    /**
+     * @param  list<int>  $projectIds
+     * @return list<ClientProject>
+     */
+    public function sharedProjects(int $organizationId, array $projectIds): array
+    {
+        if ($projectIds === []) {
+            return [];
+        }
+
+        $projects = Project::query()->where('organization_id', $organizationId)
+            ->where('client_access', true)->whereIntegerInRaw('id', $projectIds)->orderBy('name')->get();
+
+        return $this->summaries($organizationId, array_values($projects->all()));
+    }
+
     public function find(int $organizationId, int $projectId): ?ClientProject
     {
         $project = Project::query()->where('organization_id', $organizationId)->whereKey($projectId)->first();

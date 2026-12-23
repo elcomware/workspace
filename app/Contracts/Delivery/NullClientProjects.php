@@ -9,6 +9,15 @@ final class NullClientProjects implements ClientProjects
         return [];
     }
 
+    /**
+     * @param  list<int>  $projectIds
+     * @return list<ClientProject>
+     */
+    public function sharedProjects(int $organizationId, array $projectIds): array
+    {
+        return [];
+    }
+
     public function find(int $organizationId, int $projectId): ?ClientProject
     {
         return null;

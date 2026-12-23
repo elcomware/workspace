@@ -4,6 +4,7 @@ namespace Modules\Sales\Services\Contracts;
 
 use App\Contracts\Sales\ClientContact;
 use App\Contracts\Sales\ClientContacts;
+use Illuminate\Database\Query\Builder;
 use Modules\Sales\Models\Contact;
 use Modules\Sales\Models\Contract;
 
@@ -31,6 +32,12 @@ final class SalesClientContacts implements ClientContacts
     {
         return $contactIds === [] ? [] : Contact::query()->where('organization_id', $organizationId)
             ->whereIntegerInRaw('id', $contactIds)->pluck('account_id', 'id')->all();
+    }
+
+    public function accountContactIdQuery(int $organizationId, int $accountId): Builder
+    {
+        return Contact::query()->where('organization_id', $organizationId)->where('account_id', $accountId)
+            ->select('id as contact_id')->toBase();
     }
 
     public function contractReferences(int $organizationId): array
