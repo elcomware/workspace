@@ -2,11 +2,13 @@
 
 namespace Modules\Marketing\Providers;
 
+use App\Contracts\Calendar\CalendarSource;
 use App\Contracts\Marketing\CampaignCalendar;
 use App\Contracts\Marketing\CampaignDirectory;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Modules\Marketing\Models\Campaign;
 use Modules\Marketing\Services\Contracts\BrandMediaSpace;
+use Modules\Marketing\Services\Contracts\CampaignLaunchCalendarSource;
 use Modules\Marketing\Services\Contracts\MarketingCampaignCalendar;
 use Modules\Marketing\Services\Contracts\MarketingCampaignDirectory;
 use Nwidart\Modules\Support\ModuleServiceProvider;
@@ -32,6 +34,7 @@ class MarketingServiceProvider extends ModuleServiceProvider
     {
         parent::register();
 
+        $this->app->tag([CampaignLaunchCalendarSource::class], CalendarSource::TAG);
         $this->app->tag([BrandMediaSpace::class], 'media.space_providers');
     }
 

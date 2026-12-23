@@ -2,6 +2,7 @@
 
 namespace Modules\Delivery\Providers;
 
+use App\Contracts\Calendar\CalendarSource;
 use App\Contracts\Delivery\ClientProjects;
 use App\Contracts\Delivery\ClientProjectUsage;
 use App\Contracts\Delivery\ClientReviews;
@@ -21,6 +22,7 @@ use Modules\Delivery\Models\DeliverableVersion;
 use Modules\Delivery\Models\DeliveryRecord;
 use Modules\Delivery\Models\Project;
 use Modules\Delivery\Models\Task;
+use Modules\Delivery\Services\Contracts\AssignedTaskCalendarSource;
 use Modules\Delivery\Services\Contracts\BoardTaskAssignments;
 use Modules\Delivery\Services\Contracts\DeliveryClientProjects;
 use Modules\Delivery\Services\Contracts\DeliveryClientProjectUsage;
@@ -31,6 +33,7 @@ use Modules\Delivery\Services\Contracts\DeliveryPortfolio;
 use Modules\Delivery\Services\Contracts\DeliveryProjectIntake;
 use Modules\Delivery\Services\Contracts\DeliveryProjectPortfolio;
 use Modules\Delivery\Services\Contracts\SharedReviewCounts;
+use Modules\Delivery\Services\PersonalWork\PersonalCalendarSource;
 use Nwidart\Modules\Support\ModuleServiceProvider;
 
 class DeliveryServiceProvider extends ModuleServiceProvider
@@ -64,6 +67,7 @@ class DeliveryServiceProvider extends ModuleServiceProvider
     {
         parent::register();
 
+        $this->app->tag([AssignedTaskCalendarSource::class, PersonalCalendarSource::class], CalendarSource::TAG);
         $this->app->tag([DeliveryMediaSpaces::class], 'media.space_providers');
     }
 
