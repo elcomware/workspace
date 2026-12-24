@@ -1057,7 +1057,7 @@ button.dir-feed-row:hover {
     container: direction-overview / inline-size;
 }
 
-.dir-overview-head {
+.dir-overview-columns {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
@@ -1084,17 +1084,65 @@ button.dir-feed-row:hover {
 }
 
 @container direction-overview (min-width: 48rem) {
-    .dir-overview-head {
-        grid-template-columns: minmax(0, min(42%, 27rem)) minmax(0, 1fr);
+    .dir-overview-columns {
+        grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
     }
 }
 
-.dir-overview .dir-bento {
-    align-items: start;
+.dir-overview-main,
+.dir-overview-side {
+    display: grid;
+    gap: 0.75rem;
+    min-width: 0;
+    align-content: start;
 }
 
-.dir-overview .dir-bento > * {
+.dir-overview-main > *,
+.dir-overview-side > * {
     min-inline-size: 0;
+}
+
+.dir-overview .dir-kpis {
+    align-items: stretch;
+}
+
+.dir-overview .dir-kpi-period {
+    align-content: start;
+}
+
+.dir-overview .dir-kpi-period strong {
+    font-size: var(--fs-xl);
+}
+
+.dir-overview .dir-kpi-period .vz-segs {
+    width: 100%;
+}
+
+.dir-watch-progress {
+    display: grid;
+    min-width: 5rem;
+    gap: 0.2rem;
+    font-size: var(--fs-xs);
+}
+
+.dir-overview-watch .dir-feed-row {
+    align-items: center;
+}
+
+@container direction-overview (max-width: 25rem) {
+    .dir-overview-watch .dir-feed-row {
+        flex-wrap: wrap;
+    }
+
+    .dir-overview-watch .dir-feed-main {
+        flex-basis: calc(100% - 2rem);
+    }
+}
+
+@container direction-overview (max-width: 20rem) {
+    .dir-overview .dir-kpis {
+        grid-template-columns: 1fr;
+    }
 }
 
 .dir-overview .dir-feed,
@@ -1103,8 +1151,8 @@ button.dir-feed-row:hover {
 }
 
 .dir-overview .dir-decision-row {
-    background: var(--ws-softer);
-    box-shadow: var(--cut-well);
+    background: var(--surface);
+    box-shadow: var(--cut-hairline-h);
 }
 
 .dir-overview .dir-decision-row .dir-feed-main {
@@ -1424,4 +1472,72 @@ button.dir-feed-row:hover {
     display: block;
     color: var(--quiet);
     font-weight: normal;
+}
+
+/* Keep Strategy context and its plan selector together above the local tabs. */
+.dir-page-head-horizontal {
+    align-items: center;
+}
+.dir-page-head-horizontal .dir-head-title {
+    flex: 1 1 24rem;
+}
+.dir-heading-context {
+    flex-basis: 100%;
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+    font-weight: 550;
+}
+.dir-page-head-horizontal .dir-head-title h1 {
+    font-size: var(--fs-2xl);
+}
+.dir-page-head-horizontal .dir-row-actions {
+    justify-content: flex-end;
+}
+@media (max-width: 768px) {
+    .dir-page-head-horizontal .dir-row-actions {
+        justify-content: flex-start;
+    }
+}
+
+.dir-overview .v-panel {
+    padding: 0.65rem 0.75rem;
+    gap: 0.55rem;
+}
+.dir-overview .v-panel-head h2 {
+    margin: 0;
+}
+.dir-overview .dir-feed-row,
+.dir-overview .dir-decision-row {
+    padding: 0.35rem 0.55rem;
+    gap: 0.45rem;
+}
+.dir-overview .dir-feed {
+    gap: 0.3rem;
+}
+.dir-overview .dir-persp-row {
+    gap: 0.5rem;
+}
+@container direction-overview (max-width: 47.99rem) {
+    .dir-overview-main,
+    .dir-overview-side {
+        display: contents;
+    }
+    .dir-overview .dir-kpis {
+        order: 1;
+    }
+    .dir-overview-decisions {
+        order: 2;
+    }
+    .dir-overview-watch {
+        order: 3;
+    }
+    .dir-overview-perspectives {
+        order: 4;
+    }
+    .dir-overview-checkins {
+        order: 5;
+    }
+    .dir-overview .dir-company-quotes {
+        order: 6;
+    }
 }

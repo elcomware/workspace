@@ -2,48 +2,21 @@ import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { Head, router } from '@inertiajs/react';
 import {
-    ArrowUpRight,
     Download,
+    FileText,
     HandCoins,
-    Printer,
     ReceiptText,
     Users,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { Button } from '@/components/design-system/Button';
+import { Panel } from '@/components/design-system/Panel';
 import { DataTable } from '@/components/design-system/DataTable';
-import { Action, Strip } from '@/components/design-system/OperationsKit';
+import { HelpTip } from '@/components/design-system/HelpTip';
+import { SegmentMeter } from '@/components/design-system/charts';
 import { actionIcons } from '@/components/design-system/actionIcons';
+import { ReportCharts } from '../../Components/reporting/ReportCharts';
+import type { Overview, ProjectResult } from '../../Components/reporting/types';
 import '@Modules/Reporting/resources/css/reports.css';
-
-type Movement = {
-    date: string;
-    kind: string;
-    project: string;
-    amount: number;
-};
-
-type ProjectResult = {
-    id: string;
-    name: string;
-    client: string;
-    stage: string;
-    due: string | null;
-    all: number;
-    done: number;
-    tickets: number;
-    paid: number | null;
-};
-
-type Overview = {
-    won: number;
-    leads: number;
-    accepted: number;
-    received: number | null;
-    movements: Movement[];
-    stages: Record<string, number>;
-    tasks: Record<string, number>;
-    projects: ProjectResult[];
-};
 
 type Props = {
     organization: { id: number; name: string; slug: string };
@@ -55,10 +28,6 @@ type Props = {
     };
     today: string;
 };
-
-const colours = ['#8099ad', '#437e81', '#c59442', '#589069', '#a86d61'];
-const stages = ['New', 'Discovery', 'Proposal', 'Won', 'Lost'];
-const statuses = ['Backlog', 'To do', 'In progress', 'Review', 'Done'];
 
 function csvCell(value: unknown): string {
     const raw =
@@ -81,375 +50,6 @@ function exportCSV(rows: (string | number | null | undefined)[][]) {
     a.download = 'project-results.csv';
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(a.href), 8000);
-}
-
-function Distribution({
-    title,
-    labels,
-    counts,
-    open,
-    link,
-    ring = false,
-}: {
-    title: string;
-    labels: string[];
-    counts: Record<string, number>;
-    open: () => void;
-    link: string;
-    ring?: boolean;
-}) {
-    const { t } = useT();
-    const formatter = useFormat();
-    const total = labels.reduce((acc, name) => acc + (counts[name] ?? 0), 0);
-    let end = 0;
-    const groups = labels.map((name, i) => {
-        const count = counts[name] ?? 0;
-        const start = end;
-        end += total ? (count / total) * 100 : 0;
-
-        return { name, count, start, end, colour: colours[i] };
-    });
-
-    return (
-        <section>
-            <header>
-                <h3>{title}</h3>
-                <button type="button" className="op-link" onClick={open}>
-                    {link}
-                    <ArrowUpRight size={15} aria-hidden="true" />
-                </button>
-            </header>
-            <div className={ring ? 'rep-mix' : 'rep-task'}>
-                {ring && (
-                    <div
-                        aria-hidden="true"
-                        className="rep-ring"
-                        style={{
-                            background: total
-                                ? 'conic-gradient(' +
-                                  groups
-                                      .map(
-                                          (g) =>
-                                              g.colour +
-                                              ' ' +
-                                              g.start +
-                                              '% ' +
-                                              g.end +
-                                              '%',
-                                      )
-                                      .join(',') +
-                                  ')'
-                                : 'var(--rule)',
-                        }}
-                    >
-                        <span>
-                            <strong>{formatter.number(total)}</strong>
-                            {t('Enquiries')}
-                        </span>
-                    </div>
-                )}
-                <ul>
-                    {groups.map((g) => (
-                        <li key={g.name}>
-                            {ring && <i style={{ background: g.colour }} />}
-                            <span>
-                                {t(g.name === 'Review' ? 'In review' : g.name)}
-                            </span>
-                            {!ring && (
-                                <div className="rep-track">
-                                    <div
-                                        style={{
-                                            background: g.colour,
-                                            width: g.end - g.start + '%',
-                                        }}
-                                    />
-                                </div>
-                            )}
-                            <b>{formatter.number(g.count)}</b>
-                            <small>
-                                {total
-                                    ? Math.round((g.count / total) * 100) + '%'
-                                    : '—'}
-                            </small>
-                        </li>
-                    ))}
-                </ul>
-            </div>
-        </section>
-    );
-}
-
-function ReportCharts({
-    overview,
-    metrics,
-    today,
-    hasBoard,
-    hasFinance,
-    go,
-}: {
-    overview: Overview;
-    metrics: ReactNode;
-    today: string;
-    hasBoard: boolean;
-    hasFinance: boolean;
-    go: (path: string) => void;
-}) {
-    const formatter = useFormat();
-    const { t } = useT();
-    const [span, setSpan] = useState(6);
-    const [project, setProject] = useState('');
-    const [month, setMonth] = useState('');
-
-    const now = new Date(today + 'T12:00:00Z');
-    const months = Array.from({ length: span }, (_, n) => {
-        const when = new Date(
-            Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1 - span + n, 1),
-        );
-
-        return {
-            id: when.toISOString().slice(0, 7),
-            label: formatter.monthYear(when.toISOString().slice(0, 10)),
-            issued: 0,
-            collected: 0,
-        };
-    });
-
-    for (const row of overview.movements) {
-        if (project && row.project !== project) {
-            continue;
-        }
-        const bucket = months.find((m) => m.id === row.date.slice(0, 7));
-        if (!bucket) {
-            continue;
-        }
-        if (row.kind === 'invoice') {
-            bucket.issued += row.amount;
-        } else if (row.kind === 'receipt') {
-            bucket.collected += row.amount;
-        }
-    }
-
-    const points = ['issued', 'collected'] as const;
-    const maximum = Math.max(
-        0,
-        ...months.flatMap((m) => [m.issued, m.collected]),
-    );
-    const max = Math.max(4, Math.ceil(maximum / 4) * 4);
-    const x = (i: number) => 2 + (96 * i) / Math.max(1, span - 1);
-    const y = (n: number) => 97 - (94 * n) / max;
-    const selected = months.find((m) => m.id === month);
-    const total = (field: (typeof points)[number]) =>
-        selected
-            ? selected[field]
-            : months.reduce((acc, m) => acc + m[field], 0);
-
-    const pipeline = (
-        <Distribution
-            title={t('Sales pipeline')}
-            labels={stages}
-            counts={overview.stages}
-            ring
-            link="CRM"
-            open={() => go('sales')}
-        />
-    );
-
-    return (
-        <div className="rep-grid">
-            <div className="rep-summary">
-                {metrics}
-                {hasFinance ? (
-                    <section
-                        className="rep-graph"
-                        aria-label={t('Invoices and receipts')}
-                    >
-                        <header>
-                            <h3>{t('Invoices and receipts')}</h3>
-                            <div>
-                                <select
-                                    aria-label={t('Billing project')}
-                                    value={project}
-                                    onChange={(e) => setProject(e.target.value)}
-                                >
-                                    <option value="">
-                                        {t('All projects')}
-                                    </option>
-                                    {overview.projects.map((p) => (
-                                        <option key={p.id} value={p.id}>
-                                            {p.name}
-                                        </option>
-                                    ))}
-                                </select>
-                                <select
-                                    aria-label={t('Billing period')}
-                                    value={span}
-                                    onChange={(e) => {
-                                        setSpan(Number(e.target.value));
-                                        setMonth('');
-                                    }}
-                                >
-                                    {[3, 6, 12].map((i) => (
-                                        <option key={i} value={i}>
-                                            {t(':count months', {
-                                                count: formatter.number(i),
-                                            })}
-                                        </option>
-                                    ))}
-                                </select>
-                                <button
-                                    type="button"
-                                    className="op-btn"
-                                    onClick={() => window.print()}
-                                >
-                                    <Printer size={15} aria-hidden="true" />
-                                    {t('Print charts')}
-                                </button>
-                            </div>
-                        </header>
-                        <p className="rep-legend" aria-live="polite">
-                            <strong>
-                                {selected
-                                    ? selected.label
-                                    : months[0].label +
-                                      ' – ' +
-                                      months[span - 1].label}
-                            </strong>
-                            <span>
-                                <i />
-                                {t('Invoiced')}{' '}
-                                <b>{formatter.money(total('issued'))}</b>
-                            </span>
-                            <span>
-                                <i />
-                                {t('Received')}{' '}
-                                <b>{formatter.money(total('collected'))}</b>
-                            </span>
-                            {selected && (
-                                <button
-                                    type="button"
-                                    className="op-link"
-                                    onClick={() => setMonth('')}
-                                >
-                                    {t('Show period')}
-                                </button>
-                            )}
-                        </p>
-                        <div className="rep-plot">
-                            {[0, 1, 2, 3, 4].map((m) => (
-                                <div
-                                    className="rep-tick"
-                                    aria-hidden="true"
-                                    key={m}
-                                    style={{ top: y((max * m) / 4) + '%' }}
-                                >
-                                    <span>
-                                        {formatter.number((max * m) / 4)}
-                                    </span>
-                                </div>
-                            ))}
-                            <svg
-                                aria-hidden="true"
-                                viewBox="0 0 100 100"
-                                preserveAspectRatio="none"
-                            >
-                                {points.map((key, i) => {
-                                    const line = months
-                                        .map(
-                                            (m, idx) =>
-                                                x(idx) + ',' + y(m[key]),
-                                        )
-                                        .join(' ');
-                                    const color = i
-                                        ? 'var(--rep-teal)'
-                                        : 'var(--ws-gold)';
-
-                                    return (
-                                        <g key={key}>
-                                            <polygon
-                                                points={
-                                                    '2,97 ' + line + ' 98,97'
-                                                }
-                                                fill={color}
-                                                opacity=".08"
-                                            />
-                                            <polyline
-                                                points={line}
-                                                fill="none"
-                                                stroke={color}
-                                                strokeWidth="2.5"
-                                                strokeLinejoin="round"
-                                                vectorEffect="non-scaling-stroke"
-                                                strokeDasharray={
-                                                    i ? '5 3' : undefined
-                                                }
-                                            />
-                                        </g>
-                                    );
-                                })}
-                            </svg>
-                            {months.map((m, i) => (
-                                <button
-                                    key={m.id}
-                                    type="button"
-                                    aria-label={
-                                        m.label +
-                                        ' · ' +
-                                        t('Invoiced') +
-                                        ' ' +
-                                        formatter.money(m.issued) +
-                                        ' · ' +
-                                        t('Received') +
-                                        ' ' +
-                                        formatter.money(m.collected)
-                                    }
-                                    aria-pressed={month === m.id}
-                                    onClick={() =>
-                                        setMonth(month === m.id ? '' : m.id)
-                                    }
-                                    style={{
-                                        left: x(i) + '%',
-                                        width: 'min(46px,' + 96 / span + '%)',
-                                    }}
-                                >
-                                    {points.map((key) => (
-                                        <i
-                                            key={key}
-                                            style={{ top: y(m[key]) + '%' }}
-                                        />
-                                    ))}
-                                    <span>{m.label}</span>
-                                </button>
-                            ))}
-                        </div>
-                        <small>
-                            {maximum
-                                ? t('Select a month for exact amounts.')
-                                : t(
-                                      'No invoice or receipt activity in this period.',
-                                  )}
-                        </small>
-                    </section>
-                ) : (
-                    pipeline
-                )}
-            </div>
-            <div
-                className="rep-distributions"
-                data-single={!hasFinance || undefined}
-            >
-                {hasFinance && pipeline}
-                <Distribution
-                    title={t('Delivery by task')}
-                    labels={statuses}
-                    counts={overview.tasks}
-                    link={hasBoard ? t('Sprint board') : t('Project progress')}
-                    open={() =>
-                        go(hasBoard ? 'delivery?view=board' : 'delivery')
-                    }
-                />
-            </div>
-        </div>
-    );
 }
 
 export default function ReportingIndex({
@@ -490,38 +90,46 @@ export default function ReportingIndex({
     return (
         <>
             <Head title={`${t('Reporting')} — ${organization.name}`} />
-            <div className="op">
-                <Strip
-                    title={t('Portfolio overview')}
-                    caption={
-                        links.finance
-                            ? t(
-                                  'Totals cover the portfolio. Filters apply only to invoices and receipts.',
-                              )
-                            : t('Export the project breakdown for review.')
-                    }
-                >
-                    {links.documents && (
-                        <button
-                            type="button"
-                            className="op-btn"
-                            onClick={() => go('documents')}
-                        >
-                            {t('Create branded report')}
-                        </button>
-                    )}
-                    <Action icon={Download} onClick={download}>
-                        {t('Export projects CSV')}
-                    </Action>
-                </Strip>
+            <div className="rep-page" data-workspace="direction">
+                <div className="rep-heading">
+                    <div>
+                        <h2>{t('Reporting')}</h2>
+                        <p>
+                            {t('Portfolio overview')}{' '}
+                            <HelpTip label={t('Portfolio overview')}>
+                                {links.finance
+                                    ? t(
+                                          'Totals cover the portfolio. Filters apply only to invoices and receipts.',
+                                      )
+                                    : t(
+                                          'Export the project breakdown for review.',
+                                      )}
+                            </HelpTip>
+                        </p>
+                    </div>
+                    <div className="rep-actions">
+                        <Button onClick={download}>
+                            <Download size={16} aria-hidden="true" />
+                            {t('Export projects CSV')}
+                        </Button>
+                        {links.documents && (
+                            <Button
+                                variant="primary"
+                                onClick={() => go('documents')}
+                            >
+                                <FileText size={16} aria-hidden="true" />
+                                {t('Create branded report')}
+                            </Button>
+                        )}
+                    </div>
+                </div>
                 <ReportCharts
                     overview={overview}
                     metrics={
-                        <section
+                        <Panel
                             className="rep-metrics"
                             aria-label={t('Portfolio metrics')}
                         >
-                            <h3>{t('Portfolio metrics')}</h3>
                             <dl>
                                 {[
                                     [
@@ -550,9 +158,9 @@ export default function ReportingIndex({
                                 ].map(([label, value, Icon]) => (
                                     <div key={label}>
                                         <dt>
-                                            <span className="v-icon-tile is-sm">
+                                            <span className="v-icon-tile">
                                                 <Icon
-                                                    size={16}
+                                                    size={18}
                                                     aria-hidden="true"
                                                 />
                                             </span>
@@ -562,16 +170,20 @@ export default function ReportingIndex({
                                     </div>
                                 ))}
                             </dl>
-                        </section>
+                        </Panel>
                     }
                     today={today}
                     hasBoard={links.board}
                     hasFinance={links.finance}
                     go={go}
                 />
-                <h2>{t('Project performance')}</h2>
                 <DataTable
                     title={t('Project results')}
+                    heading={
+                        <h2 className="rep-table-title">
+                            {t('Project performance')}
+                        </h2>
+                    }
                     rows={overview.projects}
                     empty={t('Start a project to view reports.')}
                     columns={[
@@ -582,7 +194,7 @@ export default function ReportingIndex({
                             render: (r) => (
                                 <button
                                     type="button"
-                                    className="op-link"
+                                    className="rep-link"
                                     onClick={() => go(`delivery?open=${r.id}`)}
                                 >
                                     {r.name}
@@ -612,22 +224,36 @@ export default function ReportingIndex({
                             label: t('Completion'),
                             value: (r) =>
                                 r.all ? Math.round((r.done * 100) / r.all) : 0,
-                            render: (r) =>
-                                t(':done / :all tasks', {
-                                    done: formatter.number(r.done),
-                                    all: formatter.number(r.all),
-                                }),
+                            align: 'right',
+                            render: (r) => (
+                                <span className="rep-completion">
+                                    <span>
+                                        {t(':done / :all tasks', {
+                                            done: formatter.number(r.done),
+                                            all: formatter.number(r.all),
+                                        })}
+                                    </span>
+                                    <SegmentMeter
+                                        value={
+                                            r.all ? (r.done / r.all) * 100 : 0
+                                        }
+                                        color="var(--ws-delivery)"
+                                    />
+                                </span>
+                            ),
                         },
                         {
                             key: 'support',
                             label: t('Open tickets'),
                             value: (r) => r.tickets,
+                            align: 'right',
                         },
                         ...(links.finance
                             ? [
                                   {
                                       key: 'received',
                                       label: t('Received'),
+                                      align: 'right' as const,
                                       value: (r: ProjectResult) => r.paid ?? '',
                                       render: (r: ProjectResult) =>
                                           r.paid === null

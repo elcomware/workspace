@@ -212,3 +212,44 @@
         display: none;
     }
 }
+
+/* Opt-in context views: header and one horizontal, scrollable link strip. */
+.wn-layout[data-orientation='horizontal'] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.65rem;
+}
+.wn-layout[data-orientation='horizontal'] > .wn-rail {
+    position: static;
+    width: 100%;
+    height: auto;
+    padding: 0.3rem;
+    flex-direction: row;
+    container: none;
+}
+.wn-layout[data-orientation='horizontal'] .wn-links {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.25rem;
+    overflow-x: auto;
+}
+.wn-layout[data-orientation='horizontal'] .wn-link {
+    flex: 0 0 auto;
+    justify-content: center;
+    padding-inline: 0.65rem;
+}
+.wn-layout[data-orientation='horizontal'] .wn-space {
+    display: none;
+}
+.wn-layout[data-orientation='horizontal'] .wn-switch {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    padding-inline: 0.65rem;
+}
+.wn-layout[data-orientation='horizontal'] .wn-switch span {
+    display: block;
+}
+.wn-layout[data-orientation='horizontal'] .wn-switch svg:last-child {
+    display: block;
+}

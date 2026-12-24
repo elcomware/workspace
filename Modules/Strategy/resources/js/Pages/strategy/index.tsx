@@ -277,13 +277,14 @@ export default function StrategyIndex({
                           }
                         : undefined
                 }
-            >
-                <div className="dir-workspace">
-                    <Panel className="dir-page-head">
+                horizontalHeader={(planSwitcher) => (
+                    <Panel className="dir-page-head dir-page-head-horizontal">
                         <div className="dir-head-title">
-                            <h1>
-                                {activePlan?.name ?? t('Direction & strategy')}
-                            </h1>
+                            <span className="dir-heading-context">
+                                {t('Direction')} / {t('Strategy')}
+                            </span>
+                            <h1>{t('Strategy')}</h1>
+                            {planSwitcher}
                             {activePlan && (
                                 <span className="dir-badge">
                                     {activePlan.start}–{activePlan.end} ·{' '}
@@ -296,7 +297,7 @@ export default function StrategyIndex({
                                         : activePlan.approach}
                                 </span>
                             )}
-                            {activePlan && (
+                            {activePlan && section !== 'overview' && (
                                 <span className="dir-badge is-accent dir-num">
                                     {t('Year :year of :total', {
                                         year: yearIndex,
@@ -341,6 +342,7 @@ export default function StrategyIndex({
                                 )}
                                 {activePlan && (
                                     <Button
+                                        variant="primary"
                                         size="sm"
                                         onClick={() => setPlanModal('edit')}
                                     >
@@ -349,7 +351,9 @@ export default function StrategyIndex({
                                     </Button>
                                 )}
                                 <Button
-                                    variant="primary"
+                                    variant={
+                                        activePlan ? 'secondary' : 'primary'
+                                    }
                                     size="sm"
                                     onClick={() => setPlanModal('create')}
                                 >
@@ -358,7 +362,9 @@ export default function StrategyIndex({
                             </div>
                         )}
                     </Panel>
-
+                )}
+            >
+                <div className="dir-workspace">
                     {section === 'overview' && (
                         <OverviewSection
                             data={direction}

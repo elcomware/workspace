@@ -39,7 +39,8 @@ function Switch({
     all,
     label,
     storage,
-}: Switcher & { storage: string }) {
+    showName = false,
+}: Switcher & { storage: string; showName?: boolean }) {
     const selected = choices.find((c) => c.id === current);
     const trigger = useRef<HTMLButtonElement>(null);
     const box = useRef<HTMLDivElement>(null);
@@ -109,7 +110,7 @@ function Switch({
                 }}
             >
                 <FolderOpen size={17} />
-                <span>{selected?.code}</span>
+                <span>{showName ? selected?.name : selected?.code}</span>
                 <ChevronsUpDown size={14} />
             </button>
             {open &&
@@ -211,6 +212,7 @@ export function WorkspaceNav({
     footer = [],
     switcher,
     tools,
+    horizontalHeader,
     children,
 }: {
     /** Include the user and workspace id. */
@@ -220,6 +222,8 @@ export function WorkspaceNav({
     footer?: WorkspaceItem[];
     switcher?: Switcher;
     tools?: ReactNode;
+    /** Contextual horizontal nav with the same plan/project switcher in the page header. */
+    horizontalHeader?: (switcher: ReactNode) => ReactNode;
     children: ReactNode;
 }) {
     const [collapsed, setCollapsed] = useState(false);
@@ -246,6 +250,15 @@ export function WorkspaceNav({
         observer.observe(nav);
         return () => observer.disconnect();
     }, [active]);
+    const horizontal = horizontalHeader != null;
+    const planSwitcher = switcher ? (
+        <Switch
+            key={switcher.current}
+            {...switcher}
+            storage={storageKey}
+            showName={horizontal}
+        />
+    ) : null;
     const Collapse = collapsed ? PanelLeftOpen : PanelLeftClose;
     const action = collapsed ? 'Expand navigation' : 'Collapse navigation';
     function render({ label, href, active, count, icon: Icon }: WorkspaceItem) {
@@ -265,36 +278,37 @@ export function WorkspaceNav({
         );
     }
     return (
-        <div className="wn-layout" data-collapsed={collapsed}>
+        <div
+            className="wn-layout"
+            data-collapsed={collapsed && !horizontal}
+            data-orientation={horizontal ? 'horizontal' : 'rail'}
+        >
+            {horizontalHeader?.(planSwitcher)}
             <nav className="wn-rail" aria-label={label}>
-                <div className="wn-top">
-                    {switcher && (
-                        <Switch
-                            key={switcher.current}
-                            {...switcher}
-                            storage={storageKey}
-                        />
-                    )}
-                    <button
-                        type="button"
-                        className="wn-collapse"
-                        title={action}
-                        aria-label={action}
-                        onClick={() => {
-                            setCollapsed(!collapsed);
-                            try {
-                                localStorage.setItem(
-                                    storageKey,
-                                    collapsed ? '0' : '1',
-                                );
-                            } catch {
-                                // Keep the current navigation usable without storage.
-                            }
-                        }}
-                    >
-                        <Collapse size={16} />
-                    </button>
-                </div>
+                {!horizontal && (
+                    <div className="wn-top">
+                        {planSwitcher}
+                        <button
+                            type="button"
+                            className="wn-collapse"
+                            title={action}
+                            aria-label={action}
+                            onClick={() => {
+                                setCollapsed(!collapsed);
+                                try {
+                                    localStorage.setItem(
+                                        storageKey,
+                                        collapsed ? '0' : '1',
+                                    );
+                                } catch {
+                                    // Keep the current navigation usable without storage.
+                                }
+                            }}
+                        >
+                            <Collapse size={16} />
+                        </button>
+                    </div>
+                )}
                 {tools}
                 <div className="wn-links" ref={links}>
                     {items.map(render)}

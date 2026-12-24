@@ -456,3 +456,18 @@
     background: var(--ws-soft);
     box-shadow: var(--cut-pressed);
 }
+
+/* The linear KPI variant keeps short summaries compact without a second card system. */
+.vz-kpi-linear {
+    grid-template-columns: minmax(0, 1fr);
+}
+.vz-kpi-linear > .vz-kpi-meter {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-variant-numeric: tabular-nums;
+}
+.vz-kpi-meter .vz-segs {
+    flex: 1;
+    min-width: 0;
+}
