@@ -1,4 +1,4 @@
-import { actionIcons } from '@/components/v11/actionIcons';
+import { actionIcons } from '@/components/design-system/actionIcons';
 import { MoreActions } from './SpaceDialogs';
 import {
     Bookmark,
@@ -14,7 +14,7 @@ import {
     X,
 } from 'lucide-react';
 import { useCallback, useEffect, useState, type DragEvent } from 'react';
-import { Tree, TreeRow } from '@/components/v11/CollapsibleTree';
+import { Tree, TreeRow } from '@/components/design-system/CollapsibleTree';
 import {
     type CollectionNode,
     type FolderNode,

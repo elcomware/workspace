@@ -1,6 +1,6 @@
 import { useT } from '@/lib/i18n';
-import { Panel } from '@/components/v11/Panel';
-import { Button } from '@/components/v11/Button';
+import { Panel } from '@/components/design-system/Panel';
+import { Button } from '@/components/design-system/Button';
 import { Link } from '@inertiajs/react';
 import {
     CheckCheck,

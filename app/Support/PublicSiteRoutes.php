@@ -18,12 +18,14 @@ final class PublicSiteRoutes
     /** Paths that render a dedicated tool page. */
     public const TOOLS = [
         'concepts' => 'site/concepts', 'concepts/studio' => 'site/concepts', 'concepts/work' => 'site/concepts', 'concepts/institution' => 'site/concepts',
+        'work/workspace-editor' => 'site/workspace-case',
         'pricing' => 'site/pricing',
         'resources' => 'site/resources',
         'discover' => 'site/discover',
         'develop' => 'site/stage',
         'deploy' => 'site/stage',
         'letterhead' => 'site/letterhead',
+        'cv' => 'site/cv',
         'contact' => 'site/contact',
         'careers' => 'site/careers',
         'page' => 'site/studio-page',

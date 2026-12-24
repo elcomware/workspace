@@ -2,8 +2,8 @@ import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { Link } from '@inertiajs/react';
 import { ArrowRight, Flag, Settings2, Target, UsersRound } from 'lucide-react';
-import { StackBar } from '@/components/v11/charts';
-import { HelpTip } from '@/components/v11/HelpTip';
+import { StackBar } from '@/components/design-system/charts';
+import { HelpTip } from '@/components/design-system/HelpTip';
 import { work, type Panel } from './types';
 
 const pillars = {
@@ -23,10 +23,16 @@ export function StrategyPulse(panel: Panel) {
     const commitments = t('Stakeholder commitments');
 
     return (
-        <section className="vz-card dbx-strategy" aria-label={title}>
+        <section
+            className="vz-card dbx-strategy"
+            data-workspace="direction"
+            aria-label={title}
+        >
             <header className="vz-head">
                 <div className="db-caption">
-                    <Target size={19} aria-hidden="true" />
+                    <span className="v-icon-tile is-sm">
+                        <Target size={17} aria-hidden="true" />
+                    </span>
                     <h2>{title}</h2>
                     <HelpTip label={t('Strategy progress')}>
                         {t(

@@ -20,5 +20,6 @@ final readonly class PublicVacancy
         public string $description,
         public array $stages,
         public array $criteria,
+        public bool $standardStages = false,
     ) {}
 }

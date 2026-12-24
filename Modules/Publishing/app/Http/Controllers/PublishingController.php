@@ -5,6 +5,7 @@ namespace Modules\Publishing\Http\Controllers;
 use App\Contracts\Access\AccessControl;
 use App\Models\Membership;
 use App\Models\Organization;
+use App\Support\CmsPreviewTranslations;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -66,6 +67,7 @@ final class PublishingController
             ...$data->forOrganization($organization, $membership),
             'view' => $view,
             ...$screen,
+            ...($view === 'cms' ? ['cmsPreviewTranslations' => CmsPreviewTranslations::both()] : []),
         ]);
     }
 

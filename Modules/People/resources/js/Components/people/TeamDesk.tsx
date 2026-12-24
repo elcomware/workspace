@@ -9,10 +9,10 @@ import {
     UsersRound,
 } from 'lucide-react';
 import { useState } from 'react';
-import { DataTable } from '@/components/v11/DataTable';
+import { DataTable } from '@/components/design-system/DataTable';
 import { Monogram } from './OrgChart';
 import { today, type Ctx, type TeamTask } from './people-model';
-import { actionIcons } from '@/components/v11/actionIcons';
+import { actionIcons } from '@/components/design-system/actionIcons';
 
 type TeamView = 'Assignments' | 'Workload';
 const matches = (value: string, term: string) =>

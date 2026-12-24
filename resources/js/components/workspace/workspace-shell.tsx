@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { setQuickAppearance, useAppearance } from '@/hooks/use-appearance';
-import { Button } from '@/components/v11/Button';
+import { Button } from '@/components/design-system/Button';
 import { update as updateLanguage } from '@/routes/language';
 import { logout } from '@/routes';
 import type { BreadcrumbItem } from '@/types';
@@ -314,6 +314,7 @@ export function WorkspaceShell({
                                     <div
                                         key={name || 'home'}
                                         className="ws-group"
+                                        data-grouped={Boolean(name)}
                                     >
                                         {name && (
                                             <button

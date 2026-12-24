@@ -20,7 +20,7 @@ export type Details = {
     calendar: { id: number; name: string; gate: string | null }[];
     page?: {
         ids: string[];
-        state: import('@/components/v11/DataTable').DataServerState;
+        state: import('@/components/design-system/DataTable').DataServerState;
     };
     preview?:
         | { error: string }

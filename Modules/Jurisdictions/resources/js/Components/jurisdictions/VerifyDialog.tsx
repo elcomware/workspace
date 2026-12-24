@@ -1,4 +1,4 @@
-import { Button } from '@/components/v11/Button';
+import { Button } from '@/components/design-system/Button';
 import { useT } from '@/lib/i18n';
 import { useForm } from '@inertiajs/react';
 import { X } from 'lucide-react';

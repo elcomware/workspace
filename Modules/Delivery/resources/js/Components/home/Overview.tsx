@@ -1,16 +1,16 @@
 import { useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
-import { Panel as SharedPanel } from '@/components/v11/Panel';
-import { Button } from '@/components/v11/Button';
-import { PersonChip } from '@/components/v11/PersonChip';
+import { Panel as SharedPanel } from '@/components/design-system/Panel';
+import { Button } from '@/components/design-system/Button';
+import { PersonChip } from '@/components/design-system/PersonChip';
 import { Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Chart, KpiTile } from '@/components/v11/charts';
-import { SectionAction } from '@/components/v11/WorkspaceNav';
-import { PhaseStrip } from '@/components/v11/PhaseStrip';
-import { StatusChip } from '@/components/v11/Controls';
-import { Editor } from '@/components/v11/OperationsKit';
+import { Chart, KpiTile } from '@/components/design-system/charts';
+import { SectionAction } from '@/components/design-system/WorkspaceNav';
+import { PhaseStrip } from '@/components/design-system/PhaseStrip';
+import { StatusChip } from '@/components/design-system/Controls';
+import { Editor } from '@/components/design-system/OperationsKit';
 import { Milestones, type Milestone } from './Milestones';
 import {
     Activity,

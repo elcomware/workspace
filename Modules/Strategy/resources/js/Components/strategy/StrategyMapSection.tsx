@@ -9,12 +9,12 @@ import {
     useState,
     type FormEvent,
 } from 'react';
-import { Button } from '@/components/v11/Button';
-import { Combobox } from '@/components/v11/Controls';
-import { HelpTip } from '@/components/v11/HelpTip';
-import { Panel } from '@/components/v11/Panel';
-import { PersonAvatar } from '@/components/v11/PersonAvatar';
-import { SplitPane } from '@/components/v11/SplitPane';
+import { Button } from '@/components/design-system/Button';
+import { Combobox } from '@/components/design-system/Controls';
+import { HelpTip } from '@/components/design-system/HelpTip';
+import { Panel } from '@/components/design-system/Panel';
+import { PersonAvatar } from '@/components/design-system/PersonAvatar';
+import { SplitPane } from '@/components/design-system/SplitPane';
 import { OkrDetailPanel } from './OkrDetailPanel';
 import { StatusPill } from './StatusPill';
 import {

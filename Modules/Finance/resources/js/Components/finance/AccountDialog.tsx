@@ -1,6 +1,6 @@
 import { X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Button } from '@/components/v11/Button';
+import { Button } from '@/components/design-system/Button';
 import { useSend } from './books';
 import type { ChartAccount } from './types';
 

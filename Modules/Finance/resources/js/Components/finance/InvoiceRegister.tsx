@@ -7,8 +7,8 @@ import {
     billingReadShare,
     hasReviewedBilling,
 } from './billing-read-totals';
-import { DataTable } from '@/components/v11/DataTable';
-import { actionIcons } from '@/components/v11/actionIcons';
+import { DataTable } from '@/components/design-system/DataTable';
+import { actionIcons } from '@/components/design-system/actionIcons';
 import {
     invoiceNumber,
     invoiceReadValue,

@@ -1,6 +1,10 @@
 import { useT } from '@/lib/i18n';
 import { Fragment } from 'react';
-import { Tree, TreeRow, useTreeState } from '@/components/v11/CollapsibleTree';
+import {
+    Tree,
+    TreeRow,
+    useTreeState,
+} from '@/components/design-system/CollapsibleTree';
 import { packChip, packIcon } from './presentation';
 import type { Pack } from './types';
 

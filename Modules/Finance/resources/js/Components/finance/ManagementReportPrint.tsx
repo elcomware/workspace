@@ -1,7 +1,7 @@
 import { Download, Printer } from 'lucide-react';
-import { Button } from '@/components/v11/Button';
+import { Button } from '@/components/design-system/Button';
 import { useT } from '@/lib/i18n';
-import '../../../css/management-report-print.css';
+import '@Modules/Finance/resources/css/management-report-print.css';
 
 export function ManagementReportActions({
     csv,

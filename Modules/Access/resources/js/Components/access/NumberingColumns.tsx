@@ -1,6 +1,6 @@
 import { useT, type Translate } from '@/lib/i18n';
-import { StatusChip } from '@/components/v11/Controls';
-import type { DataColumn } from '@/components/v11/DataTable';
+import { StatusChip } from '@/components/design-system/Controls';
+import type { DataColumn } from '@/components/design-system/DataTable';
 import { partsOf, resetName, type Scheme } from './numbering-helpers';
 
 export function PatternChips({

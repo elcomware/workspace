@@ -49,11 +49,16 @@ class AccessDatabaseSeeder extends Seeder
                 }
                 $unit = Unit::create([
                     'organization_id' => $organization->id,
-                    'parent_id' => $root?->id,
+                    'parent_id' => null,
                     'location_id' => $root?->location_id,
                     'code' => $code,
                     'name' => $name,
                 ]);
+            }
+            // The predefined desks are peers. Correct only the old demo parent,
+            // not a custom reporting line under another unit.
+            if ($root !== null && $unit->id !== $root->id && $unit->parent_id === $root->id) {
+                $unit->parent_id = null;
             }
             $unit->fill(['officer_title' => $title, 'action_kind' => $kind, 'charter' => $charter])->save();
         }

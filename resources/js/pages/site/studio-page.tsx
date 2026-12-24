@@ -4,7 +4,8 @@ import {
     ownLayout,
     type SitePageProps,
 } from './components/SiteLayout';
-import { pageMeta } from './content/titles';
+import { usePageMeta } from './content/titles';
+import { useT } from '@/lib/i18n';
 export default function StudioPage({
     lang,
     path,
@@ -19,9 +20,11 @@ export default function StudioPage({
               description: undefined,
           }
         : article;
+    const defaultMeta = usePageMeta(lang, path);
+    const { t } = useT();
     const meta = page
         ? { title: page.title, description: page.description ?? undefined }
-        : pageMeta(lang, path);
+        : defaultMeta;
     return (
         <SiteLayout lang={lang} path={path} contact={contact} {...meta}>
             <div id="page-host">
@@ -40,11 +43,7 @@ export default function StudioPage({
                         ))}
                     </>
                 ) : (
-                    <h1>
-                        {lang === 'fr'
-                            ? 'Page indisponible'
-                            : 'Page unavailable'}
-                    </h1>
+                    <h1>{t('Page unavailable')}</h1>
                 )}
             </div>
         </SiteLayout>

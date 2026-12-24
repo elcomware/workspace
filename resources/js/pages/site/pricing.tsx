@@ -1,14 +1,15 @@
+import { useT } from '@/lib/i18n';
 import { Front } from './components/Front';
 import { ShortHero } from './components/ShortHero';
 import { ownLayout, SiteLayout } from './components/SiteLayout';
 import type { SitePageProps } from './components/SiteLayout';
-import { pageMeta } from './content/titles';
-import '../../../css/v11/site/front.css';
+import { usePageMeta } from './content/titles';
+import '@styles/site/front.css';
 
 // Port of the prototype's components/Pricing.astro (service planner).
 export default function Pricing({ lang, path, contact }: SitePageProps) {
-    const t = (en: string, fr: string) => (lang === 'en' ? en : fr);
-    const { title, description } = pageMeta(lang, path);
+    const { t } = useT();
+    const { title, description } = usePageMeta(lang, path);
 
     return (
         <SiteLayout
@@ -21,14 +22,10 @@ export default function Pricing({ lang, path, contact }: SitePageProps) {
             <div className="fr-planner">
                 <ShortHero
                     icon="briefcase"
-                    eyebrow={t('Service planner', 'Sélection de services')}
-                    title={t(
-                        'What do you need help with?',
-                        'De quoi avez-vous besoin ?',
-                    )}
+                    eyebrow={t('Service planner')}
+                    title={t('What do you need help with?')}
                     description={t(
                         'Explore available offers or tell us about the project you have in mind.',
-                        'Découvrez les offres disponibles ou parlez-nous de votre projet.',
                     )}
                 />
                 <div id="front" data-source={lang} data-view="pricing">

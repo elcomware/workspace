@@ -2,8 +2,8 @@ import { useT } from '@/lib/i18n';
 import { useForm } from '@inertiajs/react';
 import { X } from 'lucide-react';
 import { useEffect, useRef, type FormEvent } from 'react';
-import { Button } from '@/components/v11/Button';
-import { Combobox } from '@/components/v11/Controls';
+import { Button } from '@/components/design-system/Button';
+import { Combobox } from '@/components/design-system/Controls';
 import { legalFormName, MONTHS } from './entity-helpers';
 import type { CountryChoice } from './types';
 

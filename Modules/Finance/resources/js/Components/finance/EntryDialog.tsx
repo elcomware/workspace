@@ -1,10 +1,10 @@
 import { useT } from '@/lib/i18n';
 import { Plus, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Button } from '@/components/v11/Button';
-import { Combobox } from '@/components/v11/Controls';
-import { DateField } from '@/components/v11/DateField';
-import { HelpTip } from '@/components/v11/HelpTip';
+import { Button } from '@/components/design-system/Button';
+import { Combobox } from '@/components/design-system/Controls';
+import { DateField } from '@/components/design-system/DateField';
+import { HelpTip } from '@/components/design-system/HelpTip';
 import { useSend, useMoney } from './books';
 import { JOURNALS } from './types';
 import type {

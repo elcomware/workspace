@@ -1,8 +1,8 @@
 import { useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
-import { PreviewFrame } from '@/components/v11/PreviewFrame';
-import { Combobox } from '@/components/v11/Controls';
-import { Button } from '@/components/v11/Button';
+import { PreviewFrame } from '@/components/design-system/PreviewFrame';
+import { Combobox } from '@/components/design-system/Controls';
+import { Button } from '@/components/design-system/Button';
 import {
     billingPages,
     downloadPdf,

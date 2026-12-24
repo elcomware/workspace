@@ -1,3 +1,4 @@
+import { money } from './model';
 import { briefAttribution } from './briefAttribution';
 import { submissionHeaders } from './submission';
 import { takeDiscovery } from './discoveryBrief';
@@ -119,15 +120,14 @@ if (form) {
             price.className = 'line-price';
             const amount = startingPrice(item.published.price);
             if (amount === null) {
-                price.textContent =
-                    lang === 'fr' ? 'Sur devis' : 'Quote needed';
+                price.textContent = copy.quoteNeeded!;
             } else {
                 price.dataset.money = String(amount);
-                price.textContent = amount.toLocaleString('fr-FR') + ' FCFA';
+                price.textContent = money(amount, lang);
             }
             const remove = document.createElement('button');
             remove.type = 'button';
-            remove.textContent = lang === 'en' ? 'Remove' : 'Retirer';
+            remove.textContent = copy.remove!;
             remove.addEventListener('click', () => {
                 const index = chosen.indexOf(item);
                 chosen = chosen.filter((entry) => entry.id !== item.id);
@@ -175,11 +175,10 @@ if (form) {
         const totalLabel = pick('#offer-total');
         if (total === null) {
             delete totalLabel.dataset.money;
-            totalLabel.textContent =
-                lang === 'fr' ? 'Sur devis' : 'Quote needed';
+            totalLabel.textContent = copy.quoteNeeded!;
         } else {
             totalLabel.dataset.money = String(total);
-            totalLabel.textContent = total.toLocaleString('fr-FR') + ' FCFA';
+            totalLabel.textContent = money(total, lang);
         }
         window.dispatchEvent(new CustomEvent('ew:offers'));
         updateProgress();
@@ -272,7 +271,7 @@ if (form) {
         lastPayload = fingerprint;
         const controls = pick<HTMLFieldSetElement>('fieldset');
         controls.disabled = true;
-        submit.textContent = copy.lang === 'fr' ? 'Enregistrement…' : 'Saving…';
+        submit.textContent = copy.saving!;
         let state = 'error';
         try {
             const response = await fetch('/' + copy.lang + '/contact', {

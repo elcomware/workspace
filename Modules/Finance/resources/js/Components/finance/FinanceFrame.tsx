@@ -1,14 +1,14 @@
 import { Head, router } from '@inertiajs/react';
 import { ChartNoAxesCombined } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Combobox } from '@/components/v11/Controls';
+import { Combobox } from '@/components/design-system/Controls';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { financeUrl } from './books';
 import type { Billing, Ctx, FinanceShared } from './types';
 import type { CurrencyReportIssue } from './CurrencyReportNotice';
-import '../../../css/books.css';
-import '../../../css/finance.css';
+import '@Modules/Finance/resources/css/books.css';
+import '@Modules/Finance/resources/css/finance.css';
 
 export type FinancePageProps = FinanceShared & {
     data?: Record<string, unknown> | null;
@@ -67,13 +67,21 @@ export function FinanceFrame({
                 title={`${t('Finance')} · ${titles[section] ?? titles.overview}`}
             />
             <div className="fw-page">
-                <div className="fw-head">
+                <div className="fw-head" data-overview={section === 'overview'}>
                     <div className="fw-heading">
                         <span className="v-icon-tile fw-head-icon">
                             <ChartNoAxesCombined size={23} aria-hidden="true" />
                         </span>
                         <div className="fw-heading-text">
-                            <h1>{titles[section] ?? titles.overview}</h1>
+                            <h1
+                                className={
+                                    section === 'overview'
+                                        ? 'ws-overview-title'
+                                        : undefined
+                                }
+                            >
+                                {titles[section] ?? titles.overview}
+                            </h1>
                             <div className="fw-facts">
                                 {props.entities.length > 1 ? (
                                     <>

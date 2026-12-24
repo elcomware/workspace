@@ -1,6 +1,6 @@
-import { Button } from '@/components/v11/Button';
-import { Combobox } from '@/components/v11/Controls';
-import { MediaField } from '@/components/v11/MediaPicker';
+import { Button } from '@/components/design-system/Button';
+import { Combobox } from '@/components/design-system/Controls';
+import { MediaField } from '@/components/design-system/MediaPicker';
 import { useT } from '@/lib/i18n';
 import { router, usePage } from '@inertiajs/react';
 import {
@@ -37,15 +37,15 @@ import {
     X,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { HelpTip } from '@/components/v11/HelpTip';
+import { HelpTip } from '@/components/design-system/HelpTip';
 import {
     isAllowedEditorVisit,
     matchesScope,
     type ConfirmedDeparture,
     type ParkedPageDraft,
 } from './page-draft-guard';
-import { Slider } from '@/components/v11/Slider';
-import type { Entry } from '@/components/v11/cmsModel';
+import { Slider } from '@/components/design-system/Slider';
+import type { Entry } from '@/components/design-system/cmsModel';
 import type { Props } from '../../types';
 import { PageCanvas, type Device } from './page-canvas';
 import { downloadPath, downloads } from './site-downloads';

@@ -1,4 +1,4 @@
-import { DataTable } from '@/components/v11/DataTable';
+import { DataTable } from '@/components/design-system/DataTable';
 import type { Workspace } from './model';
 export default function Capacity(p: Workspace) {
     const rows = p.members.map((m) => {

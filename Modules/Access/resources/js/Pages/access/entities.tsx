@@ -1,14 +1,21 @@
 import { useT } from '@/lib/i18n';
 import { Head, router } from '@inertiajs/react';
-import { Landmark, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
-import { Button } from '@/components/v11/Button';
-import { saveWithUndo } from '@/components/v11/Controls';
-import { DataTable } from '@/components/v11/DataTable';
-import { Panel } from '@/components/v11/Panel';
-import { SplitPane } from '@/components/v11/SplitPane';
-import { actionIcons } from '@/components/v11/actionIcons';
-import '../../../css/legal-entities.css';
+import { Button } from '@/components/design-system/Button';
+import { saveWithUndo } from '@/components/design-system/Controls';
+import { DataTable } from '@/components/design-system/DataTable';
+import { Panel } from '@/components/design-system/Panel';
+import { SplitPane } from '@/components/design-system/SplitPane';
+import { actionIcons } from '@/components/design-system/actionIcons';
+import {
+    Breadcrumb,
+    BreadcrumbItem,
+    BreadcrumbList,
+    BreadcrumbPage,
+    BreadcrumbSeparator,
+} from '@/components/ui/breadcrumb';
+import '@Modules/Access/resources/css/legal-entities.css';
 import { AddEntityDialog } from '../../Components/access/AddEntityDialog';
 import { ArchiveEntityDialog } from '../../Components/access/ArchiveEntityDialog';
 import { EntityDetailPanel } from '../../Components/access/EntityDetailPanel';
@@ -100,31 +107,32 @@ export default function LegalEntitiesIndex({
         );
     }
 
-    const columns = buildEntityColumns(t, countries, selectEntity);
+    const columns = buildEntityColumns(t, countries, selectEntity, selectedId);
 
     return (
         <div className="le-root" data-workspace="direction">
             <Head title={t('Legal entities')} />
 
-            <Panel className="le-page-head">
+            <header className="le-page-head">
+                <Breadcrumb>
+                    <BreadcrumbList>
+                        <BreadcrumbItem>{t('Direction')}</BreadcrumbItem>
+                        <BreadcrumbSeparator />
+                        <BreadcrumbItem>
+                            <BreadcrumbPage>
+                                {t('Legal entities')}
+                            </BreadcrumbPage>
+                        </BreadcrumbItem>
+                    </BreadcrumbList>
+                </Breadcrumb>
                 <div className="le-head-title">
-                    <span className="v-icon-tile">
-                        <Landmark size={18} />
-                    </span>
-                    <div>
-                        <h1>{t('Legal entities')}</h1>
-                        <p>
-                            {t(
-                                'Organisations that file in this workspace and the country rules they follow.',
-                            )}
-                        </p>
-                    </div>
+                    <h1 className="sr-only">{t('Legal entities')}</h1>
+                    <Button variant="primary" size="sm" onClick={openCreate}>
+                        <Plus size={15} />
+                        {t('Add entity')}
+                    </Button>
                 </div>
-                <Button variant="primary" onClick={openCreate}>
-                    <Plus size={15} />
-                    {t('Add entity')}
-                </Button>
-            </Panel>
+            </header>
 
             {entities.length === 0 ? (
                 <Panel className="le-empty">
@@ -133,7 +141,7 @@ export default function LegalEntitiesIndex({
                             'No legal entities yet. Add the first entity to set its country, currency and rules pack.',
                         )}
                     </p>
-                    <Button variant="primary" onClick={openCreate}>
+                    <Button variant="primary" size="sm" onClick={openCreate}>
                         <Plus size={15} />
                         {t('Add entity')}
                     </Button>
@@ -141,9 +149,10 @@ export default function LegalEntitiesIndex({
             ) : (
                 <SplitPane
                     id="access-legal-entities-split"
-                    defaultSize={62}
+                    className="le-register-split"
+                    defaultSize={52}
                     min={42}
-                    max={72}
+                    max={54}
                     stackBelow={900}
                     startLabel={t('Legal entities')}
                     endLabel={t('Entity details')}
@@ -184,6 +193,7 @@ export default function LegalEntitiesIndex({
                     end={
                         selected ? (
                             <EntityDetailPanel
+                                key={selected.id}
                                 selected={selected}
                                 organizationName={organization.name}
                                 calendarsHref={

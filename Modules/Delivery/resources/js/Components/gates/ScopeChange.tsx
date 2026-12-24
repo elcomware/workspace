@@ -1,5 +1,5 @@
 import { toast } from 'sonner';
-import { Editor } from '@/components/v11/OperationsKit';
+import { Editor } from '@/components/design-system/OperationsKit';
 import type { Phase, Props } from './model';
 
 export function ScopeChange({

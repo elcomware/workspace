@@ -1,9 +1,12 @@
 import { useFormat } from '@/lib/format';
-import { PersonChip } from '@/components/v11/PersonChip';
+import { PersonChip } from '@/components/design-system/PersonChip';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { DataTable, type DataColumn } from '@/components/v11/DataTable';
-import { actionIcons } from '@/components/v11/actionIcons';
-import { InlineText, StatusChip } from '@/components/v11/Controls';
+import {
+    DataTable,
+    type DataColumn,
+} from '@/components/design-system/DataTable';
+import { actionIcons } from '@/components/design-system/actionIcons';
+import { InlineText, StatusChip } from '@/components/design-system/Controls';
 
 import { cash } from '../home/model';
 import {

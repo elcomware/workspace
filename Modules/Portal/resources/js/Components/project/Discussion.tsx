@@ -1,6 +1,6 @@
 import { useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
-import { Button } from '@/components/v11/Button';
+import { Button } from '@/components/design-system/Button';
 import { Form } from '@inertiajs/react';
 import { Send } from 'lucide-react';
 import { date, initials } from '../ClientShell';

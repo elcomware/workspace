@@ -1,14 +1,14 @@
-import { Button } from '@/components/v11/Button';
-import { Combobox } from '@/components/v11/Controls';
-import { HelpTip } from '@/components/v11/HelpTip';
-import { Panel } from '@/components/v11/Panel';
-import { Segmented } from '@/components/v11/charts';
+import { Button } from '@/components/design-system/Button';
+import { Combobox } from '@/components/design-system/Controls';
+import { HelpTip } from '@/components/design-system/HelpTip';
+import { Panel } from '@/components/design-system/Panel';
+import { Segmented } from '@/components/design-system/charts';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { Head, Link, router } from '@inertiajs/react';
 import { ChevronLeft, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import '../../../css/strategy.css';
+import '@Modules/Strategy/resources/css/strategy.css';
 
 const pillars = ['people', 'process', 'purpose'] as const;
 type Pillar = (typeof pillars)[number];

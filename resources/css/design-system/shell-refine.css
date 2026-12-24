@@ -1,0 +1,387 @@
+/* Shell refinements over the v11 prototype (design changes, see BRIEF):
+   - brand: app tile + live wordmark and organisation, instead of the
+     low-contrast horizontal SVG;
+   - the sidebar collapse control sits in the brand row (Ctrl/Cmd B); when
+     collapsed, hovering the tile reveals the expand control in its place;
+   - the header keeps search, notifications and the account menu only;
+     profile, theme, help, reload and sign out live in the account menu;
+   - controls follow the chiselled language of cuts.css: raised (cut out)
+     at rest, pressed (cut in) when open or selected; groups sit in recessed
+     wells instead of being divided by flat lines;
+   - workspace text is set one step smaller (15px root) for density.
+   Theme tokens flip with data-theme, so one rule covers light and dark. */
+
+:root {
+    /* Pressed / recessed: the inverse of --cut-frame. */
+    --cut-well:
+        inset 1px 1px 0 var(--cut-shade), inset -1px -1px 0 var(--cut-light);
+    --cut-pressed:
+        inset 0 1px 3px rgb(0 0 0 / 22%), inset 1px 1px 0 var(--cut-shade),
+        inset -1px -1px 0 var(--cut-light);
+}
+
+/* ---- Density: one step smaller inside the workspace only ---- */
+html:has(#workspace) {
+    font-size: var(--fs-lg);
+}
+
+/* ---- Brand row ---- */
+.ws-logo {
+    position: relative;
+    padding-inline: 14px 8px;
+    gap: 6px;
+}
+.ws-brand {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    color: var(--ink);
+    text-decoration: none;
+    border-radius: var(--r-md);
+}
+.ws-logo .ws-brand img {
+    width: 32px;
+    height: 32px;
+    flex: none;
+    border-radius: var(--r-md);
+    transition: opacity 0.15s;
+}
+html:not([data-theme='light']) .ws-logo .ws-brand img {
+    box-shadow: 0 0 0 1px #3a4656;
+}
+.ws-brand > span {
+    display: grid;
+    min-width: 0;
+    line-height: 1.2;
+    font-size: var(--fs-lg);
+    font-weight: 650;
+    letter-spacing: 0.01em;
+}
+.ws-brand small {
+    overflow: hidden;
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+    font-weight: 450;
+    letter-spacing: 0;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.ws-logo .ws-collapse {
+    display: inline-grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    flex: none;
+    border-radius: var(--r-sm);
+    color: var(--quiet);
+}
+.ws-logo .ws-collapse:hover,
+.ws-logo .ws-collapse:focus-visible {
+    color: var(--ink);
+    box-shadow: var(--cut-frame);
+}
+.ws-logo .ws-collapse:active {
+    box-shadow: var(--cut-pressed);
+}
+
+/* ---- Header controls: raised at rest, pressed when open ---- */
+.ws-header {
+    gap: 8px;
+    padding-inline: 20px 16px;
+}
+.ws-header .ws-crumb {
+    margin-inline-end: 12px;
+}
+.ws-header .ws-alert,
+.ws-header .ws-person {
+    min-height: 34px;
+    border: 0;
+    background: var(--surface);
+    box-shadow: var(--cut-frame);
+}
+.ws-header .ws-alert {
+    width: 34px;
+    border-radius: var(--r-md);
+}
+.ws-header .ws-alert i {
+    top: 7px;
+    right: 7px;
+}
+.ws-header .ws-person {
+    gap: 8px;
+    padding: 2px 10px 2px 2px;
+    border-radius: var(--r-pill);
+}
+.ws-header .ws-alert:hover,
+.ws-header .ws-person:hover {
+    color: var(--ink);
+    background: var(--field);
+}
+.ws-header .ws-person[aria-expanded='true'],
+.ws-header .ws-alert:active {
+    background: var(--chip);
+    box-shadow: var(--cut-pressed);
+}
+.ws-header .ws-person .ac-avatar {
+    width: 30px;
+    height: 30px;
+    font-size: var(--fs-xs);
+}
+.ws-header .ws-me {
+    max-width: 16ch;
+    font-size: var(--fs-sm);
+    font-weight: 560;
+}
+
+/* ---- Account menu: a raised plate with recessed wells ---- */
+.ac-pop.ws-account {
+    gap: 8px;
+    padding: 10px;
+    width: min(296px, calc(100vw - 24px));
+    box-shadow:
+        var(--cut-frame),
+        0 18px 40px rgb(22 19 13 / 24%);
+}
+.ws-account-head {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 4px 6px;
+}
+.ws-account-head .ac-avatar {
+    width: 40px;
+    height: 40px;
+    flex: none;
+    font-size: var(--fs-md);
+    box-shadow: var(--cut-frame);
+}
+.ws-account-head > span:last-child {
+    display: grid;
+    min-width: 0;
+    line-height: 1.35;
+}
+.ws-account-head small {
+    overflow: hidden;
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.ws-well,
+.ws-theme-switch {
+    display: grid;
+    gap: 1px;
+    padding: 4px;
+    border-radius: var(--r-md);
+    background: var(--canvas);
+    box-shadow: var(--cut-well);
+}
+.ws-header .ac-pop .ws-well :is(a, button, label) {
+    min-height: 34px;
+    border-radius: var(--r-sm);
+}
+.ws-header .ac-pop .ws-well :is(a, button):hover {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--cut-frame);
+}
+.ws-header .ac-pop .ws-well :is(a, button):active {
+    box-shadow: var(--cut-pressed);
+}
+.ws-header .ac-pop .ws-well svg {
+    color: var(--quiet);
+}
+.ws-header .ac-pop .ws-well :is(a, button):hover svg {
+    color: var(--accent);
+}
+.ws-theme-switch {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3px;
+}
+.ws-header .ac-pop .ws-theme-switch button {
+    justify-content: center;
+    gap: 6px;
+    min-height: 30px;
+    padding: 4px 6px;
+    border-radius: var(--r-sm);
+    font-size: var(--fs-xs);
+    color: var(--quiet);
+}
+.ws-header .ac-pop .ws-theme-switch button:hover {
+    background: transparent;
+    color: var(--ink);
+}
+.ws-header .ac-pop .ws-theme-switch button[aria-checked='true'] {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--cut-frame);
+}
+.ws-header .ac-pop .ws-account-out {
+    justify-content: center;
+    min-height: 36px;
+    border-radius: var(--r-md);
+    color: var(--danger);
+    background: var(--surface);
+    box-shadow: var(--cut-frame);
+}
+.ws-header .ac-pop .ws-account-out:hover {
+    background: var(--danger-tint, var(--chip));
+    color: var(--danger);
+}
+.ws-header .ac-pop .ws-account-out:active {
+    box-shadow: var(--cut-pressed);
+}
+
+/* ---- Collapsed sidebar (desktop) ---- */
+@media (min-width: 961px) {
+    .ws-compact .ws-logo {
+        justify-content: center;
+        padding: 0;
+    }
+    .ws-compact .ws-brand {
+        flex: none;
+    }
+    .ws-compact .ws-brand > span {
+        display: none;
+    }
+    .ws-compact .ws-logo .ws-brand img {
+        width: 34px;
+        height: 34px;
+    }
+    /* The expand control takes the tile's place on hover or focus. */
+    .ws-compact .ws-logo .ws-collapse {
+        position: absolute;
+        inset: 0;
+        width: 36px;
+        height: 36px;
+        margin: auto;
+        opacity: 0;
+        background: var(--surface);
+        box-shadow: var(--cut-frame);
+    }
+    .ws-compact .ws-logo:hover .ws-collapse,
+    .ws-compact .ws-logo .ws-collapse:focus-visible {
+        opacity: 1;
+    }
+    .ws-compact .ws-logo:hover .ws-brand img {
+        opacity: 0;
+    }
+}
+
+/* ---- Drawer (mobile): the burger opens it, so no collapse control ---- */
+.ws-logo .ws-close {
+    display: none;
+}
+@media (max-width: 960px) {
+    .ws-logo .ws-collapse {
+        display: none;
+    }
+    .ws-logo .ws-close {
+        display: inline-grid;
+    }
+}
+@media (max-width: 1200px) {
+    .ws-header .ws-me,
+    .ws-header .ws-person > svg {
+        display: none;
+    }
+    .ws-header .ws-person {
+        padding: 2px;
+    }
+}
+
+/* Quiet chiselled group separators and nested destinations; no selected edge bar. */
+@media screen {
+    html .ws-root .ws-group + .ws-group {
+        border-top: 0;
+        box-shadow: var(--cut-top);
+        margin-top: 4px;
+        padding-top: 3px;
+    }
+    html .ws-root .ws-group[data-grouped='true'] > .ws-group-links {
+        margin-inline-start: 0.85rem;
+    }
+    @media (min-width: 961px) {
+        html
+            .ws-root.ws-compact
+            .ws-group[data-grouped='true']
+            > .ws-group-links {
+            margin-inline-start: 0;
+        }
+    }
+    html .ws-root .ws-group-toggle {
+        font-size: var(--fs-xs);
+        font-weight: 640;
+        letter-spacing: 0.065em;
+        padding-block: 8px;
+    }
+    html .ws-root .ws-group-toggle[data-active] {
+        background: transparent;
+        box-shadow: none;
+        color: var(--accent);
+    }
+    html .ws-root .ws-nav nav a {
+        font-weight: 500;
+    }
+    html .ws-root .ws-nav nav a[aria-current] {
+        font-weight: 640;
+    }
+    html .ws-root .ws-nav nav a[aria-current]::before {
+        /* Owner preference: the pressed recess is the selection, not an edge bar. */
+        content: none;
+    }
+    html .ws-root .ws-heading {
+        border-bottom: 0;
+        box-shadow: none;
+        padding-bottom: 0;
+    }
+    html .ws-root .ws-heading h1 {
+        font-weight: 670;
+        letter-spacing: -0.025em;
+    }
+    html[data-theme='light'] .ws-root .ws-nav {
+        background: var(--workspace-nav);
+        scrollbar-color: var(--rule) transparent;
+    }
+    html[data-theme='light'] .ws-root :is(.ws-logo, .ws-header, .ws-clientbar) {
+        background: var(--workspace-nav);
+    }
+    html[data-theme='light'] .ws-root .ws-nav nav a[aria-current],
+    html[data-theme='light'] .ws-root .ws-nav nav a[aria-current]:hover {
+        background: var(--workspace-selected);
+        box-shadow: var(--cut-well);
+    }
+}
+
+/* Workspace identity: a small tonal glyph for each group, no coloured edge bar. */
+.ws-group-label {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: 7px;
+}
+.ws-group-mark {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    flex: none;
+    color: var(--ws);
+    background: var(--ws-soft);
+    border-radius: var(--r-xs);
+}
+
+/* First overview titles that repeat the workspace breadcrumb. Keep semantic
+   identity for screen readers and a compact visible label on phones. */
+@media (min-width: 761px) {
+    .ws-root .ws-overview-title {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}

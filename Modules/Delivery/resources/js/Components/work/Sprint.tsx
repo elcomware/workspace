@@ -1,8 +1,8 @@
-import { Button } from '@/components/v11/Button';
-import { Panel as SharedPanel } from '@/components/v11/Panel';
-import { InlineText, saveWithUndo } from '@/components/v11/Controls';
+import { Button } from '@/components/design-system/Button';
+import { Panel as SharedPanel } from '@/components/design-system/Panel';
+import { InlineText, saveWithUndo } from '@/components/design-system/Controls';
 import { useState } from 'react';
-import { Chart, StackBar } from '@/components/v11/charts';
+import { Chart, StackBar } from '@/components/design-system/charts';
 import type { ViewProps } from './model';
 export function Sprint(p: ViewProps) {
     const name = p.project.sprint;

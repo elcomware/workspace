@@ -1,14 +1,14 @@
 import { router } from '@inertiajs/react';
 import { Download, FileCheck, Upload } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { Button } from '@/components/v11/Button';
-import { Combobox } from '@/components/v11/Controls';
-import { DataTable } from '@/components/v11/DataTable';
-import { HelpTip } from '@/components/v11/HelpTip';
-import { Panel } from '@/components/v11/Panel';
+import { Button } from '@/components/design-system/Button';
+import { Combobox } from '@/components/design-system/Controls';
+import { DataTable } from '@/components/design-system/DataTable';
+import { HelpTip } from '@/components/design-system/HelpTip';
+import { Panel } from '@/components/design-system/Panel';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
-import '../../../css/bank-statement-import.css';
+import '@Modules/Finance/resources/css/bank-statement-import.css';
 
 export type ImportBank = {
     id: number;

@@ -1,5 +1,5 @@
 import './settings.css';
-import { DataTable } from '@/components/v11/DataTable';
+import { DataTable } from '@/components/design-system/DataTable';
 import { Link, router } from '@inertiajs/react';
 import { useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';

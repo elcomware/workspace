@@ -1,8 +1,8 @@
 import { useT } from '@/lib/i18n';
 import { useState } from 'react';
-import { Panel } from '@/components/v11/Panel';
-import { Button } from '@/components/v11/Button';
-import { StatusChip } from '@/components/v11/Controls';
+import { Panel } from '@/components/design-system/Panel';
+import { Button } from '@/components/design-system/Button';
+import { StatusChip } from '@/components/design-system/Controls';
 import { CircleAlert } from 'lucide-react';
 import type { Updates } from '../ProjectUpdates';
 export function OpenPoints({ items }: { items: Updates['records'] }) {

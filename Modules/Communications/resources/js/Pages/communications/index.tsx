@@ -1,3 +1,4 @@
+import { TabList } from '@/components/design-system/TabList';
 import { useFormat, type Formatter } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { Head, router } from '@inertiajs/react';
@@ -20,9 +21,9 @@ import {
     type DataColumn,
     type DataQuery,
     type DataServerState,
-} from '@/components/v11/DataTable';
-import { actionIcons } from '@/components/v11/actionIcons';
-import { HelpTip } from '@/components/v11/HelpTip';
+} from '@/components/design-system/DataTable';
+import { actionIcons } from '@/components/design-system/actionIcons';
+import { HelpTip } from '@/components/design-system/HelpTip';
 
 type Message = {
     id: number;
@@ -406,44 +407,27 @@ export default function CommunicationsIndex({
             <Head title={t('Inbox')} />
             <div className="comm-root">
                 <div className="comm-toolbar">
-                    <div
+                    <TabList
+                        id="inbox-views"
                         className="suite-tabs ws-view-strip"
-                        role="tablist"
-                        aria-label={t('Inbox views')}
-                    >
-                        <button
-                            type="button"
-                            role="tab"
-                            aria-selected={tab === 'inbox'}
-                            aria-current={tab === 'inbox' ? 'page' : undefined}
-                            onClick={() => switchTab('inbox')}
-                        >
-                            <Inbox size={15} />
-                            {t('Inbox view')}
-                        </button>
-                        <button
-                            type="button"
-                            role="tab"
-                            aria-selected={tab === 'threads'}
-                            aria-current={
-                                tab === 'threads' ? 'page' : undefined
-                            }
-                            onClick={() => switchTab('threads')}
-                        >
-                            <ListFilter size={15} />
-                            {t('All threads')}
-                        </button>
-                        <button
-                            type="button"
-                            role="tab"
-                            aria-selected={tab === 'queue'}
-                            aria-current={tab === 'queue' ? 'page' : undefined}
-                            onClick={() => switchTab('queue')}
-                        >
-                            <Mail size={15} />
-                            {t('Mail queue')}
-                        </button>
-                    </div>
+                        label={t('Inbox views')}
+                        items={[
+                            {
+                                id: 'inbox',
+                                label: t('Inbox view'),
+                                icon: Inbox,
+                            },
+                            {
+                                id: 'threads',
+                                label: t('All threads'),
+                                icon: ListFilter,
+                            },
+                            { id: 'queue', label: t('Mail queue'), icon: Mail },
+                        ]}
+                        value={tab}
+                        onChange={switchTab}
+                        currentPage
+                    />
                     <p className="comm-summary" aria-live="polite">
                         <span>
                             <Mail size={17} />

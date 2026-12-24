@@ -1,6 +1,6 @@
-import { Button } from '@/components/v11/Button';
-import { ElcomwareLogo } from '@/components/v11/ElcomwareLogo';
-import { Panel } from '@/components/v11/Panel';
+import { Button } from '@/components/design-system/Button';
+import { ElcomwareLogo } from '@/components/design-system/ElcomwareLogo';
+import { Panel } from '@/components/design-system/Panel';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { Head, useForm } from '@inertiajs/react';
@@ -18,7 +18,7 @@ type Props = {
 };
 
 export default function ClientInvitation({ invitation }: Props) {
-    const { locale, t } = useT();
+    const { t } = useT();
     const format = useFormat();
     const form = useForm({ invitation_id: invitation.id });
     const [failure, setFailure] = useState<'invitation' | 'connection'>();
@@ -51,10 +51,7 @@ export default function ClientInvitation({ invitation }: Props) {
                 aria-labelledby="client-invite-project"
             >
                 <header className="client-invite-mast">
-                    <ElcomwareLogo
-                        lang={locale === 'fr' ? 'fr' : 'en'}
-                        adaptive
-                    />
+                    <ElcomwareLogo adaptive />
                     <span className="client-invite-verified">
                         <ShieldCheck size={16} aria-hidden="true" />
                         {t('Verified email')}

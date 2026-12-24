@@ -16,9 +16,9 @@ import {
     type DataColumn,
     type DataQuery,
     type DataServerState,
-} from '@/components/v11/DataTable';
-import { Editor, Tag } from '@/components/v11/OperationsKit';
-import { actionIcons } from '@/components/v11/actionIcons';
+} from '@/components/design-system/DataTable';
+import { Editor, Tag } from '@/components/design-system/OperationsKit';
+import { actionIcons } from '@/components/design-system/actionIcons';
 
 export type MediaUsageRow = {
     asset_id: number;

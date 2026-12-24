@@ -1,6 +1,6 @@
 import { useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
-import { Panel as SharedPanel } from '@/components/v11/Panel';
+import { Panel as SharedPanel } from '@/components/design-system/Panel';
 import { Link } from '@inertiajs/react';
 
 import type { Workspace } from './model';
@@ -24,7 +24,7 @@ export default function PortfolioTimeline({
         (100 * (Date.parse(s) - start)) / (finish - start);
     return (
         <SharedPanel className="dx-card">
-            <div className="dx-row">
+            <div className="dx-row v-card-heading" data-workspace="delivery">
                 <h2>{t('Delivery timeline')}</h2>
                 <span className="dx-end" />
                 <small>

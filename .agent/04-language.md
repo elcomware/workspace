@@ -48,7 +48,11 @@ Never invent a translation of an accounting term. If the official term is unknow
 "to be checked".
 
 - **No hard-coded words on screen.** Every text people read comes from Laravel translations:
-    - `lang/en.json` and `lang/fr.json`, keyed by the English sentence;
+    - Edit the appropriate domain in `lang/catalogues/en/` and `lang/catalogues/fr/`, keyed by
+      the English sentence. Each key has exactly one owning domain across both languages.
+    - Run `php scripts/agent/build-translation-catalogues.php --write` to regenerate the native
+      Laravel dictionaries (`lang/en.json`, `lang/fr.json`); do not hand-edit the generated files.
+      Run the same script with `--check` before committing.
     - `lang/{en,fr}/*.php` for long or grouped texts.
     - PHP uses `__('…')`.
     - React uses the shared `t('…')` helper from `resources/js/lib/i18n.ts` (built in task T15).

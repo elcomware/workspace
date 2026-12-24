@@ -7,19 +7,20 @@ import {
     ownLayout,
     type SitePageProps,
 } from './components/SiteLayout';
-import { pageMeta } from './content/titles';
-import { stageCopy } from './lib/arabicStages';
-import '../../../css/v11/site/stages.css';
+import { usePageMeta } from './content/titles';
+import { stageKeys } from './lib/stageKeys';
+import { useT } from '@/lib/i18n';
+import '@styles/site/stages.css';
 import { downloadRoute } from '@/lib/media-slots';
 export default function StageToolPage({ lang, path, contact }: SitePageProps) {
-    const meta = pageMeta(lang, path);
+    const meta = usePageMeta(lang, path);
     useEffect(() => {
         void import('./lib/stages');
     }, []);
     const stage = path === 'develop' ? 'develop' : 'deploy';
     const develop = stage === 'develop';
-    const t = (id: keyof typeof stageCopy) =>
-        stageCopy[id][lang === 'fr' ? 1 : 0];
+    const { t } = useT();
+    const phrase = (id: keyof typeof stageKeys) => t(stageKeys[id]);
     const challenges = [
         ['none', 'standard'],
         ['repeat', 'sync'],
@@ -63,22 +64,22 @@ export default function StageToolPage({ lang, path, contact }: SitePageProps) {
                 data-lang={lang}
             >
                 <ShortHero
-                    eyebrow={t(develop ? 'devLabel' : 'depLabel')}
-                    title={t(stage)}
-                    description={t(develop ? 'devIntro' : 'depIntro')}
+                    eyebrow={phrase(develop ? 'devLabel' : 'depLabel')}
+                    title={phrase(stage)}
+                    description={phrase(develop ? 'devIntro' : 'depIntro')}
                     icon={develop ? 'timeline' : 'rocket'}
                 />
                 <div className="st-workspace">
                     <form className="st-editor" autoComplete="off">
                         <h2 className="st-title">
-                            {t(develop ? 'flow' : 'options')}
+                            {phrase(develop ? 'flow' : 'options')}
                         </h2>
                         <p className="st-instructions">
-                            {t(develop ? 'hint' : 'checks')}
+                            {phrase(develop ? 'hint' : 'checks')}
                         </p>
                         <a className="st-mobile-plan" href="#st-plan">
                             <Glyph name="down" size={18} />
-                            {t('jump')}
+                            {phrase('jump')}
                         </a>
                         {develop ? (
                             <>
@@ -88,20 +89,20 @@ export default function StageToolPage({ lang, path, contact }: SitePageProps) {
                                     className="text-link"
                                 >
                                     <Glyph name="idea" size={18} />
-                                    {t('sample')}
+                                    {phrase('sample')}
                                 </button>
                                 <div id="st-steps">
                                     <fieldset className="st-step">
                                         <legend className="st-legend">
-                                            <span>{t('step')}</span>{' '}
+                                            <span>{phrase('step')}</span>{' '}
                                             <b data-number="1">1</b>
                                         </legend>
                                         <div className="st-step-tools">
                                             <button
                                                 type="button"
                                                 data-move="-1"
-                                                title={t('up')}
-                                                aria-label={t('up')}
+                                                title={phrase('up')}
+                                                aria-label={phrase('up')}
                                                 disabled
                                             >
                                                 <Glyph name="up" size={20} />
@@ -109,8 +110,8 @@ export default function StageToolPage({ lang, path, contact }: SitePageProps) {
                                             <button
                                                 type="button"
                                                 data-move="1"
-                                                title={t('down')}
-                                                aria-label={t('down')}
+                                                title={phrase('down')}
+                                                aria-label={phrase('down')}
                                                 disabled
                                             >
                                                 <Glyph name="down" size={20} />
@@ -118,36 +119,38 @@ export default function StageToolPage({ lang, path, contact }: SitePageProps) {
                                             <button
                                                 type="button"
                                                 data-delete
-                                                title={t('remove')}
-                                                aria-label={t('remove')}
+                                                title={phrase('remove')}
+                                                aria-label={phrase('remove')}
                                                 disabled
                                             >
                                                 <Glyph name="close" size={18} />
                                             </button>
                                         </div>
                                         <label>
-                                            {t('action')}
+                                            {phrase('action')}
                                             <input
                                                 name="task"
                                                 maxLength={65}
                                                 pattern=".*\S.*"
-                                                placeholder={t('intake')}
+                                                placeholder={phrase('intake')}
                                                 required
                                                 dir="auto"
                                             />
                                         </label>
                                         <div className="st-pair">
                                             <label>
-                                                {t('owner')}
+                                                {phrase('owner')}
                                                 <input
                                                     name="owner"
                                                     maxLength={35}
-                                                    placeholder={t('reception')}
+                                                    placeholder={phrase(
+                                                        'reception',
+                                                    )}
                                                     dir="auto"
                                                 />
                                             </label>
                                             <label>
-                                                {t('bottleneck')}
+                                                {phrase('bottleneck')}
                                                 <select name="issue">
                                                     {challenges.map(
                                                         ([id, advice]) => (
@@ -157,7 +160,7 @@ export default function StageToolPage({ lang, path, contact }: SitePageProps) {
                                                                     advice
                                                                 }
                                                             >
-                                                                {t(id)}
+                                                                {phrase(id)}
                                                             </option>
                                                         ),
                                                     )}
@@ -166,7 +169,7 @@ export default function StageToolPage({ lang, path, contact }: SitePageProps) {
                                         </div>
                                         <p className="st-tip">
                                             <Glyph name="idea" size={18} />
-                                            <span>{t('standard')}</span>
+                                            <span>{phrase('standard')}</span>
                                         </p>
                                     </fieldset>
                                 </div>
@@ -176,7 +179,7 @@ export default function StageToolPage({ lang, path, contact }: SitePageProps) {
                                     id="st-add"
                                 >
                                     <Glyph name="layers" size={19} />
-                                    {t('add')}
+                                    {phrase('add')}
                                 </button>
                             </>
                         ) : (
@@ -198,22 +201,22 @@ export default function StageToolPage({ lang, path, contact }: SitePageProps) {
                                                 }
                                                 size={19}
                                             />
-                                            <span>{t(id)}</span>
+                                            <span>{phrase(id)}</span>
                                         </label>
                                     ))}
                                 </div>
                                 <div className="st-pair">
                                     <label>
-                                        {t('lead')}
+                                        {phrase('lead')}
                                         <input
                                             name="lead"
                                             maxLength={50}
-                                            placeholder={t('director')}
+                                            placeholder={phrase('director')}
                                             dir="auto"
                                         />
                                     </label>
                                     <label>
-                                        {t('launch')}
+                                        {phrase('launch')}
                                         <input name="date" type="date" />
                                     </label>
                                 </div>
@@ -225,7 +228,7 @@ export default function StageToolPage({ lang, path, contact }: SitePageProps) {
                                     >
                                         <legend>
                                             <Glyph name={icon} size={21} />
-                                            {t(title)}
+                                            {phrase(title)}
                                         </legend>
                                         {checks.map((id) => (
                                             <label>
@@ -234,7 +237,7 @@ export default function StageToolPage({ lang, path, contact }: SitePageProps) {
                                                     name="check"
                                                     defaultValue={id}
                                                 />
-                                                <span>{t(id)}</span>
+                                                <span>{phrase(id)}</span>
                                             </label>
                                         ))}
                                     </fieldset>
@@ -242,12 +245,12 @@ export default function StageToolPage({ lang, path, contact }: SitePageProps) {
                             </>
                         )}
                         <label className="st-notes">
-                            {t('notes')}
+                            {phrase('notes')}
                             <textarea
                                 name="notes"
                                 maxLength={280}
                                 rows={3}
-                                placeholder={t('placeholder')}
+                                placeholder={phrase('placeholder')}
                                 dir="auto"
                             ></textarea>
                         </label>
@@ -256,11 +259,11 @@ export default function StageToolPage({ lang, path, contact }: SitePageProps) {
                     <aside className="st-result" aria-labelledby="st-plan">
                         <div className="st-summary">
                             <h2 id="st-plan" tabIndex={-1}>
-                                {t(develop ? 'automation' : 'handover')}
+                                {phrase(develop ? 'automation' : 'handover')}
                             </h2>
                             <div className="st-meter" role="status">
                                 <span>
-                                    {t(develop ? 'status' : 'percentage')}
+                                    {phrase(develop ? 'status' : 'percentage')}
                                 </span>
                                 <strong id="st-value">0</strong>
                             </div>
@@ -268,18 +271,18 @@ export default function StageToolPage({ lang, path, contact }: SitePageProps) {
                                 <progress
                                     max="9"
                                     value="0"
-                                    aria-label={t('percentage')}
+                                    aria-label={phrase('percentage')}
                                 ></progress>
                             )}
                             <p id="st-empty" hidden>
-                                {t(develop ? 'empty' : 'ready')}
+                                {phrase(develop ? 'empty' : 'ready')}
                             </p>
-                            {!develop && <h3 id="st-open">{t('open')}</h3>}
+                            {!develop && <h3 id="st-open">{phrase('open')}</h3>}
                             <ol
                                 id="st-items"
                                 className={cx([{ compact: !develop }])}
                             ></ol>
-                            <p className="st-small">{t('note')}</p>
+                            <p className="st-small">{phrase('note')}</p>
                             <div className="st-actions">
                                 <button
                                     className="btn"
@@ -288,7 +291,7 @@ export default function StageToolPage({ lang, path, contact }: SitePageProps) {
                                     disabled
                                 >
                                     <Glyph name="file" size={17} />
-                                    {t('save')}
+                                    {phrase('save')}
                                 </button>
                                 <button
                                     className="btn outline"
@@ -297,14 +300,14 @@ export default function StageToolPage({ lang, path, contact }: SitePageProps) {
                                     disabled
                                 >
                                     <Glyph name="print" size={18} />
-                                    {t('print')}
+                                    {phrase('print')}
                                 </button>
                             </div>
                         </div>
                         <section className="st-support">
                             <details id="st-services">
                                 <summary>
-                                    <span>{t('optional')}</span>
+                                    <span>{phrase('optional')}</span>
                                     <Glyph name="down" size={18} />
                                 </summary>
                                 <p
@@ -313,7 +316,7 @@ export default function StageToolPage({ lang, path, contact }: SitePageProps) {
                                     id="st-pending"
                                     hidden
                                 >
-                                    {t('pending')}
+                                    {phrase('pending')}
                                 </p>
                                 <p
                                     role="status"
@@ -321,17 +324,19 @@ export default function StageToolPage({ lang, path, contact }: SitePageProps) {
                                     id="st-unavailable"
                                     hidden
                                 >
-                                    {t('unavailable')}
+                                    {phrase('unavailable')}
                                 </p>
                                 <div hidden id="st-offers">
-                                    <p className="st-small">{t('customise')}</p>
+                                    <p className="st-small">
+                                        {phrase('customise')}
+                                    </p>
                                     <div id="st-catalog"></div>
                                     <div
                                         className="st-total"
                                         role="status"
                                         hidden
                                     >
-                                        <span>{t('total')}</span>
+                                        <span>{phrase('total')}</span>
                                         <bdi id="st-total"></bdi>
                                     </div>
                                     <a
@@ -339,7 +344,7 @@ export default function StageToolPage({ lang, path, contact }: SitePageProps) {
                                         id="st-quote"
                                         href={prefix + 'pricing/'}
                                     >
-                                        {t('quote')}
+                                        {phrase('quote')}
                                     </a>
                                 </div>
                             </details>
@@ -351,20 +356,22 @@ export default function StageToolPage({ lang, path, contact }: SitePageProps) {
                                     disabled
                                 >
                                     <Glyph name="messages" size={17} />
-                                    <span data-plan-alone>{t('brief')}</span>
+                                    <span data-plan-alone>
+                                        {phrase('brief')}
+                                    </span>
                                     <span data-together hidden>
-                                        {t('together')}
+                                        {phrase('together')}
                                     </span>
                                 </button>
                             </div>
-                            <p className="st-small">{t('reviewBrief')}</p>
+                            <p className="st-small">{phrase('reviewBrief')}</p>
                             <p
                                 className="st-small"
                                 role="alert"
                                 id="st-storage"
                                 hidden
                             >
-                                {t('storage')}
+                                {phrase('storage')}
                             </p>
                         </section>
                         <a
@@ -376,22 +383,29 @@ export default function StageToolPage({ lang, path, contact }: SitePageProps) {
                             )}
                         >
                             <Glyph name="file" size={18} />
-                            {t('blank')}
+                            {phrase('blank')}
                         </a>
                         <a className="text-link" href={prefix + 'resources/'}>
                             <Glyph name="book" size={18} />
-                            {t('more')}
+                            {phrase('more')}
                         </a>
                     </aside>
                     <div hidden>
                         {runtimePhrases.map((key) => (
-                            <span data-st-phrase={key}>{t(key)}</span>
+                            <span data-st-phrase={key}>{phrase(key)}</span>
                         ))}
                     </div>
                     <section className="st-print-copy" translate="no">
-                        <b>Elcomware</b>
-
-                        <div></div>
+                        <header className="st-print-header">
+                            <img
+                                src="/brand/logo.svg"
+                                alt="Elcomware"
+                                width="150"
+                                height="39"
+                            />
+                        </header>
+                        <h1 data-print-title></h1>
+                        <div data-print-sections></div>
                     </section>
                 </div>
             </div>

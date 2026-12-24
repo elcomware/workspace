@@ -1,10 +1,15 @@
 import { Link } from '@inertiajs/react';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
-import { Archive, Building2, Check } from 'lucide-react';
-import { Button } from '@/components/v11/Button';
-import { Combobox, InlineText, StatusChip } from '@/components/v11/Controls';
-import { Panel } from '@/components/v11/Panel';
+import { Archive, Building2, Check, Pencil } from 'lucide-react';
+import { useState } from 'react';
+import { Button } from '@/components/design-system/Button';
+import {
+    Combobox,
+    InlineText,
+    StatusChip,
+} from '@/components/design-system/Controls';
+import { Panel } from '@/components/design-system/Panel';
 import {
     countryName,
     legalFormName,
@@ -12,6 +17,8 @@ import {
     ruleLabel,
 } from './entity-helpers';
 import type { CountryChoice, Entity } from './types';
+
+type EditGroup = 'identity' | 'registration' | null;
 
 type SaveField = (
     entity: Entity,
@@ -41,6 +48,23 @@ export function EntityDetailPanel({
 }) {
     const { t } = useT();
     const f = useFormat();
+    const [editing, setEditing] = useState<EditGroup>(null);
+    const readValue = (value: string | null) => (
+        <span className={value ? 'le-value' : 'le-value is-missing'}>
+            {value || t('Not set')}
+        </span>
+    );
+    const editAction = (group: Exclude<EditGroup, null>) => (
+        <Button
+            variant="ghost"
+            size="sm"
+            aria-expanded={editing === group}
+            onClick={() => setEditing(editing === group ? null : group)}
+        >
+            {editing === group ? <Check size={14} /> : <Pencil size={14} />}
+            {editing === group ? t('Done') : t('Edit')}
+        </Button>
+    );
     const accounting = selected.accounting_calendar;
     const selectedRule = countries.find((c) => c.code === selected.pack_code);
     const rulesVerified = selectedRule?.verified ?? false;
@@ -49,25 +73,32 @@ export function EntityDetailPanel({
         <Panel className="le-stack">
             <div className="le-detail-head">
                 <div className="le-detail-title">
-                    <span className="v-icon-tile is-sm">
-                        <Building2 size={16} />
+                    <span
+                        className="v-icon-tile le-entity-icon"
+                        aria-hidden="true"
+                    >
+                        <Building2 size={24} />
                     </span>
                     <div>
-                        <h2>{selected.name}</h2>
+                        <div className="le-detail-name">
+                            <h2>{selected.name}</h2>
+                            {selected.is_primary && (
+                                <StatusChip
+                                    label={t('Entity status')}
+                                    value={t('Primary')}
+                                    className="le-chip is-accent"
+                                />
+                            )}
+                        </div>
                         <p className="le-muted">
-                            {organizationName} ·{' '}
+                            {selected.name !== organizationName && (
+                                <>{organizationName} · </>
+                            )}
                             {countryName(countries, selected.country)}
                         </p>
                     </div>
                 </div>
                 <div className="le-chips">
-                    {selected.is_primary && (
-                        <StatusChip
-                            label={t('Entity status')}
-                            value={t('Primary')}
-                            className="le-chip is-accent"
-                        />
-                    )}
                     {!selected.is_primary && (
                         <Button
                             size="sm"
@@ -80,184 +111,252 @@ export function EntityDetailPanel({
                 </div>
             </div>
 
-            <div className="le-fields">
-                <div className="le-field">
-                    <span>{t('Name')}</span>
-                    <span className="le-inline">
-                        <InlineText
-                            label={t('Name')}
-                            value={selected.name}
-                            required
-                            onChange={(next) =>
-                                saveField(
-                                    selected,
-                                    t('Legal entity name saved'),
-                                    { name: next },
-                                    { name: selected.name },
-                                )
-                            }
-                        />
-                    </span>
+            <Panel
+                className="le-detail-group"
+                aria-label={t('Entity identity')}
+            >
+                <div className="le-group-head v-card-heading">
+                    <h3>{t('Entity identity')}</h3>
+                    {editAction('identity')}
                 </div>
-                <div className="le-field">
-                    <span>{t('Country')}</span>
-                    <Combobox
-                        label={t('Country')}
-                        value={selected.country}
-                        options={countries.map((c) => ({
-                            value: c.code,
-                            label: `${c.name} (${c.code})`,
-                        }))}
-                        onChange={(next) =>
-                            saveField(
-                                selected,
-                                t('Legal entity country saved'),
-                                { country: next },
-                                {
-                                    country: selected.country,
-                                    currency: selected.currency,
-                                },
-                            )
-                        }
-                    />
-                </div>
-                <div className="le-field">
-                    <span>{t('Legal form')}</span>
-                    <Combobox
-                        label={t('Legal form')}
-                        value={selected.legal_form}
-                        options={legalForms.map((f) => ({
-                            value: f,
-                            label: legalFormName(t, f),
-                        }))}
-                        onChange={(next) =>
-                            saveField(
-                                selected,
-                                t('Legal form saved'),
-                                { legal_form: next },
-                                { legal_form: selected.legal_form },
-                            )
-                        }
-                    />
-                </div>
-                <div className="le-field">
-                    <span>{t('Currency')}</span>
-                    <span className="le-inline">
-                        <InlineText
-                            label={t('Currency')}
-                            value={selected.currency}
-                            required
-                            onChange={(next) =>
-                                saveField(
-                                    selected,
-                                    t('Currency saved'),
-                                    { currency: next.toUpperCase() },
-                                    { currency: selected.currency },
-                                )
-                            }
-                        />
-                    </span>
-                </div>
-                <div className="le-field">
-                    <span>
-                        {t(
-                            accounting.state === 'unconfirmed'
-                                ? 'Fiscal year start month'
-                                : accounting.state === 'projected'
-                                  ? 'Projected accounting year'
-                                  : 'Current accounting year',
+                <div className="le-fields">
+                    <div className="le-field">
+                        <span>{t('Name')}</span>
+                        {editing === 'identity' ? (
+                            <span className="le-inline">
+                                <InlineText
+                                    label={t('Name')}
+                                    value={selected.name}
+                                    required
+                                    onChange={(next) =>
+                                        saveField(
+                                            selected,
+                                            t('Legal entity name saved'),
+                                            { name: next },
+                                            { name: selected.name },
+                                        )
+                                    }
+                                />
+                            </span>
+                        ) : (
+                            readValue(selected.name)
                         )}
-                    </span>
-                    <strong>
-                        {accounting.current
-                            ? `${f.date(accounting.current.start)} – ${f.date(accounting.current.end)}`
-                            : accounting.state === 'unconfirmed'
-                              ? t(MONTHS[selected.fiscal_year_start_month - 1])
-                              : t('Fiscal year not recorded')}
-                    </strong>
-                    {accounting.state === 'unconfirmed' && (
-                        <small>{t('Accounting year not confirmed')}</small>
-                    )}
-                    {calendarsHref && (
-                        <Link href={calendarsHref}>{t('View calendars')}</Link>
-                    )}
-                </div>
-                <div className="le-field">
-                    <span>{t('Tax ID (NIF)')}</span>
-                    <span className="le-inline">
-                        <InlineText
-                            label={t('Tax ID')}
-                            value={selected.tax_id ?? ''}
-                            placeholder={t('Add tax ID')}
-                            onChange={(next) =>
-                                saveField(
-                                    selected,
-                                    t('Tax ID saved'),
-                                    { tax_id: next || null },
-                                    { tax_id: selected.tax_id },
-                                )
-                            }
-                        />
-                    </span>
-                </div>
-                <div className="le-field">
-                    <span>{t('Trade register (RCCM)')}</span>
-                    <span className="le-inline">
-                        <InlineText
-                            label={t('Trade register')}
-                            value={selected.registration_number ?? ''}
-                            placeholder={t('Add trade register')}
-                            onChange={(next) =>
-                                saveField(
-                                    selected,
-                                    t('Trade register saved'),
-                                    { registration_number: next || null },
-                                    {
-                                        registration_number:
-                                            selected.registration_number,
-                                    },
-                                )
-                            }
-                        />
-                    </span>
-                </div>
-                <div className="le-field">
-                    <span>{t('Rules')}</span>
-                    <div className="le-readonly">
-                        <span>
-                            {countryName(countries, selected.pack_code)} ·{' '}
-                            {selected.pack_code}
-                        </span>
-                        <StatusChip
-                            label={t('Rules status')}
-                            value={ruleLabel(t, rulesVerified)}
-                            className={
-                                'le-chip ' +
-                                (rulesVerified ? 'is-good' : 'is-warn')
-                            }
-                        />
+                    </div>
+                    <div className="le-field">
+                        <span>{t('Country')}</span>
+                        {editing === 'identity' ? (
+                            <Combobox
+                                label={t('Country')}
+                                value={selected.country}
+                                options={countries.map((c) => ({
+                                    value: c.code,
+                                    label: `${c.name} (${c.code})`,
+                                }))}
+                                onChange={(next) =>
+                                    saveField(
+                                        selected,
+                                        t('Legal entity country saved'),
+                                        { country: next },
+                                        {
+                                            country: selected.country,
+                                            currency: selected.currency,
+                                        },
+                                    )
+                                }
+                            />
+                        ) : (
+                            readValue(countryName(countries, selected.country))
+                        )}
+                    </div>
+                    <div className="le-field">
+                        <span>{t('Legal form')}</span>
+                        {editing === 'identity' ? (
+                            <Combobox
+                                label={t('Legal form')}
+                                value={selected.legal_form}
+                                options={legalForms.map((f) => ({
+                                    value: f,
+                                    label: legalFormName(t, f),
+                                }))}
+                                onChange={(next) =>
+                                    saveField(
+                                        selected,
+                                        t('Legal form saved'),
+                                        { legal_form: next },
+                                        { legal_form: selected.legal_form },
+                                    )
+                                }
+                            />
+                        ) : (
+                            readValue(legalFormName(t, selected.legal_form))
+                        )}
+                    </div>
+                    <div className="le-field">
+                        <span>{t('Currency')}</span>
+                        {editing === 'identity' ? (
+                            <span className="le-inline">
+                                <InlineText
+                                    label={t('Currency')}
+                                    value={selected.currency}
+                                    required
+                                    onChange={(next) =>
+                                        saveField(
+                                            selected,
+                                            t('Currency saved'),
+                                            { currency: next.toUpperCase() },
+                                            { currency: selected.currency },
+                                        )
+                                    }
+                                />
+                            </span>
+                        ) : (
+                            readValue(selected.currency)
+                        )}
                     </div>
                 </div>
-                <div className="le-field le-field-wide">
-                    <span>{t('Address')}</span>
-                    <span className="le-inline">
-                        <InlineText
-                            label={t('Address')}
-                            value={selected.address ?? ''}
-                            multiline
-                            placeholder={t('Add address')}
-                            onChange={(next) =>
-                                saveField(
-                                    selected,
-                                    t('Address saved'),
-                                    { address: next || null },
-                                    { address: selected.address },
-                                )
-                            }
-                        />
-                    </span>
+            </Panel>
+
+            <Panel className="le-detail-group" aria-label={t('Registration')}>
+                <div className="le-group-head v-card-heading">
+                    <h3>{t('Registration')}</h3>
+                    {editAction('registration')}
                 </div>
-            </div>
+                <div className="le-fields">
+                    <div className="le-field">
+                        <span>{t('Tax ID (NIF)')}</span>
+                        {editing === 'registration' ? (
+                            <span className="le-inline">
+                                <InlineText
+                                    label={t('Tax ID')}
+                                    value={selected.tax_id ?? ''}
+                                    placeholder={t('Add tax ID')}
+                                    onChange={(next) =>
+                                        saveField(
+                                            selected,
+                                            t('Tax ID saved'),
+                                            { tax_id: next || null },
+                                            { tax_id: selected.tax_id },
+                                        )
+                                    }
+                                />
+                            </span>
+                        ) : (
+                            readValue(selected.tax_id)
+                        )}
+                    </div>
+                    <div className="le-field">
+                        <span>{t('Trade register (RCCM)')}</span>
+                        {editing === 'registration' ? (
+                            <span className="le-inline">
+                                <InlineText
+                                    label={t('Trade register')}
+                                    value={selected.registration_number ?? ''}
+                                    placeholder={t('Add trade register')}
+                                    onChange={(next) =>
+                                        saveField(
+                                            selected,
+                                            t('Trade register saved'),
+                                            {
+                                                registration_number:
+                                                    next || null,
+                                            },
+                                            {
+                                                registration_number:
+                                                    selected.registration_number,
+                                            },
+                                        )
+                                    }
+                                />
+                            </span>
+                        ) : (
+                            readValue(selected.registration_number)
+                        )}
+                    </div>
+                    <div className="le-field">
+                        <span>{t('Address')}</span>
+                        {editing === 'registration' ? (
+                            <span className="le-inline">
+                                <InlineText
+                                    label={t('Address')}
+                                    value={selected.address ?? ''}
+                                    multiline
+                                    placeholder={t('Add address')}
+                                    onChange={(next) =>
+                                        saveField(
+                                            selected,
+                                            t('Address saved'),
+                                            { address: next || null },
+                                            { address: selected.address },
+                                        )
+                                    }
+                                />
+                            </span>
+                        ) : (
+                            readValue(selected.address)
+                        )}
+                    </div>
+                </div>
+            </Panel>
+
+            <Panel className="le-detail-group" aria-label={t('Country rules')}>
+                <div className="le-group-head v-card-heading">
+                    <h3>{t('Country rules')}</h3>
+                </div>
+                <div className="le-fields">
+                    <div className="le-field">
+                        <span>{t('Rules')}</span>
+                        <div className="le-readonly">
+                            <span>
+                                {countryName(countries, selected.pack_code)} ·{' '}
+                                {selected.pack_code}
+                            </span>
+                            <StatusChip
+                                label={t('Rules status')}
+                                value={ruleLabel(t, rulesVerified)}
+                                className={
+                                    'le-chip ' +
+                                    (rulesVerified ? 'is-good' : 'is-warn')
+                                }
+                            />
+                        </div>
+                    </div>
+                    <div className="le-field">
+                        <span>
+                            {t(
+                                accounting.state === 'unconfirmed'
+                                    ? 'Fiscal year start month'
+                                    : accounting.state === 'projected'
+                                      ? 'Projected accounting year'
+                                      : 'Current accounting year',
+                            )}
+                        </span>
+                        <div className="le-accounting-value">
+                            <strong>
+                                {accounting.current
+                                    ? `${f.date(accounting.current.start)} – ${f.date(accounting.current.end)}`
+                                    : accounting.state === 'unconfirmed'
+                                      ? t(
+                                            MONTHS[
+                                                selected.fiscal_year_start_month -
+                                                    1
+                                            ],
+                                        )
+                                      : t('Fiscal year not recorded')}
+                            </strong>
+                            {accounting.state === 'unconfirmed' && (
+                                <small>
+                                    {t('Accounting year not confirmed')}
+                                </small>
+                            )}
+                            {calendarsHref && (
+                                <Link href={calendarsHref}>
+                                    {t('View calendars')}
+                                </Link>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            </Panel>
 
             <div className="le-actions">
                 {selected.is_primary ? (

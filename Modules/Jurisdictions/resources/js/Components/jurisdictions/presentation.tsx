@@ -1,6 +1,6 @@
 import { type Translate, msg } from '@/lib/i18n';
 import { BookOpen, Globe2, Landmark } from 'lucide-react';
-import { StatusChip } from '@/components/v11/Controls';
+import { StatusChip } from '@/components/design-system/Controls';
 
 export function packChip(t: Translate, pack: { status: string }) {
     if (pack.status === 'needs_setup') {

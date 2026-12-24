@@ -5,7 +5,7 @@ import {
     type FinancePageProps,
 } from '../../Components/finance/FinanceFrame';
 import { usePage } from '@inertiajs/react';
-import { FinancialConfigurationReview } from '@/components/v11/FinancialConfigurationReview';
+import { FinancialConfigurationReview } from '@/components/design-system/FinancialConfigurationReview';
 import {
     closeReviewTarget,
     reviewTarget,

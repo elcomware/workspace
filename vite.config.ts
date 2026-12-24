@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import inertia from '@inertiajs/vite';
 import { wayfinder } from '@laravel/vite-plugin-wayfinder';
 import tailwindcss from '@tailwindcss/vite';
@@ -6,6 +7,14 @@ import laravel from 'laravel-vite-plugin';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 
 export default defineConfig({
+    resolve: {
+        alias: {
+            '@styles': fileURLToPath(
+                new URL('./resources/css', import.meta.url),
+            ),
+            '@Modules': fileURLToPath(new URL('./Modules', import.meta.url)),
+        },
+    },
     plugins: lazyPlugins(() => [
         laravel({
             input: [

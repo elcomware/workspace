@@ -1,4 +1,4 @@
-import { ElcomwareLogo } from '@/components/v11/ElcomwareLogo';
+import { ElcomwareLogo } from '@/components/design-system/ElcomwareLogo';
 import { useState } from 'react';
 import {
     ArrowLeft,

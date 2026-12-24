@@ -6,6 +6,8 @@ Each folder in `Modules/` is one business area. **A module never imports another
 `use Modules\Other\...`, no TypeScript import from `Modules/Other/...`, no CSS from another module.
 `tests/Unit/ModuleIsolationTest.php` and `php scripts/agent/xmod.php` (must print `0 refs`) enforce it.
 
+Keep local imports shallow. Use `@/` for shared JavaScript and TypeScript, `@styles/` for shared CSS, and `@Modules/<OwningModule>/resources/css/` for a module's own styles. Never use the last alias to import another module's resources. Aliases resolve to the same files during the client and SSR builds; they do not change bundling or dependency boundaries.
+
 When module A needs data or an action from module B, use a **contract**:
 
 1. Write an interface in `app/Contracts/<B's area>/`, with a `#[Bind(Null...::class)]` attribute

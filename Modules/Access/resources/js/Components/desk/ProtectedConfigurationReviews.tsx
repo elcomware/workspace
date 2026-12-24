@@ -1,5 +1,5 @@
-import { Panel } from '@/components/v11/Panel';
-import { StatusChip } from '@/components/v11/Controls';
+import { Panel } from '@/components/design-system/Panel';
+import { StatusChip } from '@/components/design-system/Controls';
 import { reviewTargetHref } from '@/lib/configuration-review-target';
 import { useT } from '@/lib/i18n';
 import { Link } from '@inertiajs/react';

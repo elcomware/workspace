@@ -1,7 +1,7 @@
 import { usePage } from '@inertiajs/react';
-import { Button } from '@/components/v11/Button';
-import { Panel } from '@/components/v11/Panel';
-import { PersonAvatar } from '@/components/v11/PersonAvatar';
+import { Button } from '@/components/design-system/Button';
+import { Panel } from '@/components/design-system/Panel';
+import { PersonAvatar } from '@/components/design-system/PersonAvatar';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import {
@@ -13,7 +13,7 @@ import {
     UsersRound,
 } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
-import { DataTable } from '@/components/v11/DataTable';
+import { DataTable } from '@/components/design-system/DataTable';
 import { field } from '@/lib/form';
 import { Hiring } from './Hiring';
 import { Onboarding, OnboardingSummary } from './Onboarding';
@@ -26,7 +26,7 @@ import {
     type Ctx,
     type Employee,
 } from './people-model';
-import { actionIcons } from '@/components/v11/actionIcons';
+import { actionIcons } from '@/components/design-system/actionIcons';
 
 export function PeopleDesk({ c, view }: { c: Ctx; view: string }) {
     const person =

@@ -3,15 +3,18 @@ import { useT } from '@/lib/i18n';
 import { router } from '@inertiajs/react';
 import { Paperclip, Plus, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Button } from '@/components/v11/Button';
-import { Combobox, MemberPicker } from '@/components/v11/Controls';
-import { DateField } from '@/components/v11/DateField';
-import { HelpTip } from '@/components/v11/HelpTip';
-import { MediaPicker, type PickedMedia } from '@/components/v11/MediaPicker';
-import { Panel } from '@/components/v11/Panel';
-import { PersonChip } from '@/components/v11/PersonChip';
-import { Slider } from '@/components/v11/Slider';
-import { SegmentMeter } from '@/components/v11/charts';
+import { Button } from '@/components/design-system/Button';
+import { Combobox, MemberPicker } from '@/components/design-system/Controls';
+import { DateField } from '@/components/design-system/DateField';
+import { HelpTip } from '@/components/design-system/HelpTip';
+import {
+    MediaPicker,
+    type PickedMedia,
+} from '@/components/design-system/MediaPicker';
+import { Panel } from '@/components/design-system/Panel';
+import { PersonChip } from '@/components/design-system/PersonChip';
+import { Slider } from '@/components/design-system/Slider';
+import { SegmentMeter } from '@/components/design-system/charts';
 import { KrCheckinSparkline } from './KrCheckinSparkline';
 import { StatusPill } from './StatusPill';
 import {

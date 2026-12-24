@@ -79,7 +79,7 @@ imports Sales or Finance).
   the section in the editor as "Needs real content" and hides it on the public site.
 - Prices come only from Catalogue; no hard-coded prices.
 - Every page works in English and French; no text hard-coded in components (CMS or translation files).
-- The public site uses the brand look (`resources/css/v11/site/…`), lively and image-rich, with real
+- The public site uses the brand look (`resources/css/site/…`), lively and image-rich, with real
   photos from the media library; mobile first (most visitors are on phones).
 - Accessibility: proper headings, alt text from the media library, contrast, keyboard use, forms with
   clear errors.

@@ -4,30 +4,30 @@
 
 @import 'tw-animate-css';
 
-/* prototype-v11 design system cascade */
-@import './v11/ua-defaults.css';
-@import './v11/tokens.css';
-@import './v11/cuts.css';
-@import './v11/palette.css';
-@import './v11/brand.css';
-@import './v11/shell.css';
-@import './v11/dashboard.css';
-@import './v11/day-plan.css';
-@import './v11/task-forms.css';
-@import '../../Modules/Documents/resources/css/letterhead.css';
-@import './v11/suite.css';
-@import './v11/table.css';
-@import './v11/help-tip.css';
-@import './v11/editor-tabs.css';
-@import './v11/board-cards.css';
-@import './v11/preview-frame.css';
-@import './v11/rich-editor.css';
-@import './v11/account.css';
-@import './v11/contact.css';
-@import './v11/light.css';
-@import './v11/finish.css';
-@import './v11/shell-refine.css';
-@import './v11/primitives.css';
+/* Shared design system cascade */
+@import './design-system/ua-defaults.css';
+@import './design-system/tokens.css';
+@import './design-system/cuts.css';
+@import './design-system/palette.css';
+@import './design-system/brand.css';
+@import './design-system/shell.css';
+@import './design-system/dashboard.css';
+@import './design-system/day-plan.css';
+@import './design-system/task-forms.css';
+@import './site/letterhead.css';
+@import './design-system/suite.css';
+@import './design-system/table.css';
+@import './design-system/help-tip.css';
+@import './design-system/editor-tabs.css';
+@import './design-system/board-cards.css';
+@import './design-system/preview-frame.css';
+@import './design-system/rich-editor.css';
+@import './design-system/account.css';
+@import './design-system/contact.css';
+@import './design-system/light.css';
+@import './design-system/finish.css';
+@import './design-system/shell-refine.css';
+@import './design-system/primitives.css';
 
 @source '../views';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';

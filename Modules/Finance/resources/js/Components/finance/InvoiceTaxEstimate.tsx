@@ -1,7 +1,7 @@
-import { Button } from '@/components/v11/Button';
-import { StatusChip } from '@/components/v11/Controls';
-import { FinancialConfigurationReview } from '@/components/v11/FinancialConfigurationReview';
-import { HelpTip } from '@/components/v11/HelpTip';
+import { Button } from '@/components/design-system/Button';
+import { StatusChip } from '@/components/design-system/Controls';
+import { FinancialConfigurationReview } from '@/components/design-system/FinancialConfigurationReview';
+import { HelpTip } from '@/components/design-system/HelpTip';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { usePage } from '@inertiajs/react';
@@ -18,7 +18,7 @@ import {
     type Treatment,
 } from './ReviewedTaxEstimate';
 import { createPortal } from 'react-dom';
-import '../../../css/invoice-tax-estimate.css';
+import '@Modules/Finance/resources/css/invoice-tax-estimate.css';
 
 type Provenance = 'synthetic' | 'unverified';
 type Policy = {

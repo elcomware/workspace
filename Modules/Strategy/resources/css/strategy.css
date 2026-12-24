@@ -1,8 +1,8 @@
 /* Direction workspace layout & domain-specific rules only.
    Buttons, Panels, PersonAvatar, PersonChip, Combobox, MemberPicker, HelpTip,
    DataTable, SplitPane, CollapsibleTree, Gantt, HeatMap and charts come from
-   resources/js/components/v11/*.
-   Tokens only (resources/css/v11/tokens.css). Sentence case (no uppercase). */
+   resources/js/components/design-system/*.
+   Tokens only (resources/css/design-system/tokens.css). Sentence case (no uppercase). */
 
 .dir-root {
     min-width: 0;
@@ -1057,7 +1057,7 @@ button.dir-feed-row:hover {
     container: direction-overview / inline-size;
 }
 
-.dir-overview-head {
+.dir-overview-columns {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
@@ -1084,17 +1084,65 @@ button.dir-feed-row:hover {
 }
 
 @container direction-overview (min-width: 48rem) {
-    .dir-overview-head {
-        grid-template-columns: minmax(0, min(42%, 27rem)) minmax(0, 1fr);
+    .dir-overview-columns {
+        grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
     }
 }
 
-.dir-overview .dir-bento {
-    align-items: start;
+.dir-overview-main,
+.dir-overview-side {
+    display: grid;
+    gap: 0.75rem;
+    min-width: 0;
+    align-content: start;
 }
 
-.dir-overview .dir-bento > * {
+.dir-overview-main > *,
+.dir-overview-side > * {
     min-inline-size: 0;
+}
+
+.dir-overview .dir-kpis {
+    align-items: stretch;
+}
+
+.dir-overview .dir-kpi-period {
+    align-content: start;
+}
+
+.dir-overview .dir-kpi-period strong {
+    font-size: var(--fs-xl);
+}
+
+.dir-overview .dir-kpi-period .vz-segs {
+    width: 100%;
+}
+
+.dir-watch-progress {
+    display: grid;
+    min-width: 5rem;
+    gap: 0.2rem;
+    font-size: var(--fs-xs);
+}
+
+.dir-overview-watch .dir-feed-row {
+    align-items: center;
+}
+
+@container direction-overview (max-width: 25rem) {
+    .dir-overview-watch .dir-feed-row {
+        flex-wrap: wrap;
+    }
+
+    .dir-overview-watch .dir-feed-main {
+        flex-basis: calc(100% - 2rem);
+    }
+}
+
+@container direction-overview (max-width: 20rem) {
+    .dir-overview .dir-kpis {
+        grid-template-columns: 1fr;
+    }
 }
 
 .dir-overview .dir-feed,
@@ -1103,8 +1151,8 @@ button.dir-feed-row:hover {
 }
 
 .dir-overview .dir-decision-row {
-    background: var(--ws-softer);
-    box-shadow: var(--cut-well);
+    background: var(--surface);
+    box-shadow: var(--cut-hairline-h);
 }
 
 .dir-overview .dir-decision-row .dir-feed-main {
@@ -1424,4 +1472,456 @@ button.dir-feed-row:hover {
     display: block;
     color: var(--quiet);
     font-weight: normal;
+}
+
+/* Keep Strategy context and its plan selector together above the local tabs. */
+.dir-page-head-horizontal {
+    align-items: center;
+}
+.dir-page-head-horizontal .dir-head-title {
+    flex: 1 1 24rem;
+}
+.dir-heading-context {
+    flex-basis: 100%;
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+    font-weight: 550;
+}
+.dir-page-head-horizontal .dir-head-title h1 {
+    font-size: var(--fs-2xl);
+}
+.dir-page-head-horizontal .dir-row-actions {
+    justify-content: flex-end;
+}
+@media (max-width: 768px) {
+    .dir-page-head-horizontal .dir-row-actions {
+        justify-content: flex-start;
+    }
+}
+
+.dir-overview .v-panel {
+    padding: 0.65rem 0.75rem;
+    gap: 0.55rem;
+}
+.dir-overview .v-panel-head h2 {
+    margin: 0;
+}
+.dir-overview .dir-feed-row,
+.dir-overview .dir-decision-row {
+    padding: 0.35rem 0.55rem;
+    gap: 0.45rem;
+}
+.dir-overview .dir-feed {
+    gap: 0.3rem;
+}
+.dir-overview .dir-persp-row {
+    gap: 0.5rem;
+}
+@container direction-overview (max-width: 47.99rem) {
+    .dir-overview-main,
+    .dir-overview-side {
+        display: contents;
+    }
+    .dir-overview .dir-kpis {
+        order: 1;
+    }
+    .dir-overview-decisions {
+        order: 2;
+    }
+    .dir-overview-watch {
+        order: 3;
+    }
+    .dir-overview-perspectives {
+        order: 4;
+    }
+    .dir-overview-checkins {
+        order: 5;
+    }
+    .dir-overview .dir-company-quotes {
+        order: 6;
+    }
+}
+
+/* Strategy overview: chiseled but quiet, with semantic metric colours and a
+   continuous, readable hierarchy rather than a stack of nested wells. */
+.dir-page-head-horizontal {
+    padding: 0.2rem 0 0.35rem;
+}
+.dir-page-head-horizontal .dir-head-title h1 {
+    font-size: var(--fs-3xl);
+    font-weight: 680;
+    line-height: 1.15;
+}
+.dir-heading-context {
+    margin-block-end: 0.1rem;
+    font-size: var(--fs-sm);
+}
+.dir-overview .dir-kpis {
+    gap: 0.65rem;
+}
+.dir-overview .dir-kpis > .dir-overview-metric {
+    display: grid;
+    grid-template-columns: 2.8rem minmax(0, 1fr);
+    align-items: start;
+    gap: 0.65rem;
+    min-height: 6.1rem;
+    padding: 0.8rem;
+    min-width: 0;
+    background: var(--surface);
+    box-shadow: var(--cut-frame);
+    border-radius: var(--r-md);
+    color: var(--ink);
+    text-decoration: none;
+}
+.dir-overview .dir-overview-metric:hover {
+    background: var(--field);
+}
+.dir-metric-icon {
+    display: grid;
+    place-items: center;
+    block-size: 2.8rem;
+    inline-size: 2.8rem;
+    color: var(--dir-metric-color);
+    border-radius: var(--r-sm);
+    background: color-mix(in srgb, var(--dir-metric-color) 13%, var(--surface));
+}
+.dir-metric-content {
+    min-width: 0;
+    display: grid;
+    gap: 0.3rem;
+}
+.dir-metric-content .dir-eyebrow {
+    font-size: var(--fs-sm);
+    color: var(--ink);
+    font-weight: 550;
+    overflow-wrap: anywhere;
+}
+.dir-metric-value {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.15rem 0.4rem;
+    font-variant-numeric: tabular-nums;
+}
+.dir-metric-value strong {
+    font-size: var(--fs-2xl);
+    line-height: 1.12;
+    font-weight: 650;
+}
+.dir-metric-value small,
+.dir-metric-meter small {
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+}
+.dir-metric-meter {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.55rem;
+}
+.dir-overview .vz-segs-continuous {
+    block-size: 0.45rem;
+}
+.dir-overview .dir-feed {
+    gap: 0;
+}
+.dir-overview .dir-feed-row,
+.dir-overview .dir-decision-row {
+    background: transparent;
+    box-shadow: none;
+    border-radius: 0;
+    border-block-end: 1px solid var(--rule);
+    padding: 0.6rem 0;
+    gap: 0.5rem;
+}
+.dir-overview .dir-feed-row:last-child,
+.dir-overview .dir-decision-row:last-child {
+    border-block-end: 0;
+}
+.dir-overview button.dir-feed-row:hover {
+    background: var(--field);
+    box-shadow: none;
+}
+.dir-overview .dir-feed-main {
+    gap: 0.15rem;
+}
+.dir-overview .dir-feed-main strong {
+    font-weight: 610;
+}
+.dir-overview .dir-decision-row {
+    flex-wrap: nowrap;
+}
+.dir-overview .dir-decision-row .dir-feed-main {
+    flex: 1 1 0;
+}
+.dir-overview .dir-decision-row .dir-row-actions {
+    gap: 0.4rem;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: flex-end;
+}
+.dir-overview .dir-decision-row .v-button {
+    min-inline-size: 2rem;
+}
+.dir-overview .dir-watch-heading,
+.dir-overview .dir-watch-row {
+    display: grid;
+    grid-template-columns: minmax(0, 2.2fr) minmax(3.7rem, 0.7fr) minmax(
+            4.5rem,
+            1fr
+        ) minmax(4.5rem, auto);
+    align-items: center;
+    gap: 0.55rem;
+}
+.dir-watch-heading {
+    font-size: var(--fs-xs);
+    color: var(--quiet);
+    border-block-end: 1px solid var(--rule);
+    padding-block: 0.4rem;
+    font-weight: 600;
+}
+.dir-watch-item {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-inline-size: 0;
+}
+.dir-watch-type {
+    font-size: var(--fs-xs);
+    color: var(--quiet);
+}
+.dir-overview .dir-watch-progress {
+    min-inline-size: 0;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+}
+.dir-overview .dir-watch-progress .vz-segs {
+    grid-column: 1;
+    grid-row: 1;
+}
+.dir-overview .dir-watch-progress strong {
+    grid-column: 2;
+    font-weight: 550;
+}
+.dir-overview .dir-persp-list {
+    gap: 0;
+}
+.dir-overview .dir-persp-row {
+    grid-template-columns: 2rem minmax(0, 1fr) minmax(5rem, 0.95fr) minmax(
+            2.4rem,
+            auto
+        );
+    padding-block: 0.35rem;
+    gap: 0.45rem;
+}
+.dir-persp-icon {
+    display: grid;
+    place-items: center;
+}
+.dir-overview .dir-persp-name small {
+    line-height: 1.2;
+}
+.dir-overview .dir-mvv-strip {
+    gap: 0.7rem 1.2rem;
+}
+.dir-overview .dir-mvv-col + .dir-mvv-col {
+    border-inline-start: 1px solid var(--rule);
+    padding-inline-start: 0.9rem;
+}
+@container direction-overview (max-width: 71rem) {
+    .dir-overview .dir-decision-row .dir-row-actions {
+        flex-direction: column;
+    }
+}
+@container direction-overview (max-width: 35rem) {
+    .dir-overview .dir-watch-heading {
+        display: none;
+    }
+    .dir-overview .dir-watch-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .dir-overview .dir-watch-row > :first-child {
+        grid-column: 1 / -1;
+    }
+    .dir-overview .dir-watch-progress {
+        grid-column: 1;
+        grid-row: 3;
+    }
+    .dir-overview .dir-watch-row > :last-child {
+        grid-column: 2;
+        grid-row: 2 / 4;
+    }
+    .dir-overview .dir-persp-row {
+        grid-template-columns: 2rem minmax(0, 1fr) auto;
+    }
+    .dir-overview .dir-persp-row .vz-segs {
+        grid-column: 2;
+        grid-row: 2;
+    }
+    .dir-overview .dir-persp-row > b {
+        grid-column: 3;
+        grid-row: 1 / 3;
+    }
+    .dir-overview .dir-mvv-col + .dir-mvv-col {
+        border-inline-start: 0;
+        border-block-start: 1px solid var(--rule);
+        padding-inline-start: 0;
+        padding-block-start: 0.5rem;
+    }
+    .dir-overview .dir-kpis > .dir-overview-metric {
+        grid-template-columns: 2rem minmax(0, 1fr);
+        gap: 0.45rem;
+        padding: 0.6rem;
+    }
+    .dir-metric-icon {
+        inline-size: 2rem;
+        block-size: 2rem;
+    }
+}
+
+/* Keep the approved worklist density: the action stays in the panel header. */
+.dir-overview .v-panel-head h2 {
+    font-size: var(--fs-xl);
+    line-height: 1.2;
+    margin: 0;
+}
+.dir-overview .dir-feed-row,
+.dir-overview .dir-decision-row {
+    padding-block: 0.35rem;
+}
+.dir-overview .dir-persp-row {
+    padding-block: 0.28rem;
+}
+.dir-overview .dir-persp-name {
+    gap: 0.05rem;
+}
+.dir-overview .dir-persp-name small {
+    font-size: var(--fs-2xs);
+}
+.dir-overview .dir-metric-meter .vz-segs-continuous,
+.dir-overview .dir-persp-row .vz-segs-continuous {
+    block-size: 0.65rem;
+}
+
+/* One context line, no duplicated headline or tiny decorative period badge. */
+.dir-page-head-horizontal {
+    padding: 0;
+}
+.dir-page-head-horizontal .dir-head-title {
+    flex: 1 1 32rem;
+    align-items: center;
+}
+.dir-page-head-horizontal .dir-heading-context {
+    flex-basis: auto;
+    margin: 0;
+    font-size: var(--fs-sm);
+    color: var(--quiet);
+}
+.dir-plan-meta {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--control-h);
+    font-size: var(--fs-sm);
+    color: var(--quiet);
+    overflow-wrap: anywhere;
+}
+.dir-overview .dir-overview-ontrack .dir-feed-row {
+    padding-block: 0.25rem;
+}
+.dir-overview .dir-persp-row {
+    padding-block: 0.25rem;
+}
+.dir-overview .dir-persp-name small {
+    font-size: var(--fs-xs);
+}
+@container direction-overview (max-width: 47.99rem) {
+    .dir-overview .dir-overview-ontrack {
+        order: 7;
+    }
+}
+
+/* Paired rows keep status lists aligned; recent check-ins follow them. */
+@container direction-overview (min-width: 48rem) {
+    .dir-overview-columns {
+        grid-template-areas:
+            'metrics decisions'
+            'watch ontrack'
+            'perspectives checkins';
+        align-items: stretch;
+    }
+    .dir-overview-main,
+    .dir-overview-side {
+        display: contents;
+    }
+    .dir-overview .dir-kpis {
+        grid-area: metrics;
+    }
+    .dir-overview-decisions {
+        grid-area: decisions;
+    }
+    .dir-overview-watch {
+        grid-area: watch;
+    }
+    .dir-overview-ontrack {
+        grid-area: ontrack;
+    }
+    .dir-overview-perspectives {
+        grid-area: perspectives;
+    }
+    .dir-overview-checkins {
+        grid-area: checkins;
+    }
+}
+@container direction-overview (max-width: 47.99rem) {
+    .dir-overview .dir-overview-ontrack {
+        order: 4;
+    }
+    .dir-overview-perspectives {
+        order: 5;
+    }
+    .dir-overview-checkins {
+        order: 6;
+    }
+}
+.dir-overview .dir-overview-ontrack .dir-feed-row {
+    padding-block: 0.45rem;
+}
+.dir-quoted-totals {
+    display: grid;
+    gap: 0.4rem;
+}
+.dir-quoted-totals > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    border-block-end: 1px solid var(--rule);
+    padding-block: 0.5rem;
+}
+.dir-quoted-totals dt {
+    display: grid;
+    gap: 0.15rem;
+}
+.dir-quoted-totals dd {
+    margin: 0;
+}
+
+/* Keep the paired layout within the same compact first-view footprint. */
+.dir-overview-columns,
+.dir-stack.dir-overview {
+    gap: 0.6rem;
+}
+.dir-overview .v-panel {
+    padding-block: 0.5rem;
+}
+.dir-overview .dir-decision-row,
+.dir-overview .dir-feed-row {
+    padding-block: 0.25rem;
+}
+.dir-overview .dir-overview-ontrack .dir-feed-row {
+    padding-block: 0.35rem;
+}
+.dir-overview .dir-persp-row {
+    padding-block: 0.2rem;
 }

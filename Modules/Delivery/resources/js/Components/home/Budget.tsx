@@ -1,12 +1,16 @@
 import { useFormat } from '@/lib/format';
-import { SectionAction } from '@/components/v11/WorkspaceNav';
-import { Button } from '@/components/v11/Button';
-import { Panel } from '@/components/v11/Panel';
-import { Editor } from '@/components/v11/OperationsKit';
+import { SectionAction } from '@/components/design-system/WorkspaceNav';
+import { Button } from '@/components/design-system/Button';
+import { Panel } from '@/components/design-system/Panel';
+import { Editor } from '@/components/design-system/OperationsKit';
 import { toast } from 'sonner';
-import { Combobox, InlineText, saveWithUndo } from '@/components/v11/Controls';
+import {
+    Combobox,
+    InlineText,
+    saveWithUndo,
+} from '@/components/design-system/Controls';
 import { useState } from 'react';
-import { DataTable } from '@/components/v11/DataTable';
+import { DataTable } from '@/components/design-system/DataTable';
 import { cash, type Selected, type Performance } from './model';
 import './budget.css';
 function Spending({ m, end }: { m: Performance; end: string }) {

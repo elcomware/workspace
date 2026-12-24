@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import { CalendarDays, FileText } from 'lucide-react';
 import { router } from '@inertiajs/react';
-import { Button } from '@/components/v11/Button';
-import { Combobox } from '@/components/v11/Controls';
-import { DateField } from '@/components/v11/DateField';
-import { DataTable } from '@/components/v11/DataTable';
-import { actionIcons } from '@/components/v11/actionIcons';
+import { Button } from '@/components/design-system/Button';
+import { Combobox } from '@/components/design-system/Controls';
+import { DateField } from '@/components/design-system/DateField';
+import { DataTable } from '@/components/design-system/DataTable';
+import { actionIcons } from '@/components/design-system/actionIcons';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { financeSummary } from '../../lib/finance-summary';

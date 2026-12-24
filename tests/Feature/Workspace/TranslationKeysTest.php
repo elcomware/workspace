@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\CmsPreviewTranslations;
 use App\Support\JurisdictionLabels;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\File;
@@ -40,14 +41,15 @@ it('ships English and French for the words on the converted screens', function (
         $root.'/Modules/People/resources/js/Components/people/Hiring.tsx',
         $root.'/Modules/Finance/resources/js/Components/finance/PeriodsSection.tsx',
         $root.'/Modules/Communications/resources/js/Pages/communications/index.tsx',
-        $root.'/resources/js/components/v11/DataTable.tsx',
-        $root.'/resources/js/components/v11/CollapsibleTree.tsx',
-        $root.'/resources/js/components/v11/BoardCards.tsx',
-        $root.'/resources/js/components/v11/charts.tsx',
-        $root.'/resources/js/components/v11/RichEditor.tsx',
-        $root.'/resources/js/components/v11/PreviewFrame.tsx',
-        $root.'/resources/js/components/v11/ZoomControl.tsx',
-        $root.'/resources/js/components/v11/DateField.tsx',
+        $root.'/resources/js/components/design-system/DataTable.tsx',
+        $root.'/resources/js/components/design-system/CollapsibleTree.tsx',
+        $root.'/resources/js/components/design-system/CMS.tsx',
+        $root.'/resources/js/components/design-system/BoardCards.tsx',
+        $root.'/resources/js/components/design-system/charts.tsx',
+        $root.'/resources/js/components/design-system/RichEditor.tsx',
+        $root.'/resources/js/components/design-system/PreviewFrame.tsx',
+        $root.'/resources/js/components/design-system/ZoomControl.tsx',
+        $root.'/resources/js/components/design-system/DateField.tsx',
         $root.'/app/Support/JurisdictionLabels.php',
         $root.'/app/Support/Numbering/NumberPattern.php',
         $root.'/app/Support/Numbering/NumberingSchemes.php',
@@ -122,4 +124,20 @@ it('keeps the trial balance empty-state instruction aligned with the checkbox la
         $catalog = File::json(lang_path($locale.'.json'));
         expect($catalog['No account has activity yet. Turn off “Hide empty accounts” to see the whole chart.'])->toContain($catalog['Hide empty accounts']);
     }
+});
+
+it('localizes shared content editor controls and validation messages', function () {
+    $source = file_get_contents(resource_path('js/components/design-system/CMS.tsx'));
+    expect($source)->toContain("t('Summary')", "t('Draft and publication help')", "'Complete the :field in :language before publishing.'", "'Remove this content from the site and keep your edits as a draft?'");
+    expect($source)->not->toContain('aria-label="Preview source"', "'Complete the ' +");
+});
+
+it('ships only a small canonical target-language preview map for the shared editor', function () {
+    $preview = CmsPreviewTranslations::both();
+    expect($preview['en'])->toHaveCount(7)
+        ->and($preview['fr'])->toHaveCount(7)
+        ->and($preview['en']['Untitled'])->toBe('Untitled')
+        ->and($preview['fr']['Untitled'])->toBe('Sans titre')
+        ->and($preview['fr']['Studio journal'])->toBe('Journal du studio')
+        ->and($preview['fr'])->not->toHaveKey('Trial balance');
 });

@@ -2,12 +2,12 @@ import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { Head, router, Link } from '@inertiajs/react';
 import { useState } from 'react';
-import { Button } from '@/components/v11/Button';
-import { Panel } from '@/components/v11/Panel';
-import { PersonAvatar } from '@/components/v11/PersonAvatar';
-import { Combobox, StatusChip } from '@/components/v11/Controls';
-import { DateField } from '@/components/v11/DateField';
-import { Editor } from '@/components/v11/OperationsKit';
+import { Button } from '@/components/design-system/Button';
+import { Panel } from '@/components/design-system/Panel';
+import { PersonAvatar } from '@/components/design-system/PersonAvatar';
+import { Combobox, StatusChip } from '@/components/design-system/Controls';
+import { DateField } from '@/components/design-system/DateField';
+import { Editor } from '@/components/design-system/OperationsKit';
 import { ProjectBrandingEditor } from '../../Components/ProjectBrandingEditor';
 import './spaces.css';
 function field(data: FormData, key: string) {

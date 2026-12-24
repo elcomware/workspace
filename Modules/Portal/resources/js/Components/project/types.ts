@@ -1,4 +1,4 @@
-import type { News, NewsRef } from '@/components/v11/ProjectNews';
+import type { News, NewsRef } from '@/components/design-system/ProjectNews';
 import type { Invoice } from '../billingDocument';
 import type { Summary } from '../ClientShell';
 import type { Updates } from '../ProjectUpdates';

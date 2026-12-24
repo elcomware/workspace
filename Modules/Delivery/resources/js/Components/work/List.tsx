@@ -1,9 +1,12 @@
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
-import { tableVisit } from '@/components/v11/tableVisit';
+import { tableVisit } from '@/components/design-system/tableVisit';
 import { usePage } from '@inertiajs/react';
 import { TaskStatus, TaskOwner, TaskPriority } from './TaskFields';
-import { DataTable, type DataColumn } from '@/components/v11/DataTable';
+import {
+    DataTable,
+    type DataColumn,
+} from '@/components/design-system/DataTable';
 import { groups, type Row, type ViewProps } from './model';
 
 export function List(p: ViewProps) {

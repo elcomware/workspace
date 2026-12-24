@@ -2,11 +2,19 @@ import { usePage } from '@inertiajs/react';
 import { submissionHeaders } from '../lib/submission';
 import { useEffect, useState, useRef, type SubmitEvent } from 'react';
 import type { Job } from '../lib/model';
-import { careerText } from '../lib/careersText';
+import { useT, type Translate } from '@/lib/i18n';
 import { Glyph } from './Glyph';
 
 type Posting = Omit<Job, 'status'>;
-type Translator = ReturnType<typeof careerText>;
+type Translator = Translate;
+
+// OpenVacancy seeds this standard sequence. Other hiring stages are authored
+// labels and must remain as the organisation entered them.
+function stageLabels(role: Posting, t: Translator) {
+    return role.standardStages
+        ? role.stages.map((stage) => t(stage))
+        : role.stages;
+}
 
 function RoleFacts({ role, t }: { role: Posting; t: Translator }) {
     return (
@@ -14,13 +22,13 @@ function RoleFacts({ role, t }: { role: Posting; t: Translator }) {
             {role.unit && (
                 <span>
                     <Glyph name="briefcase" size={17} />
-                    {t(role.unit)}
+                    {role.unit}
                 </span>
             )}
             {role.location && (
                 <span>
                     <Glyph name="map" size={17} />
-                    {t(role.location)}
+                    {role.location}
                 </span>
             )}
             <span>
@@ -177,14 +185,8 @@ function requestedJob(url: string) {
     return new URL(url, 'http://localhost').searchParams.get('job') || '';
 }
 
-export function OpenRoles({
-    lang,
-    publicPage = false,
-}: {
-    lang: 'en' | 'fr';
-    publicPage?: boolean;
-}) {
-    const t = careerText(lang);
+export function OpenRoles({ publicPage = false }: { publicPage?: boolean }) {
+    const { t } = useT();
     const { props, url } = usePage<{ vacancies: Posting[] }>();
     const jobs = props.vacancies;
     const [choice, setChoice] = useState(() =>
@@ -228,15 +230,13 @@ export function OpenRoles({
 
     const matches = jobs?.filter((j) =>
         [j.title, j.unit, j.location].some((text) =>
-            t(text)
-                .toLocaleLowerCase()
-                .includes(query.trim().toLocaleLowerCase()),
+            text.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
         ),
     );
     const title = applied
         ? t('Application received')
         : role
-          ? t(role.title)
+          ? role.title
           : t('Open positions');
     return (
         <section className="vac-board" aria-labelledby="vac-title">
@@ -259,7 +259,7 @@ export function OpenRoles({
                 <div className="vac-card vac-result" role="status">
                     <Glyph name="check" size={36} />
                     <div>
-                        <h3>{t(applied)}</h3>
+                        <h3>{applied}</h3>
                         <p>
                             {t(
                                 'The hiring team can now review your application.',
@@ -288,23 +288,23 @@ export function OpenRoles({
                         {role.description
                             .split(/\n\s*\n/)
                             .map((paragraph, i) => (
-                                <p key={i}>{t(paragraph.trim())}</p>
+                                <p key={i}>{paragraph.trim()}</p>
                             ))}
                         <h3>{t('What we look for')}</h3>
                         <ul>
                             {role.criteria.map((item, i) => (
                                 <li key={i}>
                                     <Glyph name="check" size={18} />
-                                    {t(item)}
+                                    {item}
                                 </li>
                             ))}
                         </ul>
                         <h3>{t('Interview stages')}</h3>
                         <ol>
-                            {role.stages.map((item, i) => (
+                            {stageLabels(role, t).map((item, i) => (
                                 <li key={i}>
                                     <span>{i + 1}</span>
-                                    {t(item)}
+                                    {item}
                                 </li>
                             ))}
                         </ol>
@@ -358,26 +358,18 @@ export function OpenRoles({
                     {matches?.map((job) => (
                         <article key={job.id} className="vac-card vac-listing">
                             <div>
-                                <h3>{t(job.title)}</h3>
+                                <h3>{job.title}</h3>
                                 <RoleFacts role={job} t={t} />
                                 <p>
-                                    {t(
-                                        job.description
-                                            .split(/\n\s*\n/)[0]
-                                            .trim(),
-                                    )}
+                                    {job.description.split(/\n\s*\n/)[0].trim()}
                                 </p>
                             </div>
                             <button
                                 type="button"
                                 className="vac-primary"
-                                aria-label={
-                                    lang === 'fr'
-                                        ? 'Voir le poste de ' +
-                                          t(job.title) +
-                                          ' et postuler'
-                                        : 'View ' + job.title + ' and apply'
-                                }
+                                aria-label={t('View :role and apply', {
+                                    role: job.title,
+                                })}
                                 onClick={() => select(job.id)}
                             >
                                 <Glyph name="pen" size={18} />

@@ -1,12 +1,12 @@
 import { Link, router } from '@inertiajs/react';
 import { ArrowRight, Link2, Unlink2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { Button } from '@/components/v11/Button';
-import { Panel } from '@/components/v11/Panel';
+import { Button } from '@/components/design-system/Button';
+import { Panel } from '@/components/design-system/Panel';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { financeUrl } from './books';
-import '../../../css/bank-transaction-match.css';
+import '@Modules/Finance/resources/css/bank-transaction-match.css';
 
 export type BankMatchRow = {
     id: number;

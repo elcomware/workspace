@@ -1,17 +1,17 @@
 import { useFormat } from '@/lib/format';
 import { Head, router, usePage, usePoll } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
-import { Button } from '@/components/v11/Button';
+import { Button } from '@/components/design-system/Button';
 import { useT } from '@/lib/i18n';
-import { Panel } from '@/components/v11/Panel';
-import { PersonAvatar } from '@/components/v11/PersonAvatar';
+import { Panel } from '@/components/design-system/Panel';
+import { PersonAvatar } from '@/components/design-system/PersonAvatar';
 import {
     SupportThread,
     sentAt,
     type Conversation,
-} from '@/components/v11/SupportThread';
-import { MemberPicker, StatusChip } from '@/components/v11/Controls';
-import { Segmented } from '@/components/v11/charts';
+} from '@/components/design-system/SupportThread';
+import { MemberPicker, StatusChip } from '@/components/design-system/Controls';
+import { Segmented } from '@/components/design-system/charts';
 type Ticket = Conversation & {
     reference?: string | null;
     summary?: string | null;

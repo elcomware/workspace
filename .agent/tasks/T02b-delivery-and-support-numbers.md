@@ -42,7 +42,7 @@ gaps", first. It lists the exact lines. Follow "Lean work" in `board/README.md`.
     - a failed save does not use up a number.
 
 Do not touch: `Modules/Finance/` (another builder), `resources/js/components/workspace/` (the
-sidebar is being rebuilt), `resources/js/components/v11/`.
+sidebar is being rebuilt), `resources/js/components/design-system/`.
 
 ## Finish
 

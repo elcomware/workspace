@@ -1,10 +1,10 @@
-import '../../../css/posted-cash-position.css';
+import '@Modules/Finance/resources/css/posted-cash-position.css';
 import { Link } from '@inertiajs/react';
 import { Link2, Scale, Unlink2, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { Button } from '@/components/v11/Button';
-import { Panel } from '@/components/v11/Panel';
-import { DataTable } from '@/components/v11/DataTable';
+import { Button } from '@/components/design-system/Button';
+import { Panel } from '@/components/design-system/Panel';
+import { DataTable } from '@/components/design-system/DataTable';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import {

@@ -1,15 +1,15 @@
-import { Button } from '@/components/v11/Button';
+import { Button } from '@/components/design-system/Button';
 import { RecordSplit } from './RecordSplit';
-import { StatusChip } from '@/components/v11/Controls';
-import { Segmented } from '@/components/v11/charts';
-import { SectionAction } from '@/components/v11/WorkspaceNav';
+import { StatusChip } from '@/components/design-system/Controls';
+import { Segmented } from '@/components/design-system/charts';
+import { SectionAction } from '@/components/design-system/WorkspaceNav';
 import { useState, useRef, useLayoutEffect } from 'react';
 import { toast } from 'sonner';
 import { update } from './changes';
 import { Panel } from './Panel';
 import { ScrollTools } from './ScrollTools';
 import { path, query, states, url, type Data, type Props } from './model';
-import '../../../css/registers.css';
+import '@Modules/Delivery/resources/css/registers.css';
 
 const short: Record<string, string> = {
     '4.1': 'Charter',

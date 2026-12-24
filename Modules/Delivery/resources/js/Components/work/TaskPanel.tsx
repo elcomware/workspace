@@ -1,9 +1,13 @@
 import { useFormat } from '@/lib/format';
-import { Button } from '@/components/v11/Button';
+import { Button } from '@/components/design-system/Button';
 import { NewTask } from './NewTask';
 import { useState, useEffect, useRef } from 'react';
-import { Combobox, InlineText, saveWithUndo } from '@/components/v11/Controls';
-import { DateField } from '@/components/v11/DateField';
+import {
+    Combobox,
+    InlineText,
+    saveWithUndo,
+} from '@/components/design-system/Controls';
+import { DateField } from '@/components/design-system/DateField';
 import { date } from '../delivery/desk-model';
 import type { Row, ViewProps } from './model';
 import { changeField, TaskOwner, TaskPriority, TaskStatus } from './TaskFields';

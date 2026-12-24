@@ -1,4 +1,4 @@
-import { Button } from '@/components/v11/Button';
+import { Button } from '@/components/design-system/Button';
 import { useT } from '@/lib/i18n';
 import { submissionHeaders } from '@/pages/site/lib/submission';
 import { Copy } from 'lucide-react';

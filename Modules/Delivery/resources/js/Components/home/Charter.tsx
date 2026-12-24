@@ -1,8 +1,8 @@
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
-import { MemberPicker } from '@/components/v11/Controls';
+import { MemberPicker } from '@/components/design-system/Controls';
 import { useState } from 'react';
-import { DateField } from '@/components/v11/DateField';
+import { DateField } from '@/components/design-system/DateField';
 import type { Member } from '../delivery/types';
 
 function Amount({

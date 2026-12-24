@@ -8,11 +8,11 @@ import {
     ClipboardCheck,
     Scale,
 } from 'lucide-react';
-import { HelpTip } from '@/components/v11/HelpTip';
-import { Panel } from '@/components/v11/Panel';
+import { HelpTip } from '@/components/design-system/HelpTip';
+import { Panel } from '@/components/design-system/Panel';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
-import '../../../css/controls-evidence.css';
+import '@Modules/Access/resources/css/controls-evidence.css';
 
 type Evidence = {
     state: 'recorded' | 'missing' | 'unavailable';
@@ -96,7 +96,7 @@ export default function Controls({ evidence, sourceLinks }: Props) {
                 </span>
                 <div>
                     <div className="ctl-title">
-                        <h1>{title}</h1>
+                        <h1 className="ws-overview-title">{title}</h1>
                         <HelpTip label={t('About this register')}>
                             {t(
                                 'Recorded evidence is not a compliance assessment and does not show the current state of every record.',

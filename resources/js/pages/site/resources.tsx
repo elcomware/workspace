@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { cx } from './lib/cx';
 import { ShortHero } from './components/ShortHero';
 import { Glyph } from './components/Glyph';
@@ -6,18 +7,18 @@ import {
     ownLayout,
     type SitePageProps,
 } from './components/SiteLayout';
-import { pageMeta } from './content/titles';
+import { usePageMeta } from './content/titles';
 import { ToolShowcase } from './components/ToolShowcase';
 import { downloads } from './lib/resources';
 import { usePage } from '@inertiajs/react';
 import { downloadRoute, type MediaSlot } from '@/lib/media-slots';
-import '../../../css/v11/site/resources.css';
-import '../../../css/v11/site/showcase.css';
+import '@styles/site/resources.css';
+import '@styles/site/showcase.css';
 export default function ResourcesPage({ lang, path, contact }: SitePageProps) {
     const { mediaSlots } = usePage<{ mediaSlots?: Record<string, MediaSlot> }>()
         .props;
-    const meta = pageMeta(lang, path);
-    const t = (en: string, fr: string) => (lang === 'fr' ? fr : en);
+    const meta = usePageMeta(lang, path);
+    const { t } = useT();
     const href = (slug: string) => '/' + lang + '/' + slug + '/';
 
     return (
@@ -25,21 +26,34 @@ export default function ResourcesPage({ lang, path, contact }: SitePageProps) {
             <div className="wrap resource-library">
                 <ShortHero
                     icon="folder"
-                    eyebrow={t(
-                        'Resource library',
-                        'Bibliothèque de ressources',
-                    )}
-                    title={t(
-                        'Free tools & templates',
-                        'Outils et modèles gratuits',
-                    )}
+                    eyebrow={t('Resource library')}
+                    title={t('Free tools & templates')}
                     description={t(
                         'Start online or download a worksheet to use with your team. No account needed.',
-                        'Commencez en ligne ou téléchargez une fiche pour votre équipe. Aucun compte requis.',
                     )}
                 />
 
                 <ToolShowcase lang={lang} library />
+                <section className="resource">
+                    <div className="copy">
+                        <div className="meta">
+                            <Glyph name="file" size={20} />
+                            <p className="eyebrow">{t('Free tool')}</p>
+                        </div>
+                        <h2>{t('CV designer')}</h2>
+                        <p className="description">
+                            {t(
+                                'Create an editable CV with a local live preview, layouts and PDF printing.',
+                            )}
+                        </p>
+                        <div className="actions">
+                            <a className="btn" href={href('cv')}>
+                                <Glyph name="pen" size={19} />
+                                {t('Create your CV')}
+                            </a>
+                        </div>
+                    </div>
+                </section>
 
                 {downloads.map((file) => {
                     const item = file[lang];
@@ -54,34 +68,20 @@ export default function ResourcesPage({ lang, path, contact }: SitePageProps) {
                         'letterhead-guide': [
                             'insights/brand-guide',
                             'book',
-                            t(
-                                'Read the related article',
-                                'Lire l’article associé',
-                            ),
+                            t('Read the related article'),
                         ],
                         'identity-profile': [
                             'discover',
                             'messages',
-                            t(
-                                'Take the questionnaire',
-                                'Faire le questionnaire',
-                            ),
+                            t('Take the questionnaire'),
                         ],
-                        letterhead: [
-                            'letterhead',
-                            'pen',
-                            t('Design online', 'Créer en ligne'),
-                        ],
+                        letterhead: ['letterhead', 'pen', t('Design online')],
                         'workflow-plan': [
                             'develop',
                             'tree',
-                            t('Open the planner', 'Planifier en ligne'),
+                            t('Open the planner'),
                         ],
-                        'launch-check': [
-                            'deploy',
-                            'rocket',
-                            t('Check online', 'Vérifier en ligne'),
-                        ],
+                        'launch-check': ['deploy', 'rocket', t('Check online')],
                     }[file.id];
                     return (
                         <section
@@ -147,22 +147,16 @@ export default function ResourcesPage({ lang, path, contact }: SitePageProps) {
 
                 <section className="library-journal">
                     <div>
-                        <h2>
-                            {t(
-                                'From the studio journal',
-                                'Dans le journal du studio',
-                            )}
-                        </h2>
+                        <h2>{t('From the studio journal')}</h2>
                         <p className="description">
                             {t(
                                 'Try a short exercise with your team, from testing a brand guide to planning a shared desk.',
-                                'Testez votre charte graphique ou préparez un bureau partagé grâce à des exercices courts à faire en équipe.',
                             )}
                         </p>
                     </div>
                     <a className="tool" href={href('insights')}>
                         <Glyph name="book" size={20} />
-                        {t('Browse articles', 'Parcourir les articles')}
+                        {t('Browse articles')}
                     </a>
                 </section>
             </div>

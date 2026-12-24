@@ -736,3 +736,10 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+@media (min-width: 761px) {
+    .fw-head[data-overview='true'] .fw-head-icon {
+        inline-size: var(--control-h);
+        block-size: var(--control-h);
+    }
+}

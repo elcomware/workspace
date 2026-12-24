@@ -14,9 +14,9 @@ import {
     Globe,
     Lock,
 } from 'lucide-react';
-import { WorkspaceNav } from '@/components/v11/WorkspaceNav';
+import { WorkspaceNav } from '@/components/design-system/WorkspaceNav';
 import { Head, Link, usePage } from '@inertiajs/react';
-import { Tag } from '@/components/v11/OperationsKit';
+import { Tag } from '@/components/design-system/OperationsKit';
 import { makeSend, isLate } from '../../Components/delivery/desk-model';
 import type { Workspace } from '../../Components/home/model';
 import { Health } from '../../Components/home/Health';
@@ -29,7 +29,7 @@ import Budget from '../../Components/home/Budget';
 import Client from '../../Components/home/Client';
 import Files from '../../Components/home/Files';
 import Settings from '../../Components/home/Settings';
-import '../../../css/home.css';
+import '@Modules/Delivery/resources/css/home.css';
 const tabs = {
     overview: ['Overview', Overview],
     work: ['Work', Work],

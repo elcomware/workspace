@@ -1,0 +1,183 @@
+/* The real product screens are the centrepiece. Existing paper and cut tokens
+   give the proof spreads the same visual grammar as the public site. */
+.case-teaser {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.72fr);
+    gap: clamp(1.4rem, 4vw, 3.8rem);
+    align-items: center;
+    border-block: 1px solid var(--line);
+    padding-block: clamp(1.5rem, 4vw, 3.5rem);
+    margin-block-end: clamp(2rem, 5vw, 4rem);
+}
+.case-teaser-image {
+    background: var(--soft);
+    border: 1px solid var(--line);
+    box-shadow: var(--cut-frame);
+}
+.case-teaser-image img,
+.case-comparison img {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+.case-teaser h2 + p {
+    margin-top: 1rem;
+}
+.case-teaser .eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+}
+.case-proof {
+    border-block: 1px solid var(--line);
+    margin-block: clamp(1.6rem, 3vw, 3rem);
+}
+.case-proof [hidden] {
+    display: none !important;
+}
+.case-proof-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 0.75fr) minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(1rem, 3vw, 2.5rem);
+    padding-block: 1.4rem;
+    border-block-end: 1px solid var(--line);
+}
+.case-proof-heading .eyebrow {
+    margin: 0.3rem 0;
+}
+.case-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.9rem 0;
+}
+.case-pagination button {
+    background: var(--paper);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    min-height: 2.75rem;
+    padding: 0.55rem 0.9rem;
+    font: inherit;
+    cursor: pointer;
+}
+.case-pagination button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+.case-pagination button[aria-current='page'] {
+    background: var(--soft);
+    border-color: var(--accent);
+    box-shadow: var(--cut-frame);
+    font-weight: 650;
+}
+.case-pagination button:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+.case-page-numbers {
+    display: flex;
+    gap: 0.35rem;
+}
+.case-page-status {
+    flex: 1 0 100%;
+    text-align: center;
+    color: var(--muted);
+    font-size: var(--fs-sm);
+}
+.case-spread {
+    padding-block: clamp(1.5rem, 4vw, 3.5rem);
+    border-block-start: 1px solid var(--line);
+}
+.case-spread h2 {
+    margin-bottom: clamp(1rem, 2vw, 2rem);
+}
+.case-comparison {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(1rem, 2.5vw, 2.5rem);
+}
+.case-comparison figure {
+    margin: 0;
+    min-width: 0;
+}
+.case-comparison figcaption {
+    border-block-end: 1px solid var(--line);
+    padding-block-end: 0.65rem;
+    margin-block-end: 0.75rem;
+    color: var(--ink);
+}
+.case-comparison a {
+    display: block;
+    border: 1px solid var(--line);
+    background: var(--soft);
+    text-decoration: none;
+    color: var(--ink);
+    box-shadow: var(--cut-frame);
+}
+.case-comparison a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
+.case-full-image {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.75rem;
+    border-block-start: 1px solid var(--line);
+    color: var(--accent);
+    font-size: var(--fs-sm);
+}
+.case-comparison figure p {
+    margin-block-start: 1rem;
+}
+.case-mobile {
+    max-width: 54rem;
+    margin-inline: auto;
+    margin-block-end: 1.25rem;
+}
+.case-notes {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
+    gap: clamp(1.25rem, 4vw, 4rem);
+}
+.case-notes li + li {
+    margin-block-start: 0.9rem;
+}
+.case-notes h3 {
+    color: var(--ink);
+    margin-block: 0 0.6rem;
+}
+.case-links {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    justify-content: space-between;
+}
+@media (max-width: 46rem) {
+    .case-teaser,
+    .case-proof-heading,
+    .case-notes,
+    .case-desktop {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .case-pagination button {
+        min-height: 2.75rem;
+        padding-inline: 0.6rem;
+    }
+    .case-pagination .case-page-numbers {
+        order: 3;
+        flex: 1 0 100%;
+        justify-content: center;
+    }
+    .case-page-status {
+        order: 4;
+    }
+    .case-mobile {
+        gap: 0.65rem;
+    }
+}

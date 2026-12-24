@@ -1,5 +1,5 @@
-import '../../../css/finance-reviewed-read-totals.css';
-import { Button } from '@/components/v11/Button';
+import '@Modules/Finance/resources/css/finance-reviewed-read-totals.css';
+import { Button } from '@/components/design-system/Button';
 import { useT } from '@/lib/i18n';
 import {
     billingReadLabel,
@@ -7,7 +7,7 @@ import {
     hasReviewedBilling,
 } from './billing-read-totals';
 import { InvoiceTaxEstimate } from './InvoiceTaxEstimate';
-import { Combobox } from '@/components/v11/Controls';
+import { Combobox } from '@/components/design-system/Controls';
 import { InvoiceDialogs } from './InvoiceDialogs';
 import { InvoiceRegister } from './InvoiceRegister';
 import { ProjectBalances } from './ProjectBalances';
@@ -21,7 +21,7 @@ import {
     field,
     submit,
     sum,
-} from '@/components/v11/OperationsKit';
+} from '@/components/design-system/OperationsKit';
 import {
     CircleDollarSign,
     HandCoins,

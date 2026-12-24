@@ -11,7 +11,7 @@ import {
     type PageBlock,
 } from '../lib/page-blocks';
 import { localDownload } from '../lib/resources';
-import '../../../../css/v11/site/pageBlocks.css';
+import '@styles/site/pageBlocks.css';
 
 export type Article = {
     title: string;

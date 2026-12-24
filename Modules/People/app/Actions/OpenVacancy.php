@@ -15,7 +15,7 @@ use Modules\People\Models\Vacancy;
 final class OpenVacancy
 {
     /** @var array<int, string> */
-    private const array DEFAULT_STAGES = ['Screening', 'Interview', 'Offer'];
+    public const array DEFAULT_STAGES = ['Screening', 'Interview', 'Offer'];
 
     public function __construct(private readonly AuditTrail $audit) {}
 

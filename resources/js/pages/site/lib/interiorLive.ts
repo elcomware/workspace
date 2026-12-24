@@ -1,32 +1,28 @@
-import { bodyHTML, hasRichMarkup } from '@/components/v11/documentMarkup';
+import {
+    bodyHTML,
+    hasRichMarkup,
+} from '@/components/design-system/documentMarkup';
 import { icons } from './icons';
 import { startingPrice } from './planner-estimate';
 import type { PublicEntry } from './model';
 import type { PublicEntry as Entry } from './model';
 import {
     offerDetailPath,
+    money,
     type Content,
     type Lang,
     type Service,
 } from './model';
-import { siteImage, slotImg } from '@/lib/media-slots';
+import { interiorPhoto } from './interiorPhoto';
 
 type Live = PublicEntry & { published: Content };
-const photoNames = new Set([
-    'studio',
-    'identity',
-    'technology',
-    'environment',
-    'school',
-]);
-const studioPhotos = new Set(['kit', 'console', 'atelier']);
 function applyIcon(element: Element, name: string | undefined) {
     const d = name && Object.hasOwn(icons, name) ? icons[name] : icons.layers;
     const target = element.querySelector('[data-glyph] path');
     if (target && target.getAttribute('d') !== d) target.setAttribute('d', d);
 }
 
-function setOfferPrice(card: HTMLElement, value: unknown) {
+function setOfferPrice(card: HTMLElement, value: unknown, lang: Lang) {
     const amount = startingPrice(value);
     const display = card.querySelector<HTMLElement>('[data-offer-amount]')!;
     card.querySelector<HTMLElement>('[data-amount-label]')!.hidden =
@@ -39,8 +35,7 @@ function setOfferPrice(card: HTMLElement, value: unknown) {
         display.textContent = '';
     } else if (display.dataset.money !== String(amount)) {
         display.dataset.money = String(amount);
-        display.textContent =
-            new Intl.NumberFormat('fr-FR').format(amount) + ' FCFA';
+        display.textContent = money(amount, lang);
     }
 }
 
@@ -72,22 +67,18 @@ const paragraphs = (value: string) =>
 const splitParagraphs = (value: string) =>
     paragraphs(value.replace(/\r\n?/g, '\n'));
 
-function photo(root: Element, name: string) {
+function photo(root: Element, id: string, content: Content) {
     const img = root.querySelector('img');
     if (!img) return;
-    if (studioPhotos.has(name)) {
-        const path = siteImage(name);
-        if (img.getAttribute('src') !== path) {
-            img.removeAttribute('srcset');
-            img.src = path;
-        }
-        return;
-    }
-    if (!photoNames.has(name)) return;
-    const src = (w: number) => siteImage(name, w);
-    if (img.getAttribute('src') === src(1024)) return;
-    img.srcset = slotImg('site.image.' + name).srcSet ?? '';
-    img.src = src(1024);
+    const { src, srcSet } = interiorPhoto(
+        id,
+        content.image,
+        content.cover?.url,
+    );
+    if (srcSet) img.srcset = srcSet;
+    else img.removeAttribute('srcset');
+    if (src) img.src = src;
+    else img.removeAttribute('src');
 }
 function stamp(node: Element, updated: string) {
     const time = node.querySelector<HTMLTimeElement>('time[data-date]');
@@ -358,7 +349,7 @@ export function initInterior(root: HTMLElement, entries: Entry[]) {
                 card.dataset.article = id;
                 card.dataset.body = copy.body;
             }
-            photo(card, published.image);
+            photo(card, id, published);
             if (card !== position) list.insertBefore(card, position);
             position = card.nextElementSibling;
         }
@@ -387,10 +378,10 @@ export function initInterior(root: HTMLElement, entries: Entry[]) {
         );
         if (description) description.content = copy?.summary ?? '';
         if (!current || !copy) return;
-        const { service, image } = current.published;
+        const { service } = current.published;
         intro.querySelector('h1')!.textContent = copy.title;
         intro.querySelector('.summary')!.textContent = copy.summary;
-        photo(intro, image);
+        photo(intro, current.id, current.published);
         applyIcon(intro, current.published.icon);
         const label = intro.querySelector('[data-label-topic]');
         if (label && current.kind === 'work')
@@ -468,7 +459,7 @@ export function initInterior(root: HTMLElement, entries: Entry[]) {
                 const copy = offer.published[lang];
                 applyIcon(card, offer.published.icon);
                 card.querySelector('h3')!.textContent = copy.title;
-                setOfferPrice(card, offer.published.price);
+                setOfferPrice(card, offer.published.price, lang);
                 card.querySelector('[data-offer-summary]')!.textContent =
                     copy.summary;
                 const scope = card.querySelector<HTMLElement>('.offer-scope')!;
@@ -560,7 +551,7 @@ export function initInterior(root: HTMLElement, entries: Entry[]) {
                 if (rich) copy.innerHTML = bodyHTML(body);
                 else copy.textContent = body;
                 story.querySelector('.copy')!.replaceWith(copy);
-                photo(story, current.image);
+                photo(story, 'story', current);
             }
         }
         for (const a of root.querySelectorAll<HTMLElement>(

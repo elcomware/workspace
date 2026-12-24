@@ -2,7 +2,7 @@ import { useT } from '@/lib/i18n';
 import { router } from '@inertiajs/react';
 import { X } from 'lucide-react';
 import { useState } from 'react';
-import { Button } from '@/components/v11/Button';
+import { Button } from '@/components/design-system/Button';
 import type { Entity } from './types';
 
 export function ArchiveEntityDialog({

@@ -11,6 +11,7 @@ import {
     ClipboardCheck,
     Contact,
     ContactRound,
+    Compass,
     FileText,
     FolderKanban,
     Images,
@@ -117,7 +118,7 @@ function buildSections(
         },
         {
             name: t('Direction'),
-            icon: Target,
+            icon: Compass,
             tone: 'direction' as const,
             links: [
                 {

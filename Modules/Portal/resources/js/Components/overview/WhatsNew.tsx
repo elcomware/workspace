@@ -1,13 +1,13 @@
 import { useT } from '@/lib/i18n';
 import { Link } from '@inertiajs/react';
-import { RichText } from '@/components/v11/RichEditor';
+import { RichText } from '@/components/design-system/RichEditor';
 import type { SharedFile } from '../project/types';
 import { useState } from 'react';
 import { useFormat } from '@/lib/format';
-import { Panel } from '@/components/v11/Panel';
-import { Button } from '@/components/v11/Button';
-import { StatusChip } from '@/components/v11/Controls';
-import { PersonAvatar } from '@/components/v11/PersonAvatar';
+import { Panel } from '@/components/design-system/Panel';
+import { Button } from '@/components/design-system/Button';
+import { StatusChip } from '@/components/design-system/Controls';
+import { PersonAvatar } from '@/components/design-system/PersonAvatar';
 import { Newspaper, ArrowUp } from 'lucide-react';
 import { refKey, type ActionItem, type FeedItem } from './model';
 export function WhatsNew({

@@ -1,14 +1,19 @@
 import { Head, router } from '@inertiajs/react';
 import { BadgeCheck, CircleDollarSign, Plus, ShoppingCart } from 'lucide-react';
 import { useState } from 'react';
-import { Button } from '@/components/v11/Button';
-import { Combobox } from '@/components/v11/Controls';
-import { HelpTip } from '@/components/v11/HelpTip';
+import { Button } from '@/components/design-system/Button';
+import { Combobox } from '@/components/design-system/Controls';
+import { HelpTip } from '@/components/design-system/HelpTip';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
-import { DataTable } from '@/components/v11/DataTable';
-import { Editor, field, submit, today } from '@/components/v11/OperationsKit';
-import '../../../css/procurement.css';
+import { DataTable } from '@/components/design-system/DataTable';
+import {
+    Editor,
+    field,
+    submit,
+    today,
+} from '@/components/design-system/OperationsKit';
+import '@Modules/Operations/resources/css/procurement.css';
 
 type Order = {
     id: number;

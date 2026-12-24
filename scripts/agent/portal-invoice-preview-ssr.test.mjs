@@ -41,13 +41,13 @@ const baseMocks = {
     '@inertiajs/react': {
         Link: ({ children, href }) => h('a', { href }, children),
     },
-    '@/components/v11/Button': {
+    '@/components/design-system/Button': {
         Button: ({ children, ...props }) => h('button', props, children),
     },
-    '@/components/v11/Controls': {
+    '@/components/design-system/Controls': {
         Combobox: ({ label }) => h('span', null, label),
     },
-    '@/components/v11/PreviewFrame': {
+    '@/components/design-system/PreviewFrame': {
         PreviewFrame: () => {
             throw new Error('PreviewFrame rendered before browser hydration');
         },
@@ -84,7 +84,7 @@ const { InvoicesView } = load('project/InvoicesView.tsx', {
     ...baseMocks,
     '../billingDocument': billing,
     './InvoicePreview': { InvoicePreview },
-    '@/components/v11/DataTable': {
+    '@/components/design-system/DataTable': {
         DataTable: ({ rows, columns }) =>
             h(
                 'div',

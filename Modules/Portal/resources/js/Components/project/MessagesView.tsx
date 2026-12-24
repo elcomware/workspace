@@ -1,5 +1,5 @@
 import { useT } from '@/lib/i18n';
-import { Panel as SharedPanel } from '@/components/v11/Panel';
+import { Panel as SharedPanel } from '@/components/design-system/Panel';
 import { Discussion } from './Discussion';
 import type { Props } from './types';
 export function MessagesView({
