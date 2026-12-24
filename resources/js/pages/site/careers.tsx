@@ -5,13 +5,13 @@ import {
     ownLayout,
     type SitePageProps,
 } from './components/SiteLayout';
-import { pageMeta } from './content/titles';
+import { usePageMeta } from './content/titles';
 import { useT } from '@/lib/i18n';
 import { OpenRoles } from './components/OpenRoles';
 import '@styles/site/careers.css';
 import { siteImage } from '@/lib/media-slots';
 export default function CareersPage({ lang, path, contact }: SitePageProps) {
-    const meta = pageMeta(lang, path);
+    const meta = usePageMeta(lang, path);
     const { t } = useT();
     const root = '/' + lang + '/';
 

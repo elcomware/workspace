@@ -2,7 +2,7 @@ import { usePreview, type Article } from './site/components/PageSection';
 import { Front } from './site/components/Front';
 import { ownLayout, SiteLayout } from './site/components/SiteLayout';
 import type { SitePageProps } from './site/components/SiteLayout';
-import { pageMeta } from './site/content/titles';
+import { usePageMeta } from './site/content/titles';
 import '@styles/site/front.css';
 
 // Public home page: port of the prototype's /en/ and /fr/ (components/PublicHome.astro).
@@ -12,7 +12,7 @@ export default function Welcome({
     homepage,
 }: Partial<SitePageProps> & { homepage?: Article | null }) {
     const preview = usePreview(true);
-    const { title, description } = pageMeta(lang, '');
+    const { title, description } = usePageMeta(lang, '');
 
     return (
         <SiteLayout

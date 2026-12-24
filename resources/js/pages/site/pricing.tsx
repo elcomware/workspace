@@ -3,13 +3,13 @@ import { Front } from './components/Front';
 import { ShortHero } from './components/ShortHero';
 import { ownLayout, SiteLayout } from './components/SiteLayout';
 import type { SitePageProps } from './components/SiteLayout';
-import { pageMeta } from './content/titles';
+import { usePageMeta } from './content/titles';
 import '@styles/site/front.css';
 
 // Port of the prototype's components/Pricing.astro (service planner).
 export default function Pricing({ lang, path, contact }: SitePageProps) {
     const { t } = useT();
-    const { title, description } = pageMeta(lang, path);
+    const { title, description } = usePageMeta(lang, path);
 
     return (
         <SiteLayout
