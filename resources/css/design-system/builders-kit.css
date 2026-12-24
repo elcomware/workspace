@@ -231,36 +231,15 @@ html .ws-root .kit-select {
     user-select: none;
     outline: none;
 }
-/* The channel the handle slides in. */
+/* A narrow recessed rule, with the full original draggable gutter. */
 .kit-split-handle::before {
     content: '';
     position: absolute;
     inset-block: 0.25rem;
-    inset-inline: 0.4rem;
+    inset-inline: calc(50% - 1px);
     border-radius: var(--r-pill);
-    background: var(--canvas);
+    background: var(--rule);
     box-shadow: var(--cut-well);
-}
-.kit-split-grip {
-    position: relative;
-    display: grid;
-    place-items: center;
-    width: 1rem;
-    height: 3rem;
-    border-radius: var(--r-sm);
-    background: var(--surface);
-    color: var(--quiet);
-    box-shadow:
-        var(--cut-frame),
-        0 1px 3px rgb(0 0 0 / 20%);
-}
-.kit-split-handle:hover .kit-split-grip,
-.kit-split-handle:focus-visible .kit-split-grip {
-    color: var(--accent);
-}
-.kit-split-handle:focus-visible .kit-split-grip,
-.kit-split.is-dragging .kit-split-grip {
-    box-shadow: var(--cut-pressed);
 }
 .kit-split-handle:focus-visible::before {
     outline: 2px solid var(--accent);

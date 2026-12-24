@@ -150,28 +150,6 @@ html .ws-root .ew-proof-view .pf-tools .pf-set button[aria-pressed='true'] {
     height: 25px;
     cursor: ns-resize;
 }
-.ew-proof-view .pf-handle svg {
-    box-sizing: border-box;
-    background: var(--surface);
-    color: var(--quiet);
-    box-shadow: var(--lift);
-    border: 1px solid var(--rule);
-    border-radius: var(--r-sm);
-    pointer-events: none;
-}
-.ew-proof-view .pf-width svg {
-    height: 60px;
-    width: 19px;
-}
-.ew-proof-view .pf-height svg {
-    width: 60px;
-    height: 18px;
-}
-.ew-proof-view .pf-handle:is(:focus-visible, :hover) svg {
-    background: var(--well);
-    color: var(--accent);
-    border-color: var(--accent);
-}
 .ew-proof-view.pf-dragging {
     user-select: none;
 }

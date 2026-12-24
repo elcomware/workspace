@@ -107,6 +107,13 @@
     border-radius: var(--r-xs);
     background: var(--sw, var(--chart-1));
 }
+.vz-legend i[data-reference] {
+    width: 1rem;
+    height: 0;
+    background: transparent;
+    border-block-start: 2px dotted var(--sw);
+    border-radius: 0;
+}
 .vz-legend b {
     color: var(--ink);
     font-weight: 600;

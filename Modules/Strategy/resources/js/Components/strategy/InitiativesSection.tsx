@@ -1,7 +1,14 @@
 import { useFormat, type Formatter } from '@/lib/format';
+import { useT } from '@/lib/i18n';
+import '@Modules/Strategy/resources/css/strategy-initiatives.css';
 import { router } from '@inertiajs/react';
 import {
-    FolderKanban,
+    Rocket,
+    Accessibility,
+    GraduationCap,
+    RadioTower,
+    UsersRound,
+    Layers,
     Grid2x2,
     List,
     Plus,
@@ -61,6 +68,7 @@ export function InitiativesSection({
     onSelectId: (id: number | null) => void;
 }) {
     const formatter = useFormat();
+    const { t } = useT();
     const [selectedCell, setSelectedCell] = useState('');
     const [createOpen, setCreateOpen] = useState(false);
 
@@ -135,40 +143,82 @@ export function InitiativesSection({
           )
         : data.initiatives;
 
+    const objectiveById = new Map(
+        data.objectives.map((objective) => [objective.id, objective]),
+    );
+    const initiativeVisual = (row: InitRow) => {
+        const objective = objectiveById.get(row.objectiveId);
+        switch (objective?.perspectiveCode) {
+            case 'learning':
+                return { Icon: GraduationCap, workspace: 'publishing' };
+            case 'process':
+                return { Icon: RadioTower, workspace: 'governance' };
+            case 'financial':
+                return { Icon: Layers, workspace: 'finance' };
+            case 'customer':
+                if (row.projectId)
+                    return { Icon: Rocket, workspace: 'operations' };
+                if (objective.level === 'team')
+                    return { Icon: UsersRound, workspace: 'people' };
+                return { Icon: Accessibility, workspace: 'finance' };
+            default:
+                return { Icon: Rocket, workspace: 'operations' };
+        }
+    };
+
     const columns: DataColumn<InitRow>[] = [
         {
             key: 'title',
-            label: 'Initiative',
+            label: t('Initiative'),
             value: (r) => r.title,
-            render: (r) => (
-                <button
-                    type="button"
-                    className="dt-link"
-                    onClick={() => onSelectId(r.rawId)}
-                >
-                    <strong>{r.title}</strong>
-                    <span className="dir-cell-sub">
-                        <PersonAvatar
-                            id={r.ownerId}
-                            name={r.ownerName}
-                            size={18}
-                        />
-                        {r.objectiveTitle}
-                    </span>
-                </button>
-            ),
+            render: (r) => {
+                const { Icon, workspace } = initiativeVisual(r);
+                return (
+                    <button
+                        type="button"
+                        className="dt-link dir-initiative-link"
+                        aria-current={
+                            selected?.id === r.rawId ? true : undefined
+                        }
+                        onClick={() => onSelectId(r.rawId)}
+                    >
+                        <span className="dir-initiative-record">
+                            <span
+                                className="v-icon-tile dir-initiative-icon"
+                                data-workspace={workspace}
+                            >
+                                <Icon size={23} aria-hidden />
+                            </span>
+                            <span className="dir-initiative-copy">
+                                <strong>{r.title}</strong>
+                                <small className="dir-cell-sub">
+                                    {r.objectiveTitle}
+                                </small>
+                            </span>
+                            <PersonAvatar
+                                id={r.ownerId}
+                                name={r.ownerName}
+                                size={29}
+                            />
+                        </span>
+                    </button>
+                );
+            },
         },
         {
             key: 'delivery',
-            label: 'Project link',
+            label: t('Project link'),
             sortable: false,
             value: (r) => r.projectHealth?.code ?? '',
             render: (r) =>
                 r.projectHealth ? (
-                    <span className="dir-badge is-accent">
-                        <FolderKanban size={11} />
-                        {r.projectHealth.code} ·{' '}
-                        {r.projectHealth.progressPercent}%
+                    <span className="dir-initiative-project-ref">
+                        <strong>{r.projectHealth.code}</strong>
+                        <small>
+                            {formatter.percent(
+                                r.projectHealth.progressPercent / 100,
+                            )}
+                        </small>
                     </span>
                 ) : (
                     <span className="dir-muted">—</span>
@@ -176,7 +226,7 @@ export function InitiativesSection({
         },
         {
             key: 'budget',
-            label: 'Budget used',
+            label: t('Budget used'),
             align: 'right',
             hidden: true,
             value: (r) => r.budget,
@@ -186,14 +236,16 @@ export function InitiativesSection({
                         {fmtMoney(formatter, r.spent, data.currency)}
                     </strong>
                     <small className="dir-cell-sub dir-num">
-                        of {fmtMoney(formatter, r.budget, data.currency)}
+                        {t('of :total', {
+                            total: fmtMoney(formatter, r.budget, data.currency),
+                        })}
                     </small>
                 </div>
             ),
         },
         {
             key: 'health',
-            label: 'Health',
+            label: t('Health'),
             filter: true,
             value: (r) => r.health,
             render: (r) => <StatusPill status={r.health} />,
@@ -220,7 +272,7 @@ export function InitiativesSection({
     }));
 
     const mobileCards = (
-        <div className="dir-mobile-cards" aria-label="Initiatives">
+        <div className="dir-mobile-cards" aria-label={t('Initiatives')}>
             {data.initiatives.map((i) => (
                 <button
                     key={i.id}
@@ -232,7 +284,10 @@ export function InitiativesSection({
                     onClick={() => onSelectId(i.id)}
                 >
                     <div className="dir-mobile-card-top">
-                        <strong>{i.title}</strong>
+                        <strong className="dir-title-with-tip">
+                            <Rocket size={15} aria-hidden />
+                            {i.title}
+                        </strong>
                         <StatusPill status={i.health} />
                     </div>
                     <small className="dir-muted">{i.objectiveTitle}</small>
@@ -241,7 +296,11 @@ export function InitiativesSection({
                         <span>
                             {i.projectHealth
                                 ? `${i.projectHealth.code} · ${i.progress}%`
-                                : `${i.progress}% complete`}
+                                : t(':progress complete', {
+                                      progress: formatter.percent(
+                                          i.progress / 100,
+                                      ),
+                                  })}
                         </span>
                         <PersonAvatar
                             id={i.ownerId}
@@ -257,8 +316,10 @@ export function InitiativesSection({
     const leftPane =
         view === 'timeline' ? (
             <Panel
-                title="Initiative schedule"
-                description="Planned start and end dates across the active portfolio."
+                title={t('Initiative schedule')}
+                description={t(
+                    'Planned start and end dates across the active portfolio.',
+                )}
             >
                 {ganttRows.length > 0 ? (
                     <Gantt
@@ -269,25 +330,29 @@ export function InitiativesSection({
                     />
                 ) : (
                     <p className="dir-muted">
-                        Add initiatives with dates to display the schedule.
+                        {t(
+                            'Add initiatives with dates to display the schedule.',
+                        )}
                     </p>
                 )}
             </Panel>
         ) : view === 'matrix' ? (
             <Panel
-                title="Value compared with effort"
-                description="Higher value with lower effort makes the best next investment."
+                title={t('Value compared with effort')}
+                description={t(
+                    'Higher value with lower effort makes the best next investment.',
+                )}
                 actions={
                     selectedCell ? (
                         <Button size="sm" onClick={() => setSelectedCell('')}>
-                            Clear filter
+                            {t('Clear filter')}
                         </Button>
                     ) : undefined
                 }
             >
                 <HeatMap
-                    x="Effort"
-                    y="Value"
+                    x={t('Effort')}
+                    y={t('Value')}
                     counts={matrixCounts}
                     selected={selectedCell}
                     onSelect={setSelectedCell}
@@ -306,9 +371,14 @@ export function InitiativesSection({
                             <div className="dir-feed-main">
                                 <strong>{i.title}</strong>
                                 <small>
-                                    Value {i.valueScore} of 5 · Effort{' '}
-                                    {i.effortScore} of 5 ·{' '}
-                                    {fmtDate(formatter, i.endsOn)}
+                                    {t(
+                                        'Value :value of 5 · Effort :effort of 5',
+                                        {
+                                            value: i.valueScore,
+                                            effort: i.effortScore,
+                                        },
+                                    )}{' '}
+                                    · {fmtDate(formatter, i.endsOn)}
                                 </small>
                             </div>
                             <span className="dir-num dir-badge">
@@ -323,13 +393,24 @@ export function InitiativesSection({
                 <div className="dir-desktop-table">
                     <DataTable<InitRow>
                         id="direction-initiatives-table-v2"
-                        title="Initiatives"
+                        title={t('Initiatives')}
+                        heading={
+                            <h2 className="dir-title-with-tip">
+                                <span
+                                    className="v-icon-tile is-sm"
+                                    data-workspace="operations"
+                                >
+                                    <Rocket size={16} aria-hidden />
+                                </span>
+                                {t('Initiatives')}
+                            </h2>
+                        }
                         rows={rows}
                         columns={columns}
-                        empty="No strategic initiatives yet."
+                        empty={t('No strategic initiatives yet.')}
                         actions={(r) => [
                             {
-                                label: 'Inspect initiative',
+                                label: t('Inspect initiative'),
                                 icon: actionIcons.open,
                                 run: () => onSelectId(r.rawId),
                             },
@@ -341,31 +422,31 @@ export function InitiativesSection({
         );
 
     return (
-        <div className="dir-stack">
+        <div className="dir-stack dir-initiatives">
             <div className="dir-toolbar">
                 <div className="dir-row-actions">
                     <Segmented
-                        label="Initiative view"
+                        label={t('Initiative view')}
                         value={view}
                         onChange={onChangeView}
                         items={[
-                            { id: 'list', label: 'Portfolio', icon: List },
+                            { id: 'list', label: t('Portfolio'), icon: List },
                             {
                                 id: 'timeline',
-                                label: 'Timeline',
+                                label: t('Timeline'),
                                 icon: SlidersHorizontal,
                             },
                             {
                                 id: 'matrix',
-                                label: 'Value vs effort',
+                                label: t('Value vs effort'),
                                 icon: Grid2x2,
                             },
                         ]}
                     />
-                    <HelpTip label="Strategic initiatives">
-                        Initiatives are the concrete projects and programmes
-                        that move our objectives forward. Link them to live
-                        Delivery projects to track real progress automatically.
+                    <HelpTip label={t('Strategic initiatives')}>
+                        {t(
+                            'Initiatives are the concrete projects and programmes that move our objectives forward. Link them to live Delivery projects to track real progress automatically.',
+                        )}
                     </HelpTip>
                 </div>
                 {data.canManage && (
@@ -373,19 +454,20 @@ export function InitiativesSection({
                         variant="primary"
                         onClick={() => setCreateOpen(true)}
                     >
-                        <Plus size={15} /> New initiative
+                        <Plus size={15} /> {t('New initiative')}
                     </Button>
                 )}
             </div>
 
             <SplitPane
                 id="direction-initiatives-split"
-                defaultSize={58}
+                className="dir-initiative-split"
+                defaultSize={54}
                 min={36}
                 max={70}
                 stackBelow={760}
-                startLabel="Portfolio"
-                endLabel="Initiative detail"
+                startLabel={t('Portfolio')}
+                endLabel={t('Initiative detail')}
                 start={leftPane}
                 end={
                     selected ? (
@@ -411,21 +493,21 @@ export function InitiativesSection({
                     <button
                         type="button"
                         className="dir-backdrop"
-                        aria-label="Close"
+                        aria-label={t('Close')}
                         onClick={() => setCreateOpen(false)}
                     />
                     <div
                         className="dir-dialog"
                         role="dialog"
                         aria-modal="true"
-                        aria-label="New initiative"
+                        aria-label={t('New initiative')}
                     >
                         <header className="dir-dialog-head">
-                            <h2>New initiative</h2>
+                            <h2>{t('New initiative')}</h2>
                             <Button
                                 variant="icon"
                                 size="sm"
-                                aria-label="Close"
+                                aria-label={t('Close')}
                                 onClick={() => setCreateOpen(false)}
                             >
                                 <X size={15} />
@@ -433,7 +515,7 @@ export function InitiativesSection({
                         </header>
                         <form className="dir-form" onSubmit={createInitiative}>
                             <label className="dir-field">
-                                Title
+                                {t('Title')}
                                 <input
                                     className="dir-input"
                                     required
@@ -442,7 +524,7 @@ export function InitiativesSection({
                                 />
                             </label>
                             <label className="dir-field">
-                                Description
+                                {t('Description')}
                                 <textarea
                                     className="dir-textarea"
                                     rows={2}
@@ -452,9 +534,9 @@ export function InitiativesSection({
                             </label>
                             <div className="dir-form-row">
                                 <div className="dir-field">
-                                    <span>Objective</span>
+                                    <span>{t('Objective')}</span>
                                     <Combobox
-                                        label="Objective"
+                                        label={t('Objective')}
                                         value={objectiveId}
                                         options={data.objectives.map((o) => ({
                                             value: String(o.id),
@@ -464,9 +546,9 @@ export function InitiativesSection({
                                     />
                                 </div>
                                 <div className="dir-field">
-                                    <span>Owner</span>
+                                    <span>{t('Owner')}</span>
                                     <MemberPicker
-                                        label="Owner"
+                                        label={t('Owner')}
                                         value={ownerId}
                                         members={data.members}
                                         onChange={setOwnerId}
@@ -474,14 +556,14 @@ export function InitiativesSection({
                                 </div>
                             </div>
                             <div className="dir-field">
-                                <span>Linked Delivery project</span>
+                                <span>{t('Linked Delivery project')}</span>
                                 <Combobox
-                                    label="Delivery project"
+                                    label={t('Delivery project')}
                                     value={projectId}
                                     options={[
                                         {
                                             value: '',
-                                            label: 'None (standalone)',
+                                            label: t('None (standalone)'),
                                         },
                                         ...data.deliveryProjects.map((p) => ({
                                             value: String(p.id),
@@ -493,7 +575,7 @@ export function InitiativesSection({
                             </div>
                             <div className="dir-form-row">
                                 <label className="dir-field">
-                                    Budget ({data.currency})
+                                    {t('Budget')} ({data.currency})
                                     <input
                                         className="dir-input"
                                         type="number"
@@ -506,14 +588,14 @@ export function InitiativesSection({
                                     />
                                 </label>
                                 <label className="dir-field">
-                                    Start date
+                                    {t('Start date')}
                                     <DateField
                                         value={startsOn}
                                         onChange={setStartsOn}
                                     />
                                 </label>
                                 <label className="dir-field">
-                                    End date
+                                    {t('End date')}
                                     <DateField
                                         value={endsOn}
                                         onChange={setEndsOn}
@@ -522,10 +604,10 @@ export function InitiativesSection({
                             </div>
                             <footer className="dir-dialog-foot">
                                 <Button onClick={() => setCreateOpen(false)}>
-                                    Cancel
+                                    {t('Cancel')}
                                 </Button>
                                 <Button type="submit" variant="primary">
-                                    Create initiative
+                                    {t('Create initiative')}
                                 </Button>
                             </footer>
                         </form>

@@ -1,0 +1,179 @@
+.dir-annual-plan {
+    min-width: 0;
+    padding: 0.55rem;
+    gap: 0.4rem;
+}
+.dir-annual-plan > .v-panel-head.v-card-heading {
+    padding: 0.25rem 0.45rem;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    align-items: center;
+}
+.dir-annual-plan > .v-panel-head h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 0;
+    line-height: 1.3;
+    font-size: var(--fs-lg);
+    font-weight: 650;
+}
+.ws-root .dir-root .dir-annual-plan > .v-panel-head.v-card-heading {
+    background: linear-gradient(
+        var(--card-heading-direction, to right),
+        color-mix(in srgb, var(--accent) 10%, var(--surface)),
+        color-mix(in srgb, var(--accent) 3%, var(--surface))
+    );
+}
+.dir-annual-plan > .v-panel-head > div:first-child {
+    flex: 0 1 auto;
+    min-width: 0;
+}
+.dir-root .dir-annual-plan > .v-panel-head > .dir-annual-filters {
+    display: flex;
+    align-items: center;
+    flex: 0 1 auto;
+    gap: 0.5rem 0.75rem;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+.dir-annual-filter {
+    display: inline-flex;
+    gap: 0.4rem;
+    align-items: center;
+    min-width: 0;
+    font-size: var(--fs-sm);
+    color: var(--quiet);
+}
+.dir-annual-filter:first-child .vc-wrap {
+    min-width: 5rem;
+}
+.dir-annual-filter:last-child .vc-wrap {
+    min-width: 11rem;
+}
+.dir-annual-plan .dir-annual-wrap {
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-frame);
+}
+.dir-annual-plan .dir-annual-table {
+    min-width: 58rem;
+    table-layout: fixed;
+}
+.dir-annual-plan .dir-annual-table th {
+    background: color-mix(in srgb, var(--canvas) 55%, var(--surface));
+    color: var(--ink);
+    font-weight: 650;
+    padding: 0.45rem 0.55rem;
+}
+.dir-annual-plan .dir-annual-table th:first-child {
+    width: 32%;
+}
+.dir-annual-plan .dir-annual-table th:nth-child(2) {
+    width: 11%;
+}
+.dir-annual-plan .dir-annual-table th:nth-child(n + 3):nth-child(-n + 6) {
+    width: 7%;
+}
+.dir-annual-plan .dir-annual-table th:nth-child(7) {
+    width: 20%;
+}
+.dir-annual-plan .dir-annual-table th:last-child {
+    width: 9%;
+}
+.dir-annual-plan .dir-annual-table td {
+    padding: 0.28rem 0.55rem;
+    overflow-wrap: anywhere;
+}
+.dir-annual-plan .dir-annual-table td.dir-annual-quarter,
+.dir-annual-plan .dir-annual-table th.dir-annual-quarter {
+    border-inline-start: 1px solid
+        color-mix(in srgb, var(--rule) 55%, transparent);
+}
+.dir-annual-plan .dir-annual-table td.dir-annual-quarter:nth-child(even) {
+    background: color-mix(in srgb, var(--canvas) 50%, transparent);
+}
+.dir-annual-plan .dir-annual-indicator {
+    display: flex;
+    gap: 0.55rem;
+    align-items: center;
+    min-width: 0;
+}
+.dir-annual-plan .dir-annual-indicator > span:last-child {
+    min-width: 0;
+}
+.dir-annual-plan .dir-annual-indicator strong {
+    font-weight: 650;
+    font-size: var(--fs-md);
+}
+.dir-annual-plan .dir-annual-indicator small {
+    margin-top: 0.1rem;
+    line-height: 1.25;
+}
+.dir-annual-plan .dir-annual-quarter-value {
+    display: grid;
+    gap: 0.1rem;
+    font-variant-numeric: tabular-nums;
+}
+.dir-annual-plan .dir-annual-quarter-value strong {
+    font-weight: 650;
+    font-size: var(--fs-md);
+}
+.dir-annual-plan .dir-annual-quarter-value small {
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+}
+.dir-annual-plan .dir-annual-meter {
+    min-width: 0;
+    gap: 0.28rem;
+}
+.dir-annual-plan .dir-annual-meter > span {
+    line-height: 1.35;
+}
+.dir-annual-plan .dir-annual-progress {
+    min-width: 0;
+}
+.dir-annual-plan .dir-annual-progress .vz-segs-continuous {
+    block-size: 0.55rem;
+}
+.dir-annual-plan .dir-mobile-card {
+    cursor: default;
+}
+.dir-annual-plan .dir-annual-mobile-quarter-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.35rem;
+}
+.dir-annual-plan .dir-annual-mobile-quarter-grid > div {
+    background: var(--canvas);
+    border-radius: var(--r-sm);
+    padding: 0.35rem;
+    min-width: 0;
+}
+.dir-annual-plan .dir-annual-mobile-quarter-grid .dir-annual-quarter-value {
+    overflow-wrap: anywhere;
+}
+@media (max-width: 768px) {
+    .dir-root .dir-annual-plan > .v-panel-head > .dir-annual-filters {
+        flex: 1 0 100%;
+        width: 100%;
+        display: grid;
+        grid-template-columns: minmax(5.3rem, 0.7fr) minmax(0, 1.3fr);
+        align-items: end;
+    }
+    .dir-annual-filter {
+        display: grid;
+        gap: 0.18rem;
+    }
+    .dir-annual-filter:first-child .vc-wrap,
+    .dir-annual-filter:last-child .vc-wrap {
+        min-width: 0;
+    }
+}
+@media (max-width: 420px) {
+    .dir-annual-plan .dir-annual-mobile-quarter-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}

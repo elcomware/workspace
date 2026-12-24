@@ -1,0 +1,339 @@
+/* Local indicator register and inspector. The surrounding workspace tab frame
+   and shared controls remain owned by the universal design system. */
+.dir-kpi-workbench .dir-kpi-name {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.dir-kpi-workbench .dir-kpi-name > svg {
+    flex: none;
+    color: var(--ws);
+}
+.dir-kpi-workbench .dir-kpi-select {
+    text-align: start;
+}
+.dir-kpi-workbench tr:has(.dir-kpi-select[aria-pressed='true']) > td {
+    background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+.dir-kpi-workbench .dir-kpi-inspector {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    min-width: 0;
+}
+.dir-kpi-workbench .dir-kpi-owner {
+    align-items: center;
+    flex-wrap: wrap;
+}
+.dir-kpi-summary {
+    display: grid;
+    gap: 0.35rem;
+    min-width: 0;
+}
+.dir-kpi-metrics,
+.dir-kpi-thresholds {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
+    gap: 0.35rem;
+}
+.dir-kpi-metrics .dir-stat-mini strong {
+    font-size: var(--fs-xl);
+    overflow-wrap: anywhere;
+}
+.dir-kpi-thresholds .dir-stat-mini strong {
+    overflow-wrap: anywhere;
+}
+.dir-kpi-section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.45rem;
+    min-width: 0;
+    padding: 0.65rem;
+    background: var(--surface);
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-well);
+}
+.dir-kpi-section-heading {
+    margin: 0;
+    font-size: var(--fs-sm);
+    font-weight: 650;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--ink);
+}
+.dir-kpi-section-heading svg {
+    color: var(--ws);
+    flex: none;
+}
+.dir-kpi-history .dir-spark-meta {
+    padding-block: 0.25rem;
+    box-shadow: var(--cut-top);
+    flex-wrap: wrap;
+}
+.dir-kpi-inspector .dir-form-row {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+}
+
+.dir-kpi-workbench .ew-table.ew-table table :is(td, th) {
+    padding-block: 0.38rem;
+}
+.dir-kpi-workbench .dir-kpi-select {
+    display: grid;
+    gap: 0.1rem;
+}
+.dir-kpi-workbench .dir-kpi-name .v-icon-tile {
+    flex: none;
+}
+.dir-kpi-workbench .dir-kpi-select .dir-cell-sub {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: var(--fs-xs);
+}
+.dir-kpi-workbench .dir-kpi-inspector {
+    padding: 0.6rem;
+    gap: 0.5rem;
+    container-type: inline-size;
+}
+.dir-kpi-inspector > .v-panel-head.v-card-heading {
+    padding: 0.25rem 0.45rem;
+    min-height: 0;
+}
+.dir-kpi-inspector .dir-well.dir-stat-mini {
+    padding: 0.35rem 0.45rem;
+}
+.dir-kpi-inspector .dir-kpi-section {
+    padding: 0.45rem;
+    gap: 0.3rem;
+}
+.dir-kpi-inspector .dir-formula {
+    padding: 0.45rem 0.55rem;
+}
+.dir-kpi-inspector .dir-kpi-history .dir-spark-meta {
+    padding-block: 0.25rem;
+}
+.dir-kpi-reading-form > .v-button {
+    justify-self: end;
+}
+@container (min-width: 32rem) {
+    .dir-kpi-reading-form {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(
+                0,
+                1.35fr
+            ) auto;
+        align-items: end;
+    }
+    .dir-kpi-reading-form > h3 {
+        grid-column: 1 / -1;
+    }
+    .dir-kpi-reading-form > .dir-form-row {
+        display: contents;
+    }
+    .dir-kpi-reading-form > small {
+        grid-column: 2 / -1;
+    }
+}
+
+/* The approved library/inspector composition prioritises the real register,
+   preserving the shared table tooling and its row action menu. */
+.dir-kpi-library {
+    display: grid;
+    gap: 0.55rem;
+    min-width: 0;
+}
+.dir-kpi-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+}
+.dir-kpi-library .dir-toolbar {
+    padding-inline: 0;
+}
+.dir-kpi-register-reading {
+    display: grid;
+    gap: 0.2rem;
+    min-width: 5rem;
+    align-items: center;
+}
+.dir-kpi-register-reading > span:first-child {
+    white-space: nowrap;
+}
+.dir-kpi-register-meter {
+    display: grid;
+    grid-template-columns: minmax(2.2rem, 1fr) auto;
+    align-items: center;
+    gap: 0.35rem;
+}
+.dir-kpi-register-meter .vz-segs {
+    min-width: 0;
+}
+.dir-kpi-workbench .ew-table table :is(td, th) .dir-kpi-name {
+    min-height: 2rem;
+}
+.dir-kpi-summary {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: stretch;
+    background: var(--canvas);
+    box-shadow: var(--cut-well);
+    border-radius: var(--r-sm);
+    padding: 0.2rem;
+}
+.dir-kpi-metrics,
+.dir-kpi-thresholds {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+}
+.dir-kpi-thresholds {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.dir-kpi-summary .dir-stat-mini {
+    align-content: center;
+    padding: 0.35rem;
+}
+.dir-kpi-summary .dir-stat-mini + .dir-stat-mini,
+.dir-kpi-thresholds {
+    border-inline-start: 1px solid
+        color-mix(in srgb, var(--quiet) 25%, transparent);
+}
+.dir-kpi-definitions {
+    margin: 0;
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-frame);
+    padding-inline: 0.45rem;
+}
+.dir-kpi-definitions > div {
+    display: grid;
+    grid-template-columns: minmax(6rem, 0.8fr) minmax(0, 2.2fr);
+    gap: 0.55rem;
+    align-items: start;
+    padding-block: 0.4rem;
+}
+.dir-kpi-definitions > div + div {
+    box-shadow: var(--cut-top);
+}
+.dir-kpi-definitions dt,
+.dir-kpi-source-heading,
+.dir-kpi-history-date {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+.dir-kpi-definitions dt {
+    font-weight: 600;
+}
+.dir-kpi-definitions dt svg,
+.dir-kpi-history-date svg {
+    flex: none;
+    color: var(--quiet);
+}
+.dir-kpi-definitions dd {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+@container (max-width: 24rem) {
+    .dir-kpi-definitions > div {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.2rem;
+    }
+    .dir-kpi-definitions dt {
+        flex-wrap: wrap;
+    }
+}
+.dir-kpi-source-heading {
+    flex-wrap: wrap;
+}
+.dir-kpi-source-heading > div {
+    flex: 1;
+    min-width: 6rem;
+}
+.dir-kpi-history-table {
+    border-collapse: collapse;
+    width: 100%;
+    table-layout: fixed;
+    text-align: start;
+}
+.dir-kpi-history-table :is(th, td) {
+    padding: 0.35rem 0.4rem;
+    overflow-wrap: anywhere;
+    vertical-align: top;
+    text-align: start;
+}
+.dir-kpi-history-table thead {
+    background: var(--canvas);
+}
+.dir-kpi-history-table th {
+    font-size: var(--fs-xs);
+    font-weight: 600;
+}
+.dir-kpi-history-table th:first-child {
+    width: 29%;
+}
+.dir-kpi-history-table th:nth-child(2) {
+    width: 22%;
+}
+.dir-kpi-history-table tbody tr {
+    box-shadow: var(--cut-top);
+}
+@container (max-width: 31rem) {
+    .dir-kpi-summary {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .dir-kpi-thresholds {
+        box-shadow: var(--cut-top);
+        border-inline-start: 0;
+    }
+}
+
+.dir-kpi-filter {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.4rem;
+    align-items: center;
+    min-width: 0;
+    font-size: var(--fs-sm);
+    color: var(--quiet);
+}
+.dir-root .dir-kpi-workbench .dir-kpi-inspector > .v-panel-head.v-card-heading {
+    align-items: center;
+    padding: 0.25rem 0.45rem;
+}
+.dir-root
+    .dir-kpi-workbench
+    .dir-kpi-inspector
+    > .v-panel-head
+    > div:first-child {
+    position: relative;
+    padding-inline-start: 2.2rem;
+    min-height: 1.75rem;
+    display: grid;
+    align-content: center;
+    gap: 0.15rem;
+}
+.dir-root .dir-kpi-workbench .dir-kpi-inspector > .v-panel-head h2 {
+    margin: 0;
+    line-height: 1.3;
+}
+.dir-root
+    .dir-kpi-workbench
+    .dir-kpi-inspector
+    > .v-panel-head
+    h2
+    .v-icon-tile {
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-start: 50%;
+    transform: translateY(-50%);
+}
+.dir-root .dir-kpi-workbench .dir-kpi-inspector > .v-panel-head p {
+    margin: 0;
+}
+@media (max-width: 500px) {
+    .dir-kpi-filter {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.15rem;
+    }
+}
