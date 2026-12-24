@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { Section } from './PageSection';
 import type { PageBlock } from '../lib/page-blocks';
 import React, { useEffect, useRef, useState } from 'react';
@@ -90,6 +91,7 @@ function catalogue(content: PublicEntry[]) {
 
 export function Front({ blocks, lang, view = 'home' }: FrontProps) {
     const content = useEntries();
+    const { t } = useT();
     const offline = false;
     // A same-origin CMS preview may replace one record in memory. Keep the
     // override across normal public refreshes and never send it to the API.
@@ -135,9 +137,9 @@ export function Front({ blocks, lang, view = 'home' }: FrontProps) {
         <div className="front">
             {offline && (
                 <div className="fr-offline">
-                    {lang === 'en'
-                        ? 'Showing the saved preview. Live updates will resume when connected.'
-                        : 'Aperçu enregistré. Mise à jour à la reconnexion.'}
+                    {t(
+                        'Showing the saved preview. Live updates will resume when connected.',
+                    )}
                 </div>
             )}
             {view === 'pricing' ? (
@@ -177,7 +179,7 @@ function Home({
     content,
     blocks,
 }: PageProps & Pick<FrontProps, 'blocks'>) {
-    const t = (en: string, fr: string) => (lang === 'en' ? en : fr);
+    const { t } = useT();
     const root = '/' + lang + '/';
     const [scene, setScene] = useState('home');
     const [focus, setFocus] = useState('');
@@ -208,63 +210,30 @@ function Home({
         }
     > = {
         identity: {
-            action: t('Clarify our identity', 'Définir notre identité'),
-            description: t(
-                'Brand, templates and media',
-                'Identité, modèles et médias',
-            ),
-            headline: t(
-                'Put purpose into words.',
-                'Exprimer votre raison d’être.',
-            ),
-            example: t(
-                'One introduction for a whole team',
-                'Une présentation commune',
-            ),
+            action: t('Clarify our identity'),
+            description: t('Brand, templates and media'),
+            headline: t('Put purpose into words.'),
+            example: t('One introduction for a whole team'),
             caption: t(
                 'An association describes its work differently in every grant application. We help its members write a shared introduction they can adapt for each funder.',
-                'Une association présente son travail différemment dans chaque demande de subvention. Nous aidons ses membres à rédiger une présentation à adapter à chaque bailleur.',
             ),
         },
         technology: {
-            action: t(
-                'Build a digital workflow',
-                'Concevoir un processus numérique',
-            ),
-            description: t(
-                'Websites, portals and software',
-                'Sites, portails et logiciels',
-            ),
-            headline: t('Tools built to fit.', 'Des outils sur mesure.'),
-            example: t(
-                'One place to track repairs',
-                'Un seul outil pour suivre les réparations',
-            ),
+            action: t('Build a digital workflow'),
+            description: t('Websites, portals and software'),
+            headline: t('Tools built to fit.'),
+            example: t('One place to track repairs'),
             caption: t(
                 'Maintenance requests arrive by phone, email and paper. We build a shared register so staff can see who owns each repair and when it’s due.',
-                'Les demandes arrivent par téléphone, par courriel et sur papier. Nous créons un registre partagé qui indique le responsable et le délai de chaque réparation.',
             ),
         },
         environment: {
-            action: t(
-                'Plan a workspace or lab',
-                'Aménager un espace ou un laboratoire',
-            ),
-            description: t(
-                'Layouts, equipment and installation',
-                'Plans, équipements et installation',
-            ),
-            headline: t(
-                'Spaces shaped around people.',
-                'Des espaces pensés pour leurs utilisateurs.',
-            ),
-            example: t(
-                'A reception desk ready for visitors',
-                'Un accueil prêt pour les visiteurs',
-            ),
+            action: t('Plan a workspace or lab'),
+            description: t('Layouts, equipment and installation'),
+            headline: t('Spaces shaped around people.'),
+            example: t('A reception desk ready for visitors'),
             caption: t(
                 'An example: test the height of a school reception desk with staff and families before deciding what to order.',
-                'Par exemple, testez la hauteur d’un bureau d’accueil avec le personnel et les familles avant de décider quoi commander.',
             ),
         },
     };
@@ -274,11 +243,11 @@ function Home({
     const scenes = [
         {
             id: 'home',
-            eyebrow: t('Design & engineering studio', 'Design et ingénierie'),
+            eyebrow: t('Design & engineering studio'),
             headline: home[lang].title,
             summary: home[lang].summary,
             image: gallery[0]?.url || home.cover?.url || home.image,
-            label: t('The studio', 'Le studio'),
+            label: t('The studio'),
             icon: home.icon || 'home',
         },
         ...services.map(({ id, published: p }, i) => ({
@@ -331,11 +300,11 @@ function Home({
     const nextScene = scenes[(slide + 1) % scenes.length].id;
     const playLabel = film
         ? playing && !blocked
-            ? t('Pause film', 'Mettre le film en pause')
-            : t('Play film', 'Lire le film')
+            ? t('Pause film')
+            : t('Play film')
         : playing
-          ? t('Pause slideshow', 'Mettre le diaporama en pause')
-          : t('Play slideshow', 'Lancer le diaporama');
+          ? t('Pause slideshow')
+          : t('Play slideshow');
     useEffect(() => {
         setScene('home');
     }, [style]);
@@ -478,7 +447,7 @@ function Home({
                                 '--film-shade': (home.heroShade ?? 64) / 100,
                             } as React.CSSProperties
                         }
-                        aria-label={t('Our studio', 'Le studio')}
+                        aria-label={t('Our studio')}
                         data-rotating={rotating}
                         onFocusCapture={(event) => {
                             if (
@@ -579,10 +548,7 @@ function Home({
                                                 : root + 'contact/'
                                         }
                                     >
-                                        {t(
-                                            'Start a project',
-                                            'Parler d’un projet',
-                                        )}
+                                        {t('Start a project')}
                                     </a>
                                     <a
                                         className="fr-explore"
@@ -596,11 +562,8 @@ function Home({
                                         }
                                     >
                                         {slide && !gallery.length
-                                            ? t('Explore service', 'Le service')
-                                            : t(
-                                                  'Explore our work',
-                                                  'Nos projets',
-                                              )}
+                                            ? t('Explore service')
+                                            : t('Explore our work')}
                                     </a>
                                 </div>
                             </div>
@@ -677,10 +640,7 @@ function Home({
                                         </button>
                                     )}
                                     <button
-                                        aria-label={t(
-                                            'Previous view',
-                                            'Vue précédente',
-                                        )}
+                                        aria-label={t('Previous view')}
                                         onClick={() =>
                                             choose(
                                                 scenes[
@@ -695,10 +655,7 @@ function Home({
                                         <ChevronLeft size={19} />
                                     </button>
                                     <button
-                                        aria-label={t(
-                                            'Next view',
-                                            'Vue suivante',
-                                        )}
+                                        aria-label={t('Next view')}
                                         onClick={() => choose(nextScene)}
                                     >
                                         <ChevronRight size={19} />
@@ -713,7 +670,7 @@ function Home({
                     <nav
                         {...attrs}
                         className="fr-band"
-                        aria-label={t('Service areas', 'Domaines')}
+                        aria-label={t('Service areas')}
                     >
                         <div className="wrap">
                             {services.map(({ id, published }, i) => (
@@ -763,7 +720,7 @@ function Home({
                                 </div>
                             )}
                             <a className="text-link" href={root + 'about/'}>
-                                {t('About Elcomware', 'À propos d’Elcomware')}
+                                {t('About Elcomware')}
                             </a>
                         </div>
                         <figure>
@@ -771,10 +728,7 @@ function Home({
                                 name={story.cover?.url || story.image}
                                 alt={
                                     story.image === 'school'
-                                        ? t(
-                                              'School admissions desk concept',
-                                              'Concept de bureau des admissions',
-                                          )
+                                        ? t('School admissions desk concept')
                                         : ''
                                 }
                             />
@@ -785,10 +739,7 @@ function Home({
                                 />
                                 <div>
                                     <strong>
-                                        {t(
-                                            'A school admissions desk',
-                                            'Le bureau des admissions',
-                                        )}
+                                        {t('A school admissions desk')}
                                     </strong>
                                     {hasRichMarkup(home[lang].body) ? (
                                         <div
@@ -812,32 +763,26 @@ function Home({
                     <section className="fr-tint" {...attrs}>
                         <div className="wrap fr-section">
                             <p className="eyebrow">
-                                {marker || t('Our services', 'Nos services')}
+                                {marker || t('Our services')}
                             </p>
                             <div className="fr-line">
                                 <h2>
                                     {title ||
-                                        t(
-                                            'A single task or a full project',
-                                            'Une intervention ou un projet complet',
-                                        )}
+                                        t('A single task or a full project')}
                                 </h2>
                                 <div className="fr-more">
                                     <a
                                         className="text-link"
                                         href={root + 'services/'}
                                     >
-                                        {t('All services', 'Tous nos services')}{' '}
+                                        {t('All services')}{' '}
                                         <MoveRight size={18} />
                                     </a>
                                     <a
                                         className="text-link"
                                         href={root + 'pricing/'}
                                     >
-                                        {t(
-                                            'Compare options',
-                                            'Comparer les offres',
-                                        )}{' '}
+                                        {t('Compare options')}{' '}
                                         <MoveRight size={18} />
                                     </a>
                                 </div>
@@ -845,7 +790,6 @@ function Home({
                             <p className="fr-choice">
                                 {t(
                                     'Start with one service or combine them in a single brief. If you already have the tools, ask about installation or training.',
-                                    'Choisissez une prestation ou combinez-en plusieurs. Si vous avez déjà les outils, parlons de leur installation ou de la formation de votre équipe.',
                                 )}
                             </p>
                             <div className="fr-disciplines">
@@ -996,7 +940,6 @@ function Home({
                                                     >
                                                         {t(
                                                             'Explore this service',
-                                                            'Voir le service',
                                                         )}{' '}
                                                         <MoveRight size={18} />
                                                     </a>
@@ -1024,25 +967,17 @@ function Home({
                         <section {...attrs}>
                             <div className="wrap fr-section">
                                 <p className="eyebrow">
-                                    {marker ||
-                                        t(
-                                            'Studio journal',
-                                            'Journal du studio',
-                                        )}
+                                    {marker || t('Studio journal')}
                                 </p>
                                 <div className="fr-line">
                                     <h2>
-                                        {title ||
-                                            t(
-                                                'Try this with your team.',
-                                                'À essayer en équipe.',
-                                            )}
+                                        {title || t('Try this with your team.')}
                                     </h2>
                                     <a
                                         href={root + 'insights/'}
                                         className="text-link"
                                     >
-                                        {t('All articles', 'Tous les articles')}{' '}
+                                        {t('All articles')}{' '}
                                         <MoveRight size={18} />
                                     </a>
                                 </div>
@@ -1104,7 +1039,6 @@ function Home({
                                                                 <strong>
                                                                     {t(
                                                                         'Latest article',
-                                                                        'À la une',
                                                                     )}
                                                                 </strong>
                                                             )}
@@ -1150,10 +1084,7 @@ function Home({
                                         className="fr-resources"
                                     >
                                         <Glyph name="folder" size={22} />
-                                        {t(
-                                            'Free templates & guides',
-                                            'Modèles et guides gratuits',
-                                        )}
+                                        {t('Free templates & guides')}
                                         <MoveRight size={20} />
                                     </a>
                                 </div>
@@ -1191,7 +1122,7 @@ function Home({
                     <>
                         <button
                             onClick={() => dialog.current?.close()}
-                            aria-label={t('Close', 'Fermer')}
+                            aria-label={t('Close')}
                         >
                             <X />
                         </button>
@@ -1204,12 +1135,9 @@ function Home({
                         <div>
                             <p className="eyebrow">
                                 {opened.kind === 'article'
-                                    ? t('Studio journal', 'Journal du studio')
+                                    ? t('Studio journal')
                                     : opened.kind === 'work'
-                                      ? t(
-                                            'Illustrative concept',
-                                            'Concept illustratif',
-                                        )
+                                      ? t('Illustrative concept')
                                       : 'Elcomware'}
                             </p>
                             <h2 id="story-title">
@@ -1238,20 +1166,14 @@ function Home({
                                     className="btn"
                                     href={brief(opened.published.service)}
                                 >
-                                    {t(
-                                        'Discuss a project',
-                                        'Parler d’un projet',
-                                    )}
+                                    {t('Discuss a project')}
                                 </a>
                                 {opened.kind === 'article' && (
                                     <a
                                         href={root + 'resources/'}
                                         className="text-link"
                                     >
-                                        {t(
-                                            'Free templates & guides',
-                                            'Modèles et guides gratuits',
-                                        )}
+                                        {t('Free templates & guides')}
                                         <MoveRight size={18} />
                                     </a>
                                 )}
@@ -1265,7 +1187,7 @@ function Home({
 }
 
 function Planner({ lang, content }: PageProps) {
-    const t = (en: string, fr: string) => (lang === 'en' ? en : fr);
+    const { t } = useT();
     const root = '/' + lang + '/';
     const brief = (service = 'unsure') => root + 'contact/?service=' + service;
     const { services, offers } = catalogue(content);
@@ -1288,7 +1210,7 @@ function Planner({ lang, content }: PageProps) {
     );
     if (additional.length)
         menu.push({
-            name: t('Other offers', 'Autres offres'),
+            name: t('Other offers'),
             icon: 'grid',
             id: 'unsure',
             items: additional,
@@ -1329,22 +1251,15 @@ function Planner({ lang, content }: PageProps) {
                 className="wrap fr-section"
                 aria-labelledby="pricing-empty"
             >
-                <h2 id="pricing-empty">
-                    {t('No offers listed yet', 'Aucune offre en ligne')}
-                </h2>
-                <p>
-                    {t(
-                        'Explore what we do or tell us what you need.',
-                        'Découvrez nos services ou parlez-nous de votre besoin.',
-                    )}
-                </p>
+                <h2 id="pricing-empty">{t('No offers listed yet')}</h2>
+                <p>{t('Explore what we do or tell us what you need.')}</p>
                 <p>
                     <a className="btn" href={root + 'contact/'}>
-                        {t('Discuss a project', 'Parler d’un projet')}
+                        {t('Discuss a project')}
                         <MoveRight size={19} />
                     </a>{' '}
                     <a className="text-link" href={root + 'services/'}>
-                        {t('Explore services', 'Voir les services')}
+                        {t('Explore services')}
                     </a>
                 </p>
             </section>
@@ -1355,7 +1270,7 @@ function Planner({ lang, content }: PageProps) {
                 <div
                     className="fr-pricing-nav"
                     role="group"
-                    aria-label={t('Compare services', 'Comparer les services')}
+                    aria-label={t('Compare services')}
                 >
                     {menu.map(({ id, name, icon, items }) => {
                         const count = items.filter((o) =>
@@ -1419,10 +1334,7 @@ function Planner({ lang, content }: PageProps) {
                                                     <ArrowUpRight size={20} />
                                                     <span className="sr-only">
                                                         {' '}
-                                                        {t(
-                                                            'View details',
-                                                            'Voir les détails',
-                                                        )}
+                                                        {t('View details')}
                                                     </span>
                                                 </a>
                                             )}
@@ -1451,14 +1363,8 @@ function Planner({ lang, content }: PageProps) {
                                             )}
                                             <span>
                                                 {added
-                                                    ? t(
-                                                          'Selected',
-                                                          'Sélectionné',
-                                                      )
-                                                    : t(
-                                                          'Add to brief',
-                                                          'Ajouter à ma demande',
-                                                      )}
+                                                    ? t('Selected')
+                                                    : t('Add to brief')}
                                             </span>
                                             <span className="sr-only">
                                                 {' '}
@@ -1485,19 +1391,16 @@ function Planner({ lang, content }: PageProps) {
                                             key={id}
                                             type="button"
                                             onClick={() => toggle(id)}
-                                            title={t('Remove', 'Retirer')}
+                                            title={t('Remove')}
                                         >
                                             <span className="sr-only">
-                                                {t('Remove', 'Retirer')}{' '}
+                                                {t('Remove')}{' '}
                                             </span>
                                             {p![lang].title}
                                             {estimate &&
                                                 (price === null ? (
                                                     <span>
-                                                        {t(
-                                                            'Quote needed',
-                                                            'Sur devis',
-                                                        )}
+                                                        {t('Quote needed')}
                                                     </span>
                                                 ) : (
                                                     <bdi data-money={price}>
@@ -1521,14 +1424,8 @@ function Planner({ lang, content }: PageProps) {
                                 >
                                     <ClipboardList size={20} />
                                     {estimate
-                                        ? t(
-                                              'Hide estimate',
-                                              'Masquer l’estimation',
-                                          )
-                                        : t(
-                                              'Show estimate',
-                                              'Voir l’estimation',
-                                          )}
+                                        ? t('Hide estimate')
+                                        : t('Show estimate')}
                                 </button>
                             )}
                             <div
@@ -1542,16 +1439,12 @@ function Planner({ lang, content }: PageProps) {
                                             <span>
                                                 {t(
                                                     'No total estimate is available for this selection.',
-                                                    'Pas d’estimation totale pour cette sélection.',
                                                 )}
                                             </span>
                                         ) : (
                                             <div>
                                                 <span>
-                                                    {t(
-                                                        'Indicative total',
-                                                        'Total indicatif',
-                                                    )}
+                                                    {t('Indicative total')}
                                                 </span>
                                                 <strong data-money={plan}>
                                                     {money(plan)}
@@ -1560,14 +1453,12 @@ function Planner({ lang, content }: PageProps) {
                                         )
                                     ) : (
                                         <span className="sr-only">
-                                            {t('Selected', 'Sélectionné')}{' '}
-                                            {chosen.length}
+                                            {t('Selected')} {chosen.length}
                                         </span>
                                     )
                                 ) : (
                                     t(
                                         'Need a different scope? Tell us what has to change.',
-                                        'Un besoin différent ? Parlez-nous de vos priorités.',
                                     )
                                 )}
                             </div>
@@ -1588,14 +1479,8 @@ function Planner({ lang, content }: PageProps) {
                                 }
                             >
                                 {chosen.length
-                                    ? t(
-                                          'Prepare my brief',
-                                          'Préparer ma demande',
-                                      )
-                                    : t(
-                                          'Discuss a project',
-                                          'Parler d’un projet',
-                                      )}
+                                    ? t('Prepare my brief')
+                                    : t('Discuss a project')}
                                 <MoveRight size={19} />
                             </a>
                         </div>
