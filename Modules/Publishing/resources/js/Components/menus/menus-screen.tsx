@@ -1,5 +1,5 @@
 import { useT } from '@/lib/i18n';
-import { MediaField } from '@/components/v11/MediaPicker';
+import { MediaField } from '@/components/design-system/MediaPicker';
 import { router, usePage } from '@inertiajs/react';
 import {
     ArrowDown,
@@ -27,8 +27,8 @@ import {
     TreeRow,
     TreeToolbar,
     useTreeState,
-} from '@/components/v11/CollapsibleTree';
-import { HelpTip } from '@/components/v11/HelpTip';
+} from '@/components/design-system/CollapsibleTree';
+import { HelpTip } from '@/components/design-system/HelpTip';
 import { Glyph as Mark } from '@/pages/site/components/Glyph';
 import { icons } from '@/pages/site/lib/icons';
 import type { Props } from '../../types';
@@ -46,7 +46,9 @@ type MenuNode = {
     id: string;
     label: Record<string, string>;
     desc: Record<string, string>;
-    iconMedia?: import('@/components/v11/MediaPicker').MediaRef | null;
+    iconMedia?:
+        | import('@/components/design-system/MediaPicker').MediaRef
+        | null;
     icon: string;
     href: string;
     hidden: boolean;

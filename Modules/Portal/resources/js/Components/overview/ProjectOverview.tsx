@@ -2,7 +2,7 @@ import { useT } from '@/lib/i18n';
 import { useEffect, useState } from 'react';
 import { useFormat } from '@/lib/format';
 import { Link } from '@inertiajs/react';
-import { Panel } from '@/components/v11/Panel';
+import { Panel } from '@/components/design-system/Panel';
 import { LifeBuoy, Plus, ReceiptText, ChevronRight } from 'lucide-react';
 import { NeedsAction } from './NeedsAction';
 import { ProjectProgress } from './ProjectProgress';

@@ -1,4 +1,4 @@
-import type { News, NewsRef } from '@/components/v11/ProjectNews';
+import type { News, NewsRef } from '@/components/design-system/ProjectNews';
 import type { Gate, Updates } from '../ProjectUpdates';
 import type { Props, SharedFile } from '../project/types';
 export const refKey = (ref: NewsRef) => ref.type + '-' + ref.id;

@@ -1,7 +1,7 @@
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
-import { Combobox } from '@/components/v11/Controls';
-import { PersonChip } from '@/components/v11/PersonChip';
+import { Combobox } from '@/components/design-system/Controls';
+import { PersonChip } from '@/components/design-system/PersonChip';
 import { Link } from '@inertiajs/react';
 import {
     ChevronDown,
@@ -25,8 +25,8 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import { useState } from 'react';
-import { Segmented } from '@/components/v11/charts';
-import { HelpTip } from '@/components/v11/HelpTip';
+import { Segmented } from '@/components/design-system/charts';
+import { HelpTip } from '@/components/design-system/HelpTip';
 import type { Panel } from './types';
 
 /** Icons named by the server-side priority sources (App\Contracts\Workspace\PriorityItem::$icon). */

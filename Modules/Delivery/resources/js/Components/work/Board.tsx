@@ -8,11 +8,11 @@ import {
     Plus,
     CalendarDays,
 } from 'lucide-react';
-import { Button } from '@/components/v11/Button';
-import { Panel } from '@/components/v11/Panel';
-import { PersonAvatar } from '@/components/v11/PersonAvatar';
-import { useBoardCards } from '@/components/v11/BoardCards';
-import { InlineText, saveWithUndo } from '@/components/v11/Controls';
+import { Button } from '@/components/design-system/Button';
+import { Panel } from '@/components/design-system/Panel';
+import { PersonAvatar } from '@/components/design-system/PersonAvatar';
+import { useBoardCards } from '@/components/design-system/BoardCards';
+import { InlineText, saveWithUndo } from '@/components/design-system/Controls';
 import { date, lanes, isLate } from '../delivery/desk-model';
 import { groups, type ViewProps, type Row } from './model';
 import type { Lane } from '../delivery/types';

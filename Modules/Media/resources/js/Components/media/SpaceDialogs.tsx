@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { actionIcons } from '@/components/v11/actionIcons';
+import { actionIcons } from '@/components/design-system/actionIcons';
 import { StorageOverview } from './StorageOverview';
 import type { SpaceNode, FolderNode } from './types';
 

@@ -1,10 +1,10 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { ArrowLeft, CalendarRange } from 'lucide-react';
 import type { FormEvent } from 'react';
-import { Button } from '@/components/v11/Button';
-import { DateField } from '@/components/v11/DateField';
-import { HelpTip } from '@/components/v11/HelpTip';
-import { Panel } from '@/components/v11/Panel';
+import { Button } from '@/components/design-system/Button';
+import { DateField } from '@/components/design-system/DateField';
+import { HelpTip } from '@/components/design-system/HelpTip';
+import { Panel } from '@/components/design-system/Panel';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import '../../Components/desk/calendars.css';

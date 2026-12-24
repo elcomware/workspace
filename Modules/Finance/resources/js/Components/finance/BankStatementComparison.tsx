@@ -1,11 +1,11 @@
 import { ArrowRight, Scale } from 'lucide-react';
 import { Link } from '@inertiajs/react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { Button } from '@/components/v11/Button';
-import { Combobox } from '@/components/v11/Controls';
-import { DateField } from '@/components/v11/DateField';
-import { HelpTip } from '@/components/v11/HelpTip';
-import { Panel } from '@/components/v11/Panel';
+import { Button } from '@/components/design-system/Button';
+import { Combobox } from '@/components/design-system/Controls';
+import { DateField } from '@/components/design-system/DateField';
+import { HelpTip } from '@/components/design-system/HelpTip';
+import { Panel } from '@/components/design-system/Panel';
 import { field } from '@/lib/form';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';

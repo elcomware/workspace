@@ -2,12 +2,12 @@ import { useFormat } from '@/lib/format';
 import { Link, router } from '@inertiajs/react';
 import { CalendarCheck2, FileText, Plus, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Button } from '@/components/v11/Button';
-import { DateField } from '@/components/v11/DateField';
-import { HelpTip } from '@/components/v11/HelpTip';
-import { Panel } from '@/components/v11/Panel';
-import { PersonChip } from '@/components/v11/PersonChip';
-import { SplitPane } from '@/components/v11/SplitPane';
+import { Button } from '@/components/design-system/Button';
+import { DateField } from '@/components/design-system/DateField';
+import { HelpTip } from '@/components/design-system/HelpTip';
+import { Panel } from '@/components/design-system/Panel';
+import { PersonChip } from '@/components/design-system/PersonChip';
+import { SplitPane } from '@/components/design-system/SplitPane';
 import { StatusPill } from './StatusPill';
 import {
     fmtDate,

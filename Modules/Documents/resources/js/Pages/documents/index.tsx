@@ -1,6 +1,6 @@
 import { useT, type Translate } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
-import { MediaField } from '@/components/v11/MediaPicker';
+import { MediaField } from '@/components/design-system/MediaPicker';
 import { Head, router, usePage } from '@inertiajs/react';
 import type { Page } from '@inertiajs/core';
 import {
@@ -36,14 +36,14 @@ import {
     type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { DataTable } from '@/components/v11/DataTable';
-import { DateField } from '@/components/v11/DateField';
-import { EditorTabs } from '@/components/v11/EditorTabs';
-import { HelpTip } from '@/components/v11/HelpTip';
-import { PreviewFrame } from '@/components/v11/PreviewFrame';
-import { SplitPane } from '@/components/v11/SplitPane';
-import { RichEditor, RichText } from '@/components/v11/RichEditor';
-import { escaped, plainBody } from '@/components/v11/documentMarkup';
+import { DataTable } from '@/components/design-system/DataTable';
+import { DateField } from '@/components/design-system/DateField';
+import { EditorTabs } from '@/components/design-system/EditorTabs';
+import { HelpTip } from '@/components/design-system/HelpTip';
+import { PreviewFrame } from '@/components/design-system/PreviewFrame';
+import { SplitPane } from '@/components/design-system/SplitPane';
+import { RichEditor, RichText } from '@/components/design-system/RichEditor';
+import { escaped, plainBody } from '@/components/design-system/documentMarkup';
 import {
     formats,
     formatPresentation,
@@ -69,7 +69,7 @@ import {
     exportDraft,
     plainText,
 } from '../../Components/document-export';
-import { actionIcons } from '@/components/v11/actionIcons';
+import { actionIcons } from '@/components/design-system/actionIcons';
 import {
     canRestoreDraft,
     clearParkedDraft,

@@ -1,9 +1,9 @@
-import { Button } from '@/components/v11/Button';
-import { Combobox } from '@/components/v11/Controls';
-import { DateField } from '@/components/v11/DateField';
-import { DataTable } from '@/components/v11/DataTable';
-import { HelpTip } from '@/components/v11/HelpTip';
-import { Panel } from '@/components/v11/Panel';
+import { Button } from '@/components/design-system/Button';
+import { Combobox } from '@/components/design-system/Controls';
+import { DateField } from '@/components/design-system/DateField';
+import { DataTable } from '@/components/design-system/DataTable';
+import { HelpTip } from '@/components/design-system/HelpTip';
+import { Panel } from '@/components/design-system/Panel';
 import { useFormat, type Formatter } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { Head, Link, router, useForm } from '@inertiajs/react';

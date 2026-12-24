@@ -1,7 +1,7 @@
-import { Button } from '@/components/v11/Button';
+import { Button } from '@/components/design-system/Button';
 import { useState } from 'react';
-import { Combobox, MemberPicker } from '@/components/v11/Controls';
-import { DateField } from '@/components/v11/DateField';
+import { Combobox, MemberPicker } from '@/components/design-system/Controls';
+import { DateField } from '@/components/design-system/DateField';
 import { lanes, priorities } from '../delivery/desk-model';
 import type { ViewProps } from './model';
 export function NewTask({ p }: { p: ViewProps }) {

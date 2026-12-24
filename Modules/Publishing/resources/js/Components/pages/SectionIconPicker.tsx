@@ -1,4 +1,4 @@
-import { Combobox } from '@/components/v11/Controls';
+import { Combobox } from '@/components/design-system/Controls';
 import { useT } from '@/lib/i18n';
 import { Glyph } from '@/pages/site/components/Glyph';
 import { Search, X } from 'lucide-react';

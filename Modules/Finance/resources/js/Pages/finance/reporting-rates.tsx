@@ -1,12 +1,16 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { ArrowLeft, ArrowRightLeft, Plus } from 'lucide-react';
 import { useState } from 'react';
-import { Button } from '@/components/v11/Button';
-import { Combobox } from '@/components/v11/Controls';
-import { DateField } from '@/components/v11/DateField';
-import { HelpTip } from '@/components/v11/HelpTip';
-import { Editor, field, submit } from '@/components/v11/OperationsKit';
-import { Panel } from '@/components/v11/Panel';
+import { Button } from '@/components/design-system/Button';
+import { Combobox } from '@/components/design-system/Controls';
+import { DateField } from '@/components/design-system/DateField';
+import { HelpTip } from '@/components/design-system/HelpTip';
+import {
+    Editor,
+    field,
+    submit,
+} from '@/components/design-system/OperationsKit';
+import { Panel } from '@/components/design-system/Panel';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import '@Modules/Finance/resources/css/reporting-rates.css';

@@ -1,8 +1,8 @@
 import { useFormat } from '@/lib/format';
-import { Button } from '@/components/v11/Button';
+import { Button } from '@/components/design-system/Button';
 import { useState } from 'react';
-import { InlineText, saveWithUndo } from '@/components/v11/Controls';
-import { MediaPicker } from '@/components/v11/MediaPicker';
+import { InlineText, saveWithUndo } from '@/components/design-system/Controls';
+import { MediaPicker } from '@/components/design-system/MediaPicker';
 import { date } from '../delivery/desk-model';
 import type { ViewProps, Row } from './model';
 export function TaskActivity({ p, t }: { p: ViewProps; t: Row }) {

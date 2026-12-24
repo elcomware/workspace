@@ -1,4 +1,4 @@
-import { HelpTip } from '@/components/v11/HelpTip';
+import { HelpTip } from '@/components/design-system/HelpTip';
 import { useT } from '@/lib/i18n';
 import { useRef, useState } from 'react';
 import {

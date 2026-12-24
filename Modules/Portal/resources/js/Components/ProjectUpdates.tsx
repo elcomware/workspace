@@ -1,7 +1,7 @@
 import { useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
-import { Button } from '@/components/v11/Button';
-import { StatusChip } from '@/components/v11/Controls';
+import { Button } from '@/components/design-system/Button';
+import { StatusChip } from '@/components/design-system/Controls';
 import './project-gates.css';
 import { useForm } from '@inertiajs/react';
 import { date } from './ClientShell';

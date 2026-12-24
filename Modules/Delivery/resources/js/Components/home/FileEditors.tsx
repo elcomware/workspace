@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { router } from '@inertiajs/react';
 import { toast } from 'sonner';
-import { Editor } from '@/components/v11/OperationsKit';
-import { Combobox } from '@/components/v11/Controls';
+import { Editor } from '@/components/design-system/OperationsKit';
+import { Combobox } from '@/components/design-system/Controls';
 import type { SharingProps } from './FileReview';
 export type Folder = { id: number; name: string };
 export const privateFolder = (path: string) =>

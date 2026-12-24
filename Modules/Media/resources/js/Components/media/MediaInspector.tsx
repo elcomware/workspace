@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
-import { actionIcons } from '@/components/v11/actionIcons';
+import { actionIcons } from '@/components/design-system/actionIcons';
 import { formatBytes, shortDate, type InspectorPayload } from './types';
 
 type Tab =

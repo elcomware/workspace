@@ -8,8 +8,8 @@ import type {
     UnitActionRow,
     UnitObjective,
 } from '../types';
-import { DataTable } from '@/components/v11/DataTable';
-import { actionIcons } from '@/components/v11/actionIcons';
+import { DataTable } from '@/components/design-system/DataTable';
+import { actionIcons } from '@/components/design-system/actionIcons';
 
 // Port of the prototype's office Business units screen (src/office/Units.tsx):
 // one desk per business unit and plan year, with the action register,

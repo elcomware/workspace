@@ -11,8 +11,8 @@ import { ToolShowcase } from './components/ToolShowcase';
 import { downloads } from './lib/resources';
 import { usePage } from '@inertiajs/react';
 import { downloadRoute, type MediaSlot } from '@/lib/media-slots';
-import '@styles/v11/site/resources.css';
-import '@styles/v11/site/showcase.css';
+import '@styles/site/resources.css';
+import '@styles/site/showcase.css';
 export default function ResourcesPage({ lang, path, contact }: SitePageProps) {
     const { mediaSlots } = usePage<{ mediaSlots?: Record<string, MediaSlot> }>()
         .props;

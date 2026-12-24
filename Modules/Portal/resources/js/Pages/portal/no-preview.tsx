@@ -1,4 +1,4 @@
-import { Panel } from '@/components/v11/Panel';
+import { Panel } from '@/components/design-system/Panel';
 export default function NoPreview() {
     return (
         <Panel

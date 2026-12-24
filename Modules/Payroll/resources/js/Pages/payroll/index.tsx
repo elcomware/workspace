@@ -1,15 +1,15 @@
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { useView } from '@/hooks/use-view';
-import { Button } from '@/components/v11/Button';
+import { Button } from '@/components/design-system/Button';
 import { Calculator } from 'lucide-react';
 import { Head, router } from '@inertiajs/react';
 import { useState } from 'react';
-import { DataTable } from '@/components/v11/DataTable';
-import { DateField } from '@/components/v11/DateField';
-import { HelpTip } from '@/components/v11/HelpTip';
-import { field, submit } from '@/components/v11/OperationsKit';
-import { actionIcons } from '@/components/v11/actionIcons';
+import { DataTable } from '@/components/design-system/DataTable';
+import { DateField } from '@/components/design-system/DateField';
+import { HelpTip } from '@/components/design-system/HelpTip';
+import { field, submit } from '@/components/design-system/OperationsKit';
+import { actionIcons } from '@/components/design-system/actionIcons';
 import { EstimateDesk } from '../../Components/payroll/EstimateDesk';
 import '@Modules/Payroll/resources/css/official-payroll.css';
 

@@ -1,8 +1,8 @@
 import { Input } from '@/components/ui/input';
-import { Button } from '@/components/v11/Button';
-import { StatusChip } from '@/components/v11/Controls';
-import { HelpTip } from '@/components/v11/HelpTip';
-import { Panel } from '@/components/v11/Panel';
+import { Button } from '@/components/design-system/Button';
+import { StatusChip } from '@/components/design-system/Controls';
+import { HelpTip } from '@/components/design-system/HelpTip';
+import { Panel } from '@/components/design-system/Panel';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { useEffect, useState } from 'react';

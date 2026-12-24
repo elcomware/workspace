@@ -14,18 +14,18 @@ import {
     UserRound,
 } from 'lucide-react';
 import { useState } from 'react';
-import { Button } from '@/components/v11/Button';
-import { Panel } from '@/components/v11/Panel';
-import { DataTable } from '@/components/v11/DataTable';
+import { Button } from '@/components/design-system/Button';
+import { Panel } from '@/components/design-system/Panel';
+import { DataTable } from '@/components/design-system/DataTable';
 import { field } from '@/lib/form';
-import { HelpTip } from '@/components/v11/HelpTip';
+import { HelpTip } from '@/components/design-system/HelpTip';
 import {
     today,
     type Ctx,
     type OnboardingPlan as Plan,
     type OnboardingTask as Task,
 } from './people-model';
-import { actionIcons } from '@/components/v11/actionIcons';
+import { actionIcons } from '@/components/design-system/actionIcons';
 import '@Modules/People/resources/css/onboarding.css';
 
 type Props = { c: Ctx; employee: number | null };

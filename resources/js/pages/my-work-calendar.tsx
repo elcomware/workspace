@@ -1,8 +1,8 @@
-import { Button } from '@/components/v11/Button';
-import { DateField } from '@/components/v11/DateField';
-import { HelpTip } from '@/components/v11/HelpTip';
-import { Panel } from '@/components/v11/Panel';
-import { Segmented } from '@/components/v11/charts';
+import { Button } from '@/components/design-system/Button';
+import { DateField } from '@/components/design-system/DateField';
+import { HelpTip } from '@/components/design-system/HelpTip';
+import { Panel } from '@/components/design-system/Panel';
+import { Segmented } from '@/components/design-system/charts';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { Head, Link, router } from '@inertiajs/react';

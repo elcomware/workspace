@@ -75,7 +75,7 @@ Used by any area with several sections (Delivery project, Strategy, Finance, Gov
 └──────────────────┘└────────────────────────────────────┘└─────────────────────────────────────┘
 ```
 
-- `WorkspaceNav` from `resources/js/components/v11/WorkspaceNav.tsx`: `items` with `label`, `href`,
+- `WorkspaceNav` from `resources/js/components/design-system/WorkspaceNav.tsx`: `items` with `label`, `href`,
   `icon`, `active`, `count` (a count badge only when the number needs attention); `footer` for
   Settings; `switcher` when the workspace has several records of the top level (projects, legal
   entities, plans).

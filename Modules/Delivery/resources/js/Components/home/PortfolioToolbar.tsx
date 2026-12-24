@@ -1,9 +1,9 @@
 import { useT, type Translate } from '@/lib/i18n';
-import { Button } from '@/components/v11/Button';
+import { Button } from '@/components/design-system/Button';
 import { useEffect, useState } from 'react';
 import { router } from '@inertiajs/react';
-import { Segmented } from '@/components/v11/charts';
-import { Combobox } from '@/components/v11/Controls';
+import { Segmented } from '@/components/design-system/charts';
+import { Combobox } from '@/components/design-system/Controls';
 import type { Workspace } from './model';
 const stageKeys = ['Discover', 'Develop', 'Deploy', 'Complete'] as const;
 

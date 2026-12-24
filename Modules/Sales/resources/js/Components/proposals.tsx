@@ -12,9 +12,9 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Button } from '@/components/v11/Button';
-import { DataTable } from '@/components/v11/DataTable';
-import { HelpTip } from '@/components/v11/HelpTip';
+import { Button } from '@/components/design-system/Button';
+import { DataTable } from '@/components/design-system/DataTable';
+import { HelpTip } from '@/components/design-system/HelpTip';
 import {
     Badge,
     byLead,
@@ -35,7 +35,7 @@ import {
     type Quote,
     type QuoteItem,
 } from './sales-model';
-import { actionIcons } from '@/components/v11/actionIcons';
+import { actionIcons } from '@/components/design-system/actionIcons';
 import { brandLogo } from '@/lib/media-slots';
 import '../../css/proposal-register.css';
 

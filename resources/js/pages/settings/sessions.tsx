@@ -3,8 +3,8 @@ import { useT } from '@/lib/i18n';
 import { Head, router, usePage } from '@inertiajs/react';
 import { Laptop, LogOut } from 'lucide-react';
 import { useState } from 'react';
-import { DataTable } from '@/components/v11/DataTable';
-import { HelpTip } from '@/components/v11/HelpTip';
+import { DataTable } from '@/components/design-system/DataTable';
+import { HelpTip } from '@/components/design-system/HelpTip';
 import { logout } from '@/routes';
 
 type SessionRow = {

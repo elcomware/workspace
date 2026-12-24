@@ -13,11 +13,11 @@ import {
     Rocket,
     Target,
 } from 'lucide-react';
-import { Button } from '@/components/v11/Button';
-import { HelpTip } from '@/components/v11/HelpTip';
-import { Panel } from '@/components/v11/Panel';
-import { PersonAvatar } from '@/components/v11/PersonAvatar';
-import { KpiTile, SegmentMeter } from '@/components/v11/charts';
+import { Button } from '@/components/design-system/Button';
+import { HelpTip } from '@/components/design-system/HelpTip';
+import { Panel } from '@/components/design-system/Panel';
+import { PersonAvatar } from '@/components/design-system/PersonAvatar';
+import { KpiTile, SegmentMeter } from '@/components/design-system/charts';
 import { StatusPill } from './StatusPill';
 import {
     perspectiveLabel,

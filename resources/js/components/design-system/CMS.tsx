@@ -1,6 +1,6 @@
 import { useFormat, type Formatter } from '@/lib/format';
 import { useT } from '@/lib/i18n';
-import { MediaField } from '@/components/v11/MediaPicker';
+import { MediaField } from '@/components/design-system/MediaPicker';
 import { EditorTabs } from './EditorTabs';
 import { HelpTip } from './HelpTip';
 import { PreviewFrame } from './PreviewFrame';

@@ -1,8 +1,8 @@
 import { useT } from '@/lib/i18n';
 import { ChevronsDownUp, ChevronsUpDown, Search } from 'lucide-react';
 import { Fragment, useMemo, useState } from 'react';
-import { Button } from '@/components/v11/Button';
-import { Tree, TreeRow } from '@/components/v11/CollapsibleTree';
+import { Button } from '@/components/design-system/Button';
+import { Tree, TreeRow } from '@/components/design-system/CollapsibleTree';
 import type { Account } from './types';
 
 type ClassGroup = {

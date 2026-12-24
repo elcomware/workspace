@@ -1,7 +1,7 @@
 import type { FinanceSummary, Posting } from '../../lib/finance-summary';
 import type { Ctx } from './types';
-import { DataTable } from '@/components/v11/DataTable';
-import { actionIcons } from '@/components/v11/actionIcons';
+import { DataTable } from '@/components/design-system/DataTable';
+import { actionIcons } from '@/components/design-system/actionIcons';
 import { shortMoney } from './report-lines';
 import { useFormat } from '@/lib/format';
 import { useState } from 'react';

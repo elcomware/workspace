@@ -1,6 +1,6 @@
 import { type Translate } from '@/lib/i18n';
-import { StatusChip } from '@/components/v11/Controls';
-import type { DataColumn } from '@/components/v11/DataTable';
+import { StatusChip } from '@/components/design-system/Controls';
+import type { DataColumn } from '@/components/design-system/DataTable';
 import { countryName, legalFormName, ruleLabel } from './entity-helpers';
 import type { CountryChoice, Entity } from './types';
 

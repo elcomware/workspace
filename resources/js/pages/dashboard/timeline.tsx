@@ -10,7 +10,7 @@ import {
     Kanban,
 } from 'lucide-react';
 import { useState } from 'react';
-import { Legend } from '@/components/v11/charts';
+import { Legend } from '@/components/design-system/charts';
 import {
     formatDay,
     shift,

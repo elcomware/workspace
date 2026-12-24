@@ -2,7 +2,7 @@ import { router } from '@inertiajs/react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { useState } from 'react';
-import { Button } from '@/components/v11/Button';
+import { Button } from '@/components/design-system/Button';
 import { useT } from '@/lib/i18n';
 import { store } from '@/routes/notes';
 

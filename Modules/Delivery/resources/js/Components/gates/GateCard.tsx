@@ -1,10 +1,10 @@
 import { useFormat } from '@/lib/format';
-import { Button } from '@/components/v11/Button';
-import { Panel as SharedPanel } from '@/components/v11/Panel';
-import { PersonChip } from '@/components/v11/PersonChip';
+import { Button } from '@/components/design-system/Button';
+import { Panel as SharedPanel } from '@/components/design-system/Panel';
+import { PersonChip } from '@/components/design-system/PersonChip';
 
-import { StatusChip } from '@/components/v11/Controls';
-import { actionIcons } from '@/components/v11/actionIcons';
+import { StatusChip } from '@/components/design-system/Controls';
+import { actionIcons } from '@/components/design-system/actionIcons';
 import { agreement, type Phase, type Props, type Edit } from './model';
 
 type Info = { phase: Phase; props: Props };

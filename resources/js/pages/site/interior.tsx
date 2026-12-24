@@ -8,9 +8,9 @@ import { pageMeta } from './content/titles';
 import { Interior } from './components/Interior';
 import { initInterior } from './lib/interiorLive';
 import { useEntries } from './lib/content';
-import '@styles/v11/site/interior.css';
-import '@styles/v11/site/librarysample.css';
-import '@styles/v11/site/front.css';
+import '@styles/site/interior.css';
+import '@styles/site/librarysample.css';
+import '@styles/site/front.css';
 export default function InteriorPage({ lang, path, contact }: SitePageProps) {
     const meta = pageMeta(lang, path);
     const entries = useEntries();

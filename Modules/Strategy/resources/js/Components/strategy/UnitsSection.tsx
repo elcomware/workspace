@@ -3,12 +3,12 @@ import { useT } from '@/lib/i18n';
 import { Link } from '@inertiajs/react';
 import { Building2, ExternalLink, UsersRound } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Tree, TreeRow } from '@/components/v11/CollapsibleTree';
-import { HelpTip } from '@/components/v11/HelpTip';
-import { Panel } from '@/components/v11/Panel';
-import { PersonChip } from '@/components/v11/PersonChip';
-import { SplitPane } from '@/components/v11/SplitPane';
-import { SegmentMeter } from '@/components/v11/charts';
+import { Tree, TreeRow } from '@/components/design-system/CollapsibleTree';
+import { HelpTip } from '@/components/design-system/HelpTip';
+import { Panel } from '@/components/design-system/Panel';
+import { PersonChip } from '@/components/design-system/PersonChip';
+import { SplitPane } from '@/components/design-system/SplitPane';
+import { SegmentMeter } from '@/components/design-system/charts';
 import { StatusPill } from './StatusPill';
 import { fmtNum, type DirectionData, type UnitTreeItem } from './types';
 

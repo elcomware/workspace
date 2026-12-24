@@ -1,6 +1,6 @@
 import { useFormat, type Formatter } from '@/lib/format';
-import { Panel as SharedPanel } from '@/components/v11/Panel';
-import { Button } from '@/components/v11/Button';
+import { Panel as SharedPanel } from '@/components/design-system/Panel';
+import { Button } from '@/components/design-system/Button';
 import { useEffect, useState } from 'react';
 import { router, usePage } from '@inertiajs/react';
 import {
@@ -10,15 +10,15 @@ import {
     privateFolder,
     type Folder,
 } from './FileEditors';
-import { SectionAction } from '@/components/v11/WorkspaceNav';
-import { Segmented } from '@/components/v11/charts';
-import { actionIcons } from '@/components/v11/actionIcons';
-import { Editor } from '@/components/v11/OperationsKit';
+import { SectionAction } from '@/components/design-system/WorkspaceNav';
+import { Segmented } from '@/components/design-system/charts';
+import { actionIcons } from '@/components/design-system/actionIcons';
+import { Editor } from '@/components/design-system/OperationsKit';
 import {
     DataTable,
     type DataQuery,
     type DataServerState,
-} from '@/components/v11/DataTable';
+} from '@/components/design-system/DataTable';
 import { VersionReview, type SharingProps } from './FileReview';
 import './sharing.css';
 

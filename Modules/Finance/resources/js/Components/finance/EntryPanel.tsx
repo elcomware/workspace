@@ -1,9 +1,9 @@
 import { Link } from '@inertiajs/react';
 import { Pencil, RotateCcw, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
-import { Button } from '@/components/v11/Button';
-import { DateField } from '@/components/v11/DateField';
-import { Panel } from '@/components/v11/Panel';
+import { Button } from '@/components/design-system/Button';
+import { DateField } from '@/components/design-system/DateField';
+import { Panel } from '@/components/design-system/Panel';
 import { useFormat } from '@/lib/format';
 import { financeUrl, useSend } from './books';
 import { STATE_LABEL, journalName } from './types';

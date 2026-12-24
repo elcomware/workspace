@@ -1,11 +1,11 @@
 import { useT } from '@/lib/i18n';
 import { useState } from 'react';
 import { useFormat } from '@/lib/format';
-import { Panel } from '@/components/v11/Panel';
-import { Button } from '@/components/v11/Button';
-import { StatusChip } from '@/components/v11/Controls';
-import { PersonAvatar } from '@/components/v11/PersonAvatar';
-import { SegmentMeter } from '@/components/v11/charts';
+import { Panel } from '@/components/design-system/Panel';
+import { Button } from '@/components/design-system/Button';
+import { StatusChip } from '@/components/design-system/Controls';
+import { PersonAvatar } from '@/components/design-system/PersonAvatar';
+import { SegmentMeter } from '@/components/design-system/charts';
 import { ProjectPhases } from './ProjectPhases';
 import { Link } from '@inertiajs/react';
 import { Flag, MessageSquare } from 'lucide-react';

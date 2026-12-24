@@ -19,7 +19,7 @@ import {
     X,
 } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { HelpTip } from '@/components/v11/HelpTip';
+import { HelpTip } from '@/components/design-system/HelpTip';
 import { useT } from '@/lib/i18n';
 import type { Props } from '../../types';
 import {

@@ -1,6 +1,6 @@
-import { Button } from '@/components/v11/Button';
-import { ElcomwareLogo } from '@/components/v11/ElcomwareLogo';
-import { Panel } from '@/components/v11/Panel';
+import { Button } from '@/components/design-system/Button';
+import { ElcomwareLogo } from '@/components/design-system/ElcomwareLogo';
+import { Panel } from '@/components/design-system/Panel';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { Head, Link, useForm } from '@inertiajs/react';

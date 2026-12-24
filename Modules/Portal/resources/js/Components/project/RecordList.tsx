@@ -1,6 +1,6 @@
 import { useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
-import { Panel } from '@/components/v11/Panel';
+import { Panel } from '@/components/design-system/Panel';
 import { Link } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { date } from '../ClientShell';

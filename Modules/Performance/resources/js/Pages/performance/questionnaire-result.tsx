@@ -1,10 +1,10 @@
-import { Panel } from '@/components/v11/Panel';
-import { HelpTip } from '@/components/v11/HelpTip';
+import { Panel } from '@/components/design-system/Panel';
+import { HelpTip } from '@/components/design-system/HelpTip';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { Head, Link, router } from '@inertiajs/react';
 import { useRef, useState } from 'react';
-import { Button } from '@/components/v11/Button';
+import { Button } from '@/components/design-system/Button';
 import './questionnaire-workbench.css';
 import './questionnaire-moderation.css';
 

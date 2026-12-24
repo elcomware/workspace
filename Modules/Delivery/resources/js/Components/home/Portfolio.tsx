@@ -1,16 +1,16 @@
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
-import { Button } from '@/components/v11/Button';
-import { PersonChip } from '@/components/v11/PersonChip';
+import { Button } from '@/components/design-system/Button';
+import { PersonChip } from '@/components/design-system/PersonChip';
 import { PortfolioToolbar, portfolioStageLabel } from './PortfolioToolbar';
 import { RecordFinder } from './RecordFinder';
-import { tableVisit } from '@/components/v11/tableVisit';
+import { tableVisit } from '@/components/design-system/tableVisit';
 import { IndexBand } from './IndexBand';
 import { Link, router, usePage } from '@inertiajs/react';
-import { DataTable } from '@/components/v11/DataTable';
+import { DataTable } from '@/components/design-system/DataTable';
 
-import { actionIcons as icons } from '@/components/v11/actionIcons';
-import { KpiTile } from '@/components/v11/charts';
+import { actionIcons as icons } from '@/components/design-system/actionIcons';
+import { KpiTile } from '@/components/design-system/charts';
 import { isLate } from '../delivery/desk-model';
 import { cash, health, ratio, type Workspace } from './model';
 import Wizard from './Wizard';

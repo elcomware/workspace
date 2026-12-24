@@ -1,7 +1,7 @@
-import { Button } from '@/components/v11/Button';
-import { CheckboxField, Combobox } from '@/components/v11/Controls';
-import { HelpTip } from '@/components/v11/HelpTip';
-import { SplitPane } from '@/components/v11/SplitPane';
+import { Button } from '@/components/design-system/Button';
+import { CheckboxField, Combobox } from '@/components/design-system/Controls';
+import { HelpTip } from '@/components/design-system/HelpTip';
+import { SplitPane } from '@/components/design-system/SplitPane';
 import { useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { router } from '@inertiajs/react';

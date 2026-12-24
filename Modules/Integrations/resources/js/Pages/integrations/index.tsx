@@ -3,7 +3,7 @@ import { GoogleDriveConnection } from '../../Components/GoogleDriveConnection';
 import { GitHubCiPanel } from '../../Components/GitHubCiPanel';
 import { HubSpotConnection } from '../../Components/HubSpotConnection';
 import { ProviderMark } from '../../Components/ProviderMark';
-import { Panel } from '@/components/v11/Panel';
+import { Panel } from '@/components/design-system/Panel';
 import '@Modules/Integrations/resources/css/ecosystem.css';
 import { useT } from '@/lib/i18n';
 import { useFormat, type Formatter } from '@/lib/format';
@@ -46,9 +46,9 @@ import {
     type DataColumn,
     type DataQuery,
     type DataServerState,
-} from '@/components/v11/DataTable';
-import { actionIcons } from '@/components/v11/actionIcons';
-import { HelpTip } from '@/components/v11/HelpTip';
+} from '@/components/design-system/DataTable';
+import { actionIcons } from '@/components/design-system/actionIcons';
+import { HelpTip } from '@/components/design-system/HelpTip';
 import { brandMark } from '@/lib/media-slots';
 
 type ChannelState = {

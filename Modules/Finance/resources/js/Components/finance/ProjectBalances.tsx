@@ -1,6 +1,6 @@
 import type { BillingState } from './invoice-utils';
-import { DataTable } from '@/components/v11/DataTable';
-import { actionIcons } from '@/components/v11/actionIcons';
+import { DataTable } from '@/components/design-system/DataTable';
+import { actionIcons } from '@/components/design-system/actionIcons';
 import { router } from '@inertiajs/react';
 import { useT } from '@/lib/i18n';
 import { billingReadCell, billingReadLabel } from './billing-read-totals';

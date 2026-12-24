@@ -1,8 +1,8 @@
 import { useFormat } from '@/lib/format';
 import { msg, useT } from '@/lib/i18n';
 import { usePage } from '@inertiajs/react';
-import { tableVisit } from '@/components/v11/tableVisit';
-import type { DataServerState } from '@/components/v11/DataTable';
+import { tableVisit } from '@/components/design-system/tableVisit';
+import type { DataServerState } from '@/components/design-system/DataTable';
 import {
     ArrowUpRight,
     BadgeCheck,
@@ -20,11 +20,11 @@ import {
     UsersRound,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useBoardCards } from '@/components/v11/BoardCards';
-import { DataTable } from '@/components/v11/DataTable';
-import { Button } from '@/components/v11/Button';
-import { HelpTip } from '@/components/v11/HelpTip';
-import { Panel } from '@/components/v11/Panel';
+import { useBoardCards } from '@/components/design-system/BoardCards';
+import { DataTable } from '@/components/design-system/DataTable';
+import { Button } from '@/components/design-system/Button';
+import { HelpTip } from '@/components/design-system/HelpTip';
+import { Panel } from '@/components/design-system/Panel';
 import {
     Avatar,
     Badge,
@@ -56,7 +56,7 @@ import {
     type Lead,
     type Stage,
 } from './sales-model';
-import { actionIcons } from '@/components/v11/actionIcons';
+import { actionIcons } from '@/components/design-system/actionIcons';
 
 const help = [
     'New enquiries appear here.',

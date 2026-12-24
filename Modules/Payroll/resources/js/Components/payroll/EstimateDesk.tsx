@@ -1,8 +1,8 @@
-import { Button } from '@/components/v11/Button';
-import { DateField } from '@/components/v11/DateField';
-import { FinancialConfigurationReview } from '@/components/v11/FinancialConfigurationReview';
-import { HelpTip } from '@/components/v11/HelpTip';
-import { Panel } from '@/components/v11/Panel';
+import { Button } from '@/components/design-system/Button';
+import { DateField } from '@/components/design-system/DateField';
+import { FinancialConfigurationReview } from '@/components/design-system/FinancialConfigurationReview';
+import { HelpTip } from '@/components/design-system/HelpTip';
+import { Panel } from '@/components/design-system/Panel';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import {

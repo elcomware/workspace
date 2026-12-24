@@ -1051,7 +1051,7 @@
     }
 }
 
-/* Premium dashboard (bento): token colours only, shared chart kit in components/v11/charts.css */
+/* Premium dashboard (bento): token colours only, shared chart kit in components/design-system/charts.css */
 .db-root .db-title {
     border-bottom: 0;
     box-shadow: none;

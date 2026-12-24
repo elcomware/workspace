@@ -1,5 +1,5 @@
 import { type Formatter } from '@/lib/format';
-import type { DataServerState } from '@/components/v11/DataTable';
+import type { DataServerState } from '@/components/design-system/DataTable';
 import type { Desk } from '../delivery/desk-model';
 import type { Project } from '../delivery/types';
 import type { Data } from '../registers/model';

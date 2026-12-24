@@ -1,7 +1,7 @@
 import { Link, router } from '@inertiajs/react';
-import { Combobox } from '@/components/v11/Controls';
-import { HelpTip } from '@/components/v11/HelpTip';
-import { Segmented } from '@/components/v11/charts';
+import { Combobox } from '@/components/design-system/Controls';
+import { HelpTip } from '@/components/design-system/HelpTip';
+import { Segmented } from '@/components/design-system/charts';
 import { useT } from '@/lib/i18n';
 
 export const REPORT_VIEWS = [

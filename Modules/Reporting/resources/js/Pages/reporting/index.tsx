@@ -10,9 +10,9 @@ import {
     Users,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { DataTable } from '@/components/v11/DataTable';
-import { Action, Strip } from '@/components/v11/OperationsKit';
-import { actionIcons } from '@/components/v11/actionIcons';
+import { DataTable } from '@/components/design-system/DataTable';
+import { Action, Strip } from '@/components/design-system/OperationsKit';
+import { actionIcons } from '@/components/design-system/actionIcons';
 import '@Modules/Reporting/resources/css/reports.css';
 
 type Movement = {

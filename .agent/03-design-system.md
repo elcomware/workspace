@@ -18,13 +18,13 @@ You never pick colours, sizes or radii yourself: you use tokens and shared compo
 | Lines          | `--rule` (only inside tables and form controls)                                                                               | bare 1px lines to separate sections     |
 | Chiselled cuts | `--cut-frame` (raised panel, button), `--cut-pressed` (active/pressed/selected), `--cut-well` (inputs, wells, recessed areas) | your own `box-shadow` recipes           |
 
-Defined in `resources/css/v11/tokens.css`, `cuts.css`, `shell-refine.css`, `suite.css`.
+Defined in `resources/css/design-system/tokens.css`, `cuts.css`, `shell-refine.css`, `suite.css`.
 After editing any CSS file run `python3 scripts/agent/tokenize.py <file.css>`; it must print `TOTAL {}`.
 Separate sections with spacing and panels, not with lines.
 
 ## Shared components (use these; never rebuild them)
 
-All in `resources/js/components/v11/`. Read the comment at the top of each file for its API.
+All in `resources/js/components/design-system/`. Read the comment at the top of each file for its API.
 
 | Need                                             | Use                                                                                                                               | Notes                                                                                                                                                                        |
 | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -47,7 +47,7 @@ All in `resources/js/components/v11/`. Read the comment at the top of each file 
 | Updates posted to a client                       | `ProjectNews`                                                                                                                     | Timeline cards with state chips                                                                                                                                              |
 | Icons                                            | `lucide-react`, names listed in `actionIcons.ts`                                                                                  | Same icon for the same action everywhere                                                                                                                                     |
 
-If a component you need does not exist: build it once in `resources/js/components/v11/`, with a
+If a component you need does not exist: build it once in `resources/js/components/design-system/`, with a
 one-line API comment at the top, tokens only, then use it. Never build it inside a module.
 
 ## Formatting values
@@ -106,7 +106,7 @@ Always pair colour with a word or icon; never colour alone.
 The owner's words: the workspace must feel **alive, colourful, energetic and mature**, never cold and
 grey. Colour carries meaning and identity; it is rich but calm (no neon, no rainbow on one panel).
 
-**Workspace colours** (`resources/css/v11/palette.css`). Each area has its own mature colour; put
+**Workspace colours** (`resources/css/design-system/palette.css`). Each area has its own mature colour; put
 `data-workspace="<name>"` on the workspace root and use `var(--ws)`, `var(--ws-soft)`,
 `var(--ws-softer)`, `var(--ws-line)` inside it:
 

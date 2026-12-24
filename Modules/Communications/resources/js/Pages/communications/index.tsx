@@ -20,9 +20,9 @@ import {
     type DataColumn,
     type DataQuery,
     type DataServerState,
-} from '@/components/v11/DataTable';
-import { actionIcons } from '@/components/v11/actionIcons';
-import { HelpTip } from '@/components/v11/HelpTip';
+} from '@/components/design-system/DataTable';
+import { actionIcons } from '@/components/design-system/actionIcons';
+import { HelpTip } from '@/components/design-system/HelpTip';
 
 type Message = {
     id: number;

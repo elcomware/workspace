@@ -1,6 +1,6 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { CMS, type CmsProps } from '@/components/v11/CMS';
-import type { Entry } from '@/components/v11/cmsModel';
+import { CMS, type CmsProps } from '@/components/design-system/CMS';
+import type { Entry } from '@/components/design-system/cmsModel';
 
 type Props = {
     organization: { id: number; name: string; slug: string; currency: string };

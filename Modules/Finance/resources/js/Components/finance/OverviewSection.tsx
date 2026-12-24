@@ -8,8 +8,8 @@ import {
     TrendingUp,
     Wallet,
 } from 'lucide-react';
-import { DataTable } from '@/components/v11/DataTable';
-import { Panel } from '@/components/v11/Panel';
+import { DataTable } from '@/components/design-system/DataTable';
+import { Panel } from '@/components/design-system/Panel';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { financeUrl, useMoney } from './books';

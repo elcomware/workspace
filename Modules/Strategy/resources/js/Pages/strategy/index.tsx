@@ -13,14 +13,14 @@ import {
     UsersRound,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Button } from '@/components/v11/Button';
-import { Panel } from '@/components/v11/Panel';
+import { Button } from '@/components/design-system/Button';
+import { Panel } from '@/components/design-system/Panel';
 import { msg, useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import {
     WorkspaceNav,
     type WorkspaceItem,
-} from '@/components/v11/WorkspaceNav';
+} from '@/components/design-system/WorkspaceNav';
 import '@Modules/Strategy/resources/css/strategy.css';
 import { AnnualPlanSection } from '../../Components/strategy/AnnualPlanSection';
 import { InitiativesSection } from '../../Components/strategy/InitiativesSection';

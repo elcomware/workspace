@@ -1,4 +1,4 @@
-import { saveWithUndo } from '@/components/v11/Controls';
+import { saveWithUndo } from '@/components/design-system/Controls';
 import { path, type Entry, type Props } from './model';
 export type Draft = Pick<
     Entry,

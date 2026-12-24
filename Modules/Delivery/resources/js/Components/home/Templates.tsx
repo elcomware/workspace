@@ -1,5 +1,5 @@
-import { Button } from '@/components/v11/Button';
-import { Panel as SharedPanel } from '@/components/v11/Panel';
+import { Button } from '@/components/design-system/Button';
+import { Panel as SharedPanel } from '@/components/design-system/Panel';
 import { useT } from '@/lib/i18n';
 import { toast } from 'sonner';
 import type { Selected } from './model';

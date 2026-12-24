@@ -5,7 +5,7 @@ import {
     plainBody,
     type Inline,
     type Line,
-} from '@/components/v11/documentMarkup';
+} from '@/components/design-system/documentMarkup';
 import {
     markURL,
     officialLogoCrop,

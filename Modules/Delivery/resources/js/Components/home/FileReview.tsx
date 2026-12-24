@@ -1,6 +1,6 @@
 import { useFormat } from '@/lib/format';
-import { Button } from '@/components/v11/Button';
-import { Panel as SharedPanel } from '@/components/v11/Panel';
+import { Button } from '@/components/design-system/Button';
+import { Panel as SharedPanel } from '@/components/design-system/Panel';
 import { useState } from 'react';
 import { date, safeLink } from '../delivery/desk-model';
 import type { Selected } from './model';

@@ -2,9 +2,13 @@ import { Link } from '@inertiajs/react';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { Archive, Building2, Check } from 'lucide-react';
-import { Button } from '@/components/v11/Button';
-import { Combobox, InlineText, StatusChip } from '@/components/v11/Controls';
-import { Panel } from '@/components/v11/Panel';
+import { Button } from '@/components/design-system/Button';
+import {
+    Combobox,
+    InlineText,
+    StatusChip,
+} from '@/components/design-system/Controls';
+import { Panel } from '@/components/design-system/Panel';
 import {
     countryName,
     legalFormName,

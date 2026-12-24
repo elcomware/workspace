@@ -6,7 +6,7 @@ import {
     date,
     type StaffPreview,
 } from '../../Components/ClientShell';
-import { ConversationPoll } from '@/components/v11/SupportThread';
+import { ConversationPoll } from '@/components/design-system/SupportThread';
 import { Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { MessageSquare, Plus, ShieldCheck, CalendarDays } from 'lucide-react';

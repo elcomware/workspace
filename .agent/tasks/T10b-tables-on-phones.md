@@ -6,7 +6,7 @@ task is next.
 ## Why
 
 `03-design-system.md` says that on phones (768 px wide or less) long tables become a stacked card
-list. The shared `resources/js/components/v11/DataTable.tsx` has no such mode. On every page
+list. The shared `resources/js/components/design-system/DataTable.tsx` has no such mode. On every page
 (Finance, People, Budget, Numbering, Legal entities) tables scroll sideways at 390 wide, and chips
 and numbers get clipped.
 

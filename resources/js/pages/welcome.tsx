@@ -3,7 +3,7 @@ import { Front } from './site/components/Front';
 import { ownLayout, SiteLayout } from './site/components/SiteLayout';
 import type { SitePageProps } from './site/components/SiteLayout';
 import { pageMeta } from './site/content/titles';
-import '../../css/v11/site/front.css';
+import '@styles/site/front.css';
 
 // Public home page: port of the prototype's /en/ and /fr/ (components/PublicHome.astro).
 export default function Welcome({

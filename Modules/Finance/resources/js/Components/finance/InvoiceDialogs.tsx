@@ -1,7 +1,7 @@
 import { useT } from '@/lib/i18n';
-import { Combobox } from '@/components/v11/Controls';
+import { Combobox } from '@/components/design-system/Controls';
 import type { BillingState } from './invoice-utils';
-import { Editor, sum } from '@/components/v11/OperationsKit';
+import { Editor, sum } from '@/components/design-system/OperationsKit';
 import { brandLogo } from '@/lib/media-slots';
 import { createPortal } from 'react-dom';
 import { invoiceNumber, invoiceReadLabel, balance } from './invoice-utils';
