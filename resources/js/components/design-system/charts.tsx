@@ -761,10 +761,27 @@ export function StackBar({
 export function SegmentMeter({
     value,
     color = 'var(--chart-1)',
+    continuous = false,
 }: {
     value: number;
     color?: string;
+    continuous?: boolean;
 }) {
+    if (continuous) {
+        return (
+            <span
+                className="vz vz-segs vz-segs-continuous"
+                aria-hidden="true"
+                style={swatch(color)}
+            >
+                <i
+                    style={{
+                        inlineSize: Math.max(0, Math.min(100, value)) + '%',
+                    }}
+                />
+            </span>
+        );
+    }
     const on = Math.round(Math.max(0, Math.min(100, value)) / 10);
 
     return (
@@ -786,6 +803,7 @@ export function KpiTile({
     href,
     percent,
     ringSize = 50,
+    display = 'ring',
     current = false,
     tone,
 }: {
@@ -798,6 +816,8 @@ export function KpiTile({
     percent: number;
     /** Ring diameter in px; use a smaller ring when tiles sit in a narrow column. */
     ringSize?: number;
+    /** Use a compact horizontal meter when the share belongs beneath the value. */
+    display?: 'ring' | 'meter';
     current?: boolean;
     tone?: 'warning' | 'danger' | 'success' | 'info';
 }) {
@@ -806,7 +826,9 @@ export function KpiTile({
     return (
         <Link
             href={href}
-            className="vz vz-kpi"
+            className={
+                'vz vz-kpi' + (display === 'meter' ? ' vz-kpi-linear' : '')
+            }
             aria-current={current ? 'page' : undefined}
             title={t(':value of :total :noun', {
                 value: formatter.number(value),
@@ -830,18 +852,28 @@ export function KpiTile({
                     {t('of :total', { total: formatter.number(total) })}
                 </small>
             </strong>
-            <Ring
-                value={percent}
-                size={ringSize}
-                stroke={ringSize < 46 ? 4 : 5}
-                color={tone ? `var(--${tone})` : 'var(--ws)'}
-                label={t(':percent of :noun', {
-                    percent: formatter.percent(percent / 100),
-                    noun,
-                })}
-            >
-                <small>{formatter.percent(percent / 100)}</small>
-            </Ring>
+            {display === 'meter' ? (
+                <span className="vz-kpi-meter">
+                    <SegmentMeter
+                        value={percent}
+                        color={tone ? `var(--${tone})` : 'var(--ws)'}
+                    />
+                    <small>{formatter.percent(percent / 100)}</small>
+                </span>
+            ) : (
+                <Ring
+                    value={percent}
+                    size={ringSize}
+                    stroke={ringSize < 46 ? 4 : 5}
+                    color={tone ? `var(--${tone})` : 'var(--ws)'}
+                    label={t(':percent of :noun', {
+                        percent: formatter.percent(percent / 100),
+                        noun,
+                    })}
+                >
+                    <small>{formatter.percent(percent / 100)}</small>
+                </Ring>
+            )}
         </Link>
     );
 }

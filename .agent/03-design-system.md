@@ -131,7 +131,7 @@ Where the workspace colour appears (and only here, so it stays calm):
   (`<span className="v-icon-tile"><Icon size={18} /></span>`; add `tone-success`, `tone-warning`,
   `tone-danger` or `tone-info` when the icon means a state);
 - the first series of charts (other series use `--chart-2…5`, all five exist in both themes);
-- soft tinted backgrounds (`--ws-softer`) for a highlighted panel such as "Needs your attention".
+- soft tinted backgrounds (`--ws-softer`) for a highlighted panel such as "Needs your attention"; shared card heading bands use a subtle workspace/state tint derived from the title icon, not a saturated card body.
 
 **State colours**: `--success`, `--warning`, `--danger`, `--info`. Chips for states use a soft tint
 of their colour as background and the strong colour for the dot and text. Every chip also has a word.

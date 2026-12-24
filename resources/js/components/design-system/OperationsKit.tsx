@@ -116,7 +116,7 @@ export function Panel({
 }) {
     return (
         <section className="op-panel">
-            <header>
+            <header className="v-card-heading">
                 <h2>{title}</h2>
                 {tools}
             </header>

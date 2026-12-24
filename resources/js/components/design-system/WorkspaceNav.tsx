@@ -10,6 +10,7 @@ import {
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import './workspace-nav.css';
+import { TabList } from './TabList';
 
 export type WorkspaceItem = {
     label: string;
@@ -39,7 +40,8 @@ function Switch({
     all,
     label,
     storage,
-}: Switcher & { storage: string }) {
+    showName = false,
+}: Switcher & { storage: string; showName?: boolean }) {
     const selected = choices.find((c) => c.id === current);
     const trigger = useRef<HTMLButtonElement>(null);
     const box = useRef<HTMLDivElement>(null);
@@ -109,7 +111,7 @@ function Switch({
                 }}
             >
                 <FolderOpen size={17} />
-                <span>{selected?.code}</span>
+                <span>{showName ? selected?.name : selected?.code}</span>
                 <ChevronsUpDown size={14} />
             </button>
             {open &&
@@ -211,6 +213,7 @@ export function WorkspaceNav({
     footer = [],
     switcher,
     tools,
+    horizontalHeader,
     children,
 }: {
     /** Include the user and workspace id. */
@@ -220,6 +223,8 @@ export function WorkspaceNav({
     footer?: WorkspaceItem[];
     switcher?: Switcher;
     tools?: ReactNode;
+    /** Contextual horizontal nav with the same plan/project switcher in the page header. */
+    horizontalHeader?: (switcher: ReactNode) => ReactNode;
     children: ReactNode;
 }) {
     const [collapsed, setCollapsed] = useState(false);
@@ -246,6 +251,54 @@ export function WorkspaceNav({
         observer.observe(nav);
         return () => observer.disconnect();
     }, [active]);
+    const horizontal = horizontalHeader != null;
+    const planSwitcher = switcher ? (
+        <Switch
+            key={switcher.current}
+            {...switcher}
+            storage={storageKey}
+            showName={horizontal}
+        />
+    ) : null;
+    const tabId = useId();
+    if (horizontal) {
+        const views = items.concat(footer);
+        const selected = active ?? views[0]?.href ?? '';
+        return (
+            <div
+                className="wn-layout"
+                data-collapsed={false}
+                data-orientation="horizontal"
+            >
+                {horizontalHeader?.(planSwitcher)}
+                <div className="ew-tab-frame">
+                    <TabList
+                        id={tabId}
+                        label={label}
+                        items={views.map((item) => ({
+                            id: item.href,
+                            href: item.href,
+                            label: item.label,
+                            icon: item.icon,
+                            badge: item.count,
+                            panelId: tabId + '-panel',
+                        }))}
+                        value={selected}
+                        attached
+                        currentPage
+                    />
+                    <div
+                        id={tabId + '-panel'}
+                        role="tabpanel"
+                        aria-labelledby={tabId + '-tab-' + selected}
+                        className="wn-content ew-tab-panel"
+                    >
+                        {children}
+                    </div>
+                </div>
+            </div>
+        );
+    }
     const Collapse = collapsed ? PanelLeftOpen : PanelLeftClose;
     const action = collapsed ? 'Expand navigation' : 'Collapse navigation';
     function render({ label, href, active, count, icon: Icon }: WorkspaceItem) {
@@ -265,16 +318,14 @@ export function WorkspaceNav({
         );
     }
     return (
-        <div className="wn-layout" data-collapsed={collapsed}>
+        <div
+            className="wn-layout"
+            data-collapsed={collapsed}
+            data-orientation="rail"
+        >
             <nav className="wn-rail" aria-label={label}>
                 <div className="wn-top">
-                    {switcher && (
-                        <Switch
-                            key={switcher.current}
-                            {...switcher}
-                            storage={storageKey}
-                        />
-                    )}
+                    {planSwitcher}
                     <button
                         type="button"
                         className="wn-collapse"

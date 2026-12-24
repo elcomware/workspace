@@ -67,13 +67,21 @@ export function FinanceFrame({
                 title={`${t('Finance')} · ${titles[section] ?? titles.overview}`}
             />
             <div className="fw-page">
-                <div className="fw-head">
+                <div className="fw-head" data-overview={section === 'overview'}>
                     <div className="fw-heading">
                         <span className="v-icon-tile fw-head-icon">
                             <ChartNoAxesCombined size={23} aria-hidden="true" />
                         </span>
                         <div className="fw-heading-text">
-                            <h1>{titles[section] ?? titles.overview}</h1>
+                            <h1
+                                className={
+                                    section === 'overview'
+                                        ? 'ws-overview-title'
+                                        : undefined
+                                }
+                            >
+                                {titles[section] ?? titles.overview}
+                            </h1>
                             <div className="fw-facts">
                                 {props.entities.length > 1 ? (
                                     <>

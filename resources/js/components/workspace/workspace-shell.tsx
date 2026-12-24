@@ -314,6 +314,7 @@ export function WorkspaceShell({
                                     <div
                                         key={name || 'home'}
                                         className="ws-group"
+                                        data-grouped={Boolean(name)}
                                     >
                                         {name && (
                                             <button

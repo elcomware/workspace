@@ -91,7 +91,7 @@ class WorkspaceDemoSeeder extends Seeder
 
             $deliveryUnit = DB::table('units')->insertGetId([
                 'organization_id' => $org->id,
-                'parent_id' => $directionUnit,
+                'parent_id' => null,
                 'location_id' => $lomeId,
                 'code' => 'DEL',
                 'name' => 'Product & Delivery',
@@ -102,7 +102,7 @@ class WorkspaceDemoSeeder extends Seeder
 
             $peopleUnit = DB::table('units')->insertGetId([
                 'organization_id' => $org->id,
-                'parent_id' => $directionUnit,
+                'parent_id' => null,
                 'location_id' => $lomeId,
                 'code' => 'PPL',
                 'name' => 'People & Culture',

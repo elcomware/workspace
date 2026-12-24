@@ -14,7 +14,6 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/design-system/Button';
-import { Panel } from '@/components/design-system/Panel';
 import { msg, useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import {
@@ -28,6 +27,7 @@ import { KpisSection } from '../../Components/strategy/KpisSection';
 import { OkrsSection } from '../../Components/strategy/OkrsSection';
 import { OverviewSection } from '../../Components/strategy/OverviewSection';
 import { PlanModal } from '../../Components/strategy/PlanModal';
+import { QuotedWorkControl } from '../../Components/strategy/QuotedWorkControl';
 import { ReviewsSection } from '../../Components/strategy/ReviewsSection';
 import { StakeholdersSection } from '../../Components/strategy/StakeholdersSection';
 import { StrategyMapSection } from '../../Components/strategy/StrategyMapSection';
@@ -236,6 +236,7 @@ export default function StrategyIndex({
                 <UnitsSection
                     data={direction}
                     orgSlug={organization.slug}
+                    orgName={organization.name}
                     selectedId={openId}
                     onSelectId={selectRecord}
                     onOpenObjective={(id) =>
@@ -277,15 +278,16 @@ export default function StrategyIndex({
                           }
                         : undefined
                 }
-            >
-                <div className="dir-workspace">
-                    <Panel className="dir-page-head">
+                horizontalHeader={(planSwitcher) => (
+                    <header className="dir-page-head dir-page-head-horizontal">
                         <div className="dir-head-title">
-                            <h1>
-                                {activePlan?.name ?? t('Direction & strategy')}
-                            </h1>
+                            <span className="dir-heading-context">
+                                {t('Direction')} / {t('Strategy')}
+                            </span>
+                            <h1 className="sr-only">{t('Strategy')}</h1>
+                            {planSwitcher}
                             {activePlan && (
-                                <span className="dir-badge">
+                                <span className="dir-plan-meta">
                                     {activePlan.start}–{activePlan.end} ·{' '}
                                     {APPROACH_LABELS[activePlan.approach]
                                         ? t(
@@ -296,8 +298,8 @@ export default function StrategyIndex({
                                         : activePlan.approach}
                                 </span>
                             )}
-                            {activePlan && (
-                                <span className="dir-badge is-accent dir-num">
+                            {activePlan && section !== 'overview' && (
+                                <span className="dir-plan-meta dir-num">
                                     {t('Year :year of :total', {
                                         year: yearIndex,
                                         total: totalYears,
@@ -311,54 +313,80 @@ export default function StrategyIndex({
                                 </span>
                             )}
                         </div>
-                        {direction.canManage && (
+                        {(direction.canManage ||
+                            (section === 'overview' &&
+                                direction.companyQuotedWork)) && (
                             <div className="dir-row-actions">
-                                <Button
-                                    size="sm"
-                                    onClick={() =>
-                                        router.get(base + '/contributions', {
-                                            view: 'all',
-                                        })
-                                    }
-                                >
-                                    {t('Contributions')}
-                                </Button>
-                                {activePlan && (
-                                    <Button
-                                        size="sm"
-                                        onClick={() =>
-                                            router.get(
-                                                base +
-                                                    '/b4w/company/' +
-                                                    activePlan.id,
-                                                { year: currentYear },
-                                            )
-                                        }
-                                    >
-                                        <Gauge size={14} aria-hidden />
-                                        {t('B4W company scorecard')}
-                                    </Button>
+                                {section === 'overview' &&
+                                    direction.companyQuotedWork && (
+                                        <QuotedWorkControl
+                                            data={direction.companyQuotedWork}
+                                        />
+                                    )}
+                                {direction.canManage && (
+                                    <>
+                                        <Button
+                                            size="sm"
+                                            onClick={() =>
+                                                router.get(
+                                                    base + '/contributions',
+                                                    {
+                                                        view: 'all',
+                                                    },
+                                                )
+                                            }
+                                        >
+                                            {t('Contributions')}
+                                        </Button>
+                                        {activePlan && (
+                                            <Button
+                                                size="sm"
+                                                onClick={() =>
+                                                    router.get(
+                                                        base +
+                                                            '/b4w/company/' +
+                                                            activePlan.id,
+                                                        { year: currentYear },
+                                                    )
+                                                }
+                                            >
+                                                <Gauge size={14} aria-hidden />
+                                                {t('B4W company scorecard')}
+                                            </Button>
+                                        )}
+                                        {activePlan && (
+                                            <Button
+                                                variant="primary"
+                                                size="sm"
+                                                onClick={() =>
+                                                    setPlanModal('edit')
+                                                }
+                                            >
+                                                <Pencil size={13} />{' '}
+                                                {t('Edit strategic plan')}
+                                            </Button>
+                                        )}
+                                        <Button
+                                            variant={
+                                                activePlan
+                                                    ? 'secondary'
+                                                    : 'primary'
+                                            }
+                                            size="sm"
+                                            onClick={() =>
+                                                setPlanModal('create')
+                                            }
+                                        >
+                                            <Plus size={14} /> {t('New plan')}
+                                        </Button>
+                                    </>
                                 )}
-                                {activePlan && (
-                                    <Button
-                                        size="sm"
-                                        onClick={() => setPlanModal('edit')}
-                                    >
-                                        <Pencil size={13} />{' '}
-                                        {t('Edit strategic plan')}
-                                    </Button>
-                                )}
-                                <Button
-                                    variant="primary"
-                                    size="sm"
-                                    onClick={() => setPlanModal('create')}
-                                >
-                                    <Plus size={14} /> {t('New plan')}
-                                </Button>
                             </div>
                         )}
-                    </Panel>
-
+                    </header>
+                )}
+            >
+                <div className="dir-workspace">
                     {section === 'overview' && (
                         <OverviewSection
                             data={direction}

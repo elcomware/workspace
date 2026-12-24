@@ -1,0 +1,86 @@
+/* Canonical tabs: a raised tab strip with the active tab joined to its panel.
+   Navigation links and local tabs share the same keyboard and visual grammar. */
+html .ws-root .ws-main .ew-tabs {
+    display: flex;
+    align-items: stretch;
+    gap: 0.2rem;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+    padding: 0.2rem 0.25rem 0;
+    border: 0;
+    border-radius: var(--r-md) var(--r-md) 0 0;
+    background: transparent;
+    box-shadow: inset 0 -1px var(--rule);
+}
+html .ws-root .ws-main .ew-tabs > .ew-tab[role='tab'] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    min-block-size: var(--control-h);
+    gap: 0.4rem;
+    padding: 0.4rem 0.7rem;
+    font: inherit;
+    font-weight: 550;
+    white-space: nowrap;
+    color: var(--quiet);
+    background: transparent;
+    border: 1px solid transparent;
+    border-block-end: 0;
+    border-radius: var(--r-sm) var(--r-sm) 0 0;
+    box-shadow: none;
+    text-decoration: none;
+}
+html .ws-root .ws-main .ew-tabs > .ew-tab[role='tab']:hover {
+    background: var(--chip);
+    color: var(--ink);
+}
+html .ws-root .ws-main .ew-tabs > .ew-tab[role='tab'][aria-selected='true'] {
+    background: var(--surface);
+    color: var(--ws, var(--accent));
+    border-color: var(--rule);
+    border-block-end: 0;
+    box-shadow: none;
+    font-weight: 650;
+}
+html .ws-root .ws-main .ew-tabs > .ew-tab[role='tab']:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -3px;
+}
+.ew-tab > svg {
+    flex: none;
+}
+.ew-tab-count {
+    background: var(--chip);
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+    font-variant-numeric: tabular-nums;
+    padding-inline: 0.3rem;
+    border-radius: var(--r-xs);
+}
+.ew-tab-frame {
+    min-inline-size: 0;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-md);
+}
+html .ws-root .ws-main .ew-tab-frame > .ew-tabs[data-attached='true'] {
+    background: var(--canvas);
+}
+.ew-tab-panel {
+    min-inline-size: 0;
+    padding: 0.65rem;
+}
+@media (pointer: coarse) {
+    html .ws-root .ws-main .ew-tabs > .ew-tab[role='tab'] {
+        min-block-size: 40px;
+    }
+}
+@media print {
+    .ew-tabs {
+        display: none !important;
+    }
+}

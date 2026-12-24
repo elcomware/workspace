@@ -96,7 +96,7 @@ export default function Controls({ evidence, sourceLinks }: Props) {
                 </span>
                 <div>
                     <div className="ctl-title">
-                        <h1>{title}</h1>
+                        <h1 className="ws-overview-title">{title}</h1>
                         <HelpTip label={t('About this register')}>
                             {t(
                                 'Recorded evidence is not a compliance assessment and does not show the current state of every record.',

@@ -1,3 +1,4 @@
+import { TabList } from '@/components/design-system/TabList';
 import { useFormat } from '@/lib/format';
 import {
     Copy,
@@ -135,36 +136,25 @@ export function MediaInspector({
                 </button>
             </div>
 
-            <div
+            <TabList
+                id="media-inspector-tabs"
                 className="ml-inspector-tabs"
-                role="tablist"
-                aria-label="Inspector sections"
-            >
-                {tabs.map((t) => (
-                    <button
-                        title={t.label}
-                        aria-label={t.label}
-                        key={t.key}
-                        type="button"
-                        role="tab"
-                        aria-selected={tab === t.key}
-                        onClick={() => setTab(t.key)}
-                    >
-                        {(() => {
-                            const Icon = {
-                                preview: actionIcons.preview,
-                                details: actionIcons.document,
-                                versions: actionIcons.duplicate,
-                                usage: actionIcons.chart,
-                                permissions: actionIcons.revoke,
-                                history: actionIcons.reopen,
-                            }[t.key];
-                            return <Icon size={15} />;
-                        })()}
-                        <span>{t.label}</span>
-                    </button>
-                ))}
-            </div>
+                label="Inspector sections"
+                items={tabs.map((item) => ({
+                    id: item.key,
+                    label: item.label,
+                    icon: {
+                        preview: actionIcons.preview,
+                        details: actionIcons.document,
+                        versions: actionIcons.duplicate,
+                        usage: actionIcons.chart,
+                        permissions: actionIcons.revoke,
+                        history: actionIcons.reopen,
+                    }[item.key],
+                }))}
+                value={tab}
+                onChange={setTab}
+            />
 
             {loading && !data && (
                 <div className="ml-entry">Loading inspector details…</div>

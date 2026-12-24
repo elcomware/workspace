@@ -232,7 +232,7 @@ export function Overview(panel: Panel) {
         <div className="db-root">
             <div className="db-row db-title">
                 <div className="dbx-heading">
-                    <h1>{t('Dashboard')}</h1>
+                    <h1 className="ws-overview-title">{t('Dashboard')}</h1>
                     <time className="dpx-date" dateTime={today}>
                         <CalendarDays size={16} aria-hidden="true" />
                         {formatter.weekday(today, 'long')},{' '}

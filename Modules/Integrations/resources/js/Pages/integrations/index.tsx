@@ -1,3 +1,4 @@
+import { TabList } from '@/components/design-system/TabList';
 import { SlackWebhookPanel } from '../../Components/SlackWebhookPanel';
 import { GoogleDriveConnection } from '../../Components/GoogleDriveConnection';
 import { GitHubCiPanel } from '../../Components/GitHubCiPanel';
@@ -1181,35 +1182,22 @@ export default function IntegrationsIndex(props: Props) {
                 <Ecosystem {...props} />
             ) : (
                 <div className="comm-root">
-                    <div
+                    <TabList
+                        id="integration-views"
                         className="suite-tabs ws-view-strip"
-                        role="tablist"
-                        aria-label={t('Integration views')}
-                        style={{ marginBottom: '0.75rem' }}
-                    >
-                        <button
-                            type="button"
-                            role="tab"
-                            aria-selected={view === 'integrations'}
-                            aria-current={
-                                view === 'integrations' ? 'page' : undefined
-                            }
-                            onClick={() => setView('integrations')}
-                        >
-                            <Plug size={15} />
-                            {t('Connections')}
-                        </button>
-                        <button
-                            type="button"
-                            role="tab"
-                            aria-selected={view === 'log'}
-                            aria-current={view === 'log' ? 'page' : undefined}
-                            onClick={() => setView('log')}
-                        >
-                            <Activity size={15} />
-                            {t('Sync log')}
-                        </button>
-                    </div>
+                        label={t('Integration views')}
+                        items={[
+                            {
+                                id: 'integrations',
+                                label: t('Connections'),
+                                icon: Plug,
+                            },
+                            { id: 'log', label: t('Sync log'), icon: Activity },
+                        ]}
+                        value={view === 'log' ? 'log' : 'integrations'}
+                        onChange={setView}
+                        currentPage
+                    />
                     {view === 'log' ? (
                         <SyncLog {...props} />
                     ) : (
