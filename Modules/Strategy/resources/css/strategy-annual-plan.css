@@ -1,8 +1,10 @@
 .dir-annual-plan {
     min-width: 0;
+    padding: 0.55rem;
+    gap: 0.4rem;
 }
 .dir-annual-plan > .v-panel-head.v-card-heading {
-    padding: 0.3rem 0.55rem;
+    padding: 0.25rem 0.45rem;
     gap: 0.5rem;
     flex-wrap: wrap;
     align-items: center;
@@ -11,7 +13,9 @@
     display: flex;
     align-items: center;
     gap: 0.45rem;
-    font-size: var(--fs-xl);
+    margin: 0;
+    line-height: 1.3;
+    font-size: var(--fs-lg);
     font-weight: 650;
 }
 .ws-root .dir-root .dir-annual-plan > .v-panel-head.v-card-heading {
@@ -22,7 +26,8 @@
     );
 }
 .dir-annual-plan > .v-panel-head > div:first-child {
-    flex: 1 1 15rem;
+    flex: 0 1 auto;
+    min-width: 0;
 }
 .dir-root .dir-annual-plan > .v-panel-head > .dir-annual-filters {
     display: flex;

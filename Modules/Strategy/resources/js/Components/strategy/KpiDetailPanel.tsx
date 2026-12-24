@@ -114,7 +114,10 @@ export function KpiDetailPanel({
             aria-label={t('Indicator details')}
             title={
                 <span className="dir-kpi-name">
-                    <span className="v-icon-tile" data-workspace="direction">
+                    <span
+                        className="v-icon-tile is-sm"
+                        data-workspace="direction"
+                    >
                         <ChartLine size={19} aria-hidden="true" />
                     </span>
                     {kpi.name}

@@ -71,3 +71,16 @@ await test('annual filters share a compact header and use the common dropdown', 
     assert.doesNotMatch(annual, /className="dir-chips"/);
     assert.match(css, /dir-annual-filters/);
 });
+
+await test('map does not repeat the overview foundation or duplicate objective status legend', () => {
+    const map = section('StrategyMapSection');
+    const overview = section('OverviewSection');
+    assert.doesNotMatch(map, /strategy-map-foundation/);
+    assert.match(overview, /Mission/);
+    assert.match(overview, /Vision/);
+    assert.match(map, /<HelpTip label=\{t\('Strategy map'\)\}>/);
+    assert.match(map, /t\('Manage links'\)/);
+    assert.match(map, /roundedRoute/);
+    assert.doesNotMatch(map, /strategy-map-hint/);
+    assert.doesNotMatch(map, /t\('Cause and effect strategy map'\)/);
+});

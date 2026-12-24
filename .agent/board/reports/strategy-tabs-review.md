@@ -51,3 +51,11 @@ No backend or database query, cache, queue, index or route changes. UI-only tab 
 ## Questions and gaps
 
 Hosted CI and owner review remain before merging. No deployment, workflow, lockfile, production-review-branch or main changes.
+
+## Follow-up owner review: compact headers, 24 December
+
+The owner approved the Reviews layout unchanged and asked to reclaim space on the Map, KPI details, Annual plan and both stakeholder headers. Removed the Map's repeating Mission/Vision/Core values strip (still available on Overview), redundant title/status legend and persistent instructions; kept the arrow key, on-demand HelpTip, real Manage links action, trace count and all real connectors. The map algorithm, cards and bands are unchanged. Scoped header margins and compact icons address the restored browser heading margins. KPI chart grid and measure/formula stack also now fit a selected detail on narrow screens without overlap. No shared-shell or business workflow changes.
+
+Actual 1586px English light measurements in the running seeded application: map toolbar 38.8px (previous screenshot approx. 68px, plus the removed foundation strip); KPI header 49.2px (previous 83px); annual header 33.2px (previous 69px); Stakeholders register toolbar 40px (previous 77px), detail header 47.4px (previous approximately 72px). Reviews unchanged. 10 actual directed SVG relationships remained; Manage links opened. Desktop and 390px English and French dark proof recorded separately.
+
+Latest local gates: 13 Node tests passed, using `node --experimental-strip-types --test scripts/agent/{direction-layout,strategy-tabs-review,chart-line-domain}.test.mjs`; whole frontend formatting 1196 files and lint 496 files, no warnings/errors; client/SSR builds completed; TypeScript exit 0 before the final CSS-only adjustment; token audit `TOTAL {} dry run`; module isolation `0 refs`; en/fr catalogues 5537 each consistent; Media storage is healthy. Fresh isolated synthetic SQLite seeded; no owner database, migration, lockfile or workflow change. Production-only PHP dependencies installed for browser testing; full backend and PostgreSQL checks remain the hosted CI gate. The author self-reviewed the changed screens. No merge before owner visual review.

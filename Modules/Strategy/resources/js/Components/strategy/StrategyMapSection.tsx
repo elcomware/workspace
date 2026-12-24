@@ -3,13 +3,10 @@ import {
     ArrowRight,
     Coins,
     Compass,
-    Eye,
-    Gem,
     GraduationCap,
     Link2,
     Network,
     Plus,
-    Target,
     Trash2,
     UsersRound,
     X,
@@ -433,59 +430,17 @@ export function StrategyMapSection({
         <div className="strategy-map-layout">
             <Panel
                 className="strategy-map-toolbar"
-                title={
-                    <span className="dir-title-with-tip">
-                        <span
-                            className="v-icon-tile is-sm"
-                            data-workspace="operations"
-                        >
-                            <Network size={19} aria-hidden="true" />
-                        </span>
-                        {t('Cause and effect strategy map')}
-                        <HelpTip label={t('Strategy map')}>
-                            {t(
-                                'Shows how team capabilities (bottom) drive faster workflows, happier partners, and financial sustainability (top). Hover or click any objective to highlight its full cause-to-effect chain.',
-                            )}
-                        </HelpTip>
-                    </span>
-                }
-                actions={
-                    data.canManage &&
-                    plan && (
-                        <Button size="sm" onClick={() => setLinkOpen(true)}>
-                            <Link2 size={14} /> {t('Manage links')}
-                        </Button>
-                    )
-                }
+                aria-label={t('Strategy map legend')}
             >
-                <div
-                    className="dir-map-legend"
-                    aria-label={t('Strategy map legend')}
-                >
+                <div className="dir-map-legend">
                     <span className="dir-map-legend-item">
                         <ArrowRight size={14} aria-hidden="true" />
                         {t('Contributes to')}
-                    </span>
-                    <span className="dir-map-legend-item">
-                        <i
-                            className="dir-dot"
-                            style={{ background: 'var(--success)' }}
-                        />{' '}
-                        {t('On track')}
-                    </span>
-                    <span className="dir-map-legend-item">
-                        <i
-                            className="dir-dot"
-                            style={{ background: 'var(--warning)' }}
-                        />{' '}
-                        {t('At risk')}
-                    </span>
-                    <span className="dir-map-legend-item">
-                        <i
-                            className="dir-dot"
-                            style={{ background: 'var(--danger)' }}
-                        />{' '}
-                        {t('Off track')}
+                        <HelpTip label={t('Strategy map')}>
+                            {t(
+                                'Hover or select an objective to trace its chain.',
+                            )}
+                        </HelpTip>
                     </span>
                     {activeFocusId !== null && (
                         <span className="dir-badge is-accent">
@@ -497,14 +452,12 @@ export function StrategyMapSection({
                             })}
                         </span>
                     )}
-                    {activeFocusId === null && (
-                        <span className="strategy-map-hint">
-                            {t(
-                                'Hover or select an objective to trace its chain.',
-                            )}
-                        </span>
-                    )}
                 </div>
+                {data.canManage && plan && (
+                    <Button size="sm" onClick={() => setLinkOpen(true)}>
+                        <Link2 size={14} /> {t('Manage links')}
+                    </Button>
+                )}
             </Panel>
 
             <div ref={canvasRef} className="dir-map-canvas">
@@ -824,69 +777,6 @@ export function StrategyMapSection({
 
     return (
         <div className="dir-stack strategy-map-content">
-            {plan && (
-                <Panel
-                    className="strategy-map-foundation"
-                    aria-label={t('Strategic foundation')}
-                >
-                    <div className="dir-mvv-strip">
-                        <div className="dir-mvv-col">
-                            <span
-                                className="v-icon-tile is-sm"
-                                data-workspace="operations"
-                            >
-                                <Target size={20} aria-hidden="true" />
-                            </span>
-                            <h2>
-                                {t('Mission')}{' '}
-                                <HelpTip label={t('Mission')}>
-                                    {t(
-                                        'Why this organisation exists and who it serves.',
-                                    )}
-                                </HelpTip>
-                            </h2>
-                            <p>{plan.mission || plan.intent}</p>
-                        </div>
-                        <div className="dir-mvv-col">
-                            <span
-                                className="v-icon-tile is-sm"
-                                data-workspace="operations"
-                            >
-                                <Eye size={20} aria-hidden="true" />
-                            </span>
-                            <h2>
-                                {t('Vision')}{' '}
-                                <HelpTip label={t('Vision')}>
-                                    {t(
-                                        'What success looks like at the end of this multi-year plan.',
-                                    )}
-                                </HelpTip>
-                            </h2>
-                            <p>
-                                {plan.vision ||
-                                    t('Add a vision statement in Edit plan.')}
-                            </p>
-                        </div>
-                        <div className="dir-mvv-col">
-                            <span
-                                className="v-icon-tile is-sm"
-                                data-workspace="operations"
-                            >
-                                <Gem size={20} aria-hidden="true" />
-                            </span>
-                            <h2>{t('Core values')}</h2>
-                            <div className="dir-pills">
-                                {plan.values.map((v) => (
-                                    <span key={v} className="dir-badge">
-                                        {v}
-                                    </span>
-                                ))}
-                            </div>
-                        </div>
-                    </div>
-                </Panel>
-            )}
-
             {selected ? (
                 <SplitPane
                     id="direction-map-split"

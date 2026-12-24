@@ -326,8 +326,8 @@ export function StakeholdersSection({
                         title={t('Stakeholders')}
                         heading={
                             <h2 className="dir-stakeholder-table-heading">
-                                <span className="v-icon-tile tone-success">
-                                    <UsersRound size={24} aria-hidden="true" />
+                                <span className="v-icon-tile is-sm tone-success">
+                                    <UsersRound size={18} aria-hidden="true" />
                                 </span>
                                 {t('Stakeholders')}
                             </h2>

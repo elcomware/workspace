@@ -147,7 +147,7 @@ export function AnnualPlanSection({
                 title={
                     <>
                         <span
-                            className="v-icon-tile"
+                            className="v-icon-tile is-sm"
                             data-workspace="operations"
                             aria-hidden="true"
                         >
