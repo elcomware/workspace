@@ -77,7 +77,9 @@ services:
 networks:
     coolify: { external: true }
 YAML
-    docker compose -f "$tunnel/compose.yaml" up -d --force-recreate >>"$log" 2>&1
+    # A site's restore script may have added a network for the tunnel. Keep it.
+    extra=(); [ ! -e "$tunnel/compose.override.yaml" ] || extra=(-f "$tunnel/compose.override.yaml")
+    docker compose -f "$tunnel/compose.yaml" "${extra[@]}" up -d --force-recreate >>"$log" 2>&1
 fi
 state="not added yet. Run the same command again when you have the token"
 if [ -e "$tunnel/compose.yaml" ]; then
