@@ -114,7 +114,11 @@ services:
         image: axllent/mailpit:latest
         restart: unless-stopped
         ports: ['127.0.0.1:18025:8025']
-        networks: [data]
+        environment:
+            MP_DATABASE: /data/mailpit.db
+            MP_DISABLE_VERSION_CHECK: 'true'
+        volumes: [mailpit:/data]
+        networks: [data, management]
         mem_limit: 128m
     certs:
         image: workspace-local-review-runtime:${REVIEW_SOURCE_SHA:?use the review launcher}
@@ -295,12 +299,13 @@ services:
         environment:
             ADMINER_DEFAULT_SERVER: postgres
         ports: ['127.0.0.1:18080:8080']
-        networks: [data]
+        networks: [data, management]
         mem_limit: 128m
 networks:
     data:
         internal: true
     edge: {}
+    management: {}
 volumes:
     db: {}
     redis: {}
@@ -309,3 +314,4 @@ volumes:
     logs: {}
     fpm: {}
     certs: {}
+    mailpit: {}
