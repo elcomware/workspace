@@ -65,32 +65,42 @@ export function DashboardGrid({
     const [insights, setInsights] = useState(false);
     const id = useId();
 
+    if (lead) {
+        return (
+            <div className="db-layout db-layout-compact db-layout-paired">
+                <div className="dbx-summary">{lead}</div>
+                <div className="dbx-priorities">
+                    <DayPlan {...panel} previewLimit={6} />
+                </div>
+                <div className="dbx-strategy-cell">
+                    <StrategyPulse {...panel} />
+                </div>
+                <div className="dbx-portfolio-cell">{insight}</div>
+                <div className="dbx-delivery-cell">{work}</div>
+            </div>
+        );
+    }
+
     return (
-        <div
-            className={lead ? 'db-layout db-layout-compact' : 'db-layout'}
-            data-show={lead ? undefined : insights ? 'insights' : 'work'}
-        >
-            {!lead && (
-                <DashboardSwitch
-                    mode
-                    label={t('Dashboard view')}
-                    choices={[
-                        {
-                            label: t('Priorities'),
-                            icon: ClipboardList,
-                            controls: id + '-work',
-                        },
-                        {
-                            label: t('Insights'),
-                            icon: ChartNoAxesCombined,
-                            controls: id + '-insights',
-                        },
-                    ]}
-                    selected={insights}
-                    change={setInsights}
-                />
-            )}
-            {lead && <div className="dbx-summary">{lead}</div>}
+        <div className="db-layout" data-show={insights ? 'insights' : 'work'}>
+            <DashboardSwitch
+                mode
+                label={t('Dashboard view')}
+                choices={[
+                    {
+                        label: t('Priorities'),
+                        icon: ClipboardList,
+                        controls: id + '-work',
+                    },
+                    {
+                        label: t('Insights'),
+                        icon: ChartNoAxesCombined,
+                        controls: id + '-insights',
+                    },
+                ]}
+                selected={insights}
+                change={setInsights}
+            />
             <div id={id + '-work'} className="db-main">
                 <DayPlan {...panel} />
                 {work}

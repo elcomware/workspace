@@ -1,6 +1,8 @@
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { Button } from '@/components/design-system/Button';
+import { KpiTile } from '@/components/design-system/charts';
+import { TabList } from '@/components/design-system/TabList';
 import { Link } from '@inertiajs/react';
 import {
     CalendarDays,
@@ -20,7 +22,7 @@ import {
 import { useId, useState } from 'react';
 import { HelpTip } from '@/components/design-system/HelpTip';
 import { OverviewCharts } from './insights';
-import { DashboardGrid, DashboardSwitch } from './layout';
+import { DashboardGrid } from './layout';
 import { Timeline } from './timeline';
 import { TaskEditor, type TaskModal } from './task-editor';
 import {
@@ -34,7 +36,7 @@ import {
 
 const complete = (t: Task) => t.status === 'Done';
 const done = (tasks: Task[]) => tasks.filter(complete).length;
-type Metric = [string, number, number, string, LucideIcon, string];
+type Metric = [string, number, number, string, LucideIcon, string, string];
 
 export function Meter({ value }: { value: number }) {
     return (
@@ -46,7 +48,6 @@ export function Meter({ value }: { value: number }) {
 
 function Totals(panel: Panel) {
     const { t } = useT();
-    const formatter = useFormat();
     const { pipeline, portfolio, me, organization } = panel;
     const slug = organization.slug;
     const active = portfolio.projects.filter((p) => p.phase !== 'Complete');
@@ -61,6 +62,7 @@ function Totals(panel: Panel) {
             'enquiries',
             UsersRound,
             work(slug, 'sales'),
+            'sales',
         ],
         [
             'Active projects',
@@ -69,6 +71,7 @@ function Totals(panel: Panel) {
             'projects',
             FolderKanban,
             work(slug, 'delivery'),
+            'delivery',
         ],
         [
             'For approval',
@@ -77,6 +80,7 @@ function Totals(panel: Panel) {
             'proposals',
             FileText,
             work(slug, 'sales', 'proposals'),
+            'governance',
         ],
         [
             'My open tasks',
@@ -85,37 +89,29 @@ function Totals(panel: Panel) {
             'assigned tasks',
             ListChecks,
             '/dashboard?view=mine',
+            'people',
         ],
     ];
 
     return (
         <div className="dbx-kpis">
-            {metrics.map(([name, n, total, kind, Icon, href]) => (
-                <Link
+            {metrics.map(([name, n, total, kind, Icon, href, workspace]) => (
+                <div
+                    className="dbx-kpi-cell"
+                    data-workspace={workspace}
                     key={name}
-                    href={href}
-                    className="dbx-kpi"
-                    title={t(':value of :total :noun', {
-                        value: formatter.number(n),
-                        total: formatter.number(total),
-                        noun: t(kind),
-                    })}
                 >
-                    <span className="dbx-kpi-icon" aria-hidden="true">
-                        <Icon size={16} strokeWidth={1.75} />
-                    </span>
-                    <span className="dbx-kpi-detail">
-                        <span>{t(name)}</span>
-                        <span className="dbx-kpi-value">
-                            <strong>{formatter.number(n)}</strong>
-                            <small>
-                                {t('of :total', {
-                                    total: formatter.number(total),
-                                })}
-                            </small>
-                        </span>
-                    </span>
-                </Link>
+                    <KpiTile
+                        label={t(name)}
+                        icon={Icon}
+                        value={n}
+                        total={total}
+                        noun={t(kind)}
+                        href={href}
+                        percent={ratio(n, total)}
+                        display="continuous"
+                    />
+                </div>
             ))}
         </div>
     );
@@ -271,9 +267,18 @@ export function Overview(panel: Panel) {
                 lead={<Totals {...panel} />}
                 insight={<OverviewCharts {...panel} />}
                 work={
-                    <section className="vz-card dbx-delivery">
+                    <section
+                        className="vz-card dbx-delivery"
+                        data-workspace="delivery"
+                    >
                         <div className="vz-head">
                             <div className="db-caption">
+                                <span className="v-icon-tile is-sm">
+                                    <FolderKanban
+                                        size={17}
+                                        aria-hidden="true"
+                                    />
+                                </span>
                                 <h2>{t('Delivery')}</h2>
                                 <HelpTip label={t('About delivery')}>
                                     {showProjects
@@ -285,43 +290,65 @@ export function Overview(panel: Panel) {
                                           )}
                                 </HelpTip>
                             </div>
-                            <DashboardSwitch
+                        </div>
+                        <div className="ew-tab-frame dbx-delivery-tabs">
+                            <TabList
+                                id={id + '-delivery'}
                                 label={t('Delivery view')}
-                                choices={[
+                                items={[
                                     {
+                                        id: 'timeline',
                                         label: t('Timeline'),
                                         icon: CalendarRange,
-                                        controls: id + '-timeline',
+                                        panelId: id + '-timeline',
                                     },
                                     {
+                                        id: 'projects',
                                         label: t('Projects'),
                                         icon: ListTree,
-                                        controls: id + '-register',
+                                        panelId: id + '-register',
                                     },
                                 ]}
-                                selected={showProjects}
-                                change={setShowProjects}
+                                value={showProjects ? 'projects' : 'timeline'}
+                                onChange={(value) =>
+                                    setShowProjects(value === 'projects')
+                                }
+                                attached
                             />
-                        </div>
-                        <div id={id + '-timeline'} hidden={showProjects}>
-                            {project ? (
-                                <Timeline
-                                    project={project}
-                                    choose={setProjectId}
-                                    key={project.id}
-                                    panel={panel}
-                                    edit={(task) => setModal({ project, task })}
-                                />
-                            ) : (
-                                <section className="db-empty">
-                                    {t(
-                                        'Create your first project to see its timeline.',
-                                    )}
-                                </section>
-                            )}
-                        </div>
-                        <div id={id + '-register'} hidden={!showProjects}>
-                            <Register {...panel} />
+                            <div
+                                id={id + '-timeline'}
+                                className="ew-tab-panel"
+                                role="tabpanel"
+                                aria-labelledby={id + '-delivery-tab-timeline'}
+                                hidden={showProjects}
+                            >
+                                {project ? (
+                                    <Timeline
+                                        project={project}
+                                        choose={setProjectId}
+                                        key={project.id}
+                                        panel={panel}
+                                        edit={(task) =>
+                                            setModal({ project, task })
+                                        }
+                                    />
+                                ) : (
+                                    <section className="db-empty">
+                                        {t(
+                                            'Create your first project to see its timeline.',
+                                        )}
+                                    </section>
+                                )}
+                            </div>
+                            <div
+                                id={id + '-register'}
+                                className="ew-tab-panel"
+                                role="tabpanel"
+                                aria-labelledby={id + '-delivery-tab-projects'}
+                                hidden={!showProjects}
+                            >
+                                <Register {...panel} />
+                            </div>
                         </div>
                     </section>
                 }

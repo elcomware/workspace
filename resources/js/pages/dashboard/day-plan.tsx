@@ -50,7 +50,8 @@ export function DayPlan({
     today: day,
     me,
     members,
-}: Panel) {
+    previewLimit = 4,
+}: Panel & { previewLimit?: number }) {
     const formatter = useFormat();
     const { t } = useT();
     const memberNames = new Map(
@@ -73,7 +74,7 @@ export function DayPlan({
         ),
     };
     const matches = options[filter as keyof typeof options];
-    const limit = 4;
+    const limit = previewLimit;
 
     const state = (row: (typeof entries)[number]) =>
         row.blocker
@@ -90,7 +91,9 @@ export function DayPlan({
         <section className="vz-card dpx" aria-labelledby="daily-plan-title">
             <header className="vz-head">
                 <div className="db-caption">
-                    <ListTodo size={19} aria-hidden="true" />
+                    <span className="v-icon-tile is-sm">
+                        <ListTodo size={17} aria-hidden="true" />
+                    </span>
                     <h2 id="daily-plan-title">{t('Daily priorities')}</h2>
                     <HelpTip label={t('How work is prioritised')}>
                         {t(

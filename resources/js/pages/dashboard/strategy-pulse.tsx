@@ -23,10 +23,16 @@ export function StrategyPulse(panel: Panel) {
     const commitments = t('Stakeholder commitments');
 
     return (
-        <section className="vz-card dbx-strategy" aria-label={title}>
+        <section
+            className="vz-card dbx-strategy"
+            data-workspace="direction"
+            aria-label={title}
+        >
             <header className="vz-head">
                 <div className="db-caption">
-                    <Target size={19} aria-hidden="true" />
+                    <span className="v-icon-tile is-sm">
+                        <Target size={17} aria-hidden="true" />
+                    </span>
                     <h2>{title}</h2>
                     <HelpTip label={t('Strategy progress')}>
                         {t(

@@ -30,13 +30,6 @@ html .ws-canvas > .suite.ds-studio {
 .ds-nav {
     gap: 6px;
 }
-html .ws-root .ds-nav .suite-tabs {
-    gap: 2px;
-    padding: 0;
-    border: 0;
-    box-shadow: none;
-}
-html .ws-root .ds-nav .suite-tabs button,
 .ds-studio .ds-studio-head .suite-btn,
 .ds-studio .ds-output .suite-btn {
     font-size: var(--fs-md);
@@ -573,10 +566,6 @@ html .ws-root .ds-nav .suite-tabs button,
     .ds-draft-status .ds-state {
         display: none;
     }
-    html .ws-root .ds-nav .suite-tabs {
-        flex-wrap: wrap;
-    }
-    html .ws-root .ds-nav .suite-tabs button,
     .ds-studio .ds-studio-head .suite-btn {
         min-width: 40px;
         min-height: 40px;
@@ -604,24 +593,10 @@ html .ws-root .ds-nav .suite-tabs button,
     .ds-continue .suite-btn {
         width: 100%;
     }
-    .ds-studio-head .ew-editor-tabs {
-        flex: 1;
-    }
 }
 @container studio (max-width:455px) {
     .ds-studio-head .ds-nav {
         flex: 1 1 100%;
-    }
-    html .ws-root .ds-nav .suite-tabs {
-        flex: 1 1 100%;
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    html .ws-root .ds-nav .suite-tabs button {
-        justify-content: start;
-        text-align: start;
-        white-space: normal;
-        overflow-wrap: anywhere;
     }
     .ds-studio-head .ds-save-actions {
         flex: 1 1 100%;
@@ -637,21 +612,8 @@ html .ws-root .ds-nav .suite-tabs button,
     .ds-studio-head .ds-save-actions .suite-btn svg {
         flex-shrink: 0;
     }
-    .ds-studio-head .ew-editor-tabs button svg {
-        display: none;
-    }
-    .ds-compose-tools:has(.ds-save-actions button:nth-child(3))
-        .ew-editor-tabs {
-        flex-basis: 100%;
-    }
-}
-@container studio (max-width: 318px) {
-    .ds-studio-head .ew-editor-tabs {
-        flex-basis: 100%;
-    }
 }
 @media (pointer: coarse) {
-    html .ws-root .ds-nav .suite-tabs button,
     .ds-studio .ds-studio-head .suite-btn,
     .ds-studio .ds-output .ds-actions .suite-btn {
         min-width: 40px;
@@ -734,13 +696,9 @@ html .ws-root .ds-nav .suite-tabs button,
 }
 
 @container studio (990px <= width <= 1160px) {
-    .ds-studio-head .ds-nav .suite-tabs button[aria-pressed='false'] svg {
-        display: none;
-    }
     .ds-studio-head .ds-draft-status .ds-state {
         display: none;
     }
-    html .ws-root .ds-studio-head .suite-tabs button,
     .ds-studio .ds-studio-head .suite-btn {
         padding-inline: 7px;
     }
@@ -749,39 +707,35 @@ html .ws-root .ds-nav .suite-tabs button,
     }
 }
 
-/* ---- Studio header: one raised bar, two rows ----
-   Row one: areas, new document and draft state. Row two (Compose only):
-   Details / Write / Preview on the left, save actions on the right, set off
-   by a cut rather than a rule. */
+/* Areas and compose sections share the canonical attached tab frame.
+   Actions stay inside the active area's content, not in a detached tab strip. */
 html .ws-canvas > .suite.ds-studio {
     gap: 12px;
 }
-.ds-studio .ds-studio-head {
+.ds-area-panel {
     display: grid;
-    gap: 0;
-    padding: 6px 10px;
-    border-radius: var(--r-lg);
-    background: var(--surface);
-    box-shadow: var(--cut-frame);
+    gap: 0.75rem;
+}
+.ds-studio .ds-studio-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.35rem 0.65rem;
+    padding: 0;
 }
 .ds-studio .ds-nav {
-    min-height: 2.9rem;
-    gap: 8px;
+    gap: 0.5rem;
 }
 .ds-studio .ds-nav .ds-draft-status {
-    margin-inline-start: auto;
     padding: 0.25rem 0.5rem;
     border-radius: var(--r-md);
     background: var(--canvas);
     box-shadow: var(--cut-well);
 }
 .ds-studio .ds-studio-head .ds-compose-tools {
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 8px 12px;
-    padding-top: 6px;
-    margin-top: 2px;
-    box-shadow: var(--cut-top);
+    flex: 1 1 auto;
+    justify-content: flex-end;
+    gap: 0.5rem;
 }
 .ds-studio .ds-save-actions {
     margin-inline-start: auto;
@@ -957,28 +911,6 @@ html .ws-canvas > .suite.ds-studio {
     --ds-family: #17666d;
 }
 
-.ds-studio .ds-studio-head {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-    border: 1px solid var(--rule);
-    border-radius: var(--r-md);
-    background: var(--surface);
-}
-.ds-studio-head .ds-nav,
-.ds-studio-head .ds-compose-tools {
-    padding: 7px 10px;
-    gap: 6px 10px;
-}
-.ds-studio-head .ds-compose-tools {
-    border-block-start: 1px solid var(--rule);
-}
-html .ws-root .ds-nav .suite-tabs button[aria-pressed='true'] {
-    background: color-mix(in srgb, var(--accent) 16%, transparent);
-    color: var(--ink);
-    box-shadow: inset 0 -2px var(--accent);
-}
-
 .ds-studio .ds-template-card {
     display: grid;
     grid-template-rows: auto 1fr auto;
@@ -1141,20 +1073,6 @@ html .ws-root .ds-nav .suite-tabs button[aria-pressed='true'] {
        only used to measure its height before print. */
     .ds-print .ds-print-footer {
         display: none;
-    }
-}
-
-@container studio (max-width: 740px) {
-    html .ws-root .ds-nav .suite-tabs {
-        width: 100%;
-        flex-wrap: wrap;
-    }
-    .ds-studio-head .ds-nav .suite-tabs button span,
-    .ds-studio-head .ds-nav .suite-tabs button[aria-pressed='false'] span {
-        display: inline;
-    }
-    .ds-studio-head .ds-nav .suite-tabs button {
-        min-block-size: 40px;
     }
 }
 
