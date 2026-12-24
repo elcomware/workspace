@@ -25,6 +25,7 @@ final class PublicSiteRoutes
         'develop' => 'site/stage',
         'deploy' => 'site/stage',
         'letterhead' => 'site/letterhead',
+        'cv' => 'site/cv',
         'contact' => 'site/contact',
         'careers' => 'site/careers',
         'page' => 'site/studio-page',

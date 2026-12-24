@@ -6,7 +6,7 @@ This is the single page-by-page review checklist for Frankline. All decisions ar
 
 The observed headings below are from the empty-feed rehearsal, not a populated production candidate. Review the same URLs again after staging the exact draft revisions, publishing the owner-approved bilingual versions in isolated staging, resolving approved media selections, and adding any approved catalogue entries. Record the release SHA, manifest fingerprint, two published revision IDs per editorial record, asset hashes/rights and offer IDs in the review record. Confirm the populated home hero, all three service links/cards, media and offers in both languages with and without JavaScript. A single-language edit must not blank the other language; approval covers the populated snapshot, not just the fallback.
 
-## 62 fixed pages (31 bilingual pairs)
+## 64 fixed pages (32 bilingual pairs)
 
 | English route and observed heading                               | French route and observed heading                                             | Review focus                                                           |
 | ---------------------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
@@ -40,6 +40,7 @@ The observed headings below are from the empty-feed rehearsal, not a populated p
 | `/en/develop/` — Workflow planner                                | `/fr/develop/` — Planificateur de processus                                   | Text, usability and links                                              |
 | `/en/deploy/` — Launch readiness check                           | `/fr/deploy/` — Vérification avant lancement                                  | Text, usability and links                                              |
 | `/en/letterhead/` — Design your letterhead.                      | `/fr/letterhead/` — Créez votre papier à en-tête.                             | Text, usability and links                                              |
+| `/en/cv/` — Create your CV                                       | `/fr/cv/` — Créez votre CV                                                    | Local-only CV, print output and privacy                                |
 | `/en/careers/` — Make everyday work easier.                      | `/fr/careers/` — Facilitez le travail au quotidien.                           | Text, usability and links                                              |
 
 ## Review decisions across the site

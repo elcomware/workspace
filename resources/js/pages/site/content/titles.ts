@@ -17,6 +17,7 @@ export function pageMeta(lang: Lang, path: string, t: Translate) {
         deploy: t('Launch readiness check'),
         discover: t('Identity discovery'),
         letterhead: t('Letterhead designer'),
+        cv: t('CV designer'),
         careers: t('Careers'),
         contact: t('Project request'),
         privacy: t('Privacy'),
@@ -62,6 +63,9 @@ export function pageMeta(lang: Lang, path: string, t: Translate) {
         ),
         letterhead: t(
             'Prepare a sample letterhead layout around your organisation’s visual identity.',
+        ),
+        cv: t(
+            'Create an editable CV with a local live preview, layouts and PDF printing.',
         ),
         careers: t(
             'Browse open positions at Elcomware and discover our recruitment process.',
