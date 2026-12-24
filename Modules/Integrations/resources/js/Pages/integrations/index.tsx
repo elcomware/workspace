@@ -31,6 +31,9 @@ import {
     MessageCircle,
     MessagesSquare,
     Network,
+    Layers,
+    ExternalLink,
+    Info,
     PackageOpen,
     Plug,
     Radio,
@@ -50,7 +53,6 @@ import {
 } from '@/components/design-system/DataTable';
 import { actionIcons } from '@/components/design-system/actionIcons';
 import { HelpTip } from '@/components/design-system/HelpTip';
-import { brandMark } from '@/lib/media-slots';
 
 type ChannelState = {
     enabled: boolean;
@@ -501,16 +503,16 @@ function Integrations({ organization, channels, canManage }: Props) {
     );
 }
 
-const modules: [string, string, LucideIcon][] = [
-    ['sales', 'CRM', Handshake],
-    ['delivery', 'Projects', BriefcaseBusiness],
-    ['delivery?view=board', 'Scrum', Kanban],
-    ['/media', 'Documents', FolderOpen],
-    ['finance', 'Finance', CircleDollarSign],
-    ['support', 'Support', Headphones],
-    ['marketing', 'Marketing', Megaphone],
-    ['people?view=team', 'Team', UsersRound],
-    ['reporting', 'Reporting', BarChart3],
+const modules: [string, string, LucideIcon, string][] = [
+    ['sales', 'CRM', Handshake, 'sales'],
+    ['delivery', 'Projects', BriefcaseBusiness, 'delivery'],
+    ['delivery?view=board', 'Scrum', Kanban, 'delivery'],
+    ['/media', 'Documents', FolderOpen, 'publishing'],
+    ['finance', 'Finance', CircleDollarSign, 'finance'],
+    ['support', 'Support', Headphones, 'clients'],
+    ['marketing', 'Marketing', Megaphone, 'marketing'],
+    ['people?view=team', 'Team', UsersRound, 'people'],
+    ['reporting', 'Reporting', BarChart3, 'direction'],
 ];
 
 function Connections({ split = false }: { split?: boolean }) {
@@ -523,6 +525,23 @@ function Connections({ split = false }: { split?: boolean }) {
             <span />
             <span />
         </div>
+    );
+}
+
+function MapHeading({
+    icon: Icon,
+    title,
+}: {
+    icon: LucideIcon;
+    title: string;
+}) {
+    return (
+        <>
+            <span className="v-icon-tile" aria-hidden="true">
+                <Icon size={18} />
+            </span>
+            <span>{title}</span>
+        </>
     );
 }
 
@@ -541,97 +560,175 @@ function Architecture({
             aria-label={t('System architecture')}
             role="group"
         >
-            <div className="eco-pair">
-                <section className="eco-panel">
-                    <div className="eco-title">
-                        <Globe2 />
-                        <h3>{t('Public website')}</h3>
-                        <span>Laravel + Inertia</span>
-                    </div>
-                    <p>
-                        {t(
-                            'Services, portfolio, articles and enquiries in multiple languages.',
-                        )}
-                    </p>
-                    <div className="eco-links">
-                        <a href="/en">{t('English site')}</a>
-                        <a href="/fr" lang="fr">
+            <div className="eco-pair eco-entry">
+                <Panel
+                    className="eco-map-card"
+                    data-workspace="publishing"
+                    title={
+                        <MapHeading icon={Globe2} title={t('Public website')} />
+                    }
+                    description="Laravel + Inertia"
+                    actions={
+                        <HelpTip label={t('Public website')}>
+                            {t(
+                                'Services, portfolio, articles and enquiries in multiple languages.',
+                            )}
+                        </HelpTip>
+                    }
+                >
+                    <div className="eco-map-links">
+                        <a
+                            className="v-button v-secondary v-size-md"
+                            href="/en"
+                        >
+                            <Globe2 aria-hidden="true" />
+                            {t('English site')}
+                        </a>
+                        <a
+                            className="v-button v-secondary v-size-md"
+                            href="/fr"
+                            lang="fr"
+                        >
+                            <Globe2 aria-hidden="true" />
                             Site français
                         </a>
-                        <Link href={work('publishing')}>
+                        <Link
+                            className="v-button v-secondary v-size-md"
+                            href={work('publishing')}
+                        >
+                            <Layers aria-hidden="true" />
                             {t('CMS · :count published', {
                                 count: ecosystem.published,
                             })}
                         </Link>
                     </div>
-                </section>
-                <section className="eco-panel">
-                    <div className="eco-title">
-                        <ShieldCheck />
-                        <h3>{t('Client portal')}</h3>
-                        <span>{t('Scoped external access')}</span>
-                    </div>
-                    <p>
-                        {t(
-                            'Project progress, messages, approvals, deliverables and support.',
-                        )}
-                    </p>
-                    <div className="eco-links">
-                        <Link href={work('portal')}>{t('Portal preview')}</Link>
-                        <Link href={work('delivery')}>
+                </Panel>
+                <Panel
+                    className="eco-map-card"
+                    data-workspace="clients"
+                    title={
+                        <MapHeading
+                            icon={ShieldCheck}
+                            title={t('Client portal')}
+                        />
+                    }
+                    description={t('Scoped external access')}
+                    actions={
+                        <HelpTip label={t('Client portal')}>
+                            {t(
+                                'Project progress, messages, approvals, deliverables and support.',
+                            )}
+                        </HelpTip>
+                    }
+                >
+                    <div className="eco-map-links">
+                        <Link
+                            className="v-button v-secondary v-size-md"
+                            href={work('portal')}
+                        >
+                            <ExternalLink aria-hidden="true" />
+                            {t('Portal preview')}
+                        </Link>
+                        <Link
+                            className="v-button v-secondary v-size-md"
+                            href={work('delivery')}
+                        >
+                            <BriefcaseBusiness aria-hidden="true" />
                             {t(':count active', { count: active })}
                         </Link>
-                        <Link href={work('communications')}>{t('Inbox')}</Link>
+                        <Link
+                            className="v-button v-secondary v-size-md"
+                            href={work('communications')}
+                        >
+                            <MessagesSquare aria-hidden="true" />
+                            {t('Inbox')}
+                        </Link>
                     </div>
-                </section>
+                </Panel>
             </div>
             <Connections />
-            <section className="eco-panel eco-core">
-                <div className="eco-title">
-                    <img src={brandMark()} alt="" />
-                    <h3>{t('Business operations platform')}</h3>
-                    <span>Laravel / Inertia / React</span>
-                </div>
+            <Panel
+                className="eco-map-card eco-core-card"
+                data-workspace="operations"
+                title={
+                    <MapHeading
+                        icon={Layers}
+                        title={t('Business operations platform')}
+                    />
+                }
+                description="Laravel / Inertia / React"
+            >
                 <div className="eco-modules">
                     {modules
                         .filter(
                             ([key]) =>
                                 key !== 'finance' || ecosystem.canReadFinance,
                         )
-                        .map(([key, name, Icon]) => (
-                            <Link href={work(key)} key={name}>
-                                <Icon />
-                                {t(name)}
+                        .map(([key, name, Icon, tone]) => (
+                            <Link
+                                className="v-button v-secondary v-size-md eco-module"
+                                href={work(key)}
+                                key={name}
+                                data-workspace={tone}
+                            >
+                                <span
+                                    className="v-icon-tile is-sm"
+                                    aria-hidden="true"
+                                >
+                                    <Icon size={18} />
+                                </span>
+                                <span>{t(name)}</span>
                             </Link>
                         ))}
                 </div>
-            </section>
+            </Panel>
             <Connections split />
-            <div className="eco-pair">
-                <section className="eco-panel">
-                    <div className="eco-title">
-                        <Server />
-                        <h3>{t('Data & files')}</h3>
-                        <span>{t('Production storage')}</span>
-                    </div>
+            <div className="eco-pair eco-foundation">
+                <Panel
+                    className="eco-map-card"
+                    data-workspace="direction"
+                    title={
+                        <MapHeading icon={Server} title={t('Data & files')} />
+                    }
+                    description={t('Production storage')}
+                >
                     <div className="eco-storage">
                         <div>
-                            <Database />
-                            PostgreSQL<small>{t('Business records')}</small>
+                            <span
+                                className="v-icon-tile is-sm"
+                                aria-hidden="true"
+                            >
+                                <Database />
+                            </span>
+                            <span>
+                                PostgreSQL<small>{t('Business records')}</small>
+                            </span>
                         </div>
                         <div>
-                            <PackageOpen />
-                            {t('Object storage')}
-                            <small>{t('Files & versions')}</small>
+                            <span
+                                className="v-icon-tile is-sm"
+                                aria-hidden="true"
+                            >
+                                <PackageOpen />
+                            </span>
+                            <span>
+                                {t('Object storage')}
+                                <small>{t('Files & versions')}</small>
+                            </span>
                         </div>
                     </div>
-                </section>
-                <section className="eco-panel">
-                    <div className="eco-title">
-                        <Plug />
-                        <h3>{t('Integration layer')}</h3>
-                        <span>{t('Provider connections')}</span>
-                    </div>
+                </Panel>
+                <Panel
+                    className="eco-map-card"
+                    data-workspace="delivery"
+                    title={
+                        <MapHeading
+                            icon={Plug}
+                            title={t('Integration layer')}
+                        />
+                    }
+                    description={t('Local previews')}
+                >
                     <div className="eco-providers">
                         {[
                             'hubspot',
@@ -646,13 +743,15 @@ function Architecture({
                             const enabled = channels[key]?.enabled;
                             return (
                                 <Link
+                                    className="v-button v-secondary v-size-md"
                                     href={work('integrations?provider=' + key)}
                                     key={key}
                                     title={t('Open :provider connection', {
                                         provider: name,
                                     })}
                                 >
-                                    {name}
+                                    <ProviderMark provider={key} />
+                                    <strong>{name}</strong>
                                     <small
                                         className={enabled ? 'eco-live' : ''}
                                     >
@@ -664,13 +763,11 @@ function Architecture({
                             );
                         })}
                     </div>
-                </section>
+                </Panel>
             </div>
             <div className="eco-caption">
-                <CodeXml />
+                <Info aria-hidden="true" />
                 <div>
-                    <strong>{t('System architecture')}</strong>
-                    {' · '}
                     {t('Open a module to work in it.')}{' '}
                     {t(
                         'This workspace runs on Laravel, Inertia and React with PostgreSQL. Local previews do not send data to providers.',
@@ -1001,35 +1098,48 @@ function Ecosystem(props: Props) {
     const journey = useParam('tab') === 'journey';
     const base = `/work/${props.organization.slug}/integrations?view=ecosystem`;
     const data = props.ecosystem;
+    const active = journey ? 'journey' : 'map';
     return (
-        <div className="eco">
-            <header>
-                <h2>{t('One connected business ecosystem')}</h2>
-                <nav aria-label={t('Ecosystem views')}>
-                    <Link
-                        aria-current={!journey ? 'page' : undefined}
-                        href={base}
-                        preserveScroll
-                    >
-                        <Network />
-                        {t('System map')}
-                    </Link>
-                    <Link
-                        aria-current={journey ? 'page' : undefined}
-                        href={base + '&tab=journey'}
-                        preserveScroll
-                    >
-                        <Activity />
-                        {t('Client journey')}
-                    </Link>
-                </nav>
-            </header>
-            {data && 'journeys' in data && journey && (
-                <JourneyView {...props} ecosystem={data} />
-            )}
-            {data && 'published' in data && !journey && (
-                <Architecture {...props} ecosystem={data} />
-            )}
+        <div className="eco" data-workspace="delivery">
+            <h1 className="ws-overview-title">{t('Ecosystem')}</h1>
+            <div className="ew-tab-frame eco-frame">
+                <TabList
+                    id="ecosystem-views"
+                    label={t('Ecosystem views')}
+                    items={[
+                        {
+                            id: 'map',
+                            label: t('System map'),
+                            icon: Network,
+                            href: base,
+                            panelId: 'ecosystem-panel',
+                        },
+                        {
+                            id: 'journey',
+                            label: t('Client journey'),
+                            icon: Activity,
+                            href: base + '&tab=journey',
+                            panelId: 'ecosystem-panel',
+                        },
+                    ]}
+                    value={active}
+                    currentPage
+                    attached
+                />
+                <div
+                    id="ecosystem-panel"
+                    role="tabpanel"
+                    aria-labelledby={'ecosystem-views-tab-' + active}
+                    className="ew-tab-panel"
+                >
+                    {data && 'journeys' in data && journey && (
+                        <JourneyView {...props} ecosystem={data} />
+                    )}
+                    {data && 'published' in data && !journey && (
+                        <Architecture {...props} ecosystem={data} />
+                    )}
+                </div>
+            </div>
         </div>
     );
 }

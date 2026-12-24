@@ -188,15 +188,6 @@ html body .pw-title > .v-button {
         white-space: normal;
     }
 }
-@media (min-width: 901px) {
-    .pw-list .pw-title {
-        grid-template-columns: minmax(0, 1fr) minmax(100px, 0.45fr) minmax(
-                0,
-                1fr
-            );
-        align-items: center;
-    }
-}
 
 .pw-calendar-connection {
     gap: 8px;
@@ -231,4 +222,175 @@ html body .pw-title > .v-button {
 }
 html[data-theme='dark'] .pw-calendar-dialog::backdrop {
     background: color-mix(in srgb, var(--canvas) 75%, transparent);
+}
+
+/* My work uses the same attached-tab frame as Direction and keeps the agenda inside it. */
+.pw-page-actions {
+    justify-content: flex-end;
+}
+.pw-active-panel {
+    display: grid;
+    gap: 0.65rem;
+    align-content: start;
+}
+.pw-desk,
+.pw-agenda-rail {
+    display: grid;
+    gap: 0.65rem;
+    align-content: start;
+    min-width: 0;
+}
+.pw-desk-list {
+    grid-template-columns: minmax(0, 2.15fr) minmax(0, 1fr);
+    align-items: start;
+}
+.pw-task-panel {
+    min-width: 0;
+    gap: 0.6rem;
+}
+.pw-list {
+    gap: 0;
+}
+.pw-list .pw-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto;
+    gap: 0.5rem;
+    border: 0;
+    border-block-end: 1px solid var(--rule);
+    border-radius: 0;
+    padding: 0.45rem 0.25rem;
+}
+.pw-date-group {
+    display: grid;
+    gap: 0.2rem;
+    min-width: 0;
+    padding-block-end: 0.5rem;
+}
+.pw-group-heading {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+    color: var(--ink);
+    background: var(--chip);
+    border-radius: var(--r-sm);
+    padding: 0.35rem 0.55rem;
+}
+.pw-group-heading small {
+    margin-inline-start: auto;
+    font-variant-numeric: tabular-nums;
+}
+.pw-group-heading[data-tone='late'] {
+    color: var(--danger);
+    background: color-mix(in srgb, var(--danger) 8%, var(--surface));
+}
+.pw-group-heading[data-tone='today'] {
+    background: color-mix(in srgb, var(--ws-delivery) 8%, var(--surface));
+}
+.pw-list .pw-title > .v-button {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.pw-list .pw-row-meta {
+    align-content: start;
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+.pw-agenda-list {
+    display: grid;
+    gap: 0;
+    min-width: 0;
+}
+html body .pw-agenda-list .pw-agenda-item {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0.4rem;
+    text-align: start;
+    white-space: normal;
+    justify-items: start;
+    width: 100%;
+    border-block-end: 1px solid var(--rule);
+    border-radius: 0;
+    padding-block: 0.4rem;
+}
+.pw-agenda-item time {
+    background: var(--chip);
+    border-radius: var(--r-sm);
+    padding: 0.25rem 0.35rem;
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+    white-space: nowrap;
+}
+.pw-agenda-item time[data-today='true'] {
+    color: var(--ws-delivery);
+    font-weight: 650;
+}
+.pw-agenda-item span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.pw-month-title {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    justify-content: center;
+}
+.pw-month-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.2rem;
+}
+.pw-month-grid > * {
+    min-width: 0;
+    text-align: center;
+    padding: 0.25rem 0;
+}
+.pw-month-grid > span {
+    border-radius: var(--r-sm);
+    font-size: var(--fs-sm);
+    font-variant-numeric: tabular-nums;
+}
+.pw-month-grid > span[data-outside='true'] {
+    color: var(--quiet);
+    opacity: 0.6;
+}
+.pw-month-grid > span[data-marked='true'] {
+    background: var(--chip);
+    box-shadow: var(--cut-well);
+    font-weight: 650;
+}
+.pw-month-grid > span[data-today='true'] {
+    box-shadow: var(--cut-well);
+    background: var(--chip);
+    color: var(--accent);
+    font-weight: 650;
+}
+@media (max-width: 1240px) {
+    .pw-desk-list {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (max-width: 700px) {
+    .pw-list .pw-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .pw-page-actions {
+        justify-content: start;
+    }
+}
+.pw-task-panel .v-panel-head,
+.pw-agenda-panel .v-panel-head,
+.pw-month-panel .v-panel-head {
+    padding: 0.35rem 0.45rem;
+}
+.pw-month-grid > span {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: start;
+    min-block-size: 2rem;
+}
+.pw-month-count {
+    line-height: 1;
+    font-size: var(--fs-2xs);
+    color: var(--quiet);
 }

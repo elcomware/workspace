@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+const read = (path) =>
+    readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+const page = read(
+    'Modules/Integrations/resources/js/Pages/integrations/index.tsx',
+);
+const css = read('Modules/Integrations/resources/css/ecosystem.css');
+
+await test('both ecosystem routes share the canonical connected tab panel', () => {
+    assert.match(page, /className="ew-tab-frame eco-frame">\s*<TabList/);
+    assert.match(
+        page,
+        /id="ecosystem-views"[\s\S]*?href: base[\s\S]*?href: base \+ '&tab=journey'[\s\S]*?attached/,
+    );
+    assert.match(
+        page,
+        /id="ecosystem-panel"\s+role="tabpanel"\s+aria-labelledby=\{'ecosystem-views-tab-' \+ active\}/,
+    );
+    assert.match(
+        page,
+        /className="ew-tab-panel">?[\s\S]*?<JourneyView[\s\S]*?<Architecture/,
+    );
+});
+
+await test('system map shows actual modules, permissions, counts and local preview states', () => {
+    assert.match(page, /className="eco-map-card eco-core-card"/);
+    assert.match(page, /key !== 'finance' \|\| ecosystem.canReadFinance/);
+    assert.match(page, /count: ecosystem.published/);
+    assert.match(page, /count: active/);
+    assert.match(page, /<ProviderMark provider=\{key\} \/>/);
+    assert.match(
+        page,
+        /enabled\s+\?\s+t\('Preview on'\)\s+:\s+t\('Preview off'\)/,
+    );
+    assert.match(
+        css,
+        /\.eco-modules \{[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/,
+    );
+    assert.match(css, /@container eco \(max-width: 720px\)/);
+});
