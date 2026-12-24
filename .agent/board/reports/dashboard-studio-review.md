@@ -8,21 +8,21 @@ Refined the two screens raised during the owner's joint visual review. This slic
 
 ## Checks
 
-| Check | Command | Real final output |
-|---|---|---|
-| Pest | `vendor/bin/pest --parallel` | Initial isolated test storage lacked Blade cache path. Rerun: `{"tool":"pest","result":"passed","tests":848,"passed":824,"assertions":19083,"duration_ms":65797,"skipped":24}`. |
-| TypeScript | `npm run types:check` | No TypeScript diagnostics. |
-| PHPStan | `vendor/bin/phpstan analyse --memory-limit=2G` | `{"tool":"phpstan","result":"passed","errors":0}` |
-| Pint | `vendor/bin/pint --test` | `{"tool":"pint","result":"passed"}` |
-| Frontend | `npm run check` | All 1182 files correctly formatted; no warnings or lint errors in 492 files. |
-| Modules | `php scripts/agent/xmod.php` | `0 refs` |
-| Tokens | `python3 scripts/agent/tokenize.py Modules/Documents/resources/css/document-studio.css resources/css/design-system/dashboard.css` | `TOTAL {} dry run` |
-| Media | `php artisan media:doctor` | Media storage healthy in isolated review. |
-| Fresh install | Scratch SQLite migration and demo seed | Completed; actual populated browser review. PostgreSQL CI remains required. |
-| Owner DB | Not run | No database changes; never touched the owner's database. |
-| Index audit | PostgreSQL | Not run locally; hosted gate required. |
-| Source guards | `node --test scripts/agent/dashboard-paired-layout.test.mjs scripts/agent/document-studio-tabs.test.mjs` | 5 passed, 0 failed. |
-| Build | `npm run build:ssr` | Client and SSR built successfully. |
+| Check         | Command                                                                                                                           | Real final output                                                                                                                                                               |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pest          | `vendor/bin/pest --parallel`                                                                                                      | Initial isolated test storage lacked Blade cache path. Rerun: `{"tool":"pest","result":"passed","tests":848,"passed":824,"assertions":19083,"duration_ms":65797,"skipped":24}`. |
+| TypeScript    | `npm run types:check`                                                                                                             | No TypeScript diagnostics.                                                                                                                                                      |
+| PHPStan       | `vendor/bin/phpstan analyse --memory-limit=2G`                                                                                    | `{"tool":"phpstan","result":"passed","errors":0}`                                                                                                                               |
+| Pint          | `vendor/bin/pint --test`                                                                                                          | `{"tool":"pint","result":"passed"}`                                                                                                                                             |
+| Frontend      | `npm run check`                                                                                                                   | All 1182 files correctly formatted; no warnings or lint errors in 492 files.                                                                                                    |
+| Modules       | `php scripts/agent/xmod.php`                                                                                                      | `0 refs`                                                                                                                                                                        |
+| Tokens        | `python3 scripts/agent/tokenize.py Modules/Documents/resources/css/document-studio.css resources/css/design-system/dashboard.css` | `TOTAL {} dry run`                                                                                                                                                              |
+| Media         | `php artisan media:doctor`                                                                                                        | Media storage healthy in isolated review.                                                                                                                                       |
+| Fresh install | Scratch SQLite migration and demo seed                                                                                            | Completed; actual populated browser review. PostgreSQL CI remains required.                                                                                                     |
+| Owner DB      | Not run                                                                                                                           | No database changes; never touched the owner's database.                                                                                                                        |
+| Index audit   | PostgreSQL                                                                                                                        | Not run locally; hosted gate required.                                                                                                                                          |
+| Source guards | `node --test scripts/agent/dashboard-paired-layout.test.mjs scripts/agent/document-studio-tabs.test.mjs`                          | 5 passed, 0 failed.                                                                                                                                                             |
+| Build         | `npm run build:ssr`                                                                                                               | Client and SSR built successfully.                                                                                                                                              |
 
 ## Screenshots
 
