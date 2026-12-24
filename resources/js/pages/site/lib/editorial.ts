@@ -158,15 +158,23 @@ export const editorial = {
                 sections: [
                     {
                         heading: 'Start with the last letter sent',
-                        body: 'Find a notice that went to families, donors or partners. Ask the author where they found the template and how they knew it was current. The answer tells you where to put the master file.',
+                        body: 'Find a notice that went to families, donors or partners. Ask its author where the template came from and how they knew it was current. Compare the file with the approved master, looking at the logo version, contact details and date. If a colleague cannot find the master in under a minute, the location and naming convention need work before design changes.',
                     },
                     {
-                        heading: 'Change the difficult parts',
-                        body: 'Try a longer recipient name, a French subject line and a second page. Watch the spacing around the logo and signature. Build a second layout into the template if staff regularly have to shrink the text.',
+                        heading: 'Test the difficult cases',
+                        body: 'Try a long recipient name, a two-line subject, a French version and a second page. Print at actual size on the office printer. Check that the logo, margins, signature and footer remain in place and that the body is readable without shrinking type. Test black-and-white output as well as colour. If small text disappears, change the template rather than expecting staff to repair every document.',
+                    },
+                    {
+                        heading: 'Make the source easy to reuse',
+                        body: 'Keep an editable master separate from signed PDFs. Identify the few areas authors can change, leave a text style for common headings and use ordinary fonts that the team can open. Give the file a version and effective date. Withdraw outdated masters from shared folders without deleting historical correspondence.',
                     },
                     {
                         heading: 'Hand it to a colleague',
-                        body: 'Ask someone outside communications to prepare a fresh notice and export a PDF. Write down the first question they ask. Add that answer beside the template, then repeat the exercise.',
+                        body: 'Ask someone outside communications to draft a fresh notice and export a PDF. Do not coach them during the first attempt. Record the time, the steps that caused hesitation, and visual errors in the result. Add short guidance beside the relevant field and repeat the same exercise with another colleague.',
+                    },
+                    {
+                        heading: 'Decide when the system is ready',
+                        body: 'Agree a simple acceptance rule: the document uses the correct identity, can be edited independently, prints without clipping, and carries a clear next action. Keep a small record of each test and the master version. Repeat whenever the identity or contact details change. A consistent result from ordinary staff is stronger evidence than a polished sample made by the designer.',
                     },
                 ],
             },
@@ -177,15 +185,23 @@ export const editorial = {
                 sections: [
                     {
                         heading: 'Trace the route',
-                        body: 'Pick a recent enquiry and remove identifying details. On one sheet, record when it arrived, who saw it, where they entered the details and when the sender received a useful reply.',
+                        body: 'Choose a recent enquiry, anonymise it and reconstruct the timeline with the people who handled it. Record arrival, first acknowledgement, assessment, decision and useful reply. Note where the same information was copied. Draw the actual route, not the one described in the procedure.',
                     },
                     {
-                        heading: 'Look for waiting time',
-                        body: 'Circle the points where the request sat untouched. If a shared inbox leaves everyone assuming a colleague has replied, give each enquiry a named owner and a next action.',
+                        heading: 'Separate work from waiting',
+                        body: 'For each step write down the active handling time and the elapsed time. A request may need ten minutes of work but wait two days between desks. Distinguish the queue from the task so the team can address delays without accelerating the wrong activity.',
+                    },
+                    {
+                        heading: 'Name the next action',
+                        body: 'Give each request one current owner, a visible status and the next action or date. A shared inbox is not an owner. Decide what happens if the request is incomplete, unsuitable or urgent. Record the minimal information someone else needs, rather than transferring every attachment or exposing private details.',
                     },
                     {
                         heading: 'Test a day of absence',
-                        body: 'Imagine the owner is away tomorrow. Can a colleague find the last message and see what was promised? Try a handover with a sample request before automating reminders.',
+                        body: 'Rehearse a handover using a sample request. The next colleague should locate the last commitment, see who can make a decision, and know when to update the sender. Try an incomplete request and a duplicate request too. Record what the system did not make clear before creating automatic reminders.',
+                    },
+                    {
+                        heading: 'Measure the change',
+                        body: 'For one week compare a small set of similar requests before and after the revised process. Record median time to a useful reply, the oldest open request, missed handovers and repeated entry. Do not treat a quick acknowledgement as a resolved enquiry. Review the exceptions with staff and choose the next single change based on what you observe.',
                     },
                 ],
             },
@@ -196,15 +212,23 @@ export const editorial = {
                 sections: [
                     {
                         heading: 'Mark out the footprint',
-                        body: 'Use tape to mark the proposed furniture on the floor. Include the space taken by an open drawer, a chair pulled back and a visitor waiting with a bag.',
+                        body: 'Use tape to mark the proposed furniture on the floor. Include an open drawer, a chair pulled back, the printer access area and a visitor waiting with a bag. Keep routes to doors clear. Use actual measured dimensions and ask both shifts to examine the temporary layout before buying.',
                     },
                     {
                         heading: 'Rehearse a real task',
-                        body: 'Place the screen, keyboard and a box the size of the printer on the table. Ask each person to greet a visitor, check a booking and pass over a document. Note every awkward turn.',
+                        body: 'Place the screen, keyboard and a box the size of the printer on the table. Ask each person to greet a visitor, check a booking and pass over a document. Observe reaching, twisting, glare and whether staff can see and hear visitors comfortably. Include the person who cleans or maintains the workstation.',
+                    },
+                    {
+                        heading: 'Include different users',
+                        body: 'Test the same task with staff of different heights and with a seated visitor. Check whether they can approach, write, use a device and move away without assistance. Treat accessibility, safe routes and equipment clearance as acceptance requirements. Consult appropriate local requirements and qualified specialists where needed.',
                     },
                     {
                         heading: 'Change one thing and repeat',
-                        body: 'Move the printer or change the screen position and run the same task again. Record the preferred arrangement and the adjustments each shift needs. Use those notes when comparing supplier quotes.',
+                        body: 'Move the printer or angle the display, then repeat the same task. Photograph the empty mock-up and take notes about the dimensions and adjustments; avoid collecting personal documents or faces. Ask whether the change improved the task without making the next person’s work harder. Compare the alternatives against the same observations.',
+                    },
+                    {
+                        heading: 'Put the evidence into the purchase',
+                        body: 'Translate the preferred arrangement into a short supplier brief: dimensions, adjustment range, cable and maintenance access, on-site test and handover. Agree what must be demonstrated before acceptance. Verify that the final furniture works for both shifts with their actual equipment, not just that it matches the drawing.',
                     },
                 ],
             },
@@ -333,15 +357,23 @@ export const editorial = {
                 sections: [
                     {
                         heading: 'Reprenez le dernier courrier envoyé',
-                        body: 'Choisissez une note destinée aux familles, aux donateurs ou aux partenaires. Demandez à la personne qui l’a rédigée où elle a trouvé le modèle et comment elle a vérifié sa version. Sa réponse vous aidera à choisir où ranger le fichier de référence.',
+                        body: 'Choisissez une note destinée aux familles, aux donateurs ou aux partenaires. Demandez à son auteur où il a trouvé le modèle et comment il a vérifié sa version. Comparez le fichier au modèle validé : logo, coordonnées et date. Si un collègue ne retrouve pas le fichier de référence en une minute, revoyez son emplacement et son nom avant de modifier la mise en page.',
                     },
                     {
                         heading: 'Testez les cas difficiles',
-                        body: 'Essayez un nom plus long, un objet sur deux lignes et une deuxième page. Observez les espaces autour du logo et de la signature. Si le personnel réduit souvent la taille du texte, prévoyez une seconde mise en page.',
+                        body: 'Essayez un nom de destinataire long, un objet sur deux lignes, une version anglaise et une deuxième page. Imprimez à taille réelle sur l’imprimante du bureau. Vérifiez le logo, les marges, la signature et le pied de page, sans réduire la taille du texte. Testez aussi le noir et blanc. Si les petits caractères disparaissent, corrigez le modèle plutôt que chaque courrier.',
+                    },
+                    {
+                        heading: 'Facilitez la réutilisation',
+                        body: 'Séparez le modèle modifiable des PDF signés. Identifiez les zones que les auteurs peuvent changer, prévoyez les styles de titres usuels et utilisez des polices disponibles pour l’équipe. Indiquez la version et la date d’effet. Retirez les anciens modèles des dossiers partagés sans effacer les courriers historiques.',
                     },
                     {
                         heading: 'Confiez le modèle à un collègue',
-                        body: 'Demandez à une personne extérieure au service communication de créer une note et de l’exporter en PDF. Relevez sa première question. Placez la réponse à côté du modèle et recommencez le test.',
+                        body: 'Demandez à une personne extérieure au service communication de rédiger une note et de l’exporter en PDF. Laissez-la effectuer le premier essai sans aide. Notez le temps, les hésitations et les erreurs visuelles. Ajoutez une courte indication près du champ concerné, puis recommencez avec un autre collègue.',
+                    },
+                    {
+                        heading: 'Fixez les critères de validation',
+                        body: 'Convenez de critères simples : respect de l’identité, modification autonome, impression sans coupure et action suivante claire. Conservez une trace des essais et de la version du modèle. Répétez-les lorsque l’identité ou les coordonnées changent. Un résultat cohérent obtenu par le personnel vaut mieux qu’un bel exemple réalisé uniquement par le graphiste.',
                     },
                 ],
             },
@@ -352,15 +384,23 @@ export const editorial = {
                 sections: [
                     {
                         heading: 'Retracez le parcours',
-                        body: 'Choisissez une demande récente et retirez les renseignements personnels. Sur une feuille, notez l’heure d’arrivée, le premier destinataire, l’endroit où il a saisi les informations et le moment où l’expéditeur a reçu une réponse utile.',
+                        body: 'Choisissez une demande récente, anonymisez-la et reconstituez sa chronologie avec les personnes qui l’ont traitée. Notez l’arrivée, le premier accusé de réception, l’analyse, la décision et la réponse utile. Repérez les doubles saisies. Dessinez le parcours réel, pas celui décrit dans la procédure.',
                     },
                     {
-                        heading: 'Repérez les temps morts',
-                        body: 'Entourez les étapes où personne n’a traité la demande. Si chacun pense qu’un collègue a déjà répondu dans la boîte partagée, attribuez chaque demande à une personne et précisez la prochaine action.',
+                        heading: 'Distinguez travail et attente',
+                        body: 'Pour chaque étape, notez le temps de traitement actif et le délai écoulé. Une demande peut nécessiter dix minutes de travail et attendre deux jours entre deux bureaux. Distinguez la file d’attente de la tâche pour réduire les délais au bon endroit.',
+                    },
+                    {
+                        heading: 'Précisez la prochaine action',
+                        body: 'Attribuez à chaque demande un responsable, un statut visible et une prochaine action ou date. Une boîte partagée n’est pas un responsable. Prévoyez les cas de demande incomplète, hors périmètre ou urgente. Conservez les informations utiles à la passation, sans transmettre toutes les pièces ni exposer de données privées.',
                     },
                     {
                         heading: 'Simulez une absence',
-                        body: 'Imaginez que la personne responsable soit absente demain. Un collègue peut-il retrouver le dernier message et les engagements pris ? Faites un essai de passation avec une demande fictive avant d’automatiser les rappels.',
+                        body: 'Faites un essai de passation avec une demande fictive. Le collègue doit retrouver le dernier engagement, identifier le décideur et savoir quand informer l’expéditeur. Testez aussi une demande incomplète et un doublon. Notez ce que le système ne rend pas clair avant d’automatiser les rappels.',
+                    },
+                    {
+                        heading: 'Mesurez le changement',
+                        body: 'Pendant une semaine, comparez quelques demandes similaires avant et après la modification. Relevez le délai médian de réponse utile, la demande ouverte la plus ancienne, les passations manquées et les doubles saisies. Un accusé de réception rapide n’est pas une demande résolue. Examinez les exceptions avec l’équipe, puis choisissez une seule amélioration à partir des observations.',
                     },
                 ],
             },
@@ -371,15 +411,23 @@ export const editorial = {
                 sections: [
                     {
                         heading: 'Délimitez l’espace au sol',
-                        body: 'Marquez l’emplacement du futur mobilier avec du ruban adhésif. Prévoyez la place que prennent un tiroir ouvert, une chaise reculée et une personne qui attend avec un sac.',
+                        body: 'Marquez le mobilier prévu avec du ruban adhésif. Tenez compte du tiroir ouvert, de la chaise reculée, de l’accès à l’imprimante et d’une personne en attente avec un sac. Laissez libres les accès aux portes. Utilisez les dimensions mesurées et invitez les deux équipes à examiner l’aménagement provisoire avant l’achat.',
                     },
                     {
                         heading: 'Reproduisez une tâche courante',
-                        body: 'Posez sur la table un écran, un clavier et une boîte de la taille de l’imprimante. Demandez à chacun d’accueillir une personne, de vérifier un rendez-vous et de remettre un document. Relevez les mouvements gênants.',
+                        body: 'Posez sur la table un écran, un clavier et une boîte à la taille de l’imprimante. Demandez à chacun d’accueillir un visiteur, de vérifier un rendez-vous et de remettre un document. Observez les gestes, les torsions, les reflets et le confort des échanges. Associez la personne chargée du nettoyage ou de l’entretien.',
+                    },
+                    {
+                        heading: 'Associez des utilisateurs différents',
+                        body: 'Testez la même tâche avec des personnes de tailles différentes et un visiteur assis. Vérifiez si chacun peut s’approcher, écrire, utiliser un appareil et repartir sans aide. Traitez l’accessibilité, les passages sûrs et le dégagement du matériel comme des critères de validation. Consultez les règles locales et les spécialistes compétents au besoin.',
                     },
                     {
                         heading: 'Modifiez un élément à la fois',
-                        body: 'Déplacez l’imprimante ou réorientez l’écran, puis répétez la même tâche. Notez la disposition retenue et les réglages nécessaires à chaque équipe. Appuyez-vous sur ces observations pour comparer les devis.',
+                        body: 'Déplacez l’imprimante ou orientez l’écran, puis répétez la même tâche. Photographiez la maquette vide et notez les dimensions et réglages, sans recueillir de documents personnels ni de visages. Vérifiez que la modification facilite la tâche sans compliquer celle du collègue suivant. Comparez les variantes avec les mêmes critères.',
+                    },
+                    {
+                        heading: 'Intégrez les observations à l’achat',
+                        body: 'Transformez l’aménagement retenu en cahier des charges court : dimensions, réglages, accès aux câbles et à l’entretien, essai sur site et prise en main. Convenez des démonstrations nécessaires avant réception. Vérifiez le mobilier final avec les équipements réels des deux équipes, pas seulement sa conformité au dessin.',
                     },
                 ],
             },

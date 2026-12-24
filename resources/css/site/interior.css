@@ -1410,3 +1410,15 @@ a.go:hover,
 .offer-detail .offer-next .btn {
     margin: 0;
 }
+
+[data-interior] .frame img:not([src]) {
+    visibility: hidden;
+}
+
+[data-interior] .frame:has(img[src^='/editorial/']) {
+    background: var(--soft);
+}
+
+[data-interior] .frame img[src^='/editorial/'] {
+    object-fit: contain;
+}

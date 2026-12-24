@@ -11,7 +11,7 @@ import { money, offerDetailPath } from '../lib/model';
 import { startingPrice } from '../lib/planner-estimate';
 import { entries as defaults, useEntries } from '../lib/content';
 import { editorial, type ServiceId } from '../lib/editorial';
-import { siteImage } from '@/lib/media-slots';
+import { interiorPhoto } from '../lib/interiorPhoto';
 export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
     const entries = useEntries();
     const story =
@@ -270,20 +270,6 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
         downloads.find(
             (item) => item.id === (letterhead ? 'letterhead' : tool.file),
         ) ?? downloads[2];
-    const pagePhoto = (id: string) => {
-        const src = asset(id);
-        return src.endsWith('-1024.webp')
-            ? [640, 1024, 1536]
-                  .map(
-                      (width) =>
-                          src.replace('-1024.', '-' + width + '.') +
-                          ' ' +
-                          width +
-                          'w',
-                  )
-                  .join(', ')
-            : undefined;
-    };
     const detail = service ?? project ?? insight;
     const backLabel = service
         ? t('All services')
@@ -300,12 +286,14 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
         );
     const packages = service ? offersFor(service.id) : [];
     const asset = (id: string) => {
-        const cover = entries.find((e) => e.id === id)?.published?.cover?.url;
-        if (cover) return cover;
-        const key =
-            entries.find((entry) => entry.id === id)?.published?.image ?? id;
-        if (['kit', 'console', 'atelier'].includes(key)) return siteImage(key);
-        return siteImage(key, 1024);
+        const entry = entries.find((item) => item.id === id)?.published;
+        const defaultImage = defaults.find((item) => item.id === id)?.published
+            ?.image;
+        return interiorPhoto(
+            id,
+            entry?.image ?? defaultImage ?? id,
+            entry?.cover?.url,
+        );
     };
     return (
         <>
@@ -345,8 +333,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                             >
                                 <div className="frame">
                                     <img
-                                        src={asset(item.id)}
-                                        srcSet={pagePhoto(item.id)}
+                                        {...asset(item.id)}
                                         sizes="(max-width: 46rem) 92vw, 30vw"
                                         alt=""
                                         width="1024"
@@ -445,8 +432,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                 >
                                     <div className="frame">
                                         <img
-                                            src={asset(item.id)}
-                                            srcSet={pagePhoto(item.id)}
+                                            {...asset(item.id)}
                                             sizes="(max-width: 46rem) 92vw, 50vw"
                                             alt=""
                                             width="1024"
@@ -533,8 +519,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                             >
                                 <div className="frame">
                                     <img
-                                        src={asset(item.id)}
-                                        srcSet={pagePhoto(item.id)}
+                                        {...asset(item.id)}
                                         sizes="(max-width: 46rem) 92vw, 48vw"
                                         alt=""
                                         width="1024"
@@ -687,7 +672,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                             <h2>{story[lang].title}</h2>
                             <div className="frame">
                                 <img
-                                    src={asset('story')}
+                                    {...asset('story')}
                                     alt=""
                                     width="1024"
                                     height="1024"
@@ -865,8 +850,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                 <div className="detail-art">
                                     <div className="frame">
                                         <img
-                                            src={asset(detail.id)}
-                                            srcSet={pagePhoto(detail.id)}
+                                            {...asset(detail.id)}
                                             sizes="(max-width: 46rem) 92vw, 46vw"
                                             alt=""
                                             width="1024"
