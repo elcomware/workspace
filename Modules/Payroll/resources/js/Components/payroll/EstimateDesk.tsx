@@ -12,7 +12,7 @@ import {
 import { usePage } from '@inertiajs/react';
 import { ArrowLeft, Calculator } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import '../../../css/payroll-estimates.css';
+import '@Modules/Payroll/resources/css/payroll-estimates.css';
 import { PayrollVersionUse } from './PayrollVersionUse';
 import { ReviewedPayrollDesk } from './ReviewedPayrollDesk';
 import {

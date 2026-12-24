@@ -7,7 +7,7 @@ import {
 } from '../lib/briefAttribution';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import '../../../../css/v11/site/site.css';
+import '@styles/v11/site/site.css';
 import './navigation.css';
 import { watchFormats } from '../lib/formats';
 import { defaultMenus, type PublicContact } from '../lib/menus';

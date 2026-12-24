@@ -31,7 +31,7 @@ import {
 } from '@/components/v11/DataTable';
 import { SplitPane } from '@/components/v11/SplitPane';
 import { actionIcons } from '@/components/v11/actionIcons';
-import '../../../css/media.css';
+import '@Modules/Media/resources/css/media.css';
 import { ChunkedUploader } from './ChunkedUploader';
 import { LazyThumb } from './LazyThumb';
 import { MediaInspector } from './MediaInspector';

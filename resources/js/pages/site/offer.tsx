@@ -6,7 +6,7 @@ import {
     type SitePageProps,
 } from './components/SiteLayout';
 import { money } from './lib/model';
-import '../../../css/v11/site/interior.css';
+import '@styles/v11/site/interior.css';
 
 type Offer = {
     id: string;

@@ -4,7 +4,7 @@ import { Panel } from '@/components/v11/Panel';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { financeUrl } from './books';
-import '../../../css/currency-report-notice.css';
+import '@Modules/Finance/resources/css/currency-report-notice.css';
 
 type LedgerRangeIssue = {
     code: 'invalid_ledger_range';

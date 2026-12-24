@@ -10,8 +10,8 @@ import {
 import { HelpTip } from '@/components/v11/HelpTip';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
-import '../../../css/procurement.css';
-import '../../../css/process-health.css';
+import '@Modules/Operations/resources/css/procurement.css';
+import '@Modules/Operations/resources/css/process-health.css';
 
 type Props = {
     procurementUrl: string;

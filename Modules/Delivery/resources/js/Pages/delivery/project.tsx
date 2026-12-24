@@ -29,7 +29,7 @@ import Budget from '../../Components/home/Budget';
 import Client from '../../Components/home/Client';
 import Files from '../../Components/home/Files';
 import Settings from '../../Components/home/Settings';
-import '../../../css/home.css';
+import '@Modules/Delivery/resources/css/home.css';
 const tabs = {
     overview: ['Overview', Overview],
     work: ['Work', Work],

@@ -9,7 +9,7 @@ import { HelpTip } from '@/components/v11/HelpTip';
 import { Panel } from '@/components/v11/Panel';
 import { useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
-import '../../../css/governance-review-calendar.css';
+import '@Modules/Access/resources/css/governance-review-calendar.css';
 
 type Item = {
     id: number;

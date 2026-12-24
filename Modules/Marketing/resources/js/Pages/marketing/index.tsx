@@ -18,7 +18,7 @@ import { Panel } from '@/components/v11/Panel';
 import { DataTable } from '@/components/v11/DataTable';
 import { HelpTip } from '@/components/v11/HelpTip';
 import { actionIcons } from '@/components/v11/actionIcons';
-import '../../../css/marketing.css';
+import '@Modules/Marketing/resources/css/marketing.css';
 
 type Article = {
     id: number;

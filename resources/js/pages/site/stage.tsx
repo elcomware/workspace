@@ -9,7 +9,7 @@ import {
 } from './components/SiteLayout';
 import { pageMeta } from './content/titles';
 import { stageCopy } from './lib/arabicStages';
-import '../../../css/v11/site/stages.css';
+import '@styles/v11/site/stages.css';
 import { downloadRoute } from '@/lib/media-slots';
 export default function StageToolPage({ lang, path, contact }: SitePageProps) {
     const meta = pageMeta(lang, path);

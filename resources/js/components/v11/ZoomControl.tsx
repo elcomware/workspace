@@ -3,7 +3,7 @@ import { useT } from '@/lib/i18n';
 import { Combobox } from './Controls';
 import { Maximize, MoveHorizontal, ZoomIn, ZoomOut } from 'lucide-react';
 import { Slider } from './Slider';
-import '../../../css/v11/builders-kit.css';
+import '@styles/v11/builders-kit.css';
 
 export type ZoomMode = 'width' | 'page' | 'custom';
 

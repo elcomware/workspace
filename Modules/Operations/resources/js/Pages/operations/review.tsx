@@ -4,8 +4,8 @@ import { Button } from '@/components/v11/Button';
 import { HelpTip } from '@/components/v11/HelpTip';
 import { useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
-import '../../../css/procurement.css';
-import '../../../css/procurement-review.css';
+import '@Modules/Operations/resources/css/procurement.css';
+import '@Modules/Operations/resources/css/procurement-review.css';
 
 type Props = {
     order: {

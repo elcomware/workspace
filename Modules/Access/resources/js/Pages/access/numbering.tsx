@@ -7,7 +7,7 @@ import { DataTable } from '@/components/v11/DataTable';
 import { HelpTip } from '@/components/v11/HelpTip';
 import { Panel } from '@/components/v11/Panel';
 import { SplitPane } from '@/components/v11/SplitPane';
-import '../../../css/numbering.css';
+import '@Modules/Access/resources/css/numbering.css';
 import { buildNumberingColumns } from '../../Components/access/NumberingColumns';
 import { NumberingEditPanel } from '../../Components/access/NumberingEditPanel';
 import { ClientCodeEditor } from '../../Components/access/ClientCodeEditor';

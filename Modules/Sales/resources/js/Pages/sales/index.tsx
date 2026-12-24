@@ -1,4 +1,4 @@
-import '../../../css/sales.css';
+import '@Modules/Sales/resources/css/sales.css';
 
 import { Head, router, usePage } from '@inertiajs/react';
 import { useView } from '@/hooks/use-view';

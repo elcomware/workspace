@@ -8,7 +8,7 @@ import { DataTable } from '@/components/v11/DataTable';
 import { Panel } from '@/components/v11/Panel';
 import { SplitPane } from '@/components/v11/SplitPane';
 import { actionIcons } from '@/components/v11/actionIcons';
-import '../../../css/legal-entities.css';
+import '@Modules/Access/resources/css/legal-entities.css';
 import { AddEntityDialog } from '../../Components/access/AddEntityDialog';
 import { ArchiveEntityDialog } from '../../Components/access/ArchiveEntityDialog';
 import { EntityDetailPanel } from '../../Components/access/EntityDetailPanel';

@@ -2,7 +2,7 @@ import { Combobox } from './Controls';
 import { actionIcons } from './actionIcons';
 import { Check, FileText, Folder, Search, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import '../../../css/v11/builders-kit.css';
+import '@styles/v11/builders-kit.css';
 
 export type PickedMedia = {
     id: number;

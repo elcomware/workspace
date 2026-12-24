@@ -7,8 +7,8 @@ import { useT } from '@/lib/i18n';
 import { financeUrl } from './books';
 import type { Billing, Ctx, FinanceShared } from './types';
 import type { CurrencyReportIssue } from './CurrencyReportNotice';
-import '../../../css/books.css';
-import '../../../css/finance.css';
+import '@Modules/Finance/resources/css/books.css';
+import '@Modules/Finance/resources/css/finance.css';
 
 export type FinancePageProps = FinanceShared & {
     data?: Record<string, unknown> | null;

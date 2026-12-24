@@ -26,7 +26,7 @@ import {
     type OnboardingTask as Task,
 } from './people-model';
 import { actionIcons } from '@/components/v11/actionIcons';
-import '../../../css/onboarding.css';
+import '@Modules/People/resources/css/onboarding.css';
 
 type Props = { c: Ctx; employee: number | null };
 const progress = (plan: Plan) =>

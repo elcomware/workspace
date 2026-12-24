@@ -9,7 +9,7 @@ import { Editor, field, submit } from '@/components/v11/OperationsKit';
 import { Panel } from '@/components/v11/Panel';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
-import '../../../css/reporting-rates.css';
+import '@Modules/Finance/resources/css/reporting-rates.css';
 
 type Version = {
     id: number;

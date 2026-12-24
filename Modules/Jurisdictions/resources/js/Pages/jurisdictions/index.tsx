@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Combobox } from '@/components/v11/Controls';
 import { Panel } from '@/components/v11/Panel';
 import { SplitPane } from '@/components/v11/SplitPane';
-import '../../../css/jurisdictions.css';
+import '@Modules/Jurisdictions/resources/css/jurisdictions.css';
 import { PackDetail } from '../../Components/jurisdictions/PackDetail';
 import { PackTree } from '../../Components/jurisdictions/PackTree';
 import { VerifyDialog } from '../../Components/jurisdictions/VerifyDialog';
