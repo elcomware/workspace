@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { cx } from './lib/cx';
 import { ShortHero } from './components/ShortHero';
 import { Glyph } from './components/Glyph';
@@ -16,96 +17,66 @@ export default function BriefPage({ lang, path, contact }: SitePageProps) {
     useEffect(() => {
         void import('./lib/brief');
     }, []);
-    const t = (en: string, fr: string) => (lang === 'fr' ? fr : en);
+    const { t } = useT();
     const fields = [
         {
             id: 'service',
-            label: t('Service', 'Service'),
+            label: t('Service'),
             options: [
-                [
-                    'identity',
-                    t('Identity and media', 'Identité et communication'),
-                ],
-                [
-                    'technology',
-                    t('Digital workflows', 'Outils et processus numériques'),
-                ],
-                [
-                    'environment',
-                    t(
-                        'Workspaces and labs',
-                        'Espaces de travail et laboratoires',
-                    ),
-                ],
-                [
-                    'unsure',
-                    t(
-                        'Several services or help choosing',
-                        'Plusieurs services ou à définir ensemble',
-                    ),
-                ],
+                ['identity', t('Identity and media')],
+                ['technology', t('Digital workflows')],
+                ['environment', t('Workspaces and labs')],
+                ['unsure', t('Several services or help choosing')],
             ],
         },
         {
             id: 'goal',
-            label: t('Project type', 'Type de projet'),
+            label: t('Project type'),
             options: [
-                ['launch', t('Start something new', 'Nouveau projet')],
-                [
-                    'upgrade',
-                    t(
-                        'Improve an existing setup',
-                        'Amélioration de l’existant',
-                    ),
-                ],
-                ['unsure', t('Still exploring', 'En cours de réflexion')],
+                ['launch', t('Start something new')],
+                ['upgrade', t('Improve an existing setup')],
+                ['unsure', t('Still exploring')],
             ],
         },
         {
             id: 'objective',
-            label: t(
-                'What should change for your team?',
-                'Que souhaitez-vous changer pour votre équipe ?',
-            ),
-            hint: t(
-                'Our school needs a simpler way for families to apply.',
-                'Notre école souhaite simplifier les demandes d’inscription.',
-            ),
+            label: t('What should change for your team?'),
+            hint: t('Our school needs a simpler way for families to apply.'),
         },
         {
             id: 'timeframe',
-            label: t('Target timeframe', 'Délai souhaité'),
+            label: t('Target timeframe'),
             options: [
-                ['soon', t('Within a month', 'Sous un mois')],
-                ['quarter', t('In 1–3 months', 'Dans 1 à 3 mois')],
-                ['later', t('More than 3 months', 'Dans plus de 3 mois')],
-                ['flexible', t('Flexible', 'Flexible')],
+                ['soon', t('Within a month')],
+                ['quarter', t('In 1–3 months')],
+                ['later', t('More than 3 months')],
+                ['flexible', t('Flexible')],
             ],
         },
         {
             id: 'budget',
-            label: t('Budget', 'Budget'),
+            label: t('Budget'),
             optional: true,
-            hint: t('Range and currency', 'Fourchette et devise'),
+            hint: t('Range and currency'),
         },
-        { id: 'name', label: t('Your name', 'Votre nom') },
+        { id: 'name', label: t('Your name') },
         {
             id: 'organisation',
-            label: t('Organisation', 'Organisation'),
+            label: t('Organisation'),
             optional: true,
         },
         {
             id: 'preferred',
-            label: t('Preferred contact', 'Mode de contact'),
+            label: t('Preferred contact'),
             options: [
-                ['email', t('Email', 'E-mail')],
-                ['phone', t('Phone', 'Téléphone')],
+                ['email', t('Email')],
+                ['phone', t('Phone')],
                 ['whatsapp', 'WhatsApp'],
             ],
         },
         {
             id: 'contact-detail',
-            label: t('Email address', 'Adresse e-mail'),
+            label: t('Email address'),
             hint: 'alex@example.org',
         },
     ];
@@ -117,14 +88,10 @@ export default function BriefPage({ lang, path, contact }: SitePageProps) {
                     <ShortHero
                         titleId="brief-title"
                         icon="mail"
-                        eyebrow={t('Project brief', 'Cahier des charges')}
-                        title={t(
-                            'What would you change?',
-                            'Que souhaitez-vous changer ?',
-                        )}
+                        eyebrow={t('Project request')}
+                        title={t('What would you change?')}
                         description={t(
                             'Tell us what you already have and where you’d like help. One task or a whole project is welcome.',
-                            'Dites-nous ce que vous avez déjà et où vous avez besoin d’aide. Vous pouvez nous confier une tâche ou un projet complet.',
                         )}
                     />
                 </div>
@@ -141,35 +108,19 @@ export default function BriefPage({ lang, path, contact }: SitePageProps) {
 
                         <details className="brief-discovery">
                             <summary>
-                                {t(
-                                    'Need help defining your project?',
-                                    'Besoin de préciser votre projet ?',
-                                )}
+                                {t('Need help defining your project?')}
                             </summary>
                             {[
                                 [
                                     'discover',
                                     'compass',
-                                    t(
-                                        'Identity discovery',
-                                        'Diagnostic d’identité',
-                                    ),
+                                    t('Identity discovery'),
                                 ],
-                                [
-                                    'develop',
-                                    'layers',
-                                    t(
-                                        'Workflow planner',
-                                        'Planificateur de processus',
-                                    ),
-                                ],
+                                ['develop', 'layers', t('Workflow planner')],
                                 [
                                     'deploy',
                                     'rocket',
-                                    t(
-                                        'Launch readiness check',
-                                        'Vérification avant lancement',
-                                    ),
+                                    t('Launch readiness check'),
                                 ],
                             ].map(([slug, icon, title]) => (
                                 <a href={'/' + lang + '/' + slug + '/'}>
@@ -186,39 +137,28 @@ export default function BriefPage({ lang, path, contact }: SitePageProps) {
                         autoComplete="off"
                         noValidate
                         data-lang={lang}
-                        data-required={t(
-                            'Please fill in this field.',
-                            'Veuillez renseigner ce champ.',
-                        )}
-                        data-select={t(
-                            'Please select an option.',
-                            'Veuillez choisir une option.',
-                        )}
-                        data-email={t('Email address', 'Adresse e-mail')}
-                        data-telephone={t(
-                            'Phone number',
-                            'Numéro de téléphone',
-                        )}
+                        data-required={t('Please fill in this field.')}
+                        data-select={t('Please select an option.')}
+                        data-email={t('Email address')}
+                        data-telephone={t('Phone number')}
                         data-invalid-email={t(
                             'Enter an email address such as alex@example.org.',
-                            'Saisissez une adresse e-mail comme alex@example.org.',
                         )}
                         data-invalid-phone={t(
                             'Enter a phone number with 7 to 15 digits.',
-                            'Saisissez un numéro de 7 à 15 chiffres.',
                         )}
-                        data-retry={t('Try again', 'Réessayer')}
-                        data-submit={t('Submit brief', 'Envoyer la demande')}
+                        data-retry={t('Try again')}
+                        data-submit={t('Submit brief')}
+                        data-quote-needed={t('Quote needed')}
+                        data-remove={t('Remove')}
+                        data-saving={t('Saving…')}
                     >
                         <noscript>
-                            {t(
-                                'Enable JavaScript to try the form.',
-                                'Activez JavaScript pour tester le formulaire.',
-                            )}
+                            {t('Enable JavaScript to try the form.')}
                         </noscript>
                         <div className="brief-progress" hidden>
                             <label htmlFor="completion">
-                                {t('Required fields', 'Champs obligatoires')}
+                                {t('Required fields')}
                             </label>
                             <progress
                                 id="completion"
@@ -236,41 +176,24 @@ export default function BriefPage({ lang, path, contact }: SitePageProps) {
                                 <p>
                                     {t(
                                         'We couldn’t load every service you chose. Your notes are still here.',
-                                        'Certaines prestations n’ont pas pu être chargées. Vos notes sont conservées.',
                                     )}
                                 </p>
                                 <button type="button" id="retry-offers">
-                                    {t('Try again', 'Réessayer')}
+                                    {t('Try again')}
                                 </button>
                                 <button type="button" id="skip-offers">
-                                    {t(
-                                        'Continue without these services',
-                                        'Continuer sans ces prestations',
-                                    )}
+                                    {t('Continue without these services')}
                                 </button>
                             </div>
                             <section className="requested-items" hidden>
-                                <strong>
-                                    {t(
-                                        'Selected offers',
-                                        'Offres sélectionnées',
-                                    )}
-                                </strong>
+                                <strong>{t('Selected offers')}</strong>
                                 <div id="brief-items"></div>
                                 <details id="brief-estimate">
                                     <summary id="estimate-label">
-                                        {t(
-                                            'Cost estimate',
-                                            'Estimation du coût',
-                                        )}
+                                        {t('Cost estimate')}
                                     </summary>
                                     <div className="brief-sum">
-                                        <span>
-                                            {t(
-                                                'Estimated total',
-                                                'Total estimé',
-                                            )}
-                                        </span>
+                                        <span>{t('Estimated total')}</span>
                                         <bdi id="offer-total"></bdi>
                                     </div>
                                 </details>
@@ -284,19 +207,13 @@ export default function BriefPage({ lang, path, contact }: SitePageProps) {
                                                     name="compass"
                                                     size={24}
                                                 />
-                                                {t(
-                                                    'Project scope',
-                                                    'Votre projet',
-                                                )}
+                                                {t('Project scope')}
                                             </h2>
                                         )}
                                         {field.id === 'name' && (
                                             <h2 className="wide">
                                                 <Glyph name="mail" size={24} />
-                                                {t(
-                                                    'Contact details',
-                                                    'Vos coordonnées',
-                                                )}
+                                                {t('Contact details')}
                                             </h2>
                                         )}
                                         <div
@@ -314,12 +231,7 @@ export default function BriefPage({ lang, path, contact }: SitePageProps) {
                                                 {field.optional && (
                                                     <small>
                                                         {' '}
-                                                        (
-                                                        {t(
-                                                            'optional',
-                                                            'facultatif',
-                                                        )}
-                                                        )
+                                                        ({t('optional')})
                                                     </small>
                                                 )}
                                             </label>
@@ -339,17 +251,14 @@ export default function BriefPage({ lang, path, contact }: SitePageProps) {
                                                             'service'
                                                                 ? t(
                                                                       'Choose a service',
-                                                                      'Choisir un service',
                                                                   )
                                                                 : field.id ===
                                                                     'goal'
                                                                   ? t(
                                                                         'Choose a project type',
-                                                                        'Préciser le projet',
                                                                     )
                                                                   : t(
                                                                         'Choose a timeframe',
-                                                                        'Préciser le délai',
                                                                     )}
                                                         </option>
                                                     )}
@@ -407,7 +316,7 @@ export default function BriefPage({ lang, path, contact }: SitePageProps) {
                                     className="btn"
                                     id="brief-submit"
                                 >
-                                    {t('Submit brief', 'Envoyer la demande')}
+                                    {t('Submit brief')}
                                 </button>
                             </div>
                         </fieldset>
@@ -416,7 +325,6 @@ export default function BriefPage({ lang, path, contact }: SitePageProps) {
                                 <p tabIndex={-1} role="alert">
                                     {t(
                                         'The brief could not be saved. Your answers are still here. Please try again.',
-                                        'Enregistrement impossible. Vos réponses sont toujours visibles. Réessayez pour terminer.',
                                     )}
                                 </p>
                             </div>
@@ -424,7 +332,6 @@ export default function BriefPage({ lang, path, contact }: SitePageProps) {
                                 <p tabIndex={-1} role="alert">
                                     {t(
                                         'Too many attempts. Wait a moment and try again. Your answers are still here.',
-                                        'Trop de tentatives. Patientez un instant puis réessayez. Vos réponses sont conservées.',
                                     )}
                                 </p>
                             </div>
@@ -432,29 +339,21 @@ export default function BriefPage({ lang, path, contact }: SitePageProps) {
                                 <p tabIndex={-1} role="alert">
                                     {t(
                                         'This brief could not be retried. Your answers are still here. Edit them, or choose to send them as a new brief only if this is a separate request.',
-                                        'Impossible de renvoyer cette demande. Vos réponses sont conservées. Modifiez-les ou envoyez-les comme une nouvelle demande uniquement si votre besoin est différent.',
                                     )}
                                 </p>
                                 <button type="button" id="brief-new">
-                                    {t(
-                                        'Use as a new brief',
-                                        'Créer une autre demande',
-                                    )}
+                                    {t('Use as a new brief')}
                                 </button>
                             </div>
                             <div id="brief-success" hidden>
                                 <p tabIndex={-1} role="status">
                                     {t(
                                         'We received your brief. You can save a copy.',
-                                        'Nous avons reçu votre demande. Vous pouvez en télécharger une copie.',
                                     )}
                                 </p>
 
                                 <button type="button" id="brief-download">
-                                    {t(
-                                        'Download brief (.txt)',
-                                        'Télécharger ma demande (.txt)',
-                                    )}
+                                    {t('Download brief (.txt)')}
                                 </button>
                             </div>
                         </div>

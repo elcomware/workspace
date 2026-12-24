@@ -19,8 +19,13 @@ it('uses the explicit public route language and sends only its public interface 
         ->assertJsonPath('props.translations.Free tools & templates', 'Outils et modèles gratuits')
         ->assertJsonPath('props.translations.Workflow planner', 'Planificateur de processus')
         ->assertJsonPath('props.translations.Central Library', 'Bibliothèque centrale')
+        ->assertJsonPath('props.translations.Project request', 'Demande de projet')
+        ->assertJsonPath('props.translations.Email', 'Courriel')
+        ->assertJsonPath('props.translations.After handover', 'Après livraison')
+        ->assertJsonPath('props.translations.Quote needed', 'Sur devis')
+        ->assertJsonPath('props.translations.Saving…', 'Enregistrement…')
         ->assertJsonMissingPath('props.translations.Trial balance');
-    expect($public->json('props.translations'))->toHaveCount(39);
+    expect($public->json('props.translations'))->toHaveCount(105);
     $key = collect($public->json('onceProps', []))->search(fn ($meta) => $meta['prop'] === 'translations');
     expect($key)->toBeString()->toStartWith('public-site-ui:fr:');
     $loaded = $headers + ['X-Inertia-Except-Once-Props' => $key];
@@ -76,5 +81,24 @@ REGEX, $source, $matches, PREG_SET_ORDER);
     foreach (['en', 'fr'] as $locale) {
         $catalogue = PublicSiteTranslations::forLocale($locale);
         expect(array_diff($keys, array_keys($catalogue)))->toBe([]);
+    }
+});
+
+it('covers the contact and offer interface keys in both public languages', function () {
+    $keys = [];
+    foreach (['contact.tsx', 'offer.tsx'] as $page) {
+        $source = file_get_contents(base_path('resources/js/pages/site/'.$page));
+        expect($source)->toContain('useT()')->not->toContain('const t = (en:');
+        preg_match_all(<<<'REGEX'
+/\bt\(\s*(['"])((?:\\.|(?!\1).)*?)\1\s*,?\s*\)/s
+REGEX, $source, $matches, PREG_SET_ORDER);
+        foreach ($matches as $match) {
+            $keys[] = $match[2];
+        }
+    }
+    $keys = array_values(array_unique($keys));
+    expect($keys)->toHaveCount(69);
+    foreach (['en', 'fr'] as $locale) {
+        expect(array_diff($keys, array_keys(PublicSiteTranslations::forLocale($locale))))->toBe([]);
     }
 });
