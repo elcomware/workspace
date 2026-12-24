@@ -13,7 +13,8 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && docker-php-ext-install -j2 pdo_pgsql bcmath intl zip gd pcntl opcache \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-COPY . .
+# Profile-only repairs do not invalidate locked dependencies or frontend builds.
+COPY --exclude=deploy/local-review --exclude=.agent . .
 # The launcher supplies only git archive output, not a working tree or its secrets.
 RUN test ! -e .env && test ! -e auth.json && test ! -e public/hot \
     && test ! -e bootstrap/cache/config.php \
@@ -39,6 +40,7 @@ RUN rm -rf docs tests .agent .github \
     && chmod 0750 storage/app/private /run/workspace-fpm \
     && chmod 0755 storage/app/public \
     && ln -s ../storage/app/public public/storage
+COPY deploy/local-review /app/deploy/local-review
 # COPY --chmod also applies to newly created parents; config directories need traversal.
 RUN install -d -m 0755 /etc/workspace \
     && for module in /app/Modules/*; do install -d -m 0755 "$module/resources/views"; done
