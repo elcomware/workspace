@@ -233,6 +233,7 @@ services:
         security_opt: [no-new-privileges:true]
         init: true
         restart: unless-stopped
+        stop_signal: SIGTERM
         entrypoint: ['node', '/app/deploy/production/bin/ssr-supervisor.mjs']
         command: []
         tmpfs: [/tmp]
