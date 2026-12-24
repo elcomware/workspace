@@ -149,7 +149,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
     };
     const stages = [
         {
-            title: t('Discover'),
+            title: t('Understand your needs'),
             action: t(
                 'We observe one task from start to finish and agree on what needs to improve.',
             ),
@@ -161,7 +161,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
             ),
         },
         {
-            title: t('Develop'),
+            title: t('Build your solution'),
             action: t(
                 'Bring your own brief. We build a sample your team can try, from a working form to a full-size desk layout.',
             ),
@@ -173,7 +173,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
             ),
         },
         {
-            title: t('Deploy'),
+            title: t('Put it to work'),
             action: t(
                 'Already have a system or equipment? We can install it or train your team to use it.',
             ),

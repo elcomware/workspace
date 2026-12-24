@@ -3,6 +3,7 @@
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\User;
 use App\Support\PublicSiteTranslations;
+use App\Support\WorkspaceTranslations;
 use Illuminate\Http\Request;
 
 it('uses the explicit public route language and sends only its public interface catalogue', function () {
@@ -219,4 +220,17 @@ it('shares route-locale currency formatting between SSR and dynamic public value
     foreach (['brief.ts', 'discovery.ts', 'stages.ts', 'interiorLive.ts'] as $path) {
         expect(file_get_contents($root.$path))->not->toContain("toLocaleString('fr-FR')", "new Intl.NumberFormat('fr-FR')");
     }
+});
+
+it('uses plain client-facing method names without changing the internal methodology or public routes', function () {
+    $public = PublicSiteTranslations::forLocale('fr');
+    expect($public['Understand your needs'])->toBe('Comprendre vos besoins')
+        ->and($public['Build your solution'])->toBe('Créer votre solution')
+        ->and($public['Put it to work'])->toBe('Mettre en service')
+        ->and($public)->not->toHaveKeys(['Discover', 'Develop', 'Deploy']);
+    $source = file_get_contents(resource_path('js/pages/site/components/Interior.tsx'));
+    expect($source)->toContain("t('Understand your needs')", "t('Build your solution')", "t('Put it to work')")
+        ->not->toContain("t('Discover')", "t('Develop')", "t('Deploy')");
+    $internal = WorkspaceTranslations::forLocale('en');
+    expect($internal)->toHaveKeys(['Discover', 'Develop', 'Deploy']);
 });
