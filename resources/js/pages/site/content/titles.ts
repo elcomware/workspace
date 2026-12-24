@@ -21,7 +21,7 @@ export function pageMeta(lang: Lang, path: string, t: Translate) {
         contact: t('Project request'),
         privacy: t('Privacy'),
         services: t('Services'),
-        work: t('Design concepts'),
+        work: t('Our work and concepts'),
         insights: t('Studio journal'),
         about: t('About'),
         products: t('Products'),

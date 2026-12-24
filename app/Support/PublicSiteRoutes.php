@@ -18,6 +18,7 @@ final class PublicSiteRoutes
     /** Paths that render a dedicated tool page. */
     public const TOOLS = [
         'concepts' => 'site/concepts', 'concepts/studio' => 'site/concepts', 'concepts/work' => 'site/concepts', 'concepts/institution' => 'site/concepts',
+        'work/workspace-editor' => 'site/workspace-case',
         'pricing' => 'site/pricing',
         'resources' => 'site/resources',
         'discover' => 'site/discover',

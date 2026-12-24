@@ -5,6 +5,7 @@ import React from 'react';
 import { Glyph } from './Glyph';
 import { ShortHero } from './ShortHero';
 import { LibrarySample } from './LibrarySample';
+import { WorkspaceCaseTeaser } from './WorkspaceProof';
 import { downloads, downloadPath } from '../lib/resources';
 import { money, offerDetailPath } from '../lib/model';
 import { startingPrice } from '../lib/planner-estimate';
@@ -105,10 +106,10 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
             ),
         ],
         work: [
-            t('Design concepts'),
-            t('Explore our design concepts'),
+            t('Explore our work'),
+            t('Our work and concepts'),
             t(
-                'See how a school, a library, a grants team and a reception desk could work. Each example explains the problem, the design and how to test it.',
+                'See work we have built ourselves, followed by illustrative studies of how different teams could work.',
             ),
         ],
         insights: [
@@ -394,8 +395,13 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                         </div>
                     </section>
                 )}
+                {path === 'work' && <WorkspaceCaseTeaser lang={lang} />}
                 {path === 'work' && (
-                    <section aria-label={t('Project index')} data-work-index>
+                    <section
+                        aria-label={t('Illustrative concepts')}
+                        data-work-index
+                    >
+                        <h2>{t('Illustrative concepts')}</h2>
                         <div
                             className="filters"
                             role="group"
