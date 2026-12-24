@@ -30,7 +30,7 @@ import {
     CalendarTaskAction,
     useCalendarSharing,
 } from './personal-calendar-sharing';
-import type { PersonalItem, WorkPanel } from './types';
+import type { PersonalItem, PersonalPage, WorkPanel } from './types';
 import './personal-work.css';
 
 const statusLabels = {
@@ -43,15 +43,17 @@ const statusLabels = {
 function PersonalAgenda({
     items,
     today,
-    page,
-    lastPage,
+    month,
+    monthCounts,
+    changeMonth,
     calendarHref,
     edit,
 }: {
     items: PersonalItem[];
     today: string;
-    page: number;
-    lastPage: number;
+    month: string;
+    monthCounts: { date: string; count: number }[];
+    changeMonth: (month: string) => void;
     calendarHref: string;
     edit: (row: PersonalItem) => void;
 }) {
@@ -61,7 +63,6 @@ function PersonalAgenda({
         .filter((row) => row.due_on >= today)
         .sort((a, b) => a.due_on.localeCompare(b.due_on) || a.id - b.id)
         .slice(0, 5);
-    const month = today.slice(0, 7);
     const first = new Date(month + '-01T12:00:00Z');
     const offset = (first.getUTCDay() + 6) % 7;
     const last = new Date(first);
@@ -72,14 +73,25 @@ function PersonalAgenda({
         date.setUTCDate(date.getUTCDate() - offset + i);
         return date.toISOString().slice(0, 10);
     });
-    const datesWithTasks = new Map<string, number>();
-    for (const row of items)
-        datesWithTasks.set(
-            row.due_on,
-            (datesWithTasks.get(row.due_on) ?? 0) + 1,
-        );
-    const scope =
-        t('Page') + ' ' + fmt.number(page) + ' / ' + fmt.number(lastPage);
+    const datesWithTasks = new Map(
+        monthCounts.map((row) => [row.date, row.count]),
+    );
+    const monthLabel = new Intl.DateTimeFormat(fmt.locale, {
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+    }).format(first);
+    const shortMonth = (day: string) =>
+        new Intl.DateTimeFormat(fmt.locale, {
+            month: 'short',
+            timeZone: 'UTC',
+        }).format(new Date(day + 'T12:00:00Z'));
+    function moveMonth(delta: number) {
+        const next = new Date(first);
+        next.setUTCMonth(next.getUTCMonth() + delta);
+        const value = next.toISOString().slice(0, 7);
+        if (value >= '1900-01' && value <= '2100-12') changeMonth(value);
+    }
     return (
         <>
             <Panel
@@ -88,18 +100,19 @@ function PersonalAgenda({
                         <span className="v-icon-tile is-sm" aria-hidden="true">
                             <Clock3 size={18} />
                         </span>
-                        {t('Agenda')}
+                        {t('Personal agenda')}
                     </>
                 }
                 actions={
-                    <HelpTip label={t('Agenda')}>
-                        {scope}.{' '}
-                        {t('This page shows part of the calendar results.')}
+                    <HelpTip label={t('Personal agenda')}>
+                        {t(
+                            'Your next five open personal tasks, regardless of the list filters.',
+                        )}
                     </HelpTip>
                 }
                 className="pw-agenda-panel"
             >
-                <strong>{t('Upcoming')}</strong>
+                <strong>{t('Upcoming deadlines')}</strong>
                 {upcoming.length ? (
                     <div className="pw-agenda-list">
                         {upcoming.map((row) => (
@@ -114,15 +127,31 @@ function PersonalAgenda({
                                     dateTime={row.due_on}
                                     data-today={row.due_on === today}
                                 >
-                                    {fmt.dateShort(row.due_on)}
+                                    <strong>
+                                        {fmt.number(
+                                            Number(row.due_on.slice(8)),
+                                        )}
+                                    </strong>
+                                    <small>{shortMonth(row.due_on)}</small>
                                 </time>
-                                <span>{row.title}</span>
+                                <span className="pw-agenda-copy">
+                                    <strong>{row.title}</strong>
+                                    <small>
+                                        {row.due_on === today
+                                            ? t('Today')
+                                            : fmt.weekday(row.due_on)}{' '}
+                                        ·{' '}
+                                        {row.project?.label ??
+                                            row.contribution?.label ??
+                                            t('Personal tasks')}
+                                    </small>
+                                </span>
                                 <ChevronRight size={14} aria-hidden="true" />
                             </Button>
                         ))}
                     </div>
                 ) : (
-                    <small>{t('No entries on this page')}</small>
+                    <small>{t('No upcoming deadlines')}</small>
                 )}
             </Panel>
             <Panel
@@ -138,7 +167,9 @@ function PersonalAgenda({
                 actions={
                     <Link
                         className="v-button v-secondary v-size-sm"
-                        href={calendarHref}
+                        href={
+                            calendarHref + '?view=month&anchor=' + month + '-01'
+                        }
                     >
                         <ChevronRight size={14} aria-hidden="true" />
                         <span className="sr-only">{t('Calendar')}</span>
@@ -146,50 +177,85 @@ function PersonalAgenda({
                 }
             >
                 <div className="pw-month-title">
-                    <strong>{fmt.monthYear(today)}</strong>
-                    <HelpTip label={t('Calendar')}>
-                        {t('This page shows part of the calendar results.')}
-                    </HelpTip>
+                    <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={t('Previous period')}
+                        disabled={month <= '1900-01'}
+                        onClick={() => moveMonth(-1)}
+                    >
+                        <ChevronLeft size={16} aria-hidden="true" />
+                    </Button>
+                    <span className="pw-small-row">
+                        <strong>{monthLabel}</strong>
+                        <HelpTip label={t('Calendar')}>
+                            {t(
+                                'Counts show all open personal tasks in this month.',
+                            )}
+                        </HelpTip>
+                    </span>
+                    <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={t('Next period')}
+                        disabled={month >= '2100-12'}
+                        onClick={() => moveMonth(1)}
+                    >
+                        <ChevronRight size={16} aria-hidden="true" />
+                    </Button>
                 </div>
-                <div
-                    className="pw-month-grid"
-                    aria-label={fmt.monthYear(today)}
-                >
+                <div className="pw-month-grid" aria-label={monthLabel}>
                     {days.slice(0, 7).map((day) => (
                         <small key={day}>{fmt.weekday(day)}</small>
                     ))}
-                    {days.map((day) => (
-                        <span
-                            key={day}
-                            title={
-                                fmt.date(day) +
-                                (datesWithTasks.has(day)
-                                    ? ' · ' +
-                                      t('Tasks') +
-                                      ': ' +
-                                      fmt.number(datesWithTasks.get(day) ?? 0)
-                                    : '')
-                            }
-                            aria-current={day === today ? 'date' : undefined}
-                            data-outside={day.slice(0, 7) !== month}
-                            data-marked={datesWithTasks.has(day)}
-                            data-today={day === today}
-                        >
-                            {fmt.number(Number(day.slice(8)))}
-                            {datesWithTasks.has(day) && (
-                                <small
-                                    className="pw-month-count"
-                                    aria-label={
-                                        t('Tasks') +
-                                        ': ' +
-                                        fmt.number(datesWithTasks.get(day) ?? 0)
-                                    }
-                                >
-                                    {fmt.number(datesWithTasks.get(day) ?? 0)}
-                                </small>
-                            )}
-                        </span>
-                    ))}
+                    {days.map((day) => {
+                        const count = datesWithTasks.get(day) ?? 0;
+                        const label =
+                            fmt.date(day) +
+                            (count
+                                ? ' · ' + t('Tasks') + ': ' + fmt.number(count)
+                                : '');
+                        const valid =
+                            day >= '1900-01-01' && day <= '2100-12-31';
+                        const dateProps = {
+                            'data-outside': day.slice(0, 7) !== month,
+                            'data-marked': count > 0,
+                            'data-today': day === today,
+                            title: label,
+                        };
+                        const contents = (
+                            <>
+                                {fmt.number(Number(day.slice(8)))}
+                                {count > 0 && (
+                                    <small
+                                        className="pw-month-count"
+                                        aria-hidden="true"
+                                    >
+                                        {fmt.number(count)}
+                                    </small>
+                                )}
+                            </>
+                        );
+                        return valid ? (
+                            <Link
+                                key={day}
+                                {...dateProps}
+                                aria-current={
+                                    day === today ? 'date' : undefined
+                                }
+                                aria-label={label}
+                                href={
+                                    calendarHref + '?view=agenda&anchor=' + day
+                                }
+                            >
+                                {contents}
+                            </Link>
+                        ) : (
+                            <span key={day} {...dateProps}>
+                                {contents}
+                            </span>
+                        );
+                    })}
                 </div>
             </Panel>
         </>
@@ -222,7 +288,7 @@ export function PersonalWork({
         initialGoal ? 'new' : null,
     );
     const [saving, setSaving] = useState<number | null>(null);
-    const page = panel.personal ?? {
+    const page: PersonalPage = panel.personal ?? {
         items: [],
         total: 0,
         page: 1,
@@ -672,10 +738,16 @@ export function PersonalWork({
                             {showAgenda ? (
                                 <aside className="pw-agenda-rail">
                                     <PersonalAgenda
-                                        items={openItems}
+                                        items={page.agenda ?? []}
                                         today={panel.today}
-                                        page={page.page}
-                                        lastPage={page.last_page}
+                                        month={
+                                            page.agenda_month ??
+                                            panel.today.slice(0, 7)
+                                        }
+                                        monthCounts={page.month_counts ?? []}
+                                        changeMonth={(month) =>
+                                            visit({ agenda_month: month })
+                                        }
                                         calendarHref={calendarHref}
                                         edit={setForm}
                                     />

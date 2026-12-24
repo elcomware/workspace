@@ -103,7 +103,12 @@ class DashboardController extends Controller
             if ($view === 'mine' && $membership !== null) {
                 $filter = $request->string('work_filter', 'open')->toString();
                 $focus = $request->integer('task') ?: null;
-                $workspace = array_replace($workspace, $personal->read($organization, $membership, $today, $filter, min(10000, max(1, $request->integer('work_page', 1))), min(10000, max(1, $request->integer('assigned_page', 1))), $focus));
+                $agendaMonth = null;
+                if ($focus === null && $request->query('work_tab') !== 'assigned' && $request->query('work_mode') !== 'board') {
+                    $candidate = $request->query('agenda_month');
+                    $agendaMonth = is_string($candidate) && preg_match('/\A(?:19[0-9]{2}|20[0-9]{2}|2100)-(?:0[1-9]|1[0-2])\z/', $candidate) === 1 ? $candidate : substr($today, 0, 7);
+                }
+                $workspace = array_replace($workspace, $personal->read($organization, $membership, $today, $filter, min(10000, max(1, $request->integer('work_page', 1))), min(10000, max(1, $request->integer('assigned_page', 1))), $focus, $agendaMonth));
                 $workspace['google_calendar_available'] = Route::has(['integrations.connections.google-calendar.status', 'integrations.connections.google-calendar.connect', 'integrations.connections.google-calendar.disconnect', 'integrations.connections.google-calendar.provision', 'integrations.connections.google-calendar.occurrences.status', 'integrations.connections.google-calendar.occurrences.share']);
             }
 

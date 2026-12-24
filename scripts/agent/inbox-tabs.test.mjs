@@ -36,3 +36,29 @@ await test('Inbox preserves routes, query state, workspace-only reply and draft 
     assert.match(source, /aria-pressed=\{unreadOnly\}/);
     assert.match(source, /aria-checked=\{preview\}/);
 });
+
+await test('Inbox retains sent timestamps within compact direction-aware speech bubbles', () => {
+    assert.match(
+        source,
+        /className="comm-bubble"[^]*?\{m\.body\}[^]*?className="comm-message-time"[^]*?dateTime=\{\s*m\.sent_at\s*\}/,
+    );
+    const css = readFileSync(
+        new URL(
+            '../../Modules/Communications/resources/css/comms.css',
+            import.meta.url,
+        ),
+        'utf8',
+    );
+    assert.match(
+        css,
+        /\.comm-review \.comm-choice\s*\{[^}]*min-height: 4\.25rem/,
+    );
+    assert.match(
+        css,
+        /\.comm-review \.comm-bubble::before\s*\{[^}]*inset-inline-start/,
+    );
+    assert.match(
+        css,
+        /\.comm-review \.comm-outgoing \.comm-bubble::before\s*\{[^}]*inset-inline-end/,
+    );
+});

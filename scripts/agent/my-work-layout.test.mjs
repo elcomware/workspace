@@ -25,10 +25,12 @@ await test('My Work attaches true work tabs and selected content inside a single
     assert.match(source, /<Segmented\s+label=\{t\('Display'\)\}/);
     assert.match(source, /<Segmented\s+label=\{t\('Task filters'\)\}/);
 });
-await test('personal agenda is scoped to authorized current page tasks and retains calendar and status workflows', () => {
+await test('personal agenda uses its independent authorized projection and retains calendar and status workflows', () => {
     assert.match(source, /const openItems = page.items.filter/);
-    assert.match(source, /<PersonalAgenda\s+items=\{openItems\}/);
+    assert.match(source, /<PersonalAgenda\s+items=\{page\.agenda \?\? \[\]\}/);
     assert.match(source, /row.due_on >= today/);
+    assert.match(source, /monthCounts=\{page\.month_counts/);
+    assert.match(source, /agenda_month: month/);
     assert.match(source, /<PersonalCalendarSharing\s+calendar=\{calendar\}/);
     assert.match(source, /onChange=\{\(v\) => void status\(row, v\)\}/);
     assert.match(source, /<PersonalForm/);

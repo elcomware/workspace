@@ -41,3 +41,18 @@ await test('system map shows actual modules, permissions, counts and local previ
     );
     assert.match(css, /@container eco \(max-width: 720px\)/);
 });
+
+await test('infrastructure distinguishes production profile and optional storage', () => {
+    assert.match(
+        page,
+        /Production profile services are planned; deployment is not verified/,
+    );
+    for (const name of [
+        'PostgreSQL',
+        'Redis',
+        'File storage',
+        'Object storage',
+    ])
+        assert.ok(page.includes(name));
+    assert.match(page, /\[\s*'Object storage',\s*'Optional',\s*Cloud/);
+});

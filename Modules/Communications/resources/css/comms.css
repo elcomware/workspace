@@ -838,13 +838,13 @@ html .ws-root .ws-main .comm-review .comm-search {
 }
 html .ws-root .ws-main .comm-review .comm-choice {
     background: var(--surface);
-    padding: 0.7rem 0.6rem;
-    min-height: 5.8rem;
-    gap: 0.7rem;
+    padding: 0.32rem 0.55rem;
+    min-height: 4.25rem;
+    gap: 0.55rem;
     border: 1px solid transparent;
-    border-block-end-color: var(--rule);
+    border-block-end-color: color-mix(in srgb, var(--ink) 16%, var(--rule));
     border-radius: 0;
-    box-shadow: none;
+    box-shadow: var(--cut-bottom);
     align-items: center;
 }
 html .ws-root .ws-main .comm-review .comm-choice[aria-current] {
@@ -1040,4 +1040,76 @@ html .ws-root .ws-main .comm-review .comm-compose textarea {
     .comm-review .comm-stream article {
         max-width: 100%;
     }
+}
+
+/* Compact contact rows and direction-aware speech bubbles. */
+html .ws-root .ws-main .comm-review .comm-choice .comm-avatar {
+    width: 2rem;
+    height: 2rem;
+    font-size: var(--fs-xs);
+}
+html .ws-root .ws-main .comm-review .comm-choice small,
+html .ws-root .ws-main .comm-review .comm-choice time {
+    font-size: var(--fs-xs);
+    line-height: 1.25;
+}
+html .ws-root .ws-main .comm-review .comm-header {
+    border-block-end: 1px solid var(--rule);
+    box-shadow: var(--cut-bottom);
+}
+html .ws-root .ws-main .comm-review .comm-stream .comm-bubble,
+html .ws-root .ws-main .comm-review .comm-stream .comm-outgoing .comm-bubble {
+    --comm-bubble-fill: var(--surface);
+    --comm-bubble-rule: var(--rule);
+    position: relative;
+    display: grid;
+    gap: 0.18rem;
+    border: 1px solid var(--comm-bubble-rule);
+    border-radius: var(--r-lg);
+    border-start-start-radius: var(--r-xs);
+    padding: 0.48rem 0.72rem 0.3rem;
+    background: var(--comm-bubble-fill);
+    color: var(--ink);
+    white-space: normal;
+    box-shadow: var(--cut-frame);
+}
+html .ws-root .ws-main .comm-review .comm-stream .comm-outgoing .comm-bubble {
+    --comm-bubble-fill: color-mix(in srgb, var(--ws) 13%, var(--surface));
+    --comm-bubble-rule: color-mix(in srgb, var(--ws) 30%, var(--rule));
+    border-start-start-radius: var(--r-lg);
+    border-start-end-radius: var(--r-xs);
+}
+.comm-review .comm-bubble::before {
+    content: '';
+    position: absolute;
+    inset-inline-start: -0.28rem;
+    inset-block-start: 0.4rem;
+    width: 0.55rem;
+    height: 0.55rem;
+    transform: rotate(45deg);
+    background: var(--comm-bubble-fill);
+    border-inline-start: 1px solid var(--comm-bubble-rule);
+    border-block-end: 1px solid var(--comm-bubble-rule);
+    pointer-events: none;
+}
+.comm-review .comm-outgoing .comm-bubble::before {
+    inset-inline-start: auto;
+    inset-inline-end: -0.28rem;
+    border-inline-start: 0;
+    border-block-end: 0;
+    border-inline-end: 1px solid var(--comm-bubble-rule);
+    border-block-start: 1px solid var(--comm-bubble-rule);
+}
+.comm-review .comm-bubble:dir(rtl)::before {
+    transform: rotate(-45deg);
+}
+.comm-review .comm-message-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.comm-review .comm-message-time {
+    justify-self: end;
+    font-size: var(--fs-xs);
+    line-height: 1.25;
+    color: var(--quiet);
 }

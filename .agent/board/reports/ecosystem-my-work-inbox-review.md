@@ -47,3 +47,15 @@ No database queries or backend changes; agenda and month use the existing pagina
 ## Questions and gaps
 
 Owner visual review and hosted CI remain. No deployment, workflow or lockfile change. No local production Docker stack change.
+
+## 24 December follow-up: revised actual screens
+
+Owner review prompted larger, more legible architecture elements, a flush attached tab edge and four production-profile infrastructure tiles. Provider identifiers use the authorized official Slack asset and distinct functional vector artwork otherwise; no preview is presented as a live connection.
+
+Inbox now uses shorter contact rows and separate incoming/outgoing speech bubbles with the source timestamp inside each. The agenda reads its next five open occurrences independently of the filtered task list; a bounded month aggregate is scoped to the signed-in membership. Month arrows and date links navigate the existing authorized calendar. Google Calendar presents actual disabled, configuration, disconnected and connected states; outbound task sharing remains explicit and requires configuration and consent.
+
+Local run: 848 tests, 824 passed, 24 skipped, 19,132 assertions; PHPStan result passed, errors 0; Pint result passed; 0 module refs; TOTAL {} CSS token audit; frontend format and lint passed; TypeScript exit zero; eight source regression tests passed; client and SSR bundles built. Fresh synthetic SQLite migration and seed completed. No migration added or owner database modified; PostgreSQL audit is not claimed locally.
+
+Actual browser: EN light and FR dark, 1586, 1180 and 390 widths for all three pages (18 screenshots); no horizontal overflow or page errors. Month navigation and day link passed; a separate real synthetic Inbox thread showed incoming and outgoing bubbles. The meeting and task details are synthetic, not production data.
+
+Remaining: hosted CI for this revision, owner screen review, eligible Google OAuth configuration before provider testing, no deployment.

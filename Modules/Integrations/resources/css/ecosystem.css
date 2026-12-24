@@ -705,3 +705,250 @@
         justify-self: start;
     }
 }
+
+/* Approved architecture geometry: readable, flush heading bands and larger icon tiles. */
+html
+    .ws-root
+    .ws-main
+    .eco-frame
+    > .ew-tabs[data-attached='true']
+    > .ew-tab[role='tab'] {
+    min-block-size: 2.75rem;
+    padding-inline: 1.1rem;
+    font-size: var(--fs-lg);
+}
+html
+    .ws-root
+    .ws-main
+    .eco-frame
+    > .ew-tabs[data-attached='true']
+    > .ew-tab[aria-selected='true'] {
+    border-block-end: 1px solid var(--surface);
+}
+.eco-map .eco-entry {
+    width: min(100%, 71.25rem);
+    gap: 2.5rem;
+    grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr);
+}
+.eco-map .eco-map-card {
+    padding: 0;
+    gap: 0;
+}
+.eco-map .eco-map-card .v-panel-head.v-card-heading {
+    min-block-size: 4.375rem;
+    padding: 0.75rem 1rem;
+    border-radius: var(--r-md) var(--r-md) 0 0;
+}
+.eco-map .eco-map-card .v-panel-head h2 {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0.9rem;
+    align-items: center;
+    font-size: var(--fs-xl);
+}
+.eco-map .eco-map-card .v-panel-head h2 > .v-icon-tile {
+    inline-size: 3rem;
+    block-size: 3rem;
+}
+.eco-map .eco-map-card .v-panel-head h2 > .v-icon-tile svg {
+    inline-size: 1.6rem;
+    block-size: 1.6rem;
+}
+.eco-heading-copy {
+    min-inline-size: 0;
+    display: grid;
+    gap: 0.15rem;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+.eco-map .eco-heading-copy small {
+    font-size: var(--fs-md);
+    font-weight: 450;
+}
+.eco-map .eco-map-links {
+    margin: 0.75rem 1rem 1.15rem;
+    gap: 0.8rem;
+}
+.eco-map .eco-map-links .v-button {
+    min-block-size: 3rem;
+    font-size: var(--fs-md);
+}
+.eco-map .eco-core-card {
+    width: min(100%, 52rem);
+    margin-inline-end: 3.25rem;
+}
+.eco-map .eco-pipe {
+    height: 3.5rem;
+}
+.eco-map .eco-pipe:not(.eco-split) > span:nth-child(3) {
+    left: calc(50% - 1.625rem);
+}
+.eco-map .eco-split {
+    height: 3rem;
+    margin-inline-end: 3.25rem;
+}
+.eco-map .eco-modules {
+    padding: 0.9rem 1rem 1rem;
+    gap: 0.75rem;
+}
+.eco-map .eco-modules .eco-module {
+    min-block-size: 4rem;
+    gap: 0.85rem;
+    font-size: var(--fs-lg);
+    padding-inline: 0.9rem;
+}
+.eco-map .eco-module .v-icon-tile {
+    inline-size: 3.25rem;
+    block-size: 2.75rem;
+    background: color-mix(in srgb, var(--ws) 17%, var(--surface));
+}
+.eco-map .eco-module .v-icon-tile svg {
+    inline-size: 1.55rem;
+    block-size: 1.55rem;
+}
+.eco-map .eco-foundation {
+    width: min(100%, 78.25rem);
+    gap: 1.7rem;
+    grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.16fr);
+}
+.eco-map .eco-foundation .eco-map-card {
+    grid-template-rows: auto 1fr;
+}
+.eco-map .eco-foundation .v-panel-head.v-card-heading {
+    min-block-size: 3.25rem;
+    padding: 0.35rem 0.85rem;
+}
+.eco-map .eco-foundation .v-panel-head h2 > .v-icon-tile {
+    inline-size: 2.5rem;
+    block-size: 2.25rem;
+}
+.eco-map .eco-storage {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 0.65rem 0.85rem 0.7rem;
+    gap: 0.45rem;
+}
+.eco-map .eco-storage > div {
+    min-inline-size: 0;
+    min-block-size: 3.4rem;
+    padding: 0.35rem 0.55rem;
+    gap: 0.6rem;
+    font-size: var(--fs-md);
+    overflow-wrap: anywhere;
+}
+.eco-map .eco-storage > div > span:last-child {
+    min-inline-size: 0;
+}
+.eco-map .eco-storage .v-icon-tile {
+    inline-size: 2.25rem;
+    block-size: 2.25rem;
+}
+.eco-map .eco-storage .v-icon-tile svg {
+    inline-size: 1.45rem;
+    block-size: 1.45rem;
+}
+.eco-map .eco-storage small {
+    font-size: var(--fs-sm);
+}
+.eco-map .eco-providers {
+    padding: 0.85rem 0.9rem 1.25rem;
+    gap: 0.65rem;
+    align-items: stretch;
+}
+.eco-map .eco-providers .v-button {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-content: center;
+    min-block-size: 5.5rem;
+    padding: 0.55rem 0.35rem;
+    gap: 0.4rem 0.35rem;
+    text-align: start;
+}
+.eco-map .eco-providers .provider-mark,
+.eco-map .eco-providers .v-icon-tile {
+    inline-size: 2rem;
+    block-size: 2rem;
+}
+.eco-map .eco-providers .provider-mark img {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: contain;
+}
+.eco-map .eco-providers .v-icon-tile svg {
+    inline-size: 1.3rem;
+    block-size: 1.3rem;
+}
+.eco-map .eco-providers .v-button strong {
+    font-size: var(--fs-md);
+    font-weight: 650;
+}
+.eco-map .eco-providers .v-button small {
+    grid-column: 1 / -1;
+    text-align: center;
+    font-size: var(--fs-sm);
+}
+.eco-preview-label {
+    font-size: var(--fs-xs);
+    background: color-mix(in srgb, var(--success) 9%, var(--surface));
+    color: var(--quiet);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-xs);
+    padding: 0.15rem 0.4rem;
+}
+@container eco (max-width: 1050px) {
+    .eco-map .eco-entry {
+        width: 100%;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.8rem;
+    }
+    .eco-map .eco-core-card,
+    .eco-map .eco-split {
+        margin-inline-end: 0;
+    }
+    .eco-map .eco-pipe:not(.eco-split) > span:nth-child(3) {
+        left: 50%;
+    }
+    .eco-map .eco-foundation {
+        width: 100%;
+        gap: 0.85rem;
+    }
+}
+@container eco (max-width: 720px) {
+    .eco-map .eco-entry,
+    .eco-map .eco-foundation {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .eco-map .eco-pipe,
+    .eco-map .eco-split {
+        height: 1.5rem;
+    }
+    .eco-map .eco-modules {
+        padding: 0.65rem;
+        gap: 0.5rem;
+    }
+    .eco-map .eco-module .v-icon-tile {
+        inline-size: 2.25rem;
+        block-size: 2.25rem;
+    }
+    .eco-map .eco-modules .eco-module {
+        font-size: var(--fs-md);
+        gap: 0.45rem;
+        padding-inline: 0.45rem;
+    }
+    .eco-map .eco-map-card .v-panel-head.v-card-heading {
+        padding-inline: 0.65rem;
+    }
+}
+@container eco (max-width: 420px) {
+    .eco-map .eco-storage {
+        grid-template-columns: 1fr;
+    }
+    .eco-map .eco-map-links {
+        margin: 0.65rem;
+        gap: 0.4rem;
+    }
+    .eco-map .eco-providers {
+        padding: 0.65rem;
+        gap: 0.45rem;
+    }
+}

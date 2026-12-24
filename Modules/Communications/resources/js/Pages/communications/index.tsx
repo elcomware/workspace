@@ -1002,7 +1002,13 @@ export default function CommunicationsIndex({
                                                                     <strong>
                                                                         {sender}
                                                                     </strong>
+                                                                </small>
+                                                                <div className="comm-bubble">
+                                                                    <span className="comm-message-text">
+                                                                        {m.body}
+                                                                    </span>
                                                                     <time
+                                                                        className="comm-message-time"
                                                                         dateTime={
                                                                             m.sent_at
                                                                         }
@@ -1012,9 +1018,6 @@ export default function CommunicationsIndex({
                                                                             m.sent_at,
                                                                         )}
                                                                     </time>
-                                                                </small>
-                                                                <div className="comm-bubble">
-                                                                    {m.body}
                                                                 </div>
                                                             </div>
                                                         </article>

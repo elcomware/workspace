@@ -19,6 +19,8 @@ import {
     CirclePlay,
     CodeXml,
     Database,
+    Cloud,
+    Zap,
     FileText,
     FlaskConical,
     FolderOpen,
@@ -34,7 +36,6 @@ import {
     Layers,
     ExternalLink,
     Info,
-    PackageOpen,
     Plug,
     Radio,
     Route,
@@ -531,16 +532,21 @@ function Connections({ split = false }: { split?: boolean }) {
 function MapHeading({
     icon: Icon,
     title,
+    description,
 }: {
     icon: LucideIcon;
     title: string;
+    description?: string;
 }) {
     return (
         <>
             <span className="v-icon-tile" aria-hidden="true">
-                <Icon size={18} />
+                <Icon size={24} />
             </span>
-            <span>{title}</span>
+            <span className="eco-heading-copy">
+                <span>{title}</span>
+                {description && <small>{description}</small>}
+            </span>
         </>
     );
 }
@@ -565,9 +571,12 @@ function Architecture({
                     className="eco-map-card"
                     data-workspace="publishing"
                     title={
-                        <MapHeading icon={Globe2} title={t('Public website')} />
+                        <MapHeading
+                            icon={Globe2}
+                            title={t('Public website')}
+                            description="Laravel + Inertia"
+                        />
                     }
-                    description="Laravel + Inertia"
                     actions={
                         <HelpTip label={t('Public website')}>
                             {t(
@@ -605,14 +614,14 @@ function Architecture({
                 </Panel>
                 <Panel
                     className="eco-map-card"
-                    data-workspace="clients"
+                    data-workspace="delivery"
                     title={
                         <MapHeading
                             icon={ShieldCheck}
                             title={t('Client portal')}
+                            description={t('Scoped external access')}
                         />
                     }
-                    description={t('Scoped external access')}
                     actions={
                         <HelpTip label={t('Client portal')}>
                             {t(
@@ -654,9 +663,9 @@ function Architecture({
                     <MapHeading
                         icon={Layers}
                         title={t('Business operations platform')}
+                        description="Laravel / Inertia / React"
                     />
                 }
-                description="Laravel / Inertia / React"
             >
                 <div className="eco-modules">
                     {modules
@@ -690,32 +699,51 @@ function Architecture({
                     title={
                         <MapHeading icon={Server} title={t('Data & files')} />
                     }
-                    description={t('Production storage')}
+                    actions={
+                        <HelpTip label={t('Production storage')}>
+                            {t(
+                                'Production profile services are planned; deployment is not verified.',
+                            )}
+                        </HelpTip>
+                    }
                 >
                     <div className="eco-storage">
-                        <div>
-                            <span
-                                className="v-icon-tile is-sm"
-                                aria-hidden="true"
-                            >
-                                <Database />
-                            </span>
-                            <span>
-                                PostgreSQL<small>{t('Business records')}</small>
-                            </span>
-                        </div>
-                        <div>
-                            <span
-                                className="v-icon-tile is-sm"
-                                aria-hidden="true"
-                            >
-                                <PackageOpen />
-                            </span>
-                            <span>
-                                {t('Object storage')}
-                                <small>{t('Files & versions')}</small>
-                            </span>
-                        </div>
+                        {(
+                            [
+                                [
+                                    'PostgreSQL',
+                                    'Business records',
+                                    Database,
+                                    'publishing',
+                                ],
+                                ['Redis', 'Cache & queue', Zap, 'operations'],
+                                [
+                                    'File storage',
+                                    'Files & versions',
+                                    FolderOpen,
+                                    'delivery',
+                                ],
+                                [
+                                    'Object storage',
+                                    'Optional',
+                                    Cloud,
+                                    'direction',
+                                ],
+                            ] as const
+                        ).map(([name, description, Icon, tone]) => (
+                            <div key={name} data-workspace={tone}>
+                                <span
+                                    className="v-icon-tile"
+                                    aria-hidden="true"
+                                >
+                                    <Icon size={24} />
+                                </span>
+                                <span>
+                                    {t(name)}
+                                    <small>{t(description)}</small>
+                                </span>
+                            </div>
+                        ))}
                     </div>
                 </Panel>
                 <Panel
@@ -727,7 +755,11 @@ function Architecture({
                             title={t('Integration layer')}
                         />
                     }
-                    description={t('Local previews')}
+                    actions={
+                        <span className="eco-preview-label">
+                            {t('Local previews')}
+                        </span>
+                    }
                 >
                     <div className="eco-providers">
                         {[
