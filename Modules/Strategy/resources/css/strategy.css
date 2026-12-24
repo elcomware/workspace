@@ -1839,3 +1839,89 @@ button.dir-feed-row:hover {
         order: 7;
     }
 }
+
+/* Paired rows keep status lists aligned; recent check-ins follow them. */
+@container direction-overview (min-width: 48rem) {
+    .dir-overview-columns {
+        grid-template-areas:
+            'metrics decisions'
+            'watch ontrack'
+            'perspectives checkins';
+        align-items: stretch;
+    }
+    .dir-overview-main,
+    .dir-overview-side {
+        display: contents;
+    }
+    .dir-overview .dir-kpis {
+        grid-area: metrics;
+    }
+    .dir-overview-decisions {
+        grid-area: decisions;
+    }
+    .dir-overview-watch {
+        grid-area: watch;
+    }
+    .dir-overview-ontrack {
+        grid-area: ontrack;
+    }
+    .dir-overview-perspectives {
+        grid-area: perspectives;
+    }
+    .dir-overview-checkins {
+        grid-area: checkins;
+    }
+}
+@container direction-overview (max-width: 47.99rem) {
+    .dir-overview .dir-overview-ontrack {
+        order: 4;
+    }
+    .dir-overview-perspectives {
+        order: 5;
+    }
+    .dir-overview-checkins {
+        order: 6;
+    }
+}
+.dir-overview .dir-overview-ontrack .dir-feed-row {
+    padding-block: 0.45rem;
+}
+.dir-quoted-totals {
+    display: grid;
+    gap: 0.4rem;
+}
+.dir-quoted-totals > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    border-block-end: 1px solid var(--rule);
+    padding-block: 0.5rem;
+}
+.dir-quoted-totals dt {
+    display: grid;
+    gap: 0.15rem;
+}
+.dir-quoted-totals dd {
+    margin: 0;
+}
+
+/* Keep the paired layout within the same compact first-view footprint. */
+.dir-overview-columns,
+.dir-stack.dir-overview {
+    gap: 0.6rem;
+}
+.dir-overview .v-panel {
+    padding-block: 0.5rem;
+}
+.dir-overview .dir-decision-row,
+.dir-overview .dir-feed-row {
+    padding-block: 0.25rem;
+}
+.dir-overview .dir-overview-ontrack .dir-feed-row {
+    padding-block: 0.35rem;
+}
+.dir-overview .dir-persp-row {
+    padding-block: 0.2rem;
+}

@@ -14,7 +14,6 @@ import {
     Clock,
     Compass,
     Gavel,
-    FileText,
     Rocket,
     Target,
 } from 'lucide-react';
@@ -606,6 +605,64 @@ export function OverviewSection({
                         )}
                     </Panel>
                     {/* 4. Recent check-ins */}
+                    {onTrackObjectives.length > 0 && (
+                        <Panel
+                            className="dir-overview-ontrack"
+                            title={
+                                <span className="dir-title-with-tip">
+                                    <span className="v-icon-tile is-sm tone-success">
+                                        <CheckCircle2
+                                            size={17}
+                                            aria-hidden="true"
+                                        />
+                                    </span>
+                                    {t('On track objectives')}
+                                </span>
+                            }
+                            actions={
+                                <Link
+                                    className="dir-link"
+                                    href={linkTo('okrs')}
+                                >
+                                    {t('Show all :count', {
+                                        count: formatter.number(
+                                            onTrackObjectives.length,
+                                        ),
+                                    })}
+                                </Link>
+                            }
+                        >
+                            <div className="dir-feed">
+                                {onTrackObjectives.slice(0, 3).map((obj) => (
+                                    <button
+                                        key={obj.id}
+                                        type="button"
+                                        className="dir-feed-row"
+                                        onClick={() =>
+                                            onOpenRecord('okrs', obj.id)
+                                        }
+                                    >
+                                        <PersonAvatar
+                                            id={obj.ownerId}
+                                            name={obj.ownerName}
+                                            size={24}
+                                        />
+                                        <div className="dir-feed-main">
+                                            <strong>{obj.title}</strong>
+                                            <small className="dir-num">
+                                                {t(':progress complete', {
+                                                    progress: formatter.percent(
+                                                        obj.progress / 100,
+                                                    ),
+                                                })}
+                                            </small>
+                                        </div>
+                                        <StatusPill status={obj.status} />
+                                    </button>
+                                ))}
+                            </div>
+                        </Panel>
+                    )}
                     <Panel
                         className="dir-overview-checkins"
                         title={
@@ -688,142 +745,6 @@ export function OverviewSection({
                             </div>
                         )}
                     </Panel>
-                    {data.companyQuotedWork && (
-                        <Panel
-                            className="dir-company-quotes"
-                            title={
-                                <span className="dir-title-with-tip">
-                                    <span className="v-icon-tile is-sm">
-                                        <FileText
-                                            size={17}
-                                            aria-hidden="true"
-                                        />
-                                    </span>
-                                    {t(
-                                        'Company reporting period · Quoted work',
-                                    )}
-                                    <HelpTip label={t('Quoted work')}>
-                                        {t(
-                                            'Includes non-draft proposals with quoted lines created in these dates. Values exclude tax.',
-                                        )}
-                                    </HelpTip>
-                                </span>
-                            }
-                            description={
-                                data.companyQuotedWork.period
-                                    ? `${formatter.date(data.companyQuotedWork.period.start)} – ${formatter.date(data.companyQuotedWork.period.end)}`
-                                    : t('Reporting year not set')
-                            }
-                            actions={
-                                !data.companyQuotedWork.period &&
-                                data.companyQuotedWork.setupHref ? (
-                                    <Link
-                                        className="dir-link"
-                                        href={data.companyQuotedWork.setupHref}
-                                    >
-                                        {t('Set reporting year')}
-                                    </Link>
-                                ) : undefined
-                            }
-                        >
-                            {data.companyQuotedWork.period &&
-                                (data.companyQuotedWork.totals === null ? (
-                                    <p className="dir-muted">
-                                        {t('Quoted work unavailable')}
-                                    </p>
-                                ) : data.companyQuotedWork.totals.length ===
-                                  0 ? (
-                                    <p className="dir-muted">
-                                        {t(
-                                            'No qualifying proposals in this period.',
-                                        )}
-                                    </p>
-                                ) : (
-                                    <div className="dir-feed">
-                                        {data.companyQuotedWork.totals.map(
-                                            (row) => (
-                                                <div
-                                                    className="dir-feed-row"
-                                                    key={row.currency}
-                                                >
-                                                    <div className="dir-feed-main">
-                                                        <strong>
-                                                            {row.currency}
-                                                        </strong>
-                                                        <small>
-                                                            {t(
-                                                                ':count proposals',
-                                                                {
-                                                                    count: formatter.number(
-                                                                        row.proposals,
-                                                                    ),
-                                                                },
-                                                            )}
-                                                        </small>
-                                                    </div>
-                                                    <span className="dir-num">
-                                                        {row.quotedValue ===
-                                                        null
-                                                            ? t(
-                                                                  'Quoted value unavailable',
-                                                              )
-                                                            : `${formatter.decimal(row.quotedValue)} ${row.currency}`}
-                                                    </span>
-                                                </div>
-                                            ),
-                                        )}
-                                    </div>
-                                ))}
-                        </Panel>
-                    )}
-                    {onTrackObjectives.length > 0 && (
-                        <Panel
-                            className="dir-overview-ontrack"
-                            title={t('On track objectives')}
-                            actions={
-                                <Link
-                                    className="dir-link"
-                                    href={linkTo('okrs')}
-                                >
-                                    {t('Show all :count', {
-                                        count: formatter.number(
-                                            onTrackObjectives.length,
-                                        ),
-                                    })}
-                                </Link>
-                            }
-                        >
-                            <div className="dir-feed">
-                                {onTrackObjectives.slice(0, 2).map((obj) => (
-                                    <button
-                                        key={obj.id}
-                                        type="button"
-                                        className="dir-feed-row"
-                                        onClick={() =>
-                                            onOpenRecord('okrs', obj.id)
-                                        }
-                                    >
-                                        <PersonAvatar
-                                            id={obj.ownerId}
-                                            name={obj.ownerName}
-                                            size={24}
-                                        />
-                                        <div className="dir-feed-main">
-                                            <strong>{obj.title}</strong>
-                                            <small className="dir-num">
-                                                {t(':progress complete', {
-                                                    progress: formatter.percent(
-                                                        obj.progress / 100,
-                                                    ),
-                                                })}
-                                            </small>
-                                        </div>
-                                        <StatusPill status={obj.status} />
-                                    </button>
-                                ))}
-                            </div>
-                        </Panel>
-                    )}
                 </div>
             </div>
             {plan && (plan.mission || plan.vision) && (

@@ -27,6 +27,7 @@ import { KpisSection } from '../../Components/strategy/KpisSection';
 import { OkrsSection } from '../../Components/strategy/OkrsSection';
 import { OverviewSection } from '../../Components/strategy/OverviewSection';
 import { PlanModal } from '../../Components/strategy/PlanModal';
+import { QuotedWorkControl } from '../../Components/strategy/QuotedWorkControl';
 import { ReviewsSection } from '../../Components/strategy/ReviewsSection';
 import { StakeholdersSection } from '../../Components/strategy/StakeholdersSection';
 import { StrategyMapSection } from '../../Components/strategy/StrategyMapSection';
@@ -312,53 +313,74 @@ export default function StrategyIndex({
                                 </span>
                             )}
                         </div>
-                        {direction.canManage && (
+                        {(direction.canManage ||
+                            (section === 'overview' &&
+                                direction.companyQuotedWork)) && (
                             <div className="dir-row-actions">
-                                <Button
-                                    size="sm"
-                                    onClick={() =>
-                                        router.get(base + '/contributions', {
-                                            view: 'all',
-                                        })
-                                    }
-                                >
-                                    {t('Contributions')}
-                                </Button>
-                                {activePlan && (
-                                    <Button
-                                        size="sm"
-                                        onClick={() =>
-                                            router.get(
-                                                base +
-                                                    '/b4w/company/' +
-                                                    activePlan.id,
-                                                { year: currentYear },
-                                            )
-                                        }
-                                    >
-                                        <Gauge size={14} aria-hidden />
-                                        {t('B4W company scorecard')}
-                                    </Button>
+                                {section === 'overview' &&
+                                    direction.companyQuotedWork && (
+                                        <QuotedWorkControl
+                                            data={direction.companyQuotedWork}
+                                        />
+                                    )}
+                                {direction.canManage && (
+                                    <>
+                                        <Button
+                                            size="sm"
+                                            onClick={() =>
+                                                router.get(
+                                                    base + '/contributions',
+                                                    {
+                                                        view: 'all',
+                                                    },
+                                                )
+                                            }
+                                        >
+                                            {t('Contributions')}
+                                        </Button>
+                                        {activePlan && (
+                                            <Button
+                                                size="sm"
+                                                onClick={() =>
+                                                    router.get(
+                                                        base +
+                                                            '/b4w/company/' +
+                                                            activePlan.id,
+                                                        { year: currentYear },
+                                                    )
+                                                }
+                                            >
+                                                <Gauge size={14} aria-hidden />
+                                                {t('B4W company scorecard')}
+                                            </Button>
+                                        )}
+                                        {activePlan && (
+                                            <Button
+                                                variant="primary"
+                                                size="sm"
+                                                onClick={() =>
+                                                    setPlanModal('edit')
+                                                }
+                                            >
+                                                <Pencil size={13} />{' '}
+                                                {t('Edit strategic plan')}
+                                            </Button>
+                                        )}
+                                        <Button
+                                            variant={
+                                                activePlan
+                                                    ? 'secondary'
+                                                    : 'primary'
+                                            }
+                                            size="sm"
+                                            onClick={() =>
+                                                setPlanModal('create')
+                                            }
+                                        >
+                                            <Plus size={14} /> {t('New plan')}
+                                        </Button>
+                                    </>
                                 )}
-                                {activePlan && (
-                                    <Button
-                                        variant="primary"
-                                        size="sm"
-                                        onClick={() => setPlanModal('edit')}
-                                    >
-                                        <Pencil size={13} />{' '}
-                                        {t('Edit strategic plan')}
-                                    </Button>
-                                )}
-                                <Button
-                                    variant={
-                                        activePlan ? 'secondary' : 'primary'
-                                    }
-                                    size="sm"
-                                    onClick={() => setPlanModal('create')}
-                                >
-                                    <Plus size={14} /> {t('New plan')}
-                                </Button>
                             </div>
                         )}
                     </header>

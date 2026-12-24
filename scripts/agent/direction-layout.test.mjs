@@ -10,7 +10,7 @@ const overview = read(
 );
 const page = read('Modules/Strategy/resources/js/Pages/strategy/index.tsx');
 const css = read('Modules/Strategy/resources/css/strategy.css');
-await test('overview keeps the watchlist and perspectives in the metrics column, and decisions, check-ins and quoted work independently in the right column', () => {
+await test('overview keeps the watchlist and perspectives in the metrics column, and decisions, on-track objectives and check-ins in the right column', () => {
     const left = overview.indexOf('className="dir-overview-main"');
     const right = overview.indexOf('className="dir-overview-side"');
     const metrics = overview.indexOf('className="dir-kpis"');
@@ -18,7 +18,7 @@ await test('overview keeps the watchlist and perspectives in the metrics column,
     const perspectives = overview.indexOf("t('Progress by perspective')");
     const decisions = overview.indexOf('className="dir-overview-decisions"');
     const checkins = overview.indexOf("t('Recent check-ins')");
-    const quotes = overview.indexOf("'Company reporting period · Quoted work'");
+    const onTrackPanel = overview.indexOf('className="dir-overview-ontrack"');
     assert.ok(
         left >= 0 &&
             left < metrics &&
@@ -26,8 +26,12 @@ await test('overview keeps the watchlist and perspectives in the metrics column,
             watch < perspectives &&
             perspectives < right,
     );
-    assert.ok(right < decisions && decisions < checkins && checkins < quotes);
-    assert.match(css, /\.dir-overview-columns\s*\{[^}]*align-items:\s*start/);
+    assert.ok(
+        right < decisions &&
+            decisions < onTrackPanel &&
+            onTrackPanel < checkins,
+    );
+    assert.match(css, /grid-template-areas:[\s\S]*?['"]watch ontrack['"]/);
 });
 await test('Strategy uses the shared horizontal contextual navigation and the primary plan selector', () => {
     assert.match(page, /<WorkspaceNav[\s\S]*?horizontalHeader=/);
@@ -56,6 +60,8 @@ await test('shared tabs attach their selected content and the existing on-track 
     assert.match(nav, /className="ew-tab-frame"/);
     assert.match(page, /className="dir-plan-meta"/);
     const onTrack = overview.indexOf('className="dir-overview-ontrack"');
+    assert.match(page, /<QuotedWorkControl/);
+    assert.doesNotMatch(overview, /className="dir-company-quotes"/);
     const mission = overview.indexOf("t('Mission and vision')");
     assert.ok(
         onTrack > overview.indexOf('className="dir-overview-side"') &&

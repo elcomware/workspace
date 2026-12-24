@@ -108,16 +108,25 @@ try {
                     );
                     if (name === 'strategy' && width === 1440) {
                         const left = await screen
-                            .locator('.dir-overview-main')
+                            .locator('.dir-kpis')
                             .boundingBox();
                         const right = await screen
-                            .locator('.dir-overview-side')
+                            .locator('.dir-overview-decisions')
                             .boundingBox();
                         assert.ok(
                             left &&
                                 right &&
                                 Math.abs(left.y - right.y) < 2 &&
                                 left.x < right.x,
+                        );
+                        const risk = await screen
+                            .locator('.dir-overview-watch')
+                            .boundingBox();
+                        const onTrack = await screen
+                            .locator('.dir-overview-ontrack')
+                            .boundingBox();
+                        assert.ok(
+                            risk && onTrack && Math.abs(risk.y - onTrack.y) < 2,
                         );
                         assert.equal(
                             await screen.locator('.dir-kpis > a').count(),
