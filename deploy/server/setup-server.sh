@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Prepare a new Ubuntu 24.04 server for several websites. Run once, on the server itself:
-#   sudo bash setup-server.sh
+# Prepare a new Ubuntu server for several websites. Run once, on the server itself:
+#   bash setup-server.sh          when signed in as root (this creates a normal user, "deploy")
+#   sudo bash setup-server.sh     when signed in as a normal user
 # Updates the system, adds Docker, swap, a firewall and SSH protection. It installs no website,
 # contains no passwords, and can be run again safely.
 # After setup, only SSH is reachable from the internet. Websites come in through Cloudflare Tunnel.
@@ -11,11 +12,19 @@ step() { echo; echo "$*"; }
 stop() { echo >&2; echo "SETUP NOT COMPLETE: $1" >&2; echo "It is safe to run the same command again." >&2; exit 1; }
 trap 'stop "a step failed. The last lines of $log say why."' ERR
 
-[ "$(id -u)" = 0 ] || stop "start it with sudo."
+[ "$(id -u)" = 0 ] || stop "start it as root, or with sudo."
 . /etc/os-release
-[ "$ID" = ubuntu ] && [ "$VERSION_ID" = 24.04 ] || stop "this server runs $PRETTY_NAME, and the setup is for Ubuntu 24.04."
-user=${SUDO_USER:-ubuntu}
-id "$user" >/dev/null 2>&1 && [ "$user" != root ] || stop "sign in as the normal user (ubuntu), then use sudo."
+[ "$ID" = ubuntu ] && [[ $VERSION_ID = 24.04 || $VERSION_ID = 26.04 ]] || stop "this server runs $PRETTY_NAME, and the setup is for Ubuntu 24.04 or 26.04."
+user=${SUDO_USER:-root}
+[ "$user" != root ] || user=deploy
+if ! id "$user" >/dev/null 2>&1; then
+    # Signs in by key only: it has no password, so the key is what allows sudo.
+    useradd --create-home --shell /bin/bash "$user"
+fi
+if [ "$user" = deploy ]; then
+    echo 'deploy ALL=(ALL) NOPASSWD:ALL' >/etc/sudoers.d/90-deploy
+    chmod 440 /etc/sudoers.d/90-deploy
+fi
 home=$(getent passwd "$user" | cut -d: -f6)
 install -m 600 /dev/null "$log"
 
@@ -27,7 +36,7 @@ if ! has_key && { : </dev/tty; } 2>/dev/null; then
     key=${key%$'\r'}
     if [ -n "$key" ]; then
         [[ $key =~ ^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp[0-9]+)\ [A-Za-z0-9+/=]+(\ .*)?$ ]] && ssh-keygen -l -f - <<<"$key" >/dev/null 2>&1 ||
-            stop "that is not a public key, so nothing was changed. Never paste a private key."
+            stop "that is not a public key, so it was not added. Never paste a private key."
         install -d -m 700 -o "$user" -g "$user" "$home/.ssh"
         printf '%s\n' "$key" >>"$home/.ssh/authorized_keys"
         chown "$user:$user" "$home/.ssh/authorized_keys"
@@ -80,13 +89,15 @@ systemctl enable fail2ban >>"$log" 2>&1
 systemctl restart fail2ban
 conf=/etc/ssh/sshd_config.d/00-websites.conf
 {
-    echo 'PermitRootLogin no'
-    # Passwords are switched off only when a key is in place.
-    if has_key; then printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\n'; fi
+    # Root and passwords are switched off only when a key is in place, so nobody is locked out.
+    if has_key; then printf 'PermitRootLogin no\nPasswordAuthentication no\nKbdInteractiveAuthentication no\n'; fi
 } >"$conf"
 install -d -m 755 /run/sshd
 if ! sshd -t >>"$log" 2>&1; then rm -f "$conf"; stop "the SSH settings were refused, so they were removed again."; fi
 systemctl try-reload-or-restart ssh
+if has_key && [ "$(sshd -T | grep -cxE '(permitrootlogin|passwordauthentication) no')" != 2 ]; then
+    stop "another SSH setting still allows passwords or root sign-in."
+fi
 
 step "5/5 Creating the folders for websites"
 install -d -m 755 /srv/sites
@@ -99,7 +110,8 @@ echo "Disk:     $(df -h / | awk 'NR==2{print $4 " free of " $2}')"
 echo "Docker:   $(docker version -f '{{.Server.Version}}'), Compose $(docker compose version --short)"
 echo "Firewall: $(ufw status | head -1 | cut -d' ' -f2), only sign-in (SSH) is open"
 if has_key; then
-    echo "Sign-in:  key only. Keep this window open and test a new sign-in in a second window."
+    echo "Sign-in:  key only, as the user $user. Root and password sign-in are off."
+    echo "          Keep this window open and test in a second window: ssh $user@SERVER-IP"
     echo "          If it fails, run here: sudo rm $conf && sudo systemctl restart ssh"
 else
     echo "Sign-in:  still by password. Run the same command again to add your key."
