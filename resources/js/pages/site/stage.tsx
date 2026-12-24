@@ -7,12 +7,12 @@ import {
     ownLayout,
     type SitePageProps,
 } from './components/SiteLayout';
-import { pageMeta } from './content/titles';
+import { usePageMeta } from './content/titles';
 import { stageCopy } from './lib/arabicStages';
 import '@styles/site/stages.css';
 import { downloadRoute } from '@/lib/media-slots';
 export default function StageToolPage({ lang, path, contact }: SitePageProps) {
-    const meta = pageMeta(lang, path);
+    const meta = usePageMeta(lang, path);
     useEffect(() => {
         void import('./lib/stages');
     }, []);

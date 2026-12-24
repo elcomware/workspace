@@ -6,7 +6,7 @@ import {
     ownLayout,
     type SitePageProps,
 } from './components/SiteLayout';
-import { pageMeta } from './content/titles';
+import { usePageMeta } from './content/titles';
 import { editorial } from './lib/editorial';
 import '@styles/site/studio.css';
 import './concepts.css';
@@ -174,7 +174,7 @@ function Photo({
     );
 }
 export default function HomePage({ lang, path, contact }: SitePageProps) {
-    const meta = pageMeta(lang, path);
+    const meta = usePageMeta(lang, path);
     useEffect(() => {
         void import('./lib/concepts');
     }, []);

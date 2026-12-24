@@ -7,7 +7,7 @@ import {
     ownLayout,
     type SitePageProps,
 } from './components/SiteLayout';
-import { pageMeta } from './content/titles';
+import { usePageMeta } from './content/titles';
 import { ToolShowcase } from './components/ToolShowcase';
 import { downloads } from './lib/resources';
 import { usePage } from '@inertiajs/react';
@@ -17,7 +17,7 @@ import '@styles/site/showcase.css';
 export default function ResourcesPage({ lang, path, contact }: SitePageProps) {
     const { mediaSlots } = usePage<{ mediaSlots?: Record<string, MediaSlot> }>()
         .props;
-    const meta = pageMeta(lang, path);
+    const meta = usePageMeta(lang, path);
     const { t } = useT();
     const href = (slug: string) => '/' + lang + '/' + slug + '/';
 

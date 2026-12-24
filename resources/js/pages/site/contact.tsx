@@ -8,12 +8,12 @@ import {
     ownLayout,
     type SitePageProps,
 } from './components/SiteLayout';
-import { pageMeta } from './content/titles';
+import { usePageMeta } from './content/titles';
 import { Fragment } from 'react';
 import '@styles/site/brief.css';
 import { siteImage } from '@/lib/media-slots';
 export default function BriefPage({ lang, path, contact }: SitePageProps) {
-    const meta = pageMeta(lang, path);
+    const meta = usePageMeta(lang, path);
     useEffect(() => {
         void import('./lib/brief');
     }, []);

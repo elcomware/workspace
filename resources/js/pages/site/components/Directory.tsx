@@ -1,4 +1,5 @@
 import { usePage } from '@inertiajs/react';
+import { useT } from '@/lib/i18n';
 import { ElcomwareLogo } from '@/components/design-system/ElcomwareLogo';
 import React from 'react';
 import { type Lang } from '../lib/model';
@@ -63,8 +64,8 @@ function Panel({
 }) {
     const href = (link: string) => menuHref(link, lang);
     const columns = group.columns.filter((c) => !c.hidden);
-    const fr = lang === 'fr',
-        personal = group.id === 'workspace';
+    const { t } = useT();
+    const personal = group.id === 'workspace';
     const comparison =
         group.id === 'services'
             ? columns
@@ -87,19 +88,12 @@ function Panel({
                 {label}
             </a>
         );
-    const all: Record<string, string> = fr
-        ? {
-              journal: 'Toutes les ressources',
-              services: 'Tous les services',
-              work: 'Voir tous les projets',
-              about: 'À propos d’Elcomware',
-          }
-        : {
-              journal: 'All resources',
-              services: 'All services',
-              work: 'View all projects',
-              about: 'About Elcomware',
-          };
+    const all: Record<string, string> = {
+        journal: t('All resources'),
+        services: t('All services'),
+        work: t('View all projects'),
+        about: t('About Elcomware'),
+    };
     return (
         <details
             className={'nav-group' + (personal ? ' workspace-menu' : '')}
@@ -180,11 +174,7 @@ function Panel({
                                     loading="lazy"
                                     alt=""
                                 />
-                                <span>
-                                    {fr
-                                        ? 'Découvrir le studio'
-                                        : 'Explore the studio'}
-                                </span>
+                                <span>{t('Explore the studio')}</span>
                                 <Glyph name="arrow" size={18} />
                             </a>
                         )}
@@ -221,8 +211,8 @@ function Panel({
 
 export function Directory({ slot, lang, path, config }: DirectoryProps) {
     const [expanded, expand] = React.useState<string>();
-    const fr = lang === 'fr',
-        home = '/' + lang + '/',
+    const { t } = useT();
+    const home = '/' + lang + '/',
         href = (link: string) => menuHref(link, lang);
     const info = { ...publicContact, ...config.contact };
     if (slot === 'invitation') {
@@ -254,14 +244,14 @@ export function Directory({ slot, lang, path, config }: DirectoryProps) {
     }
     if (slot === 'rail') {
         const quick = [
-            ['services', 'layers', 'Services', 'Services'],
-            ['pricing', 'plans', 'Compare', 'Choisir'],
-            ['resources', 'tool', 'Tools', 'Outils'],
-            ['contact', 'messages', 'Contact', 'Contact'],
+            ['services', 'layers', t('Services')],
+            ['pricing', 'plans', t('Compare')],
+            ['resources', 'tool', t('Tools')],
+            ['contact', 'messages', t('Contact')],
         ];
         return (
             <>
-                {quick.map(([url, icon, en, label]) => (
+                {quick.map(([url, icon, label]) => (
                     <a
                         key={url}
                         href={
@@ -286,16 +276,12 @@ export function Directory({ slot, lang, path, config }: DirectoryProps) {
                         }
                     >
                         <Glyph name={icon} size={21} />
-                        {fr ? label : en}
+                        {label}
                     </a>
                 ))}
-                <a
-                    href="#top"
-                    className="ew-top"
-                    aria-label={fr ? 'Haut de page' : 'Back to top'}
-                >
+                <a href="#top" className="ew-top" aria-label={t('Back to top')}>
                     <Glyph name="up" size={22} />
-                    {fr ? 'Haut' : 'Top'}
+                    {t('Top')}
                 </a>
             </>
         );
@@ -402,11 +388,9 @@ export function Directory({ slot, lang, path, config }: DirectoryProps) {
                     © {new Date().getUTCFullYear()}{' '}
                     {info.organisation || 'Elcomware'}
                 </span>
-                <a href={home + 'privacy/'}>
-                    {fr ? 'Confidentialité' : 'Privacy'}
-                </a>
+                <a href={home + 'privacy/'}>{t('Privacy')}</a>
                 <a href="#top" className="foot-up">
-                    {fr ? 'Haut de page' : 'Back to top'}
+                    {t('Back to top')}
                     <Glyph name="up" size={17} />
                 </a>
             </div>

@@ -32,7 +32,7 @@ it('uses the explicit public route language and sends only its public interface 
         ->assertJsonPath('props.translations.Helping people', 'Aider chacun à')
         ->assertJsonPath('props.translations.View :role and apply', 'Voir le poste :role et postuler')
         ->assertJsonMissingPath('props.translations.Trial balance');
-    expect($public->json('props.translations'))->toHaveCount(490)
+    expect($public->json('props.translations'))->toHaveCount(531)
         ->and($public->json('props.translations')['Please shorten your answers.'])->toBe('Raccourcissez vos réponses.');
     $key = collect($public->json('onceProps', []))->search(fn ($meta) => $meta['prop'] === 'translations');
     expect($key)->toBeString()->toStartWith('public-site-ui:fr:');
@@ -171,5 +171,26 @@ it('keeps careers interface words separate from published vacancy content and pr
     expect($reference)->toHaveCount(60);
     foreach (['en', 'fr'] as $locale) {
         expect(array_diff(array_keys($reference), array_keys(PublicSiteTranslations::forLocale($locale))))->toBe([]);
+    }
+});
+
+it('uses canonical translated page metadata, navigation and unavailable-page labels', function () {
+    $paths = [
+        'content/titles.ts',
+        'components/Directory.tsx',
+        'studio-page.tsx',
+        'not-found.tsx',
+    ];
+    foreach ($paths as $path) {
+        $source = file_get_contents(base_path('resources/js/pages/site/'.$path));
+        expect($source)->toContain('useT()')->not->toContain('const t = (en:', "lang === 'fr'", "lang === 'en'");
+        preg_match_all(<<<'REGEX'
+/\bt\(\s*(['"])((?:\\.|(?!\1).)*?)\1\s*,?\s*\)/s
+REGEX, $source, $matches, PREG_SET_ORDER);
+        $keys = array_values(array_unique(array_column($matches, 2)));
+        expect($keys)->not->toBeEmpty();
+        foreach (['en', 'fr'] as $locale) {
+            expect(array_diff($keys, array_keys(PublicSiteTranslations::forLocale($locale))))->toBe([]);
+        }
     }
 });

@@ -7,11 +7,11 @@ import {
     ownLayout,
     type SitePageProps,
 } from './components/SiteLayout';
-import { pageMeta } from './content/titles';
+import { usePageMeta } from './content/titles';
 import './letterhead.css';
 import { downloadRoute } from '@/lib/media-slots';
 export default function LetterheadPage({ lang, path, contact }: SitePageProps) {
-    const meta = pageMeta(lang, path);
+    const meta = usePageMeta(lang, path);
     useEffect(() => {
         void import('./lib/letterhead');
     }, []);

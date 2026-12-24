@@ -8,11 +8,11 @@ import {
     ownLayout,
     type SitePageProps,
 } from './components/SiteLayout';
-import { pageMeta } from './content/titles';
+import { usePageMeta } from './content/titles';
 import '@styles/site/discover.css';
 import { brandLogo, downloadRoute } from '@/lib/media-slots';
 export default function DiscoverPage({ lang, path, contact }: SitePageProps) {
-    const meta = pageMeta(lang, path);
+    const meta = usePageMeta(lang, path);
     useEffect(() => {
         void import('./lib/discovery');
     }, []);

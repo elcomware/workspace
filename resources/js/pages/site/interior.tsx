@@ -4,7 +4,7 @@ import {
     ownLayout,
     type SitePageProps,
 } from './components/SiteLayout';
-import { pageMeta } from './content/titles';
+import { usePageMeta } from './content/titles';
 import { Interior } from './components/Interior';
 import { initInterior } from './lib/interiorLive';
 import { useEntries } from './lib/content';
@@ -12,7 +12,7 @@ import '@styles/site/interior.css';
 import '@styles/site/librarysample.css';
 import '@styles/site/front.css';
 export default function InteriorPage({ lang, path, contact }: SitePageProps) {
-    const meta = pageMeta(lang, path);
+    const meta = usePageMeta(lang, path);
     const entries = useEntries();
     useEffect(() => {
         const root = document.querySelector<HTMLElement>('[data-interior]');
