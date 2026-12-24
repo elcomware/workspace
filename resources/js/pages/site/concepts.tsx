@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { Glyph } from './components/Glyph';
 import { useEffect } from 'react';
 import {
@@ -11,45 +12,32 @@ import '@styles/site/studio.css';
 import './concepts.css';
 import { siteImage, slotImg } from '@/lib/media-slots';
 function Studio({ lang }: Pick<SitePageProps, 'lang'>) {
-    const t = (en: string, fr: string) => (lang === 'en' ? en : fr);
+    const { t } = useT();
     const home = '/' + lang + '/';
     const lines = [
-        [
-            t('Helping people', 'Aider chacun à'),
-            t('work better.', 'mieux travailler.'),
-        ],
-        [t('One identity,', 'Une identité,'), t('everywhere.', 'partout.')],
-        [
-            t('Simpler tools,', 'Des outils simples,'),
-            t('clearer decisions.', 'des choix clairs.'),
-        ],
-        [
-            t('Shared spaces,', 'Un lieu partagé,'),
-            t('personal comfort.', 'un confort à soi.'),
-        ],
+        [t('Helping people'), t('work better.')],
+        [t('One identity,'), t('everywhere.')],
+        [t('Simpler tools,'), t('clearer decisions.')],
+        [t('Shared spaces,'), t('personal comfort.')],
     ];
     const slides = [
         {
             id: 'studio' as const,
-            title: t(
-                'Design & technology studio',
-                'Studio de design et technologie',
-            ),
+            title: t('Design & technology studio'),
             intro: t(
                 'We design brand identities, software and workspaces around the people who use them.',
-                'Nous concevons des identités de marque, des logiciels et des espaces adaptés à celles et ceux qui les utilisent.',
             ),
         },
         ...editorial[lang].services,
     ];
-    const project = t('Start a project', 'Parler d’un projet');
+    const project = t('Start a project');
 
     return (
         <>
             <section
                 className="hero"
-                aria-label={t('Inside Elcomware', 'Découvrir Elcomware')}
-                aria-roledescription={t('carousel', 'carrousel')}
+                aria-label={t('Inside Elcomware')}
+                aria-roledescription={t('carousel')}
             >
                 {slides.map(({ id }, index) => (
                     <Photo
@@ -87,7 +75,7 @@ function Studio({ lang }: Pick<SitePageProps, 'lang'>) {
                             </a>
                             <a className="more" data-more href="#services">
                                 <span data-field="link">
-                                    {t('Explore services', 'Nos services')}
+                                    {t('Explore services')}
                                 </span>
                                 <Glyph name="next" size={19} />
                             </a>
@@ -98,17 +86,14 @@ function Studio({ lang }: Pick<SitePageProps, 'lang'>) {
                             <button
                                 type="button"
                                 data-step="-1"
-                                aria-label={t(
-                                    'Previous slide',
-                                    'Vue précédente',
-                                )}
+                                aria-label={t('Previous slide')}
                             >
                                 <Glyph name="back" />
                             </button>
                             <button
                                 type="button"
                                 data-step="1"
-                                aria-label={t('Next slide', 'Vue suivante')}
+                                aria-label={t('Next slide')}
                             >
                                 <Glyph name="next" />
                             </button>
@@ -130,14 +115,8 @@ function Studio({ lang }: Pick<SitePageProps, 'lang'>) {
                                         data-title={title}
                                         data-link={
                                             index === 0
-                                                ? t(
-                                                      'Explore services',
-                                                      'Nos services',
-                                                  )
-                                                : t(
-                                                      'View service',
-                                                      'Voir le service',
-                                                  )
+                                                ? t('Explore services')
+                                                : t('View service')
                                         }
                                         data-href={
                                             index === 0
@@ -155,7 +134,7 @@ function Studio({ lang }: Pick<SitePageProps, 'lang'>) {
                             <span className="num total">04</span>
                         </div>
                         <a className="scroll" href="#services">
-                            {t('Scroll to explore', 'Découvrir')}
+                            {t('Scroll to explore')}
                             <Glyph name="down" size={18} />
                         </a>
                     </div>
@@ -200,7 +179,7 @@ export default function HomePage({ lang, path, contact }: SitePageProps) {
         void import('./lib/concepts');
     }, []);
     const home = '/' + lang + '/';
-    const t = (en: string, fr: string) => (lang === 'en' ? en : fr);
+    const { t } = useT();
     const { work, services } = editorial[lang];
     const options = [
         {
@@ -209,16 +188,14 @@ export default function HomePage({ lang, path, contact }: SitePageProps) {
             title: 'Studio',
             summary: t(
                 'Lead with people and the promise of better working conditions.',
-                'Présenter les personnes et la promesse de mieux travailler.',
             ),
         },
         {
             id: 'work',
             photo: 'identity',
-            title: t('Work', 'Projets'),
+            title: t('Work'),
             summary: t(
                 'Open with a project and let buyers explore our approach through examples.',
-                'Montrer notre démarche en ouvrant sur un exemple de projet.',
             ),
         },
         {
@@ -227,28 +204,25 @@ export default function HomePage({ lang, path, contact }: SitePageProps) {
             title: 'Institution',
             summary: t(
                 'Begin with a choice between launching and improving an institution.',
-                'Commencer par un choix entre créer une institution et améliorer l’existant.',
             ),
         },
     ] as const;
     const goals = [
         {
             id: 'launch',
-            title: t('We’re starting out', 'Nous démarrons'),
+            title: t('We’re starting out'),
             copy: t(
                 'Set an opening date. We’ll map the essentials for day one, from the first letter to the reception desk.',
-                'Fixez une date d’ouverture. Nous définirons les besoins du premier jour, du courrier au poste d’accueil.',
             ),
-            action: t('Plan a launch', 'Préparer le lancement'),
+            action: t('Plan a launch'),
         },
         {
             id: 'upgrade',
-            title: t('We’re upgrading', 'Nous évoluons'),
+            title: t('We’re upgrading'),
             copy: t(
                 'Choose one task that slows your team down. We’ll review what to keep and test a change before rolling it out.',
-                'Repérez une tâche qui ralentit votre équipe. Nous verrons ce qui mérite d’être conservé et testerons les changements avant le déploiement.',
             ),
-            action: t('Plan an upgrade', 'Préparer les changements'),
+            action: t('Plan an upgrade'),
         },
     ];
     const portfolio = path === 'concepts/work';
@@ -259,15 +233,8 @@ export default function HomePage({ lang, path, contact }: SitePageProps) {
             <div className="concepts">
                 {path === 'concepts' ? (
                     <section className="wrap chapter">
-                        <p className="eyebrow">
-                            {t('Design review', 'Revue de conception')}
-                        </p>
-                        <h1>
-                            {t(
-                                'Three ways into Elcomware.',
-                                'Trois façons de découvrir Elcomware.',
-                            )}
-                        </h1>
+                        <p className="eyebrow">{t('Design review')}</p>
+                        <h1>{t('Three ways into Elcomware.')}</h1>
                         <div className="trio">
                             {options.map(({ id, photo, title, summary }) => (
                                 <a
@@ -295,26 +262,15 @@ export default function HomePage({ lang, path, contact }: SitePageProps) {
                         {portfolio ? (
                             <section className="wrap showcase">
                                 <p className="eyebrow">
-                                    {t(
-                                        'Selected design concepts',
-                                        'Sélection de concepts',
-                                    )}
+                                    {t('Selected design concepts')}
                                 </p>
                                 <div className="show-head">
-                                    <h1>
-                                        {t(
-                                            'Our work in practice.',
-                                            'Nos projets en pratique.',
-                                        )}
-                                    </h1>
+                                    <h1>{t('Our work in practice.')}</h1>
                                     <a
                                         className="text-link"
                                         href={home + 'contact/'}
                                     >
-                                        {t(
-                                            'Start a project',
-                                            'Parler d’un projet',
-                                        )}
+                                        {t('Start a project')}
                                         <Glyph name="diagonal" />
                                     </a>
                                 </div>
@@ -334,8 +290,7 @@ export default function HomePage({ lang, path, contact }: SitePageProps) {
                                             <div className="caption">
                                                 <span>
                                                     {item.sector} &nbsp;/&nbsp;{' '}
-                                                    {t('Concept', 'Concept')} 0
-                                                    {i + 1}
+                                                    {t('Concept')} 0{i + 1}
                                                 </span>
                                                 <h2>
                                                     {item.title}
@@ -351,15 +306,11 @@ export default function HomePage({ lang, path, contact }: SitePageProps) {
                                 <div className="wrap need-grid">
                                     <div className="decision">
                                         <p className="eyebrow">
-                                            {t(
-                                                'For institutions',
-                                                'Pour les institutions',
-                                            )}
+                                            {t('For institutions')}
                                         </p>
                                         <h1>
                                             {t(
                                                 'Where is your team starting from?',
-                                                'Où en est votre équipe ?',
                                             )}
                                         </h1>
                                         <div className="switches">
@@ -417,18 +368,14 @@ export default function HomePage({ lang, path, contact }: SitePageProps) {
                             <Studio lang={lang} />
                         )}
                         <section className="wrap chapter" id="services">
-                            <p className="eyebrow">
-                                {t('Our services', 'Nos services')}
-                            </p>
+                            <p className="eyebrow">{t('Our services')}</p>
                             <div className="show-head">
-                                <h2>
-                                    {t('What we build', 'Nos savoir-faire')}
-                                </h2>
+                                <h2>{t('What we build')}</h2>
                                 <a
                                     className="text-link"
                                     href={home + 'services/'}
                                 >
-                                    {t('All services', 'Tous les services')}
+                                    {t('All services')}
                                     <Glyph name="next" />
                                 </a>
                             </div>
@@ -447,10 +394,7 @@ export default function HomePage({ lang, path, contact }: SitePageProps) {
                                         <h3>{service.title}</h3>
                                         <p>{service.intro}</p>
                                         <span>
-                                            {t(
-                                                'View service',
-                                                'Voir le service',
-                                            )}{' '}
+                                            {t('View service')}{' '}
                                             <Glyph name="next" size={18} />
                                         </span>
                                     </a>
@@ -466,17 +410,13 @@ export default function HomePage({ lang, path, contact }: SitePageProps) {
                                 <div>
                                     <p className="eyebrow">
                                         {portfolio
-                                            ? t('Our process', 'Notre méthode')
-                                            : t(
-                                                  'Concept project · Education',
-                                                  'Projet conceptuel · Éducation',
-                                              )}
+                                            ? t('Our process')
+                                            : t('Concept project · Education')}
                                     </p>
                                     <h2>
                                         {portfolio
                                             ? t(
                                                   'Bring us the part you need help with.',
-                                                  'Confiez-nous la partie qui vous manque.',
                                               )
                                             : work[0].title}
                                     </h2>
@@ -484,7 +424,6 @@ export default function HomePage({ lang, path, contact }: SitePageProps) {
                                         {portfolio
                                             ? t(
                                                   'You can bring us a first idea, a finished design or equipment that needs installing. We’ll agree on what to keep and where to step in.',
-                                                  'Vous pouvez venir avec une idée, une maquette finalisée ou du matériel à installer. Nous définirons ensemble ce qu’il faut conserver et le travail à nous confier.',
                                               )
                                             : work[0].intro}
                                     </p>
@@ -498,11 +437,8 @@ export default function HomePage({ lang, path, contact }: SitePageProps) {
                                         className="text-link"
                                     >
                                         {portfolio
-                                            ? t('How we work', 'Notre démarche')
-                                            : t(
-                                                  'Explore this concept',
-                                                  'Voir le concept',
-                                              )}
+                                            ? t('How we work')
+                                            : t('Explore this concept')}
                                         <Glyph name="next" />
                                     </a>
                                 </div>
