@@ -101,6 +101,7 @@ export function StakeholdersSection({
                     <span className="dir-stakeholder-copy">
                         <strong>{r.name}</strong>
                         <span className="dir-cell-sub">
+                            {t('Engagement approach')}:{' '}
                             {engagementLabel(
                                 r.engagementStrategy ||
                                     QUADRANT(r.power, r.interestLevel),
@@ -164,7 +165,10 @@ export function StakeholdersSection({
                         />
                     </span>
                 ) : (
-                    <span className="dir-muted">{t('No reading')}</span>
+                    <span className="dir-badge">
+                        <i className="dir-dot" aria-hidden="true" />
+                        {t('No reading')}
+                    </span>
                 ),
         },
     ];
@@ -322,8 +326,8 @@ export function StakeholdersSection({
                         title={t('Stakeholders')}
                         heading={
                             <h2 className="dir-stakeholder-table-heading">
-                                <span className="v-icon-tile is-sm tone-success">
-                                    <UsersRound size={18} aria-hidden="true" />
+                                <span className="v-icon-tile tone-success">
+                                    <UsersRound size={24} aria-hidden="true" />
                                 </span>
                                 {t('Stakeholders')}
                             </h2>
@@ -371,7 +375,7 @@ export function StakeholdersSection({
 
             <SplitPane
                 id="direction-stakeholders-split"
-                defaultSize={58}
+                defaultSize={56}
                 min={36}
                 max={70}
                 stackBelow={760}

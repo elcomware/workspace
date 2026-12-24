@@ -32,7 +32,7 @@ const marks: Record<string, { icon: LucideIcon; workspace: string }> = {
     customers: { icon: ShoppingCart, workspace: 'governance' },
     employees: { icon: UsersRound, workspace: 'operations' },
     leadership: { icon: Flag, workspace: 'sales' },
-    shareholders: { icon: Coins, workspace: 'finance' },
+    shareholders: { icon: Coins, workspace: 'operations' },
     'public authorities': { icon: Landmark, workspace: 'publishing' },
     'inspection bodies': { icon: ShieldCheck, workspace: 'governance' },
     environment: { icon: Leaf, workspace: 'delivery' },
@@ -60,7 +60,7 @@ export function StakeholderMark({
             data-workspace={mark.workspace}
             aria-hidden="true"
         >
-            <Icon size={small ? 17 : 24} aria-hidden="true" />
+            <Icon size={small ? 22 : 29} aria-hidden="true" />
         </span>
     );
 }
@@ -151,31 +151,33 @@ export function StakeholderDetailPanel({
         <Panel
             className="dir-side dir-stakeholder-detail"
             aria-label={t('Stakeholder details')}
-            title={
-                <>
-                    <StakeholderMark profile={profile} />{' '}
-                    <span>{profile.name}</span>
-                </>
-            }
-            description={t('Power :power of 5 · Interest :interest of 5', {
-                power: profile.power,
-                interest: profile.interestLevel,
-            })}
-            actions={
+        >
+            <header className="dir-stakeholder-heading">
+                <StakeholderMark profile={profile} />
+                <div className="dir-stakeholder-heading-copy">
+                    <h2>{profile.name}</h2>
+                    <p>
+                        {t('Power :power of 5 · Interest :interest of 5', {
+                            power: profile.power,
+                            interest: profile.interestLevel,
+                        })}
+                    </p>
+                </div>
                 <div className="dir-pills">
                     <span className="dir-badge is-ok">
+                        <i className="dir-dot" aria-hidden="true" />
                         {t(':count met', { count: profile.metCount })}
                     </span>
                     {profile.shortfallCount > 0 && (
                         <span className="dir-badge is-bad">
+                            <i className="dir-dot" aria-hidden="true" />
                             {t(':count shortfall', {
                                 count: profile.shortfallCount,
                             })}
                         </span>
                     )}
                 </div>
-            }
-        >
+            </header>
             <div className="dir-stack-sm dir-stakeholder-commitments">
                 <h3 className="dir-subhead">
                     {t('Commitments and latest readings')} (
@@ -203,11 +205,28 @@ export function StakeholderDetailPanel({
                                         <div className="dir-stakeholder-commitment-title">
                                             <span className="v-icon-tile is-sm tone-success">
                                                 <PackageCheck
-                                                    size={17}
+                                                    size={19}
                                                     aria-hidden="true"
                                                 />
                                             </span>
-                                            <strong>{st.title}</strong>
+                                            <div className="dir-stakeholder-commitment-copy">
+                                                <strong>{st.title}</strong>
+                                                <small className="dir-muted">
+                                                    {st.measure || st.goalTitle}{' '}
+                                                    · {t('Target')}{' '}
+                                                    {fmtNum(
+                                                        formatter,
+                                                        st.target,
+                                                        st.symbol,
+                                                    )}
+                                                    {' · '}
+                                                    {st.source === 'Direct'
+                                                        ? t('Measured directly')
+                                                        : t(
+                                                              'Pulled from objective',
+                                                          )}
+                                                </small>
+                                            </div>
                                         </div>
                                         <span
                                             data-reading-status={st.status.toLowerCase()}
@@ -217,19 +236,6 @@ export function StakeholderDetailPanel({
                                             />
                                         </span>
                                     </div>
-                                    <small className="dir-muted">
-                                        {st.measure || st.goalTitle} ·{' '}
-                                        {t('Target')}{' '}
-                                        {fmtNum(
-                                            formatter,
-                                            st.target,
-                                            st.symbol,
-                                        )}
-                                        {' · '}
-                                        {st.source === 'Direct'
-                                            ? t('Measured directly')
-                                            : t('Pulled from objective')}
-                                    </small>
                                     <div className="dir-stakeholder-readings">
                                         <div className="dir-stakeholder-reading">
                                             <span className="dir-muted">

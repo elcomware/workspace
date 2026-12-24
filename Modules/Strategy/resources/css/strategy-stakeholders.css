@@ -10,7 +10,7 @@
     .ew-table
     tbody
     td[data-column]:first-child
-    > button.dir-stakeholder-name {
+    > button.dt-link.dir-stakeholder-name {
     display: flex;
     align-items: center;
     gap: 0.6rem;
@@ -119,5 +119,208 @@
     .dir-stakeholder-reading + .dir-stakeholder-reading {
         border-inline-start: 0;
         padding-inline-start: 0;
+    }
+}
+
+/* Match the accepted raster's emphasis without dropping the shared table tools. */
+.dir-root
+    .dir-stakeholders
+    .ew-table
+    tbody
+    td[data-column='name']
+    > button.dt-link.dir-stakeholder-name {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    text-align: start;
+}
+.dir-root .dir-stakeholders .dir-stakeholder-table-heading {
+    font-size: var(--fs-2xl);
+    font-weight: 650;
+    gap: 0.75rem;
+}
+.dir-stakeholder-name > .v-icon-tile,
+.dir-stakeholder-mobile-name > .v-icon-tile {
+    width: 2.6rem;
+    height: 2.6rem;
+    border-radius: var(--r-sm);
+}
+.dir-stakeholders .dir-stakeholder-table-heading > .v-icon-tile {
+    width: 2.75rem;
+    height: 2.75rem;
+}
+.dir-stakeholder-copy {
+    display: grid;
+    gap: 0.15rem;
+}
+.dir-stakeholder-copy > strong {
+    font-size: var(--fs-lg);
+    font-weight: 650;
+}
+.dir-stakeholder-copy .dir-cell-sub,
+.dir-stakeholders .dir-reading-cell .dir-cell-sub {
+    font-size: var(--fs-sm);
+}
+.dir-stakeholders .dir-reading-cell > strong {
+    font-size: var(--fs-lg);
+}
+.dir-root .dir-stakeholders .ew-table > .et-tools {
+    background: linear-gradient(
+        to right,
+        color-mix(in srgb, var(--success) 12%, var(--surface)),
+        var(--surface)
+    );
+    flex-wrap: wrap;
+    margin: 0.8rem 0.8rem 0.3rem;
+    padding: 0.3rem 0.4rem;
+    gap: 0.45rem;
+    border-radius: var(--r-sm);
+}
+.dir-root .dir-stakeholders .ew-table .et-heading {
+    margin-inline-end: auto;
+}
+.dir-root .dir-stakeholders .ew-table .et-tools .et-search {
+    flex: 1 1 8rem;
+    max-width: 14rem;
+}
+.dir-root .dir-stakeholders .ew-table .et-phone-sort {
+    display: block;
+}
+.dir-root .dir-stakeholders .ew-table .et-scroll {
+    margin-inline: 0.8rem;
+}
+.dir-root .dir-stakeholders .ew-table table :is(th, td) {
+    padding: 0.45rem 0.5rem;
+    box-shadow: none;
+}
+.dir-root .dir-stakeholders .ew-table table th {
+    background: var(--surface);
+    font-size: var(--fs-md);
+    padding-block: 0.35rem;
+}
+.dir-root .dir-stakeholders .ew-table table .et-action {
+    box-shadow: none;
+    border-inline-start: 0;
+    width: 3rem;
+    padding-inline: 0.35rem;
+}
+.dir-root .dir-stakeholders .ew-table .et-action button {
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    background: var(--field);
+    box-shadow: var(--cut-frame);
+}
+.dir-root
+    .dir-stakeholders
+    .ew-table
+    table
+    tbody
+    tr:has(.dir-stakeholder-name[aria-pressed='true'])
+    td {
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+.dir-stakeholders .dir-badge {
+    font-size: var(--fs-sm);
+    padding: 0.2rem 0.5rem;
+}
+.dir-stakeholder-heading {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.7rem;
+    min-width: 0;
+    padding: 0.2rem 0.25rem;
+}
+.dir-stakeholder-heading > .v-icon-tile {
+    width: 3.55rem;
+    height: 3.55rem;
+}
+.dir-stakeholder-heading-copy {
+    display: grid;
+    gap: 0.25rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.dir-stakeholder-heading h2 {
+    margin: 0;
+    font-size: var(--fs-2xl);
+    line-height: 1.2;
+    font-weight: 650;
+}
+.dir-stakeholder-heading p {
+    margin: 0;
+    color: var(--quiet);
+    font-size: var(--fs-md);
+}
+.dir-stakeholder-commitments > h3,
+.dir-stakeholder-profile > h3 {
+    font-size: var(--fs-xl);
+}
+.dir-stakeholders .dir-stakeholder-commitment {
+    container-type: inline-size;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    box-shadow: var(--cut-frame);
+}
+.dir-stakeholder-commitment-copy {
+    display: grid;
+    min-width: 0;
+    gap: 0.25rem;
+}
+.dir-stakeholder-commitment-copy > strong {
+    font-size: var(--fs-lg);
+}
+.dir-stakeholder-commitment-copy > small {
+    font-size: var(--fs-sm);
+}
+.dir-stakeholder-reading > strong {
+    font-size: var(--fs-lg);
+}
+.dir-stakeholder-reading > .dir-muted {
+    font-size: var(--fs-sm);
+}
+.dir-stakeholder-readings > button {
+    align-self: center;
+}
+.dir-stakeholder-profile .dir-field {
+    font-size: var(--fs-sm);
+}
+.dir-stakeholder-profile .dir-textarea {
+    min-height: 5.75rem;
+}
+@container (min-width: 26rem) {
+    .dir-stakeholder-readings:has(> button) {
+        grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto;
+    }
+    .dir-stakeholder-readings:has(> button) > button {
+        grid-column: auto;
+    }
+}
+@media (min-width: 769px) {
+    .dir-root .dir-stakeholders .kit-split-start:has(.dir-desktop-table) {
+        display: flex;
+        flex-direction: column;
+    }
+    .dir-root .dir-stakeholders .dir-desktop-table {
+        display: flex;
+        flex: 1;
+        min-width: 0;
+    }
+    .dir-root .dir-stakeholders .dir-desktop-table > .ew-table {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-width: 0;
+    }
+    .dir-root .dir-stakeholders .ew-table .et-pager {
+        margin-block-start: auto;
+    }
+}
+@media (max-width: 500px) {
+    .dir-stakeholder-heading {
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+    .dir-stakeholder-heading > .dir-pills {
+        grid-column: 2;
     }
 }

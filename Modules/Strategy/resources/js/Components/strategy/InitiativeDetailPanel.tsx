@@ -3,6 +3,7 @@ import { useT } from '@/lib/i18n';
 import { router } from '@inertiajs/react';
 import {
     CalendarDays,
+    Check,
     Coins,
     FolderKanban,
     Rocket,
@@ -116,20 +117,23 @@ export function InitiativeDetailPanel({
                     <span>{item.title}</span>
                 </>
             }
-            description={t('Supports: :objective', {
-                objective: item.objectiveTitle,
-            })}
+            description={
+                <span className="dir-initiative-owner-summary">
+                    <span>
+                        {t('Supports: :objective', {
+                            objective: item.objectiveTitle,
+                        })}
+                    </span>
+                    <PersonChip
+                        id={item.ownerId}
+                        name={item.ownerName}
+                        full
+                        size={24}
+                    />
+                </span>
+            }
             actions={<StatusPill status={item.health} />}
         >
-            <div className="dir-row-actions">
-                <PersonChip
-                    id={item.ownerId}
-                    name={item.ownerName}
-                    full
-                    size={22}
-                />
-            </div>
-
             <div className="dir-threshold-strip dir-initiative-metrics">
                 <div className="dir-stat-mini">
                     <small>{t('Progress')}</small>
@@ -159,35 +163,36 @@ export function InitiativeDetailPanel({
 
             {item.projectHealth && (
                 <div className="dir-well dir-stack-sm dir-initiative-project">
-                    <div className="dir-kr-head">
-                        <span className="dir-eyebrow">
-                            <span
-                                className="v-icon-tile is-sm"
-                                data-workspace="delivery"
-                            >
-                                <FolderKanban size={16} aria-hidden />
-                            </span>{' '}
-                            {t('Linked Delivery project')}
+                    <div className="dir-initiative-project-row">
+                        <span
+                            className="v-icon-tile"
+                            data-workspace="operations"
+                        >
+                            <FolderKanban size={19} aria-hidden />
+                        </span>
+                        <span className="dir-initiative-project-copy">
+                            <strong>
+                                {item.projectHealth.code} —{' '}
+                                {item.projectHealth.name}
+                            </strong>
+                            <small>
+                                {t('Linked Delivery project')} ·{' '}
+                                {item.projectHealth.client} ·{' '}
+                                {t(':count of :total tasks done', {
+                                    count: item.projectHealth.tasksDone,
+                                    total: item.projectHealth.tasksTotal,
+                                })}
+                                {item.projectHealth.overdueTasks > 0
+                                    ? ' · ' +
+                                      tc(
+                                          ':count overdue task|:count overdue tasks',
+                                          item.projectHealth.overdueTasks,
+                                      )
+                                    : ''}
+                            </small>
                         </span>
                         <StatusPill status={item.projectHealth.health} />
                     </div>
-                    <strong>
-                        {item.projectHealth.code} — {item.projectHealth.name}
-                    </strong>
-                    <small className="dir-muted">
-                        {item.projectHealth.client} ·{' '}
-                        {t(':count of :total tasks done', {
-                            count: item.projectHealth.tasksDone,
-                            total: item.projectHealth.tasksTotal,
-                        })}
-                        {item.projectHealth.overdueTasks > 0
-                            ? ' · ' +
-                              tc(
-                                  ':count overdue task|:count overdue tasks',
-                                  item.projectHealth.overdueTasks,
-                              )
-                            : ''}
-                    </small>
                     <div className="dir-initiative-project-meter">
                         <SegmentMeter
                             continuous
@@ -224,7 +229,8 @@ export function InitiativeDetailPanel({
                                     item.budget,
                                     data.currency,
                                 ),
-                            })}
+                            })}{' '}
+                            ({formatter.percent(budgetPct / 100)})
                         </small>
                     </div>
                     <SegmentMeter
@@ -382,11 +388,19 @@ export function InitiativeDetailPanel({
                     </label>
                     <label className="dir-field dir-initiative-field-start">
                         {t('Start date')}
-                        <DateField value={startsOn} onChange={setStartsOn} />
+                        <DateField
+                            label={t('Start date')}
+                            value={startsOn}
+                            onChange={setStartsOn}
+                        />
                     </label>
                     <label className="dir-field dir-initiative-field-end">
                         {t('End date')}
-                        <DateField value={endsOn} onChange={setEndsOn} />
+                        <DateField
+                            label={t('End date')}
+                            value={endsOn}
+                            onChange={setEndsOn}
+                        />
                     </label>
                     <label className="dir-field dir-initiative-field-value">
                         {t('Value (1 to 5)')}
@@ -412,7 +426,7 @@ export function InitiativeDetailPanel({
                     </label>
                     <div className="dir-row-actions dir-initiative-actions">
                         <Button type="submit" variant="primary" size="sm">
-                            {t('Save changes')}
+                            <Check size={14} aria-hidden /> {t('Save changes')}
                         </Button>
                         {data.canManage && (
                             <Button

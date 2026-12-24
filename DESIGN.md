@@ -63,3 +63,7 @@ The approved Strategy tab frame is the universal reference for **real view tabs*
 ### Shared resize handle
 
 Owner-approved Initiatives reference, 24 December: every actual draggable split divider and preview size handle uses a compact three-dot grip on a slim chiselled rail. The visual grip is not the hit target; keep the original full drag area, focus indication, keyboard sizing, double-click reset, persistence and narrow-screen stacking. Reuse the shared ResizeGrip for both orientations; do not change progress-meter or reorder-handle semantics.
+
+### Fidelity to approved workspace references
+
+Owner review, 24 December: the approved raster compositions are the reference for the actual **tab content**: match control positions, density, card and chart proportions, icon family, purposeful colour and visual hierarchy closely enough to recognize the same design. Keep the chiselled cut, existing attached tab shell, real records, permissions and responsive behaviour. Never substitute illustrative values, identities or fabricated links. Prefer shared controls and opt-in chart variants over screen-local copies; compare actual browser captures with the approved reference before claiming visual completion. A clean build or lack of horizontal overflow alone is not visual acceptance.

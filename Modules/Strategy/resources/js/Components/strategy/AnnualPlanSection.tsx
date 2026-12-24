@@ -3,16 +3,18 @@ import { useT } from '@/lib/i18n';
 import { useState } from 'react';
 import {
     CalendarRange,
+    Clock3,
     Coins,
+    Handshake,
     GraduationCap,
     Network,
     Target,
     UsersRound,
 } from 'lucide-react';
-import { Button } from '@/components/design-system/Button';
+import { Combobox } from '@/components/design-system/Controls';
 import { HelpTip } from '@/components/design-system/HelpTip';
 import { Panel } from '@/components/design-system/Panel';
-import { Segmented, SegmentMeter } from '@/components/design-system/charts';
+import { SegmentMeter } from '@/components/design-system/charts';
 import '@Modules/Strategy/resources/css/strategy-annual-plan.css';
 import { StatusPill } from './StatusPill';
 import {
@@ -25,13 +27,21 @@ import {
 const QUARTERS = ['Q1', 'Q2', 'Q3', 'Q4'] as const;
 const PERSPECTIVE_MARKS = {
     financial: { Icon: Coins, workspace: 'finance' },
-    customer: { Icon: UsersRound, workspace: 'sales' },
+    customer: { Icon: Handshake, workspace: 'sales' },
     process: { Icon: Network, workspace: 'delivery' },
-    learning: { Icon: GraduationCap, workspace: 'people' },
+    learning: { Icon: GraduationCap, workspace: 'operations' },
 };
 
-function IndicatorMark({ code }: { code?: string }) {
-    const mark = PERSPECTIVE_MARKS[code as keyof typeof PERSPECTIVE_MARKS] ?? {
+function IndicatorMark({ code, unit }: { code?: string; unit: string }) {
+    const measure = unit.toLowerCase();
+    const mark = (measure === 'days' || measure === 'hours'
+        ? {
+              Icon: code === 'learning' ? GraduationCap : Clock3,
+              workspace: 'operations',
+          }
+        : measure === 'teams'
+          ? { Icon: UsersRound, workspace: 'publishing' }
+          : PERSPECTIVE_MARKS[code as keyof typeof PERSPECTIVE_MARKS]) ?? {
         Icon: Target,
         workspace: 'direction',
     };
@@ -136,56 +146,58 @@ export function AnnualPlanSection({
                 data-workspace="direction"
                 title={
                     <>
-                        <span className="v-icon-tile" aria-hidden="true">
+                        <span
+                            className="v-icon-tile"
+                            data-workspace="operations"
+                            aria-hidden="true"
+                        >
                             <CalendarRange size={21} />
                         </span>
                         {t('Annual targets by quarter')}
                         <HelpTip label={t('Annual plan')}>
                             {t(
-                                'Each year of the strategic plan breaks down into quarterly targets compared with actual results. Use the unit buttons to focus on one department.',
+                                'Actual results compared against planned quarterly targets for :year.',
+                                { year },
                             )}
                         </HelpTip>
                     </>
                 }
-                description={t(
-                    'Actual results compared against planned quarterly targets for :year.',
-                    { year },
-                )}
                 actions={
-                    <Segmented
-                        label={t('Plan year')}
-                        value={year}
-                        onChange={setYear}
-                        items={years.map((y) => ({
-                            id: String(y),
-                            label: String(y),
-                        }))}
-                    />
+                    <div
+                        className="dir-annual-filters"
+                        role="group"
+                        aria-label={t('Filters')}
+                    >
+                        <span className="dir-annual-filter">
+                            <span>{t('Year')}</span>
+                            <Combobox
+                                label={t('Plan year')}
+                                value={year}
+                                onChange={setYear}
+                                options={years.map((y) => ({
+                                    value: String(y),
+                                    label: String(y),
+                                }))}
+                            />
+                        </span>
+                        <span className="dir-annual-filter">
+                            <span>{t('Unit')}</span>
+                            <Combobox
+                                label={t('Filter by business unit')}
+                                value={unitFilter}
+                                onChange={setUnitFilter}
+                                options={[
+                                    { value: 'all', label: t('All units') },
+                                    ...unitNames.map((name) => ({
+                                        value: name,
+                                        label: name,
+                                    })),
+                                ]}
+                            />
+                        </span>
+                    </div>
                 }
             >
-                <div
-                    className="dir-chips"
-                    role="group"
-                    aria-label={t('Filter by business unit')}
-                >
-                    <Button
-                        size="sm"
-                        aria-pressed={unitFilter === 'all'}
-                        onClick={() => setUnitFilter('all')}
-                    >
-                        {t('All units')}
-                    </Button>
-                    {unitNames.map((name) => (
-                        <Button
-                            key={name}
-                            size="sm"
-                            aria-pressed={unitFilter === name}
-                            onClick={() => setUnitFilter(name)}
-                        >
-                            {name}
-                        </Button>
-                    ))}
-                </div>
                 {filtered.length === 0 ? (
                     <p className="dir-muted">
                         {unitFilter === 'all'
@@ -224,6 +236,7 @@ export function AnnualPlanSection({
                                             <td>
                                                 <div className="dir-annual-indicator">
                                                     <IndicatorMark
+                                                        unit={kpi.unit}
                                                         code={perspectiveByObjective.get(
                                                             kpi.objectiveId,
                                                         )}
@@ -276,6 +289,7 @@ export function AnnualPlanSection({
                                     <div className="dir-mobile-card-top">
                                         <div className="dir-annual-indicator">
                                             <IndicatorMark
+                                                unit={kpi.unit}
                                                 code={perspectiveByObjective.get(
                                                     kpi.objectiveId,
                                                 )}

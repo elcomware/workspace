@@ -223,3 +223,200 @@
 .dir-review-inner .v-panel-head.v-card-heading {
     min-height: 0;
 }
+
+/* Match the compact reviewed register and keep the forms in the same panels. */
+.ws-root .dir-reviews .dir-review-toolbar > .v-card-heading {
+    background: transparent;
+    padding: 0;
+    align-items: center;
+}
+.dir-reviews .dir-review-toolbar h2 {
+    font-size: var(--fs-xl);
+    line-height: 1.25;
+    margin: 0;
+}
+.dir-reviews .dir-review-detail.v-panel {
+    padding: 0.65rem;
+    gap: 0.6rem;
+}
+.ws-root .dir-reviews .dir-review-detail > .v-card-heading {
+    background: transparent;
+    padding: 0.1rem 0.05rem;
+    align-items: center;
+}
+.dir-reviews .dir-review-detail > .v-panel-head > div:first-child {
+    position: relative;
+    padding-inline-start: 3.9rem;
+    min-height: 3.2rem;
+    display: grid;
+    align-content: center;
+    gap: 0.15rem;
+}
+.dir-reviews .dir-review-detail > .v-panel-head h2 {
+    font-size: var(--fs-2xl);
+    line-height: 1.22;
+    font-weight: 680;
+    margin: 0;
+}
+.dir-reviews .dir-review-detail > .v-panel-head h2 .v-icon-tile {
+    position: absolute;
+    inset-inline-start: 0.05rem;
+    inset-block-start: 0.1rem;
+    width: 3.2rem;
+    height: 3.2rem;
+}
+.dir-reviews .dir-review-detail > .v-panel-head h2 .v-icon-tile svg {
+    width: 1.55rem;
+    height: 1.55rem;
+}
+.dir-reviews .dir-review-detail > .v-panel-head p {
+    margin: 0;
+    font-size: var(--fs-md);
+}
+.dir-reviews .dir-review-chair {
+    padding-inline: 0.08rem;
+    font-size: var(--fs-md);
+}
+.dir-reviews .dir-review-register.v-panel {
+    padding: 0.25rem;
+}
+.dir-reviews .dir-review-register-head,
+.dir-reviews .dir-review-register-row {
+    grid-template-columns: minmax(0, 1fr) 5.2rem 5.1rem;
+    gap: 0.3rem;
+    padding: 0.45rem;
+    font-size: var(--fs-xs);
+}
+.dir-reviews .dir-review-record-title {
+    gap: 0.35rem;
+}
+.dir-reviews .dir-review-record-title .v-icon-tile {
+    width: 1.6rem;
+    height: 1.6rem;
+}
+.dir-reviews .dir-review-record-title strong {
+    line-height: 1.3;
+    font-weight: 600;
+    font-size: var(--fs-sm);
+}
+.dir-reviews .dir-review-register-row > .dir-num {
+    white-space: normal;
+}
+.dir-reviews .dir-review-register-row > .dir-badge {
+    justify-self: end;
+}
+.dir-reviews .dir-review-inner.v-panel {
+    padding: 0.4rem;
+    gap: 0.3rem;
+}
+.ws-root .dir-reviews .dir-review-inner > .v-card-heading {
+    padding: 0.1rem 0.3rem;
+    align-items: center;
+}
+.dir-reviews .dir-review-inner h2 {
+    margin: 0;
+    line-height: 1.25;
+    font-size: var(--fs-lg);
+    font-weight: 650;
+    gap: 0.4rem;
+}
+.dir-reviews .dir-review-inner h2 .v-icon-tile {
+    width: 1.5rem;
+    height: 1.5rem;
+}
+.dir-reviews .dir-review-summary {
+    padding: 0.2rem 0.42rem 0.3rem 2.1rem;
+    font-size: var(--fs-md);
+    line-height: 1.42;
+}
+.dir-reviews .dir-review-content,
+.dir-reviews .dir-review-followup {
+    gap: 0.55rem;
+}
+.dir-reviews .dir-review-agenda-head,
+.dir-reviews .dir-review-agenda-row {
+    padding: 0.38rem 0.45rem;
+    gap: 0.45rem;
+}
+.dir-reviews .dir-review-agenda-row .dir-feed-main strong,
+.dir-reviews .dir-review-action .dir-feed-main strong {
+    font-size: var(--fs-md);
+}
+.dir-reviews .dir-review-followup {
+    align-items: stretch;
+    grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.16fr);
+}
+.dir-reviews .dir-review-followup-card {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.dir-reviews .dir-review-followup-list {
+    min-width: 0;
+}
+.dir-reviews .dir-review-decision,
+.dir-reviews .dir-review-action {
+    font-size: var(--fs-md);
+    padding: 0.48rem 0.35rem;
+}
+.dir-reviews .dir-review-action-form,
+.dir-reviews .dir-review-decision-form {
+    gap: 0.3rem;
+    padding: 0.45rem 0.25rem 0.15rem;
+}
+.dir-reviews .dir-review-action-form .dir-input,
+.dir-reviews .dir-review-decision-form .dir-input {
+    min-height: var(--control-h-sm);
+    height: var(--control-h-sm);
+    padding-inline: 0.45rem;
+    font-size: var(--fs-sm);
+    min-width: 0;
+}
+.dir-reviews .dir-review-action-form .dir-field {
+    gap: 0.2rem;
+}
+@container (min-width: 28rem) {
+    .dir-reviews .dir-review-action-form {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(
+                7.8rem,
+                1.05fr
+            ) auto;
+    }
+}
+@container (max-width: 1080px) {
+    .dir-reviews .dir-review-followup {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@container (max-width: 580px) {
+    .dir-reviews .dir-review-register-head,
+    .dir-reviews .dir-review-register-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .dir-reviews .dir-review-detail > .v-panel-head {
+        flex-wrap: wrap;
+    }
+    .dir-reviews .dir-review-detail > .v-panel-head h2 {
+        font-size: var(--fs-xl);
+    }
+    .dir-reviews .dir-review-detail > .v-panel-head > div:first-child {
+        padding-inline-start: 3.4rem;
+    }
+    .dir-reviews .dir-review-detail > .v-panel-head h2 .v-icon-tile {
+        width: 2.75rem;
+        height: 2.75rem;
+    }
+    .dir-reviews .dir-review-summary {
+        padding-inline-start: 0.42rem;
+    }
+}
+
+.dir-review-detail .dir-review-decision-form {
+    grid-template-columns: minmax(0, 1fr) auto;
+}
+.dir-review-detail .dir-review-decision-form .v-button {
+    justify-self: end;
+}
+@container (max-width: 16rem) {
+    .dir-review-detail .dir-review-decision-form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

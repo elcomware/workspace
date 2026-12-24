@@ -61,3 +61,13 @@ await test('annual table preserves calendar targets and differentiates null atta
     assert.match(annual, /<SegmentMeter/);
     assert.match(annual, /dir-annual-mobile-quarter-grid/);
 });
+
+await test('annual filters share a compact header and use the common dropdown', () => {
+    const annual = section('AnnualPlanSection');
+    const css = read('Modules/Strategy/resources/css/strategy-annual-plan.css');
+    assert.match(annual, /actions=\{[\s\S]*?className="dir-annual-filters"/);
+    assert.match(annual, /<Combobox[\s\S]*?onChange=\{setYear\}/);
+    assert.match(annual, /<Combobox[\s\S]*?onChange=\{setUnitFilter\}/);
+    assert.doesNotMatch(annual, /className="dir-chips"/);
+    assert.match(css, /dir-annual-filters/);
+});

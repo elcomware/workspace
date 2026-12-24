@@ -2,9 +2,21 @@ import '@Modules/Strategy/resources/css/strategy-kpis.css';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { router } from '@inertiajs/react';
-import { ChartLine, List, ListTree, Upload, X } from 'lucide-react';
+import {
+    ChartLine,
+    Coins,
+    Database,
+    Handshake,
+    ListTree,
+    Timer,
+    Upload,
+    Users,
+    Workflow,
+    X,
+} from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Button } from '@/components/design-system/Button';
+import { Combobox } from '@/components/design-system/Controls';
 import { Tree, TreeRow } from '@/components/design-system/CollapsibleTree';
 import {
     DataTable,
@@ -15,12 +27,28 @@ import { Panel } from '@/components/design-system/Panel';
 import { PersonAvatar } from '@/components/design-system/PersonAvatar';
 import { SplitPane } from '@/components/design-system/SplitPane';
 import { actionIcons } from '@/components/design-system/actionIcons';
-import { Segmented } from '@/components/design-system/charts';
+import { Segmented, SegmentMeter } from '@/components/design-system/charts';
 import { KpiDetailPanel } from './KpiDetailPanel';
 import { StatusPill } from './StatusPill';
 import { fmtNum, type DirectionData, type KpiItem } from './types';
 
 type KpiRow = Omit<KpiItem, 'id'> & { id: string; rawId: number };
+
+const indicatorIdentity = (row: KpiItem, data: DirectionData) => {
+    const perspective = data.objectives.find(
+        (objective) => objective.id === row.objectiveId,
+    )?.perspectiveCode;
+    if (row.direction === 'decrease')
+        return { Icon: Timer, workspace: 'operations' };
+    if (perspective === 'financial')
+        return { Icon: Coins, workspace: 'finance' };
+    if (perspective === 'customer')
+        return { Icon: Handshake, workspace: 'sales' };
+    if (perspective === 'learning') return { Icon: Users, workspace: 'people' };
+    if (perspective === 'internal')
+        return { Icon: Workflow, workspace: 'delivery' };
+    return { Icon: ChartLine, workspace: 'direction' };
+};
 
 export function KpisSection({
     data,
@@ -42,6 +70,8 @@ export function KpisSection({
     const cadence = (value: string) =>
         t(value.charAt(0).toUpperCase() + value.slice(1));
     const [csvOpen, setCsvOpen] = useState(false);
+    const [statusFilter, setStatusFilter] = useState('');
+    const [unitFilter, setUnitFilter] = useState('');
     const [csvText, setCsvText] = useState(
         'indicator,date,value,note\nPartner retention rate,2026-12-20,91,Year-end confirmed',
     );
@@ -51,10 +81,16 @@ export function KpisSection({
         return init;
     });
 
+    const filtered = data.kpis.filter(
+        (k) =>
+            (!statusFilter || k.status === statusFilter) &&
+            (!unitFilter || k.unit === unitFilter),
+    );
+    const visible = view === 'list' ? filtered : data.kpis;
     const selected =
-        data.kpis.find((k) => k.id === selectedId) ?? data.kpis[0] ?? null;
+        visible.find((k) => k.id === selectedId) ?? visible[0] ?? null;
 
-    const rows: KpiRow[] = data.kpis.map((k) => ({
+    const rows: KpiRow[] = filtered.map((k) => ({
         ...k,
         id: String(k.id),
         rawId: k.id,
@@ -65,42 +101,39 @@ export function KpisSection({
             key: 'name',
             label: t('Indicator'),
             value: (r) => r.name,
-            render: (r) => (
-                <button
-                    type="button"
-                    className="dt-link dir-kpi-select"
-                    aria-pressed={selected?.id === r.rawId}
-                    onClick={() => onSelectId(r.rawId)}
-                >
-                    <span className="dir-kpi-name">
-                        <span
-                            className="v-icon-tile is-sm"
-                            data-workspace={
-                                r.status === 'off_track'
-                                    ? 'sales'
-                                    : r.status === 'at_risk'
-                                      ? 'operations'
-                                      : 'delivery'
-                            }
-                        >
-                            <ChartLine size={15} aria-hidden="true" />
+            render: (r) => {
+                const { Icon, workspace } = indicatorIdentity(
+                    { ...r, id: r.rawId },
+                    data,
+                );
+                return (
+                    <button
+                        type="button"
+                        className="dt-link dir-kpi-select"
+                        aria-pressed={selected?.id === r.rawId}
+                        onClick={() => onSelectId(r.rawId)}
+                    >
+                        <span className="dir-kpi-name">
+                            <span
+                                className="v-icon-tile is-sm"
+                                data-workspace={workspace}
+                            >
+                                <Icon size={15} aria-hidden="true" />
+                            </span>
+                            <strong>{r.name}</strong>
                         </span>
-                        <strong>{r.name}</strong>
-                    </span>
-                    <span className="dir-cell-sub">
-                        <PersonAvatar
-                            id={r.ownerId ?? undefined}
-                            name={r.ownerName}
-                            size={18}
-                        />
-                        {r.objectiveTitle} · {cadence(r.cadence)}
-                    </span>
-                </button>
-            ),
+                    </button>
+                );
+            },
+        },
+        {
+            key: 'unit',
+            label: t('Measure'),
+            value: (r) => r.unit,
         },
         {
             key: 'unitName',
-            label: t('Unit'),
+            label: t('Business unit'),
             filter: true,
             hidden: true,
             value: (r) => r.unitName,
@@ -111,13 +144,32 @@ export function KpisSection({
             align: 'right',
             value: (r) => r.actual,
             render: (r) => (
-                <div className="dir-reading-cell">
-                    <strong className="dir-num">
-                        {fmtNum(formatter, r.actual, r.unit)}
-                    </strong>
-                    <small className="dir-cell-sub dir-num">
-                        {t('Target')} {fmtNum(formatter, r.target, r.unit)}
-                    </small>
+                <div className="dir-kpi-register-reading">
+                    <span className="dir-num">
+                        {fmtNum(formatter, r.actual)} /{' '}
+                        {fmtNum(formatter, r.target)}
+                    </span>
+                    {r.attainment !== null && Number.isFinite(r.attainment) && (
+                        <span
+                            className="dir-kpi-register-meter"
+                            title={t('Progress')}
+                        >
+                            <SegmentMeter
+                                continuous
+                                value={r.attainment}
+                                color={
+                                    r.status === 'off_track'
+                                        ? 'var(--danger)'
+                                        : r.status === 'at_risk'
+                                          ? 'var(--warning)'
+                                          : 'var(--success)'
+                                }
+                            />
+                            <small className="dir-num">
+                                {fmtNum(formatter, r.attainment, '%')}
+                            </small>
+                        </span>
+                    )}
                 </div>
             ),
         },
@@ -136,7 +188,6 @@ export function KpisSection({
         {
             key: 'status',
             label: t('Status'),
-            filter: true,
             value: (r) => r.status,
             render: (r) => <StatusPill status={r.status} />,
         },
@@ -206,7 +257,7 @@ export function KpisSection({
 
     const mobileCards = (
         <div className="dir-mobile-cards" aria-label={t('Indicators')}>
-            {data.kpis.map((k) => (
+            {filtered.map((k) => (
                 <button
                     key={k.id}
                     type="button"
@@ -242,81 +293,158 @@ export function KpisSection({
 
     return (
         <div className="dir-stack dir-kpi-workbench">
-            <div className="dir-toolbar">
-                <div className="dir-row-actions">
-                    <Segmented
-                        label={t('Indicator view')}
-                        value={view}
-                        onChange={onChangeView}
-                        items={[
-                            { id: 'list', label: t('Library'), icon: List },
-                            {
-                                id: 'tree',
-                                label: t('Driver tree'),
-                                icon: ListTree,
-                            },
-                        ]}
-                    />
-                    <HelpTip label={t('Key performance indicators')}>
-                        {t(
-                            'Select an indicator to view its trend and record a reading.',
-                        )}
-                    </HelpTip>
-                </div>
-                {data.canManage && (
-                    <Button onClick={() => setCsvOpen(true)}>
-                        <Upload size={14} /> {t('Import CSV')}
-                    </Button>
-                )}
-            </div>
-
             <SplitPane
                 id="direction-kpis"
-                defaultSize={50}
+                defaultSize={53}
                 min={36}
                 max={70}
                 stackBelow={760}
                 startLabel={t('Indicator library')}
                 endLabel={t('Indicator detail')}
                 start={
-                    view === 'list' ? (
-                        <>
-                            <div className="dir-desktop-table">
-                                <DataTable<KpiRow>
-                                    id="direction-kpis-table-v2"
-                                    title={t('Indicator library')}
-                                    pageSize={10}
-                                    rows={rows}
-                                    columns={columns}
-                                    empty={t(
-                                        'No indicators configured for this plan.',
-                                    )}
-                                    actions={(r) => [
+                    <div className="dir-kpi-library">
+                        <div className="dir-toolbar">
+                            <div className="dir-row-actions">
+                                <Segmented
+                                    label={t('Indicator view')}
+                                    value={view}
+                                    onChange={onChangeView}
+                                    items={[
                                         {
-                                            label: t('Inspect trend'),
-                                            icon: actionIcons.chart,
-                                            run: () => onSelectId(r.rawId),
+                                            id: 'list',
+                                            label: t('Library'),
+                                            icon: Database,
+                                        },
+                                        {
+                                            id: 'tree',
+                                            label: t('Driver tree'),
+                                            icon: ListTree,
                                         },
                                     ]}
                                 />
+                                <HelpTip
+                                    label={t('Key performance indicators')}
+                                >
+                                    {t(
+                                        'Select an indicator to view its trend and record a reading.',
+                                    )}
+                                </HelpTip>
                             </div>
-                            {mobileCards}
-                        </>
-                    ) : (
-                        <Panel
-                            title={t('Indicator driver tree')}
-                            description={t(
-                                'How operational indicators roll up into headline outcomes.',
+                            {data.canManage && (
+                                <Button onClick={() => setCsvOpen(true)}>
+                                    <Upload size={14} /> {t('Import CSV')}
+                                </Button>
                             )}
-                        >
-                            <Tree
-                                label={t('Indicator driver tree')}
-                                className="dir-tree"
+                        </div>
+                        {view === 'list' ? (
+                            <>
+                                <div className="dir-kpi-filters">
+                                    <span className="dir-kpi-filter">
+                                        <span>{t('Status')}</span>
+                                        <Combobox
+                                            label={t('Status')}
+                                            value={statusFilter || 'all'}
+                                            onChange={(value) =>
+                                                setStatusFilter(
+                                                    value === 'all'
+                                                        ? ''
+                                                        : value,
+                                                )
+                                            }
+                                            options={[
+                                                {
+                                                    value: 'all',
+                                                    label: t('All'),
+                                                },
+                                                {
+                                                    value: 'on_track',
+                                                    label: t('On track'),
+                                                },
+                                                {
+                                                    value: 'at_risk',
+                                                    label: t('At risk'),
+                                                },
+                                                {
+                                                    value: 'off_track',
+                                                    label: t('Off track'),
+                                                },
+                                                {
+                                                    value: 'missing',
+                                                    label: t('No data'),
+                                                },
+                                            ]}
+                                        />
+                                    </span>
+                                    <span className="dir-kpi-filter">
+                                        <span>{t('Measure')}</span>
+                                        <Combobox
+                                            label={t('Measure')}
+                                            value={unitFilter || 'all'}
+                                            onChange={(value) =>
+                                                setUnitFilter(
+                                                    value === 'all'
+                                                        ? ''
+                                                        : value,
+                                                )
+                                            }
+                                            options={[
+                                                {
+                                                    value: 'all',
+                                                    label: t('All'),
+                                                },
+                                                ...[
+                                                    ...new Set(
+                                                        data.kpis.map(
+                                                            (k) => k.unit,
+                                                        ),
+                                                    ),
+                                                ]
+                                                    .filter(Boolean)
+                                                    .map((unit) => ({
+                                                        value: unit,
+                                                        label: unit,
+                                                    })),
+                                            ]}
+                                        />
+                                    </span>
+                                </div>
+                                <div className="dir-desktop-table">
+                                    <DataTable<KpiRow>
+                                        id="direction-kpis-table-v2"
+                                        title={t('Indicators')}
+                                        pageSize={10}
+                                        rows={rows}
+                                        columns={columns}
+                                        empty={t(
+                                            'No indicators configured for this plan.',
+                                        )}
+                                        actions={(r) => [
+                                            {
+                                                label: t('Inspect trend'),
+                                                icon: actionIcons.chart,
+                                                run: () => onSelectId(r.rawId),
+                                            },
+                                        ]}
+                                    />
+                                </div>
+                                {mobileCards}
+                            </>
+                        ) : (
+                            <Panel
+                                title={t('Indicator driver tree')}
+                                description={t(
+                                    'How operational indicators roll up into headline outcomes.',
+                                )}
                             >
-                                {renderBranch(null, 0)}
-                            </Tree>
-                        </Panel>
-                    )
+                                <Tree
+                                    label={t('Indicator driver tree')}
+                                    className="dir-tree"
+                                >
+                                    {renderBranch(null, 0)}
+                                </Tree>
+                            </Panel>
+                        )}
+                    </div>
                 }
                 end={
                     selected ? (

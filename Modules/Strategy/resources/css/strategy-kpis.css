@@ -135,3 +135,191 @@
         grid-column: 2 / -1;
     }
 }
+
+/* The approved library/inspector composition prioritises the real register,
+   preserving the shared table tooling and its row action menu. */
+.dir-kpi-library {
+    display: grid;
+    gap: 0.55rem;
+    min-width: 0;
+}
+.dir-kpi-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+}
+.dir-kpi-library .dir-toolbar {
+    padding-inline: 0;
+}
+.dir-kpi-register-reading {
+    display: grid;
+    gap: 0.2rem;
+    min-width: 5rem;
+    align-items: center;
+}
+.dir-kpi-register-reading > span:first-child {
+    white-space: nowrap;
+}
+.dir-kpi-register-meter {
+    display: grid;
+    grid-template-columns: minmax(2.2rem, 1fr) auto;
+    align-items: center;
+    gap: 0.35rem;
+}
+.dir-kpi-register-meter .vz-segs {
+    min-width: 0;
+}
+.dir-kpi-workbench .ew-table table :is(td, th) .dir-kpi-name {
+    min-height: 2rem;
+}
+.dir-kpi-summary {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: stretch;
+    background: var(--canvas);
+    box-shadow: var(--cut-well);
+    border-radius: var(--r-sm);
+    padding: 0.2rem;
+}
+.dir-kpi-metrics,
+.dir-kpi-thresholds {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+}
+.dir-kpi-thresholds {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.dir-kpi-summary .dir-stat-mini {
+    align-content: center;
+    padding: 0.35rem;
+}
+.dir-kpi-summary .dir-stat-mini + .dir-stat-mini,
+.dir-kpi-thresholds {
+    border-inline-start: 1px solid
+        color-mix(in srgb, var(--quiet) 25%, transparent);
+}
+.dir-kpi-definitions {
+    margin: 0;
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-frame);
+    padding-inline: 0.45rem;
+}
+.dir-kpi-definitions > div {
+    display: grid;
+    grid-template-columns: minmax(6rem, 0.8fr) minmax(0, 2.2fr);
+    gap: 0.55rem;
+    align-items: start;
+    padding-block: 0.4rem;
+}
+.dir-kpi-definitions > div + div {
+    box-shadow: var(--cut-top);
+}
+.dir-kpi-definitions dt,
+.dir-kpi-source-heading,
+.dir-kpi-history-date {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+.dir-kpi-definitions dt {
+    font-weight: 600;
+}
+.dir-kpi-definitions dt svg,
+.dir-kpi-history-date svg {
+    flex: none;
+    color: var(--quiet);
+}
+.dir-kpi-definitions dd {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.dir-kpi-source-heading {
+    flex-wrap: wrap;
+}
+.dir-kpi-source-heading > div {
+    flex: 1;
+    min-width: 6rem;
+}
+.dir-kpi-history-table {
+    border-collapse: collapse;
+    width: 100%;
+    table-layout: fixed;
+    text-align: start;
+}
+.dir-kpi-history-table :is(th, td) {
+    padding: 0.35rem 0.4rem;
+    overflow-wrap: anywhere;
+    vertical-align: top;
+    text-align: start;
+}
+.dir-kpi-history-table thead {
+    background: var(--canvas);
+}
+.dir-kpi-history-table th {
+    font-size: var(--fs-xs);
+    font-weight: 600;
+}
+.dir-kpi-history-table th:first-child {
+    width: 29%;
+}
+.dir-kpi-history-table th:nth-child(2) {
+    width: 22%;
+}
+.dir-kpi-history-table tbody tr {
+    box-shadow: var(--cut-top);
+}
+@container (max-width: 31rem) {
+    .dir-kpi-summary {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .dir-kpi-thresholds {
+        box-shadow: var(--cut-top);
+        border-inline-start: 0;
+    }
+}
+
+.dir-kpi-filter {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.4rem;
+    align-items: center;
+    min-width: 0;
+    font-size: var(--fs-sm);
+    color: var(--quiet);
+}
+.dir-root .dir-kpi-workbench .dir-kpi-inspector > .v-panel-head.v-card-heading {
+    align-items: center;
+    padding: 0.4rem 0.55rem;
+}
+.dir-root
+    .dir-kpi-workbench
+    .dir-kpi-inspector
+    > .v-panel-head
+    > div:first-child {
+    position: relative;
+    padding-inline-start: 3rem;
+    min-height: 2.65rem;
+    display: grid;
+    align-content: center;
+    gap: 0.15rem;
+}
+.dir-root
+    .dir-kpi-workbench
+    .dir-kpi-inspector
+    > .v-panel-head
+    h2
+    .v-icon-tile {
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-start: 50%;
+    transform: translateY(-50%);
+}
+.dir-root .dir-kpi-workbench .dir-kpi-inspector > .v-panel-head p {
+    margin: 0;
+}
+@media (max-width: 500px) {
+    .dir-kpi-filter {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.15rem;
+    }
+}

@@ -55,6 +55,38 @@ type Arrow = {
     tone: string;
 };
 
+type MapPoint = [number, number];
+
+/** Rounded orthogonal routes, with the radius clamped to each real segment. */
+function roundedRoute(points: MapPoint[], radius = 14): string {
+    const path = points.filter(
+        (point, i) =>
+            i === 0 ||
+            Math.hypot(
+                point[0] - points[i - 1][0],
+                point[1] - points[i - 1][1],
+            ) > 0.1,
+    );
+    const xy = (point: MapPoint) => point.map((v) => v.toFixed(1)).join(' ');
+    let d = `M ${xy(path[0])}`;
+    for (let i = 1; i < path.length - 1; i++) {
+        const [prev, cur, next] = [path[i - 1], path[i], path[i + 1]];
+        const before = Math.hypot(cur[0] - prev[0], cur[1] - prev[1]);
+        const after = Math.hypot(next[0] - cur[0], next[1] - cur[1]);
+        const r = Math.min(radius, before / 2, after / 2);
+        const entry: MapPoint = [
+            cur[0] + (prev[0] - cur[0]) * (r / before),
+            cur[1] + (prev[1] - cur[1]) * (r / before),
+        ];
+        const exit: MapPoint = [
+            cur[0] + (next[0] - cur[0]) * (r / after),
+            cur[1] + (next[1] - cur[1]) * (r / after),
+        ];
+        d += ` L ${xy(entry)} Q ${xy(cur)} ${xy(exit)}`;
+    }
+    return `${d} L ${xy(path[path.length - 1])}`;
+}
+
 const perspectiveDesign: Record<
     string,
     { icon: LucideIcon; workspace: string }
@@ -198,11 +230,38 @@ export function StrategyMapSection({
             if (bandDiff > 1) {
                 // Multi-band jumps use the reserved bypass lane. If a node has
                 // a sibling beside it, leave via its band gutter instead.
-                const laneX = rootBox.width - 8 - (laneIdx % 3) * 8;
-                laneIdx++;
                 const upward = a.top > b.top;
                 const sourceRight = rightmost(a, src?.perspectiveId ?? null);
                 const targetRight = rightmost(b, dst?.perspectiveId ?? null);
+                // A clear bypass can enter the target from the facing edge,
+                // rather than turning sideways into the card. Reserve the
+                // last lane strictly outside all intervening card rectangles.
+                const occupiedRight =
+                    Math.max(
+                        a.right,
+                        ...data.objectives.flatMap((obj) => {
+                            const index =
+                                bandOrder.get(obj.perspectiveId ?? -1) ?? 0;
+                            if (
+                                index <= Math.min(srcBand, dstBand) ||
+                                index >= Math.max(srcBand, dstBand)
+                            )
+                                return [];
+                            const box =
+                                nodeRefs.current[
+                                    obj.id
+                                ]?.getBoundingClientRect();
+                            return box ? [box.right] : [];
+                        }),
+                    ) - rootBox.left;
+                const arrivalX =
+                    b.right - rootBox.left - 24 - (laneIdx % 3) * 8;
+                const bottomEntry =
+                    targetRight && arrivalX > occupiedRight + 12;
+                const laneX = bottomEntry
+                    ? arrivalX
+                    : rootBox.width - 10 - (laneIdx % 3) * 8;
+                laneIdx++;
                 const sourceBandBox =
                     bandRefs.current[
                         src?.perspectiveId ?? -1
@@ -221,11 +280,12 @@ export function StrategyMapSection({
                         : upward
                           ? a.top
                           : a.bottom) - rootBox.top;
-                const bx =
-                    (targetRight ? b.right : b.left + b.width / 2) -
-                    rootBox.left;
+                const bx = bottomEntry
+                    ? laneX
+                    : (targetRight ? b.right : b.left + b.width / 2) -
+                      rootBox.left;
                 const by =
-                    (targetRight
+                    (targetRight && !bottomEntry
                         ? b.top + b.height / 2
                         : upward
                           ? b.bottom
@@ -235,14 +295,23 @@ export function StrategyMapSection({
                     : (upward
                           ? sourceBandBox.top - 6
                           : sourceBandBox.bottom + 6) - rootBox.top;
-                const ty = targetRight
-                    ? by
-                    : (upward
-                          ? targetBandBox.bottom + 6
-                          : targetBandBox.top - 6) - rootBox.top;
-                const r = Math.min(7, Math.abs(ty - sy) / 3);
-                const dirY = ty < sy ? -1 : 1;
-                d = `M ${ax.toFixed(1)} ${ay.toFixed(1)} L ${ax.toFixed(1)} ${sy.toFixed(1)} L ${(laneX - r).toFixed(1)} ${sy.toFixed(1)} Q ${laneX.toFixed(1)} ${sy.toFixed(1)} ${laneX.toFixed(1)} ${(sy + dirY * r).toFixed(1)} L ${laneX.toFixed(1)} ${(ty - dirY * r).toFixed(1)} Q ${laneX.toFixed(1)} ${ty.toFixed(1)} ${(laneX - r).toFixed(1)} ${ty.toFixed(1)} L ${bx.toFixed(1)} ${ty.toFixed(1)} L ${bx.toFixed(1)} ${by.toFixed(1)}`;
+                const ty =
+                    targetRight && !bottomEntry
+                        ? by
+                        : (upward
+                              ? targetBandBox.bottom + 6
+                              : targetBandBox.top - 6) - rootBox.top;
+                d = roundedRoute(
+                    [
+                        [ax, ay],
+                        [ax, sy],
+                        [laneX, sy],
+                        [laneX, ty],
+                        [bx, ty],
+                        [bx, by],
+                    ],
+                    26,
+                );
             } else if (bandDiff === 0) {
                 // Neighbouring nodes link directly; longer links remain in the
                 // gutter rather than passing over an intervening node.
@@ -275,10 +344,16 @@ export function StrategyMapSection({
                     const ay = a.top - rootBox.top;
                     const by = b.top - rootBox.top;
                     const top = Math.min(ay, by) - 9;
-                    d = `M ${ax.toFixed(1)} ${ay.toFixed(1)} L ${ax.toFixed(1)} ${top.toFixed(1)} L ${bx.toFixed(1)} ${top.toFixed(1)} L ${bx.toFixed(1)} ${by.toFixed(1)}`;
+                    d = roundedRoute([
+                        [ax, ay],
+                        [ax, top],
+                        [bx, top],
+                        [bx, by],
+                    ]);
                 }
             } else {
-                // Adjacent bands: orthogonal rounded connector strictly inside the 2.25rem gutter between bands!
+                // Adjacent bands: round elbows in the actual free space
+                // between cards, never a broad diagonal over a lane.
                 const upward = a.top > b.top + 8;
                 const ax = a.left - rootBox.left + a.width / 2 + jitter;
                 const bx = b.left - rootBox.left + b.width / 2;
@@ -288,8 +363,16 @@ export function StrategyMapSection({
                 const by = upward
                     ? b.bottom - rootBox.top
                     : b.top - rootBox.top;
-                const midY = (ay + by) / 2;
-                d = `M ${ax.toFixed(1)} ${ay.toFixed(1)} C ${ax.toFixed(1)} ${midY.toFixed(1)}, ${bx.toFixed(1)} ${midY.toFixed(1)}, ${bx.toFixed(1)} ${by.toFixed(1)}`;
+                const midY = (ay + by) / 2 + (idx % 2 ? 4 : -4);
+                d = roundedRoute(
+                    [
+                        [ax, ay],
+                        [ax, midY],
+                        [bx, midY],
+                        [bx, by],
+                    ],
+                    22,
+                );
             }
 
             next.push({
@@ -445,7 +528,7 @@ export function StrategyMapSection({
                             >
                                 <path
                                     d="M 0 1 L 10 5 L 0 9 z"
-                                    fill="var(--quiet)"
+                                    fill="var(--strategy-map-connector)"
                                 />
                             </marker>
                             <marker
@@ -508,15 +591,17 @@ export function StrategyMapSection({
                                     stroke={
                                         highlighted
                                             ? arrow.tone
-                                            : 'var(--quiet)'
+                                            : 'var(--strategy-map-connector)'
                                     }
-                                    strokeWidth={highlighted ? 2.6 : 1.7}
+                                    strokeWidth={highlighted ? 3 : 2.5}
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
                                     strokeOpacity={
                                         dimmed
                                             ? 0.16
                                             : highlighted
                                               ? 0.95
-                                              : 0.65
+                                              : 0.94
                                     }
                                     markerEnd={
                                         !highlighted

@@ -165,7 +165,9 @@ export function OkrDetailPanel({
                     <span className={'v-icon-tile ' + objectiveTone}>
                         <ObjectiveIcon size={19} aria-hidden />
                     </span>
-                    {objective.title}
+                    <span className="okr-objective-title">
+                        {objective.title}
+                    </span>
                 </>
             }
             description={`${perspectiveLabel(objective.perspectiveCode, objective.perspectiveName, t)} · ${objectiveLevel} · ${objective.period.replace(/^FY/i, '')}`}
@@ -382,7 +384,7 @@ export function OkrDetailPanel({
                                     </div>
                                     <small className="okr-kr-values">
                                         <span>
-                                            {t('Starting value')}:{' '}
+                                            {t('Start')}:{' '}
                                             {fmtNum(
                                                 formatter,
                                                 kr.baseline,
@@ -390,7 +392,7 @@ export function OkrDetailPanel({
                                             )}
                                         </span>
                                         <span>
-                                            {t('Target value')}:{' '}
+                                            {t('Target')}:{' '}
                                             {fmtNum(
                                                 formatter,
                                                 kr.target,
@@ -398,7 +400,7 @@ export function OkrDetailPanel({
                                             )}
                                         </span>
                                         <span>
-                                            {t('Current value')}:{' '}
+                                            {t('Actual')}:{' '}
                                             <b>
                                                 {fmtNum(
                                                     formatter,

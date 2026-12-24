@@ -1,7 +1,15 @@
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { router } from '@inertiajs/react';
-import { ChartLine, ClipboardList, Settings2 } from 'lucide-react';
+import {
+    Calculator,
+    CalendarDays,
+    ChartLine,
+    ClipboardList,
+    Database,
+    FileText,
+    Pencil,
+} from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/design-system/Button';
 import { DateField } from '@/components/design-system/DateField';
@@ -63,6 +71,15 @@ export function KpiDetailPanel({
                 date <= window.end,
         );
     const manualAvailable = Boolean(date) && date <= data.today && !automated;
+    const activeSource =
+        sourceWindows.find(
+            (window) => window.start <= date && date <= window.end,
+        ) ??
+        sourceWindows.find(
+            (window) =>
+                window.reducer === 'ratio' &&
+                window.start.slice(0, 4) === date.slice(0, 4),
+        );
     const changeDate = (next: string) => {
         setDate(next);
         setValue('');
@@ -97,7 +114,9 @@ export function KpiDetailPanel({
             aria-label={t('Indicator details')}
             title={
                 <span className="dir-kpi-name">
-                    <ChartLine size={19} aria-hidden="true" />
+                    <span className="v-icon-tile" data-workspace="direction">
+                        <ChartLine size={19} aria-hidden="true" />
+                    </span>
                     {kpi.name}
                 </span>
             }
@@ -122,13 +141,13 @@ export function KpiDetailPanel({
 
             <div className="dir-kpi-summary">
                 <div className="dir-kpi-metrics">
-                    <div className="dir-well dir-stat-mini">
+                    <div className="dir-stat-mini">
                         <small>{t('Actual')}</small>
                         <strong className="dir-num">
                             {fmtNum(formatter, kpi.actual, kpi.unit)}
                         </strong>
                     </div>
-                    <div className="dir-well dir-stat-mini">
+                    <div className="dir-stat-mini">
                         <small>{t('Target')}</small>
                         <strong className="dir-num">
                             {fmtNum(formatter, kpi.target, kpi.unit)}
@@ -136,19 +155,19 @@ export function KpiDetailPanel({
                     </div>
                 </div>
                 <div className="dir-kpi-thresholds">
-                    <div className="dir-well dir-stat-mini">
+                    <div className="dir-stat-mini">
                         <small>{t('On track')}</small>
                         <strong className="dir-num is-ok">
                             {fmtNum(formatter, kpi.thresholdGreen, kpi.unit)}
                         </strong>
                     </div>
-                    <div className="dir-well dir-stat-mini">
+                    <div className="dir-stat-mini">
                         <small>{t('At risk')}</small>
                         <strong className="dir-num is-warn">
                             {fmtNum(formatter, kpi.thresholdAmber, kpi.unit)}
                         </strong>
                     </div>
-                    <div className="dir-well dir-stat-mini">
+                    <div className="dir-stat-mini">
                         <small>{t('Off track')}</small>
                         <strong className="dir-num is-bad">
                             {fmtNum(formatter, kpi.thresholdRed, kpi.unit)}
@@ -157,29 +176,42 @@ export function KpiDetailPanel({
                 </div>
             </div>
 
-            {kpi.definition && <p className="dir-muted">{kpi.definition}</p>}
-            {kpi.formula && (
-                <div className="dir-well dir-formula">
-                    <span className="dir-eyebrow">
-                        {t('How it is calculated')}
-                        <HelpTip label={t('Indicator formula')}>
-                            {t(
-                                'Keep calculations consistent so readings stay comparable.',
-                            )}
-                        </HelpTip>
-                    </span>
-                    <code>{kpi.formula}</code>
-                </div>
+            {(kpi.definition || kpi.formula) && (
+                <dl className="dir-kpi-definitions">
+                    {kpi.definition && (
+                        <div>
+                            <dt>
+                                <FileText size={15} aria-hidden="true" />
+                                {t('Measure')}
+                            </dt>
+                            <dd>{kpi.definition}</dd>
+                        </div>
+                    )}
+                    {kpi.formula && (
+                        <div>
+                            <dt>
+                                <Calculator size={15} aria-hidden="true" />
+                                {t('Calculation')}
+                                <HelpTip label={t('Indicator formula')}>
+                                    {t(
+                                        'Keep calculations consistent so readings stay comparable.',
+                                    )}
+                                </HelpTip>
+                            </dt>
+                            <dd>{kpi.formula}</dd>
+                        </div>
+                    )}
+                </dl>
             )}
 
             <div className="dir-kpi-section">
                 <h3 className="dir-kpi-section-heading v-card-heading">
                     <ChartLine size={16} aria-hidden="true" />
-                    {t('Inspect trend')}
+                    {t('Inspect trend')} <small>({kpi.unit})</small>
                 </h3>
                 {series.length > 0 ? (
                     <Chart
-                        kind="area"
+                        kind="line"
                         label={t(
                             ':indicator recorded readings compared with target',
                             { indicator: kpi.name },
@@ -189,10 +221,15 @@ export function KpiDetailPanel({
                         fitLabels
                         series={[
                             { name: t('Actual'), values, tone: 1 },
-                            { name: t('Target'), values: targets, tone: 3 },
+                            {
+                                name: t('Target'),
+                                values: targets,
+                                tone: 3,
+                                reference: true,
+                            },
                         ]}
                         unit={kpi.unit}
-                        height={145}
+                        height={190}
                     />
                 ) : (
                     <p className="dir-muted">
@@ -201,87 +238,94 @@ export function KpiDetailPanel({
                 )}
             </div>
 
-            {(canConfigure || sourceWindows.length > 0) && (
-                <div className="dir-kpi-section">
-                    <h3 className="dir-kpi-section-heading v-card-heading">
-                        <Settings2 size={16} aria-hidden="true" />
-                        {t('Reporting windows')}
-                        <HelpTip label={t('Reporting windows')}>
-                            {t(
-                                'Closed windows with missing evidence leave the result unreported. Open windows are provisional.',
-                            )}
-                        </HelpTip>
-                    </h3>
-                    {canConfigure && (
-                        <div className="dir-stack-sm">
-                            {!configure && (
-                                <Button
-                                    size="sm"
-                                    onClick={() => setConfigure(true)}
-                                >
-                                    {t('Configure reporting source')}
-                                </Button>
-                            )}
-                            {configure && (
-                                <IndicatorSourceForm
-                                    key={kpi.id}
-                                    kpi={kpi}
-                                    base={base}
-                                    onClose={() => setConfigure(false)}
-                                />
-                            )}
-                        </div>
-                    )}
-                    {sourceWindows.length > 0 && (
-                        <div className="dir-spark-wrap">
-                            {sourceWindows
-                                .slice(-6)
-                                .reverse()
-                                .map((window) => (
-                                    <div
-                                        key={window.id}
-                                        className="dir-well dir-stack"
-                                    >
-                                        <div className="dir-spark-meta">
-                                            <b>{sourceLabel(window.source)}</b>
-                                            <span className="dir-num">
-                                                {window.end > data.today
-                                                    ? t('Open window')
-                                                    : fmtNum(
-                                                          formatter,
-                                                          window.actual,
-                                                          kpi.unit,
-                                                      )}
-                                            </span>
-                                        </div>
-                                        <small>
-                                            {fmtDate(formatter, window.start)} –{' '}
-                                            {fmtDate(formatter, window.end)}
-                                        </small>
-                                        <small>
-                                            {t(
-                                                window.source === 'contribution'
-                                                    ? ':received / :expected validated'
-                                                    : ':received / :expected recorded',
-                                                {
-                                                    received: window.received,
-                                                    expected: window.expected,
-                                                },
-                                            )}
-                                            {' · '}
-                                            {t('Pending')}: {window.pending}
-                                            {' · '}
-                                            {t('Returned')}: {window.returned}
-                                            {window.overdue && (
-                                                <> · {t('Overdue')}</>
-                                            )}
-                                        </small>
-                                    </div>
-                                ))}
-                        </div>
+            <div className="dir-kpi-section">
+                <div className="dir-kpi-source-heading">
+                    <span
+                        className="v-icon-tile is-sm"
+                        data-workspace="direction"
+                    >
+                        <Database size={16} aria-hidden="true" />
+                    </span>
+                    <div>
+                        <h3 className="dir-kpi-section-heading">
+                            {t('Source')}
+                            <HelpTip label={t('Reporting windows')}>
+                                {t(
+                                    'Closed windows with missing evidence leave the result unreported. Open windows are provisional.',
+                                )}
+                            </HelpTip>
+                        </h3>
+                        <small>
+                            {sourceLabel(activeSource?.source ?? 'manual')}
+                        </small>
+                    </div>
+                    {canConfigure && !configure && (
+                        <Button size="sm" onClick={() => setConfigure(true)}>
+                            <Pencil size={14} aria-hidden="true" />{' '}
+                            {t('Configure reporting source')}
+                        </Button>
                     )}
                 </div>
-            )}
+                {canConfigure && configure && (
+                    <IndicatorSourceForm
+                        key={kpi.id}
+                        kpi={kpi}
+                        base={base}
+                        onClose={() => setConfigure(false)}
+                    />
+                )}
+                {sourceWindows.length > 0 && (
+                    <div className="dir-spark-wrap">
+                        <h3 className="dir-kpi-section-heading">
+                            {t('Reporting windows')}
+                        </h3>
+                        {sourceWindows
+                            .slice(-6)
+                            .reverse()
+                            .map((window) => (
+                                <div
+                                    key={window.id}
+                                    className="dir-well dir-stack"
+                                >
+                                    <div className="dir-spark-meta">
+                                        <b>{sourceLabel(window.source)}</b>
+                                        <span className="dir-num">
+                                            {window.end > data.today
+                                                ? t('Open window')
+                                                : fmtNum(
+                                                      formatter,
+                                                      window.actual,
+                                                      kpi.unit,
+                                                  )}
+                                        </span>
+                                    </div>
+                                    <small>
+                                        {fmtDate(formatter, window.start)} –{' '}
+                                        {fmtDate(formatter, window.end)}
+                                    </small>
+                                    <small>
+                                        {t(
+                                            window.source === 'contribution'
+                                                ? ':received / :expected validated'
+                                                : ':received / :expected recorded',
+                                            {
+                                                received: window.received,
+                                                expected: window.expected,
+                                            },
+                                        )}
+                                        {' · '}
+                                        {t('Pending')}: {window.pending}
+                                        {' · '}
+                                        {t('Returned')}: {window.returned}
+                                        {window.overdue && (
+                                            <> · {t('Overdue')}</>
+                                        )}
+                                    </small>
+                                </div>
+                            ))}
+                    </div>
+                )}
+            </div>
 
             {canRecord && (
                 <form
@@ -324,14 +368,21 @@ export function KpiDetailPanel({
                     </div>
                     {manualAvailable ? (
                         <>
-                            <input
-                                aria-label={t('Source or verification note…')}
-                                className="dir-input"
-                                required
-                                placeholder={t('Source or verification note…')}
-                                value={note}
-                                onChange={(e) => setNote(e.target.value)}
-                            />
+                            <label className="dir-field">
+                                {t('Note')}
+                                <input
+                                    aria-label={t(
+                                        'Source or verification note…',
+                                    )}
+                                    className="dir-input"
+                                    required
+                                    placeholder={t(
+                                        'Source or verification note…',
+                                    )}
+                                    value={note}
+                                    onChange={(e) => setNote(e.target.value)}
+                                />
+                            </label>
                             <Button type="submit" variant="primary" size="sm">
                                 {t('Save reading')}
                             </Button>
@@ -356,22 +407,48 @@ export function KpiDetailPanel({
                         <ClipboardList size={16} aria-hidden="true" />
                         {t('Latest readings')}
                     </h3>
-                    {series
-                        .slice(-4)
-                        .reverse()
-                        .map((m) => (
-                            <div key={m.id} className="dir-spark-meta">
-                                <span className="dir-num">
-                                    <b>
-                                        {fmtNum(formatter, m.value, kpi.unit)}
-                                    </b>
-                                </span>
-                                <span>
-                                    {fmtDate(formatter, m.date)} ·{' '}
-                                    {m.by ?? sourceLabel(m.source)}
-                                </span>
-                            </div>
-                        ))}
+                    <table className="dir-kpi-history-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">{t('Period end')}</th>
+                                <th scope="col">{t('Reading value')}</th>
+                                <th scope="col">{t('Note')}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {series
+                                .slice(-4)
+                                .reverse()
+                                .map((m) => (
+                                    <tr key={m.id}>
+                                        <td>
+                                            <span className="dir-kpi-history-date">
+                                                <CalendarDays
+                                                    size={14}
+                                                    aria-hidden="true"
+                                                />
+                                                {fmtDate(formatter, m.date)}
+                                            </span>
+                                        </td>
+                                        <td className="dir-num">
+                                            <b>
+                                                {fmtNum(
+                                                    formatter,
+                                                    m.value,
+                                                    kpi.unit,
+                                                )}
+                                            </b>
+                                        </td>
+                                        <td>
+                                            <div>{m.note || '—'}</div>
+                                            <small>
+                                                {m.by ?? sourceLabel(m.source)}
+                                            </small>
+                                        </td>
+                                    </tr>
+                                ))}
+                        </tbody>
+                    </table>
                 </div>
             )}
         </Panel>

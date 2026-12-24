@@ -3,10 +3,12 @@ import { useT } from '@/lib/i18n';
 import '@Modules/Strategy/resources/css/strategy-initiatives.css';
 import { router } from '@inertiajs/react';
 import {
-    FolderKanban,
     Rocket,
-    CircleCheck,
-    AlertTriangle,
+    Accessibility,
+    GraduationCap,
+    RadioTower,
+    UsersRound,
+    Layers,
     Grid2x2,
     List,
     Plus,
@@ -141,54 +143,67 @@ export function InitiativesSection({
           )
         : data.initiatives;
 
+    const objectiveById = new Map(
+        data.objectives.map((objective) => [objective.id, objective]),
+    );
+    const initiativeVisual = (row: InitRow) => {
+        const objective = objectiveById.get(row.objectiveId);
+        switch (objective?.perspectiveCode) {
+            case 'learning':
+                return { Icon: GraduationCap, workspace: 'publishing' };
+            case 'process':
+                return { Icon: RadioTower, workspace: 'governance' };
+            case 'financial':
+                return { Icon: Layers, workspace: 'finance' };
+            case 'customer':
+                if (row.projectId)
+                    return { Icon: Rocket, workspace: 'operations' };
+                if (objective.level === 'team')
+                    return { Icon: UsersRound, workspace: 'people' };
+                return { Icon: Accessibility, workspace: 'finance' };
+            default:
+                return { Icon: Rocket, workspace: 'operations' };
+        }
+    };
+
     const columns: DataColumn<InitRow>[] = [
         {
             key: 'title',
             label: t('Initiative'),
             value: (r) => r.title,
-            render: (r) => (
-                <button
-                    type="button"
-                    className="dt-link dir-initiative-link"
-                    aria-current={selected?.id === r.rawId ? true : undefined}
-                    onClick={() => onSelectId(r.rawId)}
-                >
-                    <span className="dir-initiative-record">
-                        <span
-                            className="v-icon-tile is-sm"
-                            data-workspace={
-                                r.health === 'completed'
-                                    ? 'finance'
-                                    : r.health === 'off_track'
-                                      ? 'sales'
-                                      : r.health === 'at_risk'
-                                        ? 'operations'
-                                        : 'delivery'
-                            }
-                        >
-                            {r.health === 'completed' ? (
-                                <CircleCheck size={16} aria-hidden />
-                            ) : r.health === 'at_risk' ||
-                              r.health === 'off_track' ? (
-                                <AlertTriangle size={16} aria-hidden />
-                            ) : (
-                                <Rocket size={16} aria-hidden />
-                            )}
+            render: (r) => {
+                const { Icon, workspace } = initiativeVisual(r);
+                return (
+                    <button
+                        type="button"
+                        className="dt-link dir-initiative-link"
+                        aria-current={
+                            selected?.id === r.rawId ? true : undefined
+                        }
+                        onClick={() => onSelectId(r.rawId)}
+                    >
+                        <span className="dir-initiative-record">
+                            <span
+                                className="v-icon-tile dir-initiative-icon"
+                                data-workspace={workspace}
+                            >
+                                <Icon size={23} aria-hidden />
+                            </span>
+                            <span className="dir-initiative-copy">
+                                <strong>{r.title}</strong>
+                                <small className="dir-cell-sub">
+                                    {r.objectiveTitle}
+                                </small>
+                            </span>
+                            <PersonAvatar
+                                id={r.ownerId}
+                                name={r.ownerName}
+                                size={29}
+                            />
                         </span>
-                        <span className="dir-initiative-copy">
-                            <strong>{r.title}</strong>
-                            <small className="dir-cell-sub">
-                                {r.objectiveTitle}
-                            </small>
-                        </span>
-                        <PersonAvatar
-                            id={r.ownerId}
-                            name={r.ownerName}
-                            size={22}
-                        />
-                    </span>
-                </button>
-            ),
+                    </button>
+                );
+            },
         },
         {
             key: 'delivery',
@@ -197,10 +212,13 @@ export function InitiativesSection({
             value: (r) => r.projectHealth?.code ?? '',
             render: (r) =>
                 r.projectHealth ? (
-                    <span className="dir-badge is-accent">
-                        <FolderKanban size={11} />
-                        {r.projectHealth.code} ·{' '}
-                        {r.projectHealth.progressPercent}%
+                    <span className="dir-initiative-project-ref">
+                        <strong>{r.projectHealth.code}</strong>
+                        <small>
+                            {formatter.percent(
+                                r.projectHealth.progressPercent / 100,
+                            )}
+                        </small>
                     </span>
                 ) : (
                     <span className="dir-muted">—</span>

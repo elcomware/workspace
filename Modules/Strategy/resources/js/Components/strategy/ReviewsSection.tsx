@@ -153,7 +153,7 @@ export function ReviewsSection({
         <div className="dir-stack dir-reviews">
             <Panel
                 className="dir-review-toolbar"
-                data-workspace="direction"
+                data-workspace="operations"
                 title={
                     <>
                         <span className="v-icon-tile is-sm" aria-hidden="true">
@@ -220,8 +220,8 @@ export function ReviewsSection({
                                         <span
                                             className="v-icon-tile is-sm"
                                             data-workspace={
-                                                rev.status === 'completed'
-                                                    ? 'finance'
+                                                selected?.id === rev.id
+                                                    ? 'operations'
                                                     : 'direction'
                                             }
                                             aria-hidden="true"
@@ -242,7 +242,11 @@ export function ReviewsSection({
                 end={
                     <Panel
                         className="dir-review-detail"
-                        data-workspace="delivery"
+                        data-workspace={
+                            selected?.status === 'completed'
+                                ? 'delivery'
+                                : 'direction'
+                        }
                         title={
                             <>
                                 <span
@@ -257,7 +261,9 @@ export function ReviewsSection({
                         description={
                             selected ? (
                                 <span className="dir-review-date">
-                                    {selected.quarter} ·{' '}
+                                    {!selected.title.includes(
+                                        selected.quarter,
+                                    ) && `${selected.quarter} · `}
                                     {fmtDate(formatter, selected.scheduledOn)}{' '}
                                     <StatusPill status={selected.status} />
                                 </span>
@@ -281,7 +287,7 @@ export function ReviewsSection({
                             </p>
                         ) : (
                             <div className="dir-review-content">
-                                <div className="dir-row-actions">
+                                <div className="dir-row-actions dir-review-chair">
                                     <UserRound size={16} aria-hidden="true" />
                                     <span>{t('Chair:')}</span>
                                     <PersonChip
@@ -312,13 +318,15 @@ export function ReviewsSection({
                                 {selected.summary && (
                                     <Panel
                                         className="dir-review-inner"
-                                        data-workspace="direction"
+                                        data-workspace="operations"
                                         title={
                                             <>
-                                                <Info
-                                                    size={17}
+                                                <span
+                                                    className="v-icon-tile is-sm tone-warning"
                                                     aria-hidden="true"
-                                                />{' '}
+                                                >
+                                                    <Info size={16} />
+                                                </span>{' '}
                                                 {t('Summary')}
                                             </>
                                         }
@@ -334,10 +342,12 @@ export function ReviewsSection({
                                     data-workspace="delivery"
                                     title={
                                         <>
-                                            <ListChecks
-                                                size={17}
+                                            <span
+                                                className="v-icon-tile is-sm tone-success"
                                                 aria-hidden="true"
-                                            />{' '}
+                                            >
+                                                <ListChecks size={16} />
+                                            </span>{' '}
                                             {t('Agenda')} (
                                             {selected.agenda.length})
                                         </>
@@ -390,13 +400,15 @@ export function ReviewsSection({
                                 <div className="dir-review-followup">
                                     <Panel
                                         className="dir-review-inner dir-review-followup-card"
-                                        data-workspace="direction"
+                                        data-workspace="operations"
                                         title={
                                             <>
-                                                <Gavel
-                                                    size={17}
+                                                <span
+                                                    className="v-icon-tile is-sm tone-warning"
                                                     aria-hidden="true"
-                                                />{' '}
+                                                >
+                                                    <Gavel size={16} />
+                                                </span>{' '}
                                                 {t('Decisions')} (
                                                 {selected.decisions.length})
                                             </>
@@ -463,10 +475,12 @@ export function ReviewsSection({
                                         data-workspace="delivery"
                                         title={
                                             <>
-                                                <CheckCircle2
-                                                    size={17}
+                                                <span
+                                                    className="v-icon-tile is-sm tone-success"
                                                     aria-hidden="true"
-                                                />{' '}
+                                                >
+                                                    <CheckCircle2 size={16} />
+                                                </span>{' '}
                                                 {t('Assigned actions')} (
                                                 {selected.actions.length})
                                             </>
@@ -544,6 +558,7 @@ export function ReviewsSection({
                                                 <label className="dir-field">
                                                     {t('Due date')}
                                                     <DateField
+                                                        label={t('Due date')}
                                                         value={actionDue}
                                                         onChange={setActionDue}
                                                     />

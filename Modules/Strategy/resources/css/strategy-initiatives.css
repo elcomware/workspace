@@ -233,3 +233,153 @@
     max-height: none;
     overflow: visible;
 }
+
+/* Compact register and editor, retaining all shared controls and workflows. */
+.dir-initiatives .dir-toolbar .vz-seg button[aria-pressed='true'] {
+    background: color-mix(in srgb, var(--accent) 26%, var(--surface));
+    color: var(--ink);
+}
+.dir-initiatives .dir-toolbar {
+    padding-block: 0.12rem 0.25rem;
+}
+.dir-initiatives .ew-table.ew-table > .et-tools {
+    min-height: 3rem;
+    background: var(--surface);
+}
+.dir-initiatives .ew-table .et-tools .et-heading > h2 {
+    font-size: var(--fs-xl);
+}
+.dir-initiatives .dir-initiative-icon {
+    width: 2.6rem;
+    height: 2.6rem;
+    background: color-mix(in srgb, var(--ws) 22%, var(--surface));
+}
+.dir-initiatives .ew-table.ew-table table td {
+    padding-block: 0.55rem;
+    padding-inline: 0.65rem;
+}
+.dir-initiative-copy strong {
+    font-size: var(--fs-md);
+}
+.dir-initiative-project-ref {
+    display: grid;
+    gap: 0.05rem;
+    min-width: 0;
+    font-variant-numeric: tabular-nums;
+}
+.dir-initiative-project-ref strong {
+    color: var(--info);
+    font-size: var(--fs-md);
+}
+.dir-initiative-project-ref small {
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+}
+@media (min-width: 769px) {
+    .dir-initiative-split:not(.is-stacked)
+        .kit-split-start
+        > .dir-desktop-table {
+        height: 100%;
+        display: flex;
+    }
+    .dir-initiative-split:not(.is-stacked)
+        .dir-desktop-table
+        > .ew-table.ew-table {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+    }
+    .dir-initiative-split:not(.is-stacked) .ew-table .et-pager {
+        margin-block-start: auto;
+    }
+}
+.dir-initiative-detail {
+    gap: 0.38rem;
+    padding: 0.55rem;
+}
+.dir-initiative-detail > .v-panel-head.v-card-heading {
+    padding: 0.45rem 0.55rem;
+    align-items: flex-start;
+}
+.dir-initiative-detail > .v-panel-head h2 {
+    margin: 0;
+    font-size: var(--fs-xl);
+    line-height: 1.25;
+}
+.dir-initiative-detail > .v-panel-head p {
+    margin: 0.2rem 0 0;
+}
+.dir-initiative-owner-summary {
+    display: grid;
+    gap: 0.24rem;
+}
+.dir-initiative-owner-summary > .v-person {
+    color: var(--ink);
+}
+.dir-initiative-metrics .dir-stat-mini {
+    padding: 0.4rem 0.55rem;
+}
+.dir-initiative-project-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem;
+}
+.dir-initiative-project-copy {
+    display: grid;
+    gap: 0.08rem;
+    overflow-wrap: anywhere;
+}
+.dir-initiative-project-copy strong {
+    font-size: var(--fs-lg);
+}
+.dir-initiative-detail .dir-initiative-project,
+.dir-initiative-detail .dir-initiative-budget {
+    gap: 0.35rem;
+    padding: 0.4rem 0.55rem;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    box-shadow: var(--cut-well);
+}
+.dir-initiative-project-meter {
+    gap: 0.4rem;
+}
+.dir-initiative-budget > .dir-stack-sm {
+    gap: 0.25rem;
+}
+.dir-initiative-budget .dir-subhead {
+    font-size: var(--fs-md);
+}
+.dir-initiative-budget .vz-segs-continuous {
+    height: 0.65rem;
+}
+.dir-initiative-fields {
+    --control-h: var(--control-h-sm);
+    gap: 0.3rem 0.55rem;
+}
+.dir-initiative-fields .dir-field {
+    align-content: start;
+    gap: 0.14rem;
+}
+.dir-initiative-fields .dir-textarea {
+    padding: 0.3rem 0.5rem;
+    line-height: 1.25;
+    min-height: 2.7rem;
+}
+.dir-initiative-fields .dir-input {
+    padding-inline: 0.5rem;
+}
+@container (min-width: 34.01rem) {
+    .dir-initiative-field-progress .dir-input {
+        max-width: 60%;
+    }
+}
+@container (max-width: 23rem) {
+    .dir-initiative-project-row {
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+    .dir-initiative-project-row > .dir-badge {
+        grid-column: 2;
+        justify-self: start;
+    }
+}
