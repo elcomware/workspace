@@ -31,8 +31,6 @@ RUN test ! -e .env && test ! -e auth.json && test ! -e public/hot \
     && test ! -e .env && test ! -e public/hot
 
 FROM build AS runtime
-ARG SOURCE_SHA
-LABEL org.opencontainers.image.revision=$SOURCE_SHA
 RUN rm -rf docs tests .agent .github \
     && chmod -R a+rX /app \
     && mkdir -p storage/app/private storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache /run/workspace-fpm \
@@ -51,15 +49,17 @@ USER 10001:10001
 RUN for file in /app/artisan /app/vendor/autoload.php /app/public/index.php /etc/workspace/php-fpm.conf; do \
         test -r "$file" || { echo "Not readable by runtime UID: $file" >&2; ls -ld "$(dirname "$file")"; exit 1; }; \
     done
+ARG SOURCE_SHA
+LABEL org.opencontainers.image.revision=$SOURCE_SHA
 ENTRYPOINT ["/usr/local/bin/review-runtime"]
 CMD ["php-fpm", "-F", "-y", "/etc/workspace/php-fpm.conf"]
 
 FROM nginx:1.28-alpine AS edge
 RUN apk add --no-cache curl && install -d -m 0755 /etc/workspace
-ARG SOURCE_SHA
-LABEL org.opencontainers.image.revision=$SOURCE_SHA
 COPY --from=runtime /app/public /app/public
 COPY --chmod=644 deploy/local-review/nginx.conf /etc/workspace/nginx.conf
 USER 10002:10002
 RUN test -r /etc/workspace/nginx.conf && test -r /app/public/index.php && test -r /app/public/build/manifest.json
+ARG SOURCE_SHA
+LABEL org.opencontainers.image.revision=$SOURCE_SHA
 ENTRYPOINT ["nginx","-c","/etc/workspace/nginx.conf","-g","daemon off;"]

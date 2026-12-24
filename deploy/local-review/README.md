@@ -24,11 +24,11 @@ Never enter actual client, employee or accounting records in this environment.
   Do not install it as a general system trust root.
 - Demo staff: `test@example.com`, password `password`; demo client:
   `client@lome-academy.example`, password `password`.
-- Mailpit: http://localhost:18025. No external SMTP relay.
+- Mailpit: http://localhost:18025. Messages persist in a dedicated named volume. No external SMTP relay.
 - Optional DB manager: `bash deploy/local-review/review tools`, http://localhost:18080.
   Use the local review runtime role, not administrator credentials. Its randomly generated
   password is in the private launcher state; do not paste it into chat or GitHub.
-- Status: `bash deploy/local-review/review status`.
+- Status, including stopped services: `bash deploy/local-review/review status`.
 - To apply a **review-profile-only repair** without changing application source or deleting data,
   stop the stack, check out the corrected revision, then run `bash deploy/local-review/review repair --demo`.
   This retains the original secrets and volumes and refuses application-source changes.
@@ -52,3 +52,19 @@ SMTP, role privileges, secrets management, backups, access controls and load. Th
 production/staging guards and workflows are unchanged. Coolify is not necessary to launch
 a Compose stack; do not add a public management panel or Docker-socket-exposed service here.
 Do not launch this local profile on OCI or expose its loopback ports through a tunnel.
+
+## Runtime preparation
+
+The images create traversable configuration directories before copying files with `--chmod=644`.
+They also create the empty module view directories that Git archives omit, so Laravel can cache
+all registered view paths. Build checks run as the actual PHP and nginx users.
+
+Public media directories use group 10001 so nginx can read published files from its read-only
+volume. Startup reconciles only the public volume to directories 0750 and files 0640; private
+storage keeps its restricted permissions and is never mounted into nginx. The local cached
+configuration sets public-disk directory visibility explicitly. All application processes remain
+non-root, with read-only root filesystems.
+
+Mailpit and optional Adminer join a separate management bridge as well as the private data network.
+Docker needs that bridge to activate their localhost port bindings. PostgreSQL and Redis stay on
+the private data network with no host ports. Stopping or repairing never removes named volumes.
