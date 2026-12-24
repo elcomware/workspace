@@ -6,10 +6,10 @@
 - Actual Chromium screenshots of the same locally seeded French account, unsaved example draft and viewport before and after the shared editor localisation. No real customer data, customer claim, or invented client example.
 - Source before: `969b2e7b90ea137872c7a606a0d822dc849eeaa3`. Source after: `506037468eca1c64b4f834e0198bfa48bc931259` (tree `15993a96041392dae83a779fc43e81054cae943b`; R2k editor included).
 - WebP image SHA-256:
-  - before-desktop: `a42577091add16ecbc84e1e4cf8bf4c848df6feb490edaacb69c730a9c3325f1`
-  - before-mobile: `f3b5ec15712dab5e57dad35289c88ca438951f98653a7810dca3e837958a5721`
-  - after-desktop: `b7a4146b861c3eb68d292cbd3094b2fe54b6b4e0f57fada7e726259d828419b9`
-  - after-mobile: `2a7d2a5b93c6b4363e7dafd95caf795ad260e67e6eedde479e73d57cf2a98160`
+    - before-desktop: `a42577091add16ecbc84e1e4cf8bf4c848df6feb490edaacb69c730a9c3325f1`
+    - before-mobile: `f3b5ec15712dab5e57dad35289c88ca438951f98653a7810dca3e837958a5721`
+    - after-desktop: `b7a4146b861c3eb68d292cbd3094b2fe54b6b4e0f57fada7e726259d828419b9`
+    - after-mobile: `2a7d2a5b93c6b4363e7dafd95caf795ad260e67e6eedde479e73d57cf2a98160`
 
 ## Verified
 
