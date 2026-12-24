@@ -21,6 +21,7 @@ use App\Models\User;
 use App\Support\PublicOfferRoute;
 use App\Support\PublicSiteRoutes;
 use App\Support\PublicSiteSeo;
+use App\Support\PublicSiteTranslations;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -374,8 +375,13 @@ final class WebsiteController
      */
     private function props(string $lang, string $path): array
     {
+        $locale = $lang === 'fr' ? 'fr' : 'en';
+
         return [
-            'lang' => $lang === 'fr' ? 'fr' : 'en',
+            'lang' => $locale,
+            'locale' => $locale,
+            'translations' => Inertia::once(fn () => PublicSiteTranslations::forLocale($locale))
+                ->as(PublicSiteTranslations::version($locale)),
             'path' => $path,
             'contact' => $this->contact(),
             'menuIcons' => fn () => app(PublishedMenuIcons::class)->forSite((int) Organization::where('slug', $this->organizationSlug())->value('id')),

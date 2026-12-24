@@ -34,7 +34,7 @@ export default function Invitation({
     invitation,
     emailMatches,
 }: Props) {
-    const { locale, t } = useT();
+    const { t } = useT();
     const format = useFormat();
     const form = useForm({});
     const submitting = useRef(false);
@@ -80,10 +80,7 @@ export default function Invitation({
                 aria-labelledby="staff-invite-title"
             >
                 <header className="staff-invite-mast">
-                    <ElcomwareLogo
-                        lang={locale === 'fr' ? 'fr' : 'en'}
-                        adaptive
-                    />
+                    <ElcomwareLogo adaptive />
                     {offer && (
                         <span className="staff-invite-verified">
                             <ShieldCheck size={16} aria-hidden="true" />
