@@ -295,7 +295,27 @@ function initStage(root: HTMLElement) {
         return lines.join('\n');
     }
     const print = () => {
-        get('.st-print-copy div').textContent = summary();
+        const [title, ...rest] = summary().split('\n');
+        const blocks = rest.join('\n').trim().split(/\n\n/).filter(Boolean);
+        get('[data-print-title]').textContent = title;
+        const sections = blocks.map((block) => {
+            const section = document.createElement('section');
+            const [heading, ...lines] = block.split('\n');
+            if (lines.length) {
+                const h2 = document.createElement('h2');
+                h2.textContent = heading;
+                section.append(h2);
+                const p = document.createElement('p');
+                p.textContent = lines.join('\n');
+                section.append(p);
+            } else {
+                const p = document.createElement('p');
+                p.textContent = heading;
+                section.append(p);
+            }
+            return section;
+        });
+        get('[data-print-sections]').replaceChildren(...sections);
     };
     window.addEventListener('beforeprint', print);
     buttons('print').addEventListener('click', () => {

@@ -14,7 +14,7 @@
 @import './design-system/dashboard.css';
 @import './design-system/day-plan.css';
 @import './design-system/task-forms.css';
-@import '../../Modules/Documents/resources/css/letterhead.css';
+@import './site/letterhead.css';
 @import './design-system/suite.css';
 @import './design-system/table.css';
 @import './design-system/help-tip.css';

@@ -396,9 +396,16 @@ export default function StageToolPage({ lang, path, contact }: SitePageProps) {
                         ))}
                     </div>
                     <section className="st-print-copy" translate="no">
-                        <b>Elcomware</b>
-
-                        <div></div>
+                        <header className="st-print-header">
+                            <img
+                                src="/brand/logo.svg"
+                                alt="Elcomware"
+                                width="150"
+                                height="39"
+                            />
+                        </header>
+                        <h1 data-print-title></h1>
+                        <div data-print-sections></div>
                     </section>
                 </div>
             </div>
