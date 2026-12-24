@@ -44,6 +44,7 @@ export type Job = {
     location: string;
     closing: string;
     stages: string[];
+    standardStages?: boolean;
     criteria: string[];
     status: 'Draft' | 'Published' | 'Closed';
 };

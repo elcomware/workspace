@@ -30,8 +30,10 @@ it('uses the explicit public route language and sends only its public interface 
         ->assertJsonPath('props.translations.Getting started', 'Prise en main')
         ->assertJsonPath('props.translations.Mission', 'Mission')
         ->assertJsonPath('props.translations.Helping people', 'Aider chacun à')
+        ->assertJsonPath('props.translations.View :role and apply', 'Voir le poste :role et postuler')
         ->assertJsonMissingPath('props.translations.Trial balance');
-    expect($public->json('props.translations'))->toHaveCount(430);
+    expect($public->json('props.translations'))->toHaveCount(490)
+        ->and($public->json('props.translations')['Please shorten your answers.'])->toBe('Raccourcissez vos réponses.');
     $key = collect($public->json('onceProps', []))->search(fn ($meta) => $meta['prop'] === 'translations');
     expect($key)->toBeString()->toStartWith('public-site-ui:fr:');
     $loaded = $headers + ['X-Inertia-Except-Once-Props' => $key];
@@ -157,5 +159,17 @@ REGEX, $source, $matches, PREG_SET_ORDER);
     expect($keys)->toHaveCount(165);
     foreach (['en', 'fr'] as $locale) {
         expect(array_diff($keys, array_keys(PublicSiteTranslations::forLocale($locale))))->toBe([]);
+    }
+});
+
+it('keeps careers interface words separate from published vacancy content and preserves the draft Arabic glossary', function () {
+    $careers = file_get_contents(base_path('resources/js/pages/site/careers.tsx'));
+    $roles = file_get_contents(base_path('resources/js/pages/site/components/OpenRoles.tsx'));
+    expect($careers)->toContain('useT()')->not->toContain('careerText(lang)');
+    expect($roles)->toContain('useT()')->not->toContain('careerText(lang)', 't(role.title)', 't(job.title)', 't(applied)', 't(item)', 't(text)');
+    $reference = json_decode(file_get_contents(lang_path('reference/ar/public-careers.json')), true, flags: JSON_THROW_ON_ERROR);
+    expect($reference)->toHaveCount(60);
+    foreach (['en', 'fr'] as $locale) {
+        expect(array_diff(array_keys($reference), array_keys(PublicSiteTranslations::forLocale($locale))))->toBe([]);
     }
 });

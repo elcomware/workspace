@@ -6,13 +6,13 @@ import {
     type SitePageProps,
 } from './components/SiteLayout';
 import { pageMeta } from './content/titles';
-import { careerText } from './lib/careersText';
+import { useT } from '@/lib/i18n';
 import { OpenRoles } from './components/OpenRoles';
 import '@styles/site/careers.css';
 import { siteImage } from '@/lib/media-slots';
 export default function CareersPage({ lang, path, contact }: SitePageProps) {
     const meta = pageMeta(lang, path);
-    const t = careerText(lang);
+    const { t } = useT();
     const root = '/' + lang + '/';
 
     return (
@@ -27,7 +27,7 @@ export default function CareersPage({ lang, path, contact }: SitePageProps) {
                     )}
                 />
                 <div id="open-positions" data-source={lang}>
-                    <OpenRoles lang={lang} publicPage />
+                    <OpenRoles publicPage />
                     <noscript>
                         {t(
                             'Enable JavaScript to view open positions and apply.',
