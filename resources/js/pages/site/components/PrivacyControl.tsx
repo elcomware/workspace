@@ -173,7 +173,7 @@ export function PrivacyControl({
                 <div className="site-privacy-body">
                     <p id={id + '-intro'}>
                         {t(
-                            'Choose what this website remembers in your browser. Essential functions remain available even if you decline optional preferences.',
+                            'Choose what this site remembers. Essential features always work.',
                         )}
                     </p>
                     <section className="site-privacy-option">
@@ -184,7 +184,7 @@ export function PrivacyControl({
                             <h3>{t('Essential storage')}</h3>
                             <p>
                                 {t(
-                                    'Session and security cookies help protect sign-in and forms. A short-lived tab entry can carry a brief to the enquiry form. Your privacy choice is stored in this browser.',
+                                    'Protect sign-in and forms, carry a brief to the enquiry form, and remember your privacy choice.',
                                 )}
                             </p>
                         </div>
@@ -202,7 +202,7 @@ export function PrivacyControl({
                             </h3>
                             <p id={id + '-appearance-description'}>
                                 {t(
-                                    'Keep your chosen light or dark theme for future visits. If off, you can still change the theme for the current page.',
+                                    'Remember your light or dark theme for future visits. Off: current page only.',
                                 )}
                             </p>
                         </div>
@@ -231,7 +231,7 @@ export function PrivacyControl({
                             <h3>{t('Analytics and advertising')}</h3>
                             <p>
                                 {t(
-                                    'This version does not enable optional analytics or advertising scripts.',
+                                    'Optional tracking scripts are not enabled.',
                                 )}
                             </p>
                         </div>
@@ -243,7 +243,7 @@ export function PrivacyControl({
                         <h3>{t('Your information')}</h3>
                         <p>
                             {t(
-                                'When you submit an enquiry or application, the information you provide is shared with the relevant Elcomware team for review. Files downloaded from the free tools remain under your control.',
+                                'Elcomware reviews submitted enquiries and applications. Free-tool downloads stay under your control.',
                             )}
                         </p>
                         {summary?.lang === lang &&
@@ -254,7 +254,7 @@ export function PrivacyControl({
                             )}
                         <p>
                             {t(
-                                'An enquiry may also include the campaign or referring website that led you to the form.',
+                                'Enquiries may include the originating campaign or website.',
                             )}
                         </p>
                         <a href={'/' + lang + '/privacy/'}>

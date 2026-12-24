@@ -7,15 +7,21 @@
     display: flex;
     align-items: center;
     gap: 0.65rem;
+    --privacy-dock: var(--elcomware-obsidian-ink);
+    --privacy-dock-edge: color-mix(
+        in srgb,
+        var(--elcomware-steel) 48%,
+        var(--privacy-dock)
+    );
 }
 .site-privacy-trigger {
     display: grid;
     place-items: center;
     inline-size: 2.75rem;
     block-size: 2.75rem;
-    color: var(--ink);
-    border: 1px solid var(--line);
-    background: var(--soft);
+    color: var(--gold);
+    border: 1px solid var(--privacy-dock-edge);
+    background: var(--privacy-dock);
     border-radius: var(--r-pill);
     box-shadow: var(--relief);
     cursor: pointer;
@@ -24,17 +30,17 @@
         border-color 0.16s;
 }
 .site-privacy-trigger:is(:hover, :focus-visible) {
-    border-color: var(--accent);
-    color: var(--accent);
+    border-color: var(--gold);
+    color: var(--gold);
 }
 .site-privacy-hint {
     position: relative;
     display: block;
     white-space: nowrap;
     padding: 0.45rem 0.7rem;
-    background: var(--soft);
-    color: var(--ink);
-    border: 1px solid var(--line);
+    background: var(--privacy-dock);
+    color: var(--elcomware-silver);
+    border: 1px solid var(--privacy-dock-edge);
     box-shadow: var(--cut-frame);
     border-radius: var(--r-sm);
     font-size: var(--fs-sm);
@@ -54,9 +60,9 @@
     inset-block-start: calc(50% - 0.3rem);
     inline-size: 0.6rem;
     block-size: 0.6rem;
-    background: var(--soft);
-    border-inline-start: 1px solid var(--line);
-    border-block-end: 1px solid var(--line);
+    background: var(--privacy-dock);
+    border-inline-start: 1px solid var(--privacy-dock-edge);
+    border-block-end: 1px solid var(--privacy-dock-edge);
     transform: rotate(45deg);
 }
 .site-privacy-trigger:is(:hover, :focus-visible) + .site-privacy-hint {
@@ -305,5 +311,160 @@
     .site-privacy-control,
     .site-privacy-dialog {
         display: none !important;
+    }
+}
+
+/* A restrained, brand-led preferences surface, with sections rather than stacked cards. */
+.site-privacy-dialog {
+    inline-size: 41rem;
+    border-radius: var(--r-md);
+    box-shadow:
+        var(--relief),
+        0 1rem 3rem
+            color-mix(in srgb, var(--elcomware-obsidian-ink) 25%, transparent);
+}
+.site-privacy-header {
+    padding: 1rem 1.35rem;
+    background: var(--elcomware-obsidian-ink);
+    color: var(--elcomware-silver);
+    border-block-end: 2px solid var(--gold);
+}
+.site-privacy-header h2 {
+    color: var(--elcomware-silver);
+    font-size: var(--fs-2xl);
+}
+.site-privacy-kicker {
+    color: var(--gold);
+}
+.site-privacy-mark {
+    background: color-mix(
+        in srgb,
+        var(--gold) 12%,
+        var(--elcomware-obsidian-ink)
+    );
+    color: var(--gold);
+    border: 1px solid
+        color-mix(in srgb, var(--gold) 45%, var(--elcomware-obsidian-ink));
+    box-shadow: none;
+}
+.site-privacy-close {
+    background: var(--elcomware-obsidian-ink);
+    color: var(--elcomware-silver);
+    border-color: color-mix(
+        in srgb,
+        var(--elcomware-steel) 45%,
+        var(--elcomware-obsidian-ink)
+    );
+}
+.site-privacy-body {
+    padding: 1rem 1.35rem;
+    gap: 0;
+}
+.site-privacy-body > p:first-child {
+    padding-block-end: 0.85rem;
+    border-block-end: 1px solid var(--line);
+}
+.site-privacy-option {
+    padding: 0.85rem 0.15rem;
+    background: transparent;
+    border: 0;
+    border-block-end: 1px solid var(--line);
+    border-radius: 0;
+    align-items: center;
+    gap: 0.8rem;
+}
+.site-privacy-icon {
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+    background: color-mix(in srgb, var(--accent) 9%, var(--paper));
+    border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--line));
+}
+.site-privacy-option h3,
+.site-privacy-policy h3 {
+    font-size: var(--fs-lg);
+}
+.site-privacy-always {
+    border-color: var(--line);
+    background: var(--soft);
+}
+.site-privacy-policy {
+    padding: 0.9rem 0.15rem 0.2rem;
+}
+.site-privacy-actions {
+    padding: 0.85rem 1.35rem;
+    background: var(--soft);
+}
+.site-privacy-action {
+    background: var(--paper);
+}
+.site-privacy-primary {
+    background: var(--gold);
+}
+@media (max-width: 450px) {
+    .site-privacy-header,
+    .site-privacy-body,
+    .site-privacy-actions {
+        padding-inline: 0.8rem;
+    }
+    .site-privacy-option {
+        padding: 0.7rem 0.1rem;
+        gap: 0.55rem;
+        align-items: start;
+    }
+    .site-privacy-icon {
+        inline-size: 2.05rem;
+        block-size: 2.05rem;
+    }
+}
+
+@media (max-width: 450px) {
+    .site-privacy-dialog {
+        max-inline-size: calc(100vw - 1.25rem);
+        max-block-size: min(76dvh, 39rem);
+    }
+    .site-privacy-header {
+        padding-block: 0.65rem;
+        gap: 0.55rem;
+    }
+    .site-privacy-header h2 {
+        font-size: var(--fs-lg);
+    }
+    .site-privacy-mark {
+        inline-size: 2.25rem;
+        block-size: 2.25rem;
+    }
+    .site-privacy-mark svg {
+        inline-size: 1.4rem;
+    }
+    .site-privacy-kicker {
+        font-size: var(--fs-xs);
+    }
+    .site-privacy-close {
+        inline-size: 2.35rem;
+        block-size: 2.35rem;
+    }
+    .site-privacy-body {
+        padding-block: 0.7rem;
+    }
+    .site-privacy-option {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+    .site-privacy-option > :last-child {
+        grid-column: auto;
+        justify-self: end;
+    }
+    .site-privacy-option h3,
+    .site-privacy-policy h3 {
+        font-size: var(--fs-md);
+    }
+    .site-privacy-actions {
+        padding-block: 0.5rem;
+        gap: 0.45rem;
+    }
+    .site-privacy-action {
+        min-block-size: 2.75rem;
+        padding: 0.2rem 0.35rem;
+        font-size: var(--fs-sm);
+        line-height: 1.15;
     }
 }

@@ -42,3 +42,7 @@ No background jobs or indexes. CMS summary is requested only on explicit dialog 
 ## Questions and gaps
 
 Publish reviewed policies before launch. This is not legal compliance certification. No deployment was performed.
+
+## Owner visual review follow-up
+
+Revised shield to obsidian and gold, compacted the modal into separated rows with a high-contrast brand header, shortened EN/FR disclosures, and capped the mobile modal at 76dvh. Actual 390×844 French browser check: dialog height below 80% of the viewport; primary action at most 48 px; consent saving, withdrawal and keyboard interaction passed without page errors or horizontal overflow. Desktop EN and mobile FR screenshots recaptured. Focused PHP tests 19 passed, 419 assertions; preference helper checks 3 passed; full frontend format, lint and types passed; SSR/client builds and CSS token audit passed. No new deployment or provider tracking.
