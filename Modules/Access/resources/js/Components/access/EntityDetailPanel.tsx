@@ -115,7 +115,7 @@ export function EntityDetailPanel({
                 className="le-detail-group"
                 aria-label={t('Entity identity')}
             >
-                <div className="le-group-head">
+                <div className="le-group-head v-card-heading">
                     <h3>{t('Entity identity')}</h3>
                     {editAction('identity')}
                 </div>
@@ -217,7 +217,7 @@ export function EntityDetailPanel({
             </Panel>
 
             <Panel className="le-detail-group" aria-label={t('Registration')}>
-                <div className="le-group-head">
+                <div className="le-group-head v-card-heading">
                     <h3>{t('Registration')}</h3>
                     {editAction('registration')}
                 </div>
@@ -299,7 +299,7 @@ export function EntityDetailPanel({
             </Panel>
 
             <Panel className="le-detail-group" aria-label={t('Country rules')}>
-                <div className="le-group-head">
+                <div className="le-group-head v-card-heading">
                     <h3>{t('Country rules')}</h3>
                 </div>
                 <div className="le-fields">

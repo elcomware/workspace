@@ -1330,7 +1330,9 @@ export function Directory({ c }: { c: Ctx }) {
                             <span className="v-icon-tile">
                                 <Handshake size={22} aria-hidden="true" />
                             </span>
-                            <h1>{t('Sales pipeline')}</h1>
+                            <h1 className="ws-overview-title">
+                                {t('Sales pipeline')}
+                            </h1>
                             <HelpTip label={t('Sales stages')}>
                                 {t(
                                     'Open an enquiry to edit its stage. When the client accepts a shared proposal, the enquiry moves to Won and its contract is signed.',

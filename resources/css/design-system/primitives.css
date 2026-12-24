@@ -179,3 +179,96 @@ html
     border-radius: var(--r-md);
     background: var(--canvas);
 }
+
+/* A consistent, restrained heading band: the icon's workspace or state colour
+   flows into the title without tinting the content or replacing the text. */
+@media screen {
+    .ws-root
+        :is(
+            .v-card-heading,
+            .ctl-row .ctl-title:has(> h2),
+            .suite-card > .suite-head:has(h2, h3),
+            .suite-card > :is(h2, h3):first-child,
+            .vz-card > .vz-head:has(h2, h3),
+            .ew-table > .et-tools:has(.et-heading > :is(h2, strong))
+        ) {
+        --card-heading-tone: var(--ws);
+        --card-heading-direction: to right;
+        background: linear-gradient(
+            var(--card-heading-direction),
+            color-mix(in srgb, var(--card-heading-tone) 15%, var(--surface)),
+            color-mix(in srgb, var(--card-heading-tone) 4%, var(--surface))
+        );
+        border-radius: var(--r-sm);
+    }
+    .ws-root
+        :is(
+            .v-card-heading,
+            .suite-card > .suite-head,
+            .vz-card > .vz-head
+        ):has(.v-icon-tile.tone-success) {
+        --card-heading-tone: var(--success);
+    }
+    .ws-root
+        :is(
+            .v-card-heading,
+            .suite-card > .suite-head,
+            .vz-card > .vz-head
+        ):has(.v-icon-tile.tone-warning) {
+        --card-heading-tone: var(--warning);
+    }
+    .ws-root
+        :is(
+            .v-card-heading,
+            .suite-card > .suite-head,
+            .vz-card > .vz-head
+        ):has(.v-icon-tile.tone-danger) {
+        --card-heading-tone: var(--danger);
+    }
+    .ws-root
+        :is(
+            .v-card-heading,
+            .suite-card > .suite-head,
+            .vz-card > .vz-head
+        ):has(.v-icon-tile.tone-info) {
+        --card-heading-tone: var(--info);
+    }
+    .ws-root
+        :is(
+            .v-card-heading,
+            .suite-card > .suite-head,
+            .suite-card > :is(h2, h3):first-child,
+            .vz-card > .vz-head,
+            .ew-table > .et-tools
+        ):dir(rtl) {
+        --card-heading-direction: to left;
+    }
+    .ws-root
+        :is(
+            .v-panel-head.v-card-heading,
+            .suite-card > .suite-head:has(h2, h3),
+            .suite-card > :is(h2, h3):first-child,
+            .vz-card > .vz-head:has(h2, h3)
+        ) {
+        padding-inline: 0.4rem;
+        padding-block: 0.1rem;
+    }
+    .ws-root
+        :is(
+            .le-group-head.v-card-heading,
+            .op-panel > .v-card-heading,
+            .ew-table > .et-tools:has(.et-heading > :is(h2, strong))
+        ) {
+        border-end-start-radius: 0;
+        border-end-end-radius: 0;
+    }
+}
+
+@media screen {
+    .ws-root .v-panel-head.v-card-heading h2:has(> .v-icon-tile) {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.4rem;
+    }
+}

@@ -372,3 +372,16 @@ html:not([data-theme='light']) .ws-logo .ws-brand img {
     background: var(--ws-soft);
     border-radius: var(--r-xs);
 }
+
+/* First overview titles that repeat the workspace breadcrumb. Keep semantic
+   identity for screen readers and a compact visible label on phones. */
+@media (min-width: 761px) {
+    .ws-root .ws-overview-title {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}

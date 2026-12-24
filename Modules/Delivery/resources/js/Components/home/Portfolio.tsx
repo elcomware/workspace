@@ -91,7 +91,7 @@ export default function Portfolio(p: Workspace) {
     return (
         <>
             <div className="dx-row">
-                <h1>{t('Portfolio')}</h1>
+                <h1 className="ws-overview-title">{t('Portfolio')}</h1>
                 <span className="dx-end" />
                 <RecordFinder {...p} id="" />
                 {p.canManage && (

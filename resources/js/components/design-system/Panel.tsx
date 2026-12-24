@@ -17,7 +17,11 @@ export function Panel({
     return (
         <section {...props} className={'v-panel ' + className}>
             {(title || description || actions) && (
-                <div className="v-panel-head">
+                <div
+                    className={
+                        'v-panel-head' + (title ? ' v-card-heading' : '')
+                    }
+                >
                     <div>
                         {title && <h2>{title}</h2>}
                         {description && <p>{description}</p>}
