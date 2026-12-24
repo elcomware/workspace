@@ -427,34 +427,68 @@
     }
 }
 @media print {
-    body:has(.stage-tool) > :not(main),
+    @page ew-stage {
+        size: A4 portrait;
+        margin: 15mm 16mm 17mm;
+    }
+    html:has(.stage-tool),
+    body:has(.stage-tool) {
+        page: ew-stage;
+        padding: 0 !important;
+        margin: 0 !important;
+        background: white !important;
+        color-scheme: light;
+    }
+    :has(> #main:has(.stage-tool)) > :not(#main),
+    #main:has(.stage-tool) > :not(.stage-tool),
     .stage-tool > :not(.st-workspace),
     .st-workspace > :not(.st-print-copy) {
         display: none !important;
     }
+    #main:has(.stage-tool),
     .stage-tool,
     .st-workspace,
     .st-print-copy {
-        display: block;
-        width: auto;
+        display: block !important;
+        width: 100%;
+        max-width: none;
         padding: 0;
         margin: 0;
         background: white;
-        color: black;
+        color: #172438;
     }
     .st-print-copy {
-        font-size: 11pt;
-        line-height: 1.4;
+        font-size: 10.5pt;
+        line-height: 1.45;
+        print-color-adjust: exact;
     }
-    .st-print-copy b {
-        font-size: 18pt;
+    .st-print-header {
+        border-bottom: 1.5pt solid #c69a51;
+        padding-bottom: 3mm;
+        margin-bottom: 5mm;
     }
-    .st-print-copy div {
+    .st-print-header img {
+        width: 39mm;
+        height: auto;
+    }
+    .st-print-copy h1 {
+        font-size: 22pt;
+        line-height: 1.15;
+        margin: 0 0 5mm;
+    }
+    .st-print-copy section {
+        border-top: 0.5pt solid #b8b8b4;
+        padding: 3mm 0;
+        break-inside: avoid;
+    }
+    .st-print-copy h2 {
+        font-size: 13pt;
+        margin: 0 0 1.5mm;
+        line-height: 1.3;
+    }
+    .st-print-copy p {
         white-space: pre-wrap;
-        margin-top: 1rem;
-    }
-    .st-print-copy div::first-line {
-        font-size: 15pt;
-        font-weight: bold;
+        overflow-wrap: anywhere;
+        margin: 0;
     }
 }

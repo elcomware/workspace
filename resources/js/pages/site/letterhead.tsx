@@ -8,7 +8,6 @@ import {
     type SitePageProps,
 } from './components/SiteLayout';
 import { usePageMeta } from './content/titles';
-import './letterhead.css';
 import { downloadRoute } from '@/lib/media-slots';
 export default function LetterheadPage({ lang, path, contact }: SitePageProps) {
     const meta = usePageMeta(lang, path);
