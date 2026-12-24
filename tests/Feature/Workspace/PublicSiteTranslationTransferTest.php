@@ -26,8 +26,10 @@ it('uses the explicit public route language and sends only its public interface 
         ->assertJsonPath('props.translations.Saving…', 'Enregistrement…')
         ->assertJsonPath('props.translations.Service planner', 'Sélection de services')
         ->assertJsonPath('props.translations.Clarify our identity', 'Définir notre identité')
+        ->assertJsonPath('props.translations.Book publishing', 'Édition de livres')
+        ->assertJsonPath('props.translations.Getting started', 'Prise en main')
         ->assertJsonMissingPath('props.translations.Trial balance');
-    expect($public->json('props.translations'))->toHaveCount(168);
+    expect($public->json('props.translations'))->toHaveCount(272);
     $key = collect($public->json('onceProps', []))->search(fn ($meta) => $meta['prop'] === 'translations');
     expect($key)->toBeString()->toStartWith('public-site-ui:fr:');
     $loaded = $headers + ['X-Inertia-Except-Once-Props' => $key];
@@ -119,6 +121,19 @@ REGEX, $source, $matches, PREG_SET_ORDER);
     }
     $keys = array_values(array_unique($keys));
     expect($keys)->toHaveCount(65);
+    foreach (['en', 'fr'] as $locale) {
+        expect(array_diff($keys, array_keys(PublicSiteTranslations::forLocale($locale))))->toBe([]);
+    }
+});
+
+it('covers the public interior interface keys in both public languages', function () {
+    $source = file_get_contents(base_path('resources/js/pages/site/components/Interior.tsx'));
+    expect($source)->toContain('useT()')->not->toContain('const t = (en:');
+    preg_match_all(<<<'REGEX'
+/\bt\(\s*(['"])((?:\\.|(?!\1).)*?)\1\s*,?\s*\)/s
+REGEX, $source, $matches, PREG_SET_ORDER);
+    $keys = array_values(array_unique(array_column($matches, 2)));
+    expect($keys)->toHaveCount(120);
     foreach (['en', 'fr'] as $locale) {
         expect(array_diff($keys, array_keys(PublicSiteTranslations::forLocale($locale))))->toBe([]);
     }

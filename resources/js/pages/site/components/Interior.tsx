@@ -1,4 +1,5 @@
 // @ts-nocheck-free port of prototype components/Interior.astro (generated, then edited by hand).
+import { useT } from '@/lib/i18n';
 import React from 'react';
 import { Glyph } from './Glyph';
 import { ShortHero } from './ShortHero';
@@ -15,7 +16,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
         entries.find((entry) => entry.kind === 'story')?.published ??
         defaults.find((entry) => entry.kind === 'story')!.published!;
 
-    const t = (en: string, fr: string) => (lang === 'fr' ? fr : en);
+    const { t } = useT();
     const href = (slug: string) => `/${lang}/${slug}/`;
     const brief = (id: ServiceId) => `${href('contact')}?service=${id}`;
     const number = (i: number) => String(i + 1).padStart(2, '0');
@@ -34,11 +35,11 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
         (item) => section === 'insights' && item.id === slug,
     );
     const topics = {
-        identity: t('Brand identity', 'Identité visuelle'),
-        website: t('Websites', 'Sites web'),
-        technology: t('Software', 'Logiciels'),
-        environment: t('Workspaces', 'Espaces de travail'),
-        unsure: t('Across services', 'Plusieurs services'),
+        identity: t('Brand identity'),
+        website: t('Websites'),
+        technology: t('Software'),
+        environment: t('Workspaces'),
+        unsure: t('Across services'),
     };
     const categories = [
         'identity',
@@ -55,24 +56,24 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
     const category = (item: (typeof work)[number]) =>
         item.id === 'library' ? 'website' : item.service;
     const serviceMarkers = {
-        identity: t('Communicate clearly', 'Communiquer clairement'),
-        technology: t('Improve daily work', 'Faciliter le quotidien'),
-        environment: t('Get ready for use', 'Préparer la mise en service'),
+        identity: t('Communicate clearly'),
+        technology: t('Improve daily work'),
+        environment: t('Get ready for use'),
     };
     const scopeFields = [
         {
             key: 'before',
-            name: t('Before we begin', 'Avant de commencer'),
+            name: t('Before we begin'),
             icon: 'messages',
         },
         {
             key: 'deliverables',
-            name: t('What you receive', 'Ce que vous recevez'),
+            name: t('What you receive'),
             icon: 'hand',
         },
         {
             key: 'after',
-            name: t('After handover', 'Après la livraison'),
+            name: t('After handover'),
             icon: 'support',
         },
     ] as const;
@@ -96,154 +97,130 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
     const relatedService = services.find((item) => item.id === relatedId);
     const headings: Record<string, [string, string, string]> = {
         services: [
-            t('Services', 'Services'),
-            t('Where do you need help?', 'Quel est votre besoin ?'),
+            t('Services'),
+            t('Where do you need help?'),
             t(
                 'Choose one service or combine several. We can work with your current brand, software or equipment, even if another team supplied it.',
-                'Choisissez une prestation ou combinez-en plusieurs. Nous pouvons partir de votre identité, de vos logiciels ou de votre matériel, même si une autre équipe les a fournis.',
             ),
         ],
         work: [
-            t('Design concepts', 'Concepts de design'),
-            t('Explore our design concepts', 'Découvrez nos concepts'),
+            t('Design concepts'),
+            t('Explore our design concepts'),
             t(
                 'See how a school, a library, a grants team and a reception desk could work. Each example explains the problem, the design and how to test it.',
-                'École, bibliothèque, gestion de subventions ou accueil. Chaque étude présente le besoin, la solution proposée et les essais avec les utilisateurs.',
             ),
         ],
         insights: [
-            t('Articles', 'Articles'),
-            t('Studio journal', 'Journal du studio'),
+            t('Articles'),
+            t('Studio journal'),
             t(
                 'Short exercises to try with your team before you commission a redesign, change software or order equipment.',
-                'Des exercices à essayer en équipe avant de revoir votre identité, de changer de logiciel ou de commander du matériel.',
             ),
         ],
         sectors: [
-            t('Sectors', 'Secteurs'),
-            t('Who we work with', 'Nos partenaires'),
+            t('Sectors'),
+            t('Who we work with'),
             t(
                 'A school office, a grants team and a reception desk each have a different rhythm. See how those differences shape the brief.',
-                'Un secrétariat scolaire, une équipe qui gère des subventions et un service d’accueil ont chacun leur rythme. Ces différences orientent nos choix.',
             ),
         ],
         products: [
-            t('Products', 'Produits'),
-            t('In the workshop', 'Dans l’atelier'),
+            t('Products'),
+            t('In the workshop'),
             t(
                 'Two tools we’re developing for the people who build websites and prepare books for publication.',
-                'Deux outils en développement pour celles et ceux qui créent des sites web et préparent des livres pour la publication.',
             ),
         ],
         about: [
-            t('About Elcomware', 'À propos d’Elcomware'),
-            t('We start with people.', 'Tout commence par les personnes.'),
+            t('About Elcomware'),
+            t('We start with people.'),
             t(
                 'Elcomware brings brand design, software engineering and ergonomics together in Lomé, Togo. We believe the tools people use every day should adapt to them.',
-                'À Lomé, au Togo, Elcomware réunit identité visuelle, ingénierie logicielle et ergonomie. Nous pensons que les outils du quotidien doivent s’adapter aux personnes qui s’en servent.',
             ),
         ],
         privacy: [
-            t('Site information', 'À propos du site'),
-            t('Your information', 'Vos informations'),
+            t('Site information'),
+            t('Your information'),
             t(
                 'Learn what the website does with the details you submit and the files you download.',
-                'Découvrez comment le site utilise les informations transmises et les fichiers téléchargés.',
             ),
         ],
     };
     const stages = [
         {
-            title: t('Discover', 'Découvrir'),
+            title: t('Discover'),
             action: t(
                 'We observe one task from start to finish and agree on what needs to improve.',
-                'Nous observons une tâche du début à la fin pour définir ensemble ce qui doit changer.',
             ),
             client: t(
                 'Show us a document your team uses and tell us what people find confusing.',
-                'Montrez-nous un document utilisé par votre équipe et indiquez ce que les lecteurs comprennent mal.',
             ),
             handover: t(
                 'A written brief with priorities, constraints and a way to check success.',
-                'Un cahier des charges qui précise les priorités, les contraintes et les critères de réussite.',
             ),
         },
         {
-            title: t('Develop', 'Développer'),
+            title: t('Develop'),
             action: t(
                 'Bring your own brief. We build a sample your team can try, from a working form to a full-size desk layout.',
-                'Apportez votre propre cahier des charges. Nous réalisons un modèle à essayer, du formulaire en ligne au plan de bureau à taille réelle.',
             ),
             client: t(
                 'Ask staff to try the sample, flag problems and approve the changes that matter most.',
-                'Invitez vos équipes à essayer le prototype, à signaler les difficultés et à valider les changements prioritaires.',
             ),
             handover: t(
                 'A tested design and a record of the decisions your team made.',
-                'Un modèle testé et un relevé des décisions prises par votre équipe.',
             ),
         },
         {
-            title: t('Deploy', 'Déployer'),
+            title: t('Deploy'),
             action: t(
                 'Already have a system or equipment? We can install it or train your team to use it.',
-                'Vous disposez déjà du logiciel ou du matériel ? Nous pouvons l’installer ou former votre équipe à son utilisation.',
             ),
             client: t(
                 'Arrange access, name the person responsible for upkeep and check the finished work with us.',
-                'Organisez les accès, désignez un responsable du suivi et vérifiez le résultat avec nous.',
             ),
             handover: t(
                 'The finished setup, editable files or equipment records, training and a maintenance guide.',
-                'La solution installée, les fichiers modifiables ou les fiches du matériel, une formation et un guide d’entretien.',
             ),
         },
     ];
     const sectorNeeds = {
         library: t(
             'Make it simple to check opening hours, pick a session and reserve a place on a phone.',
-            'Facilitez la recherche des horaires et la réservation d’une place sur téléphone.',
         ),
         school: t(
             'Help families find the right dates and documents, whether they visit the school office or read a message on a phone.',
-            'Aidez les familles à repérer les dates et les pièces à fournir, au secrétariat comme sur leur téléphone.',
         ),
         ngo: t(
             'Let applicants follow a funding request while programme staff check documents and assign reviewers.',
-            'Permettez aux candidats de suivre leur demande pendant que l’équipe vérifie les pièces et répartit les dossiers.',
         ),
         reception: t(
             'Make it easy to greet a visitor, check a booking and exchange paperwork at a desk shared across shifts.',
-            'Facilitez l’accueil, la vérification des rendez-vous et la remise de documents au comptoir que se partagent plusieurs équipes.',
         ),
     };
     const privacyNotes = [
         [
-            t('Submitting a project brief', 'Envoi d’une demande de projet'),
+            t('Submitting a project brief'),
             t(
                 'When you submit a project brief, the details you enter are saved as an enquiry for the team to review. Include only the information needed to describe your project.',
-                'Lorsque vous envoyez une demande, les informations saisies sont enregistrées pour que l’équipe puisse étudier votre projet. Indiquez uniquement les éléments utiles à votre demande.',
             ),
         ],
         [
-            t('Contact preferences', 'Préférences de contact'),
+            t('Contact preferences'),
             t(
                 'Your chosen contact method tells the team how you prefer to be contacted. Avoid entering unnecessary confidential information.',
-                'Le mode de contact choisi indique à l’équipe comment vous préférez être contacté. Évitez de transmettre des informations confidentielles inutiles.',
             ),
         ],
         [
-            t('Downloading a brief', 'Téléchargement de la demande'),
+            t('Downloading a brief'),
             t(
                 'If you download a copy, it contains the details you entered. You control that file. Remove it from your downloads after use on a shared device.',
-                'La copie téléchargée contient les données saisies. Sur un appareil partagé, supprimez le fichier après utilisation.',
             ),
         ],
         [
-            t('Browser settings', 'Réglages du navigateur'),
+            t('Browser settings'),
             t(
                 'The site can remember your display preference in this browser. To reset it, clear the site data in your browser settings.',
-                'Ce site peut mémoriser votre préférence d’affichage dans ce navigateur. Pour la réinitialiser, effacez les données du site dans les réglages du navigateur.',
             ),
         ],
     ];
@@ -273,23 +250,23 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
         identity: {
             slug: 'discover',
             icon: 'compass',
-            name: t('Identity discovery', 'Diagnostic d’identité'),
+            name: t('Identity discovery'),
             file: 'identity-profile',
         },
         technology: {
             slug: 'develop',
             icon: 'tree',
-            name: t('Workflow planner', 'Planificateur de processus'),
+            name: t('Workflow planner'),
             file: 'workflow-plan',
         },
         environment: {
             slug: 'deploy',
             icon: 'rocket',
-            name: t('Launch readiness check', 'Vérification avant lancement'),
+            name: t('Launch readiness check'),
             file: 'launch-check',
         },
     };
-    const free = t('Free tool', 'Outil gratuit');
+    const free = t('Free tool');
     const tool = tools[relatedId ?? 'identity'];
     const attachment =
         downloads.find(
@@ -311,12 +288,12 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
     };
     const detail = service ?? project ?? insight;
     const backLabel = service
-        ? t('All services', 'Tous les services')
+        ? t('All services')
         : project
-          ? t('Back to projects', 'Retour aux projets')
-          : t('All articles', 'Tous les articles');
-    const start = t('Start a project', 'Présenter un projet');
-    const concept = t('Design concept', 'Concept de design');
+          ? t('Back to projects')
+          : t('All articles');
+    const start = t('Start a project');
+    const concept = t('Design concept');
     const offersFor = (serviceId: string) =>
         entries.filter(
             (entry) =>
@@ -354,10 +331,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                 href={href('resources')}
                             >
                                 <Glyph name="folder" size={18} />
-                                {t(
-                                    'Find publications and free templates',
-                                    'Accéder aux publications et modèles gratuits',
-                                )}
+                                {t('Find publications and free templates')}
                             </a>
                         )}
                     </ShortHero>
@@ -388,10 +362,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                     <h2>{item.title}</h2>
                                     <p>{item.intro}</p>
                                     <span className="go">
-                                        {t(
-                                            'See what’s included',
-                                            'Voir les prestations',
-                                        )}
+                                        {t('See what’s included')}
                                         <Glyph name="arrow" size={17} />
                                     </span>
                                 </div>
@@ -405,25 +376,14 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                         <div className="compare">
                             <a className="text-link" href={href('work')}>
                                 <Glyph name="briefcase" size={20} />
-                                {t(
-                                    'Explore our design concepts',
-                                    'Découvrez nos concepts',
-                                )}
+                                {t('Explore our design concepts')}
                             </a>
                             <a className="text-link" href={href('products')}>
-                                {t(
-                                    'Explore products in development',
-                                    'Produits en développement',
-                                )}
+                                {t('Explore products in development')}
                             </a>
                         </div>
                         <div className="toolbox">
-                            <h2>
-                                {t(
-                                    'Try a free tool',
-                                    'Essayez un outil gratuit',
-                                )}
-                            </h2>
+                            <h2>{t('Try a free tool')}</h2>
                             {Object.values(tools).map((entry) => (
                                 <a
                                     className="tool-link"
@@ -438,17 +398,11 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                     </section>
                 )}
                 {path === 'work' && (
-                    <section
-                        aria-label={t('Project index', 'Catalogue des projets')}
-                        data-work-index
-                    >
+                    <section aria-label={t('Project index')} data-work-index>
                         <div
                             className="filters"
                             role="group"
-                            aria-label={t(
-                                'Filter by project type',
-                                'Filtrer par type de projet',
-                            )}
+                            aria-label={t('Filter by project type')}
                             hidden
                         >
                             <button
@@ -457,7 +411,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                 aria-pressed="true"
                             >
                                 <Glyph name="grid" size={18} />{' '}
-                                {t('All projects', 'Tous les projets')}
+                                {t('All projects')}
                             </button>
                             {categories.map((key) => (
                                 <button
@@ -474,10 +428,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                             role="status"
                             className="visually-hidden"
                             data-total
-                            data-label={t(
-                                'Projects shown',
-                                'Nombre de projets affichés',
-                            )}
+                            data-label={t('Projects shown')}
                         ></p>
                         <div className="tiles" data-list="work">
                             {work.map((item, i) => (
@@ -517,32 +468,26 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                     <h2>{item.title}</h2>
                                     <p>{item.intro}</p>
                                     <span className="go">
-                                        {t('View concept', 'Voir l’étude')}
+                                        {t('View concept')}
                                     </span>
                                 </a>
                             ))}
                         </div>
                         <p role="status" data-work-empty hidden>
-                            {t(
-                                'No projects match this filter.',
-                                'Aucun projet ne correspond à ce filtre.',
-                            )}
+                            {t('No projects match this filter.')}
                         </p>
                     </section>
                 )}
 
                 {path === 'insights' && (
                     <section
-                        aria-label={t(
-                            'Journal articles',
-                            'Articles du journal',
-                        )}
+                        aria-label={t('Journal articles')}
                         data-insights
                         data-list="article"
                     >
                         <div className="search-tools" hidden>
                             <label htmlFor="find-guide">
-                                {t('Search articles', 'Rechercher un article')}
+                                {t('Search articles')}
                             </label>
                             <div className="query">
                                 <svg
@@ -560,20 +505,14 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                 <input
                                     type="search"
                                     id="find-guide"
-                                    placeholder={t(
-                                        'Try “desk” or “letter”',
-                                        'Essayez « bureau » ou « lettre »',
-                                    )}
+                                    placeholder={t('Try “desk” or “letter”')}
                                 />
                             </div>
                             <p
                                 role="status"
                                 className="count"
                                 data-total
-                                data-label={t(
-                                    'Articles found',
-                                    'Articles trouvés',
-                                )}
+                                data-label={t('Articles found')}
                             ></p>
                         </div>
                         {articles.map((item, i) => (
@@ -621,27 +560,22 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                     <h2>{item.title}</h2>
                                     <p>{item.intro}</p>
                                     <span className="go">
-                                        {t('Read article', 'Lire l’article')}
+                                        {t('Read article')}
                                     </span>
                                 </div>
                             </a>
                         ))}
                         <div data-empty hidden>
-                            <h2>
-                                {t('No articles found', 'Aucun article trouvé')}
-                            </h2>
+                            <h2>{t('No articles found')}</h2>
                             <p>
-                                {t(
-                                    'Try a shorter search or clear the filter.',
-                                    'Essayez un autre terme ou effacez la recherche.',
-                                )}
+                                {t('Try a shorter search or clear the filter.')}
                             </p>
                             <button
                                 type="button"
                                 className="btn outline"
                                 data-clear
                             >
-                                {t('Clear search', 'Effacer la recherche')}
+                                {t('Clear search')}
                             </button>
                         </div>
                     </section>
@@ -711,24 +645,20 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                         />
                                     </span>
                                     {name === 'Studiora'
-                                        ? t('Web design', 'Création web')
-                                        : t('Publishing', 'Édition')}
+                                        ? t('Web design')
+                                        : t('Book publishing')}
                                 </div>
                                 <h2>{name}</h2>
                                 <p>
                                     {name === 'Studiora'
                                         ? t(
                                               'Design a website visually, arrange each section and check the layout on different screens before handing it over.',
-                                              'Concevez un site visuellement, organisez ses sections et vérifiez le rendu sur différents écrans avant la livraison.',
                                           )
                                         : t(
                                               'Prepare a manuscript for publication and work on its cover and interior pages together.',
-                                              'Préparez un manuscrit pour sa publication et travaillez à la fois sur sa couverture et ses pages intérieures.',
                                           )}
                                 </p>
-                                <span>
-                                    {t('In development', 'En développement')}
-                                </span>
+                                <span>{t('In development')}</span>
                                 <a
                                     className="go"
                                     href={href(
@@ -738,14 +668,8 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                     )}
                                 >
                                     {name === 'Studiora'
-                                        ? t(
-                                              'Explore a website concept',
-                                              'Découvrir une maquette de site',
-                                          )
-                                        : t(
-                                              'Browse free publications',
-                                              'Consulter les publications gratuites',
-                                          )}
+                                        ? t('Explore a website concept')
+                                        : t('Browse free publications')}
                                 </a>
                             </div>
                         </section>
@@ -776,19 +700,11 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
 
                 {path === 'about' && (
                     <section className="method" id="method">
-                        <p className="eyebrow">
-                            {t('Our method', 'Notre méthode')}
-                        </p>
-                        <h2>
-                            {t(
-                                'Where can we join your team?',
-                                'Où pouvons-nous vous aider ?',
-                            )}
-                        </h2>
+                        <p className="eyebrow">{t('Our method')}</p>
+                        <h2>{t('Where can we join your team?')}</h2>
                         <p className="method-note">
                             {t(
                                 'Each service stands on its own. Bring us an idea, an approved plan or a system you already use.',
-                                'Chaque prestation est indépendante. Venez avec une idée, un projet validé ou un outil que vous utilisez déjà.',
                             )}
                         </p>
                     </section>
@@ -811,23 +727,15 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                     className="go"
                                     href={href('services/' + services[i].id)}
                                 >
-                                    {t(
-                                        'Explore options',
-                                        'Voir les prestations',
-                                    )}
+                                    {t('Explore options')}
                                 </a>
                             </div>
                             <div>
                                 <p>{stage.action}</p>
                                 <dl>
-                                    <dt>{t('Your role', 'Votre rôle')}</dt>
+                                    <dt>{t('Your role')}</dt>
                                     <dd>{stage.client}</dd>
-                                    <dt>
-                                        {t(
-                                            'What you receive',
-                                            'Ce que vous recevez',
-                                        )}
-                                    </dt>
+                                    <dt>{t('What you receive')}</dt>
                                     <dd>{stage.handover}</dd>
                                 </dl>
                                 <a
@@ -873,7 +781,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                             </section>
                         ))}
                         <a className="btn outline" href={href('contact')}>
-                            {t('Return to the form', 'Revenir au formulaire')}
+                            {t('Return to the form')}
                         </a>
                     </>
                 )}
@@ -882,10 +790,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                     <>
                         <section data-unavailable hidden>
                             <h2 role="heading" aria-level={1}>
-                                {t(
-                                    'This page is no longer available.',
-                                    'Cette page n’est plus disponible.',
-                                )}
+                                {t('This page is no longer available.')}
                             </h2>
                             <a href={href(section)} className="btn">
                                 {backLabel}
@@ -935,10 +840,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                                     href="#package"
                                                     hidden={!packages.length}
                                                 >
-                                                    {t(
-                                                        'Explore options',
-                                                        'Voir les prestations',
-                                                    )}{' '}
+                                                    {t('Explore options')}{' '}
                                                     <Glyph
                                                         name="layers"
                                                         size={18}
@@ -996,16 +898,10 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                     hidden={!packages.length}
                                 >
                                     <div className="catalog-heading">
-                                        <h2>
-                                            {t(
-                                                'What’s included',
-                                                'Les prestations',
-                                            )}
-                                        </h2>
+                                        <h2>{t('What’s included')}</h2>
                                         <p>
                                             {t(
                                                 'Choose the service you need. Open an offer to see what we provide before and after delivery.',
-                                                'Choisissez la prestation qui vous convient. Ouvrez une offre pour voir ce qui est prévu avant et après la livraison.',
                                             )}
                                         </p>
                                     </div>
@@ -1043,13 +939,11 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                                             <span className="when-closed">
                                                                 {t(
                                                                     'View details',
-                                                                    'Voir le détail',
                                                                 )}
                                                             </span>
                                                             <span className="when-open">
                                                                 {t(
                                                                     'Hide details',
-                                                                    'Masquer le détail',
                                                                 )}
                                                             </span>
                                                             <Glyph
@@ -1113,7 +1007,6 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                                             <summary>
                                                                 {t(
                                                                     'Full list of inclusions',
-                                                                    'Détail des éléments inclus',
                                                                 )}{' '}
                                                                 <Glyph
                                                                     name="down"
@@ -1162,7 +1055,6 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                                         >
                                                             {t(
                                                                 'View full offer',
-                                                                'Voir la prestation',
                                                             )}
                                                             <Glyph
                                                                 name="arrow"
@@ -1180,7 +1072,6 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                                                 >
                                                                     {t(
                                                                         'Indicative starting price',
-                                                                        'Tarif de départ indicatif',
                                                                     )}
                                                                 </span>
                                                                 <strong
@@ -1210,7 +1101,6 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                                                 >
                                                                     {t(
                                                                         'Quote needed',
-                                                                        'Sur devis',
                                                                     )}
                                                                 </span>
                                                             </div>
@@ -1228,7 +1118,6 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                                             >
                                                                 {t(
                                                                     'Include in my brief',
-                                                                    'Ajouter à ma demande',
                                                                 )}
                                                                 <Glyph
                                                                     name="arrow"
@@ -1247,7 +1136,6 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                 <p className="notice">
                                     {t(
                                         'This design study uses a fictional brief. It proposes a solution for discussion.',
-                                        'Cette étude repose sur une demande fictive. Elle propose une solution à discuter.',
                                     )}
                                 </p>
                             )}
@@ -1276,11 +1164,8 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                     >
                                         <h2>
                                             {service
-                                                ? t(
-                                                      'Where we start',
-                                                      'Le point de départ',
-                                                  )
-                                                : t('The challenge', 'Le défi')}
+                                                ? t('Where we start')
+                                                : t('The challenge')}
                                         </h2>
                                         <p className="copy" data-part="0">
                                             {service?.problem ??
@@ -1292,12 +1177,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                             className="row"
                                             data-block="approach"
                                         >
-                                            <h2>
-                                                {t(
-                                                    'The approach',
-                                                    'La démarche',
-                                                )}
-                                            </h2>
+                                            <h2>{t('The approach')}</h2>
                                             <p className="copy" data-part="1">
                                                 {project.approach}
                                             </p>
@@ -1306,14 +1186,8 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                     <section className="row" data-block="scope">
                                         <h2>
                                             {service
-                                                ? t(
-                                                      'What we deliver',
-                                                      'Les livrables',
-                                                  )
-                                                : t(
-                                                      'The proposal',
-                                                      'La proposition',
-                                                  )}
+                                                ? t('What we deliver')
+                                                : t('The proposal')}
                                         </h2>
                                         <ul data-scope>
                                             {(
@@ -1330,14 +1204,8 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                     >
                                         <h2>
                                             {service
-                                                ? t(
-                                                      'Handover',
-                                                      'La prise en main',
-                                                  )
-                                                : t(
-                                                      'How to test it',
-                                                      'Comment tester la solution',
-                                                  )}
+                                                ? t('Getting started')
+                                                : t('How to test it')}
                                         </h2>
                                         <p
                                             className="copy"
@@ -1355,7 +1223,6 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                             {letterhead
                                                 ? t(
                                                       'Try it on your next letter',
-                                                      'Testez votre prochain courrier',
                                                   )
                                                 : tool.name}
                                         </h2>
@@ -1363,7 +1230,6 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                             {letterhead
                                                 ? t(
                                                       'Start with an editable letterhead or design one online. The guide includes a checklist for the first printout.',
-                                                      'Partez du modèle modifiable ou créez un en-tête en ligne. Le guide vous aide à vérifier votre premier tirage.',
                                                   )
                                                 : attachment[lang].text}
                                         </p>
@@ -1419,31 +1285,19 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                                 size={19}
                                             />
                                             {letterhead
-                                                ? t(
-                                                      'Design online',
-                                                      'Créer en ligne',
-                                                  )
-                                                : t(
-                                                      'Open the free tool',
-                                                      'Ouvrir l’outil gratuit',
-                                                  )}
+                                                ? t('Design online')
+                                                : t('Open the free tool')}
                                         </a>
                                         <a href={href('resources')}>
                                             <Glyph name="folder" size={19} />
-                                            {t(
-                                                'All free resources',
-                                                'Toutes les ressources gratuites',
-                                            )}
+                                            {t('All free resources')}
                                         </a>
                                     </div>
                                 </aside>
                             )}
                             <nav
                                 className="related"
-                                aria-label={t(
-                                    'Related pages',
-                                    'Pages associées',
-                                )}
+                                aria-label={t('Related pages')}
                             >
                                 {!service && relatedService && (
                                     <a
