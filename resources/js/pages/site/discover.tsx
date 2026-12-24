@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { cx } from './lib/cx';
 import { ShortHero } from './components/ShortHero';
 import { Glyph } from './components/Glyph';
@@ -15,248 +16,171 @@ export default function DiscoverPage({ lang, path, contact }: SitePageProps) {
     useEffect(() => {
         void import('./lib/discovery');
     }, []);
-    const t = (en: string, fr: string) => (lang === 'fr' ? fr : en);
-    const title = t('Identity discovery', 'Diagnostic d’identité');
+    const { t } = useT();
+    const title = t('Identity discovery');
     const worksheet = downloadRoute('identity-profile', lang);
     const examples = {
-        public: t(
-            'We help families find and apply for local childcare.',
-            'Nous aidons les familles à trouver une place en crèche et à déposer leur dossier.',
-        ),
+        public: t('We help families find and apply for local childcare.'),
         partners: t(
             'We help rural schools equip classrooms with locally made furniture.',
-            'Nous aidons les écoles rurales à équiper leurs classes de mobilier fabriqué sur place.',
         ),
-        team: t(
-            'We help new volunteers lead their first reading group.',
-            'Nous aidons les nouveaux bénévoles à animer leur premier groupe de lecture.',
-        ),
+        team: t('We help new volunteers lead their first reading group.'),
     };
     const startingActions = {
-        no: t(
-            'Agree on a shared purpose before choosing a design.',
-            'Accordez-vous sur votre mission avant de choisir un style.',
-        ),
-        launch: t(
-            'Try one real example with your audience before you launch.',
-            'Testez un exemple concret avec votre public avant le lancement.',
-        ),
+        no: t('Agree on a shared purpose before choosing a design.'),
+        launch: t('Try one real example with your audience before you launch.'),
         upgrade: t(
             'Identify what people already recognise before you redesign it.',
-            'Repérez ce que le public reconnaît déjà avant de le modifier.',
         ),
-        unsure: t(
-            'Find the first misunderstanding and fix it in one place.',
-            'Repérez le premier malentendu et corrigez-le sur un seul support.',
-        ),
+        unsure: t('Find the first misunderstanding and fix it in one place.'),
     };
     const questions = [
         {
             name: 'goal',
-            label: t('Starting point', 'Point de départ'),
-            title: t(
-                'Where are you starting from?',
-                'Quel est votre point de départ ?',
-            ),
+            label: t('Starting point'),
+            title: t('Where are you starting from?'),
             choices: [
                 {
                     id: 'launch',
                     icon: 'rocket',
-                    text: t(
-                        'We’re launching a new organisation',
-                        'Nous lançons une organisation',
-                    ),
+                    text: t('We’re launching a new organisation'),
                     advice: t(
                         'Pick the first document a visitor will see and use it to test your new identity.',
-                        'Choisissez le premier document que verra votre public pour tester votre nouvelle identité.',
                     ),
                 },
                 {
                     id: 'upgrade',
                     icon: 'layers',
-                    text: t(
-                        'We’re updating an existing identity',
-                        'Nous actualisons une identité existante',
-                    ),
+                    text: t('We’re updating an existing identity'),
                     advice: t(
                         'Collect three examples of your current identity. Mark what people already recognise and want to keep.',
-                        'Rassemblez trois exemples de votre identité actuelle. Relevez ce que votre public reconnaît et souhaite conserver.',
                     ),
                 },
                 {
                     id: 'unsure',
                     icon: 'compass',
-                    text: t(
-                        'We’re deciding what to change',
-                        'Nous cherchons ce qu’il faut changer',
-                    ),
+                    text: t('We’re deciding what to change'),
                     advice: t(
                         'Ask two people where they last had trouble understanding what you do. Start with the point they have in common.',
-                        'Demandez à deux personnes ce qui les a récemment empêchées de comprendre votre action. Commencez par ce qu’elles ont en commun.',
                     ),
                 },
             ],
         },
         {
             name: 'audience',
-            label: t('Audience', 'Public'),
-            title: t(
-                'Who needs to understand your work first?',
-                'Qui doit comprendre votre action en premier ?',
-            ),
+            label: t('Audience'),
+            title: t('Who needs to understand your work first?'),
             choices: [
                 {
                     id: 'public',
                     icon: 'people',
-                    text: t(
-                        'The people we serve',
-                        'Les personnes que nous accompagnons',
-                    ),
+                    text: t('The people we serve'),
                     advice: t(
                         'Show a first-time visitor one page. Ask what help they can get and how to request it.',
-                        'Montrez une page à une personne qui vous découvre. Demandez-lui quelle aide elle peut obtenir et comment la demander.',
                     ),
                 },
                 {
                     id: 'partners',
                     icon: 'hand',
-                    text: t(
-                        'Partners and funders',
-                        'Les partenaires et les financeurs',
-                    ),
+                    text: t('Partners and funders'),
                     advice: t(
                         'Open with a specific example of your work. Ask a partner what changed and where they could contribute.',
-                        'Présentez un exemple précis de votre travail. Demandez à un partenaire ce qui a changé et comment il pourrait y contribuer.',
                     ),
                 },
                 {
                     id: 'team',
                     icon: 'briefcase',
-                    text: t(
-                        'Our staff and volunteers',
-                        'Nos équipes et nos bénévoles',
-                    ),
+                    text: t('Our staff and volunteers'),
                     advice: t(
                         'Give a new colleague a common request. Check whether they can explain your response and find the right template.',
-                        'Confiez une demande courante à un nouveau collègue. Vérifiez s’il peut expliquer la réponse et retrouver le bon modèle.',
                     ),
                 },
             ],
         },
         {
             name: 'purpose',
-            label: t('Purpose', 'Mission'),
+            label: t('Mission'),
             title: t(
                 'Can your team agree on one sentence that explains why you exist?',
-                'Votre équipe s’accorde-t-elle sur une phrase qui explique votre raison d’être ?',
             ),
             choices: [
                 {
                     id: 'yes',
                     icon: 'check',
-                    text: t(
-                        'Yes, we have a shared statement',
-                        'Oui, nous avons une formulation commune',
-                    ),
+                    text: t('Yes, we have a shared statement'),
                     advice: t(
                         'Read your statement aloud. Keep it if a visitor can repeat the idea in their own words.',
-                        'Lisez votre mission à voix haute. Gardez cette formulation si un visiteur peut la redire avec ses propres mots.',
                     ),
                 },
                 {
                     id: 'no',
                     icon: 'messages',
-                    text: t(
-                        'No, our explanations differ',
-                        'Non, nos explications diffèrent',
-                    ),
+                    text: t('No, our explanations differ'),
                     offer: 'offer-purpose',
                     advice: t(
                         'Ask each team member to finish “We help … to …”. Agree on the people you serve and the change you promise.',
-                        'Invitez chacun à compléter « Nous aidons … à … ». Accordez-vous sur le public concerné et le changement promis.',
                     ),
                 },
             ],
         },
         {
             name: 'priorities',
-            label: t('Priorities', 'Priorités'),
-            title: t(
-                'What would you like to work on?',
-                'Que souhaitez-vous améliorer ?',
-            ),
+            label: t('Priorities'),
+            title: t('What would you like to work on?'),
             multiple: true,
             choices: [
                 {
                     id: 'voice',
                     icon: 'messages',
-                    text: t(
-                        'Our name and the words we use',
-                        'Notre nom et nos messages',
-                    ),
+                    text: t('Our name and the words we use'),
                     offer: 'offer-voice',
                     advice: t(
                         'Write a two-line introduction and a plain-language description of your most requested service.',
-                        'Rédigez une présentation en deux lignes et décrivez simplement votre service le plus demandé.',
                     ),
                 },
                 {
                     id: 'identity',
                     icon: 'palette',
-                    text: t(
-                        'Logo, colours and type',
-                        'Logo, couleurs et typographie',
-                    ),
+                    text: t('Logo, colours and type'),
                     offer: 'offer-identity',
                     advice: t(
                         'Test one logo and colour palette at phone size and on a black-and-white printout.',
-                        'Testez un logo et une palette sur téléphone et sur une impression en noir et blanc.',
                     ),
                 },
                 {
                     id: 'letters',
                     icon: 'file',
-                    text: t(
-                        'Letterheads and templates',
-                        'En-têtes et modèles de documents',
-                    ),
+                    text: t('Letterheads and templates'),
                     offer: 'offer-identity',
                     advice: t(
                         'Try a two-page letter. Check that the recipient can find your name, the date and a way to reply on the first page.',
-                        'Essayez un courrier de deux pages. Vérifiez que le destinataire trouve votre nom, la date et vos coordonnées dès la première page.',
                     ),
                 },
                 {
                     id: 'web',
                     icon: 'monitor',
-                    text: t('Our public website', 'Notre site web'),
+                    text: t('Our public website'),
                     offer: 'offer-technology',
                     advice: t(
                         'Ask a visitor to find a service and start an enquiry from their phone. Record where they hesitate.',
-                        'Demandez à un visiteur de trouver un service et de commencer une demande sur son téléphone. Notez ses hésitations.',
                     ),
                 },
                 {
                     id: 'space',
                     icon: 'armchair',
-                    text: t('Our reception space', 'Notre espace d’accueil'),
+                    text: t('Our reception space'),
                     offer: 'offer-spaces',
                     advice: t(
                         'Walk in from the entrance. Check what a seated visitor can see, read and reach at the desk.',
-                        'Partez de l’entrée. Vérifiez ce qu’une personne assise peut voir, lire et atteindre au comptoir.',
                     ),
                 },
                 {
                     id: 'training',
                     icon: 'graduation',
-                    text: t(
-                        'Teaching staff to use the brand',
-                        'Former les équipes à la charte',
-                    ),
+                    text: t('Teaching staff to use the brand'),
                     offer: 'offer-training',
                     advice: t(
                         'Have two colleagues prepare the same letter independently. Turn their differences into a short checklist.',
-                        'Demandez à deux collègues de préparer la même lettre séparément. Transformez les différences en liste de contrôle.',
                     ),
                 },
             ],
@@ -273,29 +197,22 @@ export default function DiscoverPage({ lang, path, contact }: SitePageProps) {
                     titleId="discover-title"
                     icon="compass"
                     eyebrow={title}
-                    title={t(
-                        'What makes you recognisable?',
-                        'À quoi vous reconnaît-on ?',
-                    )}
+                    title={t('What makes you recognisable?')}
                     description={t(
                         'Answer four questions to identify what your brand needs. Take away a plan your team can use right away.',
-                        'Quatre questions pour préciser les besoins de votre marque. Repartez avec un plan que votre équipe peut utiliser dès aujourd’hui.',
                     )}
                 />
                 <noscript>
                     <p>
                         <a className="text-link" href={worksheet} download>
-                            {t(
-                                'Download an identity worksheet instead',
-                                'Télécharger une fiche d’identité à remplir',
-                            )}
+                            {t('Download an identity worksheet instead')}
                         </a>
                     </p>
                 </noscript>
                 <div className="discover-grid" data-discover data-lang={lang}>
                     <aside>
                         <div className="chapter">
-                            <span>{t('Your answers', 'Vos réponses')}</span>
+                            <span>{t('Your answers')}</span>
                             <bdi>
                                 <span data-position>1</span> / <span>4</span>
                             </bdi>
@@ -328,7 +245,6 @@ export default function DiscoverPage({ lang, path, contact }: SitePageProps) {
                             <Glyph name="shield" size={18} />
                             {t(
                                 'Your answers stay in this tab until you submit a brief.',
-                                'Vos réponses restent dans cet onglet jusqu’à l’envoi de votre demande.',
                             )}
                         </p>
                     </aside>
@@ -342,14 +258,8 @@ export default function DiscoverPage({ lang, path, contact }: SitePageProps) {
                                 <legend tabIndex={-1}>{question.title}</legend>
                                 <p id={'tip-' + question.name}>
                                     {question.multiple
-                                        ? t(
-                                              'Select all that apply.',
-                                              'Plusieurs réponses possibles.',
-                                          )
-                                        : t(
-                                              'Choose one answer.',
-                                              'Choisissez une réponse.',
-                                          )}
+                                        ? t('Select all that apply.')
+                                        : t('Choose one answer.')}
                                 </p>
                                 <div
                                     className={cx([
@@ -383,10 +293,7 @@ export default function DiscoverPage({ lang, path, contact }: SitePageProps) {
                                 </div>
                                 {index === 0 && (
                                     <label className="optional">
-                                        {t(
-                                            'Organisation name (optional)',
-                                            'Nom de l’organisation (facultatif)',
-                                        )}
+                                        {t('Organisation name (optional)')}
                                         <input
                                             type="text"
                                             name="organisation"
@@ -399,23 +306,17 @@ export default function DiscoverPage({ lang, path, contact }: SitePageProps) {
                                     <label className="optional">
                                         {t(
                                             'Draft your purpose in one sentence (optional)',
-                                            'Formulez votre mission en une phrase (facultatif)',
                                         )}
                                         <textarea
                                             name="statement"
                                             maxLength={210}
                                             rows={2}
                                             dir="auto"
-                                            placeholder={t(
-                                                'We help … to …',
-                                                'Nous aidons … à …',
-                                            )}
+                                            placeholder={t('We help … to …')}
                                             aria-describedby="purpose-example"
                                         ></textarea>
                                         <small id="purpose-example">
-                                            <strong>
-                                                {t('Example', 'Exemple')}
-                                            </strong>
+                                            <strong>{t('Example')}</strong>
                                             {Object.entries(examples).map(
                                                 ([key, line]) => (
                                                     <span
@@ -437,10 +338,7 @@ export default function DiscoverPage({ lang, path, contact }: SitePageProps) {
                             </fieldset>
                         ))}
                         <p id="discovery-error" role="alert" hidden>
-                            {t(
-                                'Select an answer to continue.',
-                                'Choisissez une réponse pour continuer.',
-                            )}
+                            {t('Select an answer to continue.')}
                         </p>
                         <div className="actions">
                             <button
@@ -449,7 +347,7 @@ export default function DiscoverPage({ lang, path, contact }: SitePageProps) {
                                 data-back
                                 hidden
                             >
-                                {t('Back', 'Retour')}
+                                {t('Back')}
                             </button>
                             <button
                                 type="button"
@@ -457,14 +355,12 @@ export default function DiscoverPage({ lang, path, contact }: SitePageProps) {
                                 data-review
                                 hidden
                             >
-                                {t('Update plan', 'Actualiser le plan')}
+                                {t('Update plan')}
                             </button>
                             <button type="submit" className="btn" disabled>
-                                <span data-next>
-                                    {t('Continue', 'Continuer')}
-                                </span>
+                                <span data-next>{t('Continue')}</span>
                                 <span data-finish hidden>
-                                    {t('See my plan', 'Voir mon plan')}
+                                    {t('See my plan')}
                                 </span>
                                 <Glyph name="arrow" size={18} />
                             </button>
@@ -486,7 +382,7 @@ export default function DiscoverPage({ lang, path, contact }: SitePageProps) {
                             <time data-report-date></time>
                         </div>
                         <h2 id="plan-title" tabIndex={-1}>
-                            {t('Your identity plan', 'Votre plan d’identité')}
+                            {t('Your identity plan')}
                         </h2>
                         <p
                             className="plan-summary"
@@ -495,20 +391,13 @@ export default function DiscoverPage({ lang, path, contact }: SitePageProps) {
                             hidden
                         ></p>
                         <div className="draft" hidden>
-                            <strong>
-                                {t(
-                                    'Working statement',
-                                    'Proposition de mission',
-                                )}
-                            </strong>
+                            <strong>{t('Working statement')}</strong>
                             <p dir="auto" translate="no"></p>
                         </div>
                         <div className="start-here">
                             <Glyph name="target" size={29} />
                             <div>
-                                <strong>
-                                    {t('Start here', 'Par où commencer')}
-                                </strong>
+                                <strong>{t('Start here')}</strong>
                                 {Object.entries(startingActions).map(
                                     ([key, line]) => (
                                         <p data-start={key} hidden>
@@ -525,10 +414,7 @@ export default function DiscoverPage({ lang, path, contact }: SitePageProps) {
                                 data-print
                             >
                                 <Glyph name="print" size={18} />
-                                {t(
-                                    'Print or save PDF',
-                                    'Imprimer ou enregistrer en PDF',
-                                )}
+                                {t('Print or save PDF')}
                             </button>
                             <button
                                 type="button"
@@ -536,10 +422,7 @@ export default function DiscoverPage({ lang, path, contact }: SitePageProps) {
                                 data-plan-download
                             >
                                 <Glyph name="file" size={18} />
-                                {t(
-                                    'Download plan (.txt)',
-                                    'Télécharger le plan (.txt)',
-                                )}
+                                {t('Download plan (.txt)')}
                             </button>
                             <button
                                 type="button"
@@ -547,10 +430,10 @@ export default function DiscoverPage({ lang, path, contact }: SitePageProps) {
                                 data-revise
                             >
                                 <Glyph name="pen" size={18} />
-                                {t('Edit answers', 'Modifier mes réponses')}
+                                {t('Edit answers')}
                             </button>
                         </div>
-                        <h3>{t('First steps', 'Premières étapes')}</h3>
+                        <h3>{t('First steps')}</h3>
                         <ol data-advice-list></ol>
                         <a
                             className="text-link"
@@ -559,51 +442,30 @@ export default function DiscoverPage({ lang, path, contact }: SitePageProps) {
                             hidden
                         >
                             <Glyph name="file" size={18} />
-                            {t(
-                                'Try the free letterhead designer',
-                                'Créer un en-tête gratuitement',
-                            )}
+                            {t('Try the free letterhead designer')}
                         </a>
                         <details className="proposal">
                             <summary>
-                                <span>
-                                    {t(
-                                        'See services and an estimate',
-                                        'Voir les prestations et l’estimation',
-                                    )}
-                                </span>
+                                <span>{t('See services and an estimate')}</span>
                                 <Glyph name="down" size={18} />
                             </summary>
                             <p data-pending hidden role="status">
-                                {t(
-                                    'Loading services…',
-                                    'Chargement des prestations…',
-                                )}
+                                {t('Loading services…')}
                             </p>
                             <div data-quote-body hidden>
-                                <h3>
-                                    {t(
-                                        'Suggested services',
-                                        'Services proposés',
-                                    )}
-                                </h3>
+                                <h3>{t('Suggested services')}</h3>
                                 <p data-estimate-note>
                                     {t(
                                         'Selected services appear in your brief and saved plan. Close this panel for the plan alone. Prices are examples.',
-                                        'Les prestations choisies figurent dans votre demande et votre plan enregistré. Fermez ce volet pour garder le plan seul. Tarifs indicatifs.',
                                     )}
                                 </p>
                                 <span data-offer-link hidden>
-                                    {t(
-                                        'What’s included (new tab)',
-                                        'Voir le détail (nouvel onglet)',
-                                    )}
+                                    {t('What’s included (new tab)')}
                                 </span>
                                 <div id="discovery-offers"></div>
                                 <p data-unavailable hidden>
                                     {t(
                                         'Some services have no current estimate. You can still include your priorities in the brief.',
-                                        'Certains services n’ont pas d’estimation disponible. Vous pouvez indiquer vos priorités dans la demande.',
                                     )}
                                 </p>
                                 <div
@@ -612,10 +474,7 @@ export default function DiscoverPage({ lang, path, contact }: SitePageProps) {
                                     hidden
                                 >
                                     <strong>
-                                        {t(
-                                            'Illustrative estimate',
-                                            'Estimation indicative',
-                                        )}
+                                        {t('Illustrative estimate')}
                                     </strong>
                                     <strong data-total></strong>
                                 </div>
@@ -624,7 +483,6 @@ export default function DiscoverPage({ lang, path, contact }: SitePageProps) {
                         <p data-storage-message hidden role="alert">
                             {t(
                                 'Your browser blocked the transfer. Download your plan and copy it into the brief, or continue with just the selected services.',
-                                'Votre navigateur a bloqué le transfert. Téléchargez votre plan et copiez-le dans la demande, ou continuez avec les services choisis.',
                             )}
                         </p>
                         <div className="actions">
@@ -634,50 +492,30 @@ export default function DiscoverPage({ lang, path, contact }: SitePageProps) {
                                 data-brief-start
                             >
                                 <span data-plan-alone>
-                                    {t(
-                                        'Use this plan in my brief',
-                                        'Préparer ma demande',
-                                    )}
+                                    {t('Use this plan in my brief')}
                                 </span>
                                 <span data-together hidden>
-                                    {t(
-                                        'Add plan and services to my brief',
-                                        'Joindre le plan et les prestations choisies',
-                                    )}
+                                    {t('Add plan and services to my brief')}
                                 </span>
                                 <Glyph name="arrow" size={18} />
                             </button>
                         </div>
                         <p className="brief-hint">
-                            {t(
-                                'Review your brief before submitting it.',
-                                'Relisez votre demande avant de l’envoyer.',
-                            )}
+                            {t('Review your brief before submitting it.')}
                         </p>
                         <section className="next-tools">
-                            <h3>
-                                {t(
-                                    'Keep working for free',
-                                    'Continuer gratuitement',
-                                )}
-                            </h3>
+                            <h3>{t('Keep working for free')}</h3>
                             <a href={worksheet} download>
                                 <Glyph name="file" size={22} />
-                                {t(
-                                    'Download the identity worksheet (.docx)',
-                                    'Télécharger la fiche d’identité (.docx)',
-                                )}
+                                {t('Download the identity worksheet (.docx)')}
                             </a>
                             <a href={'/' + lang + '/develop/'}>
                                 <Glyph name="plans" size={22} />
-                                {t('Map a workflow', 'Décrire un processus')}
+                                {t('Map a workflow')}
                             </a>
                             <a href={'/' + lang + '/deploy/'}>
                                 <Glyph name="rocket" size={22} />
-                                {t(
-                                    'Check launch readiness',
-                                    'Vérifier les préparatifs du lancement',
-                                )}
+                                {t('Check launch readiness')}
                             </a>
                         </section>
                         <button
@@ -685,7 +523,7 @@ export default function DiscoverPage({ lang, path, contact }: SitePageProps) {
                             className="text-link"
                             data-restart
                         >
-                            {t('Start over', 'Recommencer')}
+                            {t('Start over')}
                         </button>
                     </article>
                 </div>
