@@ -1,4 +1,5 @@
 import { type KeyboardEvent } from 'react';
+import { useT } from '@/lib/i18n';
 import { Eye, PenLine, Settings2, SlidersHorizontal } from 'lucide-react';
 
 export function EditorTabs({
@@ -15,6 +16,7 @@ export function EditorTabs({
     active: number;
     onChange: (index: number) => void;
 }) {
+    const { t } = useT();
     function move(e: KeyboardEvent<HTMLButtonElement>, i: number) {
         const last = tabs.length - 1;
         const right =
@@ -35,9 +37,9 @@ export function EditorTabs({
         <div
             className="ew-editor-tabs"
             role="tablist"
-            aria-label={
-                id === 'studio' ? 'Compose sections' : 'Editor sections'
-            }
+            aria-label={t(
+                id === 'studio' ? 'Compose sections' : 'Editor sections',
+            )}
         >
             {tabs.map((name, i) => {
                 const Icon =

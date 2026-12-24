@@ -1,5 +1,6 @@
 import { useFormat, type Formatter } from '@/lib/format';
 import { useT } from '@/lib/i18n';
+import { usePage } from '@inertiajs/react';
 import { MediaField } from '@/components/design-system/MediaPicker';
 import { EditorTabs } from './EditorTabs';
 import { HelpTip } from './HelpTip';
@@ -96,30 +97,24 @@ const scopeFields = [
         key: 'before',
         icon: 'messages',
         en: 'Before we begin',
-        fr: 'Avant de commencer',
         hint: {
             en: 'What will you review with the client before agreeing the scope?',
-            fr: 'Quels points vérifierez-vous avec le client avant de convenir des prestations ?',
         },
     },
     {
         key: 'deliverables',
         icon: 'hand',
         en: 'What you receive',
-        fr: 'Ce que vous recevez',
         hint: {
             en: 'Name the equipment, files, access or finished work you will hand over.',
-            fr: 'Précisez le matériel, les fichiers, les accès ou les travaux remis au client.',
         },
     },
     {
         key: 'after',
         icon: 'support',
         en: 'After handover',
-        fr: 'Après la livraison',
         hint: {
             en: 'What support is included? Specify any time limits or exclusions.',
-            fr: 'Quel accompagnement est inclus ? Précisez sa durée et ses limites.',
         },
     },
 ] as const;
@@ -622,6 +617,7 @@ function HomepageProof({
     kind: 'home' | 'story';
     narrow: boolean;
 }) {
+    const { t } = useT();
     const [loaded, setLoaded] = useState(false);
     const [failed, setFailed] = useState(false);
     useEffect(() => {
@@ -634,12 +630,14 @@ function HomepageProof({
             {!loaded && (
                 <div className="cms-proof-load" role="status">
                     {failed
-                        ? 'Unable to load this preview. Reopen the preview to retry.'
-                        : 'Preparing preview…'}
+                        ? t(
+                              'Unable to load this preview. Reopen the preview to retry.',
+                          )
+                        : t('Preparing preview…')}
                 </div>
             )}
             <iframe
-                title="Homepage canvas"
+                title={t('Homepage canvas')}
                 src={url}
                 className={narrow ? 'cms-phone' : ''}
                 data-ready={loaded}
@@ -654,15 +652,24 @@ function HomepageProof({
     );
 }
 
+function usePreviewText(lang: Lang) {
+    const { t } = useT();
+    const { cmsPreviewTranslations } = usePage<{
+        cmsPreviewTranslations?: Record<Lang, Record<string, string>>;
+    }>().props;
+    return (key: string) => cmsPreviewTranslations?.[lang]?.[key] ?? t(key);
+}
+
 function ArticleProof({ content, lang }: { content: Content; lang: Lang }) {
+    const previewT = usePreviewText(lang);
     const text = content[lang];
     return (
         <article className="cms-reading" lang={lang}>
             <header>
                 <Glyph name={content.icon || 'journal'} size={20} />
-                {lang === 'en' ? 'Studio journal' : 'Journal du studio'}
+                {previewT('Studio journal')}
             </header>
-            <h3>{text.title || (lang === 'en' ? 'Untitled' : 'Sans titre')}</h3>
+            <h3>{text.title || previewT('Untitled')}</h3>
             <p>{text.summary}</p>
             <img src={content.cover?.url || photo(content.image)} alt="" />
             <RichText value={text.body} />
@@ -682,6 +689,7 @@ function Editor({
     homeUrl,
     canPublish = true,
 }: PanelProps & { id: string; item?: Entry; kind: EntryKind }) {
+    const { t } = useT();
     const formatter = useFormat();
     const key = keyFor(member, id);
     const stored: Content =
@@ -701,6 +709,7 @@ function Editor({
         if (same(item?.draft ?? null, draft)) setBase(item?.updated ?? '');
     }
     const [lang, setLang] = useState<Lang>('en');
+    const previewT = usePreviewText(lang);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
     const [storageError, setStorageError] = useState(false);
@@ -731,23 +740,36 @@ function Editor({
     const copy = draft[lang];
     const canHide = ['article', 'work', 'offer'].includes(kind);
     const linked = ['article', 'work', 'offer'].includes(kind);
-    const bodyTitle =
+    const bodyTitle = t(
         kind === 'offer'
             ? 'Included items, one per line'
             : kind === 'article'
               ? 'Article text'
               : kind === 'work'
                 ? 'Project details'
-                : 'Body text';
+                : 'Body text',
+    );
     const liveDraft = !!live && same(live, draft) && !changed;
+    const editTitles = {
+        service: 'Edit service',
+        offer: 'Edit offer',
+        work: 'Edit showcase',
+        article: 'Edit article',
+    };
+    const newTitles = {
+        service: 'New service',
+        offer: 'New offer',
+        work: 'New showcase',
+        article: 'New article',
+    };
     const title =
         kind === 'home'
-            ? 'Homepage'
+            ? t('Homepage')
             : kind === 'story'
-              ? 'Our story'
+              ? t('Our story')
               : item
-                ? 'Edit ' + names[kind].toLowerCase()
-                : 'New ' + names[kind].toLowerCase();
+                ? t(editTitles[kind])
+                : t(newTitles[kind]);
     const change = (value: Content, revision = base) => {
         setError('');
         setRestore(null);
@@ -793,13 +815,20 @@ function Editor({
                         continue;
                     if (!draft[locale][field].trim())
                         return warn(
-                            'Complete the ' +
-                                languageNames[locale] +
-                                ' ' +
-                                (field === 'body'
-                                    ? bodyTitle.toLowerCase()
-                                    : field) +
-                                ' before publishing.',
+                            t(
+                                'Complete the :field in :language before publishing.',
+                                {
+                                    field:
+                                        field === 'body'
+                                            ? bodyTitle
+                                            : t(
+                                                  field === 'title'
+                                                      ? 'Title'
+                                                      : 'Summary',
+                                              ),
+                                    language: t(languageNames[locale]),
+                                },
+                            ),
                             field,
                             locale,
                         );
@@ -809,7 +838,7 @@ function Editor({
                 kind === 'offer' &&
                 (!Number.isSafeInteger(draft.price) || draft.price < 1)
             )
-                return warn('Enter a starting fee in whole FCFA.', 'price');
+                return warn(t('Enter a starting fee in whole FCFA.'), 'price');
         }
         if (
             action === 'draft' &&
@@ -817,7 +846,7 @@ function Editor({
             !Object.values(draft.fr).some((x) => x.trim())
         )
             return warn(
-                'Write a title, summary or description first.',
+                t('Write a title, summary or description first.'),
                 'title',
             );
         const outcome = await (async () => {
@@ -833,7 +862,9 @@ function Editor({
                 });
             } catch {
                 setError(
-                    'The save did not finish. Keep this page open and try again.',
+                    t(
+                        'The save did not finish. Keep this page open and try again.',
+                    ),
                 );
                 return null;
             } finally {
@@ -846,7 +877,9 @@ function Editor({
             setCompare(false);
         } else
             setError(
-                'This change could not be saved. Your editing copy is still available.',
+                t(
+                    'This change could not be saved. Your editing copy is still available.',
+                ),
             );
     }
     const selected = compare && live ? live : draft;
@@ -855,17 +888,17 @@ function Editor({
         <div
             className="cms-languages"
             role="group"
-            aria-label="Editing language"
+            aria-label={t('Editing language')}
         >
             {languages.map((locale) => (
                 <button
                     type="button"
                     key={locale}
-                    aria-label={languageNames[locale]}
+                    aria-label={t(languageNames[locale])}
                     aria-pressed={lang === locale}
                     onClick={() => setLang(locale)}
                 >
-                    <span className="cms-long">{languageNames[locale]}</span>
+                    <span className="cms-long">{t(languageNames[locale])}</span>
                     <span className="cms-short" aria-hidden="true">
                         {locale.toUpperCase()}
                     </span>
@@ -874,20 +907,24 @@ function Editor({
         </div>
     );
     const previewSource = live && (
-        <div className="cms-versions" role="group" aria-label="Preview source">
+        <div
+            className="cms-versions"
+            role="group"
+            aria-label={t('Preview source')}
+        >
             <button
                 type="button"
                 aria-pressed={!compare}
                 onClick={() => setCompare(false)}
             >
-                Draft
+                {t('Draft')}
             </button>
             <button
                 type="button"
                 aria-pressed={compare}
                 onClick={() => setCompare(true)}
             >
-                Live
+                {t('Live')}
             </button>
         </div>
     );
@@ -896,25 +933,25 @@ function Editor({
             <div
                 className="cms-versions"
                 role="group"
-                aria-label="Preview device"
+                aria-label={t('Preview device')}
             >
                 <button
                     type="button"
-                    aria-label="Desktop"
+                    aria-label={t('Desktop')}
                     aria-pressed={!narrow}
                     onClick={() => setNarrow(false)}
                 >
                     <Monitor size={16} />
-                    <span>Desktop</span>
+                    <span>{t('Desktop')}</span>
                 </button>
                 <button
                     type="button"
-                    aria-label="Phone"
+                    aria-label={t('Phone')}
                     aria-pressed={narrow}
                     onClick={() => setNarrow(true)}
                 >
                     <Smartphone size={16} />
-                    <span>Phone</span>
+                    <span>{t('Phone')}</span>
                 </button>
             </div>
             {previewSource}
@@ -922,7 +959,7 @@ function Editor({
                 <div
                     className="cms-jumps"
                     role="group"
-                    aria-label="Jump to section"
+                    aria-label={t('Jump to section')}
                 >
                     {(['hero', 'story'] as const).map((section) => {
                         const hidden = false;
@@ -933,7 +970,7 @@ function Editor({
                                 disabled={hidden}
                                 title={
                                     hidden
-                                        ? 'Section hidden in Page builder'
+                                        ? t('Section hidden in Page builder')
                                         : undefined
                                 }
                                 onClick={() =>
@@ -945,7 +982,7 @@ function Editor({
                                     )
                                 }
                             >
-                                {section === 'hero' ? 'Hero' : 'Our story'}
+                                {t(section === 'hero' ? 'Hero' : 'Our story')}
                             </button>
                         );
                     })}
@@ -967,8 +1004,8 @@ function Editor({
                             onClick={() => go(view)}
                             aria-label={
                                 view === 'offers'
-                                    ? 'Offers & pricing'
-                                    : 'Website content'
+                                    ? t('Offers & pricing')
+                                    : t('Website content')
                             }
                         >
                             <Files
@@ -978,8 +1015,8 @@ function Editor({
                             />
                             <span className="cms-long">
                                 {view === 'offers'
-                                    ? 'Offers & pricing'
-                                    : 'Website content'}
+                                    ? t('Offers & pricing')
+                                    : t('Website content')}
                             </span>
                         </button>
                         <span aria-hidden="true">/</span>
@@ -995,7 +1032,7 @@ function Editor({
                                         : '')
                                 }
                             >
-                                {status(item)}
+                                {t(status(item))}
                             </span>
                         )}
                         <span
@@ -1005,22 +1042,26 @@ function Editor({
                             }
                         >
                             {changed
-                                ? 'Unsaved changes'
+                                ? t('Unsaved changes')
                                 : item
-                                  ? 'Saved ' +
-                                    timestamp(formatter, item.updated)
-                                  : 'Unpublished'}
+                                  ? t('Saved :date', {
+                                        date: timestamp(
+                                            formatter,
+                                            item.updated,
+                                        ),
+                                    })
+                                  : t('Unpublished')}
                         </span>
-                        <HelpTip label="Draft and publication help">
+                        <HelpTip label={t('Draft and publication help')}>
                             {item && (
                                 <>
-                                    Last saved{' '}
+                                    {t('Last saved')}{' '}
                                     {timestamp(formatter, item.updated)}.{' '}
                                 </>
                             )}
-                            Edits stay in this tab until you save a shared
-                            draft. Publishing updates both languages and
-                            archives the previous version.
+                            {t(
+                                'Edits stay in this tab until you save a shared draft. Publishing updates both languages and archives the previous version.',
+                            )}
                         </HelpTip>
                     </div>
                 </div>
@@ -1029,6 +1070,7 @@ function Editor({
                         <EditorTabs
                             id="cms"
                             tabs={['Content', 'Design', 'Preview']}
+                            labels={[t('Content'), t('Design'), t('Preview')]}
                             active={tab}
                             onChange={setTab}
                         />
@@ -1042,10 +1084,10 @@ function Editor({
                             target="_blank"
                             rel="noreferrer"
                             className="cms-button"
-                            aria-label="View live"
+                            aria-label={t('View live')}
                         >
                             <ExternalLink size={16} />
-                            <span className="cms-long">View live</span>
+                            <span className="cms-long">{t('View live')}</span>
                         </a>
                     )}
                     {!tabbed && (
@@ -1058,7 +1100,7 @@ function Editor({
                                 })
                             }
                         >
-                            <Eye size={16} /> Preview
+                            <Eye size={16} /> {t('Preview')}
                         </button>
                     )}
                 </div>
@@ -1077,7 +1119,7 @@ function Editor({
                         {!tabbed && languageTabs}
                         <div className="cms-copy-fields">
                             <label>
-                                Title
+                                {t('Title')}
                                 <input
                                     lang={lang}
                                     name="title"
@@ -1085,15 +1127,11 @@ function Editor({
                                     onChange={(ev) =>
                                         edit('title', ev.target.value)
                                     }
-                                    placeholder={
-                                        lang === 'en'
-                                            ? 'Write a title'
-                                            : 'Saisir un titre'
-                                    }
+                                    placeholder={t('Write a title')}
                                 />
                             </label>
                             <label>
-                                Summary
+                                {t('Summary')}
                                 <textarea
                                     lang={lang}
                                     name="summary"
@@ -1102,24 +1140,20 @@ function Editor({
                                     onChange={(ev) =>
                                         edit('summary', ev.target.value)
                                     }
-                                    placeholder={
-                                        lang === 'en'
-                                            ? 'Introduce the subject'
-                                            : 'Présenter le sujet'
-                                    }
+                                    placeholder={t('Introduce the subject')}
                                 />
                             </label>
                         </div>
                         {tabbed ? (
                             <RichEditor
                                 key={lang}
-                                label={
+                                label={t(
                                     kind === 'home'
                                         ? 'Story caption'
                                         : kind === 'story'
                                           ? 'Story text'
-                                          : 'Article text'
-                                }
+                                          : 'Article text',
+                                )}
                                 value={copy.body}
                                 onChange={(body) => edit('body', body)}
                                 maxLength={18000}
@@ -1146,13 +1180,12 @@ function Editor({
                                     onClick={() => go('cms', 'story')}
                                 >
                                     <FilePenLine size={16} />
-                                    Edit the story and photograph
+                                    {t('Edit the story and photograph')}
                                 </button>
-                                <HelpTip label="Where is the caption?">
-                                    The title and summary open the homepage. The
-                                    caption sits underneath the photograph in
-                                    Our story. Edit the story itself in its own
-                                    record.
+                                <HelpTip label={t('Where is the caption?')}>
+                                    {t(
+                                        'The title and summary open the homepage. The caption sits underneath the photograph in Our story. Edit the story itself in its own record.',
+                                    )}
                                 </HelpTip>
                             </div>
                         )}
@@ -1164,10 +1197,10 @@ function Editor({
                         >
                             {kind === 'home' && (
                                 <fieldset className="ew-hero-options">
-                                    <legend>Homepage hero</legend>
+                                    <legend>{t('Homepage hero')}</legend>
                                     <div className="cms-hero-controls">
                                         <label>
-                                            Presentation
+                                            {t('Presentation')}
                                             <select
                                                 value={
                                                     draft.heroStyle ?? 'film'
@@ -1181,23 +1214,30 @@ function Editor({
                                                 }
                                             >
                                                 <option value="film">
-                                                    Studio film · full width
+                                                    {t(
+                                                        'Studio film · full width',
+                                                    )}
                                                 </option>
                                                 <option value="gallery">
-                                                    Slideshow · full width
+                                                    {t(
+                                                        'Slideshow · full width',
+                                                    )}
                                                 </option>
                                                 <option value="cover">
-                                                    Still image · full width
+                                                    {t(
+                                                        'Still image · full width',
+                                                    )}
                                                 </option>
                                                 <option value="split">
-                                                    Editorial slideshow · split
-                                                    in light mode
+                                                    {t(
+                                                        'Editorial slideshow · split in light mode',
+                                                    )}
                                                 </option>
                                             </select>
                                         </label>
                                         {draft.heroStyle !== 'split' && (
                                             <label>
-                                                Text backdrop ·{' '}
+                                                {t('Text backdrop')} ·{' '}
                                                 {draft.heroShade ?? 64}%
                                                 <input
                                                     type="range"
@@ -1216,12 +1256,10 @@ function Editor({
                                                 />
                                             </label>
                                         )}
-                                        <HelpTip label="Choosing a hero">
-                                            The film loops silently and respects
-                                            reduced motion. For the other
-                                            layouts, select an opening
-                                            photograph below. The slideshow also
-                                            includes published services.
+                                        <HelpTip label={t('Choosing a hero')}>
+                                            {t(
+                                                'The film loops silently and respects reduced motion. For the other layouts, select an opening photograph below. The slideshow also includes published services.',
+                                            )}
                                         </HelpTip>
                                     </div>
                                 </fieldset>
@@ -1230,14 +1268,14 @@ function Editor({
                             {kind === 'offer' && (
                                 <fieldset
                                     className="cms-scope-fields"
-                                    aria-label="Client experience"
+                                    aria-label={t('Client experience')}
                                 >
                                     <legend>
-                                        Client experience{' '}
-                                        <HelpTip label="Offer details">
-                                            Describe this offer on its own.
-                                            Leave a field blank to omit that
-                                            section in the selected language.
+                                        {t('Client experience')}{' '}
+                                        <HelpTip label={t('Offer details')}>
+                                            {t(
+                                                'Describe this offer on its own. Leave a field blank to omit that section in the selected language.',
+                                            )}
                                         </HelpTip>
                                     </legend>
                                     {scopeFields.map((field) => (
@@ -1247,13 +1285,13 @@ function Editor({
                                                     name={field.icon}
                                                     size={17}
                                                 />
-                                                {field[lang]}
+                                                {t(field.en)}
                                             </span>
                                             <textarea
                                                 name={field.key}
                                                 rows={3}
                                                 maxLength={500}
-                                                placeholder={field.hint[lang]}
+                                                placeholder={t(field.hint.en)}
                                                 value={copy[field.key] ?? ''}
                                                 onChange={(ev) =>
                                                     edit(
@@ -1268,20 +1306,20 @@ function Editor({
                             )}
                             {['work', 'service'].includes(kind) && (
                                 <div className="cms-actions">
-                                    <span>Body formatting</span>
-                                    <HelpTip label="Body formatting help">
-                                        Separate paragraphs with a blank line.
-                                        Start each deliverable with a hyphen and
-                                        a space.
+                                    <span>{t('Body formatting')}</span>
+                                    <HelpTip label={t('Body formatting help')}>
+                                        {t(
+                                            'Separate paragraphs with a blank line. Start each deliverable with a hyphen and a space.',
+                                        )}
                                     </HelpTip>
                                 </div>
                             )}
                             {kind === 'work' && (
                                 <label>
-                                    Portfolio category
+                                    {t('Portfolio category')}
                                     <span className="cms-select">
                                         <select
-                                            aria-label="Portfolio category"
+                                            aria-label={t('Portfolio category')}
                                             value={draft.category ?? 'identity'}
                                             onChange={(e) =>
                                                 change({
@@ -1292,16 +1330,16 @@ function Editor({
                                             }
                                         >
                                             <option value="identity">
-                                                Brand identity
+                                                {t('Brand identity')}
                                             </option>
                                             <option value="website">
-                                                Websites
+                                                {t('Websites')}
                                             </option>
                                             <option value="technology">
-                                                Software
+                                                {t('Software')}
                                             </option>
                                             <option value="environment">
-                                                Workspaces
+                                                {t('Workspaces')}
                                             </option>
                                         </select>
                                         <ChevronDown size={16} />
@@ -1310,7 +1348,7 @@ function Editor({
                             )}
                             {kind === 'offer' && (
                                 <label>
-                                    Starting fee in FCFA
+                                    {t('Starting fee in FCFA')}
                                     <input
                                         type="number"
                                         name="price"
@@ -1326,17 +1364,18 @@ function Editor({
                                         }
                                     />
                                     <small>
-                                        Illustrative amount, shared across
-                                        languages.
+                                        {t(
+                                            'Illustrative amount, shared across languages.',
+                                        )}
                                     </small>
                                 </label>
                             )}
                             {linked && (
                                 <label>
-                                    Related service
+                                    {t('Related service')}
                                     <span className="cms-select">
                                         <select
-                                            aria-label="Related service"
+                                            aria-label={t('Related service')}
                                             value={draft.service}
                                             onChange={(ev) =>
                                                 change({
@@ -1357,7 +1396,7 @@ function Editor({
                                                         value={value}
                                                         key={value}
                                                     >
-                                                        {name}
+                                                        {t(name)}
                                                     </option>
                                                 ))}
                                         </select>
@@ -1367,23 +1406,29 @@ function Editor({
                             )}
                             {kind === 'work' && (
                                 <p className="cms-note">
-                                    Use a fictional design study. Leave out
-                                    client names and identifying details.
+                                    {t(
+                                        'Use a fictional design study. Leave out client names and identifying details.',
+                                    )}
                                 </p>
                             )}
                             <details className="cms-symbols">
                                 <summary>
                                     <Glyph name={draft.icon} size={22} />
-                                    Content icon{' '}
+                                    {t('Content icon')}{' '}
                                     <strong>{draft.icon ?? 'layers'}</strong>
                                     <ChevronDown size={16} />
                                 </summary>
-                                <div role="group" aria-label="Select an icon">
+                                <div
+                                    role="group"
+                                    aria-label={t('Select an icon')}
+                                >
                                     {Object.keys(icons).map((name) => (
                                         <button
                                             key={name}
                                             type="button"
-                                            aria-label={'Use icon ' + name}
+                                            aria-label={t('Use icon :name', {
+                                                name,
+                                            })}
                                             title={name}
                                             aria-pressed={draft.icon === name}
                                             onClick={() =>
@@ -1396,25 +1441,25 @@ function Editor({
                                 </div>
                             </details>
                             <div className="cms-cover-label">
-                                <Images size={17} /> Cover image
+                                <Images size={17} /> {t('Cover image')}
                                 {kind === 'home' &&
                                     (draft.heroStyle ?? 'film') === 'film' && (
-                                        <HelpTip label="Film cover image">
-                                            The film uses its first frame as the
-                                            poster. Your photograph is kept for
-                                            the slideshow and still layouts.
+                                        <HelpTip label={t('Film cover image')}>
+                                            {t(
+                                                'The film uses its first frame as the poster. Your photograph is kept for the slideshow and still layouts.',
+                                            )}
                                         </HelpTip>
                                     )}
                             </div>
                             <MediaField
-                                label="Choose cover image"
+                                label={t('Choose cover image')}
                                 value={draft.cover ? [draft.cover] : []}
                                 onChange={([cover]) =>
                                     change({ ...draft, cover: cover ?? null })
                                 }
                             />
                             <MediaField
-                                label="Choose SEO / OG image"
+                                label={t('Choose SEO / OG image')}
                                 value={draft.og ? [draft.og] : []}
                                 onChange={([og]) =>
                                     change({ ...draft, og: og ?? null })
@@ -1424,20 +1469,23 @@ function Editor({
                         {!!item?.history.length && (
                             <details className="cms-panel cms-history">
                                 <summary>
-                                    <History size={17} /> Previous versions (
-                                    {item.history.length})
+                                    <History size={17} />{' '}
+                                    {t('Previous versions (:count)', {
+                                        count: item.history.length,
+                                    })}
                                     <ChevronDown size={17} />
                                 </summary>
                                 <p className="cms-note">
-                                    Restoring brings a past publication into the
-                                    editor. Publish to replace the live version.
+                                    {t(
+                                        'Restoring brings a past publication into the editor. Publish to replace the live version.',
+                                    )}
                                 </p>
                                 {item.history.map(({ at, content }) => (
                                     <div key={at}>
                                         <span>
                                             <strong>{heading(content)}</strong>
                                             <small>
-                                                Replaced{' '}
+                                                {t('Replaced')}{' '}
                                                 {timestamp(formatter, at)}
                                             </small>
                                         </span>
@@ -1456,22 +1504,24 @@ function Editor({
                                                 }
                                             }}
                                         >
-                                            <RotateCcw size={15} /> Restore
+                                            <RotateCcw size={15} />{' '}
+                                            {t('Restore')}
                                         </button>
                                     </div>
                                 ))}
                                 {restore && (
                                     <div>
                                         <p>
-                                            Replace unsaved edits with this
-                                            version?
+                                            {t(
+                                                'Replace unsaved edits with this version?',
+                                            )}
                                         </p>
                                         <button
                                             type="button"
                                             className="cms-button"
                                             onClick={() => setRestore(null)}
                                         >
-                                            Cancel
+                                            {t('Cancel')}
                                         </button>
                                         <button
                                             type="button"
@@ -1484,7 +1534,7 @@ function Editor({
                                                 });
                                             }}
                                         >
-                                            Replace edits
+                                            {t('Replace edits')}
                                         </button>
                                     </div>
                                 )}
@@ -1499,14 +1549,14 @@ function Editor({
                                         disabled={stale || saving}
                                         onClick={() => setAskHide(true)}
                                     >
-                                        Unpublish {names[kind].toLowerCase()}
+                                        {t('Unpublish')}
                                     </button>
                                 ) : (
                                     <>
                                         <p>
-                                            Remove this{' '}
-                                            {names[kind].toLowerCase()} from the
-                                            site and keep your edits as a draft?
+                                            {t(
+                                                'Remove this content from the site and keep your edits as a draft?',
+                                            )}
                                         </p>
                                         <div className="cms-actions">
                                             <button
@@ -1516,7 +1566,7 @@ function Editor({
                                                     setAskHide(false)
                                                 }
                                             >
-                                                Cancel
+                                                {t('Cancel')}
                                             </button>
                                             <button
                                                 type="button"
@@ -1528,7 +1578,7 @@ function Editor({
                                                 className="cms-button cms-danger"
                                                 onClick={() => save('hide')}
                                             >
-                                                Confirm unpublish
+                                                {t('Confirm unpublish')}
                                             </button>
                                         </div>
                                     </>
@@ -1541,12 +1591,15 @@ function Editor({
                     {...tabPanel(2)}
                     className={tabbed ? 'cms-stage' : 'cms-panel cms-preview'}
                     ref={preview}
-                    aria-label={tabbed ? undefined : 'Content preview'}
+                    aria-label={tabbed ? undefined : t('Content preview')}
                 >
                     {!tabbed && (
                         <div className="cms-preview-heading">
                             <strong>
-                                <Eye size={17} /> Preview · {lang.toUpperCase()}
+                                <Eye size={17} />{' '}
+                                {t('Preview · :language', {
+                                    language: lang.toUpperCase(),
+                                })}
                             </strong>
                             {previewSource}
                         </div>
@@ -1557,8 +1610,8 @@ function Editor({
                                 toolbar={previewControls}
                                 label={
                                     kind === 'article'
-                                        ? 'Article preview'
-                                        : 'Homepage preview'
+                                        ? t('Article preview')
+                                        : t('Homepage preview')
                                 }
                                 storageKey={
                                     kind === 'article'
@@ -1616,10 +1669,7 @@ function Editor({
                                         className="cms-sample-glyph"
                                     />
                                     <h3>
-                                        {text.title ||
-                                            (lang === 'en'
-                                                ? 'Untitled'
-                                                : 'Sans titre')}
+                                        {text.title || previewT('Untitled')}
                                     </h3>
                                     <p>{text.summary}</p>
                                     {kind === 'offer' ? (
@@ -1642,11 +1692,9 @@ function Editor({
                                                                             17
                                                                         }
                                                                     />
-                                                                    {
-                                                                        field[
-                                                                            lang
-                                                                        ]
-                                                                    }
+                                                                    {previewT(
+                                                                        field.en,
+                                                                    )}
                                                                 </dt>
                                                                 <dd>
                                                                     {
@@ -1673,9 +1721,9 @@ function Editor({
                                                     }
                                                 >
                                                     <summary>
-                                                        {lang === 'en'
-                                                            ? 'Full list of inclusions'
-                                                            : 'Détail des éléments inclus'}
+                                                        {previewT(
+                                                            'Full list of inclusions',
+                                                        )}
                                                     </summary>
                                                     <ul>
                                                         {text.body
@@ -1693,9 +1741,10 @@ function Editor({
                                             )}
                                             {selected.price > 0 && (
                                                 <strong className="cms-fee">
-                                                    {lang === 'en'
-                                                        ? 'Example starting price · '
-                                                        : 'Tarif de départ indicatif · '}
+                                                    {previewT(
+                                                        'Indicative starting price',
+                                                    )}{' '}
+                                                    ·{' '}
                                                     {money(
                                                         formatter,
                                                         selected.price,
@@ -1723,8 +1772,8 @@ function Editor({
                                         onClick={() => setExpanded(!expanded)}
                                     >
                                         {expanded
-                                            ? 'Show less'
-                                            : 'Read full text'}
+                                            ? t('Show less')
+                                            : t('Read full text')}
                                     </button>
                                 )}
                             </div>
@@ -1737,7 +1786,7 @@ function Editor({
                                     })
                                 }
                             >
-                                <FilePenLine size={16} /> Back to editing
+                                <FilePenLine size={16} /> {t('Back to editing')}
                             </button>
                         </>
                     )}
@@ -1751,15 +1800,15 @@ function Editor({
             >
                 {stale && (
                     <div className="cms-alert" role="alert">
-                        The saved version changed while you were editing.{' '}
+                        {t('The saved version changed while you were editing.')}{' '}
                         <button
                             type="button"
                             className="cms-link"
                             onClick={discard}
                         >
-                            Load saved version
+                            {t('Load saved version')}
                         </button>{' '}
-                        or{' '}
+                        {t('or')}{' '}
                         <button
                             type="button"
                             className="cms-link"
@@ -1768,15 +1817,16 @@ function Editor({
                                 change(draft, item?.updated ?? '');
                             }}
                         >
-                            Keep my edits
+                            {t('Keep my edits')}
                         </button>
                         .
                     </div>
                 )}
                 {storageError && (
                     <div className="cms-alert" role="alert">
-                        This tab cannot store edits. Save before leaving this
-                        page.
+                        {t(
+                            'This tab cannot store edits. Save before leaving this page.',
+                        )}
                     </div>
                 )}
                 {error && (
@@ -1786,20 +1836,20 @@ function Editor({
                 )}
                 {askDiscard && changed ? (
                     <div className="cms-actions">
-                        <span>Discard unsaved changes?</span>
+                        <span>{t('Discard unsaved changes?')}</span>
                         <button
                             type="button"
                             className="cms-button"
                             onClick={() => setAskDiscard(false)}
                         >
-                            Cancel
+                            {t('Cancel')}
                         </button>
                         <button
                             type="button"
                             className="cms-button cms-danger"
                             onClick={discard}
                         >
-                            Discard edits
+                            {t('Discard edits')}
                         </button>
                     </div>
                 ) : (
@@ -1811,7 +1861,7 @@ function Editor({
                                 className="cms-link"
                                 onClick={() => setAskDiscard(true)}
                             >
-                                <Undo2 size={16} /> Discard edits
+                                <Undo2 size={16} /> {t('Discard edits')}
                             </button>
                         ) : (
                             <span className="cms-note cms-save-status">
@@ -1820,7 +1870,7 @@ function Editor({
                                 ) : (
                                     <BookOpenText size={16} />
                                 )}
-                                {saving ? 'Saving…' : 'English & French'}
+                                {saving ? t('Saving…') : t('English & French')}
                             </span>
                         )}
                         <div className="cms-actions">
@@ -1830,7 +1880,7 @@ function Editor({
                                 disabled={saving || !changed || stale}
                                 onClick={() => save('draft')}
                             >
-                                <Save size={16} /> Save draft
+                                <Save size={16} /> {t('Save draft')}
                             </button>
                             <button
                                 type="button"
@@ -1841,11 +1891,11 @@ function Editor({
                                 title={
                                     canPublish
                                         ? undefined
-                                        : 'You need publishing permission'
+                                        : t('You need publishing permission')
                                 }
                                 onClick={() => save('publish')}
                             >
-                                <Globe2 size={16} /> Publish
+                                <Globe2 size={16} /> {t('Publish')}
                             </button>
                         </div>
                     </div>

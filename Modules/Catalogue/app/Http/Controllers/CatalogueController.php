@@ -5,6 +5,7 @@ namespace Modules\Catalogue\Http\Controllers;
 use App\Contracts\Access\AccessControl;
 use App\Models\Membership;
 use App\Models\Organization;
+use App\Support\CmsPreviewTranslations;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -27,7 +28,10 @@ final class CatalogueController
         /** @var Membership $membership */
         $membership = $request->attributes->get('active_membership');
 
-        return Inertia::render('catalogue/index', $data->forOrganization($organization, $membership));
+        return Inertia::render('catalogue/index', [
+            ...$data->forOrganization($organization, $membership),
+            'cmsPreviewTranslations' => CmsPreviewTranslations::both(),
+        ]);
     }
 
     public function storeGroup(Request $request, Organization $organization, CreateServiceGroup $action): RedirectResponse
