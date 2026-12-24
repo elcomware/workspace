@@ -1,4 +1,4 @@
-import type { DataServerState } from '@/components/v11/DataTable';
+import type { DataServerState } from '@/components/design-system/DataTable';
 import type { Desk } from '../delivery/desk-model';
 import type { Project } from '../delivery/types';
 export type Props = Desk & { project: Project; registers: unknown };

@@ -53,12 +53,14 @@ export interface Brand {
     accent: string;
     typeface: 'Georgia' | 'Arial' | 'Cambria';
     layout: 'Classic' | 'Band' | 'Editorial';
-    logoMedia?: import('@/components/v11/MediaPicker').MediaRef | null;
+    logoMedia?:
+        | import('@/components/design-system/MediaPicker').MediaRef
+        | null;
     logo: string;
 }
 
 export interface Draft {
-    attachments?: import('@/components/v11/MediaPicker').MediaRef[];
+    attachments?: import('@/components/design-system/MediaPicker').MediaRef[];
     imported?: boolean;
     kind: Format;
     title: string;

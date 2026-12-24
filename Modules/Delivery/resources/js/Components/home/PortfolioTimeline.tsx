@@ -1,6 +1,6 @@
 import { useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
-import { Panel as SharedPanel } from '@/components/v11/Panel';
+import { Panel as SharedPanel } from '@/components/design-system/Panel';
 import { Link } from '@inertiajs/react';
 
 import type { Workspace } from './model';

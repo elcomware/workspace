@@ -1,8 +1,8 @@
 import { router } from '@inertiajs/react';
 import { X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import { Button } from '@/components/v11/Button';
-import { Combobox } from '@/components/v11/Controls';
+import { Button } from '@/components/design-system/Button';
+import { Combobox } from '@/components/design-system/Controls';
 import type { PlanInfo } from './types';
 
 export function PlanModal({

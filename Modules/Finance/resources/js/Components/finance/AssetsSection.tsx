@@ -1,9 +1,9 @@
-import { Panel } from '@/components/v11/Panel';
+import { Panel } from '@/components/design-system/Panel';
 import {
     DataTable,
     type DataQuery,
     type DataServerState,
-} from '@/components/v11/DataTable';
+} from '@/components/design-system/DataTable';
 import { router } from '@inertiajs/react';
 import { BookOpen, ChartNoAxesCombined, Package } from 'lucide-react';
 import { useT } from '@/lib/i18n';

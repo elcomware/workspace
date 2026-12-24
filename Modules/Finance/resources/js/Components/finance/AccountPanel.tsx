@@ -1,8 +1,8 @@
 import { Link } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
-import { Button } from '@/components/v11/Button';
-import { Panel } from '@/components/v11/Panel';
+import { Button } from '@/components/design-system/Button';
+import { Panel } from '@/components/design-system/Panel';
 import { useMoney, useSend } from './books';
 import type { ChartAccount, FinanceShared } from './types';
 

@@ -1,5 +1,5 @@
-import { Button } from '@/components/v11/Button';
-import { DataTable } from '@/components/v11/DataTable';
+import { Button } from '@/components/design-system/Button';
+import { DataTable } from '@/components/design-system/DataTable';
 import { useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { Head, router } from '@inertiajs/react';

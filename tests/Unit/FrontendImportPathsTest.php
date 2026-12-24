@@ -22,3 +22,12 @@ REGEX;
 
     expect($violations)->toBe([], 'Use @/ for shared JS, @styles/ for shared CSS, or @Modules/<own module>/resources/css/ for module styles.');
 });
+
+it('keeps shared design and public site styles in stable source locations', function () {
+    $root = dirname(__DIR__, 2);
+    expect(is_dir($root.'/resources/js/components/design-system'))->toBeTrue()
+        ->and(is_dir($root.'/resources/css/design-system'))->toBeTrue()
+        ->and(is_dir($root.'/resources/css/site'))->toBeTrue()
+        ->and(is_dir($root.'/resources/js/components/v11'))->toBeFalse()
+        ->and(is_dir($root.'/resources/css/v11'))->toBeFalse();
+});

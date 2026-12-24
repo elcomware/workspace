@@ -1,6 +1,6 @@
 import type { FinanceSummary } from '../../lib/finance-summary';
 import { ChevronRight, Landmark, Layers3, Scale, Wallet } from 'lucide-react';
-import { HelpTip } from '@/components/v11/HelpTip';
+import { HelpTip } from '@/components/design-system/HelpTip';
 import { percent, shortMoney, classes, Statement } from './report-lines';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';

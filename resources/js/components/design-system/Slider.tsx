@@ -5,7 +5,7 @@ import {
     type KeyboardEvent,
     type PointerEvent,
 } from 'react';
-import '@styles/v11/builders-kit.css';
+import '@styles/design-system/builders-kit.css';
 
 export type SliderProps = {
     /** Visible name; also the accessible name unless `hideLabel` is set. */

@@ -1,9 +1,9 @@
 import { useFormat } from '@/lib/format';
-import { Button } from '@/components/v11/Button';
-import { Panel as SharedPanel } from '@/components/v11/Panel';
+import { Button } from '@/components/design-system/Button';
+import { Panel as SharedPanel } from '@/components/design-system/Panel';
 import { router, usePage } from '@inertiajs/react';
-import { saveWithUndo } from '@/components/v11/Controls';
-import { Gantt } from '@/components/v11/Gantt';
+import { saveWithUndo } from '@/components/design-system/Controls';
+import { Gantt } from '@/components/design-system/Gantt';
 import { date } from '../delivery/desk-model';
 import { day, iso, type ViewProps } from './model';
 export function Timeline(p: ViewProps) {

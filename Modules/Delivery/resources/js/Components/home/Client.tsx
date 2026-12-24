@@ -1,14 +1,14 @@
 import { useFormat, type Formatter } from '@/lib/format';
-import { Button } from '@/components/v11/Button';
-import { Panel } from '@/components/v11/Panel';
-import { ProjectNews, type News } from '@/components/v11/ProjectNews';
-import { RichEditor } from '@/components/v11/RichEditor';
-import { DateField } from '@/components/v11/DateField';
+import { Button } from '@/components/design-system/Button';
+import { Panel } from '@/components/design-system/Panel';
+import { ProjectNews, type News } from '@/components/design-system/ProjectNews';
+import { RichEditor } from '@/components/design-system/RichEditor';
+import { DateField } from '@/components/design-system/DateField';
 import { useState } from 'react';
 import { router, usePage, Link } from '@inertiajs/react';
 import { toast } from 'sonner';
-import { SectionAction } from '@/components/v11/WorkspaceNav';
-import { StatusChip, saveWithUndo } from '@/components/v11/Controls';
+import { SectionAction } from '@/components/design-system/WorkspaceNav';
+import { StatusChip, saveWithUndo } from '@/components/design-system/Controls';
 
 import { agreement, baseline, canRevise } from '../gates/model';
 import { url } from '../registers/model';

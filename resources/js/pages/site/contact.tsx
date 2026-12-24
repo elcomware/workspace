@@ -9,7 +9,7 @@ import {
 } from './components/SiteLayout';
 import { pageMeta } from './content/titles';
 import { Fragment } from 'react';
-import '@styles/v11/site/brief.css';
+import '@styles/site/brief.css';
 import { siteImage } from '@/lib/media-slots';
 export default function BriefPage({ lang, path, contact }: SitePageProps) {
     const meta = pageMeta(lang, path);

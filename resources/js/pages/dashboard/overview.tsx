@@ -1,6 +1,6 @@
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
-import { Button } from '@/components/v11/Button';
+import { Button } from '@/components/design-system/Button';
 import { Link } from '@inertiajs/react';
 import {
     CalendarDays,
@@ -18,7 +18,7 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import { useId, useState } from 'react';
-import { HelpTip } from '@/components/v11/HelpTip';
+import { HelpTip } from '@/components/design-system/HelpTip';
 import { OverviewCharts } from './insights';
 import { DashboardGrid, DashboardSwitch } from './layout';
 import { Timeline } from './timeline';

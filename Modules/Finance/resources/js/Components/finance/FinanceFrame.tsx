@@ -1,7 +1,7 @@
 import { Head, router } from '@inertiajs/react';
 import { ChartNoAxesCombined } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Combobox } from '@/components/v11/Controls';
+import { Combobox } from '@/components/design-system/Controls';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { financeUrl } from './books';

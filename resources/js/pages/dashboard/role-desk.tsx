@@ -41,7 +41,7 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import { useState } from 'react';
-import { HelpTip } from '@/components/v11/HelpTip';
+import { HelpTip } from '@/components/design-system/HelpTip';
 import { DashboardGrid } from './layout';
 import { moveTask } from './task-editor';
 import {

@@ -1,17 +1,17 @@
 import { Link } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Button } from '@/components/v11/Button';
-import { CheckboxField } from '@/components/v11/Controls';
+import { Button } from '@/components/design-system/Button';
+import { CheckboxField } from '@/components/design-system/Controls';
 import { useT } from '@/lib/i18n';
 import {
     Tree,
     TreeRow,
     TreeToolbar,
     useTreeState,
-} from '@/components/v11/CollapsibleTree';
-import { Panel } from '@/components/v11/Panel';
-import { SplitPane } from '@/components/v11/SplitPane';
+} from '@/components/design-system/CollapsibleTree';
+import { Panel } from '@/components/design-system/Panel';
+import { SplitPane } from '@/components/design-system/SplitPane';
 import { AccountDialog } from './AccountDialog';
 import { AccountPanel } from './AccountPanel';
 import { financeUrl, useMoney } from './books';

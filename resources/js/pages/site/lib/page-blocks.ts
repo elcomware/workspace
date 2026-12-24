@@ -18,7 +18,7 @@ export type PageBlock = {
     en: PageCopy;
     fr: PageCopy;
     icon: string;
-    media?: import('@/components/v11/MediaPicker').MediaRef[];
+    media?: import('@/components/design-system/MediaPicker').MediaRef[];
     image: string;
     href: string;
     offerCode?: string;

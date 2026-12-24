@@ -70,7 +70,7 @@ Nothing is shown twice.
     Move the existing files, messages, support and invoices views into their own components too.
     Do not change what they do.
 
-- Use only the shared components in `resources/js/components/v11/`: `Panel`, `Button`,
+- Use only the shared components in `resources/js/components/design-system/`: `Panel`, `Button`,
   `StatusChip`, `PersonAvatar`, `PhaseStrip`, `ProjectNews` if it fits the feed, and icon tiles. No
   new button or card styles. CSS goes in `Modules/Portal/resources/js/Components/project-gates.css` or
   a new file next to the components, with tokens only (`python3 scripts/agent/tokenize.py` must
@@ -87,7 +87,7 @@ Nothing is shown twice.
     The tests in `Modules/Portal/tests/Feature/` and `Modules/Delivery/tests/` must still pass.
 
 - Files you may change: `Modules/Portal/resources/js/**`, plus new tests in `Modules/Portal/tests/`.
-  Nothing else. In particular, not `resources/js/components/v11/` (ask first), not
+  Nothing else. In particular, not `resources/js/components/design-system/` (ask first), not
   `Modules/Access/`, and not `Modules/Jurisdictions/`.
 
 ## Screenshots

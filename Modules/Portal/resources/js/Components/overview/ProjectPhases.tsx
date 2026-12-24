@@ -1,5 +1,5 @@
 import { useT } from '@/lib/i18n';
-import { Button } from '@/components/v11/Button';
+import { Button } from '@/components/design-system/Button';
 import { useFormat, type Formatter } from '@/lib/format';
 import { Diamond } from 'lucide-react';
 import type { Gate, Updates } from '../ProjectUpdates';

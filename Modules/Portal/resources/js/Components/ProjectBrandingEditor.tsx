@@ -1,7 +1,7 @@
-import { Button } from '@/components/v11/Button';
-import { Combobox } from '@/components/v11/Controls';
-import { HelpTip } from '@/components/v11/HelpTip';
-import { Editor } from '@/components/v11/OperationsKit';
+import { Button } from '@/components/design-system/Button';
+import { Combobox } from '@/components/design-system/Controls';
+import { HelpTip } from '@/components/design-system/HelpTip';
+import { Editor } from '@/components/design-system/OperationsKit';
 import { useT } from '@/lib/i18n';
 import { useEffect, useState } from 'react';
 

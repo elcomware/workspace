@@ -24,8 +24,8 @@ export type Content = {
     category?: 'identity' | 'website' | 'technology' | 'environment';
     en: Copy;
     fr: Copy;
-    cover?: import('@/components/v11/MediaPicker').MediaRef | null;
-    og?: import('@/components/v11/MediaPicker').MediaRef | null;
+    cover?: import('@/components/design-system/MediaPicker').MediaRef | null;
+    og?: import('@/components/design-system/MediaPicker').MediaRef | null;
     image: string;
     price: number;
     service: Service;

@@ -1,5 +1,5 @@
 import { useFormat } from '@/lib/format';
-import { Panel as SharedPanel } from '@/components/v11/Panel';
+import { Panel as SharedPanel } from '@/components/design-system/Panel';
 import { day, week, iso, type ViewProps } from './model';
 import { date } from '../delivery/desk-model';
 export function monthStart(p: ViewProps) {

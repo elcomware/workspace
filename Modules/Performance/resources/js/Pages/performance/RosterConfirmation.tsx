@@ -1,7 +1,7 @@
-import { Button } from '@/components/v11/Button';
-import { Combobox } from '@/components/v11/Controls';
-import { DataTable } from '@/components/v11/DataTable';
-import { HelpTip } from '@/components/v11/HelpTip';
+import { Button } from '@/components/design-system/Button';
+import { Combobox } from '@/components/design-system/Controls';
+import { DataTable } from '@/components/design-system/DataTable';
+import { HelpTip } from '@/components/design-system/HelpTip';
 import { msg, useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { useState } from 'react';

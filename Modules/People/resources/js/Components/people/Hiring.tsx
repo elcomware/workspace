@@ -2,9 +2,9 @@ import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { ArrowRight, BriefcaseBusiness, Plus } from 'lucide-react';
 import { useState } from 'react';
-import { DataTable } from '@/components/v11/DataTable';
+import { DataTable } from '@/components/design-system/DataTable';
 import { field } from '@/lib/form';
-import { HelpTip } from '@/components/v11/HelpTip';
+import { HelpTip } from '@/components/design-system/HelpTip';
 import { OwnerPicker } from './Onboarding';
 import {
     lines,
@@ -15,7 +15,7 @@ import {
     type Ctx,
     type Job,
 } from './people-model';
-import { actionIcons } from '@/components/v11/actionIcons';
+import { actionIcons } from '@/components/design-system/actionIcons';
 
 const openJob = (j: Job) =>
     j.status === 'Published' && (!j.closing || j.closing >= today());

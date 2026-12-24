@@ -1,4 +1,4 @@
-import { Button } from '@/components/v11/Button';
+import { Button } from '@/components/design-system/Button';
 // Verbatim port of the shared building blocks at the top of the prototype's
 // Operations.tsx (Metrics, Strip, Tag, Panel, Action, Editor) plus its money
 // and date formatters. Render them inside a `.op` wrapper, as the prototype does.

@@ -1,16 +1,16 @@
-import { Button } from '@/components/v11/Button';
+import { Button } from '@/components/design-system/Button';
 import { ChangeDecision } from './ChangeDecision';
 import {
     Combobox,
     MemberPicker,
     StatusChip,
     InlineText,
-} from '@/components/v11/Controls';
+} from '@/components/design-system/Controls';
 import { draft, update, statuses, type Draft } from './changes';
 import { RecordFields } from './RecordFields';
 import { useState, useEffect, useRef } from 'react';
-import { MediaPicker } from '@/components/v11/MediaPicker';
-import { DateField } from '@/components/v11/DateField';
+import { MediaPicker } from '@/components/design-system/MediaPicker';
+import { DateField } from '@/components/design-system/DateField';
 import { RecordHistory } from './RecordHistory';
 import { path, states, url } from './model';
 import type { Props, Entry, Data } from './model';

@@ -5,7 +5,7 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
-import '@/components/v11/charts.css';
+import '@/components/design-system/charts.css';
 import { DayPlan } from './day-plan';
 import { StrategyPulse } from './strategy-pulse';
 import type { Panel } from './types';

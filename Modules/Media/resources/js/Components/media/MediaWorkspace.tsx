@@ -1,5 +1,5 @@
 import { useFormat } from '@/lib/format';
-import { Tag as Label } from '@/components/v11/OperationsKit';
+import { Tag as Label } from '@/components/design-system/OperationsKit';
 import { statusLabel } from './documents';
 import {
     SpaceDialog,
@@ -28,9 +28,9 @@ import {
     type DataColumn,
     type DataQuery,
     type DataServerState,
-} from '@/components/v11/DataTable';
-import { SplitPane } from '@/components/v11/SplitPane';
-import { actionIcons } from '@/components/v11/actionIcons';
+} from '@/components/design-system/DataTable';
+import { SplitPane } from '@/components/design-system/SplitPane';
+import { actionIcons } from '@/components/design-system/actionIcons';
 import '@Modules/Media/resources/css/media.css';
 import { ChunkedUploader } from './ChunkedUploader';
 import { LazyThumb } from './LazyThumb';

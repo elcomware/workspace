@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Editor } from '@/components/v11/OperationsKit';
+import { Editor } from '@/components/design-system/OperationsKit';
 import { ItemFields } from './ItemFields';
-import { Combobox, StatusChip } from '@/components/v11/Controls';
-import { DateField } from '@/components/v11/DateField';
+import { Combobox, StatusChip } from '@/components/design-system/Controls';
+import { DateField } from '@/components/design-system/DateField';
 import { baseline, decisions, type Edit, type Item, type Props } from './model';
 
 export function GateEditor({

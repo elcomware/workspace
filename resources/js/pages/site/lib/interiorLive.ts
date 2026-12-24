@@ -1,4 +1,7 @@
-import { bodyHTML, hasRichMarkup } from '@/components/v11/documentMarkup';
+import {
+    bodyHTML,
+    hasRichMarkup,
+} from '@/components/design-system/documentMarkup';
 import { icons } from './icons';
 import { startingPrice } from './planner-estimate';
 import type { PublicEntry } from './model';

@@ -1,6 +1,6 @@
 import { msg, useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
-import { Combobox } from '@/components/v11/Controls';
+import { Combobox } from '@/components/design-system/Controls';
 import { Link, usePage } from '@inertiajs/react';
 import {
     CalendarDays,
@@ -19,8 +19,8 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import { useId, useState } from 'react';
-import { KpiTile, Ring, Segmented } from '@/components/v11/charts';
-import { HelpTip } from '@/components/v11/HelpTip';
+import { KpiTile, Ring, Segmented } from '@/components/design-system/charts';
+import { HelpTip } from '@/components/design-system/HelpTip';
 import { DashboardSwitch } from '@/pages/dashboard/layout';
 import { ratio } from '@/pages/dashboard/types';
 import {
@@ -29,7 +29,7 @@ import {
     initials,
     type Summary,
 } from '../../Components/ClientShell';
-import '@/components/v11/charts.css';
+import '@/components/design-system/charts.css';
 
 type Shared = Summary & {
     url: string;

@@ -3,9 +3,9 @@ import { Head, router, usePage } from '@inertiajs/react';
 import { Monitor, Moon, Sun } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useT } from '@/lib/i18n';
-import { Combobox } from '@/components/v11/Controls';
-import { Button } from '@/components/v11/Button';
-import { HelpTip } from '@/components/v11/HelpTip';
+import { Combobox } from '@/components/design-system/Controls';
+import { Button } from '@/components/design-system/Button';
+import { HelpTip } from '@/components/design-system/HelpTip';
 import {
     clearQuickAppearance,
     getQuickAppearance,

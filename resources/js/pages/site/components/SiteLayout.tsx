@@ -1,5 +1,5 @@
 import { useEntries } from '../lib/content';
-import { ElcomwareLogo } from '@/components/v11/ElcomwareLogo';
+import { ElcomwareLogo } from '@/components/design-system/ElcomwareLogo';
 import { Head, usePage } from '@inertiajs/react';
 import {
     briefAcquisitionQuery,
@@ -7,7 +7,7 @@ import {
 } from '../lib/briefAttribution';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import '@styles/v11/site/site.css';
+import '@styles/site/site.css';
 import './navigation.css';
 import { watchFormats } from '../lib/formats';
 import { defaultMenus, type PublicContact } from '../lib/menus';

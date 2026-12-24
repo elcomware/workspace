@@ -1,5 +1,5 @@
 import { usePage } from '@inertiajs/react';
-import { ElcomwareLogo } from '@/components/v11/ElcomwareLogo';
+import { ElcomwareLogo } from '@/components/design-system/ElcomwareLogo';
 import React from 'react';
 import { type Lang } from '../lib/model';
 import { Glyph } from './Glyph';

@@ -3,8 +3,8 @@ import { useT } from '@/lib/i18n';
 import { router, usePage } from '@inertiajs/react';
 import type { JSONContent } from '@tiptap/react';
 import { useEffect, useState } from 'react';
-import { Button } from '@/components/v11/Button';
-import { Chart } from '@/components/v11/charts';
+import { Button } from '@/components/design-system/Button';
+import { Chart } from '@/components/design-system/charts';
 import type { DashboardProps } from './types';
 
 function plain(node: JSONContent): string {

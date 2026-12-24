@@ -1,6 +1,6 @@
 import { useForm } from '@inertiajs/react';
 import { useEffect, useState, type FormEvent } from 'react';
-import { Button } from '@/components/v11/Button';
+import { Button } from '@/components/design-system/Button';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { MONTHS } from '../access/entity-helpers';

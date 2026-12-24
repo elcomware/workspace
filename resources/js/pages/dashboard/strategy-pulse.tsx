@@ -2,8 +2,8 @@ import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { Link } from '@inertiajs/react';
 import { ArrowRight, Flag, Settings2, Target, UsersRound } from 'lucide-react';
-import { StackBar } from '@/components/v11/charts';
-import { HelpTip } from '@/components/v11/HelpTip';
+import { StackBar } from '@/components/design-system/charts';
+import { HelpTip } from '@/components/design-system/HelpTip';
 import { work, type Panel } from './types';
 
 const pillars = {

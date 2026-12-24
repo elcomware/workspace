@@ -1,7 +1,7 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import { ArrowLeft, CheckCircle2, ClipboardCheck, XCircle } from 'lucide-react';
-import { Button } from '@/components/v11/Button';
-import { HelpTip } from '@/components/v11/HelpTip';
+import { Button } from '@/components/design-system/Button';
+import { HelpTip } from '@/components/design-system/HelpTip';
 import { useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import '@Modules/Operations/resources/css/procurement.css';

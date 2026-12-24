@@ -12,7 +12,7 @@ import {
     type PointerEvent,
     type ReactNode,
 } from 'react';
-import '@styles/v11/builders-kit.css';
+import '@styles/design-system/builders-kit.css';
 
 type Saved = { size?: number; collapsed?: boolean };
 const clamp = (n: number, lo: number, hi: number) =>

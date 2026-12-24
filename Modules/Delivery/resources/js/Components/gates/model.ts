@@ -50,7 +50,7 @@ export type GateData = {
     changes: { id: number; details: string }[];
 };
 export type Props = Desk & { project: Project; gates: GateData };
-import { saveWithUndo } from '@/components/v11/Controls';
+import { saveWithUndo } from '@/components/design-system/Controls';
 
 export type Edit = {
     index: number;

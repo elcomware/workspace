@@ -3,7 +3,7 @@ import {
     MemberPicker,
     StatusChip,
     saveWithUndo,
-} from '@/components/v11/Controls';
+} from '@/components/design-system/Controls';
 import { lanes, priorities } from '../delivery/desk-model';
 import type { Row, ViewProps } from './model';
 

@@ -15,7 +15,7 @@ import {
     type ReactNode,
 } from 'react';
 import { useT } from '@/lib/i18n';
-import '@styles/v11/builders-kit.css';
+import '@styles/design-system/builders-kit.css';
 
 /** Expanded state of a tree, remembered in localStorage under `storageKey`. */
 export type TreeState = {

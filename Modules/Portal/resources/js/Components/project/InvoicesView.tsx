@@ -2,7 +2,7 @@ import { useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import { Link } from '@inertiajs/react';
 import { ArrowRight, Eye } from 'lucide-react';
-import { DataTable } from '@/components/v11/DataTable';
+import { DataTable } from '@/components/design-system/DataTable';
 import { date } from '../ClientShell';
 import {
     hasAvailableAmounts,

@@ -1,6 +1,6 @@
-import { Button } from '@/components/v11/Button';
-import { CheckboxField, Combobox } from '@/components/v11/Controls';
-import { HelpTip } from '@/components/v11/HelpTip';
+import { Button } from '@/components/design-system/Button';
+import { CheckboxField, Combobox } from '@/components/design-system/Controls';
+import { HelpTip } from '@/components/design-system/HelpTip';
 import { msg, useT } from '@/lib/i18n';
 import { Plus, X } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';

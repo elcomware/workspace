@@ -1,9 +1,9 @@
 import { useFormat } from '@/lib/format';
 import { useState } from 'react';
-import { Button } from '@/components/v11/Button';
-import { HelpTip } from '@/components/v11/HelpTip';
-import { Panel } from '@/components/v11/Panel';
-import { Segmented, SegmentMeter } from '@/components/v11/charts';
+import { Button } from '@/components/design-system/Button';
+import { HelpTip } from '@/components/design-system/HelpTip';
+import { Panel } from '@/components/design-system/Panel';
+import { Segmented, SegmentMeter } from '@/components/design-system/charts';
 import { StatusPill } from './StatusPill';
 import {
     fmtNum,

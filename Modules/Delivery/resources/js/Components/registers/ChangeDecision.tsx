@@ -1,4 +1,4 @@
-import { Button } from '@/components/v11/Button';
+import { Button } from '@/components/design-system/Button';
 import type { Props, Entry } from './model';
 export function ChangeDecision({
     change,

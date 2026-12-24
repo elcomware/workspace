@@ -1,7 +1,7 @@
 import { msg, useT, type Translate } from '@/lib/i18n';
-import { Combobox } from '@/components/v11/Controls';
-import { DateField } from '@/components/v11/DateField';
-import { Button } from '@/components/v11/Button';
+import { Combobox } from '@/components/design-system/Controls';
+import { DateField } from '@/components/design-system/DateField';
+import { Button } from '@/components/design-system/Button';
 import { useFormat, type Formatter } from '@/lib/format';
 import { Head, router, usePage } from '@inertiajs/react';
 import {
@@ -17,9 +17,9 @@ import {
     Plus,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { DataTable } from '@/components/v11/DataTable';
-import { HelpTip } from '@/components/v11/HelpTip';
-import { actionIcons } from '@/components/v11/actionIcons';
+import { DataTable } from '@/components/design-system/DataTable';
+import { HelpTip } from '@/components/design-system/HelpTip';
+import { actionIcons } from '@/components/design-system/actionIcons';
 import { RosterPreview } from './RosterPreview';
 import '@Modules/Performance/resources/css/performance.css';
 

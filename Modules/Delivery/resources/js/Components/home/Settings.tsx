@@ -1,20 +1,20 @@
 import { useFormat } from '@/lib/format';
-import { Panel as SharedPanel } from '@/components/v11/Panel';
-import { Button } from '@/components/v11/Button';
+import { Panel as SharedPanel } from '@/components/design-system/Panel';
+import { Button } from '@/components/design-system/Button';
 import { Templates } from './Templates';
 import {
     InlineText,
     MemberPicker,
     StatusChip,
     saveWithUndo,
-} from '@/components/v11/Controls';
+} from '@/components/design-system/Controls';
 import { useState, type FormEvent } from 'react';
-import { DateField } from '@/components/v11/DateField';
+import { DateField } from '@/components/design-system/DateField';
 import { date, phases } from '../delivery/desk-model';
 import { cash, type Selected } from './model';
 import { Link } from '@inertiajs/react';
-import { SectionAction } from '@/components/v11/WorkspaceNav';
-import { Editor } from '@/components/v11/OperationsKit';
+import { SectionAction } from '@/components/design-system/WorkspaceNav';
+import { Editor } from '@/components/design-system/OperationsKit';
 import { toast } from 'sonner';
 import { Charter, Dates } from './Charter';
 export default function Settings(p: Selected) {

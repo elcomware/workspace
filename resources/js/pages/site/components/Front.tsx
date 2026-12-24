@@ -14,7 +14,10 @@ import {
     Pause,
     Play,
 } from 'lucide-react';
-import { bodyHTML, hasRichMarkup } from '@/components/v11/documentMarkup';
+import {
+    bodyHTML,
+    hasRichMarkup,
+} from '@/components/design-system/documentMarkup';
 import { Glyph } from './Glyph';
 import { ToolShowcase } from './ToolShowcase';
 import { entries, useEntries } from '../lib/content';

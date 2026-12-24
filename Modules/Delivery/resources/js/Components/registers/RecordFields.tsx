@@ -1,4 +1,4 @@
-import { Combobox, InlineText } from '@/components/v11/Controls';
+import { Combobox, InlineText } from '@/components/design-system/Controls';
 import { fields, type Props } from './model';
 export function RecordFields({
     p,

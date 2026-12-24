@@ -14,7 +14,7 @@ column of the SYSCOHADA CSV), `Modules/Finance/app/Actions/PostJournalEntry.php`
 (2,096 lines today).
 
 **Areas you may change:** `Modules/Finance`, `app/Contracts/Finance` (additive only),
-`resources/js/components/v11` (additive only, for a missing shared component).
+`resources/js/components/design-system` (additive only, for a missing shared component).
 **Do not change:** Delivery, Support, Portal, Strategy, Access, Jurisdictions. Delivery reads Finance
 through `app/Contracts/Finance/ProjectExpenses.php` and `BillingLedger.php`: their behaviour must stay
 the same (their tests must keep passing).

@@ -14,9 +14,9 @@ import {
     Globe,
     Lock,
 } from 'lucide-react';
-import { WorkspaceNav } from '@/components/v11/WorkspaceNav';
+import { WorkspaceNav } from '@/components/design-system/WorkspaceNav';
 import { Head, Link, usePage } from '@inertiajs/react';
-import { Tag } from '@/components/v11/OperationsKit';
+import { Tag } from '@/components/design-system/OperationsKit';
 import { makeSend, isLate } from '../../Components/delivery/desk-model';
 import type { Workspace } from '../../Components/home/model';
 import { Health } from '../../Components/home/Health';

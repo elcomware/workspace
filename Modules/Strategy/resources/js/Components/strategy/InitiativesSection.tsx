@@ -9,18 +9,21 @@ import {
     X,
 } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
-import { Button } from '@/components/v11/Button';
-import { Combobox, MemberPicker } from '@/components/v11/Controls';
-import { DataTable, type DataColumn } from '@/components/v11/DataTable';
-import { DateField } from '@/components/v11/DateField';
-import { Gantt } from '@/components/v11/Gantt';
-import { HeatMap } from '@/components/v11/HeatMap';
-import { HelpTip } from '@/components/v11/HelpTip';
-import { Panel } from '@/components/v11/Panel';
-import { PersonAvatar } from '@/components/v11/PersonAvatar';
-import { SplitPane } from '@/components/v11/SplitPane';
-import { actionIcons } from '@/components/v11/actionIcons';
-import { Segmented, SegmentMeter } from '@/components/v11/charts';
+import { Button } from '@/components/design-system/Button';
+import { Combobox, MemberPicker } from '@/components/design-system/Controls';
+import {
+    DataTable,
+    type DataColumn,
+} from '@/components/design-system/DataTable';
+import { DateField } from '@/components/design-system/DateField';
+import { Gantt } from '@/components/design-system/Gantt';
+import { HeatMap } from '@/components/design-system/HeatMap';
+import { HelpTip } from '@/components/design-system/HelpTip';
+import { Panel } from '@/components/design-system/Panel';
+import { PersonAvatar } from '@/components/design-system/PersonAvatar';
+import { SplitPane } from '@/components/design-system/SplitPane';
+import { actionIcons } from '@/components/design-system/actionIcons';
+import { Segmented, SegmentMeter } from '@/components/design-system/charts';
 import { InitiativeDetailPanel } from './InitiativeDetailPanel';
 import { StatusPill } from './StatusPill';
 import {

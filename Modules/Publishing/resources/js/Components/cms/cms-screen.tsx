@@ -1,8 +1,8 @@
 import { router, usePage } from '@inertiajs/react';
 import { Newspaper } from 'lucide-react';
 import { useT } from '@/lib/i18n';
-import { CMS, type CmsProps } from '@/components/v11/CMS';
-import type { Entry, Lang } from '@/components/v11/cmsModel';
+import { CMS, type CmsProps } from '@/components/design-system/CMS';
+import type { Entry, Lang } from '@/components/design-system/cmsModel';
 import type { Props } from '../../types';
 
 type CmsData = {

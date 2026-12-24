@@ -1,8 +1,8 @@
 /* Direction workspace layout & domain-specific rules only.
    Buttons, Panels, PersonAvatar, PersonChip, Combobox, MemberPicker, HelpTip,
    DataTable, SplitPane, CollapsibleTree, Gantt, HeatMap and charts come from
-   resources/js/components/v11/*.
-   Tokens only (resources/css/v11/tokens.css). Sentence case (no uppercase). */
+   resources/js/components/design-system/*.
+   Tokens only (resources/css/design-system/tokens.css). Sentence case (no uppercase). */
 
 .dir-root {
     min-width: 0;

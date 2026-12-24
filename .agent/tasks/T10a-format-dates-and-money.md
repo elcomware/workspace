@@ -7,7 +7,7 @@ Lane: `board/lanes/codex/`. Small, mechanical task, the first slice of T10. Do i
 People choose their language and time zone in their profile, and each organisation has a currency.
 The screens below ignore all of that:
 
-- Some use `date()` / `money()` from `resources/js/components/v11/OperationsKit.tsx`. These always
+- Some use `date()` / `money()` from `resources/js/components/design-system/OperationsKit.tsx`. These always
   write "FCFA" and read a language setting that is never set.
 - Others call `toLocaleDateString`, `toLocaleString`, `Intl.NumberFormat` or `Intl.DateTimeFormat`
   themselves, each in its own way.
@@ -104,10 +104,10 @@ Leave those and say so.
 - `Modules/Strategy/resources/js/Components/strategy/InitiativesSection.tsx`
 - `Modules/Strategy/resources/js/Components/strategy/model.ts`
 - `Modules/Strategy/resources/js/Components/strategy/types.ts`
-- `resources/js/components/v11/charts.tsx`
-- `resources/js/components/v11/cmsModel.ts`
-- `resources/js/components/v11/CMS.tsx`
-- `resources/js/components/v11/RichEditor.tsx`
+- `resources/js/components/design-system/charts.tsx`
+- `resources/js/components/design-system/cmsModel.ts`
+- `resources/js/components/design-system/CMS.tsx`
+- `resources/js/components/design-system/RichEditor.tsx`
 - `resources/js/pages/dashboard/day-plan.tsx`
 - `resources/js/pages/dashboard/my-work.tsx`
 - `resources/js/pages/dashboard/notebook.tsx`

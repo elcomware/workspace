@@ -1,12 +1,12 @@
 import { router } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
-import { Button } from '@/components/v11/Button';
-import { DataTable } from '@/components/v11/DataTable';
-import type { DataQuery } from '@/components/v11/DataTable';
-import { SplitPane } from '@/components/v11/SplitPane';
-import { StatusChip } from '@/components/v11/Controls';
-import { SectionAction } from '@/components/v11/WorkspaceNav';
+import { Button } from '@/components/design-system/Button';
+import { DataTable } from '@/components/design-system/DataTable';
+import type { DataQuery } from '@/components/design-system/DataTable';
+import { SplitPane } from '@/components/design-system/SplitPane';
+import { StatusChip } from '@/components/design-system/Controls';
+import { SectionAction } from '@/components/design-system/WorkspaceNav';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { EntryDialog } from './EntryDialog';

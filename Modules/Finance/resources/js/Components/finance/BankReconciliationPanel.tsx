@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Button } from '@/components/v11/Button';
-import { HelpTip } from '@/components/v11/HelpTip';
+import { Button } from '@/components/design-system/Button';
+import { HelpTip } from '@/components/design-system/HelpTip';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import type { Preview } from './BankStatementComparison';

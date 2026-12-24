@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import { SplitPane } from '@/components/v11/SplitPane';
+import { SplitPane } from '@/components/design-system/SplitPane';
 
 // Keep the table mounted so opening a record preserves its filters and scroll.
 export function RecordSplit({

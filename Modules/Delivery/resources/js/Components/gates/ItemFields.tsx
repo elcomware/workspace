@@ -1,5 +1,5 @@
-import { Combobox, MemberPicker } from '@/components/v11/Controls';
-import { DateField } from '@/components/v11/DateField';
+import { Combobox, MemberPicker } from '@/components/design-system/Controls';
+import { DateField } from '@/components/design-system/DateField';
 import type { Item, Props } from './model';
 
 export function ItemFields({

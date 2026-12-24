@@ -8,7 +8,7 @@ Start here: **[.agent/README.md](.agent/README.md)**
 The short version, in case you read nothing else:
 
 1. Modules never import each other. Share data through interfaces in `app/Contracts`.
-2. Use the shared components in `resources/js/components/v11/`. Never write your own button, card,
+2. Use the shared components in `resources/js/components/design-system/`. Never write your own button, card,
    table, date format or colour.
 3. Write for a non-technical person. Plain words, sentence case, no unexplained acronyms.
 4. Never run `migrate:fresh` or `db:wipe` on the database `elcomware`.

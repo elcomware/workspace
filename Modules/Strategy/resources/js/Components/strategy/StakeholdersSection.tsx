@@ -1,14 +1,17 @@
 import { useFormat } from '@/lib/format';
 import { Grid2x2, List } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Button } from '@/components/v11/Button';
-import { DataTable, type DataColumn } from '@/components/v11/DataTable';
-import { HeatMap } from '@/components/v11/HeatMap';
-import { HelpTip } from '@/components/v11/HelpTip';
-import { Panel } from '@/components/v11/Panel';
-import { SplitPane } from '@/components/v11/SplitPane';
-import { actionIcons } from '@/components/v11/actionIcons';
-import { Segmented } from '@/components/v11/charts';
+import { Button } from '@/components/design-system/Button';
+import {
+    DataTable,
+    type DataColumn,
+} from '@/components/design-system/DataTable';
+import { HeatMap } from '@/components/design-system/HeatMap';
+import { HelpTip } from '@/components/design-system/HelpTip';
+import { Panel } from '@/components/design-system/Panel';
+import { SplitPane } from '@/components/design-system/SplitPane';
+import { actionIcons } from '@/components/design-system/actionIcons';
+import { Segmented } from '@/components/design-system/charts';
 import { StakeholderDetailPanel } from './StakeholderDetailPanel';
 import { StatusPill } from './StatusPill';
 import {
