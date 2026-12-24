@@ -1,19 +1,14 @@
 import { brandLogo, useMediaSlots } from '@/lib/media-slots';
+import { useT } from '@/lib/i18n';
 
 /**
  * The official horizontal lockup, cropped to its artwork: the name spans
  * x=530…1570 and sits on the baseline y=312. The localised tagline is set below it.
  */
-export function ElcomwareLogo({
-    lang = 'en',
-    adaptive = false,
-}: {
-    lang?: 'en' | 'fr';
-    adaptive?: boolean;
-}) {
+export function ElcomwareLogo({ adaptive = false }: { adaptive?: boolean }) {
     useMediaSlots();
-    const tagline =
-        lang === 'fr' ? 'Pensé pour votre métier' : 'Built for how you work';
+    const { t } = useT();
+    const tagline = t('Built for how you work');
 
     return (
         <svg

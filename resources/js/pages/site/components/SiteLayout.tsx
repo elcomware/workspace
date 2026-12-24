@@ -1,4 +1,5 @@
 import { useEntries } from '../lib/content';
+import { useT } from '@/lib/i18n';
 import { ElcomwareLogo } from '@/components/design-system/ElcomwareLogo';
 import { Head, usePage } from '@inertiajs/react';
 import {
@@ -63,7 +64,8 @@ function readTheme(): 'light' | 'dark' {
 }
 
 function LocalePicker({ lang, path }: { lang: Lang; path: string }) {
-    const label = lang === 'fr' ? 'Langue' : 'Language';
+    const { t } = useT();
+    const label = t('Language');
     const active = locales.find((l) => l.id === lang)!;
     const { url: pageUrl } = usePage();
     const target = (code: Lang) => {
@@ -163,7 +165,7 @@ export function SiteLayout({
     contact,
     children,
 }: SiteLayoutProps) {
-    const t = (en: string, fr: string) => (lang === 'en' ? en : fr);
+    const { t } = useT();
     const home = pairedPath('', lang);
     const studio = path === 'concepts/studio' || !path;
     const mast = useRef<HTMLElement>(null);
@@ -349,7 +351,7 @@ export function SiteLayout({
             </Head>
             <>
                 <a href="#main" className="skip">
-                    {t('Skip to content', 'Aller au contenu')}
+                    {t('Skip to content')}
                 </a>
                 <header ref={mast} data-path={path} className={mastClass}>
                     <div className="mast-utility">
@@ -357,11 +359,11 @@ export function SiteLayout({
                             <div className="utility-links">
                                 <a href={pairedPath('contact', lang)}>
                                     <Glyph name="mail" size={15} />
-                                    Contact
+                                    {t('Contact')}
                                 </a>
                                 <a href={pairedPath('careers', lang)}>
                                     <Glyph name="briefcase" size={15} />
-                                    {t('Careers', 'Carrières')}
+                                    {t('Careers')}
                                 </a>
                             </div>
                             <div className="actions">
@@ -369,7 +371,7 @@ export function SiteLayout({
                                 <button
                                     id="theme"
                                     type="button"
-                                    aria-label={t('Dark theme', 'Thème sombre')}
+                                    aria-label={t('Dark theme')}
                                     aria-pressed={theme === 'dark'}
                                     onClick={switchTheme}
                                 >
@@ -409,18 +411,15 @@ export function SiteLayout({
                         <a
                             className="logo"
                             href={home}
-                            aria-label={t(
-                                'Elcomware home',
-                                'Accueil Elcomware',
-                            )}
+                            aria-label={t('Elcomware home')}
                         >
-                            <ElcomwareLogo lang={lang} adaptive />
+                            <ElcomwareLogo adaptive />
                         </a>
                         <nav
                             ref={primary}
                             className="primary"
                             data-directory="primary"
-                            aria-label={t('Main menu', 'Menu principal')}
+                            aria-label={t('Main menu')}
                         >
                             <Directory
                                 slot="primary"
@@ -442,7 +441,7 @@ export function SiteLayout({
                                 ref={toggle}
                                 id="menu-toggle"
                                 type="button"
-                                aria-label="Menu"
+                                aria-label={t('Menu')}
                                 aria-expanded={menuOpen}
                                 aria-controls="mobile-nav"
                                 onClick={() => {
@@ -489,7 +488,7 @@ export function SiteLayout({
                     <nav
                         id="mobile-nav"
                         className={menuOpen ? 'open' : undefined}
-                        aria-label={t('Mobile navigation', 'Navigation mobile')}
+                        aria-label={t('Mobile navigation')}
                     >
                         <div className="wrap" data-directory="mobile">
                             <Directory
@@ -503,7 +502,7 @@ export function SiteLayout({
                 </header>
                 <nav
                     className="ew-rail"
-                    aria-label={t('Quick links', 'Accès rapide')}
+                    aria-label={t('Quick links')}
                     data-directory="rail"
                 >
                     <Directory

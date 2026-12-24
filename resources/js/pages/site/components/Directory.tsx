@@ -332,7 +332,7 @@ export function Directory({ slot, lang, path, config }: DirectoryProps) {
             <div className="wrap footer-matrix">
                 <div className="footer-brand">
                     <a href={home}>
-                        <ElcomwareLogo lang={lang} />
+                        <ElcomwareLogo />
                     </a>
                     <Contacts info={info} lang={lang} />
                     <Socials info={info} lang={lang} />
