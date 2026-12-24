@@ -91,6 +91,9 @@ export default function ReportingIndex({
         <>
             <Head title={`${t('Reporting')} — ${organization.name}`} />
             <div className="rep-page" data-workspace="direction">
+                <div className="rep-breadcrumb">
+                    {t('Direction')} / {t('Reporting')}
+                </div>
                 <div className="rep-heading">
                     <div>
                         <h2>{t('Reporting')}</h2>
@@ -138,11 +141,13 @@ export default function ReportingIndex({
                                             ' / ' +
                                             formatter.number(overview.leads),
                                         Users,
+                                        'tone-info',
                                     ] as const,
                                     [
                                         t('Accepted proposals'),
                                         formatter.money(overview.accepted),
                                         ReceiptText,
+                                        '',
                                     ] as const,
                                     ...(overview.received === null
                                         ? []
@@ -153,12 +158,17 @@ export default function ReportingIndex({
                                                       overview.received,
                                                   ),
                                                   HandCoins,
+                                                  'tone-success',
                                               ] as const,
                                           ]),
-                                ].map(([label, value, Icon]) => (
+                                ].map(([label, value, Icon, tone]) => (
                                     <div key={label}>
                                         <dt>
-                                            <span className="v-icon-tile">
+                                            <span
+                                                className={
+                                                    'v-icon-tile ' + tone
+                                                }
+                                            >
                                                 <Icon
                                                     size={18}
                                                     aria-hidden="true"
@@ -206,18 +216,40 @@ export default function ReportingIndex({
                             label: t('Client'),
                             filter: true,
                             value: (r) => r.client,
+                            render: (r) => (
+                                <span className="rep-client">
+                                    {r.client && (
+                                        <span
+                                            className="v-avatar"
+                                            aria-hidden="true"
+                                        >
+                                            {r.client
+                                                .trim()
+                                                .split(/\s+/)
+                                                .slice(0, 2)
+                                                .map((word) => word[0])
+                                                .join('')
+                                                .toUpperCase()}
+                                        </span>
+                                    )}
+                                    {r.client}
+                                </span>
+                            ),
                         },
                         {
                             key: 'stage',
                             label: t('Phase'),
                             filter: true,
                             value: (r) => r.stage,
-                            render: (r) =>
-                                t(
-                                    r.stage === 'Active'
-                                        ? 'Active project'
-                                        : r.stage,
-                                ),
+                            render: (r) => (
+                                <span className="rep-phase">
+                                    {t(
+                                        r.stage === 'Active'
+                                            ? 'Active project'
+                                            : r.stage,
+                                    )}
+                                </span>
+                            ),
                         },
                         {
                             key: 'tasks',
@@ -227,13 +259,19 @@ export default function ReportingIndex({
                             align: 'right',
                             render: (r) => (
                                 <span className="rep-completion">
-                                    <span>
+                                    <strong>
+                                        {r.all
+                                            ? formatter.percent(r.done / r.all)
+                                            : '—'}
+                                    </strong>
+                                    <span className="rep-completion-detail">
                                         {t(':done / :all tasks', {
                                             done: formatter.number(r.done),
                                             all: formatter.number(r.all),
                                         })}
                                     </span>
                                     <SegmentMeter
+                                        continuous
                                         value={
                                             r.all ? (r.done / r.all) * 100 : 0
                                         }

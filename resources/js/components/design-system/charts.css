@@ -471,3 +471,15 @@
     flex: 1;
     min-width: 0;
 }
+
+.vz-segs.vz-segs-continuous {
+    display: block;
+    overflow: hidden;
+    border-radius: var(--r-pill);
+    background: var(--chart-track);
+}
+.vz-segs-continuous i {
+    display: block;
+    block-size: 100%;
+    background: var(--sw, var(--chart-1));
+}

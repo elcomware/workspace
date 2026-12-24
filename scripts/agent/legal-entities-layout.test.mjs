@@ -26,7 +26,7 @@ const css = readFileSync(
 );
 
 await test('the register reserves nearly half of the split for the selected inspector', () => {
-    assert.match(page, /defaultSize=\{54\}/);
+    assert.match(page, /defaultSize=\{52\}/);
     assert.match(page, /max=\{54\}/);
     assert.match(
         css,
@@ -71,5 +71,18 @@ await test('identity, registration and country rules remain distinct and keep ca
     assert.match(
         page,
         /canManageCalendars\s*\?\s*`\$\{base\}\/calendars#accounting`/,
+    );
+});
+
+await test('selected entity starts read-only, with explicit per-group editing reset on selection', () => {
+    assert.match(page, /<EntityDetailPanel\s+key=\{selected.id\}/);
+    assert.match(inspector, /useState<EditGroup>\(null\)/);
+    assert.match(inspector, /aria-expanded=\{editing === group\}/);
+    assert.match(inspector, /t\('Not set'\)/);
+    assert.ok(
+        (inspector.match(/editing === 'identity' \?/g) ?? []).length >= 4,
+    );
+    assert.ok(
+        (inspector.match(/editing === 'registration' \?/g) ?? []).length >= 3,
     );
 });

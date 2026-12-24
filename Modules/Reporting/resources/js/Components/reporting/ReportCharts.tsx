@@ -7,7 +7,7 @@ import {
     Printer,
     ReceiptText,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, type CSSProperties } from 'react';
 import { Button } from '@/components/design-system/Button';
 import { Combobox } from '@/components/design-system/Controls';
 import { HelpTip } from '@/components/design-system/HelpTip';
@@ -60,6 +60,12 @@ function Distribution({
         return { name, count, start, end, colour: colours[i] };
     });
     const largest = Math.max(1, ...groups.map((g) => g.count));
+    const step = Math.max(1, Math.ceil(largest / 4));
+    const ticks = Array.from(
+        { length: Math.ceil(largest / step) + 1 },
+        (_, i) => i * step,
+    );
+    const ceiling = ticks[ticks.length - 1];
 
     return (
         <Panel
@@ -73,10 +79,17 @@ function Distribution({
                 </span>
             }
             actions={
-                <Button variant="ghost" size="sm" onClick={open}>
-                    {link}
-                    <ArrowUpRight size={15} aria-hidden="true" />
-                </Button>
+                <div className="rep-distribution-actions">
+                    {!ring && (
+                        <strong className="rep-total">
+                            {formatter.number(total)} {t('Enquiries')}
+                        </strong>
+                    )}
+                    <Button variant="ghost" size="sm" onClick={open}>
+                        {link}
+                        <ArrowUpRight size={15} aria-hidden="true" />
+                    </Button>
+                </div>
             }
         >
             <div className={ring ? 'rep-mix' : 'rep-stages'}>
@@ -121,25 +134,57 @@ function Distribution({
                                 {t(g.name === 'Review' ? 'In review' : g.name)}
                             </span>
                             {!ring && (
-                                <div className="rep-track" aria-hidden="true">
+                                <div
+                                    className="rep-track"
+                                    style={
+                                        {
+                                            '--rep-grid-step':
+                                                100 / (ticks.length - 1) + '%',
+                                        } as CSSProperties
+                                    }
+                                >
                                     <div
                                         style={{
                                             background: g.colour,
                                             width:
-                                                (g.count / largest) * 100 + '%',
+                                                (g.count / ceiling) * 100 + '%',
                                         }}
                                     />
+                                    <b
+                                        style={{
+                                            left:
+                                                (g.count / ceiling) * 100 + '%',
+                                        }}
+                                    >
+                                        {formatter.number(g.count)}
+                                    </b>
                                 </div>
                             )}
-                            <b>{formatter.number(g.count)}</b>
-                            <small>
-                                {total
-                                    ? formatter.percent(g.count / total)
-                                    : '—'}
-                            </small>
+                            {ring && (
+                                <>
+                                    <b>{formatter.number(g.count)}</b>
+                                    <small>
+                                        {total
+                                            ? formatter.percent(g.count / total)
+                                            : '—'}
+                                    </small>
+                                </>
+                            )}
                         </li>
                     ))}
                 </ul>
+                {!ring && (
+                    <div className="rep-axis" aria-hidden="true">
+                        {ticks.map((tick) => (
+                            <span
+                                key={tick}
+                                style={{ left: (tick / ceiling) * 100 + '%' }}
+                            >
+                                {formatter.number(tick)}
+                            </span>
+                        ))}
+                    </div>
+                )}
             </div>
         </Panel>
     );
@@ -255,31 +300,12 @@ function BillingChart({
                     <Printer size={15} aria-hidden="true" />
                     {t('Print charts')}
                 </Button>
+                <p className="rep-scope">
+                    {t(
+                        'Totals cover the portfolio. Filters apply only to invoices and receipts.',
+                    )}
+                </p>
             </div>
-            <p className="rep-legend" aria-live="polite">
-                <strong>
-                    {selected
-                        ? selected.label
-                        : months[0].label + ' – ' + months[span - 1].label}
-                </strong>
-                <span>
-                    <i aria-hidden="true" />
-                    {t('Invoiced')} <b>{formatter.money(total('issued'))}</b>
-                </span>
-                <span>
-                    <i aria-hidden="true" />
-                    {t('Received')} <b>{formatter.money(total('collected'))}</b>
-                </span>
-                {selected && (
-                    <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setMonth('')}
-                    >
-                        {t('Show period')}
-                    </Button>
-                )}
-            </p>
             <div className="rep-plot">
                 {axisTicks.map((tick) => (
                     <div
@@ -326,6 +352,30 @@ function BillingChart({
                     ))}
                 </div>
             </div>
+            <p className="rep-legend" aria-live="polite">
+                <strong>
+                    {selected
+                        ? selected.label
+                        : months[0].label + ' – ' + months[span - 1].label}
+                </strong>
+                <span>
+                    <i aria-hidden="true" />
+                    {t('Invoiced')} <b>{formatter.money(total('issued'))}</b>
+                </span>
+                <span>
+                    <i aria-hidden="true" />
+                    {t('Received')} <b>{formatter.money(total('collected'))}</b>
+                </span>
+                {selected && (
+                    <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setMonth('')}
+                    >
+                        {t('Show period')}
+                    </Button>
+                )}
+            </p>
             <small>
                 {maximum || minimum
                     ? t('Select a month for exact amounts.')

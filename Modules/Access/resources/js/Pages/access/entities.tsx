@@ -150,7 +150,7 @@ export default function LegalEntitiesIndex({
                 <SplitPane
                     id="access-legal-entities-split"
                     className="le-register-split"
-                    defaultSize={54}
+                    defaultSize={52}
                     min={42}
                     max={54}
                     stackBelow={900}
@@ -193,6 +193,7 @@ export default function LegalEntitiesIndex({
                     end={
                         selected ? (
                             <EntityDetailPanel
+                                key={selected.id}
                                 selected={selected}
                                 organizationName={organization.name}
                                 calendarsHref={

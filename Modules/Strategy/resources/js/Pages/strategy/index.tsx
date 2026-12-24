@@ -14,7 +14,6 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/design-system/Button';
-import { Panel } from '@/components/design-system/Panel';
 import { msg, useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import {
@@ -236,6 +235,7 @@ export default function StrategyIndex({
                 <UnitsSection
                     data={direction}
                     orgSlug={organization.slug}
+                    orgName={organization.name}
                     selectedId={openId}
                     onSelectId={selectRecord}
                     onOpenObjective={(id) =>
@@ -278,7 +278,7 @@ export default function StrategyIndex({
                         : undefined
                 }
                 horizontalHeader={(planSwitcher) => (
-                    <Panel className="dir-page-head dir-page-head-horizontal">
+                    <header className="dir-page-head dir-page-head-horizontal">
                         <div className="dir-head-title">
                             <span className="dir-heading-context">
                                 {t('Direction')} / {t('Strategy')}
@@ -361,7 +361,7 @@ export default function StrategyIndex({
                                 </Button>
                             </div>
                         )}
-                    </Panel>
+                    </header>
                 )}
             >
                 <div className="dir-workspace">

@@ -12,16 +12,39 @@ import {
     ArrowRight,
     Building2,
     ChartLine,
-    ExternalLink,
+    ChevronDown,
+    ChevronRight,
+    Compass,
+    Megaphone,
+    Settings,
+    Wallet,
+    Handshake,
+    Package,
+    MessageSquare,
+    type LucideIcon,
     Search,
     Target,
     UsersRound,
     X,
 } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type CSSProperties } from 'react';
 import '@Modules/Strategy/resources/css/strategy-units.css';
 import { StatusPill } from './StatusPill';
 import { fmtNum, type DirectionData, type UnitTreeItem } from './types';
+
+// Known business-unit codes have distinct, functional icons; custom codes retain the building glyph.
+const unitIcons: Record<string, LucideIcon> = {
+    DIR: Compass,
+    DEL: Package,
+    PPL: UsersRound,
+    FIN: Wallet,
+    REV: ChartLine,
+    SAL: Handshake,
+    OPS: Settings,
+    COM: MessageSquare,
+    MKT: Megaphone,
+};
+const unitIcon = (code: string) => unitIcons[code.toUpperCase()] ?? Building2;
 
 const normalize = (value: string) =>
     value
@@ -47,6 +70,7 @@ function progressTone(status: string) {
 export function UnitsSection({
     data,
     orgSlug,
+    orgName,
     selectedId,
     onSelectId,
     onOpenObjective,
@@ -54,13 +78,15 @@ export function UnitsSection({
 }: {
     data: DirectionData;
     orgSlug: string;
+    orgName: string;
     selectedId: number | null;
     onSelectId: (id: number | null) => void;
     onOpenObjective: (id: number) => void;
     onOpenKpi: (id: number) => void;
 }) {
     const formatter = useFormat();
-    const { t } = useT();
+    const { t, tc } = useT();
+    const [organisationOpen, setOrganisationOpen] = useState(true);
     const [expanded, setExpanded] = useState<Record<number, boolean>>({});
     const [search, setSearch] = useState('');
     const [searchExpanded, setSearchExpanded] = useState<
@@ -105,8 +131,10 @@ export function UnitsSection({
 
     const selected =
         data.unitTree.find((u) => u.id === selectedId) ??
+        (byParent.get(null) ?? [])[0] ??
         data.unitTree[0] ??
         null;
+    const SelectedIcon = unitIcon(selected?.code ?? '');
     const visibleBranch = (parent: number | null) =>
         (byParent.get(parent) ?? []).filter(
             (u) => !visibleIds || visibleIds.has(u.id),
@@ -115,10 +143,11 @@ export function UnitsSection({
     const renderBranch = (parentId: number | null, depth: number) =>
         visibleBranch(parentId).map((u) => {
             const kids = visibleBranch(u.id);
+            const Icon = unitIcon(u.code);
             const isOpen =
                 (visibleIds ? searchExpanded[u.id] : expanded[u.id]) !== false;
             return (
-                <div key={u.id}>
+                <div key={u.id} className="dir-units-branch">
                     <TreeRow
                         id={`unit-${u.id}`}
                         parentId={
@@ -127,10 +156,9 @@ export function UnitsSection({
                         depth={depth}
                         name={u.name}
                         label={<span title={u.name}>{u.name}</span>}
-                        icon={<Building2 size={15} aria-hidden="true" />}
-                        trailing={
-                            <span className="dir-count">
-                                {formatter.number(u.objectiveCount)}
+                        icon={
+                            <span className="v-icon-tile is-sm">
+                                <Icon size={15} aria-hidden="true" />
                             </span>
                         }
                         selected={selected?.id === u.id}
@@ -148,32 +176,45 @@ export function UnitsSection({
                         }
                         onSelect={() => onSelectId(u.id)}
                     />
-                    {isOpen && kids.length > 0 && renderBranch(u.id, depth + 1)}
+                    {isOpen && kids.length > 0 && (
+                        <div
+                            className="dir-units-children"
+                            style={{ '--unit-depth': depth } as CSSProperties}
+                        >
+                            {renderBranch(u.id, depth + 1)}
+                        </div>
+                    )}
                 </div>
             );
         });
 
     return (
         <div className="dir-units" data-workspace="direction">
-            <Panel className="dir-page-head">
-                <div className="dir-head-title">
+            <header className="dir-units-heading">
+                <div className="dir-units-heading-copy">
+                    <p className="dir-units-breadcrumb">
+                        {t('Direction')} / {t('Business units')}
+                    </p>
                     <h1>{t('Business units')}</h1>
-                    <span className="dir-count">
-                        {formatter.number(data.unitTree.length)}
-                    </span>
+                    <p className="dir-units-subtitle">
+                        {tc(
+                            ':count unit in the organisation|:count units in the organisation',
+                            data.unitTree.length,
+                        )}
+                    </p>
                 </div>
                 <Link
                     href={`/work/${orgSlug}/access?view=units`}
-                    className="v-button v-secondary v-size-sm"
+                    className="v-button v-secondary"
                 >
-                    <ExternalLink size={15} aria-hidden="true" />{' '}
+                    <Settings size={16} aria-hidden="true" />{' '}
                     {t('Manage units')}
                 </Link>
-            </Panel>
+            </header>
             <SplitPane
                 id="direction-units"
                 className="dir-units-split"
-                defaultSize={32}
+                defaultSize={28}
                 min={26}
                 max={50}
                 stackBelow={760}
@@ -204,6 +245,7 @@ export function UnitsSection({
                                     value={search}
                                     onChange={(e) => {
                                         setSearch(e.target.value);
+                                        setOrganisationOpen(true);
                                         setSearchExpanded({});
                                     }}
                                 />
@@ -232,12 +274,38 @@ export function UnitsSection({
                                 {t('No results')}
                             </p>
                         ) : (
-                            <Tree
-                                label={t('Business units')}
-                                className="dir-tree"
-                            >
-                                {renderBranch(null, 0)}
-                            </Tree>
+                            <div className="dir-units-hierarchy">
+                                <button
+                                    type="button"
+                                    className="dir-units-organisation"
+                                    aria-expanded={organisationOpen}
+                                    aria-controls="direction-units-organisation-tree"
+                                    onClick={() =>
+                                        setOrganisationOpen(!organisationOpen)
+                                    }
+                                >
+                                    {organisationOpen ? (
+                                        <ChevronDown size={16} aria-hidden />
+                                    ) : (
+                                        <ChevronRight size={16} aria-hidden />
+                                    )}
+                                    <span className="v-icon-tile is-sm">
+                                        <Building2 size={15} aria-hidden />
+                                    </span>
+                                    <strong>{orgName}</strong>
+                                </button>
+                                <div
+                                    id="direction-units-organisation-tree"
+                                    hidden={!organisationOpen}
+                                >
+                                    <Tree
+                                        label={t('Business units')}
+                                        className="dir-tree"
+                                    >
+                                        {renderBranch(null, 0)}
+                                    </Tree>
+                                </div>
+                            </div>
                         )}
                     </Panel>
                 }
@@ -251,54 +319,51 @@ export function UnitsSection({
                             </p>
                         </Panel>
                     ) : (
-                        <Panel
-                            title={
-                                <span className="dir-units-selected-title">
-                                    <span className="v-icon-tile">
-                                        <Building2
-                                            size={20}
-                                            aria-hidden="true"
-                                        />
-                                    </span>
-                                    <span>{selected.name}</span>
+                        <Panel className="dir-units-detail">
+                            <header className="dir-units-selected-title">
+                                <span className="v-icon-tile dir-units-selected-icon">
+                                    <SelectedIcon size={30} aria-hidden />
                                 </span>
-                            }
-                            className="dir-units-detail"
-                        >
-                            <div className="dir-units-meta">
-                                {selected.code && (
-                                    <span className="dir-num">
-                                        {selected.code}
-                                    </span>
-                                )}
-                                {selected.officerTitle && (
-                                    <span>{selected.officerTitle}</span>
-                                )}
-                                <div className="dir-row-actions">
-                                    <span className="dir-muted">
-                                        {t('Lead:')}
-                                    </span>
-                                    {selected.leadName ? (
-                                        <PersonChip
-                                            id={
-                                                selected.leadMemberId ??
-                                                undefined
-                                            }
-                                            name={selected.leadName}
-                                            full
-                                            size={22}
-                                        />
-                                    ) : (
-                                        <span>{t('Unassigned')}</span>
-                                    )}
+                                <div className="dir-units-identity">
+                                    <div className="dir-units-selected-name">
+                                        <h2>{selected.name}</h2>
+                                        {selected.charter && (
+                                            <HelpTip label={t('Unit charter')}>
+                                                {selected.charter}
+                                            </HelpTip>
+                                        )}
+                                    </div>
+                                    <div className="dir-units-meta">
+                                        {selected.code && (
+                                            <span className="dir-num">
+                                                {selected.code}
+                                            </span>
+                                        )}
+                                        {selected.officerTitle && (
+                                            <span>{selected.officerTitle}</span>
+                                        )}
+                                        <div className="dir-row-actions">
+                                            <span>{t('Lead:')}</span>
+                                            {selected.leadName ? (
+                                                <PersonChip
+                                                    id={
+                                                        selected.leadMemberId ??
+                                                        undefined
+                                                    }
+                                                    name={selected.leadName}
+                                                    full
+                                                    size={22}
+                                                />
+                                            ) : (
+                                                <span>{t('Unassigned')}</span>
+                                            )}
+                                        </div>
+                                    </div>
                                 </div>
-                            </div>
-                            {selected.charter && (
-                                <p className="dir-lead">{selected.charter}</p>
-                            )}
+                            </header>
                             {selected.teams.length > 0 && (
-                                <div className="dir-pills">
-                                    <span className="dir-muted">
+                                <div className="dir-pills dir-units-teams">
+                                    <span className="dir-units-teams-label">
                                         {t('Teams')}
                                     </span>
                                     {selected.teams.map((team) => (
@@ -341,8 +406,9 @@ export function UnitsSection({
                                         </strong>
                                         {selected.averageProgress !== null && (
                                             <SegmentMeter
+                                                continuous
                                                 value={selected.averageProgress}
-                                                color="var(--ws)"
+                                                color="var(--success)"
                                             />
                                         )}
                                     </div>
@@ -380,7 +446,7 @@ export function UnitsSection({
                             </div>
 
                             <Panel
-                                title={t('Linked objectives (:count)', {
+                                title={t('Objectives (:count)', {
                                     count: formatter.number(
                                         selected.objectiveCount,
                                     ),
@@ -431,6 +497,7 @@ export function UnitsSection({
                                                                 )}
                                                             </span>
                                                             <SegmentMeter
+                                                                continuous
                                                                 value={
                                                                     o.progress
                                                                 }
@@ -474,7 +541,7 @@ export function UnitsSection({
                                             aria-hidden="true"
                                         >
                                             <span>{t('Indicator')}</span>
-                                            <span>{t('Latest')}</span>
+                                            <span>{t('Latest reading')}</span>
                                             <span>{t('Target')}</span>
                                             <span>{t('Status')}</span>
                                         </div>
@@ -493,7 +560,9 @@ export function UnitsSection({
                                                         </strong>
                                                         <span className="dir-num">
                                                             <span className="dir-units-cell-label">
-                                                                {t('Latest')}
+                                                                {t(
+                                                                    'Latest reading',
+                                                                )}
                                                             </span>
                                                             {fmtNum(
                                                                 formatter,

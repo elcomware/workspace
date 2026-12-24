@@ -34,3 +34,13 @@ await test('Strategy uses the shared horizontal contextual navigation and the pr
     assert.match(page, /\{planSwitcher\}/);
     assert.match(page, /<h1>\{t\('Strategy'\)\}<\/h1>/);
 });
+await test('overview matches the approved composition with continuous metrics, structured risk columns, and flat activity rows', () => {
+    assert.match(overview, /dir-watch-heading/);
+    assert.match(overview, /dir-watch-type/);
+    assert.match(overview, /continuous/);
+    assert.match(css, /\.dir-overview \.dir-feed-row[\s\S]*?border-block-end:/);
+    assert.match(
+        page,
+        /<header className="dir-page-head dir-page-head-horizontal">/,
+    );
+});

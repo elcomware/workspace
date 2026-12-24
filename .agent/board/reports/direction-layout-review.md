@@ -48,3 +48,14 @@ Presentation-only; no additional queries, queue jobs, indexes or cache invalidat
 ## Questions and gaps
 
 Owner may review the actual screens further. Native ARM staging and content approval are separate from this UI slice. Hosted CI must confirm the exact candidate before integration; no production-ready claim.
+
+## Second visual pass — owner reference comparison (24 December)
+
+The owner requested closer alignment with the four approved references. The follow-up keeps real records rather than the illustrative mockup data:
+
+- Strategy: stronger unboxed header, compact 2×2 summary, continuous progress bars, distinct action/check-in headings, three-row previews with access to the full lists, status/progress columns and perspective guidance via help tips.
+- Business units: explicit organisation root, compact connected tree with meaningful icons and a 28/72 resize split; selected unit leadership and team information above three compact metric cells and linked objective/indicator tables.
+- Legal entities: read-only label/value groups with explicit Edit/Done actions for identity and registration, selected-entity badge next to the title, and separate rules/calendar group. Existing save and permission paths unchanged.
+- Reporting: compact portfolio and pipeline row, grouped monthly invoice bars, real circular task distribution and adjacent legend, then project performance. Billing-only filter scope preserved.
+
+Fresh local evidence: four desktop captures at 1586×992 and four phone captures at 390 px; no horizontal overflow or page errors in those views. Strategy layout/top alignment and 4 KPI cells, selected business-unit links, grouped entity fields and reporting geometry passed. Reporting's browser test additionally verified circular donut, phone ordering, period selection and billing scope. Full SQLite Pest returned 823 passed, 24 skipped, 19,078 assertions. TypeScript passed; npm check reported 1,176 formatted files, zero warnings/lint errors across 487 files. Layout guards: 10 passed, zero failed. Translation check: 5,359 keys per locale; CSS token check empty and module isolation 0 refs. These captures use a disposable synthetic database; they are not production screenshots. The owner receives the actual revised captures for visual comparison. Hosted CI on the updated commit remains required.

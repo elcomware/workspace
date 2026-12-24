@@ -761,10 +761,27 @@ export function StackBar({
 export function SegmentMeter({
     value,
     color = 'var(--chart-1)',
+    continuous = false,
 }: {
     value: number;
     color?: string;
+    continuous?: boolean;
 }) {
+    if (continuous) {
+        return (
+            <span
+                className="vz vz-segs vz-segs-continuous"
+                aria-hidden="true"
+                style={swatch(color)}
+            >
+                <i
+                    style={{
+                        inlineSize: Math.max(0, Math.min(100, value)) + '%',
+                    }}
+                />
+            </span>
+        );
+    }
     const on = Math.round(Math.max(0, Math.min(100, value)) / 10);
 
     return (

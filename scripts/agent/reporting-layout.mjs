@@ -62,6 +62,42 @@ try {
     const close = (a, b) =>
         assert.ok(Math.abs(a - b) <= 4, `${a} should align with ${b}`);
     close(desktop.metrics.y, desktop.sales.y);
+    close(desktop.metrics.height, desktop.sales.height);
+    close(desktop.billing.height, desktop.delivery.height);
+    const metricShare =
+        desktop.metrics.width / (desktop.metrics.width + desktop.sales.width);
+    assert.ok(
+        metricShare >= 0.24 && metricShare <= 0.28,
+        'Compact metrics should occupy about 26%',
+    );
+    assert.ok(
+        desktop.billing.height < 340,
+        'Invoice chart must leave room for the project table',
+    );
+    const donut = await page.locator('.rep-ring').boundingBox();
+    assert.ok(donut.width >= 150, 'Delivery donut should be legible');
+    const hole = await page.locator('.rep-ring > span').boundingBox();
+    assert.ok(
+        hole && Math.abs(hole.width - hole.height) < 2,
+        'Donut centre must be circular',
+    );
+    assert.ok(
+        hole.width / donut.width > 0.68 && hole.width / donut.width < 0.78,
+        'Donut centre must remain proportional',
+    );
+
+    assert.ok(
+        await page.locator('.rep-axis').isVisible(),
+        'Pipeline should show its count scale',
+    );
+    assert.ok(
+        await page.locator('.rep-scope').isVisible(),
+        'Billing filter scope should be visible',
+    );
+    assert.equal(
+        await page.locator('.rep-breadcrumb').innerText(),
+        'Direction / Reporting',
+    );
     assert.ok(
         desktop.metrics.x < desktop.sales.x,
         'Summary belongs to the left of pipeline',
