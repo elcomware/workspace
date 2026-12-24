@@ -1,4 +1,5 @@
 // Public-site types and helpers ported from the prototype's office/model.ts.
+import { publicFormats } from './localeConfig';
 export type Lang = 'en' | 'fr';
 export type Service = 'identity' | 'technology' | 'environment' | 'unsure';
 export type EntryKind =
@@ -48,12 +49,7 @@ export type Job = {
     criteria: string[];
     status: 'Draft' | 'Published' | 'Closed';
 };
-export const money = (n: number) =>
-    new Intl.NumberFormat(
-        typeof document === 'undefined'
-            ? 'fr-FR'
-            : document.documentElement.dataset.region || 'fr-FR',
-    ).format(n) + ' FCFA';
+export const money = (n: number, lang: Lang) => publicFormats(lang).money(n);
 
 /** Public Catalogue aliases only; never create a URL for an unsafe legacy code. */
 export const offerDetailPath = (lang: Lang, id: string, title: string) =>

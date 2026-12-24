@@ -1404,7 +1404,7 @@ function Planner({ lang, content }: PageProps) {
                                                     </span>
                                                 ) : (
                                                     <bdi data-money={price}>
-                                                        {money(price)}
+                                                        {money(price, lang)}
                                                     </bdi>
                                                 ))}
                                             <X size={15} />
@@ -1447,7 +1447,7 @@ function Planner({ lang, content }: PageProps) {
                                                     {t('Indicative total')}
                                                 </span>
                                                 <strong data-money={plan}>
-                                                    {money(plan)}
+                                                    {money(plan, lang)}
                                                 </strong>
                                             </div>
                                         )

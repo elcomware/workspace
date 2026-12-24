@@ -1,3 +1,4 @@
+import { money } from './model';
 import { briefAttribution } from './briefAttribution';
 import { submissionHeaders } from './submission';
 import { takeDiscovery } from './discoveryBrief';
@@ -122,7 +123,7 @@ if (form) {
                 price.textContent = copy.quoteNeeded!;
             } else {
                 price.dataset.money = String(amount);
-                price.textContent = amount.toLocaleString('fr-FR') + ' FCFA';
+                price.textContent = money(amount, lang);
             }
             const remove = document.createElement('button');
             remove.type = 'button';
@@ -177,7 +178,7 @@ if (form) {
             totalLabel.textContent = copy.quoteNeeded!;
         } else {
             totalLabel.dataset.money = String(total);
-            totalLabel.textContent = total.toLocaleString('fr-FR') + ' FCFA';
+            totalLabel.textContent = money(total, lang);
         }
         window.dispatchEvent(new CustomEvent('ew:offers'));
         updateProgress();

@@ -1,3 +1,5 @@
+import { publicFormats } from './localeConfig';
+import { money } from './model';
 import type { PublicEntry } from './model';
 import type { Content } from './model';
 import { attachDiscovery } from './discoveryBrief';
@@ -108,7 +110,7 @@ function mount(root: HTMLElement) {
         const price = get('[data-total]');
         if (include) {
             price.dataset.money = String(amount);
-            price.textContent = amount.toLocaleString('fr-FR') + ' FCFA';
+            price.textContent = money(amount, lang);
         } else {
             delete price.dataset.money;
             price.textContent = '';
@@ -131,7 +133,7 @@ function mount(root: HTMLElement) {
         get('.draft').hidden = !statement;
         const date = get<HTMLTimeElement>('[data-report-date]');
         date.dateTime = date.dataset.date = new Date().toISOString();
-        date.textContent = new Date(date.dateTime).toLocaleDateString(lang);
+        date.textContent = publicFormats(lang).date(date.dateTime);
 
         // Resolve conflicting descriptions before testing a new visual identity.
         const first =
@@ -215,8 +217,7 @@ function mount(root: HTMLElement) {
             copy.append(title, detail);
             const price = document.createElement('bdi');
             price.dataset.money = String(published.price);
-            price.textContent =
-                published.price.toLocaleString('fr-FR') + ' FCFA';
+            price.textContent = money(published.price, lang);
             label.append(option, copy, price);
             offers.append(label);
             if (published.service !== 'unsure') {

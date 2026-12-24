@@ -99,7 +99,7 @@ export default function OfferPage({
                         <div className="package-price">
                             <span>{t('Indicative starting price')}</span>
                             <strong data-money={offer.price}>
-                                {money(offer.price)}
+                                {money(offer.price, lang)}
                             </strong>
                         </div>
                     )}

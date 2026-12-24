@@ -1,5 +1,6 @@
 // @ts-nocheck-free port of prototype components/Interior.astro (generated, then edited by hand).
 import { useT } from '@/lib/i18n';
+import { publicFormats } from '../lib/localeConfig';
 import React from 'react';
 import { Glyph } from './Glyph';
 import { ShortHero } from './ShortHero';
@@ -237,11 +238,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
     const updated = (id: string) =>
         entries.find((e) => e.id === id)?.updated ??
         defaults.find((e) => e.id === id)!.updated;
-    const displayDate = (id: string) =>
-        new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'fr-TG', {
-            dateStyle: 'long',
-            timeZone: 'Africa/Lome',
-        }).format(new Date(updated(id)));
+    const displayDate = (id: string) => publicFormats(lang).date(updated(id));
     const articles = [...insights].sort((a, b) =>
         updated(b.id).localeCompare(updated(a.id)),
     );
@@ -1090,6 +1087,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                                                         ? ''
                                                                         : money(
                                                                               price,
+                                                                              lang,
                                                                           )}
                                                                 </strong>
                                                                 <span

@@ -182,6 +182,20 @@ export function localeFormats(c: LocaleConfig) {
         ),
     };
 }
+// Public routes use two supported locale defaults. Share the same formatter
+// between SSR, React and dynamically rendered tool values.
+const publicFormatCache = new Map<string, ReturnType<typeof localeFormats>>();
+export function publicFormats(lang: 'en' | 'fr') {
+    const cached = publicFormatCache.get(lang);
+    if (cached) return cached;
+    const config =
+        defaultLocales.find((locale) => locale.id === lang) ??
+        defaultLocales[0];
+    const formats = localeFormats(config);
+    publicFormatCache.set(lang, formats);
+    return formats;
+}
+
 export const phraseKey = (text: string) => text.replace(/\s+/g, ' ').trim();
 export const publicPath = (c: LocaleConfig) =>
     '/' +
