@@ -1,23 +1,22 @@
 // @ts-nocheck-free port of prototype components/LibrarySample.astro (generated, then edited by hand).
+import { useT } from '@/lib/i18n';
 import React from 'react';
 import { Glyph } from './Glyph';
-export function LibrarySample({ lang }: { lang: 'en' | 'fr' }) {
-    const t = (en: string, fr: string) => (lang === 'fr' ? fr : en);
+export function LibrarySample() {
+    const { t } = useT();
     return (
         <>
             <div className="library-sample" aria-hidden="true">
                 <div className="library-window">
                     <div className="library-bar">
                         <Glyph name="book" />
-                        <b>{t('Central Library', 'Bibliothèque centrale')}</b>
+                        <b>{t('Central Library')}</b>
                         <i></i>
                     </div>
                     <div className="library-feature">
                         <div>
-                            <span>{t('Reading club', 'Club de lecture')}</span>
-                            <b>
-                                {t('Saturday stories', 'Histoires du samedi')}
-                            </b>
+                            <span>{t('Reading club')}</span>
+                            <b>{t('Saturday stories')}</b>
                         </div>
                         <svg
                             viewBox="0 0 200 200"
@@ -52,11 +51,11 @@ export function LibrarySample({ lang }: { lang: 'en' | 'fr' }) {
                     <div className="library-info">
                         <span>
                             <Glyph name="people" />
-                            {t('Ages 6 to 9', 'De 6 à 9 ans')}
+                            {t('Ages 6 to 9')}
                         </span>
                         <span>
                             <Glyph name="calendar" />
-                            {t('Saturday at 10 am', 'Samedi à 10 h')}
+                            {t('Saturday at 10 am')}
                         </span>
                     </div>
                 </div>

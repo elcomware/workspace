@@ -2,9 +2,10 @@
 
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\User;
+use App\Support\PublicSiteTranslations;
 use Illuminate\Http\Request;
 
-it('uses the explicit public route language and sends only its navigation catalogue', function () {
+it('uses the explicit public route language and sends only its public interface catalogue', function () {
     $headers = [
         'X-Inertia' => 'true',
         'X-Inertia-Version' => (string) (new HandleInertiaRequests)->version(Request::create('/fr/')),
@@ -15,8 +16,11 @@ it('uses the explicit public route language and sends only its navigation catalo
         ->assertJsonPath('props.lang', 'fr')
         ->assertJsonPath('props.translations.Dark theme', 'Thème sombre')
         ->assertJsonPath('props.translations.Built for how you work', 'Pensé pour votre métier')
+        ->assertJsonPath('props.translations.Free tools & templates', 'Outils et modèles gratuits')
+        ->assertJsonPath('props.translations.Workflow planner', 'Planificateur de processus')
+        ->assertJsonPath('props.translations.Central Library', 'Bibliothèque centrale')
         ->assertJsonMissingPath('props.translations.Trial balance');
-    expect($public->json('props.translations'))->toHaveCount(11);
+    expect($public->json('props.translations'))->toHaveCount(39);
     $key = collect($public->json('onceProps', []))->search(fn ($meta) => $meta['prop'] === 'translations');
     expect($key)->toBeString()->toStartWith('public-site-ui:fr:');
     $loaded = $headers + ['X-Inertia-Except-Once-Props' => $key];
@@ -25,6 +29,7 @@ it('uses the explicit public route language and sends only its navigation catalo
     $english = $this->get('/en/', $loaded)->assertOk()
         ->assertJsonPath('props.locale', 'en')
         ->assertJsonPath('props.translations.Dark theme', 'Dark theme')
+        ->assertJsonPath('props.translations.Free tools & templates', 'Free tools & templates')
         ->assertJsonMissingPath('props.translations.Trial balance');
     $englishKey = collect($english->json('onceProps', []))->search(fn ($meta) => $meta['prop'] === 'translations');
     expect($englishKey)->toBeString()->not->toBe($key);
@@ -47,4 +52,29 @@ it('reflects the public route language in form validation without submitting any
     $this->actingAs(User::factory()->create(['locale' => 'fr-TG']));
     $response = $this->postJson('/en/contact', [])->assertUnprocessable()->assertJsonValidationErrors('name');
     expect($response->json('errors.name.0'))->toStartWith('The');
+});
+
+it('covers the resource and sample interface keys in both public languages', function () {
+    $paths = [
+        'resources/js/pages/site/resources.tsx',
+        'resources/js/pages/site/components/LibrarySample.tsx',
+        'resources/js/pages/site/components/ToolShowcase.tsx',
+    ];
+    $keys = [];
+    foreach ($paths as $path) {
+        $source = file_get_contents(base_path($path));
+        expect($source)->toContain('useT()')->not->toContain('const t = (en:');
+        preg_match_all(<<<'REGEX'
+/\bt\(\s*(['"])((?:\\.|(?!\1).)*?)\1\s*,?\s*\)/s
+REGEX, $source, $matches, PREG_SET_ORDER);
+        foreach ($matches as $match) {
+            $keys[] = $match[2];
+        }
+    }
+    $keys = array_values(array_unique($keys));
+    expect($keys)->toHaveCount(28);
+    foreach (['en', 'fr'] as $locale) {
+        $catalogue = PublicSiteTranslations::forLocale($locale);
+        expect(array_diff($keys, array_keys($catalogue)))->toBe([]);
+    }
 });

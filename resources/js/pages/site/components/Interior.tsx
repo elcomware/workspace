@@ -500,7 +500,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                             loading={i < 2 ? 'eager' : 'lazy'}
                                         />
                                         {item.id === 'library' && (
-                                            <LibrarySample lang={lang} />
+                                            <LibrarySample />
                                         )}
                                     </div>
                                     <p className="eyebrow">
@@ -683,7 +683,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                         <section className="product" id={name.toLowerCase()}>
                             <div className="product-visual" aria-hidden="true">
                                 {name === 'Studiora' ? (
-                                    <LibrarySample lang={lang} />
+                                    <LibrarySample />
                                 ) : (
                                     <div className="book-spread">
                                         <div className="cover">
@@ -969,7 +969,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                             fetchPriority="high"
                                         />
                                         {detail.id === 'library' && (
-                                            <LibrarySample lang={lang} />
+                                            <LibrarySample />
                                         )}
                                     </div>
                                     {!insight && (

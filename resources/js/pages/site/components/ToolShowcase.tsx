@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import React from 'react';
 import { Glyph } from './Glyph';
 import { siteImageSet } from '@/lib/media-slots';
@@ -74,32 +75,23 @@ export function ToolShowcase({
     lang: 'en' | 'fr';
     library?: boolean;
 }) {
-    const t = (en: string, fr: string) => (lang === 'fr' ? fr : en);
+    const { t } = useT();
     const href = (slug: string) => '/' + lang + '/' + slug + '/';
     const tools = [
         {
             slug: 'develop',
-            title: t('Workflow planner', 'Planificateur de processus'),
-            text: t(
-                'Map a task and find out where people have to wait.',
-                'Décrivez une tâche et repérez les temps d’attente.',
-            ),
+            title: t('Workflow planner'),
+            text: t('Map a task and find out where people have to wait.'),
         },
         {
             slug: 'deploy',
-            title: t('Launch readiness check', 'Vérification avant lancement'),
-            text: t(
-                'List what still needs testing, training or sign-off.',
-                'Listez les tests, les formations et les validations à prévoir.',
-            ),
+            title: t('Launch readiness check'),
+            text: t('List what still needs testing, training or sign-off.'),
         },
         {
             slug: 'letterhead',
-            title: t('Letterhead designer', 'Créateur de papier à en-tête'),
-            text: t(
-                'Add your logo and print a letter or save it as a PDF.',
-                'Ajoutez votre logo, puis imprimez le courrier ou enregistrez-le en PDF.',
-            ),
+            title: t('Letterhead designer'),
+            text: t('Add your logo and print a letter or save it as a PDF.'),
         },
     ] as const;
     return (
@@ -125,24 +117,16 @@ export function ToolShowcase({
                     />
                     <p className="eyebrow">
                         <Glyph name="compass" size={23} />
-                        {marker ||
-                            t('Free questionnaire', 'Questionnaire gratuit')}
+                        {marker || t('Free questionnaire')}
                     </p>
-                    <h2 id="sc-title">
-                        {heading ||
-                            t('Identity discovery', 'Diagnostic d’identité')}
-                    </h2>
+                    <h2 id="sc-title">{heading || t('Identity discovery')}</h2>
                     <p className="stage-summary">
                         {t(
                             'Get a practical plan for making your organisation easier to recognise.',
-                            'Obtenez un plan concret pour que votre organisation soit plus facile à reconnaître.',
                         )}
                     </p>
                     <a className="btn" href={href('discover')}>
-                        {t(
-                            'Start the questionnaire',
-                            'Commencer le questionnaire',
-                        )}
+                        {t('Start the questionnaire')}
                         <Glyph name="arrow" size={20} className="sc-arrow" />
                     </a>
                 </article>
@@ -170,14 +154,8 @@ export function ToolShowcase({
                 <Glyph name="folder" size={23} />
                 <span>
                     {library
-                        ? t(
-                              'Download guides and templates',
-                              'Télécharger les guides et modèles',
-                          )
-                        : t(
-                              'Explore all free resources',
-                              'Toutes les ressources gratuites',
-                          )}
+                        ? t('Download guides and templates')
+                        : t('Explore all free resources')}
                 </span>
                 <span className="sc-formats" dir="ltr">
                     PDF · DOCX
