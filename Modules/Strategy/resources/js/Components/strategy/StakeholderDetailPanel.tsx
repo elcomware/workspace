@@ -1,6 +1,17 @@
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { router } from '@inertiajs/react';
+import {
+    Coins,
+    Flag,
+    Landmark,
+    Leaf,
+    PackageCheck,
+    ShieldCheck,
+    ShoppingCart,
+    UsersRound,
+    type LucideIcon,
+} from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/design-system/Button';
 import { Combobox } from '@/components/design-system/Controls';
@@ -15,6 +26,62 @@ import {
     type StakeCommitment,
     type StakeholderProfile,
 } from './types';
+
+// Decorative category marks only. Unknown or renamed groups keep the generic symbol.
+const marks: Record<string, { icon: LucideIcon; workspace: string }> = {
+    customers: { icon: ShoppingCart, workspace: 'governance' },
+    employees: { icon: UsersRound, workspace: 'operations' },
+    leadership: { icon: Flag, workspace: 'sales' },
+    shareholders: { icon: Coins, workspace: 'finance' },
+    'public authorities': { icon: Landmark, workspace: 'publishing' },
+    'inspection bodies': { icon: ShieldCheck, workspace: 'governance' },
+    environment: { icon: Leaf, workspace: 'delivery' },
+};
+
+export function StakeholderMark({
+    profile,
+    small = false,
+}: {
+    profile: Pick<StakeholderProfile, 'name' | 'kind'>;
+    small?: boolean;
+}) {
+    const key = profile.name.toLowerCase();
+    const mark = Object.hasOwn(marks, key)
+        ? marks[key]
+        : {
+              icon: UsersRound,
+              workspace:
+                  profile.kind === 'customer' ? 'publishing' : 'direction',
+          };
+    const Icon = mark.icon;
+    return (
+        <span
+            className={'v-icon-tile' + (small ? ' is-sm' : '')}
+            data-workspace={mark.workspace}
+            aria-hidden="true"
+        >
+            <Icon size={small ? 17 : 24} aria-hidden="true" />
+        </span>
+    );
+}
+
+export function engagementLabel(
+    value: string,
+    t: ReturnType<typeof useT>['t'],
+) {
+    switch (value) {
+        case 'Manage closely':
+            return t('Manage closely');
+        case 'Keep satisfied':
+            return t('Keep satisfied');
+        case 'Keep informed':
+            return t('Keep informed');
+        case 'Monitor':
+            return t('Stakeholder engagement: monitor');
+        default:
+            return value;
+    }
+}
 
 export function StakeholderDetailPanel({
     profile,
@@ -82,34 +149,46 @@ export function StakeholderDetailPanel({
 
     return (
         <Panel
-            className="dir-side"
-            aria-label="Stakeholder details"
-            title={profile.name}
-            description={`Power ${profile.power} of 5 · Interest ${profile.interestLevel} of 5`}
+            className="dir-side dir-stakeholder-detail"
+            aria-label={t('Stakeholder details')}
+            title={
+                <>
+                    <StakeholderMark profile={profile} />{' '}
+                    <span>{profile.name}</span>
+                </>
+            }
+            description={t('Power :power of 5 · Interest :interest of 5', {
+                power: profile.power,
+                interest: profile.interestLevel,
+            })}
             actions={
                 <div className="dir-pills">
                     <span className="dir-badge is-ok">
-                        {profile.metCount} met
+                        {t(':count met', { count: profile.metCount })}
                     </span>
                     {profile.shortfallCount > 0 && (
                         <span className="dir-badge is-bad">
-                            {profile.shortfallCount} shortfall
+                            {t(':count shortfall', {
+                                count: profile.shortfallCount,
+                            })}
                         </span>
                     )}
                 </div>
             }
         >
-            <div className="dir-stack-sm">
+            <div className="dir-stack-sm dir-stakeholder-commitments">
                 <h3 className="dir-subhead">
-                    Commitments and latest readings ({profile.stakes.length})
-                    <HelpTip label="Stakeholder commitments">
-                        Promises made to this group and the most recent verified
-                        reading showing whether we met each one.
+                    {t('Commitments and latest readings')} (
+                    {profile.stakes.length})
+                    <HelpTip label={t('Stakeholder commitments')}>
+                        {t(
+                            'Promises made to this group, the annual result and the latest reading against each commitment.',
+                        )}
                     </HelpTip>
                 </h3>
                 {profile.stakes.length === 0 ? (
                     <p className="dir-muted">
-                        No commitments linked to this group yet.
+                        {t('No commitments linked to this group yet.')}
                     </p>
                 ) : (
                     <div className="dir-stack-sm">
@@ -118,13 +197,25 @@ export function StakeholderDetailPanel({
                             return (
                                 <div
                                     key={st.id}
-                                    className="dir-well dir-stack-sm"
+                                    className="dir-well dir-stack-sm dir-stakeholder-commitment"
                                 >
                                     <div className="dir-kr-head">
-                                        <strong>{st.title}</strong>
-                                        <StatusPill
-                                            status={st.status.toLowerCase()}
-                                        />
+                                        <div className="dir-stakeholder-commitment-title">
+                                            <span className="v-icon-tile is-sm tone-success">
+                                                <PackageCheck
+                                                    size={17}
+                                                    aria-hidden="true"
+                                                />
+                                            </span>
+                                            <strong>{st.title}</strong>
+                                        </div>
+                                        <span
+                                            data-reading-status={st.status.toLowerCase()}
+                                        >
+                                            <StatusPill
+                                                status={st.status.toLowerCase()}
+                                            />
+                                        </span>
                                     </div>
                                     <small className="dir-muted">
                                         {st.measure || st.goalTitle} ·{' '}
@@ -134,63 +225,72 @@ export function StakeholderDetailPanel({
                                             st.target,
                                             st.symbol,
                                         )}
+                                        {' · '}
                                         {st.source === 'Direct'
-                                            ? ' · Measured directly'
-                                            : ' · Pulled from objective'}
+                                            ? t('Measured directly')
+                                            : t('Pulled from objective')}
                                     </small>
-                                    <div className="dir-spark-meta">
-                                        <span>
-                                            {t('Annual result')} · {st.year}
-                                        </span>
-                                        <strong className="dir-num">
-                                            {fmtNum(
-                                                formatter,
-                                                st.actual,
-                                                st.symbol,
-                                            )}
-                                        </strong>
-                                    </div>
-                                    {st.lastReading ? (
-                                        <div className="dir-spark-meta">
-                                            <span className="dir-num">
-                                                {t('Latest reading')}:{' '}
-                                                <b>
-                                                    {fmtNum(
-                                                        formatter,
-                                                        st.lastReading.value,
-                                                        st.symbol,
-                                                    )}
-                                                </b>
+                                    <div className="dir-stakeholder-readings">
+                                        <div className="dir-stakeholder-reading">
+                                            <span className="dir-muted">
+                                                {t('Latest reading')}
                                             </span>
-                                            <span>
-                                                {fmtDate(
-                                                    formatter,
-                                                    st.lastReading.date,
-                                                )}{' '}
-                                                ·{' '}
-                                                {st.lastReading.by ??
-                                                    (st.lastReading.source ===
-                                                    'key_result'
-                                                        ? t('Key result source')
-                                                        : st.lastReading
+                                            {st.lastReading ? (
+                                                <>
+                                                    <strong className="dir-num">
+                                                        {fmtNum(
+                                                            formatter,
+                                                            st.lastReading
+                                                                .value,
+                                                            st.symbol,
+                                                        )}
+                                                    </strong>
+                                                    <small className="dir-muted">
+                                                        {fmtDate(
+                                                            formatter,
+                                                            st.lastReading.date,
+                                                        )}
+                                                        {' · '}
+                                                        {st.lastReading.by ??
+                                                            (st.lastReading
                                                                 .source ===
-                                                            'contribution'
-                                                          ? t(
-                                                                'Contribution source',
-                                                            )
-                                                          : t(
-                                                                'Manual reading',
-                                                            ))}
-                                            </span>
+                                                            'key_result'
+                                                                ? t(
+                                                                      'Key result source',
+                                                                  )
+                                                                : st.lastReading
+                                                                        .source ===
+                                                                    'contribution'
+                                                                  ? t(
+                                                                        'Contribution source',
+                                                                    )
+                                                                  : t(
+                                                                        'Manual reading',
+                                                                    ))}
+                                                    </small>
+                                                </>
+                                            ) : (
+                                                <small className="dir-muted">
+                                                    {t(
+                                                        'No reading recorded yet.',
+                                                    )}
+                                                </small>
+                                            )}
                                         </div>
-                                    ) : (
-                                        <small className="dir-muted">
-                                            No reading recorded yet.
-                                        </small>
-                                    )}
-                                    {st.source === 'Direct' &&
-                                        data.canManage && (
-                                            <div className="dir-row-actions">
+                                        <div className="dir-stakeholder-reading">
+                                            <span className="dir-muted">
+                                                {t('Annual result')} · {st.year}
+                                            </span>
+                                            <strong className="dir-num">
+                                                {fmtNum(
+                                                    formatter,
+                                                    st.actual,
+                                                    st.symbol,
+                                                )}
+                                            </strong>
+                                        </div>
+                                        {st.source === 'Direct' &&
+                                            data.canManage && (
                                                 <Button
                                                     size="sm"
                                                     onClick={() =>
@@ -202,11 +302,11 @@ export function StakeholderDetailPanel({
                                                     }
                                                 >
                                                     {isRecording
-                                                        ? 'Cancel'
-                                                        : 'Record reading'}
+                                                        ? t('Cancel')
+                                                        : t('Record reading')}
                                                 </Button>
-                                            </div>
-                                        )}
+                                            )}
+                                    </div>
                                     {isRecording && (
                                         <form
                                             className="dir-form dir-checkin-form"
@@ -214,7 +314,7 @@ export function StakeholderDetailPanel({
                                         >
                                             <div className="dir-form-row">
                                                 <label className="dir-field">
-                                                    Date
+                                                    {t('Date')}
                                                     <DateField
                                                         value={rDate}
                                                         onChange={setRDate}
@@ -222,7 +322,7 @@ export function StakeholderDetailPanel({
                                                     />
                                                 </label>
                                                 <label className="dir-field">
-                                                    Value ({st.symbol})
+                                                    {t('Value')} ({st.symbol})
                                                     <input
                                                         className="dir-input"
                                                         type="number"
@@ -240,7 +340,12 @@ export function StakeholderDetailPanel({
                                             <input
                                                 className="dir-input"
                                                 required
-                                                placeholder="Source or observation note…"
+                                                placeholder={t(
+                                                    'Source or observation note…',
+                                                )}
+                                                aria-label={t(
+                                                    'Source or observation note…',
+                                                )}
                                                 value={rNote}
                                                 onChange={(e) =>
                                                     setRNote(e.target.value)
@@ -251,7 +356,7 @@ export function StakeholderDetailPanel({
                                                 variant="primary"
                                                 size="sm"
                                             >
-                                                Save reading
+                                                {t('Save reading')}
                                             </Button>
                                         </form>
                                     )}
@@ -264,10 +369,13 @@ export function StakeholderDetailPanel({
 
             <div className="dir-divider" role="presentation" />
 
-            <form className="dir-form" onSubmit={saveProfile}>
-                <span className="dir-eyebrow">Engagement profile</span>
+            <form
+                className="dir-form dir-stakeholder-profile"
+                onSubmit={saveProfile}
+            >
+                <h3 className="dir-subhead">{t('Engagement profile')}</h3>
                 <label className="dir-field">
-                    Group name
+                    {t('Group name')}
                     <input
                         className="dir-input"
                         required
@@ -278,7 +386,7 @@ export function StakeholderDetailPanel({
                 </label>
                 <div className="dir-form-row">
                     <label className="dir-field">
-                        Power (1 to 5)
+                        {t('Power (1 to 5)')}
                         <input
                             className="dir-input"
                             type="number"
@@ -290,7 +398,7 @@ export function StakeholderDetailPanel({
                         />
                     </label>
                     <label className="dir-field">
-                        Interest (1 to 5)
+                        {t('Interest (1 to 5)')}
                         <input
                             className="dir-input"
                             type="number"
@@ -303,28 +411,34 @@ export function StakeholderDetailPanel({
                     </label>
                 </div>
                 <div className="dir-field">
-                    <span>Engagement approach</span>
+                    <span>{t('Engagement approach')}</span>
                     <Combobox
-                        label="Engagement approach"
+                        label={t('Engagement approach')}
                         value={strategy}
                         disabled={!data.canManage}
                         options={[
                             {
                                 value: 'Manage closely',
-                                label: 'Manage closely',
+                                label: engagementLabel('Manage closely', t),
                             },
                             {
                                 value: 'Keep satisfied',
-                                label: 'Keep satisfied',
+                                label: engagementLabel('Keep satisfied', t),
                             },
-                            { value: 'Keep informed', label: 'Keep informed' },
-                            { value: 'Monitor', label: 'Monitor' },
+                            {
+                                value: 'Keep informed',
+                                label: engagementLabel('Keep informed', t),
+                            },
+                            {
+                                value: 'Monitor',
+                                label: engagementLabel('Monitor', t),
+                            },
                         ]}
                         onChange={setStrategy}
                     />
                 </div>
                 <label className="dir-field">
-                    Notes
+                    {t('Notes')}
                     <textarea
                         className="dir-textarea"
                         rows={2}
@@ -334,9 +448,11 @@ export function StakeholderDetailPanel({
                     />
                 </label>
                 {data.canManage && (
-                    <Button type="submit" variant="primary" size="sm">
-                        Save profile
-                    </Button>
+                    <div className="dir-stakeholder-save">
+                        <Button type="submit" variant="primary" size="sm">
+                            {t('Save profile')}
+                        </Button>
+                    </div>
                 )}
             </form>
         </Panel>

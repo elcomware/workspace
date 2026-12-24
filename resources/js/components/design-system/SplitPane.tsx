@@ -1,5 +1,5 @@
 import { usePage } from '@inertiajs/react';
-import { ChevronLeft, ChevronRight, GripVertical } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import {
     useCallback,
     useEffect,
@@ -13,6 +13,7 @@ import {
     type ReactNode,
 } from 'react';
 import '@styles/design-system/builders-kit.css';
+import { ResizeGrip } from './ResizeGrip';
 
 type Saved = { size?: number; collapsed?: boolean };
 const clamp = (n: number, lo: number, hi: number) =>
@@ -184,9 +185,7 @@ export function SplitPane({
                     onPointerUp={() => setDragging(false)}
                     onPointerCancel={() => setDragging(false)}
                 >
-                    <span className="kit-split-grip" aria-hidden="true">
-                        <GripVertical size={14} />
-                    </span>
+                    <ResizeGrip />
                     {collapsibleEnd && (
                         <button
                             type="button"

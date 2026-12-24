@@ -1,6 +1,13 @@
 import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { router } from '@inertiajs/react';
-import { FolderKanban, Trash2 } from 'lucide-react';
+import {
+    CalendarDays,
+    Coins,
+    FolderKanban,
+    Rocket,
+    Trash2,
+} from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/design-system/Button';
 import { Combobox, MemberPicker } from '@/components/design-system/Controls';
@@ -29,6 +36,7 @@ export function InitiativeDetailPanel({
     base: string;
 }) {
     const formatter = useFormat();
+    const { t, tc } = useT();
     const [title, setTitle] = useState(item.title);
     const [desc, setDesc] = useState(item.description);
     const [objectiveId, setObjectiveId] = useState(String(item.objectiveId));
@@ -97,10 +105,20 @@ export function InitiativeDetailPanel({
 
     return (
         <Panel
-            className="dir-side"
-            aria-label="Initiative details"
-            title={item.title}
-            description={`Supports: ${item.objectiveTitle}`}
+            className="dir-side dir-initiative-detail"
+            data-workspace="operations"
+            aria-label={t('Initiative details')}
+            title={
+                <>
+                    <span className="v-icon-tile is-sm">
+                        <Rocket size={17} aria-hidden />
+                    </span>
+                    <span>{item.title}</span>
+                </>
+            }
+            description={t('Supports: :objective', {
+                objective: item.objectiveTitle,
+            })}
             actions={<StatusPill status={item.health} />}
         >
             <div className="dir-row-actions">
@@ -112,30 +130,44 @@ export function InitiativeDetailPanel({
                 />
             </div>
 
-            <div className="dir-threshold-strip">
-                <div className="dir-well dir-stat-mini">
-                    <small>Progress</small>
-                    <strong className="dir-num">{item.progress}%</strong>
+            <div className="dir-threshold-strip dir-initiative-metrics">
+                <div className="dir-stat-mini">
+                    <small>{t('Progress')}</small>
+                    <strong className="dir-num">
+                        {formatter.percent(item.progress / 100)}
+                    </strong>
                 </div>
-                <div className="dir-well dir-stat-mini">
-                    <small>Value</small>
-                    <strong className="dir-num">{item.valueScore} of 5</strong>
+                <div className="dir-stat-mini">
+                    <small>{t('Value')}</small>
+                    <strong className="dir-num">
+                        {formatter.number(item.valueScore, 0)}/5
+                    </strong>
                 </div>
-                <div className="dir-well dir-stat-mini">
-                    <small>Effort</small>
-                    <strong className="dir-num">{item.effortScore} of 5</strong>
+                <div className="dir-stat-mini">
+                    <small>{t('Effort')}</small>
+                    <strong className="dir-num">
+                        {formatter.number(item.effortScore, 0)}/5
+                    </strong>
                 </div>
-                <div className="dir-well dir-stat-mini">
-                    <small>Budget used</small>
-                    <strong className="dir-num">{budgetPct}%</strong>
+                <div className="dir-stat-mini">
+                    <small>{t('Budget used')}</small>
+                    <strong className="dir-num">
+                        {formatter.percent(budgetPct / 100)}
+                    </strong>
                 </div>
             </div>
 
             {item.projectHealth && (
-                <div className="dir-well dir-stack-sm">
+                <div className="dir-well dir-stack-sm dir-initiative-project">
                     <div className="dir-kr-head">
                         <span className="dir-eyebrow">
-                            <FolderKanban size={13} /> Linked Delivery project
+                            <span
+                                className="v-icon-tile is-sm"
+                                data-workspace="delivery"
+                            >
+                                <FolderKanban size={16} aria-hidden />
+                            </span>{' '}
+                            {t('Linked Delivery project')}
                         </span>
                         <StatusPill status={item.projectHealth.health} />
                     </div>
@@ -144,42 +176,81 @@ export function InitiativeDetailPanel({
                     </strong>
                     <small className="dir-muted">
                         {item.projectHealth.client} ·{' '}
-                        {item.projectHealth.tasksDone} of{' '}
-                        {item.projectHealth.tasksTotal} tasks done
+                        {t(':count of :total tasks done', {
+                            count: item.projectHealth.tasksDone,
+                            total: item.projectHealth.tasksTotal,
+                        })}
                         {item.projectHealth.overdueTasks > 0
-                            ? ` · ${item.projectHealth.overdueTasks} overdue`
+                            ? ' · ' +
+                              tc(
+                                  ':count overdue task|:count overdue tasks',
+                                  item.projectHealth.overdueTasks,
+                              )
                             : ''}
                     </small>
-                    <SegmentMeter value={item.projectHealth.progressPercent} />
+                    <div className="dir-initiative-project-meter">
+                        <SegmentMeter
+                            continuous
+                            value={item.projectHealth.progressPercent}
+                        />
+                        <strong className="dir-num">
+                            {formatter.percent(
+                                item.projectHealth.progressPercent / 100,
+                            )}
+                        </strong>
+                    </div>
                 </div>
             )}
 
-            <div className="dir-well dir-stack-sm">
-                <div className="dir-kr-head">
-                    <span className="dir-eyebrow">Budget and schedule</span>
-                    <small className="dir-muted">
+            <div className="dir-well dir-initiative-budget">
+                <div className="dir-stack-sm">
+                    <span className="dir-subhead">
+                        <span
+                            className="v-icon-tile is-sm"
+                            data-workspace="operations"
+                        >
+                            <Coins size={16} aria-hidden />
+                        </span>
+                        {t('Budget and schedule')}
+                    </span>
+                    <div className="dir-initiative-amount dir-num">
+                        <strong>
+                            {fmtMoney(formatter, item.spent, data.currency)}
+                        </strong>
+                        <small>
+                            {t('of :total', {
+                                total: fmtMoney(
+                                    formatter,
+                                    item.budget,
+                                    data.currency,
+                                ),
+                            })}
+                        </small>
+                    </div>
+                    <SegmentMeter
+                        continuous
+                        value={budgetPct}
+                        color={
+                            budgetPct > 95 ? 'var(--danger)' : 'var(--accent)'
+                        }
+                    />
+                </div>
+                <div className="dir-initiative-dates">
+                    <CalendarDays size={15} aria-hidden />
+                    <small>
                         {fmtDate(formatter, item.startsOn)} –{' '}
                         {fmtDate(formatter, item.endsOn)}
                     </small>
                 </div>
-                <div className="dir-kr-head dir-num">
-                    <strong>
-                        {fmtMoney(formatter, item.spent, data.currency)}
-                    </strong>
-                    <small className="dir-muted">
-                        of {fmtMoney(formatter, item.budget, data.currency)}
-                    </small>
-                </div>
-                <SegmentMeter
-                    value={budgetPct}
-                    color={budgetPct > 95 ? 'var(--danger)' : 'var(--accent)'}
-                />
             </div>
 
             {canEdit && (
-                <form className="dir-form" onSubmit={submit}>
-                    <label className="dir-field">
-                        Title
+                <form
+                    className="dir-form dir-initiative-fields"
+                    onSubmit={submit}
+                >
+                    <label className="dir-field dir-initiative-field-title">
+                        {t('Title')}
                         <input
                             className="dir-input"
                             required
@@ -187,8 +258,17 @@ export function InitiativeDetailPanel({
                             onChange={(e) => setTitle(e.target.value)}
                         />
                     </label>
-                    <label className="dir-field">
-                        Description
+                    <div className="dir-field dir-initiative-field-owner">
+                        <span>{t('Owner')}</span>
+                        <MemberPicker
+                            label={t('Owner')}
+                            value={ownerId}
+                            members={data.members}
+                            onChange={setOwnerId}
+                        />
+                    </div>
+                    <label className="dir-field dir-initiative-field-description">
+                        {t('Description')}
                         <textarea
                             className="dir-textarea"
                             rows={2}
@@ -196,36 +276,13 @@ export function InitiativeDetailPanel({
                             onChange={(e) => setDesc(e.target.value)}
                         />
                     </label>
-                    <div className="dir-form-row">
-                        <div className="dir-field">
-                            <span>Objective</span>
-                            <Combobox
-                                label="Objective"
-                                value={objectiveId}
-                                options={data.objectives.map((o) => ({
-                                    value: String(o.id),
-                                    label: o.title,
-                                }))}
-                                onChange={setObjectiveId}
-                            />
-                        </div>
-                        <div className="dir-field">
-                            <span>Owner</span>
-                            <MemberPicker
-                                label="Owner"
-                                value={ownerId}
-                                members={data.members}
-                                onChange={setOwnerId}
-                            />
-                        </div>
-                    </div>
-                    <div className="dir-field">
-                        <span>Delivery project link</span>
+                    <div className="dir-field dir-initiative-field-project">
+                        <span>{t('Delivery project link')}</span>
                         <Combobox
-                            label="Delivery project"
+                            label={t('Delivery project')}
                             value={projectId}
                             options={[
-                                { value: '', label: 'None (standalone)' },
+                                { value: '', label: t('None (standalone)') },
                                 ...data.deliveryProjects.map((p) => ({
                                     value: String(p.id),
                                     label: `${p.code} — ${p.name} (${p.progressPercent}%)`,
@@ -234,112 +291,128 @@ export function InitiativeDetailPanel({
                             onChange={setProjectId}
                         />
                     </div>
-                    <div className="dir-form-row">
-                        <div className="dir-field">
-                            <span>Status</span>
-                            <Combobox
-                                label="Status"
-                                value={status}
-                                options={[
-                                    { value: 'proposed', label: 'Proposed' },
-                                    { value: 'active', label: 'Active' },
-                                    { value: 'on_hold', label: 'On hold' },
-                                    { value: 'completed', label: 'Completed' },
-                                    { value: 'cancelled', label: 'Cancelled' },
-                                ]}
-                                onChange={setStatus}
-                            />
-                        </div>
-                        <div className="dir-field">
-                            <span>Health</span>
-                            <Combobox
-                                label="Health"
-                                value={health}
-                                options={[
-                                    { value: 'on_track', label: 'On track' },
-                                    { value: 'at_risk', label: 'At risk' },
-                                    { value: 'off_track', label: 'Off track' },
-                                    { value: 'completed', label: 'Completed' },
-                                ]}
-                                onChange={setHealth}
-                            />
-                        </div>
-                        <label className="dir-field">
-                            Progress (%)
-                            <input
-                                className="dir-input"
-                                type="number"
-                                min={0}
-                                max={100}
-                                value={progress}
-                                onChange={(e) => setProgress(e.target.value)}
-                            />
-                        </label>
+                    <div className="dir-field dir-initiative-field-objective">
+                        <span>{t('Objective')}</span>
+                        <Combobox
+                            label={t('Objective')}
+                            value={objectiveId}
+                            options={data.objectives.map((o) => ({
+                                value: String(o.id),
+                                label: o.title,
+                            }))}
+                            onChange={setObjectiveId}
+                        />
                     </div>
-                    <div className="dir-form-row">
-                        <label className="dir-field">
-                            Budget ({data.currency})
-                            <input
-                                className="dir-input"
-                                type="number"
-                                min={0}
-                                step="any"
-                                value={budget}
-                                onChange={(e) => setBudget(e.target.value)}
-                            />
-                        </label>
-                        <label className="dir-field">
-                            Spent ({data.currency})
-                            <input
-                                className="dir-input"
-                                type="number"
-                                min={0}
-                                step="any"
-                                value={spent}
-                                onChange={(e) => setSpent(e.target.value)}
-                            />
-                        </label>
+                    <div className="dir-field dir-initiative-field-status">
+                        <span>{t('Status')}</span>
+                        <Combobox
+                            label={t('Status')}
+                            value={status}
+                            options={[
+                                { value: 'proposed', label: t('Proposed') },
+                                {
+                                    value: 'active',
+                                    label: t('Strategy status: active'),
+                                },
+                                { value: 'on_hold', label: t('On hold') },
+                                {
+                                    value: 'completed',
+                                    label: t('Strategy status: completed'),
+                                },
+                                {
+                                    value: 'cancelled',
+                                    label: t('Cancelled'),
+                                },
+                            ]}
+                            onChange={setStatus}
+                        />
                     </div>
-                    <div className="dir-form-row">
-                        <label className="dir-field">
-                            Start date
-                            <DateField
-                                value={startsOn}
-                                onChange={setStartsOn}
-                            />
-                        </label>
-                        <label className="dir-field">
-                            End date
-                            <DateField value={endsOn} onChange={setEndsOn} />
-                        </label>
+                    <label className="dir-field dir-initiative-field-progress">
+                        {t('Progress (%)')}
+                        <input
+                            className="dir-input"
+                            type="number"
+                            min={0}
+                            max={100}
+                            value={progress}
+                            onChange={(e) => setProgress(e.target.value)}
+                        />
+                    </label>
+                    <div className="dir-field dir-initiative-field-health">
+                        <span>{t('Health')}</span>
+                        <Combobox
+                            label={t('Health')}
+                            value={health}
+                            options={[
+                                { value: 'on_track', label: t('On track') },
+                                { value: 'at_risk', label: t('At risk') },
+                                {
+                                    value: 'off_track',
+                                    label: t('Off track'),
+                                },
+                                {
+                                    value: 'completed',
+                                    label: t('Strategy status: completed'),
+                                },
+                            ]}
+                            onChange={setHealth}
+                        />
                     </div>
-                    <div className="dir-form-row">
-                        <label className="dir-field">
-                            Value (1 to 5)
-                            <input
-                                className="dir-input"
-                                type="number"
-                                min={1}
-                                max={5}
-                                value={valueScore}
-                                onChange={(e) => setValueScore(e.target.value)}
-                            />
-                        </label>
-                        <label className="dir-field">
-                            Effort (1 to 5)
-                            <input
-                                className="dir-input"
-                                type="number"
-                                min={1}
-                                max={5}
-                                value={effortScore}
-                                onChange={(e) => setEffortScore(e.target.value)}
-                            />
-                        </label>
-                    </div>
-                    <div className="dir-row-actions">
+                    <label className="dir-field dir-initiative-field-budget">
+                        {t('Budget')} ({data.currency})
+                        <input
+                            className="dir-input"
+                            type="number"
+                            min={0}
+                            step="any"
+                            value={budget}
+                            onChange={(e) => setBudget(e.target.value)}
+                        />
+                    </label>
+                    <label className="dir-field dir-initiative-field-spent">
+                        {t('Spent')} ({data.currency})
+                        <input
+                            className="dir-input"
+                            type="number"
+                            min={0}
+                            step="any"
+                            value={spent}
+                            onChange={(e) => setSpent(e.target.value)}
+                        />
+                    </label>
+                    <label className="dir-field dir-initiative-field-start">
+                        {t('Start date')}
+                        <DateField value={startsOn} onChange={setStartsOn} />
+                    </label>
+                    <label className="dir-field dir-initiative-field-end">
+                        {t('End date')}
+                        <DateField value={endsOn} onChange={setEndsOn} />
+                    </label>
+                    <label className="dir-field dir-initiative-field-value">
+                        {t('Value (1 to 5)')}
+                        <input
+                            className="dir-input"
+                            type="number"
+                            min={1}
+                            max={5}
+                            value={valueScore}
+                            onChange={(e) => setValueScore(e.target.value)}
+                        />
+                    </label>
+                    <label className="dir-field dir-initiative-field-effort">
+                        {t('Effort (1 to 5)')}
+                        <input
+                            className="dir-input"
+                            type="number"
+                            min={1}
+                            max={5}
+                            value={effortScore}
+                            onChange={(e) => setEffortScore(e.target.value)}
+                        />
+                    </label>
+                    <div className="dir-row-actions dir-initiative-actions">
                         <Button type="submit" variant="primary" size="sm">
-                            Save changes
+                            {t('Save changes')}
                         </Button>
                         {data.canManage && (
                             <Button
@@ -354,7 +427,7 @@ export function InitiativeDetailPanel({
                                     )
                                 }
                             >
-                                <Trash2 size={13} /> Delete
+                                <Trash2 size={13} /> {t('Delete')}
                             </Button>
                         )}
                     </div>

@@ -1,0 +1,367 @@
+/* The Strategy map is a single attached-tab workspace. Keep the shared
+   toolbar, buttons, cards, avatar and meter; only the map geometry is local. */
+.strategy-map-content {
+    container: strategy-map-content / inline-size;
+    gap: 1.3rem;
+}
+
+.strategy-map-foundation {
+    padding: 0.7rem 0.8rem;
+}
+
+.strategy-map-foundation .dir-mvv-strip {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.68fr);
+    gap: 0.75rem 1.4rem;
+}
+
+.strategy-map-foundation .dir-mvv-col {
+    min-inline-size: 0;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 0.3rem 0.75rem;
+    align-items: start;
+}
+
+.strategy-map-foundation .dir-mvv-col + .dir-mvv-col {
+    padding-inline-start: 1.35rem;
+    border-inline-start: 1px solid var(--rule);
+}
+
+.strategy-map-foundation .dir-mvv-col > .v-icon-tile {
+    grid-row: 1 / span 2;
+    inline-size: 2.1rem;
+    block-size: 2.1rem;
+}
+
+.strategy-map-foundation .dir-mvv-col h2 {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: var(--fs-lg);
+    font-weight: 640;
+    line-height: 1.35;
+}
+
+.strategy-map-foundation .dir-mvv-col :is(p, .dir-pills) {
+    grid-column: 2;
+    min-inline-size: 0;
+    font-size: var(--fs-md);
+    overflow-wrap: anywhere;
+}
+
+.strategy-map-foundation .dir-pills .dir-badge {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.strategy-map-layout {
+    container: strategy-map / inline-size;
+    display: grid;
+    gap: 1.6rem;
+    min-inline-size: 0;
+}
+
+.strategy-map-layout .strategy-map-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.3rem 0.7rem;
+}
+
+.strategy-map-toolbar .v-panel-head.v-card-heading {
+    padding-block: 0.1rem;
+    min-inline-size: 0;
+    gap: 0.45rem;
+}
+
+.strategy-map-toolbar .v-panel-head h2 {
+    min-inline-size: 0;
+    font-size: var(--fs-xl);
+}
+
+.strategy-map-toolbar .dir-title-with-tip {
+    flex-wrap: wrap;
+    gap: 0.55rem;
+}
+
+.strategy-map-toolbar .dir-map-legend {
+    background: transparent;
+    box-shadow: none;
+    border-radius: 0;
+    border-inline-start: 1px solid var(--rule);
+    padding: 0.25rem 0.35rem 0.25rem 0.8rem;
+    gap: 0.4rem 0.85rem;
+    font-size: var(--fs-sm);
+    max-inline-size: 100%;
+}
+
+.strategy-map-hint {
+    font-style: italic;
+    color: var(--quiet);
+    border-inline-start: 1px solid var(--rule);
+    padding-inline-start: 0.85rem;
+}
+
+.strategy-map-layout .dir-map-canvas {
+    padding-inline-end: 0;
+    isolation: isolate;
+}
+
+.strategy-map-layout .dir-map-bands {
+    z-index: auto;
+    gap: 1.35rem;
+}
+
+.strategy-map-layout .dir-map-svg {
+    z-index: 1;
+}
+
+.strategy-map-layout .dir-map-band {
+    --strategy-map-tone: var(--ws);
+    grid-template-columns: minmax(10rem, 17%) minmax(0, 1fr);
+    min-inline-size: 0;
+    min-block-size: 9rem;
+    gap: 0;
+    padding: 0;
+    align-items: stretch;
+    border: 1px solid
+        color-mix(in srgb, var(--strategy-map-tone) 16%, var(--rule));
+    background: color-mix(in srgb, var(--strategy-map-tone) 7%, var(--surface));
+    box-shadow: none;
+}
+
+.strategy-map-layout .dir-band-label {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: center;
+    align-items: start;
+    gap: 0.75rem;
+    padding: 0.95rem 0.9rem;
+    min-inline-size: 0;
+    background: color-mix(in srgb, var(--strategy-map-tone) 5%, transparent);
+    border-radius: var(--r-md) 0 0 var(--r-md);
+}
+
+.strategy-map-layout .strategy-map-perspective-icon {
+    inline-size: 2.45rem;
+    block-size: 2.45rem;
+    box-shadow: none;
+    background: transparent;
+}
+
+.strategy-map-perspective-copy {
+    min-inline-size: 0;
+    display: grid;
+    gap: 0.3rem;
+    justify-items: start;
+    align-content: start;
+}
+
+.strategy-map-layout .dir-band-label strong {
+    font-size: var(--fs-xl);
+    line-height: 1.25;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+.strategy-map-layout .dir-band-question {
+    font-size: var(--fs-md);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.strategy-map-average {
+    margin-block-start: 0.15rem;
+    font-size: var(--fs-sm);
+    color: var(--ink);
+    background: var(--surface);
+}
+
+.strategy-map-layout .dir-band-nodes {
+    min-inline-size: 0;
+    padding: 0.85rem 2.5rem 0.85rem 1.1rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: 0.8rem clamp(0.8rem, 2.65cqw, 2.8rem);
+    align-items: stretch;
+}
+
+.strategy-map-layout .dir-band-nodes[data-count='2'] {
+    grid-template-columns: repeat(2, minmax(0, 22.5rem));
+    justify-content: start;
+    column-gap: clamp(1rem, 8.5cqw, 8rem);
+    padding-inline-start: 1.9rem;
+}
+
+.strategy-map-layout .dir-map-node {
+    position: relative;
+    z-index: 2;
+    min-inline-size: 0;
+    min-block-size: 6.7rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    gap: 0.2rem;
+    border-radius: var(--r-md);
+    background: var(--surface);
+    padding: 0.45rem 0.7rem 0.65rem;
+    text-align: start;
+}
+
+.strategy-map-layout .dir-map-node:hover {
+    background: var(--field);
+}
+
+.strategy-map-layout .dir-map-node:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.strategy-map-layout .dir-map-node strong {
+    min-inline-size: 0;
+    padding-inline-start: 2.6rem;
+    font-size: var(--fs-lg);
+    font-weight: 640;
+    align-self: center;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.strategy-map-layout .dir-map-node-foot {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    min-inline-size: 0;
+    gap: 0.55rem;
+    font-size: var(--fs-sm);
+    align-items: center;
+}
+
+.strategy-map-layout .dir-map-node-foot .vz-segs-continuous {
+    min-inline-size: 0;
+    inline-size: 100%;
+    block-size: 0.65rem;
+}
+
+.strategy-map-layout .dir-map-node-foot b {
+    color: var(--ink);
+    font-weight: 580;
+}
+
+.strategy-map-result-count {
+    padding-inline: 0.3rem;
+    font-weight: 500;
+}
+
+/* Screen-reader description of the real directed relationships at desktop;
+   a legible text alternative at widths where the bands must stack. */
+.strategy-map-relationships {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+@container strategy-map-content (max-width: 800px) {
+    .strategy-map-foundation .dir-mvv-strip {
+        grid-template-columns: 1fr;
+        gap: 0.75rem;
+    }
+
+    .strategy-map-foundation .dir-mvv-col + .dir-mvv-col {
+        padding-inline-start: 0;
+        padding-block-start: 0.7rem;
+        border-inline-start: 0;
+        border-block-start: 1px solid var(--rule);
+    }
+}
+
+@container strategy-map (max-width: 1130px) {
+    .strategy-map-layout .strategy-map-toolbar {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.25rem;
+    }
+
+    .strategy-map-toolbar .dir-map-legend {
+        border-inline-start: 0;
+        padding: 0.4rem 0.45rem;
+    }
+}
+
+@container strategy-map (max-width: 880px) {
+    .strategy-map-layout {
+        gap: 0.75rem;
+    }
+
+    .strategy-map-layout .dir-map-svg {
+        display: none;
+    }
+
+    .strategy-map-layout .dir-map-bands {
+        gap: 0.75rem;
+    }
+
+    .strategy-map-layout .dir-map-band {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .strategy-map-layout .dir-band-label {
+        border-radius: var(--r-md) var(--r-md) 0 0;
+        padding: 0.65rem 0.85rem;
+        align-items: center;
+    }
+
+    .strategy-map-layout .dir-band-nodes,
+    .strategy-map-layout .dir-band-nodes[data-count='2'] {
+        padding: 0.65rem;
+        grid-template-columns: repeat(
+            auto-fit,
+            minmax(min(100%, 12.5rem), 1fr)
+        );
+        gap: 0.65rem;
+    }
+
+    .strategy-map-relationships {
+        position: static;
+        inline-size: auto;
+        block-size: auto;
+        margin: 0;
+        padding: 0.65rem 0.85rem 0.65rem 1.6rem;
+        overflow: visible;
+        clip: auto;
+        white-space: normal;
+        list-style: disc;
+        background: var(--surface);
+        box-shadow: var(--cut-frame);
+        border-radius: var(--r-md);
+        font-size: var(--fs-sm);
+    }
+
+    .strategy-map-relationships li + li {
+        margin-block-start: 0.4rem;
+    }
+
+    .strategy-map-relationships small {
+        display: block;
+        color: var(--quiet);
+        font-size: var(--fs-xs);
+    }
+}
+
+@container strategy-map (max-width: 460px) {
+    .strategy-map-layout .dir-map-node strong {
+        padding-inline-start: 0;
+    }
+
+    .strategy-map-hint {
+        border-inline-start: 0;
+        padding-inline-start: 0;
+    }
+}

@@ -1,4 +1,13 @@
-import { List, ListTree, Plus, Target } from 'lucide-react';
+import {
+    Cog,
+    GraduationCap,
+    Handshake,
+    Landmark,
+    List,
+    ListTree,
+    Plus,
+    Target,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/design-system/Button';
 import { Tree, TreeRow } from '@/components/design-system/CollapsibleTree';
@@ -12,17 +21,35 @@ import { PersonAvatar } from '@/components/design-system/PersonAvatar';
 import { SplitPane } from '@/components/design-system/SplitPane';
 import { actionIcons } from '@/components/design-system/actionIcons';
 import { Segmented, SegmentMeter } from '@/components/design-system/charts';
+import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
+import '@Modules/Strategy/resources/css/strategy-objectives.css';
 import { OkrDetailPanel } from './OkrDetailPanel';
 import { OkrModal } from './OkrModal';
 import { StatusPill } from './StatusPill';
 import {
-    pluralize,
+    perspectiveLabel,
     type DirectionData,
     type DirectionObjective,
     type PlanInfo,
 } from './types';
 
 type Row = Omit<DirectionObjective, 'id'> & { id: string; rawId: number };
+
+function objectiveIcon(code: string) {
+    if (code === 'learning') return { Icon: GraduationCap, tone: 'tone-info' };
+    if (code === 'process') return { Icon: Cog, tone: 'tone-warning' };
+    if (code === 'customer') return { Icon: Handshake, tone: 'tone-info' };
+    if (code === 'financial') return { Icon: Landmark, tone: 'tone-success' };
+    return { Icon: Target, tone: '' };
+}
+
+function progressTone(status: string) {
+    if (status === 'on_track' || status === 'achieved') return 'var(--success)';
+    if (status === 'at_risk') return 'var(--warning)';
+    if (status === 'off_track') return 'var(--danger)';
+    return 'var(--ws)';
+}
 
 export function OkrsSection({
     data,
@@ -41,8 +68,11 @@ export function OkrsSection({
     selectedId: number | null;
     onSelectId: (id: number | null) => void;
 }) {
+    const { t, tc } = useT();
+    const formatter = useFormat();
     const [editing, setEditing] = useState<DirectionObjective | null>(null);
     const [modalOpen, setModalOpen] = useState(false);
+    const [toolbarHost, mountToolbar] = useState<HTMLDivElement | null>(null);
 
     const [expanded, setExpanded] = useState<Record<number, boolean>>(() => {
         const init: Record<number, boolean> = {};
@@ -74,56 +104,103 @@ export function OkrsSection({
     const columns: DataColumn<Row>[] = [
         {
             key: 'title',
-            label: 'Objective',
+            label: t('Objective'),
             value: (r) => r.title,
+            render: (r) => {
+                const { Icon, tone } = objectiveIcon(r.perspectiveCode);
+                return (
+                    <button
+                        type="button"
+                        className="dt-link okr-row-trigger"
+                        aria-current={selected?.id === r.rawId}
+                        onClick={() => onSelectId(r.rawId)}
+                    >
+                        <span className={'v-icon-tile is-sm ' + tone}>
+                            <Icon size={17} aria-hidden />
+                        </span>
+                        <strong>{r.title}</strong>
+                    </button>
+                );
+            },
+        },
+        {
+            key: 'perspectiveUnit',
+            label: t('Perspective / unit'),
+            value: (r) =>
+                perspectiveLabel(r.perspectiveCode, r.perspectiveName, t) +
+                ' / ' +
+                r.unitName,
             render: (r) => (
-                <button
-                    type="button"
-                    className="dt-link"
-                    onClick={() => onSelectId(r.rawId)}
-                >
-                    <strong>{r.title}</strong>
-                    <span className="dir-cell-sub">
-                        <PersonAvatar
-                            id={r.ownerId}
-                            name={r.ownerName}
-                            size={18}
-                        />
-                        {r.perspectiveName} · {r.unitName} ·{' '}
-                        {pluralize(r.keyResults.length, 'key result')}
+                <div className="okr-perspective-unit">
+                    <span>
+                        {perspectiveLabel(
+                            r.perspectiveCode,
+                            r.perspectiveName,
+                            t,
+                        )}
                     </span>
-                </button>
+                    <small>{r.unitName}</small>
+                </div>
             ),
         },
         {
+            key: 'keyResults',
+            label: t('Key results'),
+            value: (r) => r.keyResults.length,
+            align: 'right',
+            render: (r) => formatter.number(r.keyResults.length),
+        },
+        {
             key: 'level',
-            label: 'Level',
+            label: t('Level'),
             filter: true,
             hidden: true,
             value: (r) => r.level,
+            facetLabel: (value) =>
+                value === 'company'
+                    ? t('Company')
+                    : value === 'unit'
+                      ? t('Unit')
+                      : value === 'team'
+                        ? t('Team')
+                        : value,
+            render: (r) =>
+                r.level === 'company'
+                    ? t('Company')
+                    : r.level === 'unit'
+                      ? t('Unit')
+                      : r.level === 'team'
+                        ? t('Team')
+                        : r.level,
         },
         {
             key: 'ownerName',
-            label: 'Owner',
+            label: t('Owner'),
             filter: true,
             hidden: true,
             value: (r) => r.ownerName,
         },
         {
             key: 'progress',
-            label: 'Progress',
+            label: t('Progress'),
             align: 'right',
             value: (r) => r.progress,
             render: (r) => (
                 <div className="dir-inline-meter">
-                    <SegmentMeter value={r.progress} />
-                    <span className="dir-num">{Math.round(r.progress)}%</span>
+                    <SegmentMeter
+                        value={r.progress}
+                        color={progressTone(r.status)}
+                        continuous
+                    />
+                    <span className="dir-num">
+                        {formatter.percent(r.progress / 100)}
+                    </span>
                 </div>
             ),
         },
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             filter: true,
             value: (r) => r.status,
             render: (r) => <StatusPill status={r.status} />,
@@ -159,7 +236,7 @@ export function OkrsSection({
                         icon={<Target size={15} />}
                         trailing={
                             <span className="dir-count">
-                                {Math.round(obj.progress)}%
+                                {formatter.percent(obj.progress / 100)}
                             </span>
                         }
                         selected={selected?.id === obj.id}
@@ -181,7 +258,7 @@ export function OkrsSection({
         });
 
     const mobileCards = (
-        <div className="dir-mobile-cards" aria-label="Objectives">
+        <div className="dir-mobile-cards" aria-label={t('Objectives')}>
             {data.objectives.map((o) => (
                 <button
                     key={o.id}
@@ -197,13 +274,32 @@ export function OkrsSection({
                         <StatusPill status={o.status} />
                     </div>
                     <small className="dir-muted">
-                        {o.perspectiveName} · {o.unitName} ·{' '}
-                        {pluralize(o.keyResults.length, 'key result')}
+                        {perspectiveLabel(
+                            o.perspectiveCode,
+                            o.perspectiveName,
+                            t,
+                        )}{' '}
+                        · {o.unitName} ·{' '}
+                        {tc(
+                            ':formatted key result|:formatted key results',
+                            o.keyResults.length,
+                            {
+                                formatted: formatter.number(
+                                    o.keyResults.length,
+                                ),
+                            },
+                        )}
                     </small>
-                    <SegmentMeter value={o.progress} />
+                    <SegmentMeter
+                        value={o.progress}
+                        color={progressTone(o.status)}
+                        continuous
+                    />
                     <div className="dir-mobile-card-meta">
                         <span className="dir-num">
-                            {Math.round(o.progress)}% complete
+                            {t(':progress complete', {
+                                progress: formatter.percent(o.progress / 100),
+                            })}
                         </span>
                         <PersonAvatar
                             id={o.ownerId}
@@ -217,63 +313,74 @@ export function OkrsSection({
     );
 
     return (
-        <div className="dir-stack">
-            <div className="dir-toolbar">
+        <div className="dir-stack okr-workbench" data-workspace="direction">
+            <div className="dir-toolbar okr-toolbar">
                 <div className="dir-row-actions">
                     <Segmented
-                        label="Objectives view"
+                        label={t('Objectives view')}
                         value={view}
                         onChange={onChangeView}
                         items={[
-                            { id: 'list', label: 'Table', icon: List },
+                            { id: 'list', label: t('Table'), icon: List },
                             {
                                 id: 'tree',
-                                label: 'Alignment tree',
+                                label: t('Alignment tree'),
                                 icon: ListTree,
                             },
                         ]}
                     />
-                    <HelpTip label="Objectives and key results">
-                        An objective states what we want to achieve. Its key
-                        results are the measurable outcomes that show whether we
-                        are getting there. Select any row to check in.
+                    <HelpTip label={t('Objectives and key results')}>
+                        {t(
+                            'An objective states what we want to achieve. Its key results are the measurable outcomes that show whether we are getting there. Select any row to check in.',
+                        )}
                     </HelpTip>
                 </div>
+                {view === 'list' && (
+                    <div
+                        className="ew-table okr-table-tools"
+                        ref={mountToolbar}
+                    />
+                )}
                 {data.canManage && plan && (
                     <Button variant="primary" onClick={openNew}>
-                        <Plus size={15} /> New objective
+                        <Plus size={15} /> {t('New objective')}
                     </Button>
                 )}
             </div>
 
             <SplitPane
                 id="direction-okrs"
-                defaultSize={58}
+                defaultSize={56}
                 min={36}
                 max={70}
                 stackBelow={760}
-                startLabel="Objectives"
-                endLabel="Key results"
+                startLabel={t('Objectives')}
+                endLabel={t('Key results')}
                 start={
                     view === 'list' ? (
                         <>
-                            <div className="dir-desktop-table">
+                            <div className="dir-desktop-table okr-register">
                                 <DataTable<Row>
                                     id="direction-okrs-table-v2"
-                                    title="Objectives"
+                                    title={t('Objectives')}
+                                    toolbarHost={toolbarHost}
                                     rows={rows}
                                     columns={columns}
-                                    empty="No objectives yet. Create the first one to start tracking."
+                                    empty={t(
+                                        'No objectives yet. Create the first one to start tracking.',
+                                    )}
                                     actions={(r) => [
                                         {
-                                            label: 'Open check-ins',
+                                            label: t('Open check-ins'),
                                             icon: actionIcons.open,
                                             run: () => onSelectId(r.rawId),
                                         },
                                         ...(data.canManage
                                             ? [
                                                   {
-                                                      label: 'Edit objective',
+                                                      label: t(
+                                                          'Edit objective',
+                                                      ),
                                                       icon: actionIcons.edit,
                                                       run: () =>
                                                           openEdit({
@@ -290,10 +397,15 @@ export function OkrsSection({
                         </>
                     ) : (
                         <Panel
-                            title="Alignment tree"
-                            description="How company goals flow down to business units and teams."
+                            title={t('Alignment tree')}
+                            description={t(
+                                'How company goals flow down to business units and teams.',
+                            )}
                         >
-                            <Tree label="Alignment tree" className="dir-tree">
+                            <Tree
+                                label={t('Alignment tree')}
+                                className="dir-tree"
+                            >
                                 {renderTree(null, 0)}
                             </Tree>
                         </Panel>
@@ -310,8 +422,9 @@ export function OkrsSection({
                     ) : (
                         <Panel>
                             <p className="dir-muted">
-                                Select an objective to view its key results and
-                                check-ins.
+                                {t(
+                                    'Select an objective to view its key results and check-ins.',
+                                )}
                             </p>
                         </Panel>
                     )

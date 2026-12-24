@@ -1,5 +1,24 @@
 import { router } from '@inertiajs/react';
-import { ArrowUpRight, Compass, Link2, Plus, Trash2, X } from 'lucide-react';
+import {
+    ArrowRight,
+    Coins,
+    Compass,
+    Eye,
+    Gem,
+    GraduationCap,
+    Link2,
+    Network,
+    Plus,
+    Target,
+    Trash2,
+    UsersRound,
+    X,
+    type LucideIcon,
+} from 'lucide-react';
+import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
+import { SegmentMeter } from '@/components/design-system/charts';
+import '@Modules/Strategy/resources/css/strategy-map.css';
 import {
     useCallback,
     useEffect,
@@ -7,6 +26,7 @@ import {
     useMemo,
     useRef,
     useState,
+    type CSSProperties,
     type FormEvent,
 } from 'react';
 import { Button } from '@/components/design-system/Button';
@@ -18,8 +38,8 @@ import { SplitPane } from '@/components/design-system/SplitPane';
 import { OkrDetailPanel } from './OkrDetailPanel';
 import { StatusPill } from './StatusPill';
 import {
-    PERSPECTIVE_QUESTIONS,
-    pluralize,
+    perspectiveLabel,
+    perspectiveQuestion,
     type DirectionData,
     type DirectionObjective,
     type ObjectiveLink,
@@ -34,6 +54,24 @@ type Arrow = {
     label: string;
     tone: string;
 };
+
+const perspectiveDesign: Record<
+    string,
+    { icon: LucideIcon; workspace: string }
+> = {
+    financial: { icon: Coins, workspace: 'operations' },
+    customer: { icon: UsersRound, workspace: 'publishing' },
+    process: { icon: Network, workspace: 'direction' },
+    learning: { icon: GraduationCap, workspace: 'finance' },
+};
+
+function objectiveTone(status: string): string {
+    return status === 'off_track'
+        ? 'var(--danger)'
+        : status === 'at_risk'
+          ? 'var(--warning)'
+          : 'var(--success)';
+}
 
 function computeChain(
     rootId: number | null,
@@ -90,8 +128,11 @@ export function StrategyMapSection({
     onSelectId: (id: number | null) => void;
     onEditObjective: (obj: DirectionObjective) => void;
 }) {
+    const formatter = useFormat();
+    const { t, tc } = useT();
     const canvasRef = useRef<HTMLDivElement>(null);
     const nodeRefs = useRef<Record<number, HTMLButtonElement | null>>({});
+    const bandRefs = useRef<Record<number, HTMLDivElement | null>>({});
     const [arrows, setArrows] = useState<Arrow[]>([]);
     const [size, setSize] = useState({ w: 0, h: 0 });
     const [hoveredId, setHoveredId] = useState<number | null>(null);
@@ -101,6 +142,9 @@ export function StrategyMapSection({
     const [linkLabel, setLinkLabel] = useState('');
 
     const selected = data.objectives.find((o) => o.id === selectedId) ?? null;
+    const objectiveName = (id: number) =>
+        data.objectives.find((o) => o.id === id)?.title ??
+        t('Objective :id', { id: formatter.number(id) });
     const activeFocusId = hoveredId ?? selected?.id ?? null;
 
     const chain = useMemo(
@@ -120,6 +164,17 @@ export function StrategyMapSection({
         const bandOrder = new Map(
             data.perspectives.map((p, idx) => [p.id, idx]),
         );
+        const rightmost = (rect: DOMRect, perspectiveId: number | null) =>
+            !data.objectives.some((obj) => {
+                if (obj.perspectiveId !== perspectiveId) return false;
+                const box = nodeRefs.current[obj.id]?.getBoundingClientRect();
+                return (
+                    box &&
+                    box.left >= rect.right &&
+                    box.top < rect.bottom &&
+                    box.bottom > rect.top
+                );
+            });
 
         const next: Arrow[] = [];
         let laneIdx = 0;
@@ -141,23 +196,87 @@ export function StrategyMapSection({
             let d = '';
 
             if (bandDiff > 1) {
-                // Multi-band jump: route cleanly through the right-side bypass lane so it never crosses cards!
-                const laneX = rootBox.width - 10 - (laneIdx % 3) * 10;
+                // Multi-band jumps use the reserved bypass lane. If a node has
+                // a sibling beside it, leave via its band gutter instead.
+                const laneX = rootBox.width - 8 - (laneIdx % 3) * 8;
                 laneIdx++;
-                const sx = a.right - rootBox.left;
-                const sy = a.top - rootBox.top + a.height / 2 + jitter * 0.4;
-                const tx = b.right - rootBox.left;
-                const ty = b.top - rootBox.top + b.height / 2;
-                const r = 8;
+                const upward = a.top > b.top;
+                const sourceRight = rightmost(a, src?.perspectiveId ?? null);
+                const targetRight = rightmost(b, dst?.perspectiveId ?? null);
+                const sourceBandBox =
+                    bandRefs.current[
+                        src?.perspectiveId ?? -1
+                    ]?.getBoundingClientRect() ?? a;
+                const targetBandBox =
+                    bandRefs.current[
+                        dst?.perspectiveId ?? -1
+                    ]?.getBoundingClientRect() ?? b;
+                const ax =
+                    (sourceRight
+                        ? a.right
+                        : a.left + a.width / 2 + jitter * 0.4) - rootBox.left;
+                const ay =
+                    (sourceRight
+                        ? a.top + a.height / 2
+                        : upward
+                          ? a.top
+                          : a.bottom) - rootBox.top;
+                const bx =
+                    (targetRight ? b.right : b.left + b.width / 2) -
+                    rootBox.left;
+                const by =
+                    (targetRight
+                        ? b.top + b.height / 2
+                        : upward
+                          ? b.bottom
+                          : b.top) - rootBox.top;
+                const sy = sourceRight
+                    ? ay
+                    : (upward
+                          ? sourceBandBox.top - 6
+                          : sourceBandBox.bottom + 6) - rootBox.top;
+                const ty = targetRight
+                    ? by
+                    : (upward
+                          ? targetBandBox.bottom + 6
+                          : targetBandBox.top - 6) - rootBox.top;
+                const r = Math.min(7, Math.abs(ty - sy) / 3);
                 const dirY = ty < sy ? -1 : 1;
-                d = `M ${sx.toFixed(1)} ${sy.toFixed(1)} L ${(laneX - r).toFixed(1)} ${sy.toFixed(1)} Q ${laneX.toFixed(1)} ${sy.toFixed(1)} ${laneX.toFixed(1)} ${(sy + dirY * r).toFixed(1)} L ${laneX.toFixed(1)} ${(ty - dirY * r).toFixed(1)} Q ${laneX.toFixed(1)} ${ty.toFixed(1)} ${(laneX - r).toFixed(1)} ${ty.toFixed(1)} L ${(tx + 2).toFixed(1)} ${ty.toFixed(1)}`;
+                d = `M ${ax.toFixed(1)} ${ay.toFixed(1)} L ${ax.toFixed(1)} ${sy.toFixed(1)} L ${(laneX - r).toFixed(1)} ${sy.toFixed(1)} Q ${laneX.toFixed(1)} ${sy.toFixed(1)} ${laneX.toFixed(1)} ${(sy + dirY * r).toFixed(1)} L ${laneX.toFixed(1)} ${(ty - dirY * r).toFixed(1)} Q ${laneX.toFixed(1)} ${ty.toFixed(1)} ${(laneX - r).toFixed(1)} ${ty.toFixed(1)} L ${bx.toFixed(1)} ${ty.toFixed(1)} L ${bx.toFixed(1)} ${by.toFixed(1)}`;
             } else if (bandDiff === 0) {
-                // Same band: gentle arc across the top gutter.
-                const ax = a.left - rootBox.left + a.width / 2;
-                const bx = b.left - rootBox.left + b.width / 2;
-                const ay = a.top - rootBox.top;
-                const by = b.top - rootBox.top;
-                d = `M ${ax.toFixed(1)} ${ay.toFixed(1)} Q ${((ax + bx) / 2).toFixed(1)} ${(Math.min(ay, by) - 18).toFixed(1)} ${bx.toFixed(1)} ${by.toFixed(1)}`;
+                // Neighbouring nodes link directly; longer links remain in the
+                // gutter rather than passing over an intervening node.
+                const rightward = a.left < b.left;
+                const gapStart = rightward ? a.right : b.right;
+                const gapEnd = rightward ? b.left : a.left;
+                const neighbour =
+                    gapEnd >= gapStart &&
+                    Math.abs(a.top - b.top) < 8 &&
+                    !data.objectives.some((obj) => {
+                        const box =
+                            nodeRefs.current[obj.id]?.getBoundingClientRect();
+                        return (
+                            box &&
+                            box.left >= gapStart &&
+                            box.right <= gapEnd &&
+                            box.top < a.bottom &&
+                            box.bottom > a.top
+                        );
+                    });
+                if (neighbour) {
+                    const ax = (rightward ? a.right : a.left) - rootBox.left;
+                    const bx = (rightward ? b.left : b.right) - rootBox.left;
+                    const ay = a.top - rootBox.top + a.height / 2;
+                    const by = b.top - rootBox.top + b.height / 2;
+                    d = `M ${ax.toFixed(1)} ${ay.toFixed(1)} L ${bx.toFixed(1)} ${by.toFixed(1)}`;
+                } else {
+                    const ax = a.left - rootBox.left + a.width / 2;
+                    const bx = b.left - rootBox.left + b.width / 2;
+                    const ay = a.top - rootBox.top;
+                    const by = b.top - rootBox.top;
+                    const top = Math.min(ay, by) - 9;
+                    d = `M ${ax.toFixed(1)} ${ay.toFixed(1)} L ${ax.toFixed(1)} ${top.toFixed(1)} L ${bx.toFixed(1)} ${top.toFixed(1)} L ${bx.toFixed(1)} ${by.toFixed(1)}`;
+                }
             } else {
                 // Adjacent bands: orthogonal rounded connector strictly inside the 2.25rem gutter between bands!
                 const upward = a.top > b.top + 8;
@@ -173,19 +292,13 @@ export function StrategyMapSection({
                 d = `M ${ax.toFixed(1)} ${ay.toFixed(1)} C ${ax.toFixed(1)} ${midY.toFixed(1)}, ${bx.toFixed(1)} ${midY.toFixed(1)}, ${bx.toFixed(1)} ${by.toFixed(1)}`;
             }
 
-            const tone =
-                src?.status === 'off_track'
-                    ? 'var(--danger)'
-                    : src?.status === 'at_risk'
-                      ? 'var(--accent)'
-                      : 'var(--success)';
             next.push({
                 id: link.id,
                 fromId: link.fromId,
                 toId: link.toId,
                 d,
-                label: link.label || 'Contributes to',
-                tone,
+                label: link.label || '',
+                tone: objectiveTone(src?.status ?? ''),
             });
         });
         setArrows(next);
@@ -205,7 +318,7 @@ export function StrategyMapSection({
             ro.disconnect();
             window.removeEventListener('resize', recalc);
         };
-    }, [recalc]);
+    }, [recalc, selectedId]);
 
     const addLink = (e: FormEvent) => {
         e.preventDefault();
@@ -234,61 +347,82 @@ export function StrategyMapSection({
     };
 
     const mapCanvas = (
-        <Panel
-            title={
-                <span className="dir-title-with-tip">
-                    Cause and effect strategy map
-                    <HelpTip label="Strategy map">
-                        Shows how team capabilities (bottom) drive faster
-                        workflows, happier partners, and financial
-                        sustainability (top). Hover or click any objective to
-                        highlight its full cause-to-effect chain.
-                    </HelpTip>
-                </span>
-            }
-            description="Hover or select an objective to trace what drives it and what it contributes to."
-            actions={
-                data.canManage &&
-                plan && (
-                    <Button size="sm" onClick={() => setLinkOpen(true)}>
-                        <Link2 size={14} /> Manage links
-                    </Button>
-                )
-            }
-        >
-            <div className="dir-map-legend" aria-label="Strategy map legend">
-                <span className="dir-map-legend-item">
-                    <ArrowUpRight size={14} aria-hidden="true" />
-                    Arrow means &ldquo;contributes to&rdquo;
-                </span>
-                <span className="dir-map-legend-item">
-                    <i
-                        className="dir-dot"
-                        style={{ background: 'var(--success)' }}
-                    />{' '}
-                    On track
-                </span>
-                <span className="dir-map-legend-item">
-                    <i
-                        className="dir-dot"
-                        style={{ background: 'var(--accent)' }}
-                    />{' '}
-                    At risk
-                </span>
-                <span className="dir-map-legend-item">
-                    <i
-                        className="dir-dot"
-                        style={{ background: 'var(--danger)' }}
-                    />{' '}
-                    Off track
-                </span>
-                {activeFocusId !== null && (
-                    <span className="dir-badge is-accent">
-                        Tracing chain (
-                        {pluralize(chain.nodes.size, 'objective')})
+        <div className="strategy-map-layout">
+            <Panel
+                className="strategy-map-toolbar"
+                title={
+                    <span className="dir-title-with-tip">
+                        <span
+                            className="v-icon-tile is-sm"
+                            data-workspace="operations"
+                        >
+                            <Network size={19} aria-hidden="true" />
+                        </span>
+                        {t('Cause and effect strategy map')}
+                        <HelpTip label={t('Strategy map')}>
+                            {t(
+                                'Shows how team capabilities (bottom) drive faster workflows, happier partners, and financial sustainability (top). Hover or click any objective to highlight its full cause-to-effect chain.',
+                            )}
+                        </HelpTip>
                     </span>
-                )}
-            </div>
+                }
+                actions={
+                    data.canManage &&
+                    plan && (
+                        <Button size="sm" onClick={() => setLinkOpen(true)}>
+                            <Link2 size={14} /> {t('Manage links')}
+                        </Button>
+                    )
+                }
+            >
+                <div
+                    className="dir-map-legend"
+                    aria-label={t('Strategy map legend')}
+                >
+                    <span className="dir-map-legend-item">
+                        <ArrowRight size={14} aria-hidden="true" />
+                        {t('Contributes to')}
+                    </span>
+                    <span className="dir-map-legend-item">
+                        <i
+                            className="dir-dot"
+                            style={{ background: 'var(--success)' }}
+                        />{' '}
+                        {t('On track')}
+                    </span>
+                    <span className="dir-map-legend-item">
+                        <i
+                            className="dir-dot"
+                            style={{ background: 'var(--warning)' }}
+                        />{' '}
+                        {t('At risk')}
+                    </span>
+                    <span className="dir-map-legend-item">
+                        <i
+                            className="dir-dot"
+                            style={{ background: 'var(--danger)' }}
+                        />{' '}
+                        {t('Off track')}
+                    </span>
+                    {activeFocusId !== null && (
+                        <span className="dir-badge is-accent">
+                            {t('Tracing chain: :objectives', {
+                                objectives: tc(
+                                    ':count objective|:count objectives',
+                                    chain.nodes.size,
+                                ),
+                            })}
+                        </span>
+                    )}
+                    {activeFocusId === null && (
+                        <span className="strategy-map-hint">
+                            {t(
+                                'Hover or select an objective to trace its chain.',
+                            )}
+                        </span>
+                    )}
+                </div>
+            </Panel>
 
             <div ref={canvasRef} className="dir-map-canvas">
                 {size.w > 0 && arrows.length > 0 && (
@@ -300,6 +434,20 @@ export function StrategyMapSection({
                         aria-hidden="true"
                     >
                         <defs>
+                            <marker
+                                id="dir-arrow-neutral"
+                                viewBox="0 0 10 10"
+                                refX="8"
+                                refY="5"
+                                markerWidth="6"
+                                markerHeight="6"
+                                orient="auto"
+                            >
+                                <path
+                                    d="M 0 1 L 10 5 L 0 9 z"
+                                    fill="var(--quiet)"
+                                />
+                            </marker>
                             <marker
                                 id="dir-arrow-ok"
                                 viewBox="0 0 10 10"
@@ -325,7 +473,7 @@ export function StrategyMapSection({
                             >
                                 <path
                                     d="M 0 1 L 10 5 L 0 9 z"
-                                    fill="var(--accent)"
+                                    fill="var(--warning)"
                                 />
                             </marker>
                             <marker
@@ -352,9 +500,16 @@ export function StrategyMapSection({
                             return (
                                 <path
                                     key={arrow.id}
+                                    data-link-id={arrow.id}
+                                    data-from-id={arrow.fromId}
+                                    data-to-id={arrow.toId}
                                     d={arrow.d}
                                     fill="none"
-                                    stroke={arrow.tone}
+                                    stroke={
+                                        highlighted
+                                            ? arrow.tone
+                                            : 'var(--quiet)'
+                                    }
                                     strokeWidth={highlighted ? 2.6 : 1.7}
                                     strokeOpacity={
                                         dimmed
@@ -364,14 +519,22 @@ export function StrategyMapSection({
                                               : 0.65
                                     }
                                     markerEnd={
-                                        arrow.tone === 'var(--danger)'
-                                            ? 'url(#dir-arrow-bad)'
-                                            : arrow.tone === 'var(--accent)'
-                                              ? 'url(#dir-arrow-warn)'
-                                              : 'url(#dir-arrow-ok)'
+                                        !highlighted
+                                            ? 'url(#dir-arrow-neutral)'
+                                            : arrow.tone === 'var(--danger)'
+                                              ? 'url(#dir-arrow-bad)'
+                                              : arrow.tone === 'var(--warning)'
+                                                ? 'url(#dir-arrow-warn)'
+                                                : 'url(#dir-arrow-ok)'
                                     }
                                 >
-                                    <title>{`Contributes to: ${arrow.label}`}</title>
+                                    <title>
+                                        {arrow.label
+                                            ? t('Contributes to: :label', {
+                                                  label: arrow.label,
+                                              })
+                                            : t('Contributes to')}
+                                    </title>
                                 </path>
                             );
                         })}
@@ -383,30 +546,75 @@ export function StrategyMapSection({
                         const bandObjs = data.objectives.filter(
                             (o) => o.perspectiveId === p.id,
                         );
+                        const display = perspectiveDesign[p.code];
+                        const Icon = display?.icon ?? Compass;
                         return (
-                            <div key={p.id} className="dir-map-band">
+                            <div
+                                key={p.id}
+                                ref={(el) => {
+                                    bandRefs.current[p.id] = el;
+                                }}
+                                className="dir-map-band"
+                                data-workspace={
+                                    display?.workspace ?? 'direction'
+                                }
+                                style={
+                                    display
+                                        ? undefined
+                                        : ({
+                                              '--strategy-map-tone': `var(${p.colorToken})`,
+                                          } as CSSProperties)
+                                }
+                            >
                                 <div className="dir-band-label">
-                                    <i
-                                        className="dir-band-bar"
-                                        style={{
-                                            background: `var(${p.colorToken})`,
-                                        }}
+                                    <span
+                                        className="v-icon-tile strategy-map-perspective-icon"
+                                        data-workspace={
+                                            p.code === 'learning'
+                                                ? 'operations'
+                                                : undefined
+                                        }
                                         aria-hidden="true"
-                                    />
-                                    <strong>{p.name}</strong>
-                                    <span className="dir-band-question">
-                                        {PERSPECTIVE_QUESTIONS[p.code] ??
-                                            p.description}
+                                    >
+                                        <Icon size={26} />
                                     </span>
-                                    <small className="dir-num">
-                                        {Math.round(p.averageProgress)}% average
-                                        progress
-                                    </small>
+                                    <div className="strategy-map-perspective-copy">
+                                        <strong>
+                                            {perspectiveLabel(
+                                                p.code,
+                                                p.name,
+                                                t,
+                                            )}
+                                        </strong>
+                                        <span className="dir-band-question">
+                                            {perspectiveQuestion(
+                                                p.code,
+                                                p.name,
+                                                p.description,
+                                                t,
+                                            )}
+                                        </span>
+                                        <span
+                                            className="dir-badge dir-num strategy-map-average"
+                                            title={t('Average progress')}
+                                        >
+                                            {t('Avg. :progress', {
+                                                progress: formatter.percent(
+                                                    p.averageProgress / 100,
+                                                ),
+                                            })}
+                                        </span>
+                                    </div>
                                 </div>
-                                <div className="dir-band-nodes">
+                                <div
+                                    className="dir-band-nodes"
+                                    data-count={bandObjs.length}
+                                >
                                     {bandObjs.length === 0 ? (
                                         <span className="dir-muted">
-                                            No objectives in this perspective
+                                            {t(
+                                                'No objectives in this perspective',
+                                            )}
                                         </span>
                                     ) : (
                                         bandObjs.map((obj) => {
@@ -418,6 +626,11 @@ export function StrategyMapSection({
                                             const dimmed =
                                                 activeFocusId !== null &&
                                                 !inChain;
+                                            const count = obj.keyResults.length;
+                                            const resultLabel = tc(
+                                                ':count key result|:count key results',
+                                                count,
+                                            );
                                             return (
                                                 <button
                                                     key={obj.id}
@@ -461,25 +674,37 @@ export function StrategyMapSection({
                                                         <StatusPill
                                                             status={obj.status}
                                                         />
-                                                        <b className="dir-num">
-                                                            {Math.round(
-                                                                obj.progress,
-                                                            )}
-                                                            %
-                                                        </b>
                                                     </span>
                                                     <strong>{obj.title}</strong>
                                                     <span className="dir-map-node-foot">
                                                         <PersonAvatar
                                                             id={obj.ownerId}
                                                             name={obj.ownerName}
-                                                            size={20}
+                                                            size={28}
                                                         />
-                                                        <span>
-                                                            {pluralize(
-                                                                obj.keyResults
-                                                                    .length,
-                                                                'key result',
+                                                        <SegmentMeter
+                                                            continuous
+                                                            value={obj.progress}
+                                                            color={objectiveTone(
+                                                                obj.status,
+                                                            )}
+                                                        />
+                                                        <b className="dir-num">
+                                                            {formatter.percent(
+                                                                obj.progress /
+                                                                    100,
+                                                            )}
+                                                        </b>
+                                                        <span
+                                                            className="dir-badge strategy-map-result-count"
+                                                            aria-label={
+                                                                resultLabel
+                                                            }
+                                                            title={resultLabel}
+                                                        >
+                                                            {tc(
+                                                                ':count KR|:count KRs',
+                                                                count,
                                                             )}
                                                         </span>
                                                     </span>
@@ -493,29 +718,78 @@ export function StrategyMapSection({
                     })}
                 </div>
             </div>
-        </Panel>
+            {data.objectiveLinks.length > 0 && (
+                <ul
+                    className="strategy-map-relationships"
+                    aria-label={t('Cause and effect links')}
+                >
+                    {data.objectiveLinks.map((lnk) => (
+                        <li key={lnk.id}>
+                            {t(':driver contributes to :outcome', {
+                                driver: objectiveName(lnk.fromId),
+                                outcome: objectiveName(lnk.toId),
+                            })}
+                            {lnk.label && <small>{lnk.label}</small>}
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </div>
     );
 
     return (
-        <div className="dir-stack">
+        <div className="dir-stack strategy-map-content">
             {plan && (
-                <Panel aria-label="Strategic foundation">
+                <Panel
+                    className="strategy-map-foundation"
+                    aria-label={t('Strategic foundation')}
+                >
                     <div className="dir-mvv-strip">
                         <div className="dir-mvv-col">
-                            <span className="dir-eyebrow">
-                                <Compass size={13} aria-hidden="true" /> Mission
+                            <span
+                                className="v-icon-tile is-sm"
+                                data-workspace="operations"
+                            >
+                                <Target size={20} aria-hidden="true" />
                             </span>
+                            <h2>
+                                {t('Mission')}{' '}
+                                <HelpTip label={t('Mission')}>
+                                    {t(
+                                        'Why this organisation exists and who it serves.',
+                                    )}
+                                </HelpTip>
+                            </h2>
                             <p>{plan.mission || plan.intent}</p>
                         </div>
                         <div className="dir-mvv-col">
-                            <span className="dir-eyebrow">Vision</span>
+                            <span
+                                className="v-icon-tile is-sm"
+                                data-workspace="operations"
+                            >
+                                <Eye size={20} aria-hidden="true" />
+                            </span>
+                            <h2>
+                                {t('Vision')}{' '}
+                                <HelpTip label={t('Vision')}>
+                                    {t(
+                                        'What success looks like at the end of this multi-year plan.',
+                                    )}
+                                </HelpTip>
+                            </h2>
                             <p>
                                 {plan.vision ||
-                                    'Add a vision statement in Edit plan.'}
+                                    t('Add a vision statement in Edit plan.')}
                             </p>
                         </div>
                         <div className="dir-mvv-col">
-                            <span className="dir-eyebrow">Core values</span>
+                            <span
+                                className="v-icon-tile is-sm"
+                                data-workspace="operations"
+                            >
+                                <Gem size={20} aria-hidden="true" />
+                            </span>
+                            <h2>{t('Core values')}</h2>
                             <div className="dir-pills">
                                 {plan.values.map((v) => (
                                     <span key={v} className="dir-badge">
@@ -535,8 +809,8 @@ export function StrategyMapSection({
                     min={38}
                     max={72}
                     stackBelow={760}
-                    startLabel="Strategy map"
-                    endLabel="Objective"
+                    startLabel={t('Strategy map')}
+                    endLabel={t('Objective')}
                     start={mapCanvas}
                     end={
                         <OkrDetailPanel
@@ -557,21 +831,21 @@ export function StrategyMapSection({
                     <button
                         type="button"
                         className="dir-backdrop"
-                        aria-label="Close links dialog"
+                        aria-label={t('Close links dialog')}
                         onClick={() => setLinkOpen(false)}
                     />
                     <div
                         className="dir-dialog"
                         role="dialog"
                         aria-modal="true"
-                        aria-label="Manage cause and effect links"
+                        aria-label={t('Manage cause and effect links')}
                     >
                         <header className="dir-dialog-head">
-                            <h2>Cause and effect links</h2>
+                            <h2>{t('Cause and effect links')}</h2>
                             <Button
                                 variant="icon"
                                 size="sm"
-                                aria-label="Close"
+                                aria-label={t('Close')}
                                 onClick={() => setLinkOpen(false)}
                             >
                                 <X size={15} />
@@ -579,50 +853,52 @@ export function StrategyMapSection({
                         </header>
                         <form className="dir-form" onSubmit={addLink}>
                             <div className="dir-field">
-                                <span>Driver (contributes from)</span>
+                                <span>{t('Driver (contributes from)')}</span>
                                 <Combobox
-                                    label="Driver objective"
+                                    label={t('Driver objective')}
                                     value={fromId}
                                     options={[
                                         {
                                             value: '',
-                                            label: 'Choose objective',
+                                            label: t('Choose objective'),
                                         },
                                         ...data.objectives.map((o) => ({
                                             value: String(o.id),
-                                            label: `${o.title} (${o.perspectiveName})`,
+                                            label: `${o.title} (${perspectiveLabel(data.perspectives.find((p) => p.id === o.perspectiveId)?.code ?? '', o.perspectiveName, t)})`,
                                         })),
                                     ]}
                                     onChange={setFromId}
                                 />
                             </div>
                             <div className="dir-field">
-                                <span>Outcome (contributes to)</span>
+                                <span>{t('Outcome (contributes to)')}</span>
                                 <Combobox
-                                    label="Outcome objective"
+                                    label={t('Outcome objective')}
                                     value={toId}
                                     options={[
                                         {
                                             value: '',
-                                            label: 'Choose objective',
+                                            label: t('Choose objective'),
                                         },
                                         ...data.objectives.map((o) => ({
                                             value: String(o.id),
-                                            label: `${o.title} (${o.perspectiveName})`,
+                                            label: `${o.title} (${perspectiveLabel(data.perspectives.find((p) => p.id === o.perspectiveId)?.code ?? '', o.perspectiveName, t)})`,
                                         })),
                                     ]}
                                     onChange={setToId}
                                 />
                             </div>
                             <label className="dir-field">
-                                How does it contribute?
+                                {t('How does it contribute?')}
                                 <input
                                     className="dir-input"
                                     value={linkLabel}
                                     onChange={(e) =>
                                         setLinkLabel(e.target.value)
                                     }
-                                    placeholder="e.g. Faster releases raise partner renewals"
+                                    placeholder={t(
+                                        'e.g. Faster releases raise partner renewals',
+                                    )}
                                 />
                             </label>
                             <Button
@@ -630,27 +906,27 @@ export function StrategyMapSection({
                                 variant="primary"
                                 disabled={!fromId || !toId}
                             >
-                                <Plus size={14} /> Add link
+                                <Plus size={14} /> {t('Add link')}
                             </Button>
                         </form>
                         <div className="dir-divider" role="presentation" />
                         <div className="dir-feed">
                             {data.objectiveLinks.map((lnk) => {
-                                const fromObj = data.objectives.find(
-                                    (o) => o.id === lnk.fromId,
-                                );
-                                const toObj = data.objectives.find(
-                                    (o) => o.id === lnk.toId,
-                                );
                                 return (
                                     <div key={lnk.id} className="dir-feed-row">
                                         <div className="dir-feed-main">
                                             <strong>
-                                                {fromObj?.title ??
-                                                    `Objective ${lnk.fromId}`}{' '}
-                                                contributes to{' '}
-                                                {toObj?.title ??
-                                                    `Objective ${lnk.toId}`}
+                                                {t(
+                                                    ':driver contributes to :outcome',
+                                                    {
+                                                        driver: objectiveName(
+                                                            lnk.fromId,
+                                                        ),
+                                                        outcome: objectiveName(
+                                                            lnk.toId,
+                                                        ),
+                                                    },
+                                                )}
                                             </strong>
                                             {lnk.label && (
                                                 <small>{lnk.label}</small>
@@ -659,7 +935,7 @@ export function StrategyMapSection({
                                         <Button
                                             variant="danger"
                                             size="sm"
-                                            aria-label="Remove link"
+                                            aria-label={t('Remove link')}
                                             onClick={() => removeLink(lnk.id)}
                                         >
                                             <Trash2 size={13} />

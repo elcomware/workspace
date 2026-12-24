@@ -1,0 +1,235 @@
+/* Strategy initiatives register and inspector: use existing shared tokens. */
+.dir-initiatives {
+    gap: 0.55rem;
+}
+.dir-initiatives .dir-initiative-record {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0.5rem;
+    align-items: center;
+    min-width: 0;
+}
+.dir-initiatives .dir-initiative-copy {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.dir-initiatives .dir-initiative-copy strong {
+    display: block;
+    line-height: 1.35;
+}
+.dir-initiatives .ew-table.ew-table table td {
+    padding: 0.48rem 0.55rem;
+}
+.dir-initiatives .ew-table.ew-table table th {
+    padding-inline: 0.55rem;
+}
+.dir-initiatives .ew-table.ew-table table td:not(.et-check, .et-action) {
+    min-width: 0;
+}
+.dir-initiatives
+    .ew-table.ew-table
+    tbody
+    tr:has(.dir-initiative-link[aria-current='true'])
+    > td {
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+.dir-initiative-detail {
+    padding: 0.65rem;
+    gap: 0.55rem;
+    container-type: inline-size;
+}
+.dir-initiative-detail .v-panel-head h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    overflow-wrap: anywhere;
+}
+.dir-initiative-detail .dir-initiative-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-well);
+}
+.dir-initiative-metrics .dir-stat-mini {
+    padding: 0.45rem 0.55rem;
+}
+.dir-initiative-metrics .dir-stat-mini + .dir-stat-mini {
+    border-inline-start: 1px solid var(--rule);
+}
+.dir-initiative-metrics .dir-stat-mini strong {
+    font-size: var(--fs-lg);
+}
+.dir-initiative-project .dir-eyebrow {
+    color: var(--ink);
+    font-weight: 600;
+}
+.dir-initiative-project .dir-kr-head {
+    align-items: center;
+    flex-wrap: wrap;
+}
+.dir-initiative-project-meter {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+.dir-initiative-project-meter .vz-segs {
+    flex: 1;
+}
+.dir-initiative-budget {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 0.55rem;
+    align-items: center;
+}
+.dir-initiative-amount {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    align-items: baseline;
+}
+.dir-initiative-dates {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding-inline-start: 0.55rem;
+    border-inline-start: 1px solid var(--rule);
+}
+.dir-initiative-dates svg {
+    flex: none;
+    color: var(--quiet);
+}
+.dir-initiative-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+}
+.dir-initiative-fields > .dir-form-row {
+    display: contents;
+}
+.dir-initiative-fields > .dir-initiative-wide,
+.dir-initiative-fields > .dir-initiative-actions {
+    grid-column: 1/-1;
+}
+.dir-initiative-actions {
+    justify-content: flex-end;
+    padding-block-start: 0.3rem;
+}
+@container (max-width: 360px) {
+    .dir-initiative-detail .dir-initiative-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .dir-initiative-metrics .dir-stat-mini:nth-child(3) {
+        border-inline-start: 0;
+    }
+    .dir-initiative-metrics .dir-stat-mini:nth-child(n + 3) {
+        border-block-start: 1px solid var(--rule);
+    }
+    .dir-initiative-budget,
+    .dir-initiative-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .dir-initiative-dates {
+        padding-inline-start: 0;
+        padding-block-start: 0.45rem;
+        border-inline-start: 0;
+        border-block-start: 1px solid var(--rule);
+    }
+}
+
+.dir-initiative-detail {
+    position: static;
+    max-height: none;
+    overflow: visible;
+}
+.dir-initiative-detail > .v-panel-head.v-card-heading {
+    padding: 0.4rem 0.55rem;
+    min-height: 0;
+}
+.dir-initiative-detail .dir-initiative-project,
+.dir-initiative-detail .dir-initiative-budget {
+    padding: 0.45rem 0.55rem;
+}
+.dir-initiative-fields {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-areas:
+        'title title owner owner'
+        'description description project project'
+        'objective objective status status'
+        'progress progress health health'
+        'budget spent start end'
+        'value value effort effort'
+        'actions actions actions actions';
+}
+.dir-initiative-field-title {
+    grid-area: title;
+}
+.dir-initiative-field-description {
+    grid-area: description;
+}
+.dir-initiative-field-project {
+    grid-area: project;
+}
+.dir-initiative-field-owner {
+    grid-area: owner;
+}
+.dir-initiative-field-objective {
+    grid-area: objective;
+}
+.dir-initiative-field-status {
+    grid-area: status;
+}
+.dir-initiative-field-health {
+    grid-area: health;
+}
+.dir-initiative-field-progress {
+    grid-area: progress;
+}
+.dir-initiative-field-budget {
+    grid-area: budget;
+}
+.dir-initiative-field-spent {
+    grid-area: spent;
+}
+.dir-initiative-field-start {
+    grid-area: start;
+}
+.dir-initiative-field-end {
+    grid-area: end;
+}
+.dir-initiative-field-value {
+    grid-area: value;
+}
+.dir-initiative-field-effort {
+    grid-area: effort;
+}
+.dir-initiative-fields > .dir-initiative-actions {
+    grid-area: actions;
+}
+.dir-initiative-fields .dir-field {
+    min-width: 0;
+}
+@container (max-width: 34rem) {
+    .dir-initiative-fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-areas:
+            'title owner'
+            'description project'
+            'objective status'
+            'progress health'
+            'budget spent'
+            'start end'
+            'value effort'
+            'actions actions';
+    }
+}
+@container (max-width: 23rem) {
+    .dir-initiative-fields {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: 'title' 'owner' 'description' 'project' 'objective' 'status' 'progress' 'health' 'budget' 'spent' 'start' 'end' 'value' 'effort' 'actions';
+    }
+}
+.dir-root .dir-initiative-detail.dir-side {
+    position: static;
+    max-height: none;
+    overflow: visible;
+}

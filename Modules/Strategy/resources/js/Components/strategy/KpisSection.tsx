@@ -1,3 +1,4 @@
+import '@Modules/Strategy/resources/css/strategy-kpis.css';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { router } from '@inertiajs/react';
@@ -67,10 +68,25 @@ export function KpisSection({
             render: (r) => (
                 <button
                     type="button"
-                    className="dt-link"
+                    className="dt-link dir-kpi-select"
+                    aria-pressed={selected?.id === r.rawId}
                     onClick={() => onSelectId(r.rawId)}
                 >
-                    <strong>{r.name}</strong>
+                    <span className="dir-kpi-name">
+                        <span
+                            className="v-icon-tile is-sm"
+                            data-workspace={
+                                r.status === 'off_track'
+                                    ? 'sales'
+                                    : r.status === 'at_risk'
+                                      ? 'operations'
+                                      : 'delivery'
+                            }
+                        >
+                            <ChartLine size={15} aria-hidden="true" />
+                        </span>
+                        <strong>{r.name}</strong>
+                    </span>
                     <span className="dir-cell-sub">
                         <PersonAvatar
                             id={r.ownerId ?? undefined}
@@ -198,6 +214,7 @@ export function KpisSection({
                         'dir-mobile-card' +
                         (selected?.id === k.id ? ' is-active' : '')
                     }
+                    aria-pressed={selected?.id === k.id}
                     onClick={() => onSelectId(k.id)}
                 >
                     <div className="dir-mobile-card-top">
@@ -224,7 +241,7 @@ export function KpisSection({
     );
 
     return (
-        <div className="dir-stack">
+        <div className="dir-stack dir-kpi-workbench">
             <div className="dir-toolbar">
                 <div className="dir-row-actions">
                     <Segmented
@@ -255,7 +272,7 @@ export function KpisSection({
 
             <SplitPane
                 id="direction-kpis"
-                defaultSize={58}
+                defaultSize={50}
                 min={36}
                 max={70}
                 stackBelow={760}
@@ -267,7 +284,8 @@ export function KpisSection({
                             <div className="dir-desktop-table">
                                 <DataTable<KpiRow>
                                     id="direction-kpis-table-v2"
-                                    title={t('Indicators')}
+                                    title={t('Indicator library')}
+                                    pageSize={10}
                                     rows={rows}
                                     columns={columns}
                                     empty={t(
