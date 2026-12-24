@@ -432,6 +432,28 @@ function NewPage({
                     );
                 }}
             >
+                {!all.some((item) => item.path === '/privacy') && (
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => {
+                            setTitle('Privacy policy');
+                            setFrench('Politique de confidentialité');
+                            setSlug('privacy');
+                            setStart('text');
+                            setError('');
+                        }}
+                    >
+                        {t('Privacy policy starter')}
+                    </Button>
+                )}
+                {path === 'privacy' && (
+                    <p>
+                        {t(
+                            'Publish this page to update the public privacy policy. Its search description is also shown in the privacy dialog.',
+                        )}
+                    </p>
+                )}
                 <label>
                     {t('Page title')}
                     <input

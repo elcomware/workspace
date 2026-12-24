@@ -15,6 +15,13 @@ import { defaultMenus, type PublicContact } from '../lib/menus';
 import type { Lang } from '../lib/model';
 import { Glyph } from './Glyph';
 import { Directory } from './Directory';
+import { PrivacyControl } from './PrivacyControl';
+import {
+    readPublicTheme,
+    readPrivacyPreferences,
+    rememberPublicTheme,
+    type PrivacyPreferences,
+} from '../lib/privacy';
 
 // Port of the prototype's layouts/Site.astro and site/directoryClient.ts:
 // masthead with mega menus, locale picker, theme switch, mobile menu, quick
@@ -50,17 +57,13 @@ export function pairedPath(path: string, code: Lang) {
 }
 
 function readTheme(): 'light' | 'dark' {
+    const fallback =
+        document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
     try {
-        const stored = localStorage.getItem('ew-theme-v2');
-
-        if (stored === 'dark' || stored === 'light') {
-            return stored;
-        }
+        return readPublicTheme(window.localStorage, fallback);
     } catch {
-        /* Fall back to the server appearance. */
+        return fallback;
     }
-
-    return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
 }
 
 function LocalePicker({ lang, path }: { lang: Lang; path: string }) {
@@ -140,13 +143,6 @@ function LocalePicker({ lang, path }: { lang: Lang; path: string }) {
                             dir="ltr"
                             href={target(c.id)}
                             aria-current={c.id === lang ? 'true' : undefined}
-                            onClick={() => {
-                                try {
-                                    localStorage.setItem('ew-locale', c.id);
-                                } catch {
-                                    /* The URL carries the language. */
-                                }
-                            }}
                         >
                             {c.label}
                         </a>
@@ -173,6 +169,8 @@ export function SiteLayout({
     const row = useRef<HTMLDivElement>(null);
     const toggle = useRef<HTMLButtonElement>(null);
     const [theme, setTheme] = useState<'light' | 'dark'>('light');
+    const [privacyChoice, setPrivacyChoice] =
+        useState<PrivacyPreferences | null>(null);
     const [menuOpen, setMenuOpen] = useState(false);
     const [passed, setPassed] = useState(false);
     const [compact, setCompact] = useState(false);
@@ -314,7 +312,12 @@ export function SiteLayout({
         setTheme(next);
 
         try {
-            localStorage.setItem('ew-theme-v2', next);
+            if (
+                privacyChoice?.rememberAppearance ??
+                readPrivacyPreferences(window.localStorage).rememberAppearance
+            ) {
+                rememberPublicTheme(window.localStorage, next);
+            }
         } catch {
             /* The choice lasts for this page. */
         }
@@ -531,6 +534,11 @@ export function SiteLayout({
                         config={config}
                     />
                 </footer>
+                <PrivacyControl
+                    lang={lang}
+                    theme={theme}
+                    onPreferenceChange={setPrivacyChoice}
+                />
             </>
         </>
     );
