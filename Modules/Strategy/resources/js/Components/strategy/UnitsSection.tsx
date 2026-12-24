@@ -195,7 +195,7 @@ export function UnitsSection({
                     <p className="dir-units-breadcrumb">
                         {t('Direction')} / {t('Business units')}
                     </p>
-                    <h1>{t('Business units')}</h1>
+                    <h1 className="sr-only">{t('Business units')}</h1>
                     <p className="dir-units-subtitle">
                         {tc(
                             ':count unit in the organisation|:count units in the organisation',
@@ -205,7 +205,7 @@ export function UnitsSection({
                 </div>
                 <Link
                     href={`/work/${orgSlug}/access?view=units`}
-                    className="v-button v-secondary"
+                    className="v-button v-secondary v-size-sm"
                 >
                     <Settings size={16} aria-hidden="true" />{' '}
                     {t('Manage units')}

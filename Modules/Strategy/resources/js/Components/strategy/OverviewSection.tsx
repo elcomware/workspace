@@ -776,6 +776,54 @@ export function OverviewSection({
                                 ))}
                         </Panel>
                     )}
+                    {onTrackObjectives.length > 0 && (
+                        <Panel
+                            className="dir-overview-ontrack"
+                            title={t('On track objectives')}
+                            actions={
+                                <Link
+                                    className="dir-link"
+                                    href={linkTo('okrs')}
+                                >
+                                    {t('Show all :count', {
+                                        count: formatter.number(
+                                            onTrackObjectives.length,
+                                        ),
+                                    })}
+                                </Link>
+                            }
+                        >
+                            <div className="dir-feed">
+                                {onTrackObjectives.slice(0, 2).map((obj) => (
+                                    <button
+                                        key={obj.id}
+                                        type="button"
+                                        className="dir-feed-row"
+                                        onClick={() =>
+                                            onOpenRecord('okrs', obj.id)
+                                        }
+                                    >
+                                        <PersonAvatar
+                                            id={obj.ownerId}
+                                            name={obj.ownerName}
+                                            size={24}
+                                        />
+                                        <div className="dir-feed-main">
+                                            <strong>{obj.title}</strong>
+                                            <small className="dir-num">
+                                                {t(':progress complete', {
+                                                    progress: formatter.percent(
+                                                        obj.progress / 100,
+                                                    ),
+                                                })}
+                                            </small>
+                                        </div>
+                                        <StatusPill status={obj.status} />
+                                    </button>
+                                ))}
+                            </div>
+                        </Panel>
+                    )}
                 </div>
             </div>
             {plan && (plan.mission || plan.vision) && (
@@ -820,37 +868,6 @@ export function OverviewSection({
                                 </div>
                             </div>
                         )}
-                    </div>
-                </Panel>
-            )}
-            {onTrackObjectives.length > 0 && (
-                <Panel title={t('On track objectives')}>
-                    <div className="dir-feed">
-                        {onTrackObjectives.slice(0, 4).map((obj) => (
-                            <button
-                                key={obj.id}
-                                type="button"
-                                className="dir-feed-row"
-                                onClick={() => onOpenRecord('okrs', obj.id)}
-                            >
-                                <PersonAvatar
-                                    id={obj.ownerId}
-                                    name={obj.ownerName}
-                                    size={24}
-                                />
-                                <div className="dir-feed-main">
-                                    <strong>{obj.title}</strong>
-                                    <small className="dir-num">
-                                        {t(':progress complete', {
-                                            progress: formatter.percent(
-                                                obj.progress / 100,
-                                            ),
-                                        })}
-                                    </small>
-                                </div>
-                                <StatusPill status={obj.status} />
-                            </button>
-                        ))}
                     </div>
                 </Panel>
             )}

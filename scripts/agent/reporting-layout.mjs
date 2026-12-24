@@ -32,6 +32,10 @@ try {
         await lang.click();
     if ((await menu.getAttribute('aria-expanded')) === 'true')
         await menu.click();
+    await page.waitForFunction(() =>
+        document.documentElement.lang.startsWith('en'),
+    );
+    await page.evaluate(() => document.fonts.ready);
     const sections = {
         metrics: page.locator('.rep-metrics'),
         sales: page.locator('section').filter({

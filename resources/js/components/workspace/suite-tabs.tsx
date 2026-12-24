@@ -1,4 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
+import { useId } from 'react';
+import { TabList } from '@/components/design-system/TabList';
 
 export type SuiteTabItem<T extends string> = {
     id: T;
@@ -20,33 +22,15 @@ export function SuiteTabs<T extends string>({
     value,
     onChange,
 }: Props<T>) {
+    const id = useId();
     return (
-        <div
-            role="tablist"
-            aria-label={label}
+        <TabList
+            id={id}
             className="suite-tabs ws-view-strip"
-        >
-            {items.map((item) => {
-                const Icon = item.icon;
-                const active = item.id === value;
-                return (
-                    <button
-                        key={item.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        onClick={() => onChange(item.id)}
-                    >
-                        {Icon && <Icon aria-hidden className="size-4" />}
-                        <span>{item.label}</span>
-                        {item.badge !== undefined && (
-                            <span className="ew-pill py-0 text-[11px]">
-                                {item.badge}
-                            </span>
-                        )}
-                    </button>
-                );
-            })}
-        </div>
+            label={label}
+            items={items}
+            value={value}
+            onChange={onChange}
+        />
     );
 }

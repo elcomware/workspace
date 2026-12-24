@@ -463,3 +463,23 @@
 .dir-units-completion .vz-segs-continuous {
     block-size: 0.45rem;
 }
+
+/* Breadcrumb supplies the page name; keep the unit count and action in one line. */
+.dir-units {
+    gap: 0.65rem;
+}
+.dir-units-heading {
+    padding-block: 0;
+}
+.dir-units-heading-copy {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+.dir-units-breadcrumb {
+    margin: 0;
+}
+.dir-units-subtitle {
+    font-size: var(--fs-sm);
+}

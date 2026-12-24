@@ -126,8 +126,8 @@ export default function LegalEntitiesIndex({
                     </BreadcrumbList>
                 </Breadcrumb>
                 <div className="le-head-title">
-                    <h1>{t('Legal entities')}</h1>
-                    <Button variant="primary" onClick={openCreate}>
+                    <h1 className="sr-only">{t('Legal entities')}</h1>
+                    <Button variant="primary" size="sm" onClick={openCreate}>
                         <Plus size={15} />
                         {t('Add entity')}
                     </Button>
@@ -141,7 +141,7 @@ export default function LegalEntitiesIndex({
                             'No legal entities yet. Add the first entity to set its country, currency and rules pack.',
                         )}
                     </p>
-                    <Button variant="primary" onClick={openCreate}>
+                    <Button variant="primary" size="sm" onClick={openCreate}>
                         <Plus size={15} />
                         {t('Add entity')}
                     </Button>

@@ -45,7 +45,7 @@ await test('approved visual hierarchy uses an unboxed page heading, organisation
     assert.match(source, /className="dir-units-selected-title"/);
     assert.match(source, /<h2>\{selected.name\}<\/h2>/);
     assert.match(source, /<SegmentMeter\s+continuous/);
-    assert.match(css, /\.dir-units-heading h1\s*\{[^}]*var\(--fs-3xl\)/);
+    assert.match(source, /<h1 className="sr-only">/);
     assert.match(
         css,
         /\.dir-units \.dir-units-record\s*\{[^}]*box-shadow:\s*none/,

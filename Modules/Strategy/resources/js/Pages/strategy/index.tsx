@@ -283,10 +283,10 @@ export default function StrategyIndex({
                             <span className="dir-heading-context">
                                 {t('Direction')} / {t('Strategy')}
                             </span>
-                            <h1>{t('Strategy')}</h1>
+                            <h1 className="sr-only">{t('Strategy')}</h1>
                             {planSwitcher}
                             {activePlan && (
-                                <span className="dir-badge">
+                                <span className="dir-plan-meta">
                                     {activePlan.start}–{activePlan.end} ·{' '}
                                     {APPROACH_LABELS[activePlan.approach]
                                         ? t(
@@ -298,7 +298,7 @@ export default function StrategyIndex({
                                 </span>
                             )}
                             {activePlan && section !== 'overview' && (
-                                <span className="dir-badge is-accent dir-num">
+                                <span className="dir-plan-meta dir-num">
                                     {t('Year :year of :total', {
                                         year: yearIndex,
                                         total: totalYears,

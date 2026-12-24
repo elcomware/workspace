@@ -91,14 +91,13 @@ export default function ReportingIndex({
         <>
             <Head title={`${t('Reporting')} — ${organization.name}`} />
             <div className="rep-page" data-workspace="direction">
-                <div className="rep-breadcrumb">
-                    {t('Direction')} / {t('Reporting')}
-                </div>
                 <div className="rep-heading">
-                    <div>
-                        <h2>{t('Reporting')}</h2>
+                    <div className="rep-heading-copy">
+                        <div className="rep-breadcrumb">
+                            {t('Direction')} / {t('Reporting')}
+                        </div>
+                        <h1 className="sr-only">{t('Reporting')}</h1>
                         <p>
-                            {t('Portfolio overview')}{' '}
                             <HelpTip label={t('Portfolio overview')}>
                                 {links.finance
                                     ? t(
@@ -111,13 +110,14 @@ export default function ReportingIndex({
                         </p>
                     </div>
                     <div className="rep-actions">
-                        <Button onClick={download}>
+                        <Button size="sm" onClick={download}>
                             <Download size={16} aria-hidden="true" />
                             {t('Export projects CSV')}
                         </Button>
                         {links.documents && (
                             <Button
                                 variant="primary"
+                                size="sm"
                                 onClick={() => go('documents')}
                             >
                                 <FileText size={16} aria-hidden="true" />

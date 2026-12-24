@@ -10,6 +10,7 @@ import {
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import './workspace-nav.css';
+import { TabList } from './TabList';
 
 export type WorkspaceItem = {
     label: string;
@@ -259,6 +260,45 @@ export function WorkspaceNav({
             showName={horizontal}
         />
     ) : null;
+    const tabId = useId();
+    if (horizontal) {
+        const views = items.concat(footer);
+        const selected = active ?? views[0]?.href ?? '';
+        return (
+            <div
+                className="wn-layout"
+                data-collapsed={false}
+                data-orientation="horizontal"
+            >
+                {horizontalHeader?.(planSwitcher)}
+                <div className="ew-tab-frame">
+                    <TabList
+                        id={tabId}
+                        label={label}
+                        items={views.map((item) => ({
+                            id: item.href,
+                            href: item.href,
+                            label: item.label,
+                            icon: item.icon,
+                            badge: item.count,
+                            panelId: tabId + '-panel',
+                        }))}
+                        value={selected}
+                        attached
+                        currentPage
+                    />
+                    <div
+                        id={tabId + '-panel'}
+                        role="tabpanel"
+                        aria-labelledby={tabId + '-tab-' + selected}
+                        className="wn-content ew-tab-panel"
+                    >
+                        {children}
+                    </div>
+                </div>
+            </div>
+        );
+    }
     const Collapse = collapsed ? PanelLeftOpen : PanelLeftClose;
     const action = collapsed ? 'Expand navigation' : 'Collapse navigation';
     function render({ label, href, active, count, icon: Icon }: WorkspaceItem) {
@@ -280,35 +320,32 @@ export function WorkspaceNav({
     return (
         <div
             className="wn-layout"
-            data-collapsed={collapsed && !horizontal}
-            data-orientation={horizontal ? 'horizontal' : 'rail'}
+            data-collapsed={collapsed}
+            data-orientation="rail"
         >
-            {horizontalHeader?.(planSwitcher)}
             <nav className="wn-rail" aria-label={label}>
-                {!horizontal && (
-                    <div className="wn-top">
-                        {planSwitcher}
-                        <button
-                            type="button"
-                            className="wn-collapse"
-                            title={action}
-                            aria-label={action}
-                            onClick={() => {
-                                setCollapsed(!collapsed);
-                                try {
-                                    localStorage.setItem(
-                                        storageKey,
-                                        collapsed ? '0' : '1',
-                                    );
-                                } catch {
-                                    // Keep the current navigation usable without storage.
-                                }
-                            }}
-                        >
-                            <Collapse size={16} />
-                        </button>
-                    </div>
-                )}
+                <div className="wn-top">
+                    {planSwitcher}
+                    <button
+                        type="button"
+                        className="wn-collapse"
+                        title={action}
+                        aria-label={action}
+                        onClick={() => {
+                            setCollapsed(!collapsed);
+                            try {
+                                localStorage.setItem(
+                                    storageKey,
+                                    collapsed ? '0' : '1',
+                                );
+                            } catch {
+                                // Keep the current navigation usable without storage.
+                            }
+                        }}
+                    >
+                        <Collapse size={16} />
+                    </button>
+                </div>
                 {tools}
                 <div className="wn-links" ref={links}>
                     {items.map(render)}

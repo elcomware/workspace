@@ -1802,3 +1802,40 @@ button.dir-feed-row:hover {
 .dir-overview .dir-persp-row .vz-segs-continuous {
     block-size: 0.65rem;
 }
+
+/* One context line, no duplicated headline or tiny decorative period badge. */
+.dir-page-head-horizontal {
+    padding: 0;
+}
+.dir-page-head-horizontal .dir-head-title {
+    flex: 1 1 32rem;
+    align-items: center;
+}
+.dir-page-head-horizontal .dir-heading-context {
+    flex-basis: auto;
+    margin: 0;
+    font-size: var(--fs-sm);
+    color: var(--quiet);
+}
+.dir-plan-meta {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--control-h);
+    font-size: var(--fs-sm);
+    color: var(--quiet);
+    overflow-wrap: anywhere;
+}
+.dir-overview .dir-overview-ontrack .dir-feed-row {
+    padding-block: 0.25rem;
+}
+.dir-overview .dir-persp-row {
+    padding-block: 0.25rem;
+}
+.dir-overview .dir-persp-name small {
+    font-size: var(--fs-xs);
+}
+@container direction-overview (max-width: 47.99rem) {
+    .dir-overview .dir-overview-ontrack {
+        order: 7;
+    }
+}

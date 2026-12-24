@@ -32,7 +32,7 @@ await test('overview keeps the watchlist and perspectives in the metrics column,
 await test('Strategy uses the shared horizontal contextual navigation and the primary plan selector', () => {
     assert.match(page, /<WorkspaceNav[\s\S]*?horizontalHeader=/);
     assert.match(page, /\{planSwitcher\}/);
-    assert.match(page, /<h1>\{t\('Strategy'\)\}<\/h1>/);
+    assert.match(page, /<h1 className="sr-only">\{t\('Strategy'\)\}<\/h1>/);
 });
 await test('overview matches the approved composition with continuous metrics, structured risk columns, and flat activity rows', () => {
     assert.match(overview, /dir-watch-heading/);
@@ -42,5 +42,23 @@ await test('overview matches the approved composition with continuous metrics, s
     assert.match(
         page,
         /<header className="dir-page-head dir-page-head-horizontal">/,
+    );
+});
+
+await test('shared tabs attach their selected content and the existing on-track preview fills the right column', () => {
+    const tabs = read('resources/js/components/design-system/TabList.tsx');
+    const nav = read('resources/js/components/design-system/WorkspaceNav.tsx');
+    assert.match(tabs, /role="tablist"/);
+    assert.match(tabs, /aria-selected/);
+    assert.match(tabs, /ArrowRight/);
+    assert.match(nav, /<TabList/);
+    assert.match(nav, /role="tabpanel"/);
+    assert.match(nav, /className="ew-tab-frame"/);
+    assert.match(page, /className="dir-plan-meta"/);
+    const onTrack = overview.indexOf('className="dir-overview-ontrack"');
+    const mission = overview.indexOf("t('Mission and vision')");
+    assert.ok(
+        onTrack > overview.indexOf('className="dir-overview-side"') &&
+            onTrack < mission,
     );
 });

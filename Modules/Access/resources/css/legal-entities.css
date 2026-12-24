@@ -470,3 +470,11 @@
 .le-readonly .vc-control {
     width: auto;
 }
+
+.le-page-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}

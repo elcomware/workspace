@@ -126,7 +126,7 @@ try {
                         assert.equal(
                             await screen
                                 .locator(
-                                    '[data-orientation="horizontal"] > nav [aria-current=page]',
+                                    '[data-orientation="horizontal"] [role=tablist] [aria-current=page]',
                                 )
                                 .count(),
                             1,

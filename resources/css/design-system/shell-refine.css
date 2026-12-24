@@ -292,14 +292,24 @@ html:not([data-theme='light']) .ws-logo .ws-brand img {
     }
 }
 
-/* Shared workspace hierarchy: quiet navigation groups, precise selected state,
-   and a clear headline instead of a long horizontal raised divider. */
+/* Quiet chiselled group separators and nested destinations; no selected edge bar. */
 @media screen {
     html .ws-root .ws-group + .ws-group {
         border-top: 0;
-        box-shadow: none;
-        margin-top: 7px;
-        padding-top: 0;
+        box-shadow: var(--cut-top);
+        margin-top: 4px;
+        padding-top: 3px;
+    }
+    html .ws-root .ws-group[data-grouped='true'] > .ws-group-links {
+        margin-inline-start: 0.85rem;
+    }
+    @media (min-width: 961px) {
+        html
+            .ws-root.ws-compact
+            .ws-group[data-grouped='true']
+            > .ws-group-links {
+            margin-inline-start: 0;
+        }
     }
     html .ws-root .ws-group-toggle {
         font-size: var(--fs-xs);
