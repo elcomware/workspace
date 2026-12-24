@@ -8,7 +8,7 @@ import { useT } from '@/lib/i18n';
 import { Head, Link, router } from '@inertiajs/react';
 import { ChevronLeft, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import '../../../css/strategy.css';
+import '@Modules/Strategy/resources/css/strategy.css';
 
 const pillars = ['people', 'process', 'purpose'] as const;
 type Pillar = (typeof pillars)[number];

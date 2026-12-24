@@ -13,7 +13,7 @@ import {
     ManagementReportActions,
     ManagementReportPrintHeader,
 } from './ManagementReportPrint';
-import '../../../css/income-statement.css';
+import '@Modules/Finance/resources/css/income-statement.css';
 
 type Period = { from: string; to: string };
 type Amounts = { current: string; prior: string; variance: string };

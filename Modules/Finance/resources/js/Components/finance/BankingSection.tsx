@@ -1,4 +1,4 @@
-import '../../../css/posted-cash-position.css';
+import '@Modules/Finance/resources/css/posted-cash-position.css';
 import { Link } from '@inertiajs/react';
 import { Link2, Scale, Unlink2, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';

@@ -9,7 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { field } from '@/lib/form';
 import { useT } from '@/lib/i18n';
 import { financeUrl } from './books';
-import '../../../css/income-statement.css';
+import '@Modules/Finance/resources/css/income-statement.css';
 
 import { BridgeAmounts } from './PostedCashBridgeAmounts';
 import {

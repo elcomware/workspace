@@ -16,7 +16,7 @@ import { date } from '../delivery/desk-model';
 import { Panel } from './Panel';
 import { fields, path, query, url } from './model';
 import type { Data, Entry, Props } from './model';
-import '../../../css/registers.css';
+import '@Modules/Delivery/resources/css/registers.css';
 export default function Registers(p: Props) {
     const formatter = useFormat();
     const d = p.registers as Data;

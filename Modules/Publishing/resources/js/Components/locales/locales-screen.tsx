@@ -1,5 +1,5 @@
 import { router, usePage } from '@inertiajs/react';
-import '../../../css/locales.css';
+import '@Modules/Publishing/resources/css/locales.css';
 import {
     ArrowUpRight,
     Check,

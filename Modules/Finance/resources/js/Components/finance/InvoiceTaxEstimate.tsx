@@ -18,7 +18,7 @@ import {
     type Treatment,
 } from './ReviewedTaxEstimate';
 import { createPortal } from 'react-dom';
-import '../../../css/invoice-tax-estimate.css';
+import '@Modules/Finance/resources/css/invoice-tax-estimate.css';
 
 type Provenance = 'synthetic' | 'unverified';
 type Policy = {

@@ -21,7 +21,7 @@ import {
     WorkspaceNav,
     type WorkspaceItem,
 } from '@/components/v11/WorkspaceNav';
-import '../../../css/strategy.css';
+import '@Modules/Strategy/resources/css/strategy.css';
 import { AnnualPlanSection } from '../../Components/strategy/AnnualPlanSection';
 import { InitiativesSection } from '../../Components/strategy/InitiativesSection';
 import { KpisSection } from '../../Components/strategy/KpisSection';

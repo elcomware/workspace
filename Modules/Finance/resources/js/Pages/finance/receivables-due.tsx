@@ -4,7 +4,7 @@ import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
-import '../../../css/books.css';
+import '@Modules/Finance/resources/css/books.css';
 
 type Props = {
     organization: string;

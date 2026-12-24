@@ -18,7 +18,7 @@ import { Calendar, monthStart } from './Calendar';
 import { Workload } from './Workload';
 import { Sprint } from './Sprint';
 import { TaskPanel } from './TaskPanel';
-import '../../../css/work.css';
+import '@Modules/Delivery/resources/css/work.css';
 const layouts = {
     list: List,
     board: Board,

@@ -7,7 +7,7 @@ import {
 } from './components/SiteLayout';
 import { pageMeta } from './content/titles';
 import { editorial } from './lib/editorial';
-import '../../../css/v11/site/studio.css';
+import '@styles/v11/site/studio.css';
 import './concepts.css';
 import { siteImage, slotImg } from '@/lib/media-slots';
 function Studio({ lang }: Pick<SitePageProps, 'lang'>) {

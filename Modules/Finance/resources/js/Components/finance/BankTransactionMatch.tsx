@@ -6,7 +6,7 @@ import { Panel } from '@/components/v11/Panel';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { financeUrl } from './books';
-import '../../../css/bank-transaction-match.css';
+import '@Modules/Finance/resources/css/bank-transaction-match.css';
 
 export type BankMatchRow = {
     id: number;

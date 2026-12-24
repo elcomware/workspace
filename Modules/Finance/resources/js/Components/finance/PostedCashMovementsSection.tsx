@@ -17,7 +17,7 @@ import {
     CurrencyReportNotice,
     type CurrencyReportIssue,
 } from './CurrencyReportNotice';
-import '../../../css/income-statement.css';
+import '@Modules/Finance/resources/css/income-statement.css';
 
 type Amounts = {
     inflow: string;

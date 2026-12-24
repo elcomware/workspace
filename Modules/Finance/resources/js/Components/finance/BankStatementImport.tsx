@@ -8,7 +8,7 @@ import { HelpTip } from '@/components/v11/HelpTip';
 import { Panel } from '@/components/v11/Panel';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
-import '../../../css/bank-statement-import.css';
+import '@Modules/Finance/resources/css/bank-statement-import.css';
 
 export type ImportBank = {
     id: number;

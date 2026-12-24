@@ -9,7 +9,7 @@ import { update } from './changes';
 import { Panel } from './Panel';
 import { ScrollTools } from './ScrollTools';
 import { path, query, states, url, type Data, type Props } from './model';
-import '../../../css/registers.css';
+import '@Modules/Delivery/resources/css/registers.css';
 
 const short: Record<string, string> = {
     '4.1': 'Charter',

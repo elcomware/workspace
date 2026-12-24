@@ -1,4 +1,4 @@
-import '../../../css/finance-reviewed-read-totals.css';
+import '@Modules/Finance/resources/css/finance-reviewed-read-totals.css';
 import { Button } from '@/components/v11/Button';
 import { useT } from '@/lib/i18n';
 import {

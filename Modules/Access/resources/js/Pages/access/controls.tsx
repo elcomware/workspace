@@ -12,7 +12,7 @@ import { HelpTip } from '@/components/v11/HelpTip';
 import { Panel } from '@/components/v11/Panel';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
-import '../../../css/controls-evidence.css';
+import '@Modules/Access/resources/css/controls-evidence.css';
 
 type Evidence = {
     state: 'recorded' | 'missing' | 'unavailable';

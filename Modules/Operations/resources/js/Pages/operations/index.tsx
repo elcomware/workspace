@@ -8,7 +8,7 @@ import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { DataTable } from '@/components/v11/DataTable';
 import { Editor, field, submit, today } from '@/components/v11/OperationsKit';
-import '../../../css/procurement.css';
+import '@Modules/Operations/resources/css/procurement.css';
 
 type Order = {
     id: number;

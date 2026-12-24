@@ -21,7 +21,7 @@ import { DataTable } from '@/components/v11/DataTable';
 import { HelpTip } from '@/components/v11/HelpTip';
 import { actionIcons } from '@/components/v11/actionIcons';
 import { RosterPreview } from './RosterPreview';
-import '../../../css/performance.css';
+import '@Modules/Performance/resources/css/performance.css';
 
 // Port of the prototype's office Reviews screen (src/office/Reviews.tsx):
 // annual reviews with objectives, evidence, three weighted reviewers,

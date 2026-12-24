@@ -1,4 +1,4 @@
-import '../../../css/pages.css';
+import '@Modules/Publishing/resources/css/pages.css';
 
 import { Head } from '@inertiajs/react';
 import { CmsScreen } from '../../Components/cms/cms-screen';

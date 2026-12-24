@@ -11,7 +11,7 @@ import {
     type SelectedTemplate,
     type TemplateSummary,
 } from './reviewTemplateTypes';
-import '../../../css/performance.css';
+import '@Modules/Performance/resources/css/performance.css';
 
 export default function ReviewTemplates({
     organization,

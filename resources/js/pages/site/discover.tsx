@@ -8,7 +8,7 @@ import {
     type SitePageProps,
 } from './components/SiteLayout';
 import { pageMeta } from './content/titles';
-import '../../../css/v11/site/discover.css';
+import '@styles/v11/site/discover.css';
 import { brandLogo, downloadRoute } from '@/lib/media-slots';
 export default function DiscoverPage({ lang, path, contact }: SitePageProps) {
     const meta = pageMeta(lang, path);

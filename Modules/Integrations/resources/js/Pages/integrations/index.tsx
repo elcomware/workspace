@@ -4,7 +4,7 @@ import { GitHubCiPanel } from '../../Components/GitHubCiPanel';
 import { HubSpotConnection } from '../../Components/HubSpotConnection';
 import { ProviderMark } from '../../Components/ProviderMark';
 import { Panel } from '@/components/v11/Panel';
-import '../../../css/ecosystem.css';
+import '@Modules/Integrations/resources/css/ecosystem.css';
 import { useT } from '@/lib/i18n';
 import { useFormat, type Formatter } from '@/lib/format';
 import { Head, Link, router, usePage } from '@inertiajs/react';

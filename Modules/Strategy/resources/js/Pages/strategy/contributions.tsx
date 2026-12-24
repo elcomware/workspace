@@ -16,7 +16,7 @@ import {
     Plus,
 } from 'lucide-react';
 import { useEffect, useState, type ComponentProps } from 'react';
-import '../../../css/strategy.css';
+import '@Modules/Strategy/resources/css/strategy.css';
 
 type View = 'mine' | 'queue' | 'all';
 type Definition = {

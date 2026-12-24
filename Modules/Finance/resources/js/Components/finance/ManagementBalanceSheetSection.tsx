@@ -16,8 +16,8 @@ import {
     ManagementReportActions,
     ManagementReportPrintHeader,
 } from './ManagementReportPrint';
-import '../../../css/income-statement.css';
-import '../../../css/management-balance-sheet.css';
+import '@Modules/Finance/resources/css/income-statement.css';
+import '@Modules/Finance/resources/css/management-balance-sheet.css';
 
 type Amounts = { current: string; prior: string; variance: string };
 type LedgerLink = {

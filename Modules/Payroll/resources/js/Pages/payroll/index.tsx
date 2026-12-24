@@ -11,7 +11,7 @@ import { HelpTip } from '@/components/v11/HelpTip';
 import { field, submit } from '@/components/v11/OperationsKit';
 import { actionIcons } from '@/components/v11/actionIcons';
 import { EstimateDesk } from '../../Components/payroll/EstimateDesk';
-import '../../../css/official-payroll.css';
+import '@Modules/Payroll/resources/css/official-payroll.css';
 
 type TrailRow = {
     by: string;

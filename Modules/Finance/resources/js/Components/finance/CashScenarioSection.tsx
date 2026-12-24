@@ -8,7 +8,7 @@ import { HelpTip } from '@/components/v11/HelpTip';
 import { Panel } from '@/components/v11/Panel';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
-import '../../../css/income-statement.css';
+import '@Modules/Finance/resources/css/income-statement.css';
 
 type Direction = 'inflow' | 'outflow';
 type Draft = {

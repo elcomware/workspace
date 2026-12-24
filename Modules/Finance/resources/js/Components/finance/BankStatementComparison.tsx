@@ -10,7 +10,7 @@ import { field } from '@/lib/form';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { financeUrl } from './books';
-import '../../../css/bank-statement-comparison.css';
+import '@Modules/Finance/resources/css/bank-statement-comparison.css';
 import { BankReconciliationPanel } from './BankReconciliationPanel';
 
 const MATCHES = {

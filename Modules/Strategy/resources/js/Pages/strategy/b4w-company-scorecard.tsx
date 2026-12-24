@@ -20,7 +20,7 @@ import {
     B4wPublicationMovement,
     type Movement,
 } from '../../Components/strategy/B4wPublicationMovement';
-import '../../../css/strategy.css';
+import '@Modules/Strategy/resources/css/strategy.css';
 
 const pillars = ['people', 'process', 'purpose'] as const;
 type Pillar = (typeof pillars)[number];

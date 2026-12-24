@@ -8,7 +8,7 @@ import {
 import { pageMeta } from './content/titles';
 import { careerText } from './lib/careersText';
 import { OpenRoles } from './components/OpenRoles';
-import '../../../css/v11/site/careers.css';
+import '@styles/v11/site/careers.css';
 import { siteImage } from '@/lib/media-slots';
 export default function CareersPage({ lang, path, contact }: SitePageProps) {
     const meta = pageMeta(lang, path);
