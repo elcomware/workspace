@@ -34,6 +34,26 @@ export default function ResourcesPage({ lang, path, contact }: SitePageProps) {
                 />
 
                 <ToolShowcase lang={lang} library />
+                <section className="resource">
+                    <div className="copy">
+                        <div className="meta">
+                            <Glyph name="file" size={20} />
+                            <p className="eyebrow">{t('Free tool')}</p>
+                        </div>
+                        <h2>{t('CV designer')}</h2>
+                        <p className="description">
+                            {t(
+                                'Create an editable CV with a local live preview, layouts and PDF printing.',
+                            )}
+                        </p>
+                        <div className="actions">
+                            <a className="btn" href={href('cv')}>
+                                <Glyph name="pen" size={19} />
+                                {t('Create your CV')}
+                            </a>
+                        </div>
+                    </div>
+                </section>
 
                 {downloads.map((file) => {
                     const item = file[lang];

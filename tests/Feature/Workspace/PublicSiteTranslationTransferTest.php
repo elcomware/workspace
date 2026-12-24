@@ -33,7 +33,7 @@ it('uses the explicit public route language and sends only its public interface 
         ->assertJsonPath('props.translations.Helping people', 'Aider chacun à')
         ->assertJsonPath('props.translations.View :role and apply', 'Voir le poste :role et postuler')
         ->assertJsonMissingPath('props.translations.Trial balance');
-    expect($public->json('props.translations'))->toHaveCount(642)
+    expect($public->json('props.translations'))->toHaveCount(697)
         ->and($public->json('props.translations')['Attach this plan to my brief'])->toBe('Joindre ce plan à ma demande')
         ->and($public->json('props.translations')['Please shorten your answers.'])->toBe('Raccourcissez vos réponses.');
     $key = collect($public->json('onceProps', []))->search(fn ($meta) => $meta['prop'] === 'translations');
@@ -87,7 +87,7 @@ REGEX, $source, $matches, PREG_SET_ORDER);
         }
     }
     $keys = array_values(array_unique($keys));
-    expect($keys)->toHaveCount(28);
+    expect($keys)->toHaveCount(32);
     foreach (['en', 'fr'] as $locale) {
         $catalogue = PublicSiteTranslations::forLocale($locale);
         expect(array_diff($keys, array_keys($catalogue)))->toBe([]);
