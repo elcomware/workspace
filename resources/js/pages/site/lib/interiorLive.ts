@@ -8,6 +8,7 @@ import type { PublicEntry } from './model';
 import type { PublicEntry as Entry } from './model';
 import {
     offerDetailPath,
+    money,
     type Content,
     type Lang,
     type Service,
@@ -29,7 +30,7 @@ function applyIcon(element: Element, name: string | undefined) {
     if (target && target.getAttribute('d') !== d) target.setAttribute('d', d);
 }
 
-function setOfferPrice(card: HTMLElement, value: unknown) {
+function setOfferPrice(card: HTMLElement, value: unknown, lang: Lang) {
     const amount = startingPrice(value);
     const display = card.querySelector<HTMLElement>('[data-offer-amount]')!;
     card.querySelector<HTMLElement>('[data-amount-label]')!.hidden =
@@ -42,8 +43,7 @@ function setOfferPrice(card: HTMLElement, value: unknown) {
         display.textContent = '';
     } else if (display.dataset.money !== String(amount)) {
         display.dataset.money = String(amount);
-        display.textContent =
-            new Intl.NumberFormat('fr-FR').format(amount) + ' FCFA';
+        display.textContent = money(amount, lang);
     }
 }
 
@@ -471,7 +471,7 @@ export function initInterior(root: HTMLElement, entries: Entry[]) {
                 const copy = offer.published[lang];
                 applyIcon(card, offer.published.icon);
                 card.querySelector('h3')!.textContent = copy.title;
-                setOfferPrice(card, offer.published.price);
+                setOfferPrice(card, offer.published.price, lang);
                 card.querySelector('[data-offer-summary]')!.textContent =
                     copy.summary;
                 const scope = card.querySelector<HTMLElement>('.offer-scope')!;

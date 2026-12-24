@@ -1,6 +1,7 @@
+import { money } from './model';
 import { attachDiscovery } from './discoveryBrief';
 import type { PublicEntry } from './model';
-import type { stageCopy } from './arabicStages';
+import type { stageKeys } from './stageKeys';
 
 function initStage(root: HTMLElement) {
     const develop = root.dataset.stage === 'develop';
@@ -25,13 +26,13 @@ function initStage(root: HTMLElement) {
         );
     const target = () => get<HTMLInputElement>('[name=target]:checked').value;
     // The text nodes are localised by the same dictionary as the rest of the site.
-    const t = (id: keyof typeof stageCopy) =>
+    const t = (id: keyof typeof stageKeys) =>
         get('[data-st-phrase="' + id + '"]').textContent!;
     const number = get('#st-value');
     const list = get('#st-items');
     const advice = (step: HTMLElement) => {
         const option = get<HTMLOptionElement>('option:checked', step);
-        return t(option.dataset.advice as keyof typeof stageCopy);
+        return t(option.dataset.advice as keyof typeof stageKeys);
     };
     function item(title: string, detail?: string) {
         const li = document.createElement('li');
@@ -127,7 +128,7 @@ function initStage(root: HTMLElement) {
         get('[data-together]').hidden = !include;
         if (include) {
             amount.dataset.money = String(total);
-            amount.textContent = total.toLocaleString('fr-FR') + ' FCFA';
+            amount.textContent = money(total, lang);
         } else {
             delete amount.dataset.money;
             amount.textContent = '';
@@ -175,7 +176,7 @@ function initStage(root: HTMLElement) {
             title.textContent = content[lang].title;
             title.id = 'st-title-' + id;
             const price = document.createElement('bdi');
-            price.textContent = content.price.toLocaleString('fr-FR') + ' FCFA';
+            price.textContent = money(content.price, lang);
             price.dataset.money = String(content.price);
             row.append(checkbox, title, price);
             const details = document.createElement('a');

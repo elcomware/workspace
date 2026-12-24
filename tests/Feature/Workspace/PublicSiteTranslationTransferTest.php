@@ -32,7 +32,8 @@ it('uses the explicit public route language and sends only its public interface 
         ->assertJsonPath('props.translations.Helping people', 'Aider chacun à')
         ->assertJsonPath('props.translations.View :role and apply', 'Voir le poste :role et postuler')
         ->assertJsonMissingPath('props.translations.Trial balance');
-    expect($public->json('props.translations'))->toHaveCount(531)
+    expect($public->json('props.translations'))->toHaveCount(604)
+        ->and($public->json('props.translations')['Attach this plan to my brief'])->toBe('Joindre ce plan à ma demande')
         ->and($public->json('props.translations')['Please shorten your answers.'])->toBe('Raccourcissez vos réponses.');
     $key = collect($public->json('onceProps', []))->search(fn ($meta) => $meta['prop'] === 'translations');
     expect($key)->toBeString()->toStartWith('public-site-ui:fr:');
@@ -192,5 +193,30 @@ REGEX, $source, $matches, PREG_SET_ORDER);
         foreach (['en', 'fr'] as $locale) {
             expect(array_diff($keys, array_keys(PublicSiteTranslations::forLocale($locale))))->toBe([]);
         }
+    }
+});
+
+it('uses a locale-neutral stage phrase map and keeps the prior Arabic stage glossary inactive', function () {
+    $source = file_get_contents(base_path('resources/js/pages/site/stage.tsx'));
+    expect($source)->toContain('useT()', 'stageKeys')->not->toContain('stageCopy', "lang === 'fr'");
+    $map = file_get_contents(base_path('resources/js/pages/site/lib/stageKeys.ts'));
+    preg_match_all(<<<'REGEX'
+/^\s*[a-zA-Z][a-zA-Z0-9]*:\s*(['"])((?:\.|(?!\1).)*?)\1,?\s*$/m
+REGEX, $map, $matches, PREG_SET_ORDER);
+    $keys = array_column($matches, 2);
+    expect($keys)->toHaveCount(83);
+    foreach (['en', 'fr'] as $locale) {
+        expect(array_diff($keys, array_keys(PublicSiteTranslations::forLocale($locale))))->toBe([]);
+    }
+    $reference = json_decode(file_get_contents(lang_path('reference/ar/public-stages.json')), true, flags: JSON_THROW_ON_ERROR);
+    expect($reference)->toHaveCount(83);
+});
+
+it('shares route-locale currency formatting between SSR and dynamic public values', function () {
+    $root = base_path('resources/js/pages/site/lib/');
+    expect(file_get_contents($root.'model.ts'))->toContain('publicFormats(lang).money(n)');
+    expect(file_get_contents($root.'formats.ts'))->toContain('publicFormats(lang)');
+    foreach (['brief.ts', 'discovery.ts', 'stages.ts', 'interiorLive.ts'] as $path) {
+        expect(file_get_contents($root.$path))->not->toContain("toLocaleString('fr-FR')", "new Intl.NumberFormat('fr-FR')");
     }
 });

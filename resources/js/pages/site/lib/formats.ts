@@ -1,6 +1,6 @@
 // Regional formatting of [data-money|number|percent|date|time] fields, as the
 // prototype's site/locale.ts does after each render.
-import { defaultLocales, localeFormats } from './localeConfig';
+import { defaultLocales, publicFormats } from './localeConfig';
 import type { Lang } from './model';
 
 const formatter =
@@ -9,7 +9,7 @@ const formatter =
 export function watchFormats(lang: Lang): () => void {
     const config =
         defaultLocales.find((l) => l.id === lang) ?? defaultLocales[0];
-    const formats = localeFormats(config);
+    const formats = publicFormats(lang);
     document.documentElement.dataset.locale = config.tag;
     const paint = (root: ParentNode) => {
         for (const field of root.querySelectorAll<HTMLElement>(formatter)) {
