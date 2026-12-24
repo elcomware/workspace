@@ -13,6 +13,7 @@ import {
     type ReactNode,
 } from 'react';
 import './charts.css';
+import { lineDomain } from './chart-line-domain';
 
 /** Width of an element, kept in sync with a ResizeObserver (cleaned up on unmount). */
 export function useWidth<T extends HTMLElement>() {
@@ -77,18 +78,34 @@ function monotone(pts: [number, number][]) {
     return d;
 }
 
-export type ChartSeries = { name: string; values: number[]; tone: 1 | 2 | 3 };
+export type ChartSeries = {
+    name: string;
+    values: number[];
+    tone: 1 | 2 | 3;
+    reference?: boolean;
+};
+const seriesColor = (series: ChartSeries) =>
+    series.reference ? 'var(--quiet)' : tone(series.tone);
 
 export function Legend({
     items,
 }: {
-    items: { label: string; color: string; value?: ReactNode }[];
+    items: {
+        label: string;
+        color: string;
+        value?: ReactNode;
+        reference?: boolean;
+    }[];
 }) {
     return (
         <ul className="vz-legend">
             {items.map((i) => (
                 <li key={i.label}>
-                    <i style={swatch(i.color)} aria-hidden="true" />
+                    <i
+                        style={swatch(i.color)}
+                        data-reference={i.reference || undefined}
+                        aria-hidden="true"
+                    />
                     {i.label}
                     {i.value !== undefined && <b>{i.value}</b>}
                 </li>
@@ -150,7 +167,7 @@ export function Chart({
     labelPeak = true,
     fitLabels = false,
 }: {
-    kind: 'area' | 'bars';
+    kind: 'area' | 'bars' | 'line';
     label: string;
     categories: string[];
     ticks: string[];
@@ -183,8 +200,9 @@ export function Chart({
     const w = Math.max(0, width - m.l - m.r);
     const h = height - m.t - m.b;
     const n = categories.length;
-    const singleton = kind === 'area' && n === 1;
+    const singleton = kind !== 'bars' && n === 1;
     const samples = series.flatMap((s) => s.values);
+    const domain = kind === 'line' ? lineDomain(samples) : null;
     const top = Math.max(1, ...samples);
     const bottom = singleton ? Math.min(0, ...samples) : 0;
     const magnitude = Math.max(top, -bottom);
@@ -194,15 +212,26 @@ export function Chart({
             : magnitude <= 8
               ? 2
               : Math.ceil(magnitude / 4 / 5) * 5;
-    const min = Math.floor(bottom / step) * step;
+    const min = domain?.min ?? Math.floor(bottom / step) * step;
     const max =
-        bottom < 0 && samples.every((value) => value <= 0)
+        domain?.max ??
+        (bottom < 0 && samples.every((value) => value <= 0)
             ? 0
-            : Math.ceil(top / step) * step;
-    const yTicks = Array.from(
-        { length: Math.round((max - min) / step) + 1 },
-        (_, i) => min + i * step,
-    );
+            : Math.ceil(top / step) * step);
+    const yTicks =
+        domain?.ticks ??
+        Array.from(
+            { length: Math.round((max - min) / step) + 1 },
+            (_, i) => min + i * step,
+        );
+    const preciseValue = (value: number) => {
+        const decimal = String(value).split('e');
+        const digits = Math.max(
+            0,
+            (decimal[0].split('.')[1]?.length ?? 0) - Number(decimal[1] ?? 0),
+        );
+        return formatter.number(value, Math.min(20, digits));
+    };
     const y = (v: number) => m.t + h - ((v - min) / (max - min)) * h;
     const band = n ? w / n : 0;
     const x = (i: number) =>
@@ -372,7 +401,7 @@ export function Chart({
                                         y={y(t) + 3}
                                         textAnchor="end"
                                     >
-                                        {t}
+                                        {kind === 'line' ? preciseValue(t) : t}
                                     </text>
                                 ))}
                                 {ticks.map(
@@ -411,7 +440,7 @@ export function Chart({
                                         </text>
                                     </g>
                                 )}
-                            {kind === 'area' &&
+                            {kind !== 'bars' &&
                                 series.map((s, si) => {
                                     const pts = s.values.map(
                                         (v, i) =>
@@ -445,7 +474,7 @@ export function Chart({
                                                 cx={cx + offset}
                                                 cy={cy}
                                                 r={4.5}
-                                                style={{ fill: tone(s.tone) }}
+                                                style={{ fill: seriesColor(s) }}
                                             />
                                         );
                                     }
@@ -456,7 +485,7 @@ export function Chart({
 
                                     return (
                                         <g key={s.name}>
-                                            {n > 1 && (
+                                            {kind === 'area' && n > 1 && (
                                                 <path
                                                     className="vz-fade"
                                                     d={`${line}L${x(n - 1)} ${y(0)}L${x(0)} ${y(0)}Z`}
@@ -464,12 +493,40 @@ export function Chart({
                                                 />
                                             )}
                                             <path
-                                                className="vz-line vz-draw"
-                                                pathLength={1}
+                                                className={
+                                                    kind === 'line'
+                                                        ? 'vz-line'
+                                                        : 'vz-line vz-draw'
+                                                }
+                                                pathLength={
+                                                    kind === 'line'
+                                                        ? undefined
+                                                        : 1
+                                                }
                                                 d={line}
-                                                style={{ stroke: tone(s.tone) }}
+                                                style={{
+                                                    stroke: seriesColor(s),
+                                                    strokeDasharray:
+                                                        kind === 'line' &&
+                                                        s.reference
+                                                            ? '2 5'
+                                                            : undefined,
+                                                }}
                                             />
-                                            {labelPeak &&
+                                            {kind === 'line' &&
+                                                !s.reference &&
+                                                pts.map(([cx, cy], i) => (
+                                                    <circle
+                                                        key={i}
+                                                        cx={cx}
+                                                        cy={cy}
+                                                        r={3}
+                                                        fill={seriesColor(s)}
+                                                        aria-hidden="true"
+                                                    />
+                                                ))}
+                                            {kind !== 'line' &&
+                                                labelPeak &&
                                                 si === 0 &&
                                                 s.values[peak] > 0 && (
                                                     <text
@@ -538,7 +595,7 @@ export function Chart({
                                 })}
                             {active !== null && (
                                 <g aria-hidden="true">
-                                    {kind === 'area' && (
+                                    {kind !== 'bars' && (
                                         <line
                                             className="vz-cross"
                                             x1={x(active)}
@@ -547,7 +604,7 @@ export function Chart({
                                             y2={m.t + h}
                                         />
                                     )}
-                                    {kind === 'area' &&
+                                    {kind !== 'bars' &&
                                         !singleton &&
                                         series.map((s) => (
                                             <circle
@@ -556,7 +613,7 @@ export function Chart({
                                                 cx={x(active)}
                                                 cy={y(s.values[active])}
                                                 r={4.5}
-                                                style={{ fill: tone(s.tone) }}
+                                                style={{ fill: seriesColor(s) }}
                                             />
                                         ))}
                                 </g>
@@ -583,18 +640,21 @@ export function Chart({
                         {series.map((s) => (
                             <div key={s.name}>
                                 <i
-                                    style={swatch(tone(s.tone))}
+                                    style={swatch(seriesColor(s))}
                                     aria-hidden="true"
                                 />
                                 {s.name}
                                 <b>
-                                    {num(formatter, s.values[active])} {unit}
+                                    {kind === 'line'
+                                        ? preciseValue(s.values[active])
+                                        : num(formatter, s.values[active])}{' '}
+                                    {unit}
                                 </b>
                             </div>
                         ))}
                     </div>
                 )}
-                {!table && empty && width > 0 && (
+                {!table && kind !== 'line' && empty && width > 0 && (
                     <p
                         className="vz-note"
                         style={{
@@ -611,7 +671,8 @@ export function Chart({
                 <Legend
                     items={series.map((s) => ({
                         label: s.name,
-                        color: tone(s.tone),
+                        color: seriesColor(s),
+                        reference: kind === 'line' && s.reference,
                     }))}
                 />
                 <button

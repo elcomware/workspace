@@ -1,7 +1,20 @@
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { router } from '@inertiajs/react';
-import { Paperclip, Plus, X } from 'lucide-react';
+import {
+    CalendarCheck2,
+    CheckCircle2,
+    Coins,
+    Gauge,
+    GraduationCap,
+    ListChecks,
+    Network,
+    Paperclip,
+    Pencil,
+    Plus,
+    Target,
+    X,
+} from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/design-system/Button';
 import { Combobox, MemberPicker } from '@/components/design-system/Controls';
@@ -15,12 +28,13 @@ import { Panel } from '@/components/design-system/Panel';
 import { PersonChip } from '@/components/design-system/PersonChip';
 import { Slider } from '@/components/design-system/Slider';
 import { SegmentMeter } from '@/components/design-system/charts';
+import '@Modules/Strategy/resources/css/strategy-objectives.css';
 import { KrCheckinSparkline } from './KrCheckinSparkline';
 import { StatusPill } from './StatusPill';
 import {
     fmtConfidence,
     fmtNum,
-    pluralize,
+    perspectiveLabel,
     type DirectionData,
     type DirectionObjective,
     type KeyResult,
@@ -40,7 +54,7 @@ export function OkrDetailPanel({
     onEditObjective: (obj: DirectionObjective) => void;
 }) {
     const formatter = useFormat();
-    const { t } = useT();
+    const { t, tc } = useT();
     const [checkinKr, setCheckinKr] = useState<KeyResult | null>(null);
     const [ciDate, setCiDate] = useState(data.today);
     const [ciValue, setCiValue] = useState('');
@@ -114,107 +128,163 @@ export function OkrDetailPanel({
     };
 
     const canEdit = data.canManage || objective.ownerId === data.me;
+    const ObjectiveIcon =
+        objective.perspectiveCode === 'learning' ? GraduationCap : Target;
+    const objectiveTone =
+        objective.status === 'on_track' || objective.status === 'achieved'
+            ? 'tone-success'
+            : objective.status === 'at_risk'
+              ? 'tone-warning'
+              : objective.status === 'off_track'
+                ? 'tone-danger'
+                : '';
+    const objectiveColor =
+        objective.status === 'on_track' || objective.status === 'achieved'
+            ? 'var(--success)'
+            : objective.status === 'at_risk'
+              ? 'var(--warning)'
+              : objective.status === 'off_track'
+                ? 'var(--danger)'
+                : 'var(--ws)';
+    const objectiveLevel =
+        objective.level === 'company'
+            ? t('Company')
+            : objective.level === 'unit'
+              ? t('Unit')
+              : objective.level === 'team'
+                ? t('Team')
+                : objective.level;
 
     return (
         <Panel
-            className="dir-side"
-            aria-label="Objective details"
-            title={objective.title}
-            description={`${objective.perspectiveName} · ${objective.level} · ${objective.period.replace(/^FY/i, '')}`}
+            className="dir-side okr-inspector"
+            data-workspace="direction"
+            aria-label={t('Objective details')}
+            title={
+                <>
+                    <span className={'v-icon-tile ' + objectiveTone}>
+                        <ObjectiveIcon size={19} aria-hidden />
+                    </span>
+                    <span className="okr-objective-title">
+                        {objective.title}
+                    </span>
+                </>
+            }
+            description={`${perspectiveLabel(objective.perspectiveCode, objective.perspectiveName, t)} · ${objectiveLevel} · ${objective.period.replace(/^FY/i, '')}`}
             actions={
-                onClose ? (
-                    <Button
-                        variant="icon"
-                        size="sm"
-                        aria-label="Close panel"
-                        onClick={onClose}
-                    >
-                        <X size={15} />
-                    </Button>
-                ) : undefined
+                <div className="dir-row-actions">
+                    <StatusPill status={objective.status} />
+                    {onClose && (
+                        <Button
+                            variant="icon"
+                            size="sm"
+                            aria-label={t('Close panel')}
+                            onClick={onClose}
+                        >
+                            <X size={15} />
+                        </Button>
+                    )}
+                </div>
             }
         >
-            <div className="dir-pills">
-                <StatusPill status={objective.status} />
+            <div className="okr-objective-meta">
                 <PersonChip
                     id={objective.ownerId}
                     name={objective.ownerName}
                     full
                     size={22}
                 />
-                <span className="dir-badge">{objective.unitName}</span>
-                <span className="dir-badge is-accent dir-num">
+                <span>
+                    <Network size={15} aria-hidden /> {objective.unitName}
+                </span>
+                <span className="dir-num">
+                    <Gauge size={15} aria-hidden />
                     {fmtConfidence(formatter, objective.confidence, t)}
                 </span>
             </div>
 
             {objective.description && (
-                <p className="dir-muted">{objective.description}</p>
+                <p className="okr-objective-description">
+                    {objective.description}
+                </p>
             )}
 
-            <div className="dir-well-row">
-                <span>Overall progress</span>
-                <SegmentMeter value={objective.progress} />
-                <b className="dir-num">{Math.round(objective.progress)}%</b>
-            </div>
-
-            {canEdit && (
-                <div className="dir-row-actions">
-                    <Button
-                        size="sm"
-                        onClick={() => onEditObjective(objective)}
-                    >
-                        Edit objective
-                    </Button>
-                    <Button
-                        variant="primary"
-                        size="sm"
-                        onClick={() => setKrOpen((v) => !v)}
-                    >
-                        <Plus size={13} /> Add key result
-                    </Button>
+            <div className="okr-summary-line">
+                <div className="okr-overall-progress">
+                    <div>
+                        <strong>{t('Overall progress')}</strong>
+                        <b className="dir-num">
+                            {formatter.percent(objective.progress / 100)}
+                        </b>
+                    </div>
+                    <SegmentMeter
+                        value={objective.progress}
+                        color={objectiveColor}
+                        continuous
+                    />
                 </div>
-            )}
+                {canEdit && (
+                    <div className="dir-row-actions">
+                        <Button
+                            size="sm"
+                            onClick={() => onEditObjective(objective)}
+                        >
+                            <Pencil size={13} aria-hidden />{' '}
+                            {t('Edit objective')}
+                        </Button>
+                        <Button
+                            size="sm"
+                            aria-expanded={krOpen}
+                            onClick={() => setKrOpen((v) => !v)}
+                        >
+                            <Plus size={13} /> {t('Add key result')}
+                        </Button>
+                    </div>
+                )}
+            </div>
 
             {krOpen && (
                 <form className="dir-well dir-form" onSubmit={submitKr}>
-                    <span className="dir-eyebrow">New key result</span>
+                    <span className="dir-eyebrow">{t('New key result')}</span>
                     <input
                         className="dir-input"
                         required
-                        placeholder="Measurable outcome…"
+                        placeholder={t('Measurable outcome…')}
                         value={krTitle}
                         onChange={(e) => setKrTitle(e.target.value)}
                     />
                     <div className="dir-form-row">
                         <Combobox
-                            label="Metric type"
+                            label={t('Metric type')}
                             value={krType}
                             options={[
-                                { value: 'percent', label: 'Percent (%)' },
-                                { value: 'number', label: 'Number' },
-                                { value: 'currency', label: 'Currency' },
-                                { value: 'boolean', label: 'Yes / No' },
+                                { value: 'percent', label: t('Percent (%)') },
+                                { value: 'number', label: t('Number') },
+                                { value: 'currency', label: t('Currency') },
+                                { value: 'boolean', label: t('Yes / No') },
                             ]}
                             onChange={setKrType}
                         />
                         <Combobox
-                            label="Direction"
+                            label={t('Direction')}
                             value={krDir}
                             options={[
                                 {
                                     value: 'increase',
-                                    label: 'Higher is better',
+                                    label: t('Higher is better'),
                                 },
-                                { value: 'decrease', label: 'Lower is better' },
-                                { value: 'maintain', label: 'Maintain' },
+                                {
+                                    value: 'decrease',
+                                    label: t('Lower is better'),
+                                },
+                                { value: 'maintain', label: t('Maintain') },
                             ]}
                             onChange={setKrDir}
                         />
                     </div>
                     <div className="dir-form-row">
                         <label className="dir-field">
-                            Starting value
+                            {t('Starting value')}
                             <input
                                 className="dir-input"
                                 type="number"
@@ -225,7 +295,7 @@ export function OkrDetailPanel({
                             />
                         </label>
                         <label className="dir-field">
-                            Target value
+                            {t('Target value')}
                             <input
                                 className="dir-input"
                                 type="number"
@@ -236,7 +306,7 @@ export function OkrDetailPanel({
                             />
                         </label>
                         <label className="dir-field">
-                            Unit
+                            {t('Unit')}
                             <input
                                 className="dir-input"
                                 required
@@ -246,9 +316,9 @@ export function OkrDetailPanel({
                         </label>
                     </div>
                     <div className="dir-field">
-                        <span>Owner</span>
+                        <span>{t('Owner')}</span>
                         <MemberPicker
-                            label="Key result owner"
+                            label={t('Key result owner')}
                             value={krOwner}
                             members={data.members}
                             onChange={setKrOwner}
@@ -256,10 +326,10 @@ export function OkrDetailPanel({
                     </div>
                     <div className="dir-row-actions">
                         <Button size="sm" onClick={() => setKrOpen(false)}>
-                            Cancel
+                            {t('Cancel')}
                         </Button>
                         <Button type="submit" variant="primary" size="sm">
-                            Save key result
+                            {t('Save key result')}
                         </Button>
                     </div>
                 </form>
@@ -267,64 +337,127 @@ export function OkrDetailPanel({
 
             <div className="dir-divider" role="presentation" />
 
-            <h3 className="dir-subhead">
-                Key results ({objective.keyResults.length})
-                <HelpTip label="Key results">
-                    A key result is a measurable outcome that proves we are
-                    achieving the objective — with a clear starting value,
-                    target, and regular check-ins.
+            <h3 className="dir-subhead okr-results-heading">
+                {t('Key results')} (
+                {formatter.number(objective.keyResults.length)})
+                <HelpTip label={t('Key results')}>
+                    {t(
+                        'A key result is a measurable outcome that proves we are achieving the objective — with a clear starting value, target, and regular check-ins.',
+                    )}
                 </HelpTip>
             </h3>
             <div className="dir-stack-sm">
                 {objective.keyResults.map((kr) => {
                     const isChecking = checkinKr?.id === kr.id;
+                    const KrIcon =
+                        kr.metricType === 'percent'
+                            ? Gauge
+                            : kr.metricType === 'currency'
+                              ? Coins
+                              : kr.metricType === 'boolean'
+                                ? CheckCircle2
+                                : ListChecks;
+                    const resultColor =
+                        kr.progress >= 70
+                            ? 'var(--success)'
+                            : kr.progress >= 40
+                              ? 'var(--accent)'
+                              : 'var(--danger)';
                     return (
-                        <div key={kr.id} className="dir-well dir-stack-sm">
-                            <div className="dir-kr-head">
-                                <strong>{kr.title}</strong>
-                                <b className="dir-num">
-                                    {Math.round(kr.progress)}%
-                                </b>
+                        <Panel key={kr.id} className="okr-kr-card">
+                            <div className="okr-kr-main">
+                                <div className="okr-kr-copy">
+                                    <div className="okr-kr-title">
+                                        <span
+                                            className={
+                                                'v-icon-tile is-sm ' +
+                                                (kr.progress >= 70
+                                                    ? 'tone-success'
+                                                    : kr.progress >= 40
+                                                      ? 'tone-warning'
+                                                      : 'tone-danger')
+                                            }
+                                        >
+                                            <KrIcon size={15} aria-hidden />
+                                        </span>
+                                        <strong>{kr.title}</strong>
+                                    </div>
+                                    <small className="okr-kr-values">
+                                        <span>
+                                            {t('Start')}:{' '}
+                                            {fmtNum(
+                                                formatter,
+                                                kr.baseline,
+                                                kr.unit,
+                                            )}
+                                        </span>
+                                        <span>
+                                            {t('Target')}:{' '}
+                                            {fmtNum(
+                                                formatter,
+                                                kr.target,
+                                                kr.unit,
+                                            )}
+                                        </span>
+                                        <span>
+                                            {t('Actual')}:{' '}
+                                            <b>
+                                                {fmtNum(
+                                                    formatter,
+                                                    kr.currentValue,
+                                                    kr.unit,
+                                                )}
+                                            </b>
+                                        </span>
+                                    </small>
+                                    <div className="okr-kr-progress">
+                                        <SegmentMeter
+                                            value={kr.progress}
+                                            color={resultColor}
+                                            continuous
+                                        />
+                                        <b className="dir-num">
+                                            {formatter.percent(
+                                                kr.progress / 100,
+                                            )}
+                                        </b>
+                                    </div>
+                                </div>
+                                {kr.checkins.length > 0 && (
+                                    <div className="okr-kr-trend">
+                                        <KrCheckinSparkline
+                                            checkins={kr.checkins}
+                                            unit={kr.unit}
+                                        />
+                                    </div>
+                                )}
                             </div>
-                            <div className="dir-pills">
-                                <small className="dir-muted">
-                                    From{' '}
-                                    {fmtNum(formatter, kr.baseline, kr.unit)} to{' '}
-                                    {fmtNum(formatter, kr.target, kr.unit)} ·
-                                    Now{' '}
-                                    <b>
-                                        {fmtNum(
-                                            formatter,
-                                            kr.currentValue,
-                                            kr.unit,
-                                        )}
-                                    </b>
-                                </small>
-                            </div>
-                            <div className="dir-row-actions">
+                            <div className="okr-kr-meta">
                                 <PersonChip
                                     id={kr.ownerId ?? undefined}
                                     name={kr.ownerName}
                                     size={20}
                                 />
-                                <span className="dir-badge">
+                                <span>
+                                    <Gauge size={13} aria-hidden />
                                     {fmtConfidence(formatter, kr.confidence, t)}
                                 </span>
-                            </div>
-                            <SegmentMeter
-                                value={kr.progress}
-                                color={
-                                    kr.progress >= 70
-                                        ? 'var(--success)'
-                                        : kr.progress >= 40
-                                          ? 'var(--accent)'
-                                          : 'var(--danger)'
-                                }
-                            />
-                            <div className="dir-row-actions">
+                                <span>
+                                    <CalendarCheck2 size={13} aria-hidden />
+                                    {tc(
+                                        ':formatted check-in|:formatted check-ins',
+                                        kr.checkins.length,
+                                        {
+                                            formatted: formatter.number(
+                                                kr.checkins.length,
+                                            ),
+                                        },
+                                    )}
+                                </span>
                                 {(canEdit || kr.ownerId === data.me) && (
                                     <Button
                                         size="sm"
+                                        aria-expanded={isChecking}
                                         onClick={() =>
                                             isChecking
                                                 ? setCheckinKr(null)
@@ -332,13 +465,10 @@ export function OkrDetailPanel({
                                         }
                                     >
                                         {isChecking
-                                            ? 'Close check-in'
-                                            : 'Check in'}
+                                            ? t('Close check-in')
+                                            : t('Check in')}
                                     </Button>
                                 )}
-                                <small className="dir-muted">
-                                    {pluralize(kr.checkins.length, 'check-in')}
-                                </small>
                             </div>
 
                             {isChecking && (
@@ -348,7 +478,7 @@ export function OkrDetailPanel({
                                 >
                                     <div className="dir-form-row">
                                         <label className="dir-field">
-                                            Date
+                                            {t('Date')}
                                             <DateField
                                                 value={ciDate}
                                                 onChange={setCiDate}
@@ -356,7 +486,7 @@ export function OkrDetailPanel({
                                             />
                                         </label>
                                         <label className="dir-field">
-                                            Current value ({kr.unit})
+                                            {t('Current value')} ({kr.unit})
                                             <input
                                                 className="dir-input"
                                                 type="number"
@@ -384,7 +514,9 @@ export function OkrDetailPanel({
                                     <textarea
                                         className="dir-textarea"
                                         rows={2}
-                                        placeholder="Progress note, blockers, or next step…"
+                                        placeholder={t(
+                                            'Progress note, blockers, or next step…',
+                                        )}
                                         value={ciComment}
                                         onChange={(e) =>
                                             setCiComment(e.target.value)
@@ -398,24 +530,19 @@ export function OkrDetailPanel({
                                             <Paperclip size={13} />
                                             {evidence
                                                 ? evidence.title
-                                                : 'Attach evidence'}
+                                                : t('Attach evidence')}
                                         </Button>
                                         <Button
                                             type="submit"
                                             variant="primary"
                                             size="sm"
                                         >
-                                            Save check-in
+                                            {t('Save check-in')}
                                         </Button>
                                     </div>
                                 </form>
                             )}
-
-                            <KrCheckinSparkline
-                                checkins={kr.checkins}
-                                unit={kr.unit}
-                            />
-                        </div>
+                        </Panel>
                     );
                 })}
             </div>
@@ -426,7 +553,7 @@ export function OkrDetailPanel({
                 onSelect={(items) => {
                     if (items[0]) setEvidence(items[0]);
                 }}
-                title="Attach check-in evidence"
+                title={t('Attach check-in evidence')}
             />
         </Panel>
     );

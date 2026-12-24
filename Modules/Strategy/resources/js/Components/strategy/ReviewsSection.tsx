@@ -1,6 +1,17 @@
 import { useFormat } from '@/lib/format';
+import { useT, type Translate } from '@/lib/i18n';
+import '@Modules/Strategy/resources/css/strategy-reviews.css';
 import { Link, router } from '@inertiajs/react';
-import { CalendarCheck2, FileText, Plus, X } from 'lucide-react';
+import {
+    CalendarCheck2,
+    CheckCircle2,
+    FileText,
+    Gavel,
+    Info,
+    ListChecks,
+    UserRound,
+    X,
+} from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/design-system/Button';
 import { DateField } from '@/components/design-system/DateField';
@@ -16,9 +27,9 @@ import {
     type StrategyReview,
 } from './types';
 
-function kindLabel(kind: string): string {
-    if (kind === 'kpi') return 'Indicator';
-    if (kind === 'objective') return 'Objective';
+function kindLabel(kind: string, t: Translate): string {
+    if (kind === 'kpi') return t('Indicator');
+    if (kind === 'objective') return t('Objective');
     return kind.charAt(0).toUpperCase() + kind.slice(1);
 }
 
@@ -38,6 +49,7 @@ export function ReviewsSection({
     onSelectId: (id: number | null) => void;
 }) {
     const formatter = useFormat();
+    const { t } = useT();
     const [modalOpen, setModalOpen] = useState(false);
     const [title, setTitle] = useState('Q1 2027 Strategy Review');
     const [quarter, setQuarter] = useState('Q1 2027');
@@ -138,66 +150,89 @@ export function ReviewsSection({
     };
 
     return (
-        <div className="dir-stack">
-            <div className="dir-toolbar">
-                <div className="dir-row-actions">
-                    <span className="dir-lead">
-                        Quarterly reviews collect off-track objectives and
-                        indicators automatically so leadership can agree next
-                        steps.
-                    </span>
-                    <HelpTip label="Quarterly reviews">
-                        Schedule a review each quarter to discuss items needing
-                        attention, record decisions, assign follow-up actions,
-                        and export a formatted summary to Document Studio.
-                    </HelpTip>
-                </div>
-                {data.canManage && plan && (
-                    <Button
-                        variant="primary"
-                        onClick={() => setModalOpen(true)}
-                    >
-                        <Plus size={15} /> Schedule review
-                    </Button>
-                )}
-            </div>
+        <div className="dir-stack dir-reviews">
+            <Panel
+                className="dir-review-toolbar"
+                data-workspace="operations"
+                title={
+                    <>
+                        <span className="v-icon-tile is-sm" aria-hidden="true">
+                            <CalendarCheck2 size={18} />
+                        </span>
+                        {t('Quarterly reviews')}
+                        <HelpTip label={t('Quarterly reviews')}>
+                            {t(
+                                'Schedule a review each quarter to discuss items needing attention, record decisions, assign follow-up actions, and export a formatted summary to Document Studio.',
+                            )}
+                        </HelpTip>
+                    </>
+                }
+                actions={
+                    data.canManage &&
+                    plan && (
+                        <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={() => setModalOpen(true)}
+                        >
+                            <CalendarCheck2 size={15} /> {t('Schedule review')}
+                        </Button>
+                    )
+                }
+            />
 
             <SplitPane
                 id="direction-reviews-split"
-                defaultSize={36}
+                className="dir-reviews-split"
+                defaultSize={31}
                 min={26}
                 max={50}
                 stackBelow={760}
-                startLabel="Reviews"
-                endLabel="Review detail"
+                startLabel={t('Reviews')}
+                endLabel={t('Review detail')}
                 start={
-                    <Panel title="Quarterly reviews">
-                        <div className="dir-feed">
+                    <Panel className="dir-review-register">
+                        <div className="dir-review-register-head">
+                            <strong>{t('Review')}</strong>
+                            <strong>{t('Date')}</strong>
+                            <strong>{t('Status')}</strong>
+                        </div>
+                        <div className="dir-review-register-list">
+                            {data.reviews.length === 0 && (
+                                <p className="dir-muted">
+                                    {t('No quarterly reviews yet.')}
+                                </p>
+                            )}
                             {data.reviews.map((rev) => (
                                 <button
                                     key={rev.id}
                                     type="button"
                                     className={
-                                        'dir-feed-row' +
+                                        'dir-review-register-row' +
                                         (selected?.id === rev.id
                                             ? ' is-active'
                                             : '')
                                     }
+                                    aria-pressed={selected?.id === rev.id}
                                     onClick={() => onSelectId(rev.id)}
                                 >
-                                    <CalendarCheck2
-                                        size={15}
-                                        aria-hidden="true"
-                                    />
-                                    <div className="dir-feed-main">
+                                    <span className="dir-review-record-title">
+                                        <span
+                                            className="v-icon-tile is-sm"
+                                            data-workspace={
+                                                selected?.id === rev.id
+                                                    ? 'operations'
+                                                    : 'direction'
+                                            }
+                                            aria-hidden="true"
+                                        >
+                                            <CalendarCheck2 size={16} />
+                                        </span>
                                         <strong>{rev.title}</strong>
-                                        <small>
-                                            {fmtDate(
-                                                formatter,
-                                                rev.scheduledOn,
-                                            )}
-                                        </small>
-                                    </div>
+                                    </span>
+                                    <span className="dir-num">
+                                        {fmtDate(formatter, rev.scheduledOn)}
+                                    </span>
                                     <StatusPill status={rev.status} />
                                 </button>
                             ))}
@@ -206,34 +241,55 @@ export function ReviewsSection({
                 }
                 end={
                     <Panel
-                        title={selected?.title ?? 'Review details'}
+                        className="dir-review-detail"
+                        data-workspace={
+                            selected?.status === 'completed'
+                                ? 'delivery'
+                                : 'direction'
+                        }
+                        title={
+                            <>
+                                <span
+                                    className="v-icon-tile"
+                                    aria-hidden="true"
+                                >
+                                    <CalendarCheck2 size={21} />
+                                </span>
+                                {selected?.title ?? t('Review details')}
+                            </>
+                        }
                         description={
-                            selected
-                                ? `${selected.quarter} · ${fmtDate(formatter, selected.scheduledOn)}`
-                                : undefined
+                            selected ? (
+                                <span className="dir-review-date">
+                                    {!selected.title.includes(
+                                        selected.quarter,
+                                    ) && `${selected.quarter} · `}
+                                    {fmtDate(formatter, selected.scheduledOn)}{' '}
+                                    <StatusPill status={selected.status} />
+                                </span>
+                            ) : undefined
                         }
                         actions={
-                            selected ? (
-                                <div className="dir-row-actions">
-                                    <StatusPill status={selected.status} />
-                                    {data.canManage && (
-                                        <Button size="sm" onClick={exportDoc}>
-                                            <FileText size={13} /> Export to
-                                            Studio
-                                        </Button>
-                                    )}
-                                </div>
-                            ) : undefined
+                            selected &&
+                            data.canManage && (
+                                <Button size="sm" onClick={exportDoc}>
+                                    <FileText size={14} />{' '}
+                                    {t('Export to Studio')}
+                                </Button>
+                            )
                         }
                     >
                         {!selected ? (
                             <p className="dir-muted">
-                                Select or schedule a quarterly strategy review.
+                                {t(
+                                    'Select or schedule a quarterly strategy review.',
+                                )}
                             </p>
                         ) : (
-                            <div className="dir-stack">
-                                <div className="dir-row-actions">
-                                    <span className="dir-muted">Chair:</span>
+                            <div className="dir-review-content">
+                                <div className="dir-row-actions dir-review-chair">
+                                    <UserRound size={16} aria-hidden="true" />
+                                    <span>{t('Chair:')}</span>
                                     <PersonChip
                                         id={selected.chairId ?? undefined}
                                         name={selected.chairName}
@@ -241,165 +297,272 @@ export function ReviewsSection({
                                         size={22}
                                     />
                                 </div>
-
                                 {selected.exportedDocumentId && (
                                     <div className="dir-well dir-exported">
                                         <span>
-                                            Draft ready in Document Studio
-                                            (document #
-                                            {selected.exportedDocumentId}).
+                                            {t(
+                                                'Draft ready in Document Studio (document #:number).',
+                                                {
+                                                    number: selected.exportedDocumentId,
+                                                },
+                                            )}
                                         </span>
                                         <Link
                                             href={`/work/${orgSlug}/documents`}
                                             className="v-button v-secondary v-size-sm"
                                         >
-                                            Open Studio
+                                            {t('Open Studio')}
                                         </Link>
                                     </div>
                                 )}
-
                                 {selected.summary && (
-                                    <p className="dir-muted">
-                                        {selected.summary}
-                                    </p>
+                                    <Panel
+                                        className="dir-review-inner"
+                                        data-workspace="operations"
+                                        title={
+                                            <>
+                                                <span
+                                                    className="v-icon-tile is-sm tone-warning"
+                                                    aria-hidden="true"
+                                                >
+                                                    <Info size={16} />
+                                                </span>{' '}
+                                                {t('Summary')}
+                                            </>
+                                        }
+                                    >
+                                        <p className="dir-review-summary">
+                                            {selected.summary}
+                                        </p>
+                                    </Panel>
                                 )}
 
-                                <div className="dir-stack-sm">
-                                    <h3 className="dir-subhead">
-                                        Agenda ({selected.agenda.length})
-                                    </h3>
-                                    <div className="dir-feed">
-                                        {selected.agenda.length === 0 ? (
-                                            <p className="dir-muted">
-                                                No at-risk items flagged.
-                                            </p>
-                                        ) : (
-                                            selected.agenda.map((item) => (
+                                <Panel
+                                    className="dir-review-inner"
+                                    data-workspace="delivery"
+                                    title={
+                                        <>
+                                            <span
+                                                className="v-icon-tile is-sm tone-success"
+                                                aria-hidden="true"
+                                            >
+                                                <ListChecks size={16} />
+                                            </span>{' '}
+                                            {t('Agenda')} (
+                                            {selected.agenda.length})
+                                        </>
+                                    }
+                                >
+                                    {selected.agenda.length === 0 ? (
+                                        <p className="dir-muted">
+                                            {t('No at-risk items flagged.')}
+                                        </p>
+                                    ) : (
+                                        <div className="dir-review-agenda">
+                                            <div className="dir-review-agenda-head">
+                                                <span>#</span>
+                                                <span>{t('Agenda item')}</span>
+                                                <span>{t('Status')}</span>
+                                            </div>
+                                            {selected.agenda.map(
+                                                (item, index) => (
+                                                    <div
+                                                        className="dir-review-agenda-row"
+                                                        key={item.id}
+                                                    >
+                                                        <span className="dir-num">
+                                                            {index + 1}
+                                                        </span>
+                                                        <span className="dir-feed-main">
+                                                            <strong>
+                                                                {item.title}
+                                                            </strong>
+                                                            <small>
+                                                                {kindLabel(
+                                                                    item.kind,
+                                                                    t,
+                                                                )}
+                                                                {item.notes
+                                                                    ? ` · ${item.notes}`
+                                                                    : ''}
+                                                            </small>
+                                                        </span>
+                                                        <StatusPill
+                                                            status={item.status}
+                                                        />
+                                                    </div>
+                                                ),
+                                            )}
+                                        </div>
+                                    )}
+                                </Panel>
+
+                                <div className="dir-review-followup">
+                                    <Panel
+                                        className="dir-review-inner dir-review-followup-card"
+                                        data-workspace="operations"
+                                        title={
+                                            <>
+                                                <span
+                                                    className="v-icon-tile is-sm tone-warning"
+                                                    aria-hidden="true"
+                                                >
+                                                    <Gavel size={16} />
+                                                </span>{' '}
+                                                {t('Decisions')} (
+                                                {selected.decisions.length})
+                                            </>
+                                        }
+                                    >
+                                        <div className="dir-review-followup-list">
+                                            {selected.decisions.length ===
+                                                0 && (
+                                                <p className="dir-muted">
+                                                    {t(
+                                                        'No decisions recorded.',
+                                                    )}
+                                                </p>
+                                            )}
+                                            {selected.decisions.map(
+                                                (d, index) => (
+                                                    <div
+                                                        className="dir-review-decision"
+                                                        key={d.id}
+                                                    >
+                                                        <span className="dir-review-number">
+                                                            {index + 1}
+                                                        </span>
+                                                        <span>{d.text}</span>
+                                                    </div>
+                                                ),
+                                            )}
+                                        </div>
+                                        {data.canManage && (
+                                            <form
+                                                className="dir-review-decision-form"
+                                                onSubmit={addDecision}
+                                            >
+                                                <input
+                                                    className="dir-input"
+                                                    aria-label={t(
+                                                        'Record a decision…',
+                                                    )}
+                                                    placeholder={t(
+                                                        'Record a decision…',
+                                                    )}
+                                                    value={decisionDraft}
+                                                    onChange={(e) =>
+                                                        setDecisionDraft(
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                />
+                                                <Button
+                                                    type="submit"
+                                                    variant="primary"
+                                                    size="sm"
+                                                    disabled={
+                                                        !decisionDraft.trim()
+                                                    }
+                                                >
+                                                    {t('Add decision')}
+                                                </Button>
+                                            </form>
+                                        )}
+                                    </Panel>
+                                    <Panel
+                                        className="dir-review-inner dir-review-followup-card"
+                                        data-workspace="delivery"
+                                        title={
+                                            <>
+                                                <span
+                                                    className="v-icon-tile is-sm tone-success"
+                                                    aria-hidden="true"
+                                                >
+                                                    <CheckCircle2 size={16} />
+                                                </span>{' '}
+                                                {t('Assigned actions')} (
+                                                {selected.actions.length})
+                                            </>
+                                        }
+                                    >
+                                        <div className="dir-review-followup-list">
+                                            {selected.actions.length === 0 && (
+                                                <p className="dir-muted">
+                                                    {t('No actions assigned.')}
+                                                </p>
+                                            )}
+                                            {selected.actions.map((a) => (
                                                 <div
-                                                    key={item.id}
-                                                    className="dir-feed-row"
+                                                    className="dir-review-action"
+                                                    key={a.id}
                                                 >
                                                     <div className="dir-feed-main">
                                                         <strong>
-                                                            {item.title}
+                                                            {a.title}
                                                         </strong>
                                                         <small>
-                                                            {kindLabel(
-                                                                item.kind,
+                                                            <UserRound
+                                                                size={12}
+                                                                aria-hidden="true"
+                                                            />
+                                                            {a.owner} ·{' '}
+                                                            {t('Due')}{' '}
+                                                            {fmtDate(
+                                                                formatter,
+                                                                a.due,
                                                             )}
-                                                            {item.notes
-                                                                ? ` · ${item.notes}`
-                                                                : ''}
                                                         </small>
                                                     </div>
                                                     <StatusPill
-                                                        status={item.status}
+                                                        status={a.status}
                                                     />
                                                 </div>
-                                            ))
-                                        )}
-                                    </div>
-                                </div>
-
-                                <div className="dir-stack-sm">
-                                    <h3 className="dir-subhead">
-                                        Decisions ({selected.decisions.length})
-                                    </h3>
-                                    <div className="dir-feed">
-                                        {selected.decisions.map((d) => (
-                                            <div
-                                                key={d.id}
-                                                className="dir-feed-row"
+                                            ))}
+                                        </div>
+                                        {data.canManage && (
+                                            <form
+                                                className="dir-review-action-form"
+                                                onSubmit={addAction}
                                             >
-                                                <strong>{d.text}</strong>
-                                            </div>
-                                        ))}
-                                    </div>
-                                    {data.canManage && (
-                                        <form
-                                            className="dir-row-actions"
-                                            onSubmit={addDecision}
-                                        >
-                                            <input
-                                                className="dir-input"
-                                                style={{ flex: '1 1 12rem' }}
-                                                placeholder="Record a decision…"
-                                                value={decisionDraft}
-                                                onChange={(e) =>
-                                                    setDecisionDraft(
-                                                        e.target.value,
-                                                    )
-                                                }
-                                            />
-                                            <Button
-                                                type="submit"
-                                                variant="primary"
-                                                size="sm"
-                                                disabled={!decisionDraft.trim()}
-                                            >
-                                                Add decision
-                                            </Button>
-                                        </form>
-                                    )}
-                                </div>
-
-                                <div className="dir-stack-sm">
-                                    <h3 className="dir-subhead">
-                                        Assigned actions (
-                                        {selected.actions.length})
-                                    </h3>
-                                    <div className="dir-feed">
-                                        {selected.actions.map((a) => (
-                                            <div
-                                                key={a.id}
-                                                className="dir-feed-row"
-                                            >
-                                                <div className="dir-feed-main">
-                                                    <strong>{a.title}</strong>
-                                                    <small>
-                                                        {a.owner} · Due{' '}
-                                                        {fmtDate(
-                                                            formatter,
-                                                            a.due,
+                                                <label className="dir-field">
+                                                    {t('Action item')}
+                                                    <input
+                                                        className="dir-input"
+                                                        placeholder={t(
+                                                            'Action item…',
                                                         )}
-                                                    </small>
-                                                </div>
-                                                <StatusPill status={a.status} />
-                                            </div>
-                                        ))}
-                                    </div>
-                                    {data.canManage && (
-                                        <form
-                                            className="dir-form"
-                                            onSubmit={addAction}
-                                        >
-                                            <div className="dir-form-row">
-                                                <input
-                                                    className="dir-input"
-                                                    placeholder="Action item…"
-                                                    value={actionTitle}
-                                                    onChange={(e) =>
-                                                        setActionTitle(
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                />
-                                                <input
-                                                    className="dir-input"
-                                                    placeholder="Owner name"
-                                                    value={actionOwner}
-                                                    onChange={(e) =>
-                                                        setActionOwner(
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                />
-                                            </div>
-                                            <div className="dir-row-actions">
-                                                <DateField
-                                                    value={actionDue}
-                                                    onChange={setActionDue}
-                                                />
+                                                        value={actionTitle}
+                                                        onChange={(e) =>
+                                                            setActionTitle(
+                                                                e.target.value,
+                                                            )
+                                                        }
+                                                    />
+                                                </label>
+                                                <label className="dir-field">
+                                                    {t('Owner')}
+                                                    <input
+                                                        className="dir-input"
+                                                        placeholder={t(
+                                                            'Owner name',
+                                                        )}
+                                                        value={actionOwner}
+                                                        onChange={(e) =>
+                                                            setActionOwner(
+                                                                e.target.value,
+                                                            )
+                                                        }
+                                                    />
+                                                </label>
+                                                <label className="dir-field">
+                                                    {t('Due date')}
+                                                    <DateField
+                                                        label={t('Due date')}
+                                                        value={actionDue}
+                                                        onChange={setActionDue}
+                                                    />
+                                                </label>
                                                 <Button
                                                     type="submit"
                                                     variant="primary"
@@ -408,11 +571,11 @@ export function ReviewsSection({
                                                         !actionTitle.trim()
                                                     }
                                                 >
-                                                    Assign action
+                                                    {t('Assign action')}
                                                 </Button>
-                                            </div>
-                                        </form>
-                                    )}
+                                            </form>
+                                        )}
+                                    </Panel>
                                 </div>
                             </div>
                         )}
@@ -425,21 +588,21 @@ export function ReviewsSection({
                     <button
                         type="button"
                         className="dir-backdrop"
-                        aria-label="Close"
+                        aria-label={t('Close')}
                         onClick={() => setModalOpen(false)}
                     />
                     <div
                         className="dir-dialog"
                         role="dialog"
                         aria-modal="true"
-                        aria-label="Schedule strategy review"
+                        aria-label={t('Schedule strategy review')}
                     >
                         <header className="dir-dialog-head">
-                            <h2>Schedule strategy review</h2>
+                            <h2>{t('Schedule strategy review')}</h2>
                             <Button
                                 variant="icon"
                                 size="sm"
-                                aria-label="Close"
+                                aria-label={t('Close')}
                                 onClick={() => setModalOpen(false)}
                             >
                                 <X size={15} />
@@ -447,7 +610,7 @@ export function ReviewsSection({
                         </header>
                         <form className="dir-form" onSubmit={createReview}>
                             <label className="dir-field">
-                                Title
+                                {t('Title')}
                                 <input
                                     className="dir-input"
                                     required
@@ -457,7 +620,7 @@ export function ReviewsSection({
                             </label>
                             <div className="dir-form-row">
                                 <label className="dir-field">
-                                    Quarter
+                                    {t('Quarter')}
                                     <input
                                         className="dir-input"
                                         required
@@ -468,7 +631,7 @@ export function ReviewsSection({
                                     />
                                 </label>
                                 <label className="dir-field">
-                                    Scheduled date
+                                    {t('Scheduled date')}
                                     <DateField
                                         value={scheduledOn}
                                         onChange={setScheduledOn}
@@ -477,16 +640,17 @@ export function ReviewsSection({
                                 </label>
                             </div>
                             <p className="dir-muted">
-                                {data.suggestedAgenda.length} current at-risk
-                                objectives and indicators will be added to the
-                                agenda automatically.
+                                {t(
+                                    ':count current at-risk objectives and indicators will be added to the agenda automatically.',
+                                    { count: data.suggestedAgenda.length },
+                                )}
                             </p>
                             <footer className="dir-dialog-foot">
                                 <Button onClick={() => setModalOpen(false)}>
-                                    Cancel
+                                    {t('Cancel')}
                                 </Button>
                                 <Button type="submit" variant="primary">
-                                    Create review
+                                    {t('Create review')}
                                 </Button>
                             </footer>
                         </form>

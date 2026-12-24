@@ -52,31 +52,29 @@ export function KrCheckinSparkline({
 
     return (
         <div className="dir-spark-wrap">
-            <div className="dir-spark-meta">
-                <span>Check-in trend ({ordered.length})</span>
-                <span className="dir-num">
-                    {fmtDate(formatter, first.date)} →{' '}
-                    {fmtDate(formatter, latest.date)}
-                </span>
-            </div>
             <svg
                 className="dir-spark-svg"
                 viewBox={`0 0 ${W} ${H}`}
                 preserveAspectRatio="none"
                 role="img"
-                aria-label={`Check-in trend from ${fmtNum(formatter, first.value, unit)} to ${fmtNum(formatter, latest.value, unit)}`}
+                aria-label={ordered
+                    .map(
+                        (c) =>
+                            `${fmtDate(formatter, c.date)}: ${fmtNum(formatter, c.value, unit)}`,
+                    )
+                    .join(' · ')}
             >
                 {areaPath && (
                     <path
                         d={areaPath}
-                        fill="color-mix(in srgb, var(--chart-1) 18%, transparent)"
+                        fill="color-mix(in srgb, var(--success) 12%, transparent)"
                     />
                 )}
                 {pts.length > 1 && (
                     <path
                         d={linePath}
                         fill="none"
-                        stroke="var(--chart-1)"
+                        stroke="var(--success)"
                         strokeWidth="2"
                         strokeLinecap="round"
                         strokeLinejoin="round"
@@ -88,11 +86,7 @@ export function KrCheckinSparkline({
                         cx={x}
                         cy={y}
                         r={c.id === latest.id ? 3.5 : 2.5}
-                        fill={
-                            c.id === latest.id
-                                ? 'var(--accent)'
-                                : 'var(--chart-1)'
-                        }
+                        fill="var(--success)"
                         stroke="var(--surface)"
                         strokeWidth="1"
                     >
@@ -105,12 +99,16 @@ export function KrCheckinSparkline({
                     </circle>
                 ))}
             </svg>
-            <div className="dir-spark-meta">
-                <span>
-                    Latest: <b>{fmtNum(formatter, latest.value, unit)}</b> ·{' '}
-                    {fmtConfidence(formatter, latest.confidence, t)}
-                </span>
-                <span>{latest.by}</span>
+            <div className="dir-spark-meta okr-trend-values" aria-hidden="true">
+                {(ordered.length <= 4 ? ordered : [first, latest]).map((c) => (
+                    <span
+                        key={c.id}
+                        className="dir-num"
+                        title={`${fmtDate(formatter, c.date)} · ${fmtConfidence(formatter, c.confidence, t)} · ${c.by}`}
+                    >
+                        {fmtNum(formatter, c.value, unit === '%' ? '%' : '')}
+                    </span>
+                ))}
             </div>
         </div>
     );

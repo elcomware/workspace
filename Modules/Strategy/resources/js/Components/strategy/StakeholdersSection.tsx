@@ -1,5 +1,6 @@
 import { useFormat } from '@/lib/format';
-import { Grid2x2, List } from 'lucide-react';
+import { useT } from '@/lib/i18n';
+import { Grid2x2, List, UsersRound } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/design-system/Button';
 import {
@@ -12,7 +13,12 @@ import { Panel } from '@/components/design-system/Panel';
 import { SplitPane } from '@/components/design-system/SplitPane';
 import { actionIcons } from '@/components/design-system/actionIcons';
 import { Segmented } from '@/components/design-system/charts';
-import { StakeholderDetailPanel } from './StakeholderDetailPanel';
+import {
+    StakeholderDetailPanel,
+    StakeholderMark,
+    engagementLabel,
+} from './StakeholderDetailPanel';
+import '@Modules/Strategy/resources/css/strategy-stakeholders.css';
 import { StatusPill } from './StatusPill';
 import {
     fmtDate,
@@ -49,6 +55,7 @@ export function StakeholdersSection({
     onSelectId: (id: number | null) => void;
 }) {
     const formatter = useFormat();
+    const { t } = useT();
     const [cell, setCell] = useState('');
 
     const selected =
@@ -65,11 +72,12 @@ export function StakeholdersSection({
         return c;
     }, [data.stakeholderProfiles]);
 
-    const visible = cell
-        ? data.stakeholderProfiles.filter(
-              (s) => `${s.power}-${s.interestLevel}` === cell,
-          )
-        : data.stakeholderProfiles;
+    const visible =
+        view === 'map' && cell
+            ? data.stakeholderProfiles.filter(
+                  (s) => `${s.power}-${s.interestLevel}` === cell,
+              )
+            : data.stakeholderProfiles;
 
     const rows: ProfileRow[] = visible.map((s) => ({
         ...s,
@@ -80,25 +88,33 @@ export function StakeholdersSection({
     const columns: DataColumn<ProfileRow>[] = [
         {
             key: 'name',
-            label: 'Stakeholder group',
+            label: t('Stakeholder group'),
             value: (r) => r.name,
             render: (r) => (
                 <button
                     type="button"
-                    className="dt-link"
+                    className="dt-link dir-stakeholder-name"
+                    aria-pressed={selected?.id === r.rawId}
                     onClick={() => onSelectId(r.rawId)}
                 >
-                    <strong>{r.name}</strong>
-                    <span className="dir-cell-sub">
-                        {r.engagementStrategy ||
-                            QUADRANT(r.power, r.interestLevel)}
+                    <StakeholderMark profile={r} small />
+                    <span className="dir-stakeholder-copy">
+                        <strong>{r.name}</strong>
+                        <span className="dir-cell-sub">
+                            {t('Engagement approach')}:{' '}
+                            {engagementLabel(
+                                r.engagementStrategy ||
+                                    QUADRANT(r.power, r.interestLevel),
+                                t,
+                            )}
+                        </span>
                     </span>
                 </button>
             ),
         },
         {
             key: 'lastReading',
-            label: 'Latest reading',
+            label: t('Latest reading'),
             sortable: false,
             value: (r) => r.lastReading?.date ?? '',
             render: (r) =>
@@ -116,37 +132,49 @@ export function StakeholdersSection({
                         </small>
                     </div>
                 ) : (
-                    <span className="dir-muted">No reading</span>
+                    <span className="dir-muted">{t('No reading')}</span>
                 ),
         },
         {
             key: 'power',
-            label: 'Power and interest',
+            label: t('Power and interest'),
             align: 'right',
             hidden: true,
             value: (r) => r.power * 10 + r.interestLevel,
             render: (r) => (
                 <span className="dir-num">
-                    Power {r.power}, interest {r.interestLevel}
+                    {t('Power :power, interest :interest', {
+                        power: r.power,
+                        interest: r.interestLevel,
+                    })}
                 </span>
             ),
         },
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             sortable: false,
-            value: (r) => r.lastReading?.status ?? 'No reading',
+            value: (r) => r.lastReading?.status ?? t('No reading'),
             render: (r) =>
                 r.lastReading ? (
-                    <StatusPill status={r.lastReading.status.toLowerCase()} />
+                    <span
+                        data-reading-status={r.lastReading.status.toLowerCase()}
+                    >
+                        <StatusPill
+                            status={r.lastReading.status.toLowerCase()}
+                        />
+                    </span>
                 ) : (
-                    <span className="dir-muted">No reading</span>
+                    <span className="dir-badge">
+                        <i className="dir-dot" aria-hidden="true" />
+                        {t('No reading')}
+                    </span>
                 ),
         },
     ];
 
     const mobileCards = (
-        <div className="dir-mobile-cards" aria-label="Stakeholders">
+        <div className="dir-mobile-cards" aria-label={t('Stakeholders')}>
             {visible.map((s) => (
                 <button
                     key={s.id}
@@ -156,26 +184,41 @@ export function StakeholdersSection({
                         (selected?.id === s.id ? ' is-active' : '')
                     }
                     onClick={() => onSelectId(s.id)}
+                    aria-pressed={selected?.id === s.id}
                 >
                     <div className="dir-mobile-card-top">
-                        <strong>{s.name}</strong>
+                        <span className="dir-stakeholder-mobile-name">
+                            <StakeholderMark profile={s} small />
+                            <strong>{s.name}</strong>
+                        </span>
                         {s.lastReading ? (
-                            <StatusPill
-                                status={s.lastReading.status.toLowerCase()}
-                            />
+                            <span
+                                data-reading-status={s.lastReading.status.toLowerCase()}
+                            >
+                                <StatusPill
+                                    status={s.lastReading.status.toLowerCase()}
+                                />
+                            </span>
                         ) : (
-                            <span className="dir-muted">No reading</span>
+                            <span className="dir-muted">{t('No reading')}</span>
                         )}
                     </div>
                     <small className="dir-muted">
-                        {s.engagementStrategy ||
-                            QUADRANT(s.power, s.interestLevel)}{' '}
-                        · Power {s.power}, interest {s.interestLevel}
+                        {engagementLabel(
+                            s.engagementStrategy ||
+                                QUADRANT(s.power, s.interestLevel),
+                            t,
+                        )}
+                        {' · '}
+                        {t('Power :power, interest :interest', {
+                            power: s.power,
+                            interest: s.interestLevel,
+                        })}
                     </small>
                     {s.lastReading && (
                         <div className="dir-mobile-card-meta">
                             <span className="dir-num">
-                                Latest:{' '}
+                                {t('Latest reading')}:{' '}
                                 <b>
                                     {fmtNum(
                                         formatter,
@@ -197,35 +240,41 @@ export function StakeholdersSection({
     const leftPane =
         view === 'map' ? (
             <Panel
-                title="Power compared with interest"
-                description="Use the grid to focus on stakeholders with the highest influence and interest."
+                title={t('Power compared with interest')}
+                description={t(
+                    'Use the grid to focus on stakeholders with the highest influence and interest.',
+                )}
                 actions={
                     cell ? (
                         <Button size="sm" onClick={() => setCell('')}>
-                            Clear filter
+                            {t('Clear filters')}
                         </Button>
                     ) : undefined
                 }
             >
                 <HeatMap
-                    x="Interest"
-                    y="Power"
+                    x={t('Interest')}
+                    y={t('Power')}
                     counts={counts}
                     selected={cell}
                     onSelect={setCell}
                 />
                 <div className="dir-quadrants">
                     <span>
-                        <b>High power, high interest:</b> Manage closely
+                        <b>{t('High power, high interest:')}</b>{' '}
+                        {engagementLabel('Manage closely', t)}
                     </span>
                     <span>
-                        <b>High power, low interest:</b> Keep satisfied
+                        <b>{t('High power, low interest:')}</b>{' '}
+                        {engagementLabel('Keep satisfied', t)}
                     </span>
                     <span>
-                        <b>Low power, high interest:</b> Keep informed
+                        <b>{t('Low power, high interest:')}</b>{' '}
+                        {engagementLabel('Keep informed', t)}
                     </span>
                     <span>
-                        <b>Low power, low interest:</b> Monitor
+                        <b>{t('Low power, low interest:')}</b>{' '}
+                        {engagementLabel('Monitor', t)}
                     </span>
                 </div>
                 <div className="dir-feed">
@@ -238,17 +287,32 @@ export function StakeholdersSection({
                                 (selected?.id === s.id ? ' is-active' : '')
                             }
                             onClick={() => onSelectId(s.id)}
+                            aria-pressed={selected?.id === s.id}
                         >
+                            <StakeholderMark profile={s} small />
                             <div className="dir-feed-main">
                                 <strong>{s.name}</strong>
                                 <small>
                                     {s.lastReading
-                                        ? `Latest: ${fmtNum(formatter, s.lastReading.value, s.lastReading.symbol)} (${fmtDate(formatter, s.lastReading.date)})`
-                                        : 'No readings recorded'}
+                                        ? t('Latest reading: :value (:date)', {
+                                              value: fmtNum(
+                                                  formatter,
+                                                  s.lastReading.value,
+                                                  s.lastReading.symbol,
+                                              ),
+                                              date: fmtDate(
+                                                  formatter,
+                                                  s.lastReading.date,
+                                              ),
+                                          })
+                                        : t('No readings recorded')}
                                 </small>
                             </div>
                             <span className="dir-badge">
-                                Power {s.power}, interest {s.interestLevel}
+                                {t('Power :power, interest :interest', {
+                                    power: s.power,
+                                    interest: s.interestLevel,
+                                })}
                             </span>
                         </button>
                     ))}
@@ -259,13 +323,21 @@ export function StakeholdersSection({
                 <div className="dir-desktop-table">
                     <DataTable<ProfileRow>
                         id="direction-stakeholders-table-v2"
-                        title="Stakeholders"
+                        title={t('Stakeholders')}
+                        heading={
+                            <h2 className="dir-stakeholder-table-heading">
+                                <span className="v-icon-tile is-sm tone-success">
+                                    <UsersRound size={18} aria-hidden="true" />
+                                </span>
+                                {t('Stakeholders')}
+                            </h2>
+                        }
                         rows={rows}
                         columns={columns}
-                        empty="No stakeholders registered yet."
+                        empty={t('No stakeholders registered yet.')}
                         actions={(r) => [
                             {
-                                label: 'Open commitments',
+                                label: t('Open commitments'),
                                 icon: actionIcons.open,
                                 run: () => onSelectId(r.rawId),
                             },
@@ -277,38 +349,38 @@ export function StakeholdersSection({
         );
 
     return (
-        <div className="dir-stack">
+        <div className="dir-stack dir-stakeholders">
             <div className="dir-toolbar">
                 <div className="dir-row-actions">
                     <Segmented
-                        label="Stakeholder view"
+                        label={t('Stakeholder view')}
                         value={view}
                         onChange={onChangeView}
                         items={[
-                            { id: 'list', label: 'Register', icon: List },
+                            { id: 'list', label: t('Register'), icon: List },
                             {
                                 id: 'map',
-                                label: 'Power and interest',
+                                label: t('Power and interest'),
                                 icon: Grid2x2,
                             },
                         ]}
                     />
-                    <HelpTip label="Stakeholders">
-                        Groups affected by or influencing our strategy. Each row
-                        shows the latest verified reading against our
-                        commitments to them.
+                    <HelpTip label={t('Stakeholders')}>
+                        {t(
+                            'Groups affected by or influencing our strategy. Each row shows the latest reading against our commitments to them.',
+                        )}
                     </HelpTip>
                 </div>
             </div>
 
             <SplitPane
                 id="direction-stakeholders-split"
-                defaultSize={58}
+                defaultSize={56}
                 min={36}
                 max={70}
                 stackBelow={760}
-                startLabel="Stakeholders"
-                endLabel="Commitments"
+                startLabel={t('Stakeholders')}
+                endLabel={t('Commitments')}
                 start={leftPane}
                 end={
                     selected ? (
@@ -320,8 +392,9 @@ export function StakeholdersSection({
                     ) : (
                         <Panel>
                             <p className="dir-muted">
-                                Select a stakeholder group to inspect
-                                commitments and readings.
+                                {t(
+                                    'Select a stakeholder group to inspect commitments and readings.',
+                                )}
                             </p>
                         </Panel>
                     )
