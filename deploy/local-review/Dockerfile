@@ -40,7 +40,8 @@ RUN rm -rf docs tests .agent .github \
     && chmod 0755 storage/app/public \
     && ln -s ../storage/app/public public/storage
 # COPY --chmod also applies to newly created parents; config directories need traversal.
-RUN install -d -m 0755 /etc/workspace
+RUN install -d -m 0755 /etc/workspace \
+    && for module in /app/Modules/*; do install -d -m 0755 "$module/resources/views"; done
 COPY --chmod=644 deploy/production/container/php-fpm.conf /etc/workspace/php-fpm.conf
 COPY --chmod=644 deploy/local-review/php.ini /usr/local/etc/php/conf.d/99-workspace-review.ini
 COPY --chmod=755 deploy/local-review/runtime-entry /usr/local/bin/review-runtime
