@@ -59,3 +59,9 @@ Local run: 848 tests, 824 passed, 24 skipped, 19,132 assertions; PHPStan result 
 Actual browser: EN light and FR dark, 1586, 1180 and 390 widths for all three pages (18 screenshots); no horizontal overflow or page errors. Month navigation and day link passed; a separate real synthetic Inbox thread showed incoming and outgoing bubbles. The meeting and task details are synthetic, not production data.
 
 Remaining: hosted CI for this revision, owner screen review, eligible Google OAuth configuration before provider testing, no deployment.
+
+## 24 December follow-up: dimensional storage artwork
+
+The owner's marked Data & files panel now uses four locally authored, dimensional SVG illustrations (database cylinder, cache server stack, document folder and cloud objects). They retain the existing tile footprint, labels, colours of the surrounding UI, status copy and layout. The illustrations are functional artwork, not claimed provider logos. No remote assets or dependencies were added.
+
+The four source guards pass (including a new local-artwork guard); whole-repository frontend check reports all files formatted and no lint warnings or errors; CSS token audit reports TOTAL {}. Each SVG was independently rendered and inspected as artwork. This session's fresh cloud computer does not have PHP/Composer or an executable Chromium binary: a new full-app browser screenshot and PHP gates were not run locally. Hosted CI is required before acceptance. No data, migration, workflow, lockfile or deployment changes.

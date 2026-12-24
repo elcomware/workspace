@@ -842,9 +842,10 @@ html
     inline-size: 2.25rem;
     block-size: 2.25rem;
 }
-.eco-map .eco-storage .v-icon-tile svg {
-    inline-size: 1.45rem;
-    block-size: 1.45rem;
+.eco-map .eco-storage .v-icon-tile img {
+    inline-size: 2rem;
+    block-size: 2rem;
+    object-fit: contain;
 }
 .eco-map .eco-storage small {
     font-size: var(--fs-sm);

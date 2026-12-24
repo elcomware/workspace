@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="cloud" x2=".5" y2="1"><stop stop-color="#f1f1fe"/><stop offset=".5" stop-color="#9ea9e7"/><stop offset="1" stop-color="#5368af"/></linearGradient>
+    <linearGradient id="box" x2="1" y2="1"><stop stop-color="#bdceff"/><stop offset="1" stop-color="#657dc1"/></linearGradient>
+  </defs>
+  <ellipse cx="32" cy="57" rx="24" ry="4" fill="#253667" opacity=".15"/>
+  <path d="M16 45C5 45 2 32 9 26c3-3 6-4 10-3C20 10 36 5 45 15c3 3 5 7 5 11 8-1 13 4 13 11 0 7-5 11-12 11H16Z" transform="translate(-1 0)" fill="url(#cloud)" stroke="#5066a3" stroke-width="1.15"/>
+  <path d="M10 31c3-5 8-6 13-4 1-9 6-13 13-13" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".8"/>
+  <g stroke="#3f569d" stroke-width="1.1" stroke-linejoin="round">
+    <path d="m15 40 12-6 12 6v14l-12 6-12-6Z" fill="url(#box)"/>
+    <path d="m15 40 12 6 12-6-12-6Z" fill="#d9e4ff"/>
+    <path d="M27 46v14l12-6V40Z" fill="#5269ae"/>
+    <path d="m34 30 11-5 12 5v13l-12 6-11-6Z" fill="#91a5df"/>
+    <path d="m34 30 11 6 12-6-12-5Z" fill="#dce8ff"/>
+    <path d="M45 36v13l12-6V30Z" fill="#6179bd"/>
+  </g>
+</svg>

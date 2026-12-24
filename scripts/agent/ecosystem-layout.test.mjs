@@ -54,5 +54,21 @@ await test('infrastructure distinguishes production profile and optional storage
         'Object storage',
     ])
         assert.ok(page.includes(name));
-    assert.match(page, /\[\s*'Object storage',\s*'Optional',\s*Cloud/);
+    assert.match(page, /\[\s*'Object storage',\s*'Optional',\s*'objects'/);
+});
+
+await test('storage illustrations use local, dimensioned decorative artwork', () => {
+    assert.match(
+        page,
+        /src=\{`\/brand\/illustrations\/storage\/\$\{artwork\}\.svg`\}/,
+    );
+    assert.match(page, /width=\{36\}\s+height=\{36\}\s+alt=""/);
+    for (const asset of ['postgresql', 'redis', 'files', 'objects']) {
+        const svg = read(
+            'public/brand/illustrations/storage/' + asset + '.svg',
+        );
+        assert.match(svg, /viewBox="0 0 64 64"/);
+        assert.match(svg, /<linearGradient/);
+        assert.doesNotMatch(svg, /<script|<image|href="https?:/);
+    }
 });

@@ -18,9 +18,6 @@ import {
     CircleDollarSign,
     CirclePlay,
     CodeXml,
-    Database,
-    Cloud,
-    Zap,
     FileText,
     FlaskConical,
     FolderOpen,
@@ -713,30 +710,40 @@ function Architecture({
                                 [
                                     'PostgreSQL',
                                     'Business records',
-                                    Database,
+                                    'postgresql',
                                     'publishing',
                                 ],
-                                ['Redis', 'Cache & queue', Zap, 'operations'],
+                                [
+                                    'Redis',
+                                    'Cache & queue',
+                                    'redis',
+                                    'operations',
+                                ],
                                 [
                                     'File storage',
                                     'Files & versions',
-                                    FolderOpen,
+                                    'files',
                                     'delivery',
                                 ],
                                 [
                                     'Object storage',
                                     'Optional',
-                                    Cloud,
+                                    'objects',
                                     'direction',
                                 ],
                             ] as const
-                        ).map(([name, description, Icon, tone]) => (
+                        ).map(([name, description, artwork, tone]) => (
                             <div key={name} data-workspace={tone}>
                                 <span
                                     className="v-icon-tile"
                                     aria-hidden="true"
                                 >
-                                    <Icon size={24} />
+                                    <img
+                                        src={`/brand/illustrations/storage/${artwork}.svg`}
+                                        width={36}
+                                        height={36}
+                                        alt=""
+                                    />
                                 </span>
                                 <span>
                                     {t(name)}
