@@ -161,6 +161,7 @@ final class WebsiteController
                         'closing' => $vacancy->closing ?? '',
                         'description' => $vacancy->description,
                         'stages' => $vacancy->stages,
+                        'standardStages' => $vacancy->standardStages,
                         'criteria' => $vacancy->criteria,
                         'status' => 'Published',
                     ],

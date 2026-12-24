@@ -9,6 +9,7 @@ use App\Contracts\People\PublicVacancy;
 use App\Contracts\People\VacancyApplicant;
 use App\Models\Organization;
 use Illuminate\Database\Eloquent\Builder;
+use Modules\People\Actions\OpenVacancy;
 use Modules\People\Actions\SubmitApplication;
 use Modules\People\Models\Vacancy;
 
@@ -72,6 +73,7 @@ final class PublishedVacancies implements OpenVacancies
                 description: $vacancy->position->description,
                 stages: $stages,
                 criteria: $criteria,
+                standardStages: $stages === OpenVacancy::DEFAULT_STAGES,
             );
         }
 
