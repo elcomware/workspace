@@ -2,8 +2,9 @@ import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { Link } from '@inertiajs/react';
 import { ChartColumn, ChartSpline } from 'lucide-react';
-import { useState } from 'react';
-import { Chart, Ring, Segmented } from '@/components/design-system/charts';
+import { useId, useState } from 'react';
+import { Chart, Ring } from '@/components/design-system/charts';
+import { TabList } from '@/components/design-system/TabList';
 import { HelpTip } from '@/components/design-system/HelpTip';
 import {
     formatDay,
@@ -115,17 +116,26 @@ function Deadlines(panel: Panel) {
                 {t(':points points due through :date', {
                     points: formatter.number(upcoming),
                     date: formatter.dateShort(dates[span - 1]),
-                })}
+                })}{' '}
+                <HelpTip label={t('How to read this chart')}>
+                    {t(
+                        'Points due each day, split into unfinished and finished tasks across all projects. The dashed line marks today.',
+                    )}
+                </HelpTip>
             </p>
             <Chart
                 kind="bars"
-                height={176}
+                height={150}
                 label={t('Task points due per day')}
                 fitLabels
                 categories={dates.map(
                     (d) => formatter.weekday(d) + ', ' + formatter.dateShort(d),
                 )}
-                ticks={dates.map((d) => formatDay(formatter, d))}
+                ticks={dates.map((d, i) =>
+                    i === span - 1 || (i % 3 === 0 && i < span - 2)
+                        ? formatDay(formatter, d)
+                        : '',
+                )}
                 series={[
                     { name: t('Open tasks'), values: open, tone: 1 },
                     { name: t('Done'), values: done, tone: 2 },
@@ -164,11 +174,16 @@ function Workload(panel: Panel) {
                 })}{' '}
                 <Link href={work(panel.organization.slug, 'people', 'team')}>
                     {t('Open Team')}
-                </Link>
+                </Link>{' '}
+                <HelpTip label={t('How to read this chart')}>
+                    {t(
+                        'Compare completed and outstanding task points for each colleague.',
+                    )}
+                </HelpTip>
             </p>
             <Chart
                 kind="bars"
-                height={176}
+                height={150}
                 label={t('Task points per colleague')}
                 categories={rows.map((r) => r.name)}
                 ticks={rows.map((r) => initials(r.name))}
@@ -191,17 +206,21 @@ function Workload(panel: Panel) {
 }
 
 export function OverviewCharts(panel: Panel) {
-    const [view, setView] = useState('due');
+    const [view, setView] = useState<'due' | 'team'>('due');
+    const id = useId();
     const { t } = useT();
 
     return (
         <section
             className="vz-card dbx-portfolio"
+            data-workspace="direction"
             aria-label={t('Portfolio metrics')}
         >
             <header className="vz-head">
                 <h2 className="dbx-h">
-                    <ChartColumn size={19} aria-hidden="true" />
+                    <span className="v-icon-tile is-sm">
+                        <ChartColumn size={17} aria-hidden="true" />
+                    </span>
                     {t('Portfolio metrics')}
                     <HelpTip label={t('How portfolio metrics are calculated')}>
                         {t(
@@ -211,36 +230,35 @@ export function OverviewCharts(panel: Panel) {
                 </h2>
             </header>
             <Ratios {...panel} />
-            <div className="dbx-well dbx-chart">
-                <div className="vz-head">
-                    <Segmented
-                        label={t('Chart')}
-                        value={view}
-                        onChange={setView}
-                        items={[
-                            {
-                                id: 'due',
-                                label: t('Deadlines'),
-                                icon: ChartSpline,
-                            },
-                            {
-                                id: 'team',
-                                label: t('Workload'),
-                                icon: ChartColumn,
-                            },
-                        ]}
-                    />
-                    <HelpTip label={t('How to read this chart')}>
-                        {view === 'team'
-                            ? t(
-                                  'Compare completed and outstanding task points for each colleague.',
-                              )
-                            : t(
-                                  'Points due each day, split into unfinished and finished tasks across all projects. The dashed line marks today.',
-                              )}
-                    </HelpTip>
-                </div>
-                <div key={view} className="vz-fade">
+            <div className="ew-tab-frame dbx-chart">
+                <TabList
+                    id={id}
+                    label={t('Chart')}
+                    value={view}
+                    onChange={setView}
+                    attached
+                    items={[
+                        {
+                            id: 'due',
+                            label: t('Deadlines'),
+                            icon: ChartSpline,
+                            panelId: id + '-panel',
+                        },
+                        {
+                            id: 'team',
+                            label: t('Workload'),
+                            icon: ChartColumn,
+                            panelId: id + '-panel',
+                        },
+                    ]}
+                />
+                <div
+                    className="ew-tab-panel vz-fade"
+                    key={view}
+                    id={id + '-panel'}
+                    role="tabpanel"
+                    aria-labelledby={id + '-tab-' + view}
+                >
                     {view === 'team' ? (
                         <Workload {...panel} />
                     ) : (

@@ -15,6 +15,9 @@ import {
     FileCheck2,
     FilePenLine,
     FileText,
+    Eye,
+    PenLine,
+    Settings2,
     History,
     LibraryBig,
     Mail,
@@ -38,7 +41,7 @@ import {
 import { createPortal } from 'react-dom';
 import { DataTable } from '@/components/design-system/DataTable';
 import { DateField } from '@/components/design-system/DateField';
-import { EditorTabs } from '@/components/design-system/EditorTabs';
+import { TabList } from '@/components/design-system/TabList';
 import { HelpTip } from '@/components/design-system/HelpTip';
 import { PreviewFrame } from '@/components/design-system/PreviewFrame';
 import { SplitPane } from '@/components/design-system/SplitPane';
@@ -1461,35 +1464,15 @@ export default function DocumentsIndex(props: Props) {
         );
     }
 
-    return (
-        <div className="suite ds-studio">
-            <Head title={`${t('Document studio')} — ${organization.name}`} />
+    const areaPanel = (
+        <div
+            id="studio-area-panel"
+            role="tabpanel"
+            aria-labelledby={'studio-area-tab-' + tab}
+            className="ew-tab-panel ds-area-panel"
+        >
             <div className="ds-studio-head">
                 <div className="ds-nav">
-                    <nav
-                        className="suite-tabs"
-                        aria-label={t('Document studio')}
-                    >
-                        {tabs.map((destination, i) => {
-                            const Icon = tabIcons[i];
-                            return (
-                                <button
-                                    key={destination}
-                                    type="button"
-                                    aria-label={t(destination)}
-                                    aria-pressed={tab === destination}
-                                    onClick={() => {
-                                        setTab(destination);
-                                        notify('');
-                                        setReplacement(null);
-                                    }}
-                                >
-                                    <Icon size={16} />
-                                    <span>{t(destination)}</span>
-                                </button>
-                            );
-                        })}
-                    </nav>
                     <button
                         type="button"
                         className="suite-btn ds-blank"
@@ -1533,17 +1516,6 @@ export default function DocumentsIndex(props: Props) {
                 {tab === 'Compose' && (
                     <>
                         <div className="ds-compose-tools">
-                            <EditorTabs
-                                id="studio"
-                                tabs={['Details', 'Write', 'Preview']}
-                                labels={[
-                                    t('Details'),
-                                    t('Write'),
-                                    t('Preview'),
-                                ]}
-                                active={section}
-                                onChange={setSection}
-                            />
                             <div className="ds-save-actions">
                                 {record && (
                                     <button
@@ -1690,310 +1662,374 @@ export default function DocumentsIndex(props: Props) {
                             ))}
                         </div>
                     )}
-                    <div
-                        id="studio-panel-0"
-                        role="tabpanel"
-                        aria-labelledby="studio-tab-0"
-                        hidden={section !== 0}
-                        className="ds-details"
-                    >
-                        <section className="suite-card ds-controls">
-                            <h3 className="ds-label">
-                                <FileText size={18} />
-                                {t('Document details')}
-                            </h3>
-                            <div className="suite-form">
-                                <label>
-                                    {t('Starting template')}
-                                    <select
-                                        value=""
-                                        onChange={(e) => {
-                                            const t = templates.find(
-                                                (x) => x.id === e.target.value,
-                                            );
-                                            if (t) replace(create(t));
-                                        }}
-                                    >
-                                        <option value="">
-                                            {t('Choose a template')}
-                                        </option>
-                                        {templates.map((entry) => (
-                                            <option
-                                                key={entry.id}
-                                                value={entry.id}
-                                            >
-                                                {templateName(t, entry)}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </label>
-                                <BrandChooser
-                                    rows={brands}
-                                    brand={draft.brand}
-                                    change={(b) => pick({ brand: b })}
-                                />
-                                <label>
-                                    {t('Document type')}
-                                    <select
-                                        value={draft.kind}
-                                        onChange={(e) => {
-                                            const kind = e.target
-                                                .value as Draft['kind'];
-                                            const prior = forTemplate(
-                                                starters.find(
-                                                    (s) =>
-                                                        s.kind === draft.kind,
-                                                ) ?? starters[0],
-                                            );
-                                            const nextBrand =
-                                                draft.brand.id === prior.id
-                                                    ? forTemplate(
-                                                          starters.find(
-                                                              (s) =>
-                                                                  s.kind ===
-                                                                  kind,
-                                                          ) ?? starters[0],
-                                                      )
-                                                    : draft.brand;
-                                            pick({ kind, brand: nextBrand });
-                                        }}
-                                    >
-                                        {formats.map((f) => (
-                                            <option key={f} value={f}>
-                                                {formatLabel(t, f)}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </label>
-                                <label>
-                                    {t('Issue date')}
-                                    <DateField
-                                        label={t('Issue date')}
-                                        emptyLabel={t('Select a date')}
-                                        required
-                                        value={draft.date}
-                                        onChange={(date) => pick({ date })}
-                                    />
-                                </label>
-                                <MediaField
-                                    label={t('Attach files')}
-                                    spaceKey={record?.mediaSpace ?? 'shared'}
-                                    multiple
-                                    accept="all"
-                                    value={draft.attachments}
-                                    onChange={(attachments) =>
-                                        pick({ attachments })
-                                    }
-                                />
-                                <label className="wide">
-                                    {t('Subject or title')}
-                                    <input
-                                        value={draft.title}
-                                        maxLength={255}
-                                        onChange={(e) =>
-                                            pick({ title: e.target.value })
-                                        }
-                                    />
-                                </label>
-                                <label className="wide">
-                                    {t('Reference')}
-                                    <input
-                                        maxLength={255}
-                                        value={draft.reference}
-                                        onChange={(e) =>
-                                            pick({ reference: e.target.value })
-                                        }
-                                    />
-                                </label>
-                            </div>
-                        </section>
-                        <section className="suite-card ds-controls">
-                            <h3 className="ds-label">
-                                <ContactRound size={18} />
-                                {t('Recipient and signature')}
-                                <HelpTip label={t('Inserting details')}>
-                                    {t(
-                                        'Choose a record to fill matching fields. Check the result before saving.',
-                                    )}
-                                </HelpTip>
-                            </h3>
-                            <div className="suite-form">
-                                {draft.imported && (
-                                    <div className="wide ds-label">
-                                        <Check size={15} />{' '}
-                                        {t('Record inserted')}
-                                        <HelpTip label={t('Changing records')}>
-                                            {t(
-                                                'Start a new draft to insert a different record.',
-                                            )}
-                                        </HelpTip>
-                                    </div>
-                                )}
-                                {options.length > 0 && !draft.imported && (
-                                    <div className="wide ds-link">
-                                        <label>
-                                            {t('Insert details from')}
-                                            <select
-                                                value={source}
-                                                onChange={(e) =>
-                                                    setSource(e.target.value)
-                                                }
-                                            >
-                                                <option value="">
-                                                    {t('Choose a record')}
-                                                </option>
-                                                {mergeGroups
-                                                    .filter(
-                                                        (g) => g.rows.length,
-                                                    )
-                                                    .map((g) => (
-                                                        <optgroup
-                                                            key={g.name}
-                                                            label={t(g.name)}
-                                                        >
-                                                            {g.rows.map((r) => (
-                                                                <option
-                                                                    key={r.key}
-                                                                    value={
-                                                                        r.key
-                                                                    }
-                                                                >
-                                                                    {r.label}
-                                                                </option>
-                                                            ))}
-                                                        </optgroup>
-                                                    ))}
-                                            </select>
-                                        </label>
-                                        <button
-                                            type="button"
-                                            className="suite-btn"
-                                            disabled={!linked}
-                                            onClick={applySource}
-                                        >
-                                            {t('Insert details')}
-                                        </button>
-                                    </div>
-                                )}
-                                <label>
-                                    {t('Recipient')}
-                                    <input
-                                        maxLength={500}
-                                        value={draft.recipient}
-                                        onChange={(e) =>
-                                            pick({ recipient: e.target.value })
-                                        }
-                                    />
-                                </label>
-                                <label>
-                                    {t('Recipient email')}
-                                    <input
-                                        type="email"
-                                        maxLength={255}
-                                        value={draft.email}
-                                        onChange={(e) =>
-                                            pick({ email: e.target.value })
-                                        }
-                                    />
-                                </label>
-                                <label className="wide">
-                                    {t('Sign-off')}
-                                    <input
-                                        maxLength={255}
-                                        value={draft.closing}
-                                        onChange={(e) =>
-                                            pick({ closing: e.target.value })
-                                        }
-                                    />
-                                </label>
-                                <label>
-                                    {t('Signed by')}
-                                    <input
-                                        maxLength={255}
-                                        value={draft.signer}
-                                        onChange={(e) =>
-                                            pick({ signer: e.target.value })
-                                        }
-                                    />
-                                </label>
-                                <label>
-                                    {t('Position')}
-                                    <input
-                                        maxLength={255}
-                                        value={draft.role}
-                                        onChange={(e) =>
-                                            pick({ role: e.target.value })
-                                        }
-                                    />
-                                </label>
-                            </div>
-                        </section>
-                        <div className="ds-continue">
-                            <button
-                                type="button"
-                                className="suite-btn primary"
-                                onClick={goToWriting}
-                            >
-                                <FilePenLine size={16} /> {t('Write document')}
-                            </button>
-                        </div>
-                    </div>
-                    <div
-                        id="studio-panel-1"
-                        role="tabpanel"
-                        aria-labelledby="studio-tab-1"
-                        hidden={section !== 1}
-                        className="ds-writing"
-                    >
-                        <SplitPane
-                            id="studio-write"
-                            startLabel={t('Editor')}
-                            endLabel={t('Live preview')}
-                            defaultSize={52}
-                            min={30}
-                            max={72}
-                            stackBelow={900}
-                            collapsibleEnd
-                            start={bodyEditor()}
-                            end={
-                                <Paper d={readyDraft} active={section === 1} />
-                            }
+                    <div className="ew-tab-frame ds-compose-frame">
+                        <TabList
+                            id="studio"
+                            label={t('Compose sections')}
+                            items={[
+                                {
+                                    id: '0',
+                                    label: t('Details'),
+                                    icon: Settings2,
+                                    panelId: 'studio-panel-0',
+                                },
+                                {
+                                    id: '1',
+                                    label: t('Write'),
+                                    icon: PenLine,
+                                    panelId: 'studio-panel-1',
+                                },
+                                {
+                                    id: '2',
+                                    label: t('Preview'),
+                                    icon: Eye,
+                                    panelId: 'studio-panel-2',
+                                },
+                            ]}
+                            value={String(section)}
+                            onChange={(key) => setSection(Number(key))}
+                            attached
                         />
-                    </div>
-                    <div
-                        id="studio-panel-2"
-                        role="tabpanel"
-                        aria-labelledby="studio-tab-2"
-                        hidden={section !== 2}
-                    >
-                        <Paper
-                            d={readyDraft}
-                            active={section === 2}
-                            tools={
-                                <>
-                                    {incomplete && (
-                                        <div
-                                            className="ds-label ds-review"
-                                            role="group"
-                                            aria-label={t('Fields to review')}
+                        <div
+                            id="studio-panel-0"
+                            role="tabpanel"
+                            aria-labelledby="studio-tab-0"
+                            hidden={section !== 0}
+                            className="ew-tab-panel ds-details"
+                        >
+                            <section className="suite-card ds-controls">
+                                <h3 className="ds-label">
+                                    <FileText size={18} />
+                                    {t('Document details')}
+                                </h3>
+                                <div className="suite-form">
+                                    <label>
+                                        {t('Starting template')}
+                                        <select
+                                            value=""
+                                            onChange={(e) => {
+                                                const t = templates.find(
+                                                    (x) =>
+                                                        x.id === e.target.value,
+                                                );
+                                                if (t) replace(create(t));
+                                            }}
                                         >
-                                            <FileCheck2 size={16} />
-                                            <span>{t('Fields to review')}</span>
+                                            <option value="">
+                                                {t('Choose a template')}
+                                            </option>
+                                            {templates.map((entry) => (
+                                                <option
+                                                    key={entry.id}
+                                                    value={entry.id}
+                                                >
+                                                    {templateName(t, entry)}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </label>
+                                    <BrandChooser
+                                        rows={brands}
+                                        brand={draft.brand}
+                                        change={(b) => pick({ brand: b })}
+                                    />
+                                    <label>
+                                        {t('Document type')}
+                                        <select
+                                            value={draft.kind}
+                                            onChange={(e) => {
+                                                const kind = e.target
+                                                    .value as Draft['kind'];
+                                                const prior = forTemplate(
+                                                    starters.find(
+                                                        (s) =>
+                                                            s.kind ===
+                                                            draft.kind,
+                                                    ) ?? starters[0],
+                                                );
+                                                const nextBrand =
+                                                    draft.brand.id === prior.id
+                                                        ? forTemplate(
+                                                              starters.find(
+                                                                  (s) =>
+                                                                      s.kind ===
+                                                                      kind,
+                                                              ) ?? starters[0],
+                                                          )
+                                                        : draft.brand;
+                                                pick({
+                                                    kind,
+                                                    brand: nextBrand,
+                                                });
+                                            }}
+                                        >
+                                            {formats.map((f) => (
+                                                <option key={f} value={f}>
+                                                    {formatLabel(t, f)}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </label>
+                                    <label>
+                                        {t('Issue date')}
+                                        <DateField
+                                            label={t('Issue date')}
+                                            emptyLabel={t('Select a date')}
+                                            required
+                                            value={draft.date}
+                                            onChange={(date) => pick({ date })}
+                                        />
+                                    </label>
+                                    <MediaField
+                                        label={t('Attach files')}
+                                        spaceKey={
+                                            record?.mediaSpace ?? 'shared'
+                                        }
+                                        multiple
+                                        accept="all"
+                                        value={draft.attachments}
+                                        onChange={(attachments) =>
+                                            pick({ attachments })
+                                        }
+                                    />
+                                    <label className="wide">
+                                        {t('Subject or title')}
+                                        <input
+                                            value={draft.title}
+                                            maxLength={255}
+                                            onChange={(e) =>
+                                                pick({ title: e.target.value })
+                                            }
+                                        />
+                                    </label>
+                                    <label className="wide">
+                                        {t('Reference')}
+                                        <input
+                                            maxLength={255}
+                                            value={draft.reference}
+                                            onChange={(e) =>
+                                                pick({
+                                                    reference: e.target.value,
+                                                })
+                                            }
+                                        />
+                                    </label>
+                                </div>
+                            </section>
+                            <section className="suite-card ds-controls">
+                                <h3 className="ds-label">
+                                    <ContactRound size={18} />
+                                    {t('Recipient and signature')}
+                                    <HelpTip label={t('Inserting details')}>
+                                        {t(
+                                            'Choose a record to fill matching fields. Check the result before saving.',
+                                        )}
+                                    </HelpTip>
+                                </h3>
+                                <div className="suite-form">
+                                    {draft.imported && (
+                                        <div className="wide ds-label">
+                                            <Check size={15} />{' '}
+                                            {t('Record inserted')}
                                             <HelpTip
-                                                label={t(
-                                                    'Review unfinished fields',
-                                                )}
+                                                label={t('Changing records')}
                                             >
                                                 {t(
-                                                    'Replace bracketed placeholders before marking the document ready.',
+                                                    'Start a new draft to insert a different record.',
                                                 )}
                                             </HelpTip>
                                         </div>
                                     )}
-                                    {exports}
-                                </>
-                            }
-                        />
+                                    {options.length > 0 && !draft.imported && (
+                                        <div className="wide ds-link">
+                                            <label>
+                                                {t('Insert details from')}
+                                                <select
+                                                    value={source}
+                                                    onChange={(e) =>
+                                                        setSource(
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                >
+                                                    <option value="">
+                                                        {t('Choose a record')}
+                                                    </option>
+                                                    {mergeGroups
+                                                        .filter(
+                                                            (g) =>
+                                                                g.rows.length,
+                                                        )
+                                                        .map((g) => (
+                                                            <optgroup
+                                                                key={g.name}
+                                                                label={t(
+                                                                    g.name,
+                                                                )}
+                                                            >
+                                                                {g.rows.map(
+                                                                    (r) => (
+                                                                        <option
+                                                                            key={
+                                                                                r.key
+                                                                            }
+                                                                            value={
+                                                                                r.key
+                                                                            }
+                                                                        >
+                                                                            {
+                                                                                r.label
+                                                                            }
+                                                                        </option>
+                                                                    ),
+                                                                )}
+                                                            </optgroup>
+                                                        ))}
+                                                </select>
+                                            </label>
+                                            <button
+                                                type="button"
+                                                className="suite-btn"
+                                                disabled={!linked}
+                                                onClick={applySource}
+                                            >
+                                                {t('Insert details')}
+                                            </button>
+                                        </div>
+                                    )}
+                                    <label>
+                                        {t('Recipient')}
+                                        <input
+                                            maxLength={500}
+                                            value={draft.recipient}
+                                            onChange={(e) =>
+                                                pick({
+                                                    recipient: e.target.value,
+                                                })
+                                            }
+                                        />
+                                    </label>
+                                    <label>
+                                        {t('Recipient email')}
+                                        <input
+                                            type="email"
+                                            maxLength={255}
+                                            value={draft.email}
+                                            onChange={(e) =>
+                                                pick({ email: e.target.value })
+                                            }
+                                        />
+                                    </label>
+                                    <label className="wide">
+                                        {t('Sign-off')}
+                                        <input
+                                            maxLength={255}
+                                            value={draft.closing}
+                                            onChange={(e) =>
+                                                pick({
+                                                    closing: e.target.value,
+                                                })
+                                            }
+                                        />
+                                    </label>
+                                    <label>
+                                        {t('Signed by')}
+                                        <input
+                                            maxLength={255}
+                                            value={draft.signer}
+                                            onChange={(e) =>
+                                                pick({ signer: e.target.value })
+                                            }
+                                        />
+                                    </label>
+                                    <label>
+                                        {t('Position')}
+                                        <input
+                                            maxLength={255}
+                                            value={draft.role}
+                                            onChange={(e) =>
+                                                pick({ role: e.target.value })
+                                            }
+                                        />
+                                    </label>
+                                </div>
+                            </section>
+                            <div className="ds-continue">
+                                <button
+                                    type="button"
+                                    className="suite-btn primary"
+                                    onClick={goToWriting}
+                                >
+                                    <FilePenLine size={16} />{' '}
+                                    {t('Write document')}
+                                </button>
+                            </div>
+                        </div>
+                        <div
+                            id="studio-panel-1"
+                            role="tabpanel"
+                            aria-labelledby="studio-tab-1"
+                            hidden={section !== 1}
+                            className="ew-tab-panel ds-writing"
+                        >
+                            <SplitPane
+                                id="studio-write"
+                                startLabel={t('Editor')}
+                                endLabel={t('Live preview')}
+                                defaultSize={52}
+                                min={30}
+                                max={72}
+                                stackBelow={900}
+                                collapsibleEnd
+                                start={bodyEditor()}
+                                end={
+                                    <Paper
+                                        d={readyDraft}
+                                        active={section === 1}
+                                    />
+                                }
+                            />
+                        </div>
+                        <div
+                            id="studio-panel-2"
+                            role="tabpanel"
+                            aria-labelledby="studio-tab-2"
+                            hidden={section !== 2}
+                            className="ew-tab-panel"
+                        >
+                            <Paper
+                                d={readyDraft}
+                                active={section === 2}
+                                tools={
+                                    <>
+                                        {incomplete && (
+                                            <div
+                                                className="ds-label ds-review"
+                                                role="group"
+                                                aria-label={t(
+                                                    'Fields to review',
+                                                )}
+                                            >
+                                                <FileCheck2 size={16} />
+                                                <span>
+                                                    {t('Fields to review')}
+                                                </span>
+                                                <HelpTip
+                                                    label={t(
+                                                        'Review unfinished fields',
+                                                    )}
+                                                >
+                                                    {t(
+                                                        'Replace bracketed placeholders before marking the document ready.',
+                                                    )}
+                                                </HelpTip>
+                                            </div>
+                                        )}
+                                        {exports}
+                                    </>
+                                }
+                            />
+                        </div>
                     </div>
                 </>
             )}
@@ -2673,6 +2709,32 @@ export default function DocumentsIndex(props: Props) {
                         />
                     </div>
                 ))}
+        </div>
+    );
+
+    return (
+        <div className="suite ds-studio">
+            <Head title={`${t('Document studio')} — ${organization.name}`} />
+            <div className="ew-tab-frame ds-area-frame">
+                <TabList
+                    id="studio-area"
+                    label={t('Document studio')}
+                    items={tabs.map((destination, i) => ({
+                        id: destination,
+                        label: t(destination),
+                        icon: tabIcons[i],
+                        panelId: 'studio-area-panel',
+                    }))}
+                    value={tab}
+                    onChange={(destination) => {
+                        setTab(destination);
+                        notify('');
+                        setReplacement(null);
+                    }}
+                    attached
+                />
+                {areaPanel}
+            </div>
         </div>
     );
 }
