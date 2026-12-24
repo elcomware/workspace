@@ -1,0 +1,195 @@
+{
+    "pages": [
+        {
+            "name": "public-en",
+            "url": "https://localhost:8443/en/",
+            "lang": "en",
+            "overflow": 0
+        },
+        {
+            "name": "public-fr",
+            "url": "https://localhost:8443/fr/",
+            "lang": "fr",
+            "overflow": 0
+        },
+        {
+            "name": "staff-dashboard",
+            "url": "https://localhost:8443/dashboard",
+            "lang": "en",
+            "overflow": 0
+        },
+        {
+            "name": "staff-delivery",
+            "url": "https://localhost:8443/work/elcomware-studio/delivery",
+            "lang": "en",
+            "overflow": 0
+        },
+        {
+            "name": "staff-finance-en",
+            "url": "https://localhost:8443/work/elcomware-studio/finance",
+            "lang": "en",
+            "overflow": 0
+        },
+        {
+            "name": "staff-finance-fr",
+            "url": "https://localhost:8443/work/elcomware-studio/finance",
+            "lang": "fr",
+            "overflow": 0
+        },
+        {
+            "name": "staff-finance-dark",
+            "url": "https://localhost:8443/work/elcomware-studio/finance",
+            "lang": "en",
+            "overflow": 0
+        },
+        {
+            "name": "staff-finance-mobile",
+            "url": "https://localhost:8443/work/elcomware-studio/finance",
+            "lang": "en",
+            "overflow": 0
+        },
+        {
+            "name": "client-home",
+            "url": "https://localhost:8443/portal",
+            "lang": "en",
+            "overflow": 0
+        },
+        {
+            "name": "client-project",
+            "url": "https://localhost:8443/portal/elcomware-studio/projects/1",
+            "lang": "en",
+            "overflow": 0
+        },
+        {
+            "name": "client-files",
+            "url": "https://localhost:8443/portal/elcomware-studio/projects/1?view=files",
+            "lang": "en",
+            "overflow": 0
+        },
+        {
+            "name": "client-messages",
+            "url": "https://localhost:8443/portal/elcomware-studio/projects/1?view=messages",
+            "lang": "en",
+            "overflow": 0
+        },
+        {
+            "name": "client-invoices",
+            "url": "https://localhost:8443/portal/elcomware-studio/projects/1?view=invoices",
+            "lang": "en",
+            "overflow": 0
+        },
+        {
+            "name": "public-fr-ssr",
+            "url": "https://localhost:8443/fr/",
+            "lang": "fr",
+            "overflow": 0
+        },
+        {
+            "name": "mailpit",
+            "url": "http://localhost:18025/",
+            "lang": "en",
+            "overflow": 0
+        }
+    ],
+    "errors": [],
+    "expected": [
+        {
+            "label": "staff",
+            "type": "console",
+            "message": "Failed to load resource: the server responded with a status of 409 (Conflict)",
+            "reason": "Chromium reports the Inertia login redirect"
+        },
+        {
+            "label": "staff",
+            "type": "response",
+            "url": "https://localhost:8443/login",
+            "status": 409,
+            "reason": "Inertia full-page login redirect"
+        },
+        {
+            "label": "client",
+            "type": "console",
+            "message": "Failed to load resource: the server responded with a status of 409 (Conflict)",
+            "reason": "Chromium reports the Inertia login redirect"
+        },
+        {
+            "label": "client",
+            "type": "response",
+            "url": "https://localhost:8443/login",
+            "status": 409,
+            "reason": "Inertia full-page login redirect"
+        },
+        {
+            "label": "ssr-no-javascript",
+            "type": "requestfailed",
+            "url": "https://localhost:8443/build/assets/app-B_7EsIzy.js",
+            "failure": {
+                "errorText": "csp"
+            },
+            "reason": "JavaScript deliberately disabled for SSR proof"
+        },
+        {
+            "label": "ssr-no-javascript",
+            "type": "requestfailed",
+            "url": "https://localhost:8443/build/assets/dist-HYg_KYUD.js",
+            "failure": {
+                "errorText": "csp"
+            },
+            "reason": "JavaScript deliberately disabled for SSR proof"
+        },
+        {
+            "label": "ssr-no-javascript",
+            "type": "requestfailed",
+            "url": "https://localhost:8443/build/assets/react-sySUN5R7.js",
+            "failure": {
+                "errorText": "csp"
+            },
+            "reason": "JavaScript deliberately disabled for SSR proof"
+        },
+        {
+            "label": "ssr-no-javascript",
+            "type": "requestfailed",
+            "url": "https://localhost:8443/build/assets/jsx-runtime-CJs96Vhy.js",
+            "failure": {
+                "errorText": "csp"
+            },
+            "reason": "JavaScript deliberately disabled for SSR proof"
+        },
+        {
+            "label": "ssr-no-javascript",
+            "type": "requestfailed",
+            "url": "https://localhost:8443/build/assets/app-B_7EsIzy.js",
+            "failure": {
+                "errorText": "csp"
+            },
+            "reason": "JavaScript deliberately disabled for SSR proof"
+        },
+        {
+            "label": "ssr-no-javascript",
+            "type": "requestfailed",
+            "url": "https://localhost:8443/build/assets/dist-HYg_KYUD.js",
+            "failure": {
+                "errorText": "csp"
+            },
+            "reason": "JavaScript deliberately disabled for SSR proof"
+        },
+        {
+            "label": "ssr-no-javascript",
+            "type": "requestfailed",
+            "url": "https://localhost:8443/build/assets/react-sySUN5R7.js",
+            "failure": {
+                "errorText": "csp"
+            },
+            "reason": "JavaScript deliberately disabled for SSR proof"
+        },
+        {
+            "label": "ssr-no-javascript",
+            "type": "requestfailed",
+            "url": "https://localhost:8443/build/assets/jsx-runtime-CJs96Vhy.js",
+            "failure": {
+                "errorText": "csp"
+            },
+            "reason": "JavaScript deliberately disabled for SSR proof"
+        }
+    ]
+}
