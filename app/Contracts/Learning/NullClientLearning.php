@@ -68,6 +68,11 @@ final class NullClientLearning implements ClientLearning
         return null;
     }
 
+    public function captions(User $user, int $grantId, int $nodeId, string $locale, int $resource, int $track): ?Response
+    {
+        return null;
+    }
+
     public function playback(User $user, int $grantId, int $nodeId, string $locale, int $resource, ?string $range): ?Response
     {
         return null;

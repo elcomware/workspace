@@ -170,6 +170,16 @@ final readonly class ClientLearningController
         return $response;
     }
 
+    public function captions(Request $request, string $grant, string $node, string $resource, string $track, ClientLearning $learning): Response
+    {
+        $valid = $request->validate(['locale' => ['required', 'string', 'max:24']]);
+        $response = $learning->captions($this->user($request), (int) $grant, (int) $node, $valid['locale'], (int) $resource, (int) $track);
+        abort_if($response === null, 404);
+        $response->headers->add(self::HEADERS);
+
+        return $response;
+    }
+
     public function playback(Request $request, string $grant, string $node, string $resource, ClientLearning $learning): Response
     {
         $user = $this->user($request);

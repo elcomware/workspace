@@ -158,7 +158,13 @@ final readonly class LearningPlayer implements ClientLearning
             $asset = $assets[$row['asset_id']] ?? null;
             $kind = $asset !== null && $asset->scanStatus === 'clean' && $asset->publicUrl === null ? PlayableMedia::kind($asset->mediaType) : null;
             $url = '/portal/learning/'.$grantId.'/lessons/'.$nodeId.'/resources/'.$index;
-            $resources[] = ['title' => $row['title'], 'caption' => $row['caption'] ?? null, 'transcript' => $row['transcript'] ?? null, 'index' => $index, 'downloadUrl' => $url.'?locale='.rawurlencode($locale), 'playback' => $kind === null ? null : ['kind' => $kind, 'url' => $url.'/play?locale='.rawurlencode($locale), 'mime' => $asset->mediaType], 'bytes' => $asset?->bytes];
+            $tracks = [];
+            if ($kind === 'video') {
+                foreach ($row['captions'] ?? [] as $track => $caption) {
+                    $tracks[] = ['locale' => $caption['locale'], 'url' => $url.'/captions/'.$track.'?locale='.rawurlencode($locale)];
+                }
+            }
+            $resources[] = ['title' => $row['title'], 'caption' => $row['caption'] ?? null, 'transcript' => $row['transcript'] ?? null, 'index' => $index, 'downloadUrl' => $url.'?locale='.rawurlencode($locale), 'playback' => $kind === null ? null : ['kind' => $kind, 'url' => $url.'/play?locale='.rawurlencode($locale), 'mime' => $asset->mediaType], 'bytes' => $asset?->bytes, 'tracks' => $tracks];
         }
         $tree = [];
         foreach ($nodes as $node) {
@@ -273,6 +279,28 @@ final readonly class LearningPlayer implements ClientLearning
 
             return $this->notes->save($grant, $nodeId, $body, $revision);
         });
+    }
+
+    public function captions(User $user, int $grantId, int $nodeId, string $locale, int $resource, int $track): ?Response
+    {
+        $scope = $this->scope($user, $grantId, $locale);
+        if ($scope === null) {
+            return null;
+        }
+        [$grant,,, $nodes, $locale] = $scope;
+        $node = collect($nodes)->firstWhere('id', $nodeId);
+        $row = $node['translations'][$locale]['content']['native_resources'][$resource] ?? null;
+        $caption = $row['captions'][$track] ?? null;
+        if ($row === null || $caption === null) {
+            return null;
+        }
+        $id = (int) $row['asset_id'];
+        $asset = $this->media->find($grant->organization_id, [$id])[$id] ?? null;
+        if ($asset === null || $asset->scanStatus !== 'clean' || $asset->publicUrl !== null || PlayableMedia::kind($asset->mediaType) !== 'video') {
+            return null;
+        }
+
+        return response($caption['vtt'], 200, ['Content-Type' => 'text/vtt; charset=UTF-8', 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, no-store']);
     }
 
     public function playback(User $user, int $grantId, int $nodeId, string $locale, int $resource, ?string $range): ?Response

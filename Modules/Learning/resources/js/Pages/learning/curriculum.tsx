@@ -160,6 +160,7 @@ export default function Curriculum({
                                 }
                                 selected={selected}
                                 locale={locale}
+                                locales={locales}
                                 base={base}
                                 onDirtyChange={setDirty}
                                 mediaLibrary={mediaLibrary}

@@ -19,6 +19,7 @@ import type { Selected, TeachingContent } from './types';
 export function TranslationEditor({
     selected,
     locale,
+    locales,
     base,
     onDirtyChange,
     mediaLibrary,
@@ -26,6 +27,7 @@ export function TranslationEditor({
 }: {
     selected: Selected;
     locale: string;
+    locales: string[];
     base: string;
     onDirtyChange: (dirty: boolean) => void;
     mediaLibrary: number | null;
@@ -325,6 +327,7 @@ export function TranslationEditor({
                         />
                     )}
                     <LessonResources
+                        locales={locales}
                         content={form.data.content}
                         onChange={(content) => form.setData('content', content)}
                         mediaLibrary={mediaLibrary}

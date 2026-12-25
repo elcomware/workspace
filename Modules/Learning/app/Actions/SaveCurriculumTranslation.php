@@ -61,6 +61,9 @@ final readonly class SaveCurriculumTranslation
             } elseif (isset($previous['cover'])) {
                 $validated['cover'] = $previous['cover'];
             }
+            if ($validated !== null && strlen(json_encode($validated, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)) > 64000) {
+                $this->authority->invalid('content', 'This release exceeds the content limit.');
+            }
             $row->fill([
                 'title' => $title, 'notes' => $notes, 'content' => $validated, 'revision' => $revision,
                 'source_revision' => $locale === $node->source_locale ? $revision : $source?->revision,
