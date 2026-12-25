@@ -2,6 +2,10 @@
 
 namespace Modules\Learning\Providers;
 
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Modules\Learning\Models\CurriculumRelease;
+use Modules\Learning\Models\CurriculumTranslation;
+use Modules\Learning\Services\LearningMediaSpace;
 use Nwidart\Modules\Support\ModuleServiceProvider;
 
 class LearningServiceProvider extends ModuleServiceProvider
@@ -12,4 +16,19 @@ class LearningServiceProvider extends ModuleServiceProvider
 
     /** @var string[] */
     protected array $providers = [RouteServiceProvider::class];
+
+    public function register(): void
+    {
+        parent::register();
+        $this->app->tag([LearningMediaSpace::class], 'media.space_providers');
+    }
+
+    public function boot(): void
+    {
+        parent::boot();
+        Relation::morphMap([
+            'learning_curriculum_release' => CurriculumRelease::class,
+            'learning_curriculum_translation' => CurriculumTranslation::class,
+        ]);
+    }
 }

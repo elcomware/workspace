@@ -8,11 +8,12 @@ use App\Models\Organization;
 use Illuminate\Support\Facades\DB;
 use Modules\Learning\Models\CurriculumTranslation;
 use Modules\Learning\Services\CurriculumAuthority;
+use Modules\Learning\Services\LearningMediaResources;
 use Modules\Learning\Services\TeachingContent;
 
 final readonly class SaveCurriculumTranslation
 {
-    public function __construct(private CurriculumAuthority $authority, private AuditTrail $audit, private TeachingContent $teaching) {}
+    public function __construct(private CurriculumAuthority $authority, private AuditTrail $audit, private TeachingContent $teaching, private LearningMediaResources $media) {}
 
     /** @param array<string,mixed>|null $content */
     public function handle(Organization $organization, Membership $actor, int $nodeId, string $locale, int $expectedRevision, string $title, string $notes, ?array $content = null): CurriculumTranslation
@@ -43,11 +44,22 @@ final readonly class SaveCurriculumTranslation
                 'node_id' => $nodeId,
                 'locale' => $locale,
             ]);
+            $previous = $current?->content;
+            $validated = $content === null ? $previous : $this->teaching->validate($content);
+            if ($validated !== null && array_key_exists('native_resources', $validated)) {
+                $validated['native_resources'] = $this->media->resolve($actor, $validated['native_resources'], $previous['native_resources'] ?? []);
+            } elseif (isset($previous['native_resources'])) {
+                $validated['native_resources'] = $previous['native_resources'];
+            }
             $row->fill([
-                'title' => $title, 'notes' => $notes, 'content' => $content === null ? $current?->content : $this->teaching->validate($content), 'revision' => $revision,
+                'title' => $title, 'notes' => $notes, 'content' => $validated, 'revision' => $revision,
                 'source_revision' => $locale === $node->source_locale ? $revision : $source?->revision,
                 'state' => 'draft',
             ])->save();
+
+            if (isset($validated['native_resources']) || isset($previous['native_resources'])) {
+                $this->media->attach($actor, 'learning_curriculum_translation', $row->id, $validated['native_resources'] ?? []);
+            }
 
             if ($locale === $node->source_locale) {
                 (clone $translations)->where('locale', '!=', $locale)->update(['state' => 'needs_review', 'updated_at' => now()]);

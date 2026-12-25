@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { Combobox } from './Controls';
 import { actionIcons } from './actionIcons';
 import { Check, FileText, Folder, Search, X } from 'lucide-react';
@@ -31,22 +32,25 @@ export function MediaPicker({
     onClose,
     onSelect,
     spaceKey,
+    libraryId,
     folderId,
     accept = 'all',
     modern = false,
     multiple = false,
-    title = 'Choose media',
+    title,
 }: {
     open: boolean;
     onClose: () => void;
     onSelect: (items: PickedMedia[]) => void;
     spaceKey?: string;
+    libraryId?: number;
     folderId?: number;
     accept?: 'all' | 'image' | 'document' | 'video';
     modern?: boolean;
     multiple?: boolean;
     title?: string;
 }) {
+    const { t } = useT();
     const dialogRef = useRef<HTMLDialogElement>(null);
     const [spaces, setSpaces] = useState<Space[]>([]);
     const [activeSpaceId, setActiveSpaceId] = useState<number | null>(null);
@@ -79,7 +83,9 @@ export function MediaPicker({
             .then((r) => (r.ok ? r.json() : null))
             .then((d: { spaces?: Space[] } | null) => {
                 const list = (d?.spaces ?? []).filter(
-                    (s) => !spaceKey || s.key === spaceKey,
+                    (s) =>
+                        (!spaceKey || s.key === spaceKey) &&
+                        (!libraryId || s.id === libraryId),
                 );
                 setSpaces(list);
                 const preferred = spaceKey
@@ -88,7 +94,7 @@ export function MediaPicker({
                 if (preferred) setActiveSpaceId(preferred.id);
             })
             .catch(() => {});
-    }, [open, spaceKey, folderId]);
+    }, [open, spaceKey, libraryId, folderId]);
 
     useEffect(() => {
         if (!open || !activeSpaceId) return;
@@ -103,7 +109,12 @@ export function MediaPicker({
     }, [open, activeSpaceId]);
 
     useEffect(() => {
-        if (!open || (!activeSpaceId && spaceKey)) return;
+        if (
+            !open ||
+            (!activeSpaceId && (spaceKey || libraryId)) ||
+            (libraryId && activeSpaceId !== libraryId)
+        )
+            return;
         const controller = new AbortController();
         setLoading(true);
         if (!cursor) setItems([]);
@@ -140,7 +151,16 @@ export function MediaPicker({
                 if (!controller.signal.aborted) setLoading(false);
             });
         return () => controller.abort();
-    }, [open, activeSpaceId, activeFolderId, accept, search, spaceKey, cursor]);
+    }, [
+        open,
+        activeSpaceId,
+        activeFolderId,
+        accept,
+        search,
+        spaceKey,
+        libraryId,
+        cursor,
+    ]);
 
     if (!open) return null;
 
@@ -163,7 +183,7 @@ export function MediaPicker({
     return (
         <dialog
             ref={dialogRef}
-            aria-label={title}
+            aria-label={title ?? t('Choose media')}
             style={{
                 width: 'min(54rem, calc(100vw - 2rem))',
                 maxHeight: '85dvh',
@@ -201,7 +221,7 @@ export function MediaPicker({
                     <button
                         type="button"
                         className="kit-icon-btn"
-                        aria-label="Close media picker"
+                        aria-label={t('Close media picker')}
                         onClick={onClose}
                     >
                         <X size={16} />
@@ -218,7 +238,7 @@ export function MediaPicker({
                 >
                     {modern ? (
                         <Combobox
-                            label="Media space"
+                            label={t('Media space')}
                             value={activeSpaceId ?? ''}
                             onChange={(v) => {
                                 setCursor(null);
@@ -228,19 +248,23 @@ export function MediaPicker({
                                 setActiveFolderId(null);
                             }}
                             options={[
-                                ...(!spaceKey
-                                    ? [{ value: '', label: 'All spaces' }]
+                                ...(!spaceKey && !libraryId
+                                    ? [{ value: '', label: t('All spaces') }]
                                     : []),
                                 ...spaces.map((s) => ({
                                     value: s.id,
-                                    label: s.title,
+                                    label:
+                                        s.key === 'learning' &&
+                                        s.title === 'Learning resources'
+                                            ? t('Learning resources')
+                                            : s.title,
                                 })),
                             ]}
                         />
                     ) : (
                         <select
                             className="kit-select"
-                            aria-label="Media space"
+                            aria-label={t('Media space')}
                             value={activeSpaceId ?? ''}
                             onChange={(e) => {
                                 setCursor(null);
@@ -254,10 +278,15 @@ export function MediaPicker({
                                 setActiveFolderId(null);
                             }}
                         >
-                            {!spaceKey && <option value="">All spaces</option>}
+                            {!spaceKey && !libraryId && (
+                                <option value="">{t('All spaces')}</option>
+                            )}
                             {spaces.map((s) => (
                                 <option key={s.id} value={s.id}>
-                                    {s.title}
+                                    {s.key === 'learning' &&
+                                    s.title === 'Learning resources'
+                                        ? t('Learning resources')
+                                        : s.title}
                                 </option>
                             ))}
                         </select>
@@ -266,10 +295,10 @@ export function MediaPicker({
                     {folders.length > 0 &&
                         (modern ? (
                             <Combobox
-                                label="Folder"
+                                label={t('Folder')}
                                 value={activeFolderId ?? ''}
                                 options={[
-                                    { value: '', label: 'All folders' },
+                                    { value: '', label: t('All folders') },
                                     ...folders.map((f) => ({
                                         label: f.name,
                                         value: f.id,
@@ -283,7 +312,7 @@ export function MediaPicker({
                         ) : (
                             <select
                                 className="kit-select"
-                                aria-label="Folder"
+                                aria-label={t('Folder')}
                                 value={activeFolderId ?? ''}
                                 onChange={(e) => {
                                     setCursor(null);
@@ -294,7 +323,7 @@ export function MediaPicker({
                                     );
                                 }}
                             >
-                                <option value="">All folders</option>
+                                <option value="">{t('All folders')}</option>
                                 {folders.map((f) => (
                                     <option key={f.id} value={f.id}>
                                         {f.name}
@@ -327,7 +356,7 @@ export function MediaPicker({
                                 setCursor(null);
                                 setSearch(e.target.value);
                             }}
-                            placeholder="Search media…"
+                            placeholder={t('Search media…')}
                             style={{
                                 width: '100%',
                                 minHeight: 'var(--control-h)',
@@ -360,13 +389,15 @@ export function MediaPicker({
                 >
                     {loading && items.length === 0 ? (
                         <div style={{ padding: '1rem', color: 'var(--quiet)' }}>
-                            Loading media…
+                            {t('Loading media…')}
                         </div>
                     ) : items.length === 0 ? (
                         <div style={{ padding: '1rem', color: 'var(--quiet)' }}>
                             {spaceKey === 'website'
-                                ? 'No matching published images. Publish an image in Website & CMS first.'
-                                : 'No matching media found.'}
+                                ? t(
+                                      'No matching published images. Publish an image in Website & CMS first.',
+                                  )
+                                : t('No matching media found.')}
                         </div>
                     ) : (
                         items.map((item) => {
@@ -479,7 +510,7 @@ export function MediaPicker({
                         type="button"
                         onClick={() => setCursor(next)}
                     >
-                        Load more
+                        {t('Load more')}
                     </button>
                 )}
                 <footer
@@ -505,7 +536,7 @@ export function MediaPicker({
                             cursor: 'pointer',
                         }}
                     >
-                        Cancel
+                        {t('Cancel')}
                     </button>
                     <button
                         type="button"
@@ -527,7 +558,7 @@ export function MediaPicker({
                             opacity: selected.length === 0 ? 0.5 : 1,
                         }}
                     >
-                        Choose
+                        {t('Choose')}
                         {selected.length > 0 ? ` (${selected.length})` : ''}
                     </button>
                 </footer>

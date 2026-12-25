@@ -5,6 +5,14 @@ export type TeachingContent = {
     outcomes: { level: string; text: string }[];
     activities: { stage: string; minutes: number; text: string }[];
     resources: { kind: string; title: string; url: string }[];
+    native_resources?: {
+        item_id: number;
+        version_id?: number;
+        asset_id?: number;
+        title: string;
+        caption?: string;
+        transcript?: string;
+    }[];
 };
 export type Translation = {
     locale: string;

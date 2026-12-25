@@ -19,6 +19,11 @@ final class NullMediaSpaces implements MediaSpaces
         return [];
     }
 
+    public function findForOrganization(int $organizationId, string $key): ?MediaSpaceSummary
+    {
+        return null;
+    }
+
     public function documentSpace(int $organizationId, ?int $projectId): string
     {
         return 'shared';

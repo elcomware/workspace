@@ -33,6 +33,8 @@ export default function Curriculum({
     tree,
     locales,
     releaseRevision,
+    mediaLibrary,
+    canPrepareMedia,
 }: {
     organization: Organization;
     locale: string;
@@ -43,6 +45,8 @@ export default function Curriculum({
     tree: Node[];
     locales: string[];
     releaseRevision: number;
+    mediaLibrary: number | null;
+    canPrepareMedia: boolean;
 }) {
     const { t } = useT(),
         f = useFormat(),
@@ -136,6 +140,8 @@ export default function Curriculum({
                                 locale={locale}
                                 base={base}
                                 onDirtyChange={setDirty}
+                                mediaLibrary={mediaLibrary}
+                                canPrepareMedia={canPrepareMedia}
                             />
                         }
                     />

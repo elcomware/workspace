@@ -26,5 +26,7 @@ interface MediaSpaces
     /** @return list<MediaSpaceSummary> */
     public function listForOrganization(int $organizationId): array;
 
+    public function findForOrganization(int $organizationId, string $key): ?MediaSpaceSummary;
+
     public function documentSpace(int $organizationId, ?int $projectId): string;
 }

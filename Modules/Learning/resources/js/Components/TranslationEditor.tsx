@@ -16,11 +16,15 @@ export function TranslationEditor({
     locale,
     base,
     onDirtyChange,
+    mediaLibrary,
+    canPrepareMedia,
 }: {
     selected: Selected;
     locale: string;
     base: string;
     onDirtyChange: (dirty: boolean) => void;
+    mediaLibrary: number | null;
+    canPrepareMedia: boolean;
 }) {
     const { t } = useT();
     const titleId = useId(),
@@ -309,6 +313,16 @@ export function TranslationEditor({
                     <LessonResources
                         content={form.data.content}
                         onChange={(content) => form.setData('content', content)}
+                        mediaLibrary={mediaLibrary}
+                        canPrepareMedia={canPrepareMedia}
+                        prepareMedia={() =>
+                            router.post(
+                                base + '/media/prepare',
+                                {},
+                                { preserveScroll: true },
+                            )
+                        }
+                        dirty={form.isDirty}
                     />
                     {errors}
                     {detailActions}
