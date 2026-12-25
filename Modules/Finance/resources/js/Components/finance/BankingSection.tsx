@@ -17,6 +17,7 @@ import {
     BankTransactionMatch,
     type BankMatchRow,
 } from './BankTransactionMatch';
+import { ReceivingInstructionsPanel } from './ReceivingInstructionsPanel';
 import { financeUrl, useMoney } from './books';
 import type { FinanceShared } from './types';
 
@@ -253,6 +254,12 @@ function BankingWorkspace({ shared, base, data }: Props) {
                     </p>
                 )}
             </Panel>
+            {shared.canManage && (
+                <ReceivingInstructionsPanel
+                    base={base}
+                    entity={shared.entity.id}
+                />
+            )}
             {allowed && importing && (
                 <BankStatementImport
                     base={base}

@@ -98,6 +98,32 @@ final class ReceivingInstructionsTest extends TestCase
         $this->assertStringNotContainsString($data['destination'], json_encode(DB::table('audit_events')->get(), JSON_THROW_ON_ERROR));
     }
 
+    public function test_mobile_money_version_is_independently_reviewed_and_never_crosses_seller_scope(): void
+    {
+        [$org, $actor, $reviewer, $bank] = $this->fixture();
+        $service = app(ReceivingInstructionVersions::class);
+        $reader = app(ReceivingInstructions::class);
+        $data = array_replace($this->input($reviewer, $bank), [
+            'method' => 'mobile_money',
+            'destination' => '+999'.str_repeat('0', 6).'0101',
+            'institution' => 'Synthetic wallet',
+        ]);
+        $this->refused(fn () => $service->submit($org, $actor, $bank->legal_entity_id, array_replace($data, ['routing' => 'INVALID'])));
+        $pending = $service->submit($org, $actor, $bank->legal_entity_id, $data);
+        $review = $service->review($org, $reviewer, $bank->legal_entity_id, $pending->id);
+        $service->decide($org, $reviewer, $bank->legal_entity_id, $pending->id, $review['binding'], 'approved');
+        $found = $reader->find($org->id, $bank->legal_entity_id, 'XOF', 'TG', ReceivingMethod::MobileMoney, '2026-02-02');
+        $this->assertNotNull($found);
+        $this->assertSame($pending->id, $found->id);
+        $this->assertStringNotContainsString($data['destination'], json_encode($found, JSON_THROW_ON_ERROR));
+        $this->assertNull($reader->find($org->id, $bank->legal_entity_id, 'XOF', 'TG', ReceivingMethod::Bank, '2026-02-02'));
+        $foreign = app(OrganizationProvisioning::class)->bootstrap(User::factory()->create(), 'Other tenant', 'unrelated-receiving');
+        $other = app(LegalEntities::class)->primary($foreign->id);
+        $this->assertNotNull($other);
+        $this->assertNull($reader->find($foreign->id, $bank->legal_entity_id, 'XOF', 'TG', ReceivingMethod::MobileMoney, '2026-02-02'));
+        $this->assertNull($reader->find($org->id, $other->id, 'XOF', 'TG', ReceivingMethod::MobileMoney, '2026-02-02'));
+    }
+
     private function refused(Closure $action): void
     {
         try {
