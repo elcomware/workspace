@@ -15,6 +15,7 @@ import '@Modules/Portal/resources/css/learning-registration.css';
 
 type Offering = {
     key: string;
+    grantId?: number | null;
     title: string;
     locale: string;
     mode: 'self_paced' | 'cohort';
@@ -125,6 +126,16 @@ export default function LearningRegistration({
                                         {t('Request registration')}
                                     </Button>
                                 </>
+                            )}
+                            {offering.grantId && (
+                                <Link
+                                    className="learning-register-course-link"
+                                    href={
+                                        '/portal/learning/' + offering.grantId
+                                    }
+                                >
+                                    {t('Continue learning')}
+                                </Link>
                             )}
                             {Object.values(form.errors).map((error, i) => (
                                 <p role="alert" key={i}>

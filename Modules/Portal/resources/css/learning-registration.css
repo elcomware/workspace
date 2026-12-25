@@ -62,3 +62,7 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+.learning-register-course-link {
+    color: var(--accent);
+    text-decoration: underline;
+}

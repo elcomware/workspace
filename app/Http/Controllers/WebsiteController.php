@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Contracts\Access\OrganizationContactDetails;
 use App\Contracts\Catalogue\PurchasableOffers;
+use App\Contracts\Learning\ClientLearning;
 use App\Contracts\People\OpenVacancies;
 use App\Contracts\People\PublicVacancy;
 use App\Contracts\People\VacancyApplicant;
@@ -47,7 +48,7 @@ final class WebsiteController
 {
     public function __construct(private readonly OrganizationContactDetails $contacts) {}
 
-    public function portal(Request $request, ClientLanding $landing): HttpResponse|Response
+    public function portal(Request $request, ClientLanding $landing, ClientLearning $learning): HttpResponse|Response
     {
         if (! $request->user()) {
             $request->session()->put('url.intended', url('/portal'));
@@ -61,6 +62,7 @@ final class WebsiteController
         return Inertia::render('portal/home', [
             'projects' => $landing->projects((int) $request->user()->getAuthIdentifier()),
             'commerceOrdersUrl' => PublicCommerce::ordersUrl($request->user()),
+            'learning' => array_slice($learning->page($request->user(), 1)['rows'], 0, 3),
         ]);
     }
 
