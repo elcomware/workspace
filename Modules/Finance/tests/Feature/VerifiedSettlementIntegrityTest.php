@@ -180,7 +180,14 @@ final class VerifiedSettlementIntegrityTest extends TestCase
             $this->markTestSkipped('Transactional migration rehearsal requires PostgreSQL.');
         }
         [$org, , , $invoice] = $this->fixture('upgrade', '100.0000');
-        // Within this scratch test's transaction, simulate the old schema.
+        // Within this scratch test's transaction, simulate the old schema in reverse
+        // dependency order. Later empty refund history deliberately restricts
+        // dropping verified receipts in production; do not bypass those FKs or cascade.
+        // RefreshDatabase rolls back both DDL and synthetic history after this test.
+        $refundReturn = require __DIR__.'/../../database/migrations/2026_12_26_000250_create_manual_refund_return_evidence.php';
+        $refundReturn->down();
+        $refundReview = require __DIR__.'/../../database/migrations/2026_12_26_000243_create_manual_refund_reservations.php';
+        $refundReview->down();
         $migration = require __DIR__.'/../../database/migrations/2026_12_25_040000_add_verified_receipts.php';
         $migration->down();
         foreach (['OLD-One' => 'AbC-123', 'OLD-Two' => ' abc-123 '] as $number => $reference) {

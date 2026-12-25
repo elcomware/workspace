@@ -150,6 +150,28 @@ final class OrderRefundReservations
         });
     }
 
+    /** Internal current approved reservation witness; caller authorizes and owns transaction.
+     * @return array{OrderRefundReservation,VerifiedManualReceiptEvidence}
+     */
+    public function approvedSource(Organization $org, int $reservationId): array
+    {
+        if (DB::transactionLevel() === 0) {
+            $this->invalid();
+        }
+        $this->lockOrganization($org);
+        $reservation = OrderRefundReservation::query()->where('organization_id', $org->id)->whereKey($reservationId)->lockForUpdate()->firstOrFail();
+        if ($this->evidence->state($reservation, $this->decision($reservation)) !== 'approved') {
+            $this->invalid();
+        }
+        [$case, $source] = $this->source($org, $reservation->case_id, $reservation->receipt_id);
+        if (! $this->matchesSource($case, $source, $reservation)) {
+            $this->invalid();
+        }
+        $this->remaining($case, $source);
+
+        return [$reservation, $source];
+    }
+
     /** @return array{OrderDisputeCase,VerifiedManualReceiptEvidence} */
     private function source(Organization $org, int $caseId, int $receiptId): array
     {
@@ -217,7 +239,7 @@ final class OrderRefundReservations
     {
         try {
             [$case, $source] = $this->source($org, $r->case_id, $r->receipt_id);
-            if ($case->order_id !== $r->order_id || $case->order_line_id !== $r->order_line_id || $case->invoice_id !== $r->invoice_id || $case->account_id !== $r->account_id || $case->seller_id !== $r->seller_id || $case->currency !== $r->currency || $case->minor_units !== $r->minor_units || ! hash_equals($case->binding, $r->case_binding) || $source->amount !== $r->source_amount || ! hash_equals($source->digest, $r->source_digest)) {
+            if (! $this->matchesSource($case, $source, $r)) {
                 return false;
             }
             $this->remaining($case, $source);
@@ -226,6 +248,12 @@ final class OrderRefundReservations
         } catch (ValidationException|HttpExceptionInterface) {
             return false;
         }
+    }
+
+    private function matchesSource(OrderDisputeCase $case, VerifiedManualReceiptEvidence $source, OrderRefundReservation $r): bool
+    {
+        return $case->order_id === $r->order_id && $case->order_line_id === $r->order_line_id && $case->invoice_id === $r->invoice_id && $case->account_id === $r->account_id && $case->seller_id === $r->seller_id
+            && $case->currency === $r->currency && $case->minor_units === $r->minor_units && hash_equals($case->binding, $r->case_binding) && $source->amount === $r->source_amount && hash_equals($source->digest, $r->source_digest);
     }
 
     /** @return array{OrderRefundReservation,Membership} */
