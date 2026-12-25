@@ -20,9 +20,9 @@ use Modules\Finance\Models\HostedCheckoutDispatchClaim;
 use Modules\Finance\Models\HostedCheckoutDispatchPreflight;
 use Modules\Finance\Models\HostedCheckoutReservation;
 use Modules\Finance\Services\AutomaticCheckoutExecutionAuthority;
-use Modules\Finance\Services\CheckoutDigitalPreflight;
 use Modules\Finance\Services\CheckoutDispatchPermit;
 use Modules\Finance\Services\CheckoutFinancePreflight;
+use Modules\Finance\Services\CheckoutPurposePreflight;
 use Modules\Finance\Services\CheckoutReservationFacts;
 use Modules\Finance\Services\HostedCheckoutSessionVault;
 
@@ -37,7 +37,7 @@ final class ClaimHostedCheckout
         private readonly HostedCheckoutResolver $checkouts,
         private readonly HostedCheckoutSessionVault $vault,
         private readonly CheckoutFinancePreflight $preflight,
-        private readonly CheckoutDigitalPreflight $digital,
+        private readonly CheckoutPurposePreflight $purpose,
         private readonly AuditTrail $audit,
         private readonly AutomaticCheckoutExecutionAuthority $automatic,
     ) {}
@@ -79,7 +79,7 @@ final class ClaimHostedCheckout
                 || HostedCheckoutDispatchClaim::query()->where('organization_id', $org->id)->where('reservation_id', $reservation->id)->exists()) {
                 return null;
             }
-            if (! $this->automatic->reservationCurrent($org, $reservation)) {
+            if ($order->origin !== 'training' && ! $this->automatic->reservationCurrent($org, $reservation)) {
                 return null;
             }
             try {
@@ -100,9 +100,9 @@ final class ClaimHostedCheckout
                 || $context->merchant !== $reservation->merchant || $context->mode !== $reservation->mode) {
                 return null;
             }
-            $digital = $this->digital->resolve($order, $witness, $reservation);
-            $preflight = $digital === null ? null : $this->preflight->resolve($order, $billing, $context);
-            if ($digital === null || $preflight === null || ! $this->vault->prepareLookupWitness()) {
+            $purpose = $this->purpose->resolve($order, $witness, $reservation);
+            $preflight = $purpose === null ? null : $this->preflight->resolve($order, $billing, $context);
+            if ($purpose === null || $preflight === null || ! $this->vault->prepareLookupWitness()) {
                 return null;
             }
             $claim = HostedCheckoutDispatchClaim::create([
@@ -110,7 +110,7 @@ final class ClaimHostedCheckout
                 'buyer_origin' => $witness->origin, 'proof_kind' => $witness->proofKind, 'proof_reference' => $witness->proofReference,
                 'order_line_id' => $order->lineId, 'hold_revision' => $holds->revision, 'claimed_at' => now(),
             ]);
-            $evidence = HostedCheckoutDispatchPreflight::create($preflight + $digital + ['organization_id' => $org->id, 'claim_id' => $claim->id]);
+            $evidence = HostedCheckoutDispatchPreflight::create($preflight + $purpose + ['organization_id' => $org->id, 'claim_id' => $claim->id]);
             $reservation->forceFill(['state' => 'dispatching'])->save();
             $this->audit->record($org, null, 'finance.checkout.dispatch_claimed', 'hosted_checkout_reservation', $reservation->id, [
                 'claim_id' => $claim->id, 'order_id' => $orderId, 'hold_revision' => $holds->revision, 'origin' => $witness->origin,
@@ -130,6 +130,7 @@ final class ClaimHostedCheckout
         return match ($buyer->origin) {
             'fixed_request' => $buyer->proofKind === 'fixed_binding' && preg_match('/\A[1-9][0-9]{0,18}\z/', $buyer->proofReference) === 1,
             'digital' => $buyer->proofKind === 'digital_intent' && preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/', $buyer->proofReference) === 1,
+            'training' => $buyer->proofKind === 'training_intent' && preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/', $buyer->proofReference) === 1,
             default => false,
         };
     }
