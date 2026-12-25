@@ -6,22 +6,27 @@ use App\Contracts\Commerce\CheckoutConfigurationIdentity;
 use App\Contracts\Commerce\CheckoutConfirmation;
 use App\Contracts\Commerce\CheckoutContext;
 use App\Contracts\Commerce\CheckoutIdentity;
+use App\Contracts\Commerce\CheckoutMinorUnits;
 use App\Contracts\Commerce\CheckoutRequest;
 use App\Contracts\Commerce\CheckoutSession;
 use App\Contracts\Commerce\CheckoutStatus;
 use App\Contracts\Commerce\HostedCheckout;
+use App\Contracts\Commerce\HostedCheckoutBrowserDestination;
 use App\Contracts\Commerce\HostedCheckoutResolver;
 use App\Contracts\Finance\OrderBilling;
 use App\Contracts\Finance\OrderSettlementAuthority;
+use App\Contracts\Learning\VerifiedTrainingCheckoutConsent;
 use App\Contracts\Sales\TrainingOrderAcceptance;
 use App\Contracts\Sales\TrainingOrderReservation;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Inertia\Testing\AssertableInertia;
 use Modules\Finance\Actions\AddSubAccount;
 use Modules\Finance\Actions\ApplyChartOfAccounts;
 use Modules\Finance\Actions\ClaimHostedCheckout;
@@ -224,6 +229,117 @@ final class IntegratedTrainingCheckoutPreparationTest extends TestCase
     /** @return array{Organization,User,User,TrainingOrderReservation,CheckoutContext,HostedCheckoutReservation,AutomaticCheckoutExecution,LearningOffering} */
     private function trainingPreparation(bool $self = false): array
     {
+        [$org, $buyer, $participant, $seat, $context, $offering, $quote] = $this->trainingSetup($self);
+        $order = $seat->order;
+        $preparation = app(AutomaticBuyerCheckoutPreparation::class);
+        expect($preparation->eligible($org, $self ? User::factory()->create() : $participant, $order->orderId))->toBeFalse()
+            ->and($preparation->eligible($org, $buyer, $order->orderId))->toBeTrue();
+        $reserved = $preparation->prepare($org, $buyer, $order->orderId);
+        expect($reserved)->not->toBeNull();
+        if ($reserved === null) {
+            throw new RuntimeException('No prepared training checkout.');
+        }
+        $execution = AutomaticCheckoutExecution::query()->where('organization_id', $org->id)->where('order_id', $order->orderId)->sole();
+        expect($execution->purpose)->toBe('training')
+            ->and($execution->snapshot_digest)->toBe($quote->digest)
+            ->and($execution->training_seat_digest)->toMatch('/^[a-f0-9]{64}$/')
+            ->and($reserved->automatic_execution_id)->toBe($execution->id)
+            ->and(app(OrderBilling::class)->find($org->id, $order->orderId)?->remaining)->toBe($order->total);
+
+        return [$org, $buyer, $participant, $seat, $context, $reserved, $execution, $offering];
+    }
+
+    public function test_training_buyer_uses_actual_payment_routes_and_durable_workers(): void
+    {
+        $this->trainingBuyerHttp(false);
+    }
+
+    public function test_released_training_payment_can_still_be_reconciled_after_seat_expiry(): void
+    {
+        $this->trainingBuyerHttp(true);
+    }
+
+    private function trainingBuyerHttp(bool $late): void
+    {
+        [$org, $buyer, $participant, $seat, $context] = $this->trainingSetup(true);
+        $order = $seat->order;
+        $amount = CheckoutMinorUnits::fromAcceptedDecimal($order->total, $order->minorUnits);
+        $fake = Mockery::mock(HostedCheckout::class, HostedCheckoutBrowserDestination::class);
+        $fake->shouldReceive('contextForCurrency')->with('XOF')->andReturn($context);
+        $fake->shouldReceive('supportsBrowserDestination')->with($context)->andReturn(true);
+        $fake->shouldReceive('browserDestination')->andReturn('https://checkout.example.test/training');
+        $fake->shouldReceive('create')->once()->andReturnUsing(function (CheckoutRequest $request, CheckoutContext $pinned) use ($context, $amount): CheckoutSession {
+            expect(DB::transactionLevel())->toBe(0)->and($pinned)->toEqual($context)->and($request->amountMinor)->toBe($amount);
+
+            return new CheckoutSession(new CheckoutIdentity($pinned->provider, $pinned->merchant, $pinned->mode, 'synthetic-training-session-http'), 'https://checkout.example.test/training');
+        });
+        $fake->shouldReceive('confirmEvidence')->once()->andReturnUsing(function (CheckoutRequest $request, CheckoutIdentity $identity): CheckoutConfirmation {
+            expect(DB::transactionLevel())->toBe(0);
+
+            return new CheckoutConfirmation(CheckoutStatus::Completed, $identity, $request->reference, $request->amountMinor, $request->currency, 'session_full_capture', null, null);
+        });
+        $fake->shouldNotReceive('confirm', 'notificationIdentity');
+        $this->app->instance(HostedCheckoutResolver::class, new class($fake) implements HostedCheckoutResolver
+        {
+            public function __construct(private HostedCheckout $provider) {}
+
+            public function selected(): HostedCheckout
+            {
+                return $this->provider;
+            }
+
+            public function forProvider(string $provider): HostedCheckout
+            {
+                return $this->provider;
+            }
+        });
+        config(['app.public_site_organization' => $org->slug, 'workspace.commerce_order_review' => true,
+            'finance-hosted-checkout.buyer_enabled' => true, 'finance-hosted-checkout.buyer_release_seconds' => 120,
+            'finance-hosted-checkout.confirmation_enabled' => true, 'finance-provider-capture.automatic_finalize' => true, 'queue.default' => 'database']);
+        $path = '/portal/commerce/orders/'.$order->reference.'/payment';
+        $this->withoutVite()->actingAs(User::factory()->create())->get($path)->assertNotFound();
+        $this->actingAs($buyer)->get($path)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('payment.startUrl', $path.'/start')->where('payment.redirectUrl', null));
+        $this->post($path.'/start')->assertRedirect($path);
+        $this->post($path.'/start')->assertRedirect($path);
+        $this->assertDatabaseCount('automatic_buyer_checkout_requests', 1);
+        $this->assertDatabaseCount('automatic_checkout_executions', 0);
+        $this->assertDatabaseCount('jobs', 1);
+        auth()->guard('web')->logout();
+        $this->assertSame(0, Artisan::call('queue:work', ['connection' => 'commerce_checkout_database', '--queue' => 'commerce-checkout', '--once' => true]));
+        $this->assertDatabaseCount('automatic_checkout_executions', 1);
+        $this->assertDatabaseCount('hosted_checkout_buyer_requests', 1);
+        $this->assertSame(0, Artisan::call('queue:work', ['connection' => 'commerce_checkout_database', '--queue' => 'commerce-checkout', '--once' => true]));
+        $this->actingAs($buyer)->get($path)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('payment.state', 'ready')->where('payment.redirectUrl', $path.'/continue'));
+        $this->post($path.'/continue')->assertRedirect('https://checkout.example.test/training');
+        $this->post($path.'/continue')->assertNotFound();
+        if ($late) {
+            $this->travel(61)->minutes();
+        }
+        $this->get('/portal/commerce/return?status=paid')->assertRedirect($path);
+        $this->get($path)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('payment.state', 'confirmation_pending'));
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseCount('learning_grants', 0);
+        $this->post($path.'/refresh')->assertRedirect($path);
+        auth()->guard('web')->logout();
+        $this->assertSame(0, Artisan::call('queue:work', ['connection' => 'commerce_checkout_database', '--queue' => 'commerce-checkout', '--once' => true]));
+        $this->assertDatabaseCount('hosted_checkout_capture_observations', 1);
+        $this->assertSame(0, Artisan::call('queue:work', ['connection' => 'database', '--queue' => 'default', '--once' => true]));
+        $this->actingAs($buyer)->get($path)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('payment.state', 'verified_paid')->where('payment.refreshUrl', null));
+        $this->assertDatabaseCount('payments', 1);
+        $this->assertDatabaseCount('learning_grants', $late ? 0 : 1);
+        if ($late) {
+            expect(DB::table('learning_paid_seats')->where('order_id', $order->orderId)->value('state'))->toBe('review_required');
+        } else {
+            $grant = (int) DB::table('learning_grants')->where('user_id', $buyer->id)->value('id');
+            expect(app(LearnerAccess::class)->active($buyer, $grant))->not->toBeNull();
+        }
+        $this->post($path.'/start')->assertNotFound();
+        $this->post($path.'/refresh')->assertNotFound();
+    }
+
+    /** @return array{Organization,User,User,TrainingOrderReservation,CheckoutContext,LearningOffering,VerifiedTrainingCheckoutConsent} */
+    private function trainingSetup(bool $self): array
+    {
         if (DB::getDriverName() !== 'pgsql') {
             $this->markTestSkipped('Actual automatic Finance transactions require PostgreSQL.');
         }
@@ -285,21 +401,7 @@ final class IntegratedTrainingCheckoutPreparationTest extends TestCase
         expect(fn () => app(CreateReviewedOrderInvoice::class)->handle($org, $actor, $order->orderId, $activation, today()->toDateString()))
             ->toThrow(ValidationException::class);
         expect(DB::table('invoices')->count())->toBe(0);
-        $preparation = app(AutomaticBuyerCheckoutPreparation::class);
-        expect($preparation->eligible($org, $self ? User::factory()->create() : $participant, $order->orderId))->toBeFalse()
-            ->and($preparation->eligible($org, $buyer, $order->orderId))->toBeTrue();
-        $reserved = $preparation->prepare($org, $buyer, $order->orderId);
-        expect($reserved)->not->toBeNull();
-        if ($reserved === null) {
-            throw new RuntimeException('No prepared training checkout.');
-        }
-        $execution = AutomaticCheckoutExecution::query()->where('organization_id', $org->id)->where('order_id', $order->orderId)->sole();
-        expect($execution->purpose)->toBe('training')
-            ->and($execution->snapshot_digest)->toBe($quote->digest)
-            ->and($execution->training_seat_digest)->toMatch('/^[a-f0-9]{64}$/')
-            ->and($reserved->automatic_execution_id)->toBe($execution->id)
-            ->and(app(OrderBilling::class)->find($org->id, $order->orderId)?->remaining)->toBe($order->total);
 
-        return [$org, $buyer, $participant, $seat, $context, $reserved, $execution, $offering];
+        return [$org, $buyer, $participant, $seat, $context, $offering, $quote];
     }
 }

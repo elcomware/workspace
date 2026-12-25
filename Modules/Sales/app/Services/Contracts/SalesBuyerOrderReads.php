@@ -2,13 +2,16 @@
 
 namespace Modules\Sales\Services\Contracts;
 
+use App\Contracts\Commerce\BuyerOrderAccess;
 use App\Contracts\Commerce\VerifiedEmailFingerprint;
+use App\Contracts\Sales\AcceptedOrders;
 use App\Contracts\Sales\BuyerOrderProjection;
 use App\Contracts\Sales\BuyerOrderReads;
 use App\Contracts\Sales\BuyerOrderSummary;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Modules\Sales\Models\SalesCommerceBuyer;
 use Modules\Sales\Models\SalesOrder;
 use Modules\Sales\Models\SalesOrderLine;
@@ -17,6 +20,32 @@ use Modules\Sales\Services\DigitalOrderPin;
 
 final class SalesBuyerOrderReads implements BuyerOrderReads
 {
+    public function __construct(private readonly AcceptedOrders $accepted, private readonly BuyerOrderAccess $buyers) {}
+
+    public function trainingByReference(Organization $organization, User $buyer, string $reference): ?array
+    {
+        if (DB::getDriverName() !== 'pgsql' || Auth::guard('web')->id() !== $buyer->id || ! $buyer->hasVerifiedEmail()
+            || preg_match('/\A[A-Za-z0-9_-]{1,80}\z/', $reference) !== 1) {
+            return null;
+        }
+
+        return DB::transaction(function () use ($organization, $buyer, $reference): ?array {
+            $order = $this->accepted->findByReference($organization->id, $reference);
+            if ($order === null || $order->origin !== 'training' || $order->fulfilment !== 'service') {
+                return null;
+            }
+            $witness = $this->buyers->lockForCheckout($buyer, $organization->id, $order->orderId);
+            if ($witness === null || $witness->origin !== 'training' || $witness->proofKind !== 'training_intent'
+                || $witness->organizationId !== $order->organizationId || $witness->orderId !== $order->orderId
+                || $witness->lineId !== $order->lineId || $witness->accountId !== $order->accountId || $witness->buyerUserId !== $buyer->id) {
+                return null;
+            }
+
+            return ['orderId' => $order->orderId, 'summary' => new BuyerOrderSummary($order->reference, $order->titleEn, $order->titleFr,
+                $order->fulfilment, $order->buyerAcceptedOn, $order->currency, $order->minorUnits, $order->total, str_replace('_', '-', $order->offerCode))];
+        });
+    }
+
     public function forIntents(Organization $organization, User $buyer, array $intents): array
     {
         return array_values(array_map(static fn (BuyerOrderProjection $record): BuyerOrderSummary => $record->summary, $this->indexedForIntents($organization, $buyer, $intents)));
