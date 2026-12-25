@@ -8,7 +8,7 @@ const shared = read('resources/js/components/design-system/TabList.tsx');
 const css = read('resources/js/components/design-system/tab-list.css');
 
 await test('the canonical tab shape has two decorative angled layers and leaves the focus target unclipped', () => {
-    assert.match(css, /--tab-shoulder:\s*var\(--r-sm\)/);
+    assert.match(css, /--tab-shoulder:\s*var\(--r-md\)/);
     assert.match(
         css,
         /\.ew-tab\[role='tab'\]::before[\s\S]*?clip-path:\s*polygon\(/,
@@ -124,4 +124,16 @@ await test('angled shoulders ease into the rounded host with small token corners
         /curve to calc\(var\(--tab-shoulder\) \+ var\(--tab-corner\)\) 0/,
     );
     assert.match(css, /polygon\([^]*?var\(--tab-corner\)/);
+});
+
+await test('the tab shoulders meet the baseline tangentially rather than ending as square feet', () => {
+    assert.match(css, /--tab-flare:\s*var\(--r-xs\)/);
+    assert.match(
+        css,
+        /curve to var\(--tab-flare\) calc\(100% - var\(--tab-flare\)\) with\s+var\(--tab-flare\) 100%/,
+    );
+    assert.match(
+        css,
+        /curve to 100% 100% with\s+calc\(100% - var\(--tab-flare\)\) 100%/,
+    );
 });
