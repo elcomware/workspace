@@ -24,6 +24,7 @@ final class LedgerChart
     public const array ROLES = [
         'cash' => ['Cash and bank', 'asset'],
         'receivable' => ['Trade receivables', 'asset'],
+        'provider_clearing' => ['Funds with payment providers', 'asset'],
         'stock' => ['Inventory', 'asset'],
         'equipment' => ['Equipment at cost', 'asset'],
         'depreciation' => ['Accumulated depreciation', 'asset'],

@@ -64,6 +64,9 @@ final class ApplyChartOfAccounts
                 ];
 
                 if ($row instanceof LedgerAccount) {
+                    if ($row->role === 'provider_clearing') {
+                        throw ValidationException::withMessages(['entity' => __('Review the dedicated provider clearing account before changing the official chart.')]);
+                    }
                     $holder = $byCode->get($spec->code);
                     if ($holder instanceof LedgerAccount && $holder->id !== $row->id) {
                         throw ValidationException::withMessages(['entity' => 'The account '.$holder->code.' · '.$holder->name.' already uses the code of the official account '.$spec->code.'. Rename it, then apply the chart again.']);
