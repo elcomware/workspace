@@ -3,9 +3,19 @@
 use App\Contracts\Commerce\BuyerOrderAccess;
 use App\Contracts\Commerce\CheckoutBuyerWitness;
 use App\Contracts\Commerce\CheckoutConfigurationIdentity;
+use App\Contracts\Commerce\CheckoutConfirmation;
 use App\Contracts\Commerce\CheckoutContext;
+use App\Contracts\Commerce\CheckoutIdentity;
+use App\Contracts\Commerce\CheckoutRequest;
+use App\Contracts\Commerce\CheckoutSession;
+use App\Contracts\Commerce\CheckoutStatus;
+use App\Contracts\Commerce\HostedCheckout;
+use App\Contracts\Commerce\HostedCheckoutResolver;
 use App\Contracts\Finance\OrderBilling;
+use App\Contracts\Finance\OrderSettlementAuthority;
 use App\Contracts\Sales\TrainingOrderAcceptance;
+use App\Contracts\Sales\TrainingOrderReservation;
+use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\DB;
@@ -16,8 +26,11 @@ use Modules\Finance\Actions\AddSubAccount;
 use Modules\Finance\Actions\ApplyChartOfAccounts;
 use Modules\Finance\Actions\ClaimHostedCheckout;
 use Modules\Finance\Actions\CreateReviewedOrderInvoice;
+use Modules\Finance\Actions\DispatchHostedCheckout;
+use Modules\Finance\Actions\ProcessHostedCheckoutCapture;
 use Modules\Finance\Models\AutomaticCheckoutExecution;
 use Modules\Finance\Models\HostedCheckoutDispatchPreflight;
+use Modules\Finance\Models\HostedCheckoutReservation;
 use Modules\Finance\Models\LedgerAccount;
 use Modules\Finance\Services\AutomaticBuyerCheckoutPreparation;
 use Modules\Finance\Services\AutomaticCheckoutExecutionEvidence;
@@ -25,6 +38,7 @@ use Modules\Finance\Services\AutomaticCheckoutPolicies;
 use Modules\Finance\Services\CheckoutDispatchAuthority;
 use Modules\Finance\Services\CheckoutPurposePreflight;
 use Modules\Finance\Services\OrderReceivablePolicies;
+use Modules\Finance\Services\ProviderCaptureCompletion;
 use Modules\Finance\Services\ProviderClearingPolicyVersions;
 use Modules\Learning\Actions\ConfigurePaidLearningOffering;
 use Modules\Learning\Actions\CreateCurriculumNode;
@@ -33,6 +47,8 @@ use Modules\Learning\Actions\OpenLearningOffering;
 use Modules\Learning\Actions\PublishCurriculumRelease;
 use Modules\Learning\Actions\ReviewCurriculumTranslation;
 use Modules\Learning\Actions\SaveCurriculumTranslation;
+use Modules\Learning\Models\LearningOffering;
+use Modules\Learning\Services\PaidLearningSeats;
 use Modules\Learning\Services\TrainingCheckoutConsents;
 use Tests\Support\Commerce\HostedCheckoutClaimFixture;
 use Tests\TestCase;
@@ -50,6 +66,144 @@ final class IntegratedTrainingCheckoutPreparationTest extends TestCase
     }
 
     public function test_native_training_preparation_uses_reviewed_scope_and_active_hold_without_provider_io(): void
+    {
+        [$org, $buyer, $participant, $seat, $context, $reserved, $execution] = $this->trainingPreparation();
+        $order = $seat->order;
+        $preparation = app(AutomaticBuyerCheckoutPreparation::class);
+        expect($preparation->prepare($org, $buyer, $order->orderId)?->id)->toBe($reserved->id);
+        expect(json_encode($execution))->not->toContain($execution->training_seat_digest)->not->toContain($execution->snapshot_digest);
+        $before = now();
+        $this->travel(61)->minutes();
+        expect($preparation->prepare($org, $buyer, $order->orderId))->toBeNull()
+            ->and(app(AutomaticCheckoutExecutionEvidence::class)->find($order, $execution->id)?->id)->toBe($execution->id)
+            ->and(app(OrderBilling::class)->find($org->id, $order->orderId)?->remaining)->toBe($order->total);
+        expect(DB::table('order_invoice_bindings')->count())->toBe(1)
+            ->and(DB::table('hosted_checkout_reservations')->count())->toBe(1)
+            ->and(DB::table('hosted_checkout_dispatch_claims')->count())->toBe(0)
+            ->and(DB::table('learning_grants')->count())->toBe(0);
+        $claims = app(ClaimHostedCheckout::class);
+        expect($claims->handle($org, $buyer, $order->orderId))->toBeNull();
+        $this->travelTo($before);
+        $witness = DB::transaction(fn () => app(BuyerOrderAccess::class)->lockForCheckout($buyer, $org->id, $order->orderId));
+        if ($witness === null) {
+            throw new RuntimeException('Missing buyer proof.');
+        }
+        $wrong = new CheckoutBuyerWitness($org->id, $order->orderId, $order->lineId, $order->accountId, $buyer->id, 'training', 'training_intent', (string) Str::uuid());
+        expect(DB::transaction(fn () => app(CheckoutPurposePreflight::class)->resolve($order, $wrong, $reserved)))->toBeNull();
+        expect($claims->handle($org, $participant, $order->orderId))->toBeNull();
+        $permit = $claims->handle($org, $buyer, $order->orderId);
+        expect($permit)->not->toBeNull();
+        if ($permit === null) {
+            throw new RuntimeException('No native training dispatch permit.');
+        }
+        $proof = HostedCheckoutDispatchPreflight::query()->where('organization_id', $org->id)->whereKey($permit->preflightId)->sole();
+        expect($proof->training_seat_digest)->toBe($execution->training_seat_digest)
+            ->and($proof->digital_snapshot_digest)->toBeNull()
+            ->and($proof->digital_window_digest)->toBeNull()
+            ->and($proof->release_readiness_id)->toBeNull();
+        $authority = app(CheckoutDispatchAuthority::class);
+        expect($authority->provider($org, $buyer, $permit))->not->toBeNull()
+            ->and($claims->handle($org, $buyer, $order->orderId))->toBeNull();
+        $this->travel(61)->minutes();
+        expect($authority->provider($org, $buyer, $permit))->toBeNull()
+            ->and(DB::table('hosted_checkout_dispatch_claims')->count())->toBe(1)
+            ->and(DB::table('hosted_checkout_sessions')->count())->toBe(0)
+            ->and(DB::table('learning_grants')->count())->toBe(0);
+    }
+
+    public function test_verified_training_capture_preserves_paid_capacity_until_named_learner_claims(): void
+    {
+        $this->trainingCapture(false);
+    }
+
+    public function test_late_training_capture_is_accounted_for_without_allocating_a_seat(): void
+    {
+        $this->trainingCapture(true);
+    }
+
+    private function trainingCapture(bool $late): void
+    {
+        [$org, $buyer, $participant, $seat, $context, $reserved, , $offering] = $this->trainingPreparation();
+        $order = $seat->order;
+        $fake = Mockery::mock(HostedCheckout::class);
+        $fake->shouldReceive('contextForCurrency')->with('XOF')->andReturn($context);
+        $fake->shouldReceive('create')->once()->andReturnUsing(function (CheckoutRequest $request, CheckoutContext $pinned) use ($context, $reserved): CheckoutSession {
+            expect(DB::transactionLevel())->toBe(0)
+                ->and($pinned)->toEqual($context)
+                ->and($request->amountMinor)->toBe($reserved->amount_minor);
+
+            return new CheckoutSession(new CheckoutIdentity($pinned->provider, $pinned->merchant, $pinned->mode, 'synthetic-training-session'), 'https://checkout.example.test/training');
+        });
+        $fake->shouldReceive('confirmEvidence')->once()->andReturnUsing(function (CheckoutRequest $request, CheckoutIdentity $identity): CheckoutConfirmation {
+            expect(DB::transactionLevel())->toBe(0);
+
+            return new CheckoutConfirmation(CheckoutStatus::Completed, $identity, $request->reference, $request->amountMinor, $request->currency, 'session_full_capture', null, null);
+        });
+        $fake->shouldNotReceive('confirm', 'notificationIdentity');
+        $this->app->instance(HostedCheckoutResolver::class, new class($fake) implements HostedCheckoutResolver
+        {
+            public function __construct(private HostedCheckout $provider) {}
+
+            public function selected(): HostedCheckout
+            {
+                return $this->provider;
+            }
+
+            public function forProvider(string $provider): HostedCheckout
+            {
+                return $this->provider;
+            }
+        });
+        config(['finance-hosted-checkout.confirmation_enabled' => true, 'finance-provider-capture.automatic_finalize' => true]);
+        expect(app(DispatchHostedCheckout::class)->handle($org, $buyer, $order->orderId))->not->toBeNull();
+        if ($late) {
+            $this->travel(61)->minutes();
+        }
+        $capture = app(ProcessHostedCheckoutCapture::class);
+        $expected = $late ? ProviderCaptureCompletion::SettledDeliveryHeld : ProviderCaptureCompletion::Settled;
+        expect($capture->handle($org->id, $reserved->id))->toBe($expected)
+            ->and(app(OrderSettlementAuthority::class)->find($org->id, $order->orderId)?->verifiedAmount)->toBe($order->total);
+        $row = DB::table('learning_paid_seats')->where('organization_id', $org->id)->where('order_id', $order->orderId)->sole();
+        expect($row->state)->toBe($late ? 'review_required' : 'paid')
+            ->and($row->settlement_digest)->not->toBeNull()
+            ->and(DB::table('learning_grants')->count())->toBe(0);
+        expect($capture->handle($org->id, $reserved->id, true))->toBe($expected);
+        $token = $seat->claimToken;
+        if ($token === null) {
+            throw new RuntimeException('Missing participant claim.');
+        }
+        $this->travel(61)->minutes();
+        if (! $late) {
+            // Paid but unclaimed capacity survives the checkout clock. Only the second seat is free.
+            for ($i = 0; $i < 2; $i++) {
+                $candidate = User::factory()->create();
+                $this->actingAs($candidate);
+                $consent = app(TrainingCheckoutConsents::class);
+                $preview = $consent->begin($candidate, $offering->public_key, $candidate->email);
+                if ($preview === null) {
+                    throw new RuntimeException('Missing second-seat consent.');
+                }
+                $consent->confirm($candidate, $preview->intentId, $preview->digest);
+                if ($i === 0) {
+                    expect(app(TrainingOrderAcceptance::class)->accept($org, $candidate, $preview->intentId)?->state)->toBe('held');
+                } else {
+                    expect(fn () => app(TrainingOrderAcceptance::class)->accept($org, $candidate, $preview->intentId))->toThrow(ValidationException::class);
+                }
+            }
+        }
+        $seats = app(PaidLearningSeats::class);
+        expect($seats->claim($buyer, $seat->seatReference, $token))->toBeNull();
+        $result = $seats->claim($participant, $seat->seatReference, $token);
+        expect($result['state'] ?? null)->toBe($late ? 'review_required' : 'claimed')
+            ->and(DB::table('learning_grants')->count())->toBe($late ? 0 : 1)
+            ->and(DB::table('provider_capture_postings')->count())->toBe(1);
+        if (! $late) {
+            expect($seats->claim($participant, $seat->seatReference, $token)['grantId'])->toBe($result['grantId']);
+        }
+    }
+
+    /** @return array{Organization,User,User,TrainingOrderReservation,CheckoutContext,HostedCheckoutReservation,AutomaticCheckoutExecution,LearningOffering} */
+    private function trainingPreparation(): array
     {
         if (DB::getDriverName() !== 'pgsql') {
             $this->markTestSkipped('Actual automatic Finance transactions require PostgreSQL.');
@@ -126,44 +280,7 @@ final class IntegratedTrainingCheckoutPreparationTest extends TestCase
             ->and($execution->training_seat_digest)->toMatch('/^[a-f0-9]{64}$/')
             ->and($reserved->automatic_execution_id)->toBe($execution->id)
             ->and(app(OrderBilling::class)->find($org->id, $order->orderId)?->remaining)->toBe($order->total);
-        expect($preparation->prepare($org, $buyer, $order->orderId)?->id)->toBe($reserved->id);
-        expect(json_encode($execution))->not->toContain($execution->training_seat_digest)->not->toContain($execution->snapshot_digest);
-        $before = now();
-        $this->travel(61)->minutes();
-        expect($preparation->prepare($org, $buyer, $order->orderId))->toBeNull()
-            ->and(app(AutomaticCheckoutExecutionEvidence::class)->find($order, $execution->id)?->id)->toBe($execution->id)
-            ->and(app(OrderBilling::class)->find($org->id, $order->orderId)?->remaining)->toBe($order->total);
-        expect(DB::table('order_invoice_bindings')->count())->toBe(1)
-            ->and(DB::table('hosted_checkout_reservations')->count())->toBe(1)
-            ->and(DB::table('hosted_checkout_dispatch_claims')->count())->toBe(0)
-            ->and(DB::table('learning_grants')->count())->toBe(0);
-        $claims = app(ClaimHostedCheckout::class);
-        expect($claims->handle($org, $buyer, $order->orderId))->toBeNull();
-        $this->travelTo($before);
-        $witness = DB::transaction(fn () => app(BuyerOrderAccess::class)->lockForCheckout($buyer, $org->id, $order->orderId));
-        if ($witness === null) {
-            throw new RuntimeException('Missing buyer proof.');
-        }
-        $wrong = new CheckoutBuyerWitness($org->id, $order->orderId, $order->lineId, $order->accountId, $buyer->id, 'training', 'training_intent', (string) Str::uuid());
-        expect(DB::transaction(fn () => app(CheckoutPurposePreflight::class)->resolve($order, $wrong, $reserved)))->toBeNull();
-        expect($claims->handle($org, $participant, $order->orderId))->toBeNull();
-        $permit = $claims->handle($org, $buyer, $order->orderId);
-        expect($permit)->not->toBeNull();
-        if ($permit === null) {
-            throw new RuntimeException('No native training dispatch permit.');
-        }
-        $proof = HostedCheckoutDispatchPreflight::query()->where('organization_id', $org->id)->whereKey($permit->preflightId)->sole();
-        expect($proof->training_seat_digest)->toBe($execution->training_seat_digest)
-            ->and($proof->digital_snapshot_digest)->toBeNull()
-            ->and($proof->digital_window_digest)->toBeNull()
-            ->and($proof->release_readiness_id)->toBeNull();
-        $authority = app(CheckoutDispatchAuthority::class);
-        expect($authority->provider($org, $buyer, $permit))->not->toBeNull()
-            ->and($claims->handle($org, $buyer, $order->orderId))->toBeNull();
-        $this->travel(61)->minutes();
-        expect($authority->provider($org, $buyer, $permit))->toBeNull()
-            ->and(DB::table('hosted_checkout_dispatch_claims')->count())->toBe(1)
-            ->and(DB::table('hosted_checkout_sessions')->count())->toBe(0)
-            ->and(DB::table('learning_grants')->count())->toBe(0);
+
+        return [$org, $buyer, $participant, $seat, $context, $reserved, $execution, $offering];
     }
 }
