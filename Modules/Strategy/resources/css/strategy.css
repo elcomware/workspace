@@ -1938,8 +1938,7 @@ button.dir-feed-row:hover {
 }
 .contribution-register .dt-link[aria-current='true'] {
     font-weight: 700;
-    text-decoration: underline;
-    text-underline-offset: 3px;
+    text-decoration: none;
 }
 .contribution-split .kit-split-pane {
     min-width: 0;
@@ -2030,7 +2029,7 @@ button.dir-feed-row:hover {
     border-block-start: 1px solid var(--rule);
     padding-block-start: var(--space-2, 0.5rem);
 }
-.contribution-record-link {
+.contribution-register .dt-link.contribution-record-link {
     display: flex;
     text-align: start;
     align-items: flex-start;
@@ -2095,4 +2094,23 @@ button.dir-feed-row:hover {
     .contribution-create-columns {
         grid-template-columns: minmax(0, 1fr);
     }
+}
+
+.contribution-next > .dir-badge {
+    justify-self: start;
+}
+.contribution-create-group:nth-child(1) > .v-panel-head,
+.contribution-summary > .v-panel-head {
+    background: color-mix(in srgb, var(--ws-delivery) 9%, var(--surface));
+}
+.contribution-create-group:nth-child(2) > .v-panel-head {
+    background: color-mix(in srgb, var(--ws-gold) 12%, var(--surface));
+}
+.contribution-create-group:nth-child(3) > .v-panel-head {
+    background: color-mix(in srgb, var(--ws-direction) 9%, var(--surface));
+}
+.contribution-inspector .v-panel-head h2 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2, 0.5rem);
 }

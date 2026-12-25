@@ -264,19 +264,21 @@ function RemoteChoice({
         choices.push({ value, label: selected.label });
     return (
         <div className="dir-stack-sm">
-            <label className="dir-field">
-                {t('Find :name', { name: label })}
-                <input
-                    className="dir-input"
-                    value={search}
-                    disabled={!enabled}
-                    onChange={(e) => {
-                        setSearch(e.target.value);
-                        setPage(1);
-                    }}
-                    maxLength={120}
-                />
-            </label>
+            {(result.more || page > 1 || search !== '' || failed) && (
+                <label className="dir-field">
+                    {t('Find :name', { name: label })}
+                    <input
+                        className="dir-input"
+                        value={search}
+                        disabled={!enabled}
+                        onChange={(e) => {
+                            setSearch(e.target.value);
+                            setPage(1);
+                        }}
+                        maxLength={120}
+                    />
+                </label>
+            )}
             <LabelledChoice
                 label={label}
                 value={value}
@@ -380,7 +382,7 @@ function NewContribution({
     const fields: [keyof typeof definition, string][] = [
         ['baseline', 'Baseline'],
         ['target', 'Target'],
-        ['unit', 'Unit'],
+        ['unit', 'Measurement unit'],
     ];
     return (
         <Panel
@@ -473,7 +475,7 @@ function NewContribution({
                                         kind: 'subjects',
                                         scope: data.scope,
                                     }}
-                                    label={t('Subject')}
+                                    label={t('For whom')}
                                     value={data.subject_id}
                                     onChange={(row) =>
                                         form.setData({
@@ -624,7 +626,10 @@ function NewContribution({
                                 label={t('Measurement kind')}
                                 value={definition.measurement_kind}
                                 options={[
-                                    { value: 'scalar', label: t('Value') },
+                                    {
+                                        value: 'scalar',
+                                        label: t('Numeric value'),
+                                    },
                                     {
                                         value: 'ratio',
                                         label: t('Percentage ratio'),
@@ -983,7 +988,7 @@ function RevisionForm({
         ['title', 'Goal'],
         ['baseline', 'Baseline'],
         ['target', 'Target'],
-        ['unit', 'Unit'],
+        ['unit', 'Measurement unit'],
         ['starts', 'Period start'],
         ['ends', 'Period end'],
     ];
@@ -1040,7 +1045,7 @@ function RevisionForm({
                     label={t('Measurement kind')}
                     value={form.data.definition.measurement_kind}
                     options={[
-                        { value: 'scalar', label: t('Value') },
+                        { value: 'scalar', label: t('Numeric value') },
                         { value: 'ratio', label: t('Percentage ratio') },
                     ]}
                     onChange={(v) => change('measurement_kind', v)}
@@ -1256,6 +1261,16 @@ function DetailView({
                         </div>
                     )}
                     <div>
+                        <dt>{t('Contribution kind')}</dt>
+                        <dd>
+                            {t(
+                                detail.relationship === 'candidate_result'
+                                    ? 'Candidate result'
+                                    : 'Supporting contribution',
+                            )}
+                        </dd>
+                    </div>
+                    <div>
                         <dt>{t('Measurement method')}</dt>
                         <dd>{detail.method}</dd>
                     </div>
@@ -1301,93 +1316,107 @@ function DetailView({
                     />
                 )}
             </Panel>
-            {detail.validated_definition && (
-                <Panel
-                    title={t('Validated definition')}
-                    description={
-                        detail.validated_definition.title +
-                        ' · ' +
-                        t('Version') +
-                        ' ' +
-                        detail.validated_definition.revision
-                    }
-                    actions={
-                        <>
-                            {detail.can_checkin && (
-                                <Button
-                                    variant="primary"
-                                    onClick={() => {
-                                        close();
-                                        setAction('checkin');
-                                    }}
-                                >
-                                    <ClipboardCheck size={16} />
-                                    {t('Add check-in')}
-                                </Button>
-                            )}
-                        </>
-                    }
-                >
-                    <p>
-                        {t('Target')}:{' '}
-                        {displayDecimal(
-                            fmt,
-                            detail.validated_definition.target,
-                        )}{' '}
-                        {detail.validated_definition.unit} ·{' '}
-                        {fmt.date(detail.validated_definition.starts)} –{' '}
-                        {fmt.date(detail.validated_definition.ends)}
-                    </p>
-                    {detail.pending_windows.length > 0 && (
-                        <div className="dir-stack-sm">
-                            <span className="dir-eyebrow">
-                                {t('Reporting windows')}
-                            </span>
-                            {detail.pending_windows.map((window) => (
-                                <div className="dir-spark-meta" key={window.id}>
-                                    <span>
-                                        {fmt.date(window.start)} –{' '}
-                                        {fmt.date(window.end)} · {t('Version')}{' '}
-                                        {window.definition.revision}
-                                    </span>
-                                    <Button
-                                        size="sm"
-                                        onClick={() => {
-                                            close();
-                                            setPinned(window);
-                                            setAction('pinned');
-                                        }}
-                                    >
-                                        {t('Add check-in')}
-                                    </Button>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                    {action === 'pinned' && pinned && (
-                        <CheckinForm
-                            key={pinned.id}
-                            base={actionUrl(path + '/checkins')}
-                            definition={pinned.definition}
-                            window={pinned}
-                            onCancel={close}
-                        />
-                    )}
-                    {action === 'checkin' && (
-                        <CheckinForm
-                            base={actionUrl(path + '/checkins')}
-                            definition={detail.validated_definition}
-                            onCancel={close}
-                        />
-                    )}
-                </Panel>
-            )}
             <Panel
-                title={t('Check-ins')}
-                description={t(
-                    'Validated evidence updates an indicator only for its configured source window.',
-                )}
+                title={
+                    <>
+                        <ClipboardCheck size={17} /> {t('Check-ins')}
+                    </>
+                }
+                actions={
+                    <div className="dir-row-actions">
+                        {detail.can_checkin && (
+                            <Button
+                                variant="primary"
+                                onClick={() => {
+                                    close();
+                                    setAction('checkin');
+                                }}
+                            >
+                                <ClipboardCheck size={16} />
+                                {t('Add check-in')}
+                            </Button>
+                        )}
+                        <HelpTip label={t('About evidence')}>
+                            {t(
+                                'Validated evidence updates an indicator only for its configured source window.',
+                            )}
+                        </HelpTip>
+                    </div>
+                }
             >
+                {detail.validated_definition && (
+                    <>
+                        {detail.validated_definition.definition_id !==
+                            detail.definition_id && (
+                            <div className="dir-well">
+                                <strong>
+                                    {t('Validated definition')} · {t('Version')}{' '}
+                                    {detail.validated_definition.revision}
+                                </strong>
+                                <p>
+                                    {detail.validated_definition.title} ·{' '}
+                                    {t('Target')}:{' '}
+                                    {displayDecimal(
+                                        fmt,
+                                        detail.validated_definition.target,
+                                    )}{' '}
+                                    {detail.validated_definition.unit} ·{' '}
+                                    {fmt.date(
+                                        detail.validated_definition.starts,
+                                    )}{' '}
+                                    –{' '}
+                                    {fmt.date(detail.validated_definition.ends)}
+                                </p>
+                            </div>
+                        )}
+                        {detail.pending_windows.length > 0 && (
+                            <div className="dir-stack-sm">
+                                <span className="dir-eyebrow">
+                                    {t('Reporting windows')}
+                                </span>
+                                {detail.pending_windows.map((window) => (
+                                    <div
+                                        className="dir-spark-meta"
+                                        key={window.id}
+                                    >
+                                        <span>
+                                            {fmt.date(window.start)} –{' '}
+                                            {fmt.date(window.end)} ·{' '}
+                                            {t('Version')}{' '}
+                                            {window.definition.revision}
+                                        </span>
+                                        <Button
+                                            size="sm"
+                                            onClick={() => {
+                                                close();
+                                                setPinned(window);
+                                                setAction('pinned');
+                                            }}
+                                        >
+                                            {t('Add check-in')}
+                                        </Button>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                        {action === 'pinned' && pinned && (
+                            <CheckinForm
+                                key={pinned.id}
+                                base={actionUrl(path + '/checkins')}
+                                definition={pinned.definition}
+                                window={pinned}
+                                onCancel={close}
+                            />
+                        )}
+                        {action === 'checkin' && (
+                            <CheckinForm
+                                base={actionUrl(path + '/checkins')}
+                                definition={detail.validated_definition}
+                                onCancel={close}
+                            />
+                        )}
+                    </>
+                )}
                 {detail.checkins.length === 0 && (
                     <p>{t('No check-ins yet.')}</p>
                 )}
