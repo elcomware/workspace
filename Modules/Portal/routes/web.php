@@ -6,6 +6,7 @@ use Modules\Portal\Http\Controllers\CommerceDownloadsController;
 use Modules\Portal\Http\Controllers\CommerceGenerationsController;
 use Modules\Portal\Http\Controllers\CommerceGuestCheckoutController;
 use Modules\Portal\Http\Controllers\CommercePaymentController;
+use Modules\Portal\Http\Controllers\LearningRegistrationController;
 use Modules\Portal\Http\Controllers\PortalController;
 use Modules\Portal\Http\Controllers\PortalInvitationController;
 
@@ -64,6 +65,12 @@ Route::middleware(['auth', 'verified'])->prefix('/portal/commerce')->name('porta
         ->middleware('throttle:5,1,commerce-generation:')->block(10, 10)->name('generations.submit');
     Route::post('/generations/{grantId}/result', [CommerceGenerationsController::class, 'result'])->whereNumber('grantId')
         ->middleware('throttle:4,1,commerce-generation-result:')->name('generations.result');
+});
+
+// Learning registration uses the same verified external account.
+Route::middleware(['auth', 'verified'])->prefix('/portal/learning/register')->name('portal.learning.registration.')->group(function (): void {
+    Route::get('/{key}', [LearningRegistrationController::class, 'show'])->where('key', '[0-9A-HJKMNP-TV-Z]{26}')->middleware('throttle:30,1')->name('show');
+    Route::post('/{key}', [LearningRegistrationController::class, 'store'])->where('key', '[0-9A-HJKMNP-TV-Z]{26}')->middleware('throttle:10,1')->name('store');
 });
 
 // External client portal (requires active PortalAccess grant, NOT org membership)

@@ -1,4 +1,4 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 import { ArrowLeft, ArrowRight, Search, GraduationCap } from 'lucide-react';
 import { Button } from '@/components/design-system/Button';
@@ -99,6 +99,14 @@ export default function Curriculum({
                         <LocaleDialog
                             choose={(code) => visit(selected.id, code)}
                         />
+                        {releaseRevision > 0 && (
+                            <Link
+                                href={base + '/offerings?root=' + root}
+                                className="learning-link"
+                            >
+                                {t('Create offering')} <ArrowRight size={15} />
+                            </Link>
+                        )}
                         <ReleaseDialog
                             key={root + ':' + releaseRevision + ':' + locale}
                             base={base}

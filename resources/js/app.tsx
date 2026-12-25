@@ -33,7 +33,8 @@ function shell(name: string) {
         name === 'portal/commerce-orders' ||
         name === 'portal/commerce-payment' ||
         name === 'portal/commerce-downloads' ||
-        name === 'portal/commerce-generations'
+        name === 'portal/commerce-generations' ||
+        name.startsWith('portal/learning-')
     )
         return 'none';
     if (name.startsWith('auth/')) return 'auth';
