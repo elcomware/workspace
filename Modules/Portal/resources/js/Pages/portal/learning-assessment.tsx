@@ -14,10 +14,12 @@ import {
     MessageSquareText,
     ListChecks,
     CheckCircle2,
+    ArrowRight,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useT, msg } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
+import { plainBody } from '@/components/design-system/documentMarkup';
 import '@Modules/Portal/resources/css/learning-player.css';
 
 type Question = {
@@ -135,6 +137,11 @@ function AttemptForm({
 }) {
     const { t } = useT();
     const sections = assessment.sections ?? [];
+    const questions = sections.flatMap((section) =>
+        section.questions.map((question) => ({ section, question })),
+    );
+    const [activeQuestion, setActiveQuestion] = useState(0);
+    const active = questions[activeQuestion];
     const initial = Object.fromEntries(
         sections.flatMap((section) =>
             section.questions.map((q) => [
@@ -146,6 +153,18 @@ function AttemptForm({
     const form = useForm<{ answers: Record<string, string | string[]> }>({
         answers: { ...initial, ...assessment.attempt?.draftAnswers },
     });
+    const answered = (question: Question) => {
+        const value = form.data.answers[question.id];
+        if (Array.isArray(value)) return value.length > 0;
+        return (
+            typeof value === 'string' &&
+            (question.type === 'rich' ? plainBody(value) : value).trim()
+                .length > 0
+        );
+    };
+    const completed = questions.filter(({ question }) =>
+        answered(question),
+    ).length;
     const [saving, setSaving] = useState(false),
         [draftMessage, setDraftMessage] = useState(''),
         [leave, setLeave] = useState<string | null>(null),
@@ -280,7 +299,12 @@ function AttemptForm({
             className="client-learning-assessment-form"
             onSubmit={(e) => {
                 e.preventDefault();
-                if (seconds !== 0 && uploading === null)
+                if (
+                    seconds !== 0 &&
+                    uploading === null &&
+                    !saving &&
+                    !form.processing
+                )
                     form.post(
                         base +
                             '/attempts/' +
@@ -322,159 +346,314 @@ function AttemptForm({
                     {String(seconds % 60).padStart(2, '0')}
                 </div>
             )}
-            {sections.map((section) => (
-                <Panel
-                    key={section.id}
-                    title={section.title}
-                    description={section.weight / 100 + '%'}
-                >
-                    {section.questions.map((q, index) => (
-                        <fieldset
-                            className="client-learning-question"
-                            key={q.id}
-                        >
-                            <legend>
-                                {index + 1}. {q.prompt}
-                            </legend>
-                            {q.choices.map((c) => (
-                                <label className="vc-check-field" key={c.id}>
-                                    <input
-                                        type={
-                                            q.type === 'single'
-                                                ? 'radio'
-                                                : 'checkbox'
-                                        }
-                                        name={q.id}
-                                        checked={
-                                            Array.isArray(
-                                                form.data.answers[q.id],
-                                            ) &&
-                                            (
-                                                form.data.answers[
-                                                    q.id
-                                                ] as string[]
-                                            ).includes(c.id)
-                                        }
-                                        onChange={(e) => {
-                                            const selected = Array.isArray(
-                                                form.data.answers[q.id],
-                                            )
-                                                ? (form.data.answers[
-                                                      q.id
-                                                  ] as string[])
-                                                : [];
-                                            change(
-                                                q.id,
-                                                q.type === 'single'
-                                                    ? [c.id]
-                                                    : e.target.checked
-                                                      ? [...selected, c.id]
-                                                      : selected.filter(
-                                                            (id) => id !== c.id,
-                                                        ),
-                                            );
-                                        }}
-                                    />
-                                    {c.label}
-                                </label>
-                            ))}
-                            {q.type === 'short' && (
-                                <textarea
-                                    aria-label={q.prompt}
-                                    rows={3}
-                                    maxLength={2000}
-                                    value={String(
-                                        form.data.answers[q.id] ?? '',
-                                    )}
-                                    onChange={(e) =>
-                                        change(q.id, e.target.value)
-                                    }
-                                />
-                            )}
-                            {q.type === 'rich' && (
-                                <RichEditor
-                                    label={q.prompt}
-                                    value={String(
-                                        form.data.answers[q.id] ?? '',
-                                    )}
-                                    maxLength={64000}
-                                    onChange={(value) => change(q.id, value)}
-                                />
-                            )}
-                            {q.type === 'file' && (
-                                <div className="client-learning-resource">
-                                    <EvidencePicker
-                                        disabled={
-                                            uploading !== null || seconds === 0
-                                        }
-                                        busy={uploading === q.id}
-                                        onFile={(file) =>
-                                            void upload(q.id, file)
-                                        }
-                                    />
-                                    {uploading === q.id && (
-                                        <p role="status">{t('Uploading…')}</p>
-                                    )}
-                                    {uploadError && (
-                                        <p role="alert">{uploadError}</p>
-                                    )}
-                                    {evidence
-                                        .filter((row) => row.question === q.id)
-                                        .map((row) => (
-                                            <div
-                                                className="client-learning-title"
-                                                key={row.key}
+            <div className="learning-attempt-desk">
+                <div className="learning-attempt-main">
+                    {active &&
+                        [active.section].map((section) => (
+                            <Panel
+                                key={section.id}
+                                title={section.title}
+                                description={
+                                    t('Question') +
+                                    ' ' +
+                                    (activeQuestion + 1) +
+                                    ' / ' +
+                                    questions.length +
+                                    ' · ' +
+                                    section.weight / 100 +
+                                    '%'
+                                }
+                            >
+                                {[active.question].map((q) => (
+                                    <fieldset
+                                        className="client-learning-question"
+                                        key={q.id}
+                                    >
+                                        <legend>
+                                            {activeQuestion + 1}. {q.prompt}
+                                        </legend>
+                                        {q.choices.map((c) => (
+                                            <label
+                                                className="vc-check-field"
+                                                key={c.id}
                                             >
-                                                <label className="vc-check-field">
-                                                    <input
-                                                        type="radio"
-                                                        name={q.id}
-                                                        checked={
+                                                <input
+                                                    type={
+                                                        q.type === 'single'
+                                                            ? 'radio'
+                                                            : 'checkbox'
+                                                    }
+                                                    name={q.id}
+                                                    checked={
+                                                        Array.isArray(
                                                             form.data.answers[
                                                                 q.id
-                                                            ] === row.key
-                                                        }
-                                                        onChange={() =>
-                                                            change(
-                                                                q.id,
-                                                                row.key,
-                                                            )
-                                                        }
-                                                    />
-                                                    {row.name}
-                                                </label>
-                                                <span className="client-learning-spacer" />
-                                                <a
-                                                    className="client-learning-link"
-                                                    href={
-                                                        evidenceUrl +
-                                                        '/' +
-                                                        row.key
+                                                            ],
+                                                        ) &&
+                                                        (
+                                                            form.data.answers[
+                                                                q.id
+                                                            ] as string[]
+                                                        ).includes(c.id)
                                                     }
-                                                >
-                                                    <Download size={15} />{' '}
-                                                    {t('Download')}
-                                                </a>
+                                                    onChange={(e) => {
+                                                        const selected =
+                                                            Array.isArray(
+                                                                form.data
+                                                                    .answers[
+                                                                    q.id
+                                                                ],
+                                                            )
+                                                                ? (form.data
+                                                                      .answers[
+                                                                      q.id
+                                                                  ] as string[])
+                                                                : [];
+                                                        change(
+                                                            q.id,
+                                                            q.type === 'single'
+                                                                ? [c.id]
+                                                                : e.target
+                                                                        .checked
+                                                                  ? [
+                                                                        ...selected,
+                                                                        c.id,
+                                                                    ]
+                                                                  : selected.filter(
+                                                                        (id) =>
+                                                                            id !==
+                                                                            c.id,
+                                                                    ),
+                                                        );
+                                                    }}
+                                                />
+                                                {c.label}
+                                            </label>
+                                        ))}
+                                        {q.type === 'short' && (
+                                            <textarea
+                                                aria-label={q.prompt}
+                                                rows={3}
+                                                maxLength={2000}
+                                                value={String(
+                                                    form.data.answers[q.id] ??
+                                                        '',
+                                                )}
+                                                onChange={(e) =>
+                                                    change(q.id, e.target.value)
+                                                }
+                                            />
+                                        )}
+                                        {q.type === 'rich' && (
+                                            <RichEditor
+                                                label={q.prompt}
+                                                value={String(
+                                                    form.data.answers[q.id] ??
+                                                        '',
+                                                )}
+                                                maxLength={64000}
+                                                onChange={(value) =>
+                                                    change(q.id, value)
+                                                }
+                                            />
+                                        )}
+                                        {q.type === 'file' && (
+                                            <div className="client-learning-resource">
+                                                <EvidencePicker
+                                                    disabled={
+                                                        uploading !== null ||
+                                                        seconds === 0
+                                                    }
+                                                    busy={uploading === q.id}
+                                                    onFile={(file) =>
+                                                        void upload(q.id, file)
+                                                    }
+                                                />
+                                                {uploading === q.id && (
+                                                    <p role="status">
+                                                        {t('Uploading…')}
+                                                    </p>
+                                                )}
+                                                {uploadError && (
+                                                    <p role="alert">
+                                                        {uploadError}
+                                                    </p>
+                                                )}
+                                                {evidence
+                                                    .filter(
+                                                        (row) =>
+                                                            row.question ===
+                                                            q.id,
+                                                    )
+                                                    .map((row) => (
+                                                        <div
+                                                            className="client-learning-title"
+                                                            key={row.key}
+                                                        >
+                                                            <label className="vc-check-field">
+                                                                <input
+                                                                    type="radio"
+                                                                    name={q.id}
+                                                                    checked={
+                                                                        form
+                                                                            .data
+                                                                            .answers[
+                                                                            q.id
+                                                                        ] ===
+                                                                        row.key
+                                                                    }
+                                                                    onChange={() =>
+                                                                        change(
+                                                                            q.id,
+                                                                            row.key,
+                                                                        )
+                                                                    }
+                                                                />
+                                                                {row.name}
+                                                            </label>
+                                                            <span className="client-learning-spacer" />
+                                                            <a
+                                                                className="client-learning-link"
+                                                                href={
+                                                                    evidenceUrl +
+                                                                    '/' +
+                                                                    row.key
+                                                                }
+                                                            >
+                                                                <Download
+                                                                    size={15}
+                                                                />{' '}
+                                                                {t('Download')}
+                                                            </a>
+                                                        </div>
+                                                    ))}
                                             </div>
-                                        ))}
-                                </div>
+                                        )}
+                                        {q.rubric.length > 0 && (
+                                            <details>
+                                                <summary>
+                                                    {t('Marking criteria')}
+                                                </summary>
+                                                <ul>
+                                                    {q.rubric.map((r) => (
+                                                        <li key={r.id}>
+                                                            {r.label} ·{' '}
+                                                            {r.weight / 100}%
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            </details>
+                                        )}
+                                    </fieldset>
+                                ))}
+                            </Panel>
+                        ))}
+                    <div className="learning-question-step-actions">
+                        <Button
+                            size="sm"
+                            disabled={activeQuestion <= 0 || uploading !== null}
+                            onClick={() => setActiveQuestion((i) => i - 1)}
+                        >
+                            <ArrowLeft size={15} />
+                            {t('Previous')}
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="primary"
+                            disabled={
+                                activeQuestion >= questions.length - 1 ||
+                                uploading !== null
+                            }
+                            onClick={() => setActiveQuestion((i) => i + 1)}
+                        >
+                            {t('Next')}
+                            <ArrowRight size={15} />
+                        </Button>
+                    </div>
+                </div>
+                <aside className="learning-attempt-rail">
+                    <Panel
+                        title={
+                            <span className="learning-review-title">
+                                <span data-tone="purple">
+                                    <ClipboardCheck size={19} />
+                                </span>
+                                {t('Attempt details')}
+                            </span>
+                        }
+                    >
+                        <dl className="learning-attempt-facts">
+                            <dt>{t('Attempt number')}</dt>
+                            <dd>
+                                {assessment.attempt?.number} /{' '}
+                                {assessment.maxAttempts}
+                            </dd>
+                            <dt>{t('Content language')}</dt>
+                            <dd>{assessment.locale.toUpperCase()}</dd>
+                            {assessment.passThreshold !== null && (
+                                <>
+                                    <dt>{t('Pass threshold')}</dt>
+                                    <dd>{assessment.passThreshold / 100}%</dd>
+                                </>
                             )}
-                            {q.rubric.length > 0 && (
-                                <details>
-                                    <summary>{t('Marking criteria')}</summary>
-                                    <ul>
-                                        {q.rubric.map((r) => (
-                                            <li key={r.id}>
-                                                {r.label} · {r.weight / 100}%
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </details>
-                            )}
-                        </fieldset>
-                    ))}
-                </Panel>
-            ))}
+                        </dl>
+                    </Panel>
+                    <Panel
+                        title={
+                            <span className="learning-review-title">
+                                <span data-tone="green">
+                                    <ListChecks size={19} />
+                                </span>
+                                {t('Question navigator')}
+                            </span>
+                        }
+                    >
+                        <div className="learning-attempt-question-grid">
+                            {questions.map(({ question }, index) => (
+                                <button
+                                    type="button"
+                                    key={question.id}
+                                    aria-label={
+                                        t('Question') +
+                                        ' ' +
+                                        (index + 1) +
+                                        (answered(question)
+                                            ? ' · ' + t('Answered')
+                                            : ' · ' + t('Unanswered'))
+                                    }
+                                    aria-current={
+                                        index === activeQuestion
+                                            ? 'step'
+                                            : undefined
+                                    }
+                                    data-current={index === activeQuestion}
+                                    data-answered={answered(question)}
+                                    disabled={uploading !== null}
+                                    onClick={() => setActiveQuestion(index)}
+                                >
+                                    {index + 1}
+                                </button>
+                            ))}
+                        </div>
+                        <div className="client-learning-facts">
+                            <strong>
+                                {completed} / {questions.length} {t('Answered')}
+                            </strong>
+                            <progress
+                                max={Math.max(1, questions.length)}
+                                value={completed}
+                                aria-label={t('Answered')}
+                            />
+                        </div>
+                        <p className="learning-review-muted">
+                            {t('Save draft')}:{' '}
+                            {form.isDirty
+                                ? t('Unsaved changes')
+                                : t('No unsaved changes')}
+                        </p>
+                    </Panel>
+                </aside>
+            </div>
             {Object.values(form.errors).map((error, i) => (
                 <p role="alert" key={i}>
                     {typeof error === 'string' ? error : ''}
@@ -729,21 +908,25 @@ export default function LearningAssessment({
             }
             description={assessment.instructions}
         >
-            <div className="client-learning-facts learning-assessment-facts">
-                <span>
-                    {t('Maximum attempts')}: {assessment.maxAttempts}
-                </span>
-                {assessment.timeLimit !== null && (
+            {attempt?.state !== 'started' && (
+                <div className="client-learning-facts learning-assessment-facts">
                     <span>
-                        {t('Time limit')}: {assessment.timeLimit} {t('Minutes')}
+                        {t('Maximum attempts')}: {assessment.maxAttempts}
                     </span>
-                )}
-                {assessment.passThreshold !== null && (
-                    <span>
-                        {t('Pass threshold')}: {assessment.passThreshold / 100}%
-                    </span>
-                )}
-            </div>
+                    {assessment.timeLimit !== null && (
+                        <span>
+                            {t('Time limit')}: {assessment.timeLimit}{' '}
+                            {t('Minutes')}
+                        </span>
+                    )}
+                    {assessment.passThreshold !== null && (
+                        <span>
+                            {t('Pass threshold')}:{' '}
+                            {assessment.passThreshold / 100}%
+                        </span>
+                    )}
+                </div>
+            )}
             {attempt?.state === 'pending_marking' && (
                 <p>{t('Submitted. Awaiting marking.')}</p>
             )}

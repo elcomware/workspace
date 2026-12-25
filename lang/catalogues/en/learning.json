@@ -625,5 +625,10 @@
     "Certificate record": "Certificate record",
     "Certificate register": "Certificate register",
     "No certificate records found": "No certificate records found",
-    "No upcoming learning sessions": "No upcoming learning sessions"
+    "No upcoming learning sessions": "No upcoming learning sessions",
+    "Attempt details": "Attempt details",
+    "Question navigator": "Question navigator",
+    "Answered": "Answered",
+    "Unanswered": "Unanswered",
+    "No unsaved changes": "No unsaved changes"
 }
