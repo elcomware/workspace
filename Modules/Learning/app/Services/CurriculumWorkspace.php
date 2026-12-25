@@ -3,7 +3,6 @@
 namespace Modules\Learning\Services;
 
 use App\Models\Organization;
-use Illuminate\Support\Facades\DB;
 use Modules\Learning\Models\CurriculumNode;
 use Modules\Learning\Models\CurriculumRelease;
 use Modules\Learning\Models\CurriculumTranslation;
@@ -21,22 +20,6 @@ final readonly class CurriculumWorkspace
             'released' => CurriculumRelease::query()->where('organization_id', $organization->id)->distinct()->count('root_node_id'),
             'review' => CurriculumTranslation::query()->where('organization_id', $organization->id)->where('state', 'needs_review')->count(),
         ];
-    }
-
-    /** @return array<string, mixed> */
-    public function catalogue(Organization $organization, string $locale, string $search, int $page): array
-    {
-        $query = DB::table('learning_curriculum_nodes as n')
-            ->leftJoin('learning_curriculum_translations as t', fn ($join) => $join->on('n.organization_id', 't.organization_id')->on('n.id', 't.node_id')->where('t.locale', $locale))
-            ->leftJoin('learning_curriculum_translations as s', fn ($join) => $join->on('n.organization_id', 's.organization_id')->on('n.id', 's.node_id')->on('n.source_locale', 's.locale'))
-            ->where('n.organization_id', $organization->id)->whereNull('n.parent_id');
-        if ($search !== '') {
-            $pattern = '%'.strtr(mb_strtolower($search), ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
-            $query->where(fn ($q) => $q->whereRaw("lower(t.title) like ? escape '!'", [$pattern])->orWhereRaw("lower(s.title) like ? escape '!'", [$pattern]));
-        }
-        $list = $query->orderBy('n.position')->orderBy('n.id')->paginate(12, ['n.id', 'n.kind', 'n.source_locale', 't.title', 't.state', 's.title as source_title'], 'page', $page);
-
-        return ['rows' => $list->items(), 'total' => $list->total(), 'page' => $list->currentPage(), 'lastPage' => $list->lastPage()];
     }
 
     /** @return array<string, mixed> */
