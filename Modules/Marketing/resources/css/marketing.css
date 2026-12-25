@@ -559,9 +559,6 @@
         grid-template-columns: repeat(4, minmax(0, 1fr));
     }
     .mk-workbench {
-        grid-template-columns: minmax(0, 60fr) minmax(0, 40fr);
-    }
-    .mk-results.has-enquiries {
         grid-template-columns: minmax(0, 64fr) minmax(0, 36fr);
     }
     .mk-journal-list {
@@ -611,7 +608,8 @@
     align-content: center;
 }
 .mk-summary .mk-attention,
-.mk-workbench > .v-panel,
+.mk-workbench-main > .v-panel,
+.mk-workbench-aside > .v-panel,
 .mk-results > .v-panel {
     padding: 0.6rem;
     gap: 0.45rem;
@@ -682,13 +680,23 @@
     gap: 0.22rem;
 }
 @container (min-width: 1010px) and (max-width: 1240px) {
-    .mk-results.has-enquiries {
-        grid-template-columns: minmax(0, 70fr) minmax(0, 30fr);
+    .mk-workbench {
+        grid-template-columns: minmax(0, 68fr) minmax(0, 32fr);
     }
 }
 
+/* Independent content-height columns keep the schedule directly below the
+   calendar and website enquiries below Journal, without filler or visual reorder. */
 .mk-workbench {
     align-items: start;
+}
+.mk-workbench-main,
+.mk-workbench-aside {
+    display: grid;
+    align-content: start;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ws-gap);
+    min-inline-size: 0;
 }
 .mk-planner-event {
     min-block-size: 2.25rem;
@@ -761,5 +769,54 @@
 @container (max-width: 700px) {
     .mk-journal-row {
         grid-template-columns: 4.5rem minmax(0, 1fr);
+    }
+}
+
+/* Desktop date cards already show their channel and state. The narrow rail
+   retains only the full campaign name and its edit action; the extra context
+   remains available to assistive technology and in the phone-only date list. */
+@container (min-width: 701px) {
+    .mk-planner-body {
+        --mk-identity-width: minmax(6.5rem, 15%);
+    }
+    .mk-planner-row {
+        min-block-size: 3.25rem;
+    }
+    .mk-planner-identity > .mk-thumb,
+    .mk-planner-identity .mk-channel-mark {
+        display: none;
+    }
+    .mk-planner-identity small,
+    .mk-planner-identity .mk-mobile-status {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+    .mk-planner-identity {
+        padding: 0.35rem 0.3rem;
+    }
+    .mk-planner-identity .op-link,
+    .mk-planner-name {
+        font-size: var(--fs-sm);
+        font-weight: 600;
+    }
+    .mk-point-card {
+        max-inline-size: min(16rem, 20cqw);
+    }
+}
+
+@container (min-width: 1010px) and (max-width: 1240px) {
+    .mk-workbench-aside .mk-journal-row {
+        grid-template-columns: 5.5rem minmax(0, 1fr);
+    }
+    .mk-workbench-aside .mk-journal-row > .v-button {
+        grid-column: 2;
+        justify-self: start;
+    }
+    .mk-workbench-aside .mk-journal-list {
+        max-block-size: 30rem;
     }
 }

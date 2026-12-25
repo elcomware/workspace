@@ -174,6 +174,24 @@ export function CampaignPlanner<T extends Plan>({
                                                 <button
                                                     type="button"
                                                     className="op-link"
+                                                    title={
+                                                        campaign.name +
+                                                        ' · ' +
+                                                        dateRange(campaign) +
+                                                        ' · ' +
+                                                        channelLabel(
+                                                            campaign.channel,
+                                                        ) +
+                                                        ' · ' +
+                                                        statusLabel(
+                                                            campaign.status,
+                                                        )
+                                                    }
+                                                    aria-label={
+                                                        t('Edit campaign') +
+                                                        ': ' +
+                                                        campaign.name
+                                                    }
                                                     onClick={() =>
                                                         editable(campaign)
                                                     }
@@ -224,7 +242,11 @@ export function CampaignPlanner<T extends Plan>({
                                                     span.length,
                                             }}
                                             title={
+                                                campaign.name +
+                                                ' · ' +
                                                 dateRange(campaign) +
+                                                ' · ' +
+                                                channelLabel(campaign.channel) +
                                                 ' · ' +
                                                 statusLabel(campaign.status)
                                             }

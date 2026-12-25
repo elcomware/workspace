@@ -528,521 +528,575 @@ export default function MarketingIndex({
                 </p>
             )}
             <div className="mk-workbench">
-                <CampaignPlanner
-                    campaigns={shown}
-                    today={today}
-                    period={period}
-                    article={article}
-                    statusLabel={statusLabel}
-                    channelLabel={(value) => channelLabel(value, t)}
-                    onEdit={canManage ? setEdit : undefined}
-                />
-                <Panel
-                    className="mk-journal"
-                    title={
-                        <>
-                            <span className="v-icon-tile is-sm">
-                                <BookOpen size={16} aria-hidden="true" />
-                            </span>
-                            {t('Journal content')}
-                        </>
-                    }
-                    actions={
-                        <Button size="sm" variant="ghost" onClick={() => cms()}>
-                            {t('Open content manager')}{' '}
-                            <ArrowUpRight size={14} aria-hidden="true" />
-                        </Button>
-                    }
-                >
-                    {articles.length > 0 ? (
-                        <ul className="mk-journal-list">
-                            {articles.map((entry) => (
-                                <li key={entry.id} className="mk-journal-row">
-                                    <ArticleThumb article={entry} />
-                                    <div className="mk-journal-copy">
-                                        <button
-                                            type="button"
-                                            className="op-link"
-                                            onClick={() => cms(entry.id)}
-                                        >
-                                            {entry.title}
-                                        </button>
-                                        <Tag
-                                            state={
-                                                entry.published
-                                                    ? 'Published'
-                                                    : 'Draft'
-                                            }
-                                            label={
-                                                entry.published
-                                                    ? t('Published')
-                                                    : t('Draft')
-                                            }
-                                        />
-                                        {entry.summary && (
-                                            <p>{entry.summary}</p>
-                                        )}
-                                        <small>
-                                            {t('Updated :date', {
-                                                date: date(
-                                                    formatter,
-                                                    entry.updated,
-                                                ),
-                                            })}
-                                        </small>
-                                    </div>
-                                    {canManage && (
-                                        <Button
-                                            size="sm"
-                                            onClick={() => plan(entry)}
-                                        >
-                                            <Plus
-                                                size={14}
-                                                aria-hidden="true"
+                <div className="mk-workbench-main">
+                    <CampaignPlanner
+                        campaigns={shown}
+                        today={today}
+                        period={period}
+                        article={article}
+                        statusLabel={statusLabel}
+                        channelLabel={(value) => channelLabel(value, t)}
+                        onEdit={canManage ? setEdit : undefined}
+                    />
+                    <div className="mk-results">
+                        <DataTable
+                            title={t('Campaign schedule')}
+                            help={
+                                canSeeSignedResults
+                                    ? t(
+                                          'Enquiries, opportunities, and enquiries with proposals (including drafts). Signed values exclude tax and are not payments.',
+                                      )
+                                    : t(
+                                          'Enquiries attributed to each campaign and the opportunities they became.',
+                                      )
+                            }
+                            rows={shown}
+                            empty={t(
+                                shown.length
+                                    ? 'No matching campaigns'
+                                    : canManage
+                                      ? 'Choose an article below and plan a campaign.'
+                                      : 'No campaigns have been planned yet.',
+                            )}
+                            columns={[
+                                {
+                                    key: 'name',
+                                    label: t('Campaign'),
+                                    value: (c) => c.name,
+                                    render: (c) => (
+                                        <div className="mk-schedule-title">
+                                            <ArticleThumb
+                                                article={article(c)}
                                             />
-                                            {t('Plan campaign')}
-                                        </Button>
-                                    )}
-                                </li>
-                            ))}
-                        </ul>
-                    ) : (
-                        <p className="op-empty">
-                            {t('Create an article in the CMS first.')}
-                        </p>
-                    )}
-                </Panel>
-            </div>
-            <div className={'mk-results' + (canManage ? ' has-enquiries' : '')}>
-                <DataTable
-                    title={t('Campaign schedule')}
-                    help={
-                        canSeeSignedResults
-                            ? t(
-                                  'Enquiries, opportunities, and enquiries with proposals (including drafts). Signed values exclude tax and are not payments.',
-                              )
-                            : t(
-                                  'Enquiries attributed to each campaign and the opportunities they became.',
-                              )
-                    }
-                    rows={shown}
-                    empty={t(
-                        shown.length
-                            ? 'No matching campaigns'
-                            : canManage
-                              ? 'Choose an article below and plan a campaign.'
-                              : 'No campaigns have been planned yet.',
-                    )}
-                    columns={[
-                        {
-                            key: 'name',
-                            label: t('Campaign'),
-                            value: (c) => c.name,
-                            render: (c) => (
-                                <div className="mk-schedule-title">
-                                    <ArticleThumb article={article(c)} />
-                                    <div>
-                                        <strong>{c.name}</strong>
-                                        <span className="mk-record-subtitle">
-                                            {channelLabel(c.channel, t)} ·{' '}
-                                            {date(formatter, c.starts)}
-                                        </span>
-                                        {canSeeSignedResults && (
-                                            <div className="mk-signed-phone">
-                                                <small>
-                                                    {t(
-                                                        'Enquiries with proposals',
-                                                    )}
-                                                    :{' '}
-                                                    {formatter.number(
-                                                        c.proposal_enquiries_count,
-                                                    )}
-                                                </small>
-                                                <small>
-                                                    {t('Signed contracts')}
-                                                </small>
-                                                {signedSummary(c)}
-                                                {linkedProjects(
-                                                    c.linked_projects_count,
+                                            <div>
+                                                <strong>{c.name}</strong>
+                                                <span className="mk-record-subtitle">
+                                                    {channelLabel(c.channel, t)}{' '}
+                                                    ·{' '}
+                                                    {date(formatter, c.starts)}
+                                                </span>
+                                                {canSeeSignedResults && (
+                                                    <div className="mk-signed-phone">
+                                                        <small>
+                                                            {t(
+                                                                'Enquiries with proposals',
+                                                            )}
+                                                            :{' '}
+                                                            {formatter.number(
+                                                                c.proposal_enquiries_count,
+                                                            )}
+                                                        </small>
+                                                        <small>
+                                                            {t(
+                                                                'Signed contracts',
+                                                            )}
+                                                        </small>
+                                                        {signedSummary(c)}
+                                                        {linkedProjects(
+                                                            c.linked_projects_count,
+                                                        )}
+                                                    </div>
+                                                )}
+                                                {isOverdue(c) && (
+                                                    <small className="op-error">
+                                                        {t('Overdue')}
+                                                    </small>
                                                 )}
                                             </div>
-                                        )}
-                                        {isOverdue(c) && (
-                                            <small className="op-error">
-                                                {t('Overdue')}
-                                            </small>
-                                        )}
-                                    </div>
-                                </div>
-                            ),
-                        },
-                        {
-                            key: 'channel',
-                            label: t('Channel'),
-                            value: (c) => c.channel,
-                            filter: true,
-                            facetLabel: (value) => channelLabel(value, t),
-                            render: (c) => (
-                                <span className="mk-channel-label">
-                                    <ChannelMark channel={c.channel} />
-                                    {channelLabel(c.channel, t)}
-                                </span>
-                            ),
-                        },
-                        {
-                            key: 'date',
-                            label: t('Target date'),
-                            value: (c) => c.starts,
-                            render: (c) => date(formatter, c.starts),
-                        },
-                        {
-                            key: 'stage',
-                            label: t('Status'),
-                            filter: true,
-                            phone: 'meta',
-                            value: (c) => c.status,
-                            facetLabel: statusLabel,
-                            render: (c) => (
-                                <Tag
-                                    state={c.status}
-                                    label={statusLabel(c.status)}
-                                />
-                            ),
-                        },
-                        {
-                            key: 'enquiries_count',
-                            label: t('Enquiries'),
-                            value: (c) => c.enquiries_count ?? '',
-                            render: (c) => formatter.number(c.enquiries_count),
-                            align: 'right',
-                            phone: 'meta',
-                            sortable: attributionAvailable,
-                        },
-                        {
-                            key: 'converted_count',
-                            label: t('Opportunities'),
-                            value: (c) => c.converted_count ?? '',
-                            render: (c) => formatter.number(c.converted_count),
-                            align: 'right',
-                            phone: 'meta',
-                            sortable: attributionAvailable,
-                        },
-                        ...(canSeeSignedResults
-                            ? [
-                                  {
-                                      key: 'proposal_enquiries_count',
-                                      label: t('With proposal'),
-                                      hidden: true,
-                                      value: (c: (typeof shown)[number]) =>
-                                          c.proposal_enquiries_count ?? '',
-                                      render: (c: (typeof shown)[number]) =>
-                                          formatter.number(
-                                              c.proposal_enquiries_count,
-                                          ),
-                                      align: 'right' as const,
-                                      phone: 'hide' as const,
-                                  },
-                                  {
-                                      key: 'signed_results',
-                                      label: t('Signed contracts'),
-                                      hidden: true,
-                                      value: (c: (typeof shown)[number]) =>
-                                          c.signed_results
-                                              ?.map(
-                                                  (row) =>
-                                                      `${row.contracts} · ${row.value ?? t('Value unavailable')} ${row.currency}`,
-                                              )
-                                              .join('; ') ?? '',
-                                      render: (c: (typeof shown)[number]) => (
-                                          <div>
-                                              {signedSummary(c)}
-                                              {linkedProjects(
-                                                  c.linked_projects_count,
-                                              )}
-                                          </div>
-                                      ),
-                                      sortable: false,
-                                      phone: 'hide' as const,
-                                  },
-                              ]
-                            : []),
-                        {
-                            key: 'article',
-                            label: t('Article'),
-                            hidden: true,
-                            value: (c) =>
-                                (article(c)?.published && article(c)?.title) ||
-                                'Draft',
-                            render: (c) => (
-                                <button
-                                    className="op-link"
-                                    onClick={() => cms(c.article_id)}
-                                >
-                                    {(article(c)?.published &&
-                                        article(c)?.title) ||
-                                        t('Review draft')}
-                                </button>
-                            ),
-                        },
-                    ]}
-                    actions={
-                        !canManage
-                            ? undefined
-                            : (c) => {
-                                  const a = article(c);
-                                  return [
-                                      ...(c.status !== 'Complete'
-                                          ? [
-                                                {
-                                                    icon: actionIcons.edit,
-                                                    label: t('Edit campaign'),
-                                                    run: () => setEdit(c),
-                                                },
-                                            ]
-                                          : []),
-                                      ...(c.canShareEnquiryLink
-                                          ? [
-                                                {
-                                                    icon: actionIcons.duplicate,
-                                                    label: t(
-                                                        'Public enquiry link',
-                                                    ),
-                                                    run: () => setSharing(c),
-                                                },
-                                            ]
-                                          : []),
-                                      ...(a?.published
-                                          ? [
-                                                {
-                                                    icon: actionIcons.open,
-                                                    label: t('View article'),
-                                                    run: () => {
-                                                        window.open(
-                                                            '/site/' +
-                                                                organization.slug +
-                                                                '/en/' +
-                                                                (
-                                                                    a.path ?? ''
-                                                                ).replace(
-                                                                    /^\//,
-                                                                    '',
+                                        </div>
+                                    ),
+                                },
+                                {
+                                    key: 'channel',
+                                    label: t('Channel'),
+                                    value: (c) => c.channel,
+                                    filter: true,
+                                    facetLabel: (value) =>
+                                        channelLabel(value, t),
+                                    render: (c) => (
+                                        <span className="mk-channel-label">
+                                            <ChannelMark channel={c.channel} />
+                                            {channelLabel(c.channel, t)}
+                                        </span>
+                                    ),
+                                },
+                                {
+                                    key: 'date',
+                                    label: t('Target date'),
+                                    value: (c) => c.starts,
+                                    render: (c) => date(formatter, c.starts),
+                                },
+                                {
+                                    key: 'stage',
+                                    label: t('Status'),
+                                    filter: true,
+                                    phone: 'meta',
+                                    value: (c) => c.status,
+                                    facetLabel: statusLabel,
+                                    render: (c) => (
+                                        <Tag
+                                            state={c.status}
+                                            label={statusLabel(c.status)}
+                                        />
+                                    ),
+                                },
+                                {
+                                    key: 'enquiries_count',
+                                    label: t('Enquiries'),
+                                    value: (c) => c.enquiries_count ?? '',
+                                    render: (c) =>
+                                        formatter.number(c.enquiries_count),
+                                    align: 'right',
+                                    phone: 'meta',
+                                    sortable: attributionAvailable,
+                                },
+                                {
+                                    key: 'converted_count',
+                                    label: t('Opportunities'),
+                                    value: (c) => c.converted_count ?? '',
+                                    render: (c) =>
+                                        formatter.number(c.converted_count),
+                                    align: 'right',
+                                    phone: 'meta',
+                                    sortable: attributionAvailable,
+                                },
+                                ...(canSeeSignedResults
+                                    ? [
+                                          {
+                                              key: 'proposal_enquiries_count',
+                                              label: t('With proposal'),
+                                              hidden: true,
+                                              value: (
+                                                  c: (typeof shown)[number],
+                                              ) =>
+                                                  c.proposal_enquiries_count ??
+                                                  '',
+                                              render: (
+                                                  c: (typeof shown)[number],
+                                              ) =>
+                                                  formatter.number(
+                                                      c.proposal_enquiries_count,
+                                                  ),
+                                              align: 'right' as const,
+                                              phone: 'hide' as const,
+                                          },
+                                          {
+                                              key: 'signed_results',
+                                              label: t('Signed contracts'),
+                                              hidden: true,
+                                              value: (
+                                                  c: (typeof shown)[number],
+                                              ) =>
+                                                  c.signed_results
+                                                      ?.map(
+                                                          (row) =>
+                                                              `${row.contracts} · ${row.value ?? t('Value unavailable')} ${row.currency}`,
+                                                      )
+                                                      .join('; ') ?? '',
+                                              render: (
+                                                  c: (typeof shown)[number],
+                                              ) => (
+                                                  <div>
+                                                      {signedSummary(c)}
+                                                      {linkedProjects(
+                                                          c.linked_projects_count,
+                                                      )}
+                                                  </div>
+                                              ),
+                                              sortable: false,
+                                              phone: 'hide' as const,
+                                          },
+                                      ]
+                                    : []),
+                                {
+                                    key: 'article',
+                                    label: t('Article'),
+                                    hidden: true,
+                                    value: (c) =>
+                                        (article(c)?.published &&
+                                            article(c)?.title) ||
+                                        'Draft',
+                                    render: (c) => (
+                                        <button
+                                            className="op-link"
+                                            onClick={() => cms(c.article_id)}
+                                        >
+                                            {(article(c)?.published &&
+                                                article(c)?.title) ||
+                                                t('Review draft')}
+                                        </button>
+                                    ),
+                                },
+                            ]}
+                            actions={
+                                !canManage
+                                    ? undefined
+                                    : (c) => {
+                                          const a = article(c);
+                                          return [
+                                              ...(c.status !== 'Complete'
+                                                  ? [
+                                                        {
+                                                            icon: actionIcons.edit,
+                                                            label: t(
+                                                                'Edit campaign',
+                                                            ),
+                                                            run: () =>
+                                                                setEdit(c),
+                                                        },
+                                                    ]
+                                                  : []),
+                                              ...(c.canShareEnquiryLink
+                                                  ? [
+                                                        {
+                                                            icon: actionIcons.duplicate,
+                                                            label: t(
+                                                                'Public enquiry link',
+                                                            ),
+                                                            run: () =>
+                                                                setSharing(c),
+                                                        },
+                                                    ]
+                                                  : []),
+                                              ...(a?.published
+                                                  ? [
+                                                        {
+                                                            icon: actionIcons.open,
+                                                            label: t(
+                                                                'View article',
+                                                            ),
+                                                            run: () => {
+                                                                window.open(
+                                                                    '/site/' +
+                                                                        organization.slug +
+                                                                        '/en/' +
+                                                                        (
+                                                                            a.path ??
+                                                                            ''
+                                                                        ).replace(
+                                                                            /^\//,
+                                                                            '',
+                                                                        ),
+                                                                    '_blank',
+                                                                    'noopener,noreferrer',
+                                                                );
+                                                            },
+                                                        },
+                                                        {
+                                                            icon: actionIcons.duplicate,
+                                                            label: t(
+                                                                'Create branded copy',
+                                                            ),
+                                                            run: () =>
+                                                                post(
+                                                                    '/' +
+                                                                        c.id +
+                                                                        '/draft',
+                                                                    {},
                                                                 ),
-                                                            '_blank',
-                                                            'noopener,noreferrer',
-                                                        );
-                                                    },
-                                                },
-                                                {
-                                                    icon: actionIcons.duplicate,
-                                                    label: t(
-                                                        'Create branded copy',
-                                                    ),
-                                                    run: () =>
-                                                        post(
-                                                            '/' +
-                                                                c.id +
-                                                                '/draft',
-                                                            {},
-                                                        ),
-                                                },
-                                            ]
-                                          : []),
-                                      ...(c.status === 'Complete'
-                                          ? [
-                                                {
-                                                    icon: actionIcons.reopen,
-                                                    label: t('Reopen'),
-                                                    run: () =>
-                                                        move(c, 'Planned'),
-                                                },
-                                            ]
-                                          : !a?.published
-                                            ? [
-                                                  {
-                                                      icon: actionIcons.review,
-                                                      label: t(
-                                                          'Review article',
-                                                      ),
-                                                      run: () =>
-                                                          cms(c.article_id),
-                                                  },
-                                              ]
-                                            : [
-                                                  {
-                                                      icon:
-                                                          c.status === 'Planned'
-                                                              ? actionIcons.approve
-                                                              : actionIcons.close,
-                                                      label:
-                                                          c.status === 'Planned'
-                                                              ? t(
-                                                                    'Mark campaign ready',
-                                                                )
-                                                              : t(
-                                                                    'Mark campaign complete',
+                                                        },
+                                                    ]
+                                                  : []),
+                                              ...(c.status === 'Complete'
+                                                  ? [
+                                                        {
+                                                            icon: actionIcons.reopen,
+                                                            label: t('Reopen'),
+                                                            run: () =>
+                                                                move(
+                                                                    c,
+                                                                    'Planned',
                                                                 ),
-                                                      run: () =>
-                                                          move(
-                                                              c,
-                                                              c.status ===
+                                                        },
+                                                    ]
+                                                  : !a?.published
+                                                    ? [
+                                                          {
+                                                              icon: actionIcons.review,
+                                                              label: t(
+                                                                  'Review article',
+                                                              ),
+                                                              run: () =>
+                                                                  cms(
+                                                                      c.article_id,
+                                                                  ),
+                                                          },
+                                                      ]
+                                                    : [
+                                                          {
+                                                              icon:
+                                                                  c.status ===
                                                                   'Planned'
-                                                                  ? 'Ready'
-                                                                  : 'Complete',
-                                                          ),
-                                                  },
-                                              ]),
-                                  ];
-                              }
-                    }
-                    bulk={
-                        !canManage
-                            ? undefined
-                            : [
-                                  {
-                                      icon: actionIcons.approve,
-                                      label: t('Mark published articles ready'),
-                                      run: (rows) => {
-                                          const ids = rows
-                                              .filter(
-                                                  (c) =>
-                                                      c.status === 'Planned' &&
-                                                      article(c)?.published,
-                                              )
-                                              .map((c) => c.id);
-                                          if (ids.length)
-                                              post('/ready', { ids });
-                                      },
-                                  },
-                              ]
-                    }
-                />
-                {canManage && (
+                                                                      ? actionIcons.approve
+                                                                      : actionIcons.close,
+                                                              label:
+                                                                  c.status ===
+                                                                  'Planned'
+                                                                      ? t(
+                                                                            'Mark campaign ready',
+                                                                        )
+                                                                      : t(
+                                                                            'Mark campaign complete',
+                                                                        ),
+                                                              run: () =>
+                                                                  move(
+                                                                      c,
+                                                                      c.status ===
+                                                                          'Planned'
+                                                                          ? 'Ready'
+                                                                          : 'Complete',
+                                                                  ),
+                                                          },
+                                                      ]),
+                                          ];
+                                      }
+                            }
+                            bulk={
+                                !canManage
+                                    ? undefined
+                                    : [
+                                          {
+                                              icon: actionIcons.approve,
+                                              label: t(
+                                                  'Mark published articles ready',
+                                              ),
+                                              run: (rows) => {
+                                                  const ids = rows
+                                                      .filter(
+                                                          (c) =>
+                                                              c.status ===
+                                                                  'Planned' &&
+                                                              article(c)
+                                                                  ?.published,
+                                                      )
+                                                      .map((c) => c.id);
+                                                  if (ids.length)
+                                                      post('/ready', { ids });
+                                              },
+                                          },
+                                      ]
+                            }
+                        />
+                    </div>
+                </div>
+                <div className="mk-workbench-aside">
                     <Panel
-                        className="mk-page-results"
+                        className="mk-journal"
                         title={
                             <>
-                                <span className="v-icon-tile tone-info is-sm">
-                                    <Globe size={16} aria-hidden="true" />
+                                <span className="v-icon-tile is-sm">
+                                    <BookOpen size={16} aria-hidden="true" />
                                 </span>
-                                {t('Website enquiries')}
+                                {t('Journal content')}
                             </>
                         }
                         actions={
-                            <HelpTip label={t('About website enquiries')}>
-                                {t(
-                                    'From submitted forms only. A referring page is recorded when available.',
-                                )}
-                            </HelpTip>
+                            <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => cms()}
+                            >
+                                {t('Open content manager')}{' '}
+                                <ArrowUpRight size={14} aria-hidden="true" />
+                            </Button>
                         }
                     >
-                        {pageResults === null ? (
-                            <p className="op-empty">
-                                {t('Website enquiry results are unavailable.')}
-                            </p>
-                        ) : (
-                            <>
-                                <div className="mk-page-summary">
-                                    <div>
-                                        <span>{t('Submitted on Contact')}</span>
-                                        <strong>
-                                            {formatter.number(
-                                                pageResults.reduce(
-                                                    (sum, row) =>
-                                                        sum + row.enquiries,
-                                                    0,
-                                                ),
+                        {articles.length > 0 ? (
+                            <ul className="mk-journal-list">
+                                {articles.map((entry) => (
+                                    <li
+                                        key={entry.id}
+                                        className="mk-journal-row"
+                                    >
+                                        <ArticleThumb article={entry} />
+                                        <div className="mk-journal-copy">
+                                            <button
+                                                type="button"
+                                                className="op-link"
+                                                onClick={() => cms(entry.id)}
+                                            >
+                                                {entry.title}
+                                            </button>
+                                            <Tag
+                                                state={
+                                                    entry.published
+                                                        ? 'Published'
+                                                        : 'Draft'
+                                                }
+                                                label={
+                                                    entry.published
+                                                        ? t('Published')
+                                                        : t('Draft')
+                                                }
+                                            />
+                                            {entry.summary && (
+                                                <p>{entry.summary}</p>
                                             )}
-                                        </strong>
-                                    </div>
-                                    <div>
-                                        <span>
-                                            {t('Converted opportunities')}
-                                        </span>
-                                        <strong>
-                                            {formatter.number(
-                                                pageResults.reduce(
-                                                    (sum, row) =>
-                                                        sum + row.opportunities,
-                                                    0,
-                                                ),
-                                            )}
-                                        </strong>
-                                    </div>
-                                </div>
-                                {pageResults.length === 0 ? (
-                                    <p className="op-empty">
-                                        {t(
-                                            'No Contact submissions recorded yet.',
+                                            <small>
+                                                {t('Updated :date', {
+                                                    date: date(
+                                                        formatter,
+                                                        entry.updated,
+                                                    ),
+                                                })}
+                                            </small>
+                                        </div>
+                                        {canManage && (
+                                            <Button
+                                                size="sm"
+                                                onClick={() => plan(entry)}
+                                            >
+                                                <Plus
+                                                    size={14}
+                                                    aria-hidden="true"
+                                                />
+                                                {t('Plan campaign')}
+                                            </Button>
                                         )}
-                                    </p>
-                                ) : (
-                                    <table className="mk-page-breakdown">
-                                        <thead>
-                                            <tr>
-                                                <th scope="col">
-                                                    {t(
-                                                        'Recorded referring page',
-                                                    )}
-                                                </th>
-                                                <th scope="col">
-                                                    {t('Enquiries')}
-                                                </th>
-                                                <th scope="col">
-                                                    {t('Opportunities')}
-                                                </th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {pageResults.map((row) => (
-                                                <tr
-                                                    key={
-                                                        row.page ??
-                                                        'not-recorded'
-                                                    }
-                                                >
-                                                    <th scope="row">
-                                                        {row.page === null
-                                                            ? t(
-                                                                  'Referring page not recorded',
-                                                              )
-                                                            : row.page ===
-                                                                'home'
-                                                              ? t('Home')
-                                                              : '/' + row.page}
-                                                        <span
-                                                            className="mk-source-meter"
-                                                            aria-hidden="true"
-                                                        >
-                                                            <span
-                                                                style={{
-                                                                    width:
-                                                                        sourceBarWidth(
-                                                                            row.enquiries,
-                                                                            highestEnquiryCount,
-                                                                        ) + '%',
-                                                                }}
-                                                            />
-                                                        </span>
-                                                    </th>
-                                                    <td>
-                                                        {formatter.number(
-                                                            row.enquiries,
-                                                        )}
-                                                    </td>
-                                                    <td>
-                                                        {formatter.number(
-                                                            row.opportunities,
-                                                        )}
-                                                    </td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                )}
-                            </>
+                                    </li>
+                                ))}
+                            </ul>
+                        ) : (
+                            <p className="op-empty">
+                                {t('Create an article in the CMS first.')}
+                            </p>
                         )}
                     </Panel>
-                )}
+                    {canManage && (
+                        <Panel
+                            className="mk-page-results"
+                            title={
+                                <>
+                                    <span className="v-icon-tile tone-info is-sm">
+                                        <Globe size={16} aria-hidden="true" />
+                                    </span>
+                                    {t('Website enquiries')}
+                                </>
+                            }
+                            actions={
+                                <HelpTip label={t('About website enquiries')}>
+                                    {t(
+                                        'From submitted forms only. A referring page is recorded when available.',
+                                    )}
+                                </HelpTip>
+                            }
+                        >
+                            {pageResults === null ? (
+                                <p className="op-empty">
+                                    {t(
+                                        'Website enquiry results are unavailable.',
+                                    )}
+                                </p>
+                            ) : (
+                                <>
+                                    <div className="mk-page-summary">
+                                        <div>
+                                            <span>
+                                                {t('Submitted on Contact')}
+                                            </span>
+                                            <strong>
+                                                {formatter.number(
+                                                    pageResults.reduce(
+                                                        (sum, row) =>
+                                                            sum + row.enquiries,
+                                                        0,
+                                                    ),
+                                                )}
+                                            </strong>
+                                        </div>
+                                        <div>
+                                            <span>
+                                                {t('Converted opportunities')}
+                                            </span>
+                                            <strong>
+                                                {formatter.number(
+                                                    pageResults.reduce(
+                                                        (sum, row) =>
+                                                            sum +
+                                                            row.opportunities,
+                                                        0,
+                                                    ),
+                                                )}
+                                            </strong>
+                                        </div>
+                                    </div>
+                                    {pageResults.length === 0 ? (
+                                        <p className="op-empty">
+                                            {t(
+                                                'No Contact submissions recorded yet.',
+                                            )}
+                                        </p>
+                                    ) : (
+                                        <table className="mk-page-breakdown">
+                                            <thead>
+                                                <tr>
+                                                    <th scope="col">
+                                                        {t(
+                                                            'Recorded referring page',
+                                                        )}
+                                                    </th>
+                                                    <th scope="col">
+                                                        {t('Enquiries')}
+                                                    </th>
+                                                    <th scope="col">
+                                                        {t('Opportunities')}
+                                                    </th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {pageResults.map((row) => (
+                                                    <tr
+                                                        key={
+                                                            row.page ??
+                                                            'not-recorded'
+                                                        }
+                                                    >
+                                                        <th scope="row">
+                                                            {row.page === null
+                                                                ? t(
+                                                                      'Referring page not recorded',
+                                                                  )
+                                                                : row.page ===
+                                                                    'home'
+                                                                  ? t('Home')
+                                                                  : '/' +
+                                                                    row.page}
+                                                            <span
+                                                                className="mk-source-meter"
+                                                                aria-hidden="true"
+                                                            >
+                                                                <span
+                                                                    style={{
+                                                                        width:
+                                                                            sourceBarWidth(
+                                                                                row.enquiries,
+                                                                                highestEnquiryCount,
+                                                                            ) +
+                                                                            '%',
+                                                                    }}
+                                                                />
+                                                            </span>
+                                                        </th>
+                                                        <td>
+                                                            {formatter.number(
+                                                                row.enquiries,
+                                                            )}
+                                                        </td>
+                                                        <td>
+                                                            {formatter.number(
+                                                                row.opportunities,
+                                                            )}
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    )}
+                                </>
+                            )}
+                        </Panel>
+                    )}
+                </div>
             </div>
             {sharing && (
                 <EnquiryLinkDialog

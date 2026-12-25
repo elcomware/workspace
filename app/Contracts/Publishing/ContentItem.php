@@ -8,7 +8,7 @@ final readonly class ContentItem
     /**
      * @param  array<string, string>  $localizedTitles
      * @param  array<string, string>  $localizedSummaries
-     * @param  array<string, string>  $localizedImageKeys Published image slot keys only.
+     * @param  array<string, string>  $localizedImageKeys  Published image slot keys only.
      * @param  array<string, string>  $localizedBodies
      */
     public function __construct(
