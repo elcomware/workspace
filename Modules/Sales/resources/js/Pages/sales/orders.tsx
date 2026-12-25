@@ -33,7 +33,7 @@ type Row = {
     offer_name: string;
     offer_fr: string;
     status: string;
-    origin: 'fixed_request' | 'digital';
+    origin: 'fixed_request' | 'digital' | 'training';
     currency: string;
     minor_units: number;
     total: string;
@@ -91,7 +91,11 @@ const statuses = [
     ['cancelled', 'Cancelled'],
 ] as const;
 const originLabel = (origin: string) =>
-    origin === 'digital' ? 'Digital order' : 'Staff request';
+    origin === 'digital'
+        ? 'Digital order'
+        : origin === 'training'
+          ? 'Training order'
+          : 'Staff request';
 const statusLabel = (status: string) =>
     statuses.find(([code]) => code === status)?.[1] ?? status;
 
@@ -568,7 +572,7 @@ function OrderDetail({
                             <div>
                                 <dt>
                                     {t(
-                                        order.origin === 'digital'
+                                        order.origin !== 'fixed_request'
                                             ? 'Order placed'
                                             : 'Requested',
                                     )}
@@ -609,7 +613,7 @@ function OrderDetail({
                         {order.status === 'accepted' && (
                             <small>
                                 {t(
-                                    order.origin === 'digital'
+                                    order.origin !== 'fixed_request'
                                         ? 'Verified buyer acceptance. Payment and delivery are separate.'
                                         : 'Buyer acceptance recorded. Billing and delivery are separate.',
                                 )}

@@ -2,6 +2,8 @@
 
 use App\Contracts\Commerce\BuyerOrderAccess;
 use App\Contracts\Commerce\CheckoutBuyerWitness;
+use App\Contracts\Commerce\CheckoutConfigurationIdentity;
+use App\Contracts\Commerce\CheckoutContext;
 use App\Contracts\Finance\OrderSettlementAuthority;
 use App\Contracts\Learning\TrainingCheckoutSeatAuthority;
 use App\Contracts\Learning\VerifiedTrainingCheckoutConsents;
@@ -14,14 +16,19 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia;
+use Modules\Finance\Actions\AddSubAccount;
 use Modules\Finance\Actions\ApplyChartOfAccounts;
 use Modules\Finance\Actions\CreateReviewedOrderInvoice;
 use Modules\Finance\Actions\PostReviewedOrderReceivable;
 use Modules\Finance\Models\LedgerAccount;
+use Modules\Finance\Services\AutomaticCheckoutPolicies;
+use Modules\Finance\Services\AutomaticCheckoutPolicyRegister;
 use Modules\Finance\Services\CheckoutTrainingEvidence;
 use Modules\Finance\Services\OrderDisputeCases;
+use Modules\Finance\Services\OrderIncomeScope;
 use Modules\Finance\Services\OrderReceiptReviews;
 use Modules\Finance\Services\OrderReceivablePolicies;
+use Modules\Finance\Services\ProviderClearingPolicyVersions;
 use Modules\Learning\Actions\ConfigurePaidLearningOffering;
 use Modules\Learning\Actions\CreateCurriculumNode;
 use Modules\Learning\Actions\CreateLearningOffering;
@@ -216,6 +223,66 @@ final class PaidLearningSeatTest extends TestCase
         DB::table('learning_offerings')->where('id', $offering->id)->update(['capacity' => 2]);
         expect($read($buyer))->toBeNull();
         expect(DB::table('learning_grants')->count())->toBe(0);
+    }
+
+    public function test_training_income_mapping_is_independently_reviewed_and_not_a_fixed_request_mapping(): void
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Exact commerce authority requires PostgreSQL.');
+        }
+        [$org, $actor, $fixtureOrder, $reviewer] = $this->acceptedOrderFixture('synthetic-training-income-scope', 'training');
+        $offering = $this->offering($org, $actor);
+        app(ConfigurePaidLearningOffering::class)->handle($org, $actor, $offering->id, str_replace('_', '-', $fixtureOrder->offerCode), $fixtureOrder->currency, 60, 30);
+        app(OpenLearningOffering::class)->handle($org, $actor, $offering->id);
+        $buyer = User::factory()->create();
+        $this->actingAs($buyer);
+        $consent = app(TrainingCheckoutConsents::class);
+        $preview = $consent->begin($buyer, $offering->public_key, $buyer->email);
+        if ($preview === null) {
+            throw new RuntimeException('No consent preview.');
+        }
+        $consent->confirm($buyer, $preview->intentId, $preview->digest);
+        $hold = app(TrainingOrderAcceptance::class)->accept($org, $buyer, $preview->intentId);
+        if ($hold === null) {
+            throw new RuntimeException('No training seat.');
+        }
+        $order = $hold->order;
+        $activation = $this->activateReviewedPolicyFixture($org, $actor, $order, $reviewer);
+        app(ApplyChartOfAccounts::class)->handle($org, $order->sellerId);
+        $accounts = LedgerAccount::query()->ofEntity($org->id, $order->sellerId)->whereIn('role', ['receivable', 'sales', 'vat_collected'])->pluck('id', 'role');
+        $policies = app(OrderReceivablePolicies::class);
+        $fixed = $policies->submitForOrder($org, $actor, $fixtureOrder->orderId, $activation, $accounts['receivable'], $accounts['sales'], $accounts['vat_collected'], $reviewer->id, null);
+        $fixed = $policies->decide($org, $reviewer, $order->sellerId, $fixed->id, $fixed->binding, 'approved');
+        $training = $policies->submitForOrder($org, $actor, $order->orderId, $activation, $accounts['receivable'], $accounts['sales'], $accounts['vat_collected'], $reviewer->id, null);
+        expect($training->commercial_origin)->toBe('training')
+            ->and($training->scope_key)->not->toBe($fixed->scope_key)
+            ->and($training->status)->toBe('pending');
+        $training = $policies->decide($org, $reviewer, $order->sellerId, $training->id, $training->binding, 'approved');
+        expect($training->status)->toBe('approved')
+            ->and(OrderIncomeScope::matches($training, $order))->toBeTrue()
+            ->and(OrderIncomeScope::matches($fixed, $order))->toBeFalse()
+            ->and(OrderIncomeScope::matches($training, $fixtureOrder))->toBeFalse();
+        $context = new CheckoutContext('synthetic-training-provider', 'synthetic-merchant', 'sandbox');
+        $receivable = LedgerAccount::query()->ofEntity($org->id, $order->sellerId)->where('role', 'receivable')->sole();
+        $clearing = app(AddSubAccount::class)->handle($org, $actor, $order->sellerId, $receivable->id, $receivable->code.'99', 'Synthetic training clearing');
+        $versions = app(ProviderClearingPolicyVersions::class);
+        $version = $versions->submit($org, $actor, $order->sellerId, $context, $clearing->id, $receivable->id, today()->toDateString(), null, $reviewer->id, null);
+        $versions->decide($org, $reviewer, $order->sellerId, $version->id, $version->binding, 'approved');
+        $this->mock(CheckoutConfigurationIdentity::class, fn ($mock) => $mock->shouldReceive('forCurrency')->with('XOF')->andReturn($context));
+        config(['finance-hosted-checkout.automatic_preparation_enabled' => true, 'finance-provider-capture.enabled' => true]);
+        $automatic = app(AutomaticCheckoutPolicies::class);
+        $register = app(AutomaticCheckoutPolicyRegister::class);
+        expect($register->options($org, $actor, $order->sellerId, $training->id)['source']['id'])->toBe($order->orderId);
+        $policy = $automatic->submit($org, $actor, $order->orderId, $training->id, $version->id, today()->toDateString(), today()->addDays(5)->toDateString(), 0, 'en', $reviewer->id, null);
+        expect(DB::transaction(fn () => $automatic->lockForOrder($org, $order)))->toBeNull();
+        $automatic->decide($org, $reviewer, $policy->id, $policy->binding, 'approved');
+        expect(DB::transaction(fn () => $automatic->lockForOrder($org, $order))?->id)->toBe($policy->id)
+            ->and(DB::transaction(fn () => $automatic->lockForOrder($org, $fixtureOrder)))->toBeNull();
+        $automatic->revoke($org, $actor, $policy->id);
+        expect(DB::transaction(fn () => $automatic->lockForOrder($org, $order)))->toBeNull();
+        expect(DB::table('order_invoice_bindings')->count())->toBe(0)
+            ->and(DB::table('hosted_checkout_reservations')->count())->toBe(0)
+            ->and(DB::table('learning_grants')->count())->toBe(0);
     }
 
     private function paidJourney(bool $late): void

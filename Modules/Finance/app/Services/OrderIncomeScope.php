@@ -10,6 +10,12 @@ final class OrderIncomeScope
 {
     public const string LEGACY = 'legacy_service';
 
+    /** Fixed staff requests retain their independent manual finance pathway. */
+    public static function supportsAutomatic(AcceptedOrderSnapshot $order): bool
+    {
+        return $order->origin === 'digital' || ($order->origin === 'training' && $order->fulfilment === 'service');
+    }
+
     public static function key(AcceptedOrderSnapshot $order): string
     {
         return hash('sha256', json_encode(['order_income_scope_v1', $order->organizationId, $order->sellerId, $order->currency, $order->offerId, $order->purchasePolicyId, $order->publicationHash, $order->origin, $order->fulfilment], JSON_THROW_ON_ERROR));
