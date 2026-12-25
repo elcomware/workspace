@@ -8,6 +8,7 @@ final readonly class ContentItem
     /**
      * @param  array<string, string>  $localizedTitles
      * @param  array<string, string>  $localizedSummaries
+     * @param  array<string, string>  $localizedImageKeys Published image slot keys only.
      * @param  array<string, string>  $localizedBodies
      */
     public function __construct(
@@ -24,6 +25,7 @@ final readonly class ContentItem
         public array $localizedTitles = [],
         public array $localizedSummaries = [],
         public array $localizedBodies = [],
+        public array $localizedImageKeys = [],
     ) {}
 
     public function titleFor(string $lang = 'en'): string
@@ -39,6 +41,16 @@ final readonly class ContentItem
     public function bodyFor(string $lang = 'en'): string
     {
         return $this->pickLocalized($this->localizedBodies, $lang, '');
+    }
+
+    public function publishedImageKeyFor(string $lang = 'en'): ?string
+    {
+        if (! $this->published) {
+            return null;
+        }
+        $key = $this->pickLocalized($this->localizedImageKeys, $lang, '');
+
+        return $key !== '' ? $key : null;
     }
 
     /** @param array<string, string> $map */
