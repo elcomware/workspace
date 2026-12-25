@@ -79,7 +79,13 @@ final class PaidLearningSeatTest extends TestCase
         app(ReviewOrder::class)->accept($org, $actor, $confirmed, 2, now()->toDateString(), 'SYNTHETIC-SECOND-SEAT');
         $secondProof = $claims->prepare($org, $actor, $secondOrder->id, $contact->id, true);
         $claims->accept($org, $buyer, $secondOrder->id, $secondProof->id, hash('sha256', $secondProof->token()));
-        expect($seats->reserve($buyer, $offering->public_key, $secondOrder->id, 'other-participant@example.test'))->toBeNull();
+        $wait = $seats->reserve($buyer, $offering->public_key, $secondOrder->id, 'other-participant@example.test');
+        expect($wait['state'])->toBe('waitlisted')->and($wait['token'])->toBeNull();
+        $waitId = DB::table('learning_paid_seats')->where('reference', $wait['reference'])->value('id');
+        $queuePath = "/work/{$org->slug}/learning/offerings/{$offering->id}/paid-seats";
+        $this->actingAs($actor->user)->getJson($queuePath.'?seat='.$waitId)->assertOk()->assertJsonPath('selected.state', 'waitlisted')->assertJsonPath('selected.paymentVerified', false)->assertJsonMissingPath('selected.claim_digest')->assertJsonMissingPath('selected.participant_fingerprint');
+        $this->actingAs($participant)->getJson($queuePath)->assertNotFound();
+        expect(fn () => $seats->decide($org, $actor, (int) $waitId, 0, 'promote', 'Seat allocation'))->toThrow(ValidationException::class);
         expect($seats->claim($buyer, $hold['reference'], $hold['token']))->toBeNull();
         expect($seats->claim($participant, $hold['reference'], $hold['token'])['state'])->toBe('awaiting_payment');
         expect(DB::table('learning_grants')->count())->toBe(0);
@@ -98,14 +104,16 @@ final class PaidLearningSeatTest extends TestCase
         expect(app(OrderSettlementAuthority::class)->find($org->id, $order->orderId))->toBeNull();
         if ($late) {
             $this->travel(61)->minutes();
-            expect($seats->reserve($buyer, $offering->public_key, $secondOrder->id, 'other-participant@example.test'))->not->toBeNull();
+            $seats->decide($org, $actor, (int) $waitId, 0, 'promote', 'Original hold expired.');
+            $newHold = $seats->reserve($buyer, $offering->public_key, $secondOrder->id, 'other-participant@example.test');
+            expect($newHold['state'])->toBe('held')->and($newHold['token'])->not->toBeNull();
         }
         $reviews->decide($org, $reviewer, $receipt->id, $receipt->binding, 'approved');
         expect(app(OrderSettlementAuthority::class)->find($org->id, $order->orderId))->not->toBeNull();
         $claimed = $this->actingAs($participant)->postJson($path.'/claim', ['reference' => $hold['reference'], 'token' => $hold['token']])->assertOk()->assertHeader('Cache-Control', 'no-store, private')->json();
         if ($late) {
             expect($claimed['state'])->toBe('review_required')->and(DB::table('learning_grants')->count())->toBe(0);
-            expect($seats->reserve($buyer, $offering->public_key, $order->orderId, $participant->email))->toBeNull();
+            expect($seats->reserve($buyer, $offering->public_key, $order->orderId, $participant->email)['state'])->toBe('review_required');
             expect(DB::table('learning_paid_seats')->where('state', 'review_required')->count())->toBe(1);
 
             return;

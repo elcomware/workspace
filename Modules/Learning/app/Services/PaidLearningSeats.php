@@ -10,6 +10,7 @@ use App\Contracts\Finance\OrderSettlementAuthority;
 use App\Contracts\Finance\VerifiedOrderSettlementSnapshot;
 use App\Contracts\Sales\AcceptedOrders;
 use App\Contracts\Sales\AcceptedOrderSnapshot;
+use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -21,9 +22,9 @@ use Modules\Learning\Models\LearningRegistration;
 
 final readonly class PaidLearningSeats
 {
-    public function __construct(private AcceptedOrders $orders, private BuyerOrderAccess $buyers, private OrderSettlementAuthority $settlements, private OrderAccessHolds $holds, private AuditTrail $audit) {}
+    public function __construct(private AcceptedOrders $orders, private BuyerOrderAccess $buyers, private OrderSettlementAuthority $settlements, private OrderAccessHolds $holds, private AuditTrail $audit, private CurriculumAuthority $authority) {}
 
-    /** @return array{reference:string,token:string,expiresAt:string}|null */
+    /** @return array{reference:string,token:?string,expiresAt:?string,state:string}|null */
     public function reserve(User $buyer, string $offeringKey, int $orderId, #[\SensitiveParameter] string $participantEmail): ?array
     {
         $fingerprint = VerifiedEmailFingerprint::for($participantEmail);
@@ -45,27 +46,32 @@ final readonly class PaidLearningSeats
             $token = bin2hex(random_bytes(32));
             $digest = hash('sha256', $token);
             if ($existing !== null) {
-                if ($existing->offering_id !== $offering->id || $existing->buyer_user_id !== $buyer->id || $existing->state !== 'held' || Carbon::parse($existing->expires_at) <= now() || ! hash_equals($existing->participant_fingerprint, $fingerprint)) {
+                if ($existing->offering_id !== $offering->id || $existing->buyer_user_id !== $buyer->id || ! hash_equals($existing->participant_fingerprint, $fingerprint)) {
                     return null;
+                }
+                $state = $existing->state === 'held' && Carbon::parse($existing->expires_at) <= now() ? 'expired' : $existing->state;
+                if ($state !== 'held') {
+                    return ['reference' => $existing->reference, 'token' => null, 'expiresAt' => null, 'state' => $state];
                 }
                 DB::table('learning_paid_seats')->where('id', $existing->id)->update(['claim_digest' => $digest, 'updated_at' => now()]);
 
-                return ['reference' => $existing->reference, 'token' => $token, 'expiresAt' => Carbon::parse($existing->expires_at)->toIso8601String()];
+                return ['reference' => $existing->reference, 'token' => $token, 'expiresAt' => Carbon::parse($existing->expires_at)->toIso8601String(), 'state' => 'held'];
             }
             // Do not create a fresh hold for an order already fully settled; a
             // reviewed late purchase needs explicit allocation or refund.
-            if ($this->settlements->lock($org->id, $orderId) !== null || ! $this->space($offering)) {
+            if ($this->settlements->lock($org->id, $orderId) !== null) {
                 return null;
             }
-            $expires = now()->addMinutes((int) $policy->hold_minutes);
+            $available = $this->space($offering);
+            $expires = $available ? now()->addMinutes((int) $policy->hold_minutes) : now();
             if ($offering->ends_at !== null && $offering->ends_at < $expires) {
                 $expires = $offering->ends_at;
             }
             $reference = (string) Str::ulid();
-            $id = DB::table('learning_paid_seats')->insertGetId(['organization_id' => $org->id, 'offering_id' => $offering->id, 'policy_id' => $policy->id, 'order_id' => $orderId, 'line_id' => $order->lineId, 'account_id' => $order->accountId, 'buyer_user_id' => $buyer->id, 'participant_fingerprint' => $fingerprint, 'reference' => $reference, 'claim_digest' => $digest, 'state' => 'held', 'expires_at' => $expires, 'created_at' => now(), 'updated_at' => now()]);
-            $this->audit->record($org, null, 'learning.paid_seat_held', 'learning_paid_seat', $id, ['offering_id' => $offering->id, 'order_id' => $orderId]);
+            $id = DB::table('learning_paid_seats')->insertGetId(['organization_id' => $org->id, 'offering_id' => $offering->id, 'policy_id' => $policy->id, 'order_id' => $orderId, 'line_id' => $order->lineId, 'account_id' => $order->accountId, 'buyer_user_id' => $buyer->id, 'participant_fingerprint' => $fingerprint, 'reference' => $reference, 'claim_digest' => $digest, 'state' => $available ? 'held' : 'waitlisted', 'expires_at' => $expires, 'created_at' => now(), 'updated_at' => now()]);
+            $this->audit->record($org, null, $available ? 'learning.paid_seat_held' : 'learning.paid_seat_waitlisted', 'learning_paid_seat', $id, ['offering_id' => $offering->id, 'order_id' => $orderId]);
 
-            return ['reference' => $reference, 'token' => $token, 'expiresAt' => $expires->toIso8601String()];
+            return ['reference' => $reference, 'token' => $available ? $token : null, 'expiresAt' => $available ? $expires->toIso8601String() : null, 'state' => $available ? 'held' : 'waitlisted'];
         });
     }
 
@@ -91,8 +97,8 @@ final readonly class PaidLearningSeats
             if ($seat->state === 'claimed') {
                 return $seat->participant_user_id === $participant->id ? ['state' => 'claimed', 'grantId' => (int) $seat->grant_id] : null;
             }
-            if ($seat->state === 'review_required') {
-                return ['state' => 'review_required', 'grantId' => null];
+            if (in_array($seat->state, ['review_required', 'waitlisted', 'finance_review'], true)) {
+                return ['state' => $seat->state, 'grantId' => null];
             }
             $offering = LearningOffering::query()->where('organization_id', $org->id)->whereKey($seat->offering_id)->lockForUpdate()->firstOrFail();
             $policy = DB::table('learning_paid_policies')->where('organization_id', $org->id)->where('id', $seat->policy_id)->where('offering_id', $offering->id)->first();
@@ -140,6 +146,48 @@ final readonly class PaidLearningSeats
         $this->audit->record($org, null, 'learning.paid_seat_review_required', 'learning_paid_seat', $seatId, []);
 
         return ['state' => 'review_required', 'grantId' => null];
+    }
+
+    public function decide(Organization $organization, Membership $actor, int $seatId, int $revision, string $decision, string $reason): void
+    {
+        DB::transaction(function () use ($organization, $actor, $seatId, $revision, $decision, $reason): void {
+            $actor = $this->authority->lock($organization, $actor);
+            $seat = DB::table('learning_paid_seats')->where('organization_id', $organization->id)->where('id', $seatId)->lockForUpdate()->first();
+            $actorFingerprint = VerifiedEmailFingerprint::for($actor->user->email);
+            if ($seat === null || $seat->buyer_user_id === $actor->user_id || ($actorFingerprint !== null && hash_equals($seat->participant_fingerprint, $actorFingerprint)) || ! in_array($decision, ['promote', 'waitlist', 'refer_finance'], true) || trim($reason) === '' || mb_strlen($reason) > 500) {
+                $this->authority->invalid('seat', 'This seat decision is not available.');
+            }
+            $current = (int) DB::table('learning_paid_seat_reviews')->where('organization_id', $organization->id)->where('seat_id', $seatId)->max('revision');
+            $from = $seat->state === 'held' && Carbon::parse($seat->expires_at) <= now() ? 'expired' : $seat->state;
+            if ($revision !== $current || in_array($from, ['claimed', 'held'], true)) {
+                $this->authority->invalid('seat', 'Refresh the current seat review before deciding.');
+            }
+            $offering = LearningOffering::query()->where('organization_id', $organization->id)->whereKey($seat->offering_id)->lockForUpdate()->firstOrFail();
+            $policy = DB::table('learning_paid_policies')->where('organization_id', $organization->id)->where('id', $seat->policy_id)->where('offering_id', $offering->id)->first();
+            $order = $this->orders->find($organization->id, $seat->order_id);
+            if ($policy === null || $order === null || ! $this->matches($order, $policy) || $order->lineId !== $seat->line_id) {
+                $this->authority->invalid('seat', 'This seat decision is not available.');
+            }
+            $to = $decision === 'promote' ? 'held' : ($decision === 'waitlist' ? 'waitlisted' : 'finance_review');
+            $changes = ['state' => $to, 'updated_at' => now()];
+            if ($decision === 'promote') {
+                $buyer = User::query()->whereKey($seat->buyer_user_id)->first();
+                $proof = $buyer === null ? null : $this->buyers->lockForCheckout($buyer, $organization->id, $order->orderId);
+                $settlement = $this->settlements->lock($organization->id, $order->orderId);
+                $restriction = $this->holds->lock($organization->id, $order->orderId);
+                if ($proof === null || $proof->buyerUserId !== $seat->buyer_user_id || $proof->lineId !== $order->lineId || $proof->accountId !== $order->accountId || $restriction === null || $restriction->lineId !== $order->lineId || $restriction->activeCount !== 0 || ($seat->settlement_digest !== null && ($settlement === null || ! $this->settled($order, $settlement))) || $offering->state !== 'open' || ($offering->ends_at !== null && $offering->ends_at <= now()) || ! $this->space($offering, $seatId)) {
+                    $this->authority->invalid('seat', 'A seat cannot be allocated with the current capacity or payment evidence.');
+                }
+                $expires = now()->addMinutes((int) $policy->hold_minutes);
+                if ($offering->ends_at !== null && $offering->ends_at < $expires) {
+                    $expires = $offering->ends_at;
+                }
+                $changes['expires_at'] = $expires;
+            }
+            DB::table('learning_paid_seat_reviews')->insert(['organization_id' => $organization->id, 'seat_id' => $seatId, 'actor_id' => $actor->id, 'revision' => $current + 1, 'decision' => $decision, 'from_state' => $from, 'to_state' => $to, 'reason' => trim($reason), 'created_at' => now()]);
+            DB::table('learning_paid_seats')->where('organization_id', $organization->id)->where('id', $seatId)->update($changes);
+            $this->audit->record($organization, $actor, 'learning.paid_seat_decided', 'learning_paid_seat', $seatId, ['decision' => $decision, 'revision' => $current + 1]);
+        });
     }
 
     public function current(LearningGrant $grant): bool

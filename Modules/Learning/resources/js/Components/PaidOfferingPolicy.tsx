@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useForm } from '@inertiajs/react';
+import { Link, useForm } from '@inertiajs/react';
 import { Button } from '@/components/design-system/Button';
 import { Combobox } from '@/components/design-system/Controls';
 import { NativeModalFrame } from '@/components/design-system/NativeModalFrame';
@@ -135,6 +135,19 @@ export function PaidOfferingPolicy({
                         <small>
                             {t('Review required')}: {seats.review_required ?? 0}
                         </small>
+                        <small>
+                            {t('Waitlisted')}: {seats.waitlisted ?? 0}
+                        </small>
+                        <small>
+                            {t('Referred to Finance')}:{' '}
+                            {seats.finance_review ?? 0}
+                        </small>
+                        <Link
+                            className="learning-link"
+                            href={base + '/' + offering + '/paid-seats'}
+                        >
+                            {t('Review paid seats')}
+                        </Link>
                     </div>
                 </>
             ) : (
