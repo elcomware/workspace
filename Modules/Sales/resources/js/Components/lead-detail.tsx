@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { EnquiryForm, salesStageLabel } from './directory';
+import { FixedRequestOrderAction } from './fixed-request-order';
 import { DateField } from '@/components/design-system/DateField';
 import {
     Avatar,
@@ -376,6 +377,11 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                                         'No payment is taken now. This is a request for review, not an accepted order.',
                                     )}
                                 </p>
+                                <FixedRequestOrderAction
+                                    key={l.id}
+                                    c={c}
+                                    lead={l}
+                                />
                             </div>
                         )}
                         {!l.fixedRequest && !!l.requestedOffers.length && (

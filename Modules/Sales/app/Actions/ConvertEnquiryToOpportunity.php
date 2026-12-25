@@ -14,6 +14,7 @@ use Modules\Sales\Models\Enquiry;
 use Modules\Sales\Models\Opportunity;
 use Modules\Sales\Models\PipelineStage;
 use Modules\Sales\Models\StageHistory;
+use Modules\Sales\Services\FixedRequestOrderSource;
 
 final class ConvertEnquiryToOpportunity
 {
@@ -47,12 +48,21 @@ final class ConvertEnquiryToOpportunity
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            $linkedAccount = FixedRequestOrderSource::linkedAccount($organization->id, $locked->id);
+            if ($linkedAccount !== null && $data['account_id'] !== null && $data['account_id'] !== $linkedAccount) {
+                throw ValidationException::withMessages(['account_id' => __('Choose the client account already associated with this enquiry.')]);
+            }
+
             $existing = Opportunity::query()
                 ->where('organization_id', $organization->id)
                 ->where('enquiry_id', $locked->id)
                 ->first();
 
             if ($existing instanceof Opportunity) {
+                if ($linkedAccount !== null && $existing->account_id !== $linkedAccount) {
+                    throw ValidationException::withMessages(['account_id' => __('Choose the client account already associated with this enquiry.')]);
+                }
+
                 return $existing;
             }
 
@@ -63,7 +73,9 @@ final class ConvertEnquiryToOpportunity
                 ]);
             }
 
-            $account = $this->resolveAccount($organization, $ownerId, $locked, $data['account_id'], $data['account_name']);
+            $account = $linkedAccount === null
+                ? $this->resolveAccount($organization, $ownerId, $locked, $data['account_id'], $data['account_name'])
+                : $this->resolveLinkedOrderAccount($organization, $locked, $linkedAccount);
             $contact = $this->resolveContact($organization, $account, $locked);
 
             if ($locked->contact_id === null) {
@@ -123,6 +135,20 @@ final class ConvertEnquiryToOpportunity
 
             return $opportunity;
         });
+    }
+
+    private function resolveLinkedOrderAccount(Organization $organization, Enquiry $enquiry, int $accountId): Account
+    {
+        $account = Account::query()->where('organization_id', $organization->id)->whereKey($accountId)->lockForUpdate()->first();
+        if (! $account instanceof Account || $account->status !== 'active') {
+            throw ValidationException::withMessages(['account_id' => __('Choose an active client account.')]);
+        }
+        if ($enquiry->contact_id !== null && ! Contact::query()->where('organization_id', $organization->id)
+            ->where('account_id', $account->id)->whereKey($enquiry->contact_id)->lockForUpdate()->first(['id'])) {
+            throw ValidationException::withMessages(['account_id' => __('Choose the client account already associated with this enquiry.')]);
+        }
+
+        return $account;
     }
 
     private function resolveAccount(

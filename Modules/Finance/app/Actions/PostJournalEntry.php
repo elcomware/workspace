@@ -100,6 +100,9 @@ final class PostJournalEntry
                     || VerifiedReceipt::query()->where('organization_id', $organization->id)->where('journal_entry_id', $original->id)->exists()) {
                     throw ValidationException::withMessages(['entry' => __('Review the verified receipt before reversing this entry.')]);
                 }
+                if (DB::table('order_receivable_postings')->where('organization_id', $organization->id)->where('journal_entry_id', $original->id)->exists()) {
+                    throw ValidationException::withMessages(['entry' => __('Review the posted order receivable before reversing this entry.')]);
+                }
             }
             // Lock entity before the fiscal period/draft, then validate against
             // the currency observed after any concurrent settings change.
