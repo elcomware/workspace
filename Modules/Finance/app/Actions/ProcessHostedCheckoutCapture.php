@@ -5,6 +5,7 @@ namespace Modules\Finance\Actions;
 use App\Contracts\Commerce\CheckoutStatus;
 use App\Contracts\Commerce\DigitalEntitlementIssuance;
 use App\Contracts\Commerce\VerifiedProviderCaptures;
+use App\Contracts\Learning\TrainingPaymentAcceptance;
 use App\Contracts\Sales\AcceptedOrders;
 use App\Models\Organization;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +17,7 @@ use Throwable;
 /** Trusted worker only. Each durable phase commits independently; retries never recreate provider sessions or issue new grants. */
 final class ProcessHostedCheckoutCapture
 {
-    public function __construct(private readonly ConfirmHostedCheckout $confirm, private readonly VerifiedProviderCaptures $captures, private readonly PostVerifiedProviderCapture $post, private readonly AcceptedOrders $orders, private readonly DigitalEntitlementIssuance $issue, private readonly ProviderCaptureCompletionRecovery $recovery) {}
+    public function __construct(private readonly ConfirmHostedCheckout $confirm, private readonly VerifiedProviderCaptures $captures, private readonly PostVerifiedProviderCapture $post, private readonly AcceptedOrders $orders, private readonly DigitalEntitlementIssuance $issue, private readonly ProviderCaptureCompletionRecovery $recovery, private readonly TrainingPaymentAcceptance $training) {}
 
     public function handle(int $organizationId, int $reservationId, bool $completedOnly = false): ProviderCaptureCompletion
     {
@@ -72,6 +73,13 @@ final class ProcessHostedCheckoutCapture
         $order = $this->orders->find($organizationId, $proof->orderId);
         if ($order === null || $order->lineId !== $proof->lineId || $order->sellerId !== $proof->sellerId || $order->accountId !== $proof->accountId) {
             return ProviderCaptureCompletion::SettledDeliveryHeld;
+        }
+        if ($order->origin === 'training') {
+            return match ($this->training->settle($org->id, $order->orderId)) {
+                'paid' => ProviderCaptureCompletion::Settled,
+                'claimed' => ProviderCaptureCompletion::Fulfilled,
+                default => ProviderCaptureCompletion::SettledDeliveryHeld,
+            };
         }
         if ($order->origin !== 'digital') {
             return ProviderCaptureCompletion::Settled;

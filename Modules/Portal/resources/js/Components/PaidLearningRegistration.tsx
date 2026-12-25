@@ -86,6 +86,7 @@ export function PaidLearningRegistration({
     }
     const labels: Record<string, string> = {
         awaiting_payment: t('Awaiting verified payment'),
+        paid: t('Paid · awaiting participant'),
         expired: t('Seat hold expired'),
         review_required: t('Payment requires allocation review'),
         claimed: t('Your registration is approved.'),
@@ -180,12 +181,15 @@ export function PaidLearningRegistration({
                             {t('Reserve seat')}
                         </Button>
                         {hold &&
-                        hold.state === 'held' &&
+                        ['held', 'paid'].includes(hold.state) &&
                         hold.token !== null ? (
                             <section className="learning-paid-code">
                                 <strong>
-                                    {t('Seat held until')}{' '}
-                                    {f.dateTime(hold.expiresAt)}
+                                    {hold.state === 'paid'
+                                        ? t('Paid · awaiting participant')
+                                        : t('Seat held until') +
+                                          ' ' +
+                                          f.dateTime(hold.expiresAt)}
                                 </strong>
                                 <small>
                                     {t(
