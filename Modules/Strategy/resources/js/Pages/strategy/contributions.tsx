@@ -8,7 +8,18 @@ import { SplitPane } from '@/components/design-system/SplitPane';
 import { useFormat, type Formatter } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { ArrowLeft, ClipboardCheck, Plus } from 'lucide-react';
+import {
+    ArrowLeft,
+    CheckCircle2,
+    ClipboardCheck,
+    Clock3,
+    Flag,
+    Link2,
+    LockKeyhole,
+    Plus,
+    Target,
+    Undo2,
+} from 'lucide-react';
 import { useEffect, useState, type ComponentProps } from 'react';
 import '@Modules/Strategy/resources/css/strategy.css';
 
@@ -367,7 +378,6 @@ function NewContribution({
             parent_id: '',
         });
     const fields: [keyof typeof definition, string][] = [
-        ['title', 'Goal'],
         ['baseline', 'Baseline'],
         ['target', 'Target'],
         ['unit', 'Unit'],
@@ -399,222 +409,309 @@ function NewContribution({
                     });
                 }}
             >
-                {!self && (
-                    <LabelledChoice
-                        label={t('Scope')}
-                        value={data.scope}
-                        options={scopes.result.scopes.map((s) => ({
-                            value: s,
-                            label: t(scopeKeys[s] ?? s),
-                        }))}
-                        disabled={scopes.loading}
-                        required
-                        placeholder={t('Choose')}
-                        onChange={resetScope}
-                    />
-                )}
-                {scopes.failed && (
-                    <p role="alert">
-                        {t('Could not load choices. Search again.')}
-                    </p>
-                )}
-                {self && ownSubjects.length === 1 && (
-                    <div className="dir-field">
-                        <span>{t('Employee')}</span>
-                        <strong>{ownSubjects[0].label}</strong>
-                    </div>
-                )}
-                {self && ownSubjects.length > 1 && (
-                    <LabelledChoice
-                        label={t('Employee')}
-                        value={data.subject_id}
-                        options={ownSubjects.map((row) => ({
-                            value: String(row.id),
-                            label: row.label,
-                        }))}
-                        onChange={(subject_id) =>
-                            form.setData({
-                                ...data,
-                                subject_id,
-                                objective_id: '',
-                                indicator_id: '',
-                                parent_id: '',
-                            })
+                <div className="contribution-create-columns">
+                    <Panel
+                        className="contribution-create-group"
+                        title={
+                            <>
+                                <Link2 size={16} /> {t('Strategic objective')}
+                            </>
                         }
-                        required
-                    />
-                )}
-                {!self && data.scope && data.scope !== 'organization' && (
-                    <RemoteChoice
-                        key={data.scope}
-                        base={base}
-                        params={{ kind: 'subjects', scope: data.scope }}
-                        label={t('Subject')}
-                        value={data.subject_id}
-                        onChange={(row) =>
-                            form.setData({
-                                ...data,
-                                subject_id: row ? String(row.id) : '',
-                                objective_id: '',
-                                indicator_id: '',
-                                parent_id: '',
-                            })
-                        }
-                    />
-                )}
-                {!self && data.scope === 'employee' && (
-                    <HelpTip label={t('Employees without a login')}>
-                        {t(
-                            'An employee without a Workspace account can have a unit objective. A team summary must be recorded by the actual team lead and validated independently.',
+                    >
+                        {!self && (
+                            <LabelledChoice
+                                label={t('Scope')}
+                                value={data.scope}
+                                options={scopes.result.scopes.map((s) => ({
+                                    value: s,
+                                    label: t(scopeKeys[s] ?? s),
+                                }))}
+                                disabled={scopes.loading}
+                                required
+                                placeholder={t('Choose')}
+                                onChange={resetScope}
+                            />
                         )}
-                    </HelpTip>
-                )}
-                <RemoteChoice
-                    key={'objective' + data.scope + data.subject_id}
-                    base={base}
-                    params={{ kind: 'objectives', ...context }}
-                    enabled={scopeReady}
-                    label={t('Strategic objective')}
-                    value={data.objective_id}
-                    onChange={(row) =>
-                        form.setData({
-                            ...data,
-                            objective_id: row ? String(row.id) : '',
-                            indicator_id: '',
-                            parent_id: '',
-                        })
-                    }
-                />
-                <LabelledChoice
-                    label={t('Contribution kind')}
-                    options={[
-                        {
-                            value: 'supporting',
-                            label: t('Supporting contribution'),
-                        },
-                        {
-                            value: 'candidate_result',
-                            label: t('Candidate result'),
-                        },
-                    ]}
-                    value={data.relationship}
-                    onChange={(v) => form.setData('relationship', v)}
-                />
-                <RemoteChoice
-                    key={'indicator' + data.objective_id}
-                    base={base}
-                    params={{ kind: 'indicators', ...context }}
-                    enabled={scopeReady && !!data.objective_id}
-                    optional={data.relationship === 'supporting'}
-                    label={t('Indicator')}
-                    value={data.indicator_id}
-                    onChange={(row) =>
-                        form.setData({
-                            ...data,
-                            indicator_id: row ? String(row.id) : '',
-                            definition: {
-                                ...definition,
-                                unit: row?.unit ?? definition.unit,
-                                direction:
-                                    row?.direction ?? definition.direction,
-                            },
-                        })
-                    }
-                />
-                {data.scope !== 'organization' && (
-                    <RemoteChoice
-                        key={'parent' + data.objective_id}
-                        base={base}
-                        params={{ kind: 'parents', ...context }}
-                        enabled={scopeReady && !!data.objective_id}
-                        optional
-                        label={t('Parent contribution')}
-                        value={data.parent_id}
-                        onChange={(row) =>
-                            form.setData({
-                                ...data,
-                                parent_id: row ? String(row.id) : '',
-                                definition: {
-                                    ...definition,
-                                    starts:
-                                        row?.starts?.slice(0, 10) ??
-                                        definition.starts,
-                                    ends:
-                                        row?.ends?.slice(0, 10) ??
-                                        definition.ends,
+                        {scopes.failed && (
+                            <p role="alert">
+                                {t('Could not load choices. Search again.')}
+                            </p>
+                        )}
+                        {self && ownSubjects.length === 1 && (
+                            <div className="dir-field">
+                                <span>{t('Employee')}</span>
+                                <strong>{ownSubjects[0].label}</strong>
+                            </div>
+                        )}
+                        {self && ownSubjects.length > 1 && (
+                            <LabelledChoice
+                                label={t('Employee')}
+                                value={data.subject_id}
+                                options={ownSubjects.map((row) => ({
+                                    value: String(row.id),
+                                    label: row.label,
+                                }))}
+                                onChange={(subject_id) =>
+                                    form.setData({
+                                        ...data,
+                                        subject_id,
+                                        objective_id: '',
+                                        indicator_id: '',
+                                        parent_id: '',
+                                    })
+                                }
+                                required
+                            />
+                        )}
+                        {!self &&
+                            data.scope &&
+                            data.scope !== 'organization' && (
+                                <RemoteChoice
+                                    key={data.scope}
+                                    base={base}
+                                    params={{
+                                        kind: 'subjects',
+                                        scope: data.scope,
+                                    }}
+                                    label={t('Subject')}
+                                    value={data.subject_id}
+                                    onChange={(row) =>
+                                        form.setData({
+                                            ...data,
+                                            subject_id: row
+                                                ? String(row.id)
+                                                : '',
+                                            objective_id: '',
+                                            indicator_id: '',
+                                            parent_id: '',
+                                        })
+                                    }
+                                />
+                            )}
+                        {!self && data.scope === 'employee' && (
+                            <HelpTip label={t('Employees without a login')}>
+                                {t(
+                                    'An employee without a Workspace account can have a unit objective. A team summary must be recorded by the actual team lead and validated independently.',
+                                )}
+                            </HelpTip>
+                        )}
+                        <RemoteChoice
+                            key={'objective' + data.scope + data.subject_id}
+                            base={base}
+                            params={{ kind: 'objectives', ...context }}
+                            enabled={scopeReady}
+                            label={t('Strategic objective')}
+                            value={data.objective_id}
+                            onChange={(row) =>
+                                form.setData({
+                                    ...data,
+                                    objective_id: row ? String(row.id) : '',
+                                    indicator_id: '',
+                                    parent_id: '',
+                                })
+                            }
+                        />
+                        <LabelledChoice
+                            label={t('Contribution kind')}
+                            options={[
+                                {
+                                    value: 'supporting',
+                                    label: t('Supporting contribution'),
                                 },
-                            })
+                                {
+                                    value: 'candidate_result',
+                                    label: t('Candidate result'),
+                                },
+                            ]}
+                            value={data.relationship}
+                            onChange={(v) => form.setData('relationship', v)}
+                        />
+                        <RemoteChoice
+                            key={'indicator' + data.objective_id}
+                            base={base}
+                            params={{ kind: 'indicators', ...context }}
+                            enabled={scopeReady && !!data.objective_id}
+                            optional={data.relationship === 'supporting'}
+                            label={t('Indicator')}
+                            value={data.indicator_id}
+                            onChange={(row) =>
+                                form.setData({
+                                    ...data,
+                                    indicator_id: row ? String(row.id) : '',
+                                    definition: {
+                                        ...definition,
+                                        unit: row?.unit ?? definition.unit,
+                                        direction:
+                                            row?.direction ??
+                                            definition.direction,
+                                    },
+                                })
+                            }
+                        />
+                        {data.scope !== 'organization' && (
+                            <RemoteChoice
+                                key={'parent' + data.objective_id}
+                                base={base}
+                                params={{ kind: 'parents', ...context }}
+                                enabled={scopeReady && !!data.objective_id}
+                                optional
+                                label={t('Parent contribution')}
+                                value={data.parent_id}
+                                onChange={(row) =>
+                                    form.setData({
+                                        ...data,
+                                        parent_id: row ? String(row.id) : '',
+                                        definition: {
+                                            ...definition,
+                                            starts:
+                                                row?.starts?.slice(0, 10) ??
+                                                definition.starts,
+                                            ends:
+                                                row?.ends?.slice(0, 10) ??
+                                                definition.ends,
+                                        },
+                                    })
+                                }
+                            />
+                        )}
+                    </Panel>
+                    <Panel
+                        className="contribution-create-group"
+                        title={
+                            <>
+                                <Flag size={16} /> {t('Goal')}
+                            </>
                         }
-                    />
-                )}
-                <div className="dir-form-row">
-                    {fields.map(([key, label]) => (
-                        <label key={key} className="dir-field">
-                            {t(label)}
+                    >
+                        <label className="dir-field">
+                            {t('Goal')}
                             <input
                                 className="dir-input"
-                                value={definition[key]}
+                                value={definition.title}
                                 required
-                                onChange={(e) => update(key, e.target.value)}
+                                onChange={(e) =>
+                                    update('title', e.target.value)
+                                }
                             />
                         </label>
-                    ))}
+                        <div className="dir-form-row">
+                            {fields.map(([key, label]) => (
+                                <label key={key} className="dir-field">
+                                    {t(label)}
+                                    <input
+                                        className="dir-input"
+                                        value={definition[key]}
+                                        required
+                                        onChange={(e) =>
+                                            update(key, e.target.value)
+                                        }
+                                    />
+                                </label>
+                            ))}
+                        </div>
+                        <div className="dir-form-row">
+                            <LabelledChoice
+                                label={t('Direction')}
+                                value={definition.direction}
+                                options={[
+                                    { value: 'increase', label: t('Increase') },
+                                    { value: 'decrease', label: t('Decrease') },
+                                    { value: 'maintain', label: t('Maintain') },
+                                ]}
+                                onChange={(v) => update('direction', v)}
+                            />
+                            <LabelledChoice
+                                label={t('Measurement kind')}
+                                value={definition.measurement_kind}
+                                options={[
+                                    { value: 'scalar', label: t('Value') },
+                                    {
+                                        value: 'ratio',
+                                        label: t('Percentage ratio'),
+                                    },
+                                ]}
+                                onChange={(v) => update('measurement_kind', v)}
+                            />
+                        </div>
+                        <div className="dir-form-row">
+                            <label className="dir-field">
+                                {t('Period start')}
+                                <DateField
+                                    required
+                                    value={definition.starts}
+                                    onChange={(v) => update('starts', v)}
+                                    label={t('Period start')}
+                                    emptyLabel={t('Select date')}
+                                />
+                            </label>
+                            <label className="dir-field">
+                                {t('Period end')}
+                                <DateField
+                                    required
+                                    value={definition.ends}
+                                    onChange={(v) => update('ends', v)}
+                                    label={t('Period end')}
+                                    emptyLabel={t('Select date')}
+                                />
+                            </label>
+                        </div>
+                        <label className="dir-field">
+                            {t('Measurement method')}
+                            <textarea
+                                className="dir-textarea"
+                                value={definition.method}
+                                required
+                                maxLength={1500}
+                                onChange={(e) =>
+                                    update('method', e.target.value)
+                                }
+                            />
+                        </label>
+                    </Panel>
+                    <Panel
+                        className="contribution-create-group contribution-next"
+                        title={
+                            <>
+                                <ClipboardCheck size={16} /> {t('Next steps')}
+                            </>
+                        }
+                    >
+                        <State value="draft" />
+                        <ol>
+                            <li>
+                                <LockKeyhole size={17} />
+                                <div>
+                                    <strong>{t('Save draft')}</strong>
+                                    {self && <small>{t('Private')}</small>}
+                                </div>
+                            </li>
+                            <li>
+                                <Target size={17} />
+                                <strong>{t('Submit for validation')}</strong>
+                            </li>
+                            <li>
+                                <CheckCircle2 size={17} />
+                                <strong>{t('Review goal')}</strong>
+                            </li>
+                            <li>
+                                <ClipboardCheck size={17} />
+                                <div>
+                                    <strong>{t('Add check-in')}</strong>
+                                    {self && (
+                                        <small>{t('New personal task')}</small>
+                                    )}
+                                </div>
+                            </li>
+                        </ol>
+                        <HelpTip label={t('About evidence')}>
+                            {t(
+                                'Validated evidence updates an indicator only for its configured source window.',
+                            )}
+                        </HelpTip>
+                    </Panel>
                 </div>
-                <div className="dir-form-row">
-                    <LabelledChoice
-                        label={t('Direction')}
-                        value={definition.direction}
-                        options={[
-                            { value: 'increase', label: t('Increase') },
-                            { value: 'decrease', label: t('Decrease') },
-                            { value: 'maintain', label: t('Maintain') },
-                        ]}
-                        onChange={(v) => update('direction', v)}
-                    />
-                    <LabelledChoice
-                        label={t('Measurement kind')}
-                        value={definition.measurement_kind}
-                        options={[
-                            { value: 'scalar', label: t('Value') },
-                            { value: 'ratio', label: t('Percentage ratio') },
-                        ]}
-                        onChange={(v) => update('measurement_kind', v)}
-                    />
-                </div>
-                <div className="dir-form-row">
-                    <label className="dir-field">
-                        {t('Period start')}
-                        <DateField
-                            required
-                            value={definition.starts}
-                            onChange={(v) => update('starts', v)}
-                            label={t('Period start')}
-                            emptyLabel={t('Select date')}
-                        />
-                    </label>
-                    <label className="dir-field">
-                        {t('Period end')}
-                        <DateField
-                            required
-                            value={definition.ends}
-                            onChange={(v) => update('ends', v)}
-                            label={t('Period end')}
-                            emptyLabel={t('Select date')}
-                        />
-                    </label>
-                </div>
-                <label className="dir-field">
-                    {t('Measurement method')}
-                    <textarea
-                        className="dir-textarea"
-                        value={definition.method}
-                        required
-                        maxLength={1500}
-                        onChange={(e) => update('method', e.target.value)}
-                    />
-                </label>
                 <Errors errors={form.errors} />
-                <div className="dir-row-actions">
+                <div className="dir-row-actions contribution-form-actions">
                     <Button onClick={onCancel}>{t('Cancel')}</Button>
                     <Button
                         type="submit"
@@ -1058,8 +1155,8 @@ function DetailView({
         </div>
     );
     return (
-        <div className="dir-stack">
-            <div className="dir-row-actions">
+        <div className="dir-stack-sm contribution-inspector">
+            <div className="dir-row-actions contribution-inspector-return">
                 <Link
                     className="v-button v-secondary v-size-md"
                     href={withContext(base, context)}
@@ -1067,16 +1164,20 @@ function DetailView({
                     <ArrowLeft size={16} />
                     {t('Back to objectives')}
                 </Link>
-                <State value={detail.status} />
             </div>
             <Panel
+                className="contribution-summary"
                 title={
-                    <>
-                        {detail.title}{' '}
-                        <small>
-                            · {t('Version')} {detail.revision}
-                        </small>
-                    </>
+                    <span className="contribution-summary-title">
+                        <Target size={21} aria-hidden="true" />
+                        <span>
+                            {detail.title}
+                            <small>
+                                <State value={detail.status} /> {t('Version')}{' '}
+                                {detail.revision}
+                            </small>
+                        </span>
+                    </span>
                 }
                 description={[
                     t(scopeKeys[detail.scope] ?? detail.scope),
@@ -1291,7 +1392,7 @@ function DetailView({
                     <p>{t('No check-ins yet.')}</p>
                 )}
                 {detail.checkins.map((item) => (
-                    <div className="dir-stack objective-entry" key={item.id}>
+                    <div className="dir-stack-sm objective-entry" key={item.id}>
                         <div className="dir-row-actions">
                             <State value={item.status} />
                             <span>
@@ -1318,34 +1419,36 @@ function DetailView({
                                 {t('Reason')}: {item.reason}
                             </p>
                         )}
-                        <div className="dir-row-actions">
-                            {item.can_decide && (
-                                <Button
-                                    onClick={() => {
-                                        close();
-                                        setEntry({
-                                            kind: 'decide',
-                                            entry: item,
-                                        });
-                                    }}
-                                >
-                                    {t('Review check-in')}
-                                </Button>
-                            )}
-                            {item.can_correct && (
-                                <Button
-                                    onClick={() => {
-                                        close();
-                                        setEntry({
-                                            kind: 'correct',
-                                            entry: item,
-                                        });
-                                    }}
-                                >
-                                    {t('Correct check-in')}
-                                </Button>
-                            )}
-                        </div>
+                        {(item.can_decide || item.can_correct) && (
+                            <div className="dir-row-actions">
+                                {item.can_decide && (
+                                    <Button
+                                        onClick={() => {
+                                            close();
+                                            setEntry({
+                                                kind: 'decide',
+                                                entry: item,
+                                            });
+                                        }}
+                                    >
+                                        {t('Review check-in')}
+                                    </Button>
+                                )}
+                                {item.can_correct && (
+                                    <Button
+                                        onClick={() => {
+                                            close();
+                                            setEntry({
+                                                kind: 'correct',
+                                                entry: item,
+                                            });
+                                        }}
+                                    >
+                                        {t('Correct check-in')}
+                                    </Button>
+                                )}
+                            </div>
+                        )}
                         {entry?.entry.id === item.id &&
                             (entry.kind === 'decide' ? (
                                 <Decision
@@ -1501,20 +1604,39 @@ export default function Contributions({
                         phone: 'title',
                         render: (r) => (
                             <button
-                                className="dt-link"
+                                className="dt-link contribution-record-link"
+                                data-state={r.status}
                                 aria-current={
                                     detail?.id === r.id ? 'true' : undefined
                                 }
                                 onClick={() => openDetail(r.id)}
                             >
-                                {r.title}
-                                <small className="contribution-row-meta">
-                                    {r.subject ??
-                                        t(scopeKeys[r.scope] ?? r.scope)}{' '}
-                                    · {t(pillarKeys[r.pillar] ?? r.pillar)}
-                                    <br />
-                                    {fmt.date(r.ends)}
-                                </small>
+                                <span
+                                    aria-hidden="true"
+                                    className="contribution-record-icon"
+                                >
+                                    {r.status === 'draft' ? (
+                                        <LockKeyhole size={17} />
+                                    ) : r.status === 'validated' ? (
+                                        <CheckCircle2 size={17} />
+                                    ) : r.status === 'returned' ? (
+                                        <Undo2 size={17} />
+                                    ) : (
+                                        <Clock3 size={17} />
+                                    )}
+                                </span>
+                                <span>
+                                    <strong>{r.title}</strong>
+                                    <small className="contribution-row-meta">
+                                        {r.subject ??
+                                            t(
+                                                scopeKeys[r.scope] ?? r.scope,
+                                            )}{' '}
+                                        · {t(pillarKeys[r.pillar] ?? r.pillar)}
+                                        <br />
+                                        {fmt.date(r.ends)}
+                                    </small>
+                                </span>
                             </button>
                         ),
                     },

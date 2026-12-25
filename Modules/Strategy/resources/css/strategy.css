@@ -1202,9 +1202,6 @@ button.dir-feed-row:hover {
 .contribution-workspace .contribution-metrics small {
     color: var(--quiet);
 }
-.contribution-create {
-    max-width: 66rem;
-}
 @media (max-width: 640px) {
     .contribution-workspace .v-panel-head {
         align-items: flex-start;
@@ -1981,4 +1978,121 @@ button.dir-feed-row:hover {
     font-weight: 550;
     margin: 0;
     overflow-wrap: anywhere;
+}
+
+.contribution-create {
+    max-width: none;
+}
+.contribution-create-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 0.75fr);
+    gap: var(--space-3, 0.75rem);
+    align-items: start;
+}
+.contribution-create-group {
+    display: grid;
+    gap: var(--space-2, 0.5rem);
+    min-width: 0;
+}
+.contribution-create-group .v-panel-head h2 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2, 0.5rem);
+}
+.contribution-create-group .dir-form-row {
+    grid-template-columns: repeat(auto-fit, minmax(min(6rem, 100%), 1fr));
+}
+.contribution-create-group .dir-textarea {
+    min-height: 5rem;
+}
+.contribution-next ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.contribution-next li {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2, 0.5rem);
+    padding-block: var(--space-3, 0.75rem);
+    border-block-end: 1px solid var(--rule);
+}
+.contribution-next li > svg {
+    flex-shrink: 0;
+    color: var(--ws);
+}
+.contribution-next li small {
+    display: block;
+    color: var(--quiet);
+}
+.contribution-form-actions {
+    justify-content: flex-end;
+    border-block-start: 1px solid var(--rule);
+    padding-block-start: var(--space-2, 0.5rem);
+}
+.contribution-record-link {
+    display: flex;
+    text-align: start;
+    align-items: flex-start;
+    gap: var(--space-2, 0.5rem);
+    white-space: normal;
+}
+.contribution-record-link > span:last-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.contribution-record-icon {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 1.85rem;
+    aspect-ratio: 1;
+    background: color-mix(in srgb, var(--ws-direction) 12%, var(--surface));
+    color: var(--ws-direction);
+    border-radius: var(--r-sm);
+}
+.contribution-record-link[data-state='validated'] .contribution-record-icon {
+    background: color-mix(in srgb, var(--ws-finance) 13%, var(--surface));
+    color: var(--ws-finance);
+}
+.contribution-record-link[data-state='submitted'] .contribution-record-icon {
+    background: color-mix(in srgb, var(--ws-gold) 16%, var(--surface));
+    color: var(--ink);
+}
+.contribution-register tr:has(.dt-link[aria-current='true']) > td {
+    background: color-mix(in srgb, var(--ws-direction) 7%, var(--surface));
+}
+.contribution-summary-title {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2, 0.5rem);
+}
+.contribution-summary-title > svg {
+    color: var(--ws-direction);
+    flex-shrink: 0;
+}
+.contribution-summary-title small {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2, 0.5rem);
+    margin-block-start: 0.15rem;
+}
+.contribution-inspector .objective-entry p,
+.contribution-inspector .contribution-summary p {
+    margin: 0;
+}
+.contribution-inspector .objective-entry {
+    padding-block: var(--space-2, 0.5rem);
+}
+@media (max-width: 1120px) {
+    .contribution-create-columns {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .contribution-next {
+        grid-column: 1 / -1;
+    }
+}
+@media (max-width: 700px) {
+    .contribution-create-columns {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
