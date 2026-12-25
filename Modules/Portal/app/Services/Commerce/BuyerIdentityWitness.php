@@ -22,7 +22,7 @@ final class BuyerIdentityWitness
     {
         $order = $this->orders->find($organizationId, $orderId);
         $contact = $lock ? $this->contacts->lock($organizationId, $contactId) : $this->contacts->find($organizationId, $contactId);
-        if ($order === null || $order->organizationId !== $organizationId || $order->orderId !== $orderId || $contact === null || $contact->id !== $contactId || $contact->accountId !== $order->accountId || $contact->email === null) {
+        if ($order === null || $order->organizationId !== $organizationId || $order->orderId !== $orderId || $order->origin !== 'fixed_request' || $contact === null || $contact->id !== $contactId || $contact->accountId !== $order->accountId || $contact->email === null) {
             return null;
         }
         $email = self::normalize($contact->email);
