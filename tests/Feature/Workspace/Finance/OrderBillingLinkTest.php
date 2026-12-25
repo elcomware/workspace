@@ -8,15 +8,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Access\Actions\BootstrapOrganization;
-use Modules\Finance\Actions\ApplyChartOfAccounts;
 use Modules\Finance\Actions\LinkAcceptedOrderInvoice;
-use Modules\Finance\Actions\PostJournalEntry;
 use Modules\Finance\Actions\RecordInvoicePayment;
-use Modules\Finance\Actions\SetBankTransactionMatch;
 use Modules\Finance\Actions\VerifyBankReceipt;
-use Modules\Finance\Models\BankAccount;
-use Modules\Finance\Models\BankTransaction;
-use Modules\Finance\Models\LedgerAccount;
 use Modules\Finance\Services\OrderReceiptReviews;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\Support\Commerce\OrderBillingFixture;
@@ -84,22 +78,7 @@ final class OrderBillingLinkTest extends TestCase
         [$org, $actor, $order, $invoice, $reviewer] = $this->fixture('synthetic-order-receipt');
         $this->freezeReviewedFixture($org, $actor, $order, $invoice, $reviewer);
         app(LinkAcceptedOrderInvoice::class)->handle($org, $actor, $order->orderId, $invoice->id);
-        app(ApplyChartOfAccounts::class)->handle($org, $order->sellerId);
-        $cash = LedgerAccount::query()->ofEntity($org->id, $order->sellerId)->where('role', 'cash')->sole();
-        $receivable = LedgerAccount::query()->ofEntity($org->id, $order->sellerId)->where('role', 'receivable')->sole();
-        $bank = BankAccount::query()->create(['organization_id' => $org->id, 'legal_entity_id' => $order->sellerId,
-            'ledger_account_id' => $cash->id, 'name' => 'Synthetic bank', 'currency' => $order->currency, 'masked_number' => '•• 0101']);
-        $entry = app(PostJournalEntry::class)->handle($org, $actor, [
-            'legal_entity_id' => $order->sellerId, 'transaction_date' => '2026-06-10', 'journal' => 'BQ', 'description' => 'Synthetic matched deposit',
-            'currency' => $order->currency, 'lines' => [
-                ['ledger_account_id' => $cash->id, 'debit' => '600', 'credit' => '0'],
-                ['ledger_account_id' => $receivable->id, 'debit' => '0', 'credit' => '600'],
-            ],
-        ]);
-        $transaction = BankTransaction::query()->create(['organization_id' => $org->id, 'bank_id' => $bank->id, 'booked_on' => '2026-06-10',
-            'reference' => 'SYNTHETIC-RECEIPT-REVIEW', 'amount' => '600.0000']);
-        $line = $entry->lines()->where('ledger_account_id', $cash->id)->sole();
-        app(SetBankTransactionMatch::class)->match($org, $actor->user, $order->sellerId, $bank->id, $transaction->id, $line->id);
+        [$bank, $transaction] = $this->matchedReceiptFixture($org, $actor, $order, '600.0000', 'SYNTHETIC-RECEIPT-REVIEW');
         $expected = ['entity_id' => $order->sellerId, 'account_id' => $order->accountId, 'currency' => $order->currency, 'amount' => '600.0000', 'minor_units' => 0];
         expect(fn () => app(VerifyBankReceipt::class)->handle($org, $actor->user, $invoice->id, $bank->id, $transaction->id, $expected))->toThrow(ValidationException::class);
         expect(fn () => app(RecordInvoicePayment::class)->handle($org, $actor, $invoice, ['amount' => '600', 'date' => '2026-06-10']))->toThrow(ValidationException::class);
@@ -116,5 +95,38 @@ final class OrderBillingLinkTest extends TestCase
         expect(DB::table('payments')->count())->toBe(1)->and(DB::table('journal_entries')->count())->toBe(1);
         expect(DB::table('order_receipt_reviews')->where('id', $claim->id)->value('payer'))->not->toBe('Synthetic payer');
         expect(json_encode(DB::table('audit_events')->get(), JSON_THROW_ON_ERROR))->not->toContain('SYNTHETIC-INDEPENDENT-REFERENCE');
+        [$bank, $second] = $this->matchedReceiptFixture($org, $actor, $order, '526.0000', 'SYNTHETIC-RECEIPT-BALANCE');
+        $remaining = $service->submit($org, $actor, $order->orderId, $bank->id, $second->id, $reviewer->id, 'Synthetic payer', 'SYNTHETIC-BALANCE-DOCUMENT');
+        $details = $service->review($org, $reviewer, $remaining->id);
+        expect(fn () => $service->decide($org, $reviewer, $remaining->id, str_repeat('0', 64), 'approved'))->toThrow(ValidationException::class);
+        $service->decide($org, $reviewer, $remaining->id, $details['binding'], 'approved');
+        $settled = app(OrderBilling::class)->find($org->id, $order->orderId);
+        expect($settled->verifiedReceived)->toBe('1126.0000')->and($settled->remaining)->toBe('0.0000')->and($settled->state)->toBe('settled');
+        expect($invoice->refresh()->status)->toBe('paid');
+        expect(DB::table('payments')->count())->toBe(2)->and(DB::table('journal_entries')->count())->toBe(2);
+        expect(fn () => $service->decide($org, $reviewer, $remaining->id, $details['binding'], 'approved'))->toThrow(ValidationException::class);
+
+    }
+
+    public function test_stale_source_cannot_be_approved_or_released_and_explicit_rejection_records_no_payment(): void
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Exact collectible amounts require PostgreSQL.');
+        }
+        [$org, $actor, $order, $invoice, $reviewer] = $this->fixture('synthetic-order-rejected');
+        $this->freezeReviewedFixture($org, $actor, $order, $invoice, $reviewer);
+        app(LinkAcceptedOrderInvoice::class)->handle($org, $actor, $order->orderId, $invoice->id);
+        [$bank, $transaction] = $this->matchedReceiptFixture($org, $actor, $order, '50.0000', 'SYNTHETIC-UNCONFIRMED');
+        $service = app(OrderReceiptReviews::class);
+        expect(fn () => $service->submit($org, $actor, $order->orderId, $bank->id, $transaction->id, $actor->id, 'Synthetic payer', 'TEST-SELF'))->toThrow(ValidationException::class);
+        $claim = $service->submit($org, $actor, $order->orderId, $bank->id, $transaction->id, $reviewer->id, 'Synthetic payer', 'TEST-REVIEW');
+        $review = $service->review($org, $reviewer, $claim->id);
+        $transaction->update(['reference' => 'SYNTHETIC-CHANGED-SOURCE']);
+        expect(fn () => $service->decide($org, $reviewer, $claim->id, $review['binding'], 'approved'))->toThrow(ValidationException::class);
+        expect($claim->refresh()->status)->toBe('pending')->and(app(OrderBilling::class)->find($org->id, $order->orderId))->toBeNull();
+        $service->decide($org, $reviewer, $claim->id, $review['binding'], 'rejected');
+        expect($claim->refresh()->status)->toBe('rejected')->and(DB::table('payments')->count())->toBe(0);
+        expect(app(OrderBilling::class)->find($org->id, $order->orderId)->verifiedReceived)->toBe('0.0000');
+        expect(fn () => $service->submit($org, $actor, $order->orderId, $bank->id, $transaction->id, $reviewer->id, 'Synthetic payer', 'TEST-NEW'))->toThrow(ValidationException::class);
     }
 }

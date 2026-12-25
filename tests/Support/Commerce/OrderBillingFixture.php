@@ -15,8 +15,14 @@ use Modules\Access\Actions\BootstrapOrganization;
 use Modules\Catalogue\Actions\PublishPurchasePolicy;
 use Modules\Catalogue\Actions\SaveOfferEntry;
 use Modules\Catalogue\Actions\SavePurchasePolicyDraft;
+use Modules\Finance\Actions\ApplyChartOfAccounts;
+use Modules\Finance\Actions\PostJournalEntry;
+use Modules\Finance\Actions\SetBankTransactionMatch;
+use Modules\Finance\Models\BankAccount;
+use Modules\Finance\Models\BankTransaction;
 use Modules\Finance\Models\Invoice;
 use Modules\Finance\Models\InvoiceTaxPolicyVersion;
+use Modules\Finance\Models\LedgerAccount;
 use Modules\Finance\Services\ReviewedInvoiceDraftTax;
 use Modules\Jurisdictions\Database\Seeders\JurisdictionPackSeeder;
 use Modules\Sales\Actions\RequestOrder;
@@ -89,5 +95,29 @@ trait OrderBillingFixture
             'application_id' => $application->id, 'issued_reference' => $invoice->reference, 'issue_date' => '2026-06-10',
             'currency' => $order->currency, 'net' => $application->net, 'tax' => $application->tax, 'gross' => $application->gross, 'frozen_at' => now(),
         ]);
+    }
+
+    /** @return array{BankAccount,BankTransaction} */
+    private function matchedReceiptFixture(Organization $org, Membership $actor, AcceptedOrderSnapshot $order, string $amount, string $reference): array
+    {
+        app(ApplyChartOfAccounts::class)->handle($org, $order->sellerId);
+        $cash = LedgerAccount::query()->ofEntity($org->id, $order->sellerId)->where('role', 'cash')->sole();
+        $receivable = LedgerAccount::query()->ofEntity($org->id, $order->sellerId)->where('role', 'receivable')->sole();
+        $bank = BankAccount::query()->ofEntity($org->id, $order->sellerId)->where('ledger_account_id', $cash->id)->first();
+        $bank ??= BankAccount::query()->create(['organization_id' => $org->id, 'legal_entity_id' => $order->sellerId,
+            'ledger_account_id' => $cash->id, 'name' => 'Synthetic bank', 'currency' => $order->currency, 'masked_number' => '•• 0101']);
+        $entry = app(PostJournalEntry::class)->handle($org, $actor, [
+            'legal_entity_id' => $order->sellerId, 'transaction_date' => '2026-06-10', 'journal' => 'BQ', 'description' => 'Synthetic matched deposit',
+            'currency' => $order->currency, 'lines' => [
+                ['ledger_account_id' => $cash->id, 'debit' => $amount, 'credit' => '0'],
+                ['ledger_account_id' => $receivable->id, 'debit' => '0', 'credit' => $amount],
+            ],
+        ]);
+        $transaction = BankTransaction::query()->create(['organization_id' => $org->id, 'bank_id' => $bank->id, 'booked_on' => '2026-06-10',
+            'reference' => $reference, 'amount' => $amount]);
+        $line = $entry->lines()->where('ledger_account_id', $cash->id)->sole();
+        app(SetBankTransactionMatch::class)->match($org, $actor->user, $order->sellerId, $bank->id, $transaction->id, $line->id);
+
+        return [$bank, $transaction];
     }
 }

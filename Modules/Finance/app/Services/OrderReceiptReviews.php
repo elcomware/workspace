@@ -6,6 +6,7 @@ use App\Contracts\Access\AccessControl;
 use App\Contracts\Access\Approvals;
 use App\Contracts\Access\AuditTrail;
 use App\Contracts\Access\ConfigurationApproval;
+use App\Contracts\Sales\AcceptedOrders;
 use App\Models\Membership;
 use App\Models\Organization;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +30,7 @@ final class OrderReceiptReviews
         private readonly Approvals $approvals,
         private readonly AuditTrail $audit,
         private readonly FinanceOrderBilling $billing,
+        private readonly AcceptedOrders $orders,
         private readonly OrderReceiptAuthority $authority,
         private readonly VerifyBankReceipt $verify,
     ) {}
@@ -39,9 +41,12 @@ final class OrderReceiptReviews
             Organization::query()->whereKey($org->id)->lockForUpdate()->firstOrFail();
             $actor = $this->access->lockGlobalPermission($org, $actor, 'finance.manage');
             $billing = $this->billing->lock($org->id, $orderId);
+            $order = $this->orders->find($org->id, $orderId);
             $payer = trim($payer);
             $evidence = trim($evidence);
-            if ($billing === null || $billing->state !== 'collectible' || ! preg_match("/^[\\p{L}\\p{N}\\p{M} .,&’'()\\-]{2,120}$/uD", $payer)
+            if ($billing === null || $order === null || $order->fulfilment !== 'service' || $billing->state !== 'collectible'
+                || OrderReceiptReview::query()->where('organization_id', $org->id)->where('order_id', $orderId)->where('status', 'approved')->count() >= 100
+                || ! preg_match("/^[\\p{L}\\p{N}\\p{M} .,&’'()\\-]{2,120}$/uD", $payer)
                 || ! preg_match('/^[a-zA-Z0-9_ .:()\\/-]{3,160}$/D', $evidence)) {
                 $this->invalid();
             }
@@ -81,7 +86,7 @@ final class OrderReceiptReviews
         });
     }
 
-    /** @return array{payer:string,evidence:string,binding:string,amount:string,currency:string,orderId:int,invoiceId:int,accountId:int,bankTransactionId:int} */
+    /** @return array{payer:string,evidence:string,binding:string,amount:string,currency:string,orderId:int,invoiceId:int,accountId:int,bankTransactionId:int,sourceReference:string,bookedOn:string,sourceStillMatches:bool} */
     public function review(Organization $org, Membership $actor, int $id): array
     {
         return DB::transaction(function () use ($org, $actor, $id): array {
@@ -90,11 +95,14 @@ final class OrderReceiptReviews
             $review = OrderReceiptReview::query()->where('organization_id', $org->id)->whereKey($id)->where('status', 'pending')->firstOrFail();
             abort_unless($review->reviewer_id === $actor->id, 404);
             $this->assertBinding($review);
+            $invoice = Invoice::query()->where('organization_id', $org->id)->whereKey($review->invoice_id)->firstOrFail();
+            $source = BankTransaction::query()->where('organization_id', $org->id)->whereKey($review->bank_transaction_id)->firstOrFail();
             $this->record($org, $actor, $review, 'opened');
 
             return ['payer' => $review->payer, 'evidence' => $review->evidence, 'binding' => (string) $review->binding, 'amount' => $review->amount,
                 'currency' => $review->currency, 'orderId' => $review->order_id, 'invoiceId' => $review->invoice_id, 'accountId' => $review->account_id,
-                'bankTransactionId' => $review->bank_transaction_id];
+                'bankTransactionId' => $review->bank_transaction_id, 'sourceReference' => $source->reference,
+                'bookedOn' => $source->booked_on->toDateString(), 'sourceStillMatches' => $this->authority->currentSource($review, $invoice)];
         });
     }
 
