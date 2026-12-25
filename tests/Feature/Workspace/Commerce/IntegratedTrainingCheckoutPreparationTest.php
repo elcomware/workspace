@@ -305,6 +305,7 @@ final class IntegratedTrainingCheckoutPreparationTest extends TestCase
         $path = '/portal/commerce/orders/'.$order->reference.'/payment';
         $this->withoutVite()->actingAs(User::factory()->create())->get($path)->assertNotFound();
         $this->actingAs($buyer)->get($path)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('payment.startUrl', $path.'/start')->where('payment.redirectUrl', null));
+        $this->get($path.'/receipt')->assertNotFound();
         $this->post($path.'/start')->assertRedirect($path);
         $this->post($path.'/start')->assertRedirect($path);
         $this->assertDatabaseCount('automatic_buyer_checkout_requests', 1);
@@ -330,7 +331,13 @@ final class IntegratedTrainingCheckoutPreparationTest extends TestCase
         $this->assertSame(0, Artisan::call('queue:work', ['connection' => 'commerce_checkout_database', '--queue' => 'commerce-checkout', '--once' => true]));
         $this->assertDatabaseCount('hosted_checkout_capture_observations', 1);
         $this->assertSame(0, Artisan::call('queue:work', ['connection' => 'database', '--queue' => 'default', '--once' => true]));
-        $this->actingAs($buyer)->get($path)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('payment.state', 'verified_paid')->where('payment.refreshUrl', null));
+        $this->actingAs($buyer)->get($path)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('payment.state', 'verified_paid')->where('payment.refreshUrl', null)
+            ->where('training.state', $late ? 'review_required' : 'claimed')->where('receiptUrl', $path.'/receipt'));
+        $receipt = DB::table('payments')->where('organization_id', $org->id)->value('reference');
+        $this->get($path.'/receipt')->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertInertia(fn (AssertableInertia $page) => $page->where('receipt.reference', $receipt)
+            ->where('receipt.amount', $order->total)->where('receipt.orderReference', $order->reference)->missing('receipt.externalReference'));
+        $this->actingAs(User::factory()->create())->get($path.'/receipt')->assertNotFound();
+        $this->actingAs($buyer);
         $this->assertDatabaseCount('payments', 1);
         $this->assertDatabaseCount('learning_grants', $late ? 0 : 1);
         if ($late) {

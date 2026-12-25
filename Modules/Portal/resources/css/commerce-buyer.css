@@ -549,3 +549,94 @@
     gap: 0.5rem;
     margin-top: 0.75rem;
 }
+
+.buyer-receipt-workbench {
+    max-width: 52rem;
+    margin-inline: auto;
+    padding: 1rem;
+    color: var(--ink);
+}
+.buyer-receipt-toolbar,
+.buyer-receipt-paper header,
+.buyer-receipt-address,
+.buyer-receipt-item,
+.buyer-receipt-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+.buyer-receipt-toolbar {
+    align-items: center;
+    margin-block-end: 0.75rem;
+}
+.buyer-receipt-paper {
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-frame);
+    padding: clamp(1.25rem, 4vw, 2.5rem);
+}
+.buyer-receipt-paper header {
+    align-items: center;
+    padding-block-end: 1.25rem;
+    border-block-end: 1px solid var(--rule);
+}
+.buyer-receipt-paper header h1 {
+    margin: 0 0 0.25rem;
+}
+.buyer-receipt-address {
+    margin-block: 1rem;
+}
+.buyer-receipt-address > div {
+    display: grid;
+    gap: 0.35rem;
+    min-inline-size: 0;
+}
+.buyer-receipt-address small,
+.buyer-receipt-paper footer {
+    color: var(--quiet);
+}
+.buyer-receipt-item,
+.buyer-receipt-total {
+    border-block-start: 1px solid var(--rule);
+    padding-block: 0.85rem;
+}
+.buyer-receipt-total {
+    background: var(--chip);
+    padding: 0.85rem;
+    border-radius: var(--r-sm);
+}
+.buyer-receipt-paper footer {
+    margin-block-start: 1.25rem;
+}
+@media print {
+    @page {
+        size: A4;
+        margin: 16mm;
+    }
+    .buyer-receipt-toolbar {
+        display: none !important;
+    }
+    .buyer-receipt-workbench {
+        color-scheme: light;
+        --ink: CanvasText;
+        --quiet: CanvasText;
+        --rule: GrayText;
+        --surface: Canvas;
+        --chip: Canvas;
+        padding: 0;
+        max-width: none;
+    }
+    .buyer-receipt-paper .ew-wordmark .on-dark {
+        display: none !important;
+    }
+    .buyer-receipt-paper .ew-wordmark .on-light {
+        display: block !important;
+    }
+    .buyer-receipt-paper {
+        box-shadow: none;
+        border: none;
+    }
+}
