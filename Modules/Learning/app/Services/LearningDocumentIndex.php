@@ -5,6 +5,7 @@ namespace Modules\Learning\Services;
 use App\Contracts\Portal\ClientDocumentCursor;
 use App\Contracts\Portal\ClientDocumentEntry;
 use App\Contracts\Portal\ClientDocumentKind;
+use App\Contracts\Portal\ClientDocumentProjectScope;
 use App\Contracts\Portal\ClientDocumentSource;
 use App\Models\User;
 use App\Support\ClientDocumentQuery;
@@ -13,7 +14,8 @@ use Illuminate\Support\Facades\DB;
 /** Retained own learner documents. The buyer is not implicitly the participant. */
 final class LearningDocumentIndex implements ClientDocumentSource
 {
-    public function entries(User $viewer, ?ClientDocumentKind $kind, string $search, ?ClientDocumentCursor $after, int $limit): array
+    /** @param list<ClientDocumentProjectScope> $projects */
+    public function entries(User $viewer, ?ClientDocumentKind $kind, string $search, ?ClientDocumentCursor $after, int $limit, array $projects = []): array
     {
         if (! $viewer->hasVerifiedEmail() || $limit < 1 || $limit > self::MAX_BATCH) {
             return [];

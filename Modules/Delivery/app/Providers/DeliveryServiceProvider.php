@@ -15,6 +15,7 @@ use App\Contracts\Delivery\ProjectIntake;
 use App\Contracts\Delivery\ProjectPortfolio;
 use App\Contracts\Delivery\TaskAssignments;
 use App\Contracts\Media\AssetsRestricted;
+use App\Contracts\Portal\ClientDocumentSource;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Event;
@@ -24,6 +25,7 @@ use Modules\Delivery\Models\DeliverableVersion;
 use Modules\Delivery\Models\DeliveryRecord;
 use Modules\Delivery\Models\Project;
 use Modules\Delivery\Models\Task;
+use Modules\Delivery\Services\ClientProjectDocumentIndex;
 use Modules\Delivery\Services\Contracts\AssignedTaskCalendarSource;
 use Modules\Delivery\Services\Contracts\BoardTaskAssignments;
 use Modules\Delivery\Services\Contracts\DeliveryClientContextLock;
@@ -71,6 +73,7 @@ class DeliveryServiceProvider extends ModuleServiceProvider
     public function register(): void
     {
         parent::register();
+        $this->app->tag([ClientProjectDocumentIndex::class], ClientDocumentSource::TAG);
 
         $this->app->bind(PersonalCalendarOccurrence::class, LockedPersonalCalendarOccurrence::class);
 

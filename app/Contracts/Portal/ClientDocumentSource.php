@@ -11,6 +11,9 @@ interface ClientDocumentSource
 
     public const MAX_BATCH = 21;
 
-    /** @return list<ClientDocumentEntry> Descending by date, kind and id; strictly after the cursor. */
-    public function entries(User $viewer, ?ClientDocumentKind $kind, string $search, ?ClientDocumentCursor $after, int $limit): array;
+    /**
+     * @param  list<ClientDocumentProjectScope>  $projects  Fresh authorised scope from Portal.
+     * @return list<ClientDocumentEntry> Descending by date, kind and id; strictly after the cursor.
+     */
+    public function entries(User $viewer, ?ClientDocumentKind $kind, string $search, ?ClientDocumentCursor $after, int $limit, array $projects = []): array;
 }

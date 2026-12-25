@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Contracts\Portal\ClientDocumentCursor;
 use App\Contracts\Portal\ClientDocumentKind;
+use App\Contracts\Portal\ClientDocumentProjectScope;
 use Illuminate\Database\Query\Builder;
 
 /** Stable date-granularity cursor across independently owned document kinds. */
@@ -28,6 +29,20 @@ final class ClientDocumentQuery
         }
 
         return $query->orderByRaw($date.' DESC')->orderByDesc($id);
+    }
+
+    /** @param list<ClientDocumentProjectScope> $projects */
+    public static function projects(Builder $query, array $projects, string $organization, string $project, string $account): Builder
+    {
+        if ($projects === [] || count($projects) > 128) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->where(function (Builder $outer) use ($projects, $organization, $project, $account): void {
+            foreach ($projects as $scope) {
+                $outer->orWhere(fn (Builder $row) => $row->where($organization, $scope->organizationId)->where($project, $scope->projectId)->where($account, $scope->accountId));
+            }
+        });
     }
 
     /** @param list<literal-string> $columns */

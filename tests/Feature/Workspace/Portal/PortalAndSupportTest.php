@@ -3,18 +3,22 @@
 use App\Models\Membership;
 use App\Models\User;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
 use Modules\Access\Actions\BootstrapOrganization;
 use Modules\Delivery\Actions\CreateDeliverable;
 use Modules\Delivery\Actions\CreateProject;
 use Modules\Delivery\Actions\PublishDeliverableVersion;
+use Modules\Delivery\Services\ClientProjectDocumentIndex;
 use Modules\Finance\Models\Invoice;
+use Modules\Finance\Services\ClientInvoiceDocumentIndex;
 use Modules\Media\Models\Asset;
 use Modules\Portal\Actions\GrantPortalAccess;
 use Modules\Portal\Actions\RevokePortalAccess;
 use Modules\Portal\Models\ClientDecision;
 use Modules\Portal\Notifications\SpaceInvitation;
+use Modules\Portal\Services\ClientDocumentProjectScopes;
 use Modules\Sales\Actions\CreateAccount;
 use Modules\Sales\Actions\CreateContact;
 use Modules\Support\Actions\CreateThread;
@@ -99,6 +103,22 @@ it('isolates external client portal access, enforces approval permissions, and h
         ]);
         $invoice->lines()->create(['organization_id' => $org->id, 'description' => 'Design', 'quantity' => 2, 'unit_price' => 50, 'tax_rate' => 10]);
     }
+
+    $scope = app(ClientDocumentProjectScopes::class)->forUser($clientUser);
+    expect(count($scope))->toBe(1);
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+    $deliverables = app(ClientProjectDocumentIndex::class)->entries($clientUser, null, '', null, 21, $scope);
+    $invoices = app(ClientInvoiceDocumentIndex::class)->entries($clientUser, null, '', null, 21, $scope);
+    $sourceQueries = count(DB::getQueryLog());
+    DB::disableQueryLog();
+    expect($sourceQueries)->toBe(2);
+    expect(count($deliverables))->toBe(1)->and($deliverables[0]->id)->toBe($version->id)->and($deliverables[0]->downloadUrl)->toContain('/versions/'.$version->id.'/asset');
+    expect(count($invoices))->toBe(1)->and($invoices[0]->reference)->toBe('issued');
+    expect(app(ClientDocumentProjectScopes::class)->forUser($founder))->toBe([]);
+    $project->forceFill(['client_access' => false])->save();
+    expect(app(ClientProjectDocumentIndex::class)->entries($clientUser, null, '', null, 21, $scope))->toBe([]);
+    $project->forceFill(['client_access' => true])->save();
 
     // Client user CAN view their portal projection: only client-visible messages, never internal threads
     app(PostMessage::class)->handle($org, $founder, $internalThread, ['body' => 'Margin is thin']);

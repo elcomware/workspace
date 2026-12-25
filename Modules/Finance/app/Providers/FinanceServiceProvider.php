@@ -19,6 +19,7 @@ use App\Contracts\Finance\Receivables;
 use App\Contracts\Finance\ReceivingInstructions;
 use App\Contracts\Finance\TrainingCheckoutAvailability;
 use App\Contracts\Finance\TrainingPaymentEvidence;
+use App\Contracts\Portal\ClientDocumentSource;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Modules\Finance\Console\ApplyChart;
@@ -26,6 +27,7 @@ use Modules\Finance\Console\RecheckHostedCheckouts;
 use Modules\Finance\Console\ReconcileProviderCaptureCompletion;
 use Modules\Finance\Models\Invoice;
 use Modules\Finance\Models\Voucher;
+use Modules\Finance\Services\ClientInvoiceDocumentIndex;
 use Modules\Finance\Services\Contracts\ApprovedProviderClearingPolicies;
 use Modules\Finance\Services\Contracts\ApprovedReceivingInstructions;
 use Modules\Finance\Services\Contracts\FinanceAccountingYearEvidence;
@@ -83,6 +85,7 @@ class FinanceServiceProvider extends ModuleServiceProvider
     public function register(): void
     {
         parent::register();
+        $this->app->tag([ClientInvoiceDocumentIndex::class], ClientDocumentSource::TAG);
 
         $this->app->tag([FinanceMediaSpace::class], 'media.space_providers');
         $this->app->tag([FinanceAccountingYearEvidence::class], AccountingYearEvidence::TAG);
