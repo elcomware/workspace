@@ -1,6 +1,7 @@
 <?php
 
 use App\Contracts\Finance\OrderSettlementAuthority;
+use App\Contracts\Learning\VerifiedTrainingCheckoutConsents;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
@@ -27,6 +28,7 @@ use Modules\Learning\Actions\SaveCurriculumTranslation;
 use Modules\Learning\Models\LearningOffering;
 use Modules\Learning\Services\LearnerAccess;
 use Modules\Learning\Services\PaidLearningSeats;
+use Modules\Learning\Services\TrainingCheckoutConsents;
 use Modules\Portal\Services\CommerceBuyerClaims;
 use Modules\Sales\Actions\CreateContact;
 use Modules\Sales\Actions\RequestOrder;
@@ -46,6 +48,52 @@ final class PaidLearningSeatTest extends TestCase
     public function test_late_verified_payment_cannot_claim_an_expired_seat(): void
     {
         $this->paidJourney(true);
+    }
+
+    public function test_self_paced_consent_is_exact_private_buyer_bound_and_not_a_seat_or_payment(): void
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Exact commerce authority requires PostgreSQL.');
+        }
+        [$org, $actor, $order] = $this->acceptedOrderFixture('synthetic-training-consent', 'training');
+        $offering = $this->offering($org, $actor);
+        app(ConfigurePaidLearningOffering::class)->handle($org, $actor, $offering->id, str_replace('_', '-', $order->offerCode), $order->currency, 60, 30);
+        app(OpenLearningOffering::class)->handle($org, $actor, $offering->id);
+        $buyer = User::factory()->create();
+        $participant = User::factory()->create();
+        $service = app(TrainingCheckoutConsents::class);
+        $this->actingAs($actor->user);
+        expect($service->begin($actor->user, $offering->public_key, $participant->email))->toBeNull();
+        $this->actingAs($buyer);
+        expect($service->begin($buyer, $offering->public_key, 'not-an-email'))->toBeNull();
+        $preview = $service->begin($buyer, $offering->public_key, $participant->email);
+        expect($preview)->not->toBeNull()->and($preview->acceptedAt)->toBeNull()->and($preview->purchase->total)->toBe($order->total)->and($preview->releaseId)->toBe($offering->release_id)->and(json_encode($preview))->toBe('[]');
+        expect($service->begin($buyer, $offering->public_key, $participant->email)?->intentId)->toBe($preview->intentId);
+        expect($service->confirm($buyer, $preview->intentId, str_repeat('0', 64)))->toBeNull();
+        $this->actingAs($participant);
+        expect($service->confirm($participant, $preview->intentId, $preview->digest))->toBeNull();
+        $this->actingAs($buyer);
+        $accepted = $service->confirm($buyer, $preview->intentId, $preview->digest);
+        expect($accepted)->not->toBeNull()->and($accepted->acceptedAt)->not->toBeNull();
+        expect($service->confirm($buyer, $preview->intentId, $preview->digest)?->acceptedAt)->toBe($accepted->acceptedAt);
+        $proof = DB::transaction(fn () => app(VerifiedTrainingCheckoutConsents::class)->lock($org, $buyer, $preview->intentId));
+        expect($proof?->digest)->toBe($preview->digest);
+        expect(DB::table('learning_paid_seats')->count())->toBe(0)
+            ->and(DB::table('learning_grants')->count())->toBe(0)
+            ->and(DB::table('sales_orders')->count())->toBe(1);
+        $stored = DB::table('learning_checkout_intents')->where('id', $preview->intentId)->sole();
+        expect($stored->participant_fingerprint)->not->toBe($participant->email);
+        expect(fn () => serialize($preview))->toThrow(LogicException::class);
+        $originalEmail = $buyer->email;
+        $buyer->forceFill(['email' => 'changed-training-buyer@example.test', 'email_verified_at' => now()])->save();
+        expect(DB::transaction(fn () => app(VerifiedTrainingCheckoutConsents::class)->lock($org, $buyer, $preview->intentId)))->toBeNull();
+        $buyer->forceFill(['email' => $originalEmail, 'email_verified_at' => now()])->save();
+
+        $this->travel(61)->minutes();
+        expect(DB::transaction(fn () => app(VerifiedTrainingCheckoutConsents::class)->lock($org, $buyer, $preview->intentId)))->toBeNull();
+        $this->travelBack();
+        DB::table('learning_paid_policies')->where('organization_id', $org->id)->where('offering_id', $offering->id)->update(['publication_hash' => str_repeat('0', 64)]);
+        expect($service->confirm($buyer, $preview->intentId, $preview->digest))->toBeNull();
     }
 
     private function paidJourney(bool $late): void
