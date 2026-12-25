@@ -6,6 +6,7 @@ use App\Contracts\Access\LegalEntities;
 use App\Contracts\Catalogue\PreparedDigitalOffer;
 use App\Contracts\Catalogue\PreparedDigitalOffers;
 use App\Contracts\Catalogue\PurchaseMode;
+use Illuminate\Support\Facades\DB;
 use Modules\Catalogue\Models\Offer;
 use Modules\Catalogue\Models\OfferPurchasePolicy;
 use Modules\Catalogue\Services\DigitalPolicyTerms;
@@ -19,10 +20,23 @@ final class ApprovedDigitalOffers implements PreparedDigitalOffers
 
     public function find(int $organizationId, string $publicCode, string $currency, string $on): ?PreparedDigitalOffer
     {
+        return $this->resolve($organizationId, $publicCode, $currency, $on, false);
+    }
+
+    public function lock(int $organizationId, string $publicCode, string $currency, string $on): ?PreparedDigitalOffer
+    {
+        abort_unless(DB::transactionLevel() > 0, 500);
+
+        return $this->resolve($organizationId, $publicCode, $currency, $on, true);
+    }
+
+    private function resolve(int $organizationId, string $publicCode, string $currency, string $on, bool $lock): ?PreparedDigitalOffer
+    {
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/D', $on)) {
             return null;
         }
-        $offers = Offer::query()->where('organization_id', $organizationId)->whereRaw(PublicOfferCode::SQL.' = ?', [$publicCode])->limit(2)->get();
+        $query = Offer::query()->where('organization_id', $organizationId)->whereRaw(PublicOfferCode::SQL.' = ?', [$publicCode])->limit(2);
+        $offers = ($lock ? $query->lockForUpdate() : $query)->get();
         if ($offers->count() !== 1) {
             return null;
         }
@@ -41,7 +55,9 @@ final class ApprovedDigitalOffers implements PreparedDigitalOffers
             || bccomp($total, '0', 4) <= 0 || PurchasePolicyTerms::currencyScale($currency) !== (int) $terms['minor_units']) {
             return null;
         }
-        $seller = $this->entities->find($organizationId, (int) $terms['seller_id']);
+        $seller = $lock
+            ? $this->entities->lock($organizationId, (int) $terms['seller_id'])
+            : $this->entities->find($organizationId, (int) $terms['seller_id']);
         if ($seller === null || $seller->status !== 'active' || $seller->currency !== $currency) {
             return null;
         }

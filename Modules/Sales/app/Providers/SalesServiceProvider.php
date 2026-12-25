@@ -3,6 +3,7 @@
 namespace Modules\Sales\Providers;
 
 use App\Contracts\Delivery\AcceptedScope;
+use App\Contracts\Sales\AcceptedDigitalOrders;
 use App\Contracts\Sales\AcceptedOrderChoices;
 use App\Contracts\Sales\AcceptedOrders;
 use App\Contracts\Sales\CampaignAttribution;
@@ -10,18 +11,21 @@ use App\Contracts\Sales\ClientAccounts;
 use App\Contracts\Sales\ClientContacts;
 use App\Contracts\Sales\ClientCorrespondence;
 use App\Contracts\Sales\DealJourneys;
+use App\Contracts\Sales\DigitalOrderAcceptance;
 use App\Contracts\Sales\EnquiryIntake;
 use App\Contracts\Sales\PageEnquiryAttribution;
 use App\Contracts\Sales\PipelineSummary;
 use App\Contracts\Sales\QuotedWork;
 use App\Contracts\Sales\SalesFigures;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Modules\Sales\Actions\AcceptVerifiedDigitalOrder;
 use Modules\Sales\Models\Contract;
 use Modules\Sales\Models\Opportunity;
 use Modules\Sales\Models\Proposal;
 use Modules\Sales\Services\Contracts\ContractScope;
 use Modules\Sales\Services\Contracts\EnquiryCampaignAttribution;
 use Modules\Sales\Services\Contracts\ProposalQuotedWork;
+use Modules\Sales\Services\Contracts\SalesAcceptedDigitalOrders;
 use Modules\Sales\Services\Contracts\SalesAcceptedOrderChoices;
 use Modules\Sales\Services\Contracts\SalesAcceptedOrders;
 use Modules\Sales\Services\Contracts\SalesClientAccounts;
@@ -45,6 +49,8 @@ class SalesServiceProvider extends ModuleServiceProvider
         AcceptedScope::class => ContractScope::class,
         AcceptedOrders::class => SalesAcceptedOrders::class,
         AcceptedOrderChoices::class => SalesAcceptedOrderChoices::class,
+        AcceptedDigitalOrders::class => SalesAcceptedDigitalOrders::class,
+        DigitalOrderAcceptance::class => AcceptVerifiedDigitalOrder::class,
         ClientAccounts::class => SalesClientAccounts::class,
         ClientContacts::class => SalesClientContacts::class,
         ClientCorrespondence::class => SalesClientCorrespondence::class,
