@@ -39,3 +39,27 @@ it('keeps the brief through discovery, draft, sharing and decline', function () 
     post($target.'/decline', ['reason' => 'Later'])->assertRedirect()->assertSessionHasNoErrors();
     expect($proposal->refresh()->status)->toBe('rejected');
 });
+
+it('closes a new enquiry with a reason, preserves history and clears active follow-up', function () {
+    $user = User::factory()->create();
+    $org = app(OrganizationProvisioning::class)->bootstrap($user, 'Close Studio', 'close-studio');
+    $owner = Membership::query()->where('organization_id', $org->id)->sole();
+    actingAs($user);
+    $url = '/work/close-studio/sales';
+    post($url.'/leads', ['name' => 'Lou', 'organisation' => 'Academy', 'preferred' => 'email', 'contact' => 'lou@example.com', 'objective' => 'New identity', 'service' => 'identity', 'goal' => 'launch', 'timeframe' => 'soon', 'source' => 'Direct', 'owner_id' => $owner->id])->assertSessionHasNoErrors();
+    $enquiry = Enquiry::query()->sole();
+    $lead = $url.'/leads/e'.$enquiry->id;
+    post($lead.'/next-step', ['owner_id' => $owner->id, 'stage' => 'New', 'next_action' => 'Review', 'follow_up' => '2027-01-05'])->assertSessionHasNoErrors();
+    post($lead.'/close', ['reason' => 'invalid'])->assertSessionHasErrors('reason');
+    expect($enquiry->refresh()->status)->toBe('new');
+    post($lead.'/close', ['reason' => 'not_fit', 'note' => 'Outside our service area'])->assertSessionHasNoErrors();
+    expect($enquiry->refresh()->status)->toBe('lost')
+        ->and($enquiry->follow_up_on)->toBeNull()
+        ->and($enquiry->next_action)->toBeNull();
+    $activity = \Modules\Sales\Models\Activity::query()->where('enquiry_id', $enquiry->id)->where('kind', 'Closure')->sole();
+    expect($activity->body)->toContain('Outside our service area');
+    post($lead.'/close', ['reason' => 'client_declined'])->assertSessionHasErrors('stage');
+    post($lead.'/stage', ['stage' => 'New'])->assertSessionHasNoErrors();
+    expect($enquiry->refresh()->status)->toBe('new');
+    expect($activity->fresh())->not->toBeNull();
+});

@@ -26,6 +26,13 @@ final class LeadWorkflow
 {
     public const array STAGES = ['New', 'Discovery', 'Proposal', 'Won', 'Lost'];
 
+    public const array CLOSURE_REASONS = [
+        'not_fit' => 'Our decline / not a fit',
+        'client_declined' => 'Client declined',
+        'withdrawn' => 'Withdrawn or no response',
+        'other' => 'Duplicate / other',
+    ];
+
     public function __construct(
         private readonly EnsureDefaultPipeline $ensurePipeline,
         private readonly ConvertEnquiryToOpportunity $convert,
@@ -143,6 +150,35 @@ final class LeadWorkflow
         }
 
         return $this->moveStage->handle($organization, $actor, $lead, $this->stageFor($organization, $lane)->id);
+    }
+
+    /** Close an undecided lead without altering its proposal or contract. */
+    public function close(Organization $organization, Membership $actor, Enquiry|Opportunity $lead, string $reason, ?string $note): void
+    {
+        DB::transaction(function () use ($organization, $actor, $lead, $reason, $note): void {
+            $locked = ($lead instanceof Enquiry ? Enquiry::query() : Opportunity::query())
+                ->where('organization_id', $organization->id)->whereKey($lead->id)->lockForUpdate()->firstOrFail();
+            $from = $locked instanceof Enquiry
+                ? ($locked->status === 'new' ? 'New' : 'Lost')
+                : PipelineStage::query()->where('organization_id', $organization->id)->whereKey($locked->stage_id)->value('name');
+            if (! in_array($from, ['New', 'Discovery', 'Proposal'], true)) {
+                throw ValidationException::withMessages(['stage' => 'Only open enquiries can be closed.']);
+            }
+
+            $this->moveTo($organization, $actor, $locked, 'Lost');
+            if ($locked instanceof Enquiry) {
+                $locked->forceFill(['next_action' => null, 'follow_up_on' => null])->save();
+            } else {
+                FollowUp::query()->where('organization_id', $organization->id)
+                    ->where('opportunity_id', $locked->id)->whereNull('completed_at')
+                    ->update(['completed_at' => now(), 'outcome' => 'Closed with enquiry', 'updated_at' => now()]);
+            }
+            $this->log($organization, $actor, $locked, 'Closure', 'Closed from '.$from.' · '.self::CLOSURE_REASONS[$reason].($note ? "\n".$note : ''));
+            $this->audit->record($organization, $actor, 'sales.lead.closed', $locked instanceof Enquiry ? 'enquiry' : 'opportunity', $locked->id, [
+                'from_stage' => $from,
+                'reason' => $reason,
+            ]);
+        });
     }
 
     /** Stage, owner, next action and follow-up date, as saved from the lead's Next step panel. */

@@ -48,6 +48,7 @@ Route::middleware(['auth', 'verified', 'org.member'])
         Route::post('/leads/bulk', [LeadController::class, 'bulk'])->name('leads.bulk');
         Route::post('/leads/{lead}/brief', [LeadController::class, 'updateBrief'])->where('lead', '[eo][0-9]+')->name('leads.brief');
         Route::post('/leads/{lead}/stage', [LeadController::class, 'stage'])->where('lead', '[eo][0-9]+')->name('leads.stage');
+        Route::post('/leads/{lead}/close', [LeadController::class, 'close'])->where('lead', '[eo][0-9]+')->name('leads.close');
         Route::post('/leads/{lead}/next-step', [LeadController::class, 'nextStep'])->where('lead', '[eo][0-9]+')->name('leads.next-step');
         Route::post('/leads/{lead}/activities', [LeadController::class, 'activity'])->where('lead', '[eo][0-9]+')->name('leads.activities');
         Route::post('/leads/{lead}/proposals', [LeadController::class, 'storeProposal'])->where('lead', '[eo][0-9]+')->name('leads.proposals');

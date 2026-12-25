@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import {
     ChevronLeft,
@@ -13,6 +14,7 @@ import { EnquiryForm } from './directory';
 import {
     Avatar,
     Badge,
+    Dialog,
     channels,
     current,
     draftNote,
@@ -139,7 +141,11 @@ function AccountProgress({ c, l }: { c: Ctx; l: Lead }) {
 
 export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
     const formatter = useFormat();
-    const [modal, setModal] = useState<'edit' | 'repeat' | ''>('');
+    const { t } = useT();
+    const [modal, setModal] = useState<'edit' | 'repeat' | 'close' | ''>('');
+    const [closeReason, setCloseReason] = useState('');
+    const [closeNote, setCloseNote] = useState('');
+    const [closeError, setCloseError] = useState('');
     const quotes = versions(c, l);
     const linked = c.leads.filter(
         (x) => keyFor(x) === keyFor(l) && x.id !== l.id,
@@ -149,6 +155,20 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
     );
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
+    function closeLead(e: FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+        setSaving(true);
+        setCloseError('');
+        c.post(
+            '/leads/' + l.id + '/close',
+            { reason: closeReason, note: closeNote },
+            (ok, err) => {
+                setSaving(false);
+                if (ok) setModal('');
+                else setCloseError(err);
+            },
+        );
+    }
     function saveNext(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
@@ -222,6 +242,14 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                         <MessageSquare />
                         Messages
                     </button>
+                    {c.canManage && isOpen(l) && (
+                        <button
+                            className="sales-btn sales-close-action"
+                            onClick={() => setModal('close')}
+                        >
+                            {t('Close enquiry')}
+                        </button>
+                    )}
                     {l.projectId ? (
                         <button
                             className="sales-btn sales-primary"
@@ -402,7 +430,7 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                             </div>
                         )}
                     </section>
-                    {l.stage !== 'Won' && c.canManage && (
+                    {isOpen(l) && c.canManage && (
                         <section className="sales-panel">
                             <h3>Next step</h3>
                             <form
@@ -418,14 +446,11 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                                 <label>
                                     Stage
                                     <select name="stage" defaultValue={l.stage}>
-                                        {[
-                                            'New',
-                                            'Discovery',
-                                            'Proposal',
-                                            'Lost',
-                                        ].map((v) => (
-                                            <option key={v}>{v}</option>
-                                        ))}
+                                        {['New', 'Discovery', 'Proposal'].map(
+                                            (v) => (
+                                                <option key={v}>{v}</option>
+                                            ),
+                                        )}
                                     </select>
                                 </label>
                                 <label>
@@ -473,7 +498,107 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                     )}
                 </div>
             </div>
-            {modal && (
+            {c.canManage && l.stage === 'Lost' && (
+                <section className="sales-panel">
+                    <h3>{t('Closed enquiry')}</h3>
+                    <button
+                        className="sales-btn"
+                        disabled={saving}
+                        onClick={() => {
+                            setSaving(true);
+                            c.post(
+                                '/leads/' + l.id + '/stage',
+                                { stage: 'New' },
+                                (ok, err) => {
+                                    setSaving(false);
+                                    setError(ok ? '' : err);
+                                },
+                            );
+                        }}
+                    >
+                        {t('Reopen enquiry')}
+                    </button>
+                    {error && <p role="alert">{error}</p>}
+                </section>
+            )}
+            {modal === 'close' && (
+                <Dialog
+                    label={t('Close enquiry')}
+                    closeLabel={t('Close')}
+                    close={() => {
+                        if (!saving) setModal('');
+                    }}
+                >
+                    <form
+                        className="sales-stack sales-close-form"
+                        onSubmit={closeLead}
+                    >
+                        <p>
+                            <strong>{title(l)}</strong> ·{' '}
+                            <Badge value={l.stage} label={t(l.stage)} /> →{' '}
+                            <Badge value="Lost" label={t('Lost')} />
+                        </p>
+                        <p className="sales-help">
+                            {t(
+                                'Keep the enquiry’s history and close active follow-up.',
+                            )}
+                        </p>
+                        <label>
+                            {t('Reason')}
+                            <select
+                                required
+                                value={closeReason}
+                                onChange={(e) => setCloseReason(e.target.value)}
+                            >
+                                <option value="">{t('Select a reason')}</option>
+                                <option value="not_fit">
+                                    {t('Our decline / not a fit')}
+                                </option>
+                                <option value="client_declined">
+                                    {t('Client declined')}
+                                </option>
+                                <option value="withdrawn">
+                                    {t('Withdrawn or no response')}
+                                </option>
+                                <option value="other">
+                                    {t('Duplicate / other')}
+                                </option>
+                            </select>
+                        </label>
+                        <label>
+                            {t('Internal note (optional)')}
+                            <textarea
+                                rows={3}
+                                maxLength={1200}
+                                value={closeNote}
+                                onChange={(e) => setCloseNote(e.target.value)}
+                            />
+                        </label>
+                        {closeError && (
+                            <p role="alert" className="sales-warn">
+                                {closeError}
+                            </p>
+                        )}
+                        <div className="sales-end">
+                            <button
+                                type="button"
+                                className="sales-btn"
+                                disabled={saving}
+                                onClick={() => setModal('')}
+                            >
+                                {t('Cancel')}
+                            </button>
+                            <button
+                                className="sales-btn sales-close-action"
+                                disabled={saving || !closeReason}
+                            >
+                                {t('Close enquiry')}
+                            </button>
+                        </div>
+                    </form>
+                </Dialog>
+            )}
+            {(modal === 'edit' || modal === 'repeat') && (
                 <EnquiryForm
                     c={c}
                     lead={l}

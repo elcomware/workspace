@@ -204,7 +204,7 @@ async function duplicateAdvisory(
     return result.matches;
 }
 
-function ImportProspects({
+export function ImportProspects({
     c,
     close,
     done,
@@ -995,7 +995,7 @@ function PipelineTable({
                     key: 'stage',
                     label: t('Stage'),
                     value: (l) => (l.contactOnly ? 'Contact' : l.stage),
-                    filter: true,
+                    filter: contacts,
                     facetLabel: (value) => t(salesStageLabel(value)),
                     render: (l) =>
                         l.contactOnly ? (
@@ -1206,7 +1206,11 @@ export function Directory({ c }: { c: Ctx }) {
     const visible = c.leads.filter(
         (l) =>
             (!owner || String(l.owner) === owner) &&
-            (!stage || stage === l.stage) &&
+            (list
+                ? stage
+                    ? stage === l.stage
+                    : l.stage !== 'Lost'
+                : l.stage !== 'Lost') &&
             (!due || (isOpen(l) && l.followUp && l.followUp <= today())) &&
             matched(
                 find,
@@ -1245,8 +1249,7 @@ export function Directory({ c }: { c: Ctx }) {
         String(c.currentMemberId),
         records.filter((l) => l.stage !== 'Lost'),
     );
-    const active = records.filter(isOpen);
-    const lost = records.filter((l) => l.stage === 'Lost').length;
+    const active = c.leads.filter(isOpen);
     const pipelineTotals = new Map<string, number>();
     if (!contacts) {
         for (const lead of active) {
@@ -1268,7 +1271,7 @@ export function Directory({ c }: { c: Ctx }) {
         : visible
               .filter(needsFollowUp)
               .sort((a, b) => a.followUp.localeCompare(b.followUp));
-    const won = contacts ? 0 : records.filter((l) => l.stage === 'Won').length;
+    const won = contacts ? 0 : c.leads.filter((l) => l.stage === 'Won').length;
     const reset = () => {
         setFind('');
         setOwner('');
@@ -1330,9 +1333,7 @@ export function Directory({ c }: { c: Ctx }) {
                             <span className="v-icon-tile">
                                 <Handshake size={22} aria-hidden="true" />
                             </span>
-                            <h1 className="ws-overview-title">
-                                {t('Sales pipeline')}
-                            </h1>
+                            <h1 className="sr-only">{t('Sales pipeline')}</h1>
                             <HelpTip label={t('Sales stages')}>
                                 {t(
                                     'Open an enquiry to edit its stage. When the client accepts a shared proposal, the enquiry moves to Won and its contract is signed.',
@@ -1364,6 +1365,7 @@ export function Directory({ c }: { c: Ctx }) {
                                 }}
                             >
                                 <Columns3 />
+                                {t('Board')}
                             </button>
                             <button
                                 className="sales-icon"
@@ -1372,6 +1374,7 @@ export function Directory({ c }: { c: Ctx }) {
                                 onClick={() => setList(true)}
                             >
                                 <List />
+                                {t('List')}
                             </button>
                         </div>
                     )}
@@ -1385,7 +1388,7 @@ export function Directory({ c }: { c: Ctx }) {
                                 <Upload />
                                 <span>{t('Import prospects')}</span>
                             </button>
-                            {(contacts || c.leads.length > 0) && (
+                            {
                                 <button
                                     className="sales-btn sales-primary"
                                     onClick={() => setAdded(true)}
@@ -1397,7 +1400,7 @@ export function Directory({ c }: { c: Ctx }) {
                                             : 'New enquiry',
                                     )}
                                 </button>
-                            )}
+                            }
                         </>
                     )}
                 </div>
@@ -1409,8 +1412,8 @@ export function Directory({ c }: { c: Ctx }) {
                             {
                                 label: t('Follow-ups due'),
                                 icon: CalendarDays,
-                                values: [formatter.number(dueInView.length)],
-                                tone: dueInView.length ? 'tone-warning' : '',
+                                values: [formatter.number(dueCount)],
+                                tone: dueCount ? 'tone-warning' : '',
                             },
                             {
                                 label: t('Open enquiries'),
@@ -1496,7 +1499,7 @@ export function Directory({ c }: { c: Ctx }) {
                     )}
                 </div>
             )}
-            {!(contacts || list) && (
+            {!contacts && (
                 <div className="sales-toolbar">
                     <label className="sales-search">
                         <Search />
@@ -1527,7 +1530,22 @@ export function Directory({ c }: { c: Ctx }) {
                             count: formatter.number(dueCount),
                         })}
                     </button>
-                    {cards.switcher}
+                    {!list && cards.switcher}
+                    {list && (
+                        <select
+                            className="sales-select"
+                            aria-label={t('Filter by stage')}
+                            value={stage}
+                            onChange={(e) => setStage(e.target.value)}
+                        >
+                            <option value="">{t('All active and won')}</option>
+                            {[...lanes, 'Lost' as const].map((value) => (
+                                <option key={value} value={value}>
+                                    {t(salesStageLabel(value))}
+                                </option>
+                            ))}
+                        </select>
+                    )}
                 </div>
             )}
             {message && (
@@ -1535,7 +1553,7 @@ export function Directory({ c }: { c: Ctx }) {
                     {message}
                 </p>
             )}
-            {!contacts && records.length === 0 ? (
+            {!contacts && !list && records.length === 0 ? (
                 <div className="sales-empty" data-workspace="sales">
                     <span className="v-icon-tile">
                         {c.leads.length ? (
@@ -1778,21 +1796,6 @@ export function Directory({ c }: { c: Ctx }) {
                             );
                         })}
                     </div>
-                    {lost > 0 && (
-                        <div className="sales-foot">
-                            <button
-                                className="sales-link"
-                                onClick={() => {
-                                    setList(true);
-                                    setStage('Lost');
-                                }}
-                            >
-                                {t('Lost enquiries (:count)', {
-                                    count: formatter.number(lost),
-                                })}
-                            </button>
-                        </div>
-                    )}
                 </>
             )}
             {!contacts && !!c.leads.length && <SourceReport c={c} />}
