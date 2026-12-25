@@ -2,6 +2,7 @@
 
 namespace Modules\Learning\Services;
 
+use App\Contracts\Calendar\CalendarWindow;
 use App\Contracts\Learning\ClientLearning;
 use App\Contracts\Media\MediaAssets;
 use App\Models\User;
@@ -17,11 +18,21 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final readonly class LearningPlayer implements ClientLearning
 {
-    public function __construct(private LearnerAccess $access, private MediaAssets $media, private CompletionEvidence $completion, private CredentialDirectory $credentials, private LearningTranscript $transcripts) {}
+    public function __construct(private LearnerAccess $access, private MediaAssets $media, private CompletionEvidence $completion, private CredentialDirectory $credentials, private LearningTranscript $transcripts, private LearningAgenda $agenda) {}
 
     public function available(User $user): bool
     {
         return $user->hasVerifiedEmail() && LearningRegistration::query()->where('user_id', $user->id)->exists();
+    }
+
+    public function agenda(User $user, CalendarWindow $window, string $timezone): array
+    {
+        return $this->agenda->load($user, $window, $timezone);
+    }
+
+    public function session(User $user, int $grantId, int $sessionId): ?array
+    {
+        return $this->agenda->session($user, $grantId, $sessionId);
     }
 
     public function page(User $user, int $page): array

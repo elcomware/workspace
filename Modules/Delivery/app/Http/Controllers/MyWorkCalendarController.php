@@ -5,13 +5,11 @@ namespace Modules\Delivery\Http\Controllers;
 use App\Contracts\Access\AccessControl;
 use App\Contracts\Calendar\CalendarEntry;
 use App\Contracts\Calendar\CalendarKind;
-use App\Contracts\Calendar\CalendarWindow;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\CalendarPageToken;
+use App\Support\CalendarPeriod;
 use App\Support\WorkspaceCalendar;
-use DateTimeImmutable;
-use DateTimeZone;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -35,26 +33,8 @@ final class MyWorkCalendarController
                 || ($token !== null && (! is_string($token) || strlen($token) > 2048))) {
                 throw new InvalidArgumentException;
             }
-            if ($anchor < '1900-01-01' || $anchor > '2100-12-31') {
-                throw new InvalidArgumentException;
-            }
-            new CalendarWindow($anchor, $anchor);
-            $day = new DateTimeImmutable($anchor, new DateTimeZone('UTC'));
-            $month = $day->modify('first day of this month');
-            $start = match ($view) {
-                'month' => $month->modify('monday this week'),
-                'week' => $day->modify('monday this week'),
-                default => $day,
-            };
-            $days = match ($view) {
-                'month' => 42,
-                'week' => 7,
-                'day' => 1,
-                default => 14,
-            };
-            $window = new CalendarWindow($start->format('Y-m-d'), $start->modify('+'.($days - 1).' days')->format('Y-m-d'));
-            $before = ($view === 'month' ? $month->modify('-1 month') : $day->modify('-'.$days.' days'))->format('Y-m-d');
-            $after = ($view === 'month' ? $month->modify('+1 month') : $day->modify('+'.$days.' days'))->format('Y-m-d');
+            $period = CalendarPeriod::resolve($anchor, $view);
+            $window = $period->window;
             $cursor = $token === null ? null : $tokens->decode($token, $user->id, $organization->id, $member->id, $window, $view, $anchor);
             $result = $calendar->read($user, $organization, $window, $cursor);
         } catch (InvalidArgumentException) {
@@ -67,8 +47,8 @@ final class MyWorkCalendarController
             'organization' => ['name' => $organization->name, 'slug' => $organization->slug],
             'today' => $today, 'anchor' => $anchor, 'view' => $view,
             'first' => $window->first, 'last' => $window->last,
-            'previous' => $before >= '1900-01-01' ? $before : null,
-            'next' => $after <= '2100-12-31' ? $after : null,
+            'previous' => $period->previous,
+            'next' => $period->next,
             'entries' => array_map(self::entry(...), $result->entries),
             'googleCalendarAvailable' => Route::has(['integrations.connections.google-calendar.status', 'integrations.connections.google-calendar.connect', 'integrations.connections.google-calendar.disconnect', 'integrations.connections.google-calendar.provision', 'integrations.connections.google-calendar.occurrences.status', 'integrations.connections.google-calendar.occurrences.share']),
             'paged' => $cursor !== null,

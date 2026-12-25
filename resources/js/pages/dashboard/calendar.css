@@ -514,3 +514,7 @@ html .ws-root .ws-main .mc-mini-month .v-button {
 .mc-time-slot[data-short] .mc-event.v-button {
     align-items: center;
 }
+
+.mc-learning {
+    --mc-tone: var(--chart-2);
+}

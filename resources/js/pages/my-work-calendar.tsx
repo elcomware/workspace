@@ -17,6 +17,7 @@ import {
     List,
     Megaphone,
     Target,
+    GraduationCap,
 } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import {
@@ -57,8 +58,15 @@ const kinds = {
     delivery: { label: 'Assigned task', icon: Flag },
     goal: { label: 'Objective', icon: Target },
     marketing: { label: 'Campaign', icon: Megaphone },
+    learning: { label: 'Learning session', icon: GraduationCap },
 };
-const kindKeys: CalendarKind[] = ['personal', 'delivery', 'goal', 'marketing'];
+const kindKeys: CalendarKind[] = [
+    'personal',
+    'delivery',
+    'goal',
+    'marketing',
+    'learning',
+];
 const civil = (date: string) => new Date(date + 'T12:00:00Z');
 function windowDays(first: string, last: string) {
     const days: string[] = [];
@@ -168,6 +176,9 @@ export default function MyWorkCalendar(props: Props) {
                     year: 'numeric',
                 });
     const partial = props.paged || !!props.nextPageToken;
+    const timedHeading = props.entries.some((e) => e.kind === 'learning')
+        ? 'Timed work and sessions'
+        : 'Timed personal tasks';
     const timing = (entry: CalendarEntry) => timedLabel(entry, fmt.locale);
     function entryMeta(entry: CalendarEntry) {
         const time = timing(entry);
@@ -583,7 +594,7 @@ export default function MyWorkCalendar(props: Props) {
                                             title={
                                                 <span className="mc-heading">
                                                     <Clock size={16} />
-                                                    {t('Timed personal tasks')}
+                                                    {t(timedHeading)}
                                                 </span>
                                             }
                                             actions={
@@ -612,9 +623,7 @@ export default function MyWorkCalendar(props: Props) {
                                                 className="mc-time-grid"
                                                 role="region"
                                                 tabIndex={0}
-                                                aria-label={t(
-                                                    'Timed personal tasks',
-                                                )}
+                                                aria-label={t(timedHeading)}
                                                 style={{
                                                     gridTemplateColumns:
                                                         'var(--mc-clock) repeat(' +

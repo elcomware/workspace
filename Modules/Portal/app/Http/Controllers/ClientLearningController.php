@@ -5,10 +5,13 @@ namespace Modules\Portal\Http\Controllers;
 use App\Contracts\Learning\ClientLearning;
 use App\Contracts\Portal\ClientLanding;
 use App\Models\User;
+use App\Support\CalendarPeriod;
 use App\Support\PublicCommerce;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Inertia\Inertia;
+use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\Response;
 
 final readonly class ClientLearningController
@@ -22,6 +25,70 @@ final readonly class ClientLearningController
         abort_unless($learning->available($user), 404);
 
         return $this->render($request, $user, $landing, 'portal/learning-home', ['learning' => $learning->page($user, $page)]);
+    }
+
+    public function calendar(Request $request, ClientLearning $learning, ClientLanding $landing): Response
+    {
+        $user = $this->user($request);
+        abort_unless($learning->available($user), 404);
+        try {
+            $timezone = $request->query('timezone', $user->timezone);
+            $view = $request->query('view', 'month');
+            if (! is_string($timezone) || ! in_array($timezone, \DateTimeZone::listIdentifiers(\DateTimeZone::ALL_WITH_BC), true) || ! is_string($view)) {
+                throw new InvalidArgumentException;
+            }
+            $today = now($timezone)->toDateString();
+            $anchor = $request->query('anchor', $today);
+            if (! is_string($anchor)) {
+                throw new InvalidArgumentException;
+            }
+            $period = CalendarPeriod::resolve($anchor, $view);
+        } catch (InvalidArgumentException) {
+            return response(__('Choose a valid calendar date or view.'), 422, self::HEADERS);
+        }
+        $agenda = $learning->agenda($user, $period->window, $timezone);
+        $projects = $landing->projects($user->id);
+        $entries = $agenda['entries'];
+        foreach ($projects as $project) {
+            if ($project->due === null || $project->stage === 'Complete' || ! $period->window->contains($project->due)) {
+                continue;
+            }
+            $entries[] = ['key' => 'project-'.$project->url, 'kind' => 'delivery', 'date' => $project->due, 'title' => $project->name, 'course' => null, 'timezone' => null, 'startUtc' => null, 'endUtc' => null, 'deadlineUtc' => null, 'href' => $project->url, 'status' => 'pending', 'mode' => null, 'icsHref' => null];
+        }
+        usort($entries, fn ($a, $b) => [$a['date'], $a['startUtc'] ?? $a['deadlineUtc'] ?? '', $a['key']] <=> [$b['date'], $b['startUtc'] ?? $b['deadlineUtc'] ?? '', $b['key']]);
+        $response = Inertia::render('portal/learning-calendar', ['calendar' => ['today' => $today, 'anchor' => $anchor, 'view' => $view, 'timezone' => $timezone, 'first' => $period->window->first, 'last' => $period->window->last, 'previous' => $period->previous, 'next' => $period->next, 'entries' => $entries, 'truncated' => $agenda['truncated']], 'projects' => $projects, 'commerceOrdersUrl' => PublicCommerce::ordersUrl($user)])->toResponse($request);
+        $response->headers->add(self::HEADERS);
+
+        return $response;
+    }
+
+    public function session(Request $request, string $grant, string $session, ClientLearning $learning, ClientLanding $landing): Response
+    {
+        $user = $this->user($request);
+        $row = $learning->session($user, (int) $grant, (int) $session);
+        abort_if($row === null, 404);
+
+        return $this->render($request, $user, $landing, 'portal/learning-session', ['session' => $row]);
+    }
+
+    public function ics(Request $request, string $grant, string $session, ClientLearning $learning): Response
+    {
+        $row = $learning->session($this->user($request), (int) $grant, (int) $session);
+        abort_if($row === null || $row['state'] !== 'scheduled', 404);
+        $escape = fn (string $value) => str_replace(['\\', ';', ',', "\r\n", "\r", "\n"], ['\\\\', '\\;', '\\,', '\\n', '\\n', '\\n'], $value);
+        $lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Elcomware//Learning//EN', 'BEGIN:VEVENT', 'UID:learning-'.$row['id'].'-'.$row['grantId'].'@elcomware.com', 'DTSTAMP:'.gmdate('Ymd\THis\Z'), 'DTSTART:'.Carbon::parse($row['startsAt'])->utc()->format('Ymd\THis\Z'), 'DTEND:'.Carbon::parse($row['endsAt'])->utc()->format('Ymd\THis\Z'), 'SUMMARY:'.$escape($row['title']), 'END:VEVENT', 'END:VCALENDAR'];
+
+        $folded = [];
+        foreach ($lines as $line) {
+            while (strlen($line) > 75) {
+                $chunk = mb_strcut($line, 0, 75, 'UTF-8');
+                $folded[] = $chunk;
+                $line = ' '.substr($line, strlen($chunk));
+            }
+            $folded[] = $line;
+        }
+
+        return response(implode("\r\n", $folded)."\r\n", 200, self::HEADERS + ['Content-Type' => 'text/calendar; charset=utf-8', 'Content-Disposition' => 'attachment; filename="learning-session-'.$row['id'].'.ics"']);
     }
 
     public function show(Request $request, string $grant, ClientLearning $learning, ClientLanding $landing): Response
