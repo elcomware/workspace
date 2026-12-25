@@ -49,3 +49,27 @@
         padding: 0.65rem;
     }
 }
+
+/* Only the contextual automatic checkout configuration and review dialogs. */
+dialog.fr-review-dialog:has(.fr-auto-policy-form) {
+    padding: 0.85rem;
+}
+.fr-auto-policy-form .fr-review-fieldline {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+}
+.fr-auto-policy-form .fr-review-fieldline > * {
+    min-width: 0;
+}
+@media (max-width: 540px) {
+    .fr-auto-policy-form .fr-review-evidence > div {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+        gap: 0.45rem;
+        padding-block: 0.3rem;
+        font-size: var(--fs-sm);
+    }
+    .fr-auto-policy-form .fr-review-evidence dd {
+        text-align: end;
+    }
+}
