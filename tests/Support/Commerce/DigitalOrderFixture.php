@@ -53,7 +53,7 @@ final class DigitalOrderFixture
         $offer = app(SaveOfferEntry::class)->handle($org, $actor, null, ['service' => 'technology', 'price' => 999, 'en' => ['title' => 'Synthetic template'], 'fr' => ['title' => 'Modèle test']], 'publish');
         $seller = app(LegalEntities::class)->primary($org->id);
         $draft = app(SavePurchasePolicyDraft::class)->handle($org, $actor, $offer, [
-            'mode' => 'digital', 'fulfilment' => 'template', 'seller_id' => $seller?->id, 'currency' => 'XOF', 'minor_units' => 0,
+            'mode' => 'digital', 'fulfilment' => 'template', 'access_window' => 'non_expiring', 'seller_id' => $seller?->id, 'currency' => 'XOF', 'minor_units' => 0,
             'net' => '1200', 'tax_rate' => $taxRate, 'tax_policy' => 'Synthetic test only', 'terms_version' => 'test-1',
             'scope_en' => 'One reviewed file', 'scope_fr' => 'Un fichier validé', 'terms_en' => 'Terms', 'terms_fr' => 'Conditions',
             'effective_from' => now()->subDay()->toDateString(), 'effective_to' => now()->addDay()->toDateString(), 'release_id' => $release->id,

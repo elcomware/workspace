@@ -46,7 +46,7 @@ final class ProviderClearingPolicyVersions
             $this->noOverlap($scope, $from, $to);
             $reviewer = Membership::query()->where('organization_id', $org->id)->whereKey($reviewerId)->first();
             if ($reviewer === null || $reviewer->user_id === $actor->user_id
-                || ! in_array($reviewerId, array_column($this->approvals->configurationReviewers($org->id, $actor->user_id, $actor->user_id), 'id'), true)) {
+                || ! in_array($reviewerId, array_column($this->approvals->configurationReviewers($org->id, $actor->user_id, $actor->user_id, onlyId: $reviewerId), 'id'), true)) {
                 $this->invalid();
             }
             $this->access->lockGlobalPermission($org, $reviewer, 'finance.manage');

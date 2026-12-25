@@ -108,7 +108,7 @@ final class FinanceSection
                 $org, $entity->id, $today, $entity->fiscalYearStartMonth, $entity->currency,
                 in_array('finance.manage', $permissions, true) || in_array('access.manage', $permissions, true),
             ),
-            'banking' => $this->banking->forEntity(
+            'banking' => $requestedView === 'provider-clearing' ? ['bankingView' => 'provider-clearing'] : $this->banking->forEntity(
                 $org, $entity->id, $today,
                 in_array('finance.manage', $permissions, true) || in_array('access.manage', $permissions, true) ? $entity->currency : null,
                 $entity->currency,
