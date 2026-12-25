@@ -63,6 +63,17 @@ final readonly class CheckoutLookupKey
         return hash_hmac('sha256', "workspace:hosted-checkout:capture:v1\0".$scope, $this->key);
     }
 
+    /** Keyed binding prevents an encrypted hosted URL being transposed between sessions. */
+    public function urlBinding(#[\SensitiveParameter] CheckoutIdentity $identity, #[\SensitiveParameter] string $url): ?string
+    {
+        $identityDigest = $this->digest($identity);
+        if ($identityDigest === null || $url === '' || strlen($url) > 4096) {
+            return null;
+        }
+
+        return hash_hmac('sha256', "workspace:hosted-checkout:browser-destination:v1\0".$identityDigest."\0".$url, $this->key);
+    }
+
     /** @return array<string,mixed> */
     public function __serialize(): array
     {

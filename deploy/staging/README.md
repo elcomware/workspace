@@ -233,6 +233,10 @@ Verify an eligible synthetic recurrence is scheduled, processed by the default
 worker and not duplicated after restart. Do not start a personal-calendar worker
 or enable any provider during this isolated rehearsal.
 
+### Commerce queue (separate, disabled by default)
+
+The ordinary isolated rehearsal keeps all commerce/provider switches disabled. Only after the exact reviewed release includes the transactional PostgreSQL checkout connection and the approved sandbox journey is ready, run the dedicated opt-in worker alongside the existing Redis default/mail workers. See [Commerce worker and activation checklist](../production/COMMERCE-READINESS.md). This does not change the staging guard, private networks, mail sink or scheduler restrictions.
+
 ## 4. Native Linux mode
 
 Extract the same archive into a **new** root-owned read-only release directory

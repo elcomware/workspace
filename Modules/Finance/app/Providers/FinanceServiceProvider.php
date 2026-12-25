@@ -3,6 +3,7 @@
 namespace Modules\Finance\Providers;
 
 use App\Contracts\Calendar\AccountingYearEvidence;
+use App\Contracts\Commerce\BuyerCheckout;
 use App\Contracts\Commerce\ProviderCaptureCompletion;
 use App\Contracts\Commerce\VerifiedProviderCaptures;
 use App\Contracts\Finance\BillingLedger;
@@ -26,6 +27,7 @@ use Modules\Finance\Services\Contracts\ApprovedProviderClearingPolicies;
 use Modules\Finance\Services\Contracts\ApprovedReceivingInstructions;
 use Modules\Finance\Services\Contracts\FinanceAccountingYearEvidence;
 use Modules\Finance\Services\Contracts\FinanceBillingLedger;
+use Modules\Finance\Services\Contracts\FinanceBuyerCheckout;
 use Modules\Finance\Services\Contracts\FinanceMediaSpace;
 use Modules\Finance\Services\Contracts\FinanceMonetaryEvidence;
 use Modules\Finance\Services\Contracts\FinanceOrderAccessHolds;
@@ -52,6 +54,7 @@ class FinanceServiceProvider extends ModuleServiceProvider
         VerifiedProviderCaptures::class => FinanceVerifiedProviderCaptures::class,
         ProviderCaptureCompletion::class => ScheduleProviderCaptureCompletion::class,
         OrderBilling::class => FinanceOrderBilling::class,
+        BuyerCheckout::class => FinanceBuyerCheckout::class,
         OrderSettlementAuthority::class => FinanceOrderSettlementAuthority::class,
         ReceivingInstructions::class => ApprovedReceivingInstructions::class,
     ];

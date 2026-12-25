@@ -10,6 +10,7 @@ use App\Contracts\Commerce\CheckoutSession;
 use App\Contracts\Commerce\CheckoutStatus;
 use App\Contracts\Commerce\CheckoutUnavailable;
 use App\Contracts\Commerce\HostedCheckout;
+use App\Contracts\Commerce\HostedCheckoutBrowserDestination;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -17,7 +18,7 @@ use Illuminate\Support\Facades\Http;
 use Modules\Integrations\Services\PayDunya\PayDunyaConfiguration;
 
 /** PayDunya hosted payment transport. No routes, persistence, retries or accounting side effects. */
-final class PayDunyaHostedCheckout implements HostedCheckout
+final class PayDunyaHostedCheckout implements HostedCheckout, HostedCheckoutBrowserDestination
 {
     public function enabled(): bool
     {
@@ -38,6 +39,26 @@ final class PayDunyaHostedCheckout implements HostedCheckout
     public function contextForCurrency(string $currency): ?CheckoutContext
     {
         return $currency === 'XOF' ? $this->context() : null;
+    }
+
+    public function supportsBrowserDestination(CheckoutContext $context): bool
+    {
+        return $context->mode === 'sandbox' && $this->context() == $context;
+    }
+
+    public function browserDestination(#[\SensitiveParameter] CheckoutIdentity $identity): ?string
+    {
+        if ($identity->provider !== 'paydunya' || $identity->mode !== 'sandbox' || ! self::validToken($identity->externalReference)) {
+            return null;
+        }
+        try {
+            $config = PayDunyaConfiguration::load();
+        } catch (CheckoutUnavailable) {
+            return null;
+        }
+
+        return $config->merchant === $identity->merchant && $config->mode === $identity->mode
+            ? $config->hostedUrl($identity->externalReference) : null;
     }
 
     public function create(CheckoutRequest $request, CheckoutContext $context): CheckoutSession

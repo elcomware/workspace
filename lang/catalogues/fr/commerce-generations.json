@@ -1,7 +1,8 @@
 {
     "Approved document tools appear here after access is issued.": "Les outils approuvés apparaissent après attribution de l’accès.",
     "Check and download result": "Vérifier et télécharger",
-    "Check the signature details and try again.": "Vérifiez les données de signature et réessayez.",
+    "Check the document details and try again.": "Vérifiez les données du document et réessayez.",
+    "Generate letterhead": "Générer le papier à en-tête",
     "Generate signature": "Générer la signature",
     "Generated documents": "Documents générés",
     "Generation access is unavailable.": "Accès à la génération indisponible.",
@@ -10,12 +11,15 @@
     "Generation unavailable": "Génération indisponible",
     "No generation access issued": "Aucun accès à la génération",
     "No output generated": "Aucun document généré",
+    "One letterhead per approved generation. Check your details before submitting.": "Un papier à en-tête par génération approuvée. Vérifiez vos données avant envoi.",
     "One signature per approved generation. Check your details before submitting.": "Une signature par génération approuvée. Vérifiez vos données avant envoi.",
+    "Open the downloaded HTML in your browser and print on A4, or choose Save as PDF.": "Ouvrez le fichier HTML dans votre navigateur puis imprimez en A4 ou choisissez Enregistrer en PDF.",
     "Outcome uncertain": "Résultat incertain",
     "Result access currently unavailable": "Accès au résultat indisponible",
     "Result no longer available": "Résultat indisponible",
     "Result recorded": "Résultat enregistré",
     "Result retained until": "Résultat conservé jusqu’au",
     "Select a document to view its status.": "Choisissez un document pour consulter son statut.",
+    "Tagline": "Slogan",
     "Your request has not produced a result yet.": "Votre demande n’a pas encore produit de résultat."
 }

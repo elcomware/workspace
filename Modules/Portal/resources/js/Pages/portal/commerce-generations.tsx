@@ -29,6 +29,8 @@ type Phase =
     | 'result_unavailable'
     | 'unavailable';
 
+type GenerationFormKind = 'signature' | 'letterhead';
+
 type Grant = {
     id: number;
     titleEn: string;
@@ -39,9 +41,11 @@ type Grant = {
     issuedAt: string;
     phase: Phase;
     resultRetained: boolean;
+    resultKind: GenerationFormKind | null;
     resultExpiresAt: string | null;
 };
 type Selected = Grant & {
+    formKind: GenerationFormKind | null;
     reviewHandle: string | null;
     submitUrl: string | null;
     resultUrl: string | null;
@@ -65,7 +69,7 @@ const labels: Record<Phase, string> = {
     unavailable: 'Generation unavailable',
 };
 
-const fieldDefinitions = [
+const signatureFields = [
     { key: 'name', label: 'Name', max: 80, type: 'text', required: true },
     { key: 'email', label: 'Email', max: 254, type: 'email', required: true },
     { key: 'organization', label: 'Organisation', max: 100, type: 'text' },
@@ -74,14 +78,37 @@ const fieldDefinitions = [
     { key: 'website', label: 'Website', max: 180, type: 'url' },
 ] as const;
 
-function SignatureForm({ selected }: { selected: Selected }) {
+const letterheadFields = [
+    {
+        key: 'organization',
+        label: 'Organisation',
+        max: 100,
+        type: 'text',
+        required: true,
+    },
+    { key: 'tagline', label: 'Tagline', max: 100, type: 'text' },
+    { key: 'address', label: 'Address', max: 180, type: 'text' },
+    { key: 'email', label: 'Email', max: 254, type: 'email' },
+    { key: 'phone', label: 'Phone', max: 32, type: 'tel' },
+    { key: 'website', label: 'Website', max: 180, type: 'url' },
+] as const;
+
+function DocumentForm({ selected }: { selected: Selected }) {
     const { t } = useT();
+    const letterhead = selected.formKind === 'letterhead';
+    const fieldDefinitions = letterhead ? letterheadFields : signatureFields;
     const [fields, setFields] = useState<Record<string, string>>({});
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (!selected.submitUrl || !selected.reviewHandle || busy) return;
+        if (
+            !selected.submitUrl ||
+            !selected.reviewHandle ||
+            !selected.formKind ||
+            busy
+        )
+            return;
         setBusy(true);
         setError('');
         try {
@@ -148,12 +175,15 @@ function SignatureForm({ selected }: { selected: Selected }) {
             </div>
             <small className="buyer-generation-note">
                 {t(
-                    'One signature per approved generation. Check your details before submitting.',
+                    letterhead
+                        ? 'One letterhead per approved generation. Check your details before submitting.'
+                        : 'One signature per approved generation. Check your details before submitting.',
                 )}
             </small>
             {error && <p role="alert">{error}</p>}
             <Button type="submit" variant="primary" size="sm" loading={busy}>
-                <FilePenLine size={16} /> {t('Generate signature')}
+                <FilePenLine size={16} />{' '}
+                {t(letterhead ? 'Generate letterhead' : 'Generate signature')}
             </Button>
         </form>
     );
@@ -308,13 +338,22 @@ export default function CommerceGenerations({
                                     </div>
                                 )}
                             </dl>
-                            {selected.submitUrl && selected.reviewHandle ? (
-                                <SignatureForm
+                            {selected.submitUrl &&
+                            selected.reviewHandle &&
+                            selected.formKind ? (
+                                <DocumentForm
                                     key={selected.id}
                                     selected={selected}
                                 />
                             ) : selected.resultUrl && selected.csrf ? (
                                 <form method="post" action={selected.resultUrl}>
+                                    {selected.resultKind === 'letterhead' && (
+                                        <p className="buyer-generation-note">
+                                            {t(
+                                                'Open the downloaded HTML in your browser and print on A4, or choose Save as PDF.',
+                                            )}
+                                        </p>
+                                    )}
                                     <input
                                         type="hidden"
                                         name="_token"
