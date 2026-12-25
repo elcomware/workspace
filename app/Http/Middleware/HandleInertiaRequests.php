@@ -7,6 +7,7 @@ use App\Contracts\Access\MembershipRoles;
 use App\Contracts\Access\ReviewScopeDirectory;
 use App\Contracts\Communications\InboxSummary;
 use App\Contracts\Learning\ClientLearning;
+use App\Contracts\Learning\FacilitatorNavigation;
 use App\Contracts\People\ReviewStaffDirectory;
 use App\Contracts\Portal\ClientLanding;
 use App\Contracts\Support\ServiceDesk;
@@ -182,6 +183,7 @@ class HandleInertiaRequests extends Middleware
                 'navigation' => [
                     'canManagePeople' => $canManagePeopleInNavigation,
                     'canManageLearning' => $canManageLearningInNavigation,
+                    'canFacilitateLearning' => fn (): bool => ! $canManageLearningInNavigation && Route::has('learning.marking.index') && $navigationMembership !== null && app(FacilitatorNavigation::class)->assigned($navigationMembership),
                     'canAssignTasks' => $canAssignTasksInNavigation,
                     'canManageControls' => $canManageControlsInNavigation,
                     'canManageEntities' => $canManageEntitiesInNavigation,

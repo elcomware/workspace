@@ -46,7 +46,15 @@ type Selected = {
         createdAt: string;
     }[];
 };
-function MarkAttempt({ row, base }: { row: Selected; base: string }) {
+function MarkAttempt({
+    row,
+    base,
+    canRelease,
+}: {
+    row: Selected;
+    base: string;
+    canRelease: boolean;
+}) {
     const { t } = useT(),
         f = useFormat(),
         form = useForm<{
@@ -233,25 +241,29 @@ function MarkAttempt({ row, base }: { row: Selected; base: string }) {
                             </span>
                         )}
                         <span className="learning-spacer" />
-                        {row.released && row.gradeRevision < 100 && (
-                            <Button
-                                size="sm"
-                                onClick={() => setCorrecting(true)}
-                            >
-                                {t('Correct grade')}
-                            </Button>
-                        )}
+                        {canRelease &&
+                            row.released &&
+                            row.gradeRevision < 100 && (
+                                <Button
+                                    size="sm"
+                                    onClick={() => setCorrecting(true)}
+                                >
+                                    {t('Correct grade')}
+                                </Button>
+                            )}
                         {row.released ? (
                             <span>
                                 <CheckCircle2 size={15} /> {t('Released')}
                             </span>
-                        ) : (
+                        ) : canRelease ? (
                             <Button
                                 variant="primary"
                                 onClick={() => setRelease(true)}
                             >
                                 {t('Release result')}
                             </Button>
+                        ) : (
+                            <span>{t('Awaiting results release')}</span>
                         )}
                     </div>
                 )}
@@ -347,8 +359,10 @@ export default function Marking({
     organization,
     queue,
     selected,
+    canRelease,
 }: {
     organization: Organization;
+    canRelease: boolean;
     queue: { rows: Row[]; total: number; page: number; lastPage: number };
     selected: Selected | null;
 }) {
@@ -357,23 +371,27 @@ export default function Marking({
     return (
         <div className="learning-workspace">
             <Head title={t('Marking')} />
-            <div className="learning-toolbar">
-                <Link
-                    className="learning-link"
-                    href={'/work/' + organization.slug + '/learning'}
-                >
-                    {t('Learning')}
-                </Link>
-                <span className="learning-spacer" />
-                <Link
-                    className="learning-link"
-                    href={
-                        '/work/' + organization.slug + '/learning/assessments'
-                    }
-                >
-                    {t('Assessments')}
-                </Link>
-            </div>
+            {canRelease && (
+                <div className="learning-toolbar">
+                    <Link
+                        className="learning-link"
+                        href={'/work/' + organization.slug + '/learning'}
+                    >
+                        {t('Learning')}
+                    </Link>
+                    <span className="learning-spacer" />
+                    <Link
+                        className="learning-link"
+                        href={
+                            '/work/' +
+                            organization.slug +
+                            '/learning/assessments'
+                        }
+                    >
+                        {t('Assessments')}
+                    </Link>
+                </div>
+            )}
             <div className="learning-assessment-columns">
                 <Panel
                     title={
@@ -451,6 +469,7 @@ export default function Marking({
                         }
                         row={selected}
                         base={base}
+                        canRelease={canRelease}
                     />
                 ) : (
                     <Panel title={t('Assessment feedback')}>
