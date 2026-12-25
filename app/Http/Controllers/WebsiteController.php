@@ -19,6 +19,7 @@ use App\Contracts\Sales\PublicEnquiryAttribution;
 use App\Http\PublicEnquiryTracking;
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\PublicCatalogue;
 use App\Support\PublicOfferRoute;
 use App\Support\PublicSiteRoutes;
 use App\Support\PublicSiteSeo;
@@ -133,6 +134,16 @@ final class WebsiteController
         $path = trim($path, '/');
 
         $path = ['story' => 'about', 'showcases' => 'work', 'brief' => 'contact'][$path] ?? $path;
+
+        if ($path === 'products') {
+            $entries = $this->feed()['entries'];
+
+            return Inertia::render('site/products', array_replace($this->props($lang, $path), [
+                'catalogue' => PublicCatalogue::entries($entries, $lang),
+                'entries' => $this->entriesForLanguage($entries, $lang),
+            ]))->withViewData('publicSeo', PublicSiteSeo::page($lang, $path, $request->has('layout-preview')));
+        }
+
         if ($path === 'privacy') {
             // The existing built-in privacy page remains the safe fallback.
             // A published Pages-builder page at /privacy supplies the owner's policy.
@@ -233,20 +244,11 @@ final class WebsiteController
         if ($entry === null) {
             return $this->missing($lang, $entries);
         }
-        $published = $entry->published;
         $languages = PublicOfferRoute::languages($entry);
-        if (! in_array($lang, $languages, true)) {
+        $offer = PublicCatalogue::present($entry, $lang);
+        if ($offer === null) {
             return $this->missing($lang, $entries);
         }
-        $copy = $published[$lang];
-        $offer = ['id' => $entry->id];
-        foreach (['title', 'summary', 'body', 'before', 'deliverables', 'after'] as $field) {
-            $offer[$field] = is_string($copy[$field] ?? null) ? $copy[$field] : '';
-        }
-        $service = $published['service'] ?? null;
-        $offer['service'] = in_array($service, ['identity', 'technology', 'environment'], true) ? $service : 'unsure';
-        $price = $published['price'] ?? null;
-        $offer['price'] = is_int($price) && $price > 0 ? $price : null;
         $path = 'offers/'.$slug;
 
         return Inertia::render('site/offer', array_replace($this->props($lang, $path), ['offer' => $offer, 'entries' => $this->entriesForLanguage($entries, $lang)]))
