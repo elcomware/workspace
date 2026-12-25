@@ -101,7 +101,11 @@ const statusText = {
     revoked: 'Revoked',
 } as const;
 const originText = (origin: string | null) =>
-    origin === 'digital' ? 'Digital order' : 'Staff request';
+    origin === 'digital'
+        ? 'Digital order'
+        : origin === 'training'
+          ? 'Training order'
+          : 'Staff request';
 const fulfilmentText = (fulfilment: string | null) =>
     ({
         service: 'Service',
@@ -493,7 +497,9 @@ export function OrderIncomeMappings({
                                                     </Button>
                                                 )}
                                                 {row.status === 'approved' &&
-                                                    row.origin === 'digital' &&
+                                                    (row.origin === 'digital' ||
+                                                        row.origin ===
+                                                            'training') &&
                                                     !row.legacy && (
                                                         <Button
                                                             size="sm"

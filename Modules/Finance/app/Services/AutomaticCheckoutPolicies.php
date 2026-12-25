@@ -42,7 +42,7 @@ final class AutomaticCheckoutPolicies
             Organization::query()->whereKey($org->id)->lockForUpdate()->firstOrFail();
             $actor = $this->access->lockGlobalPermission($org, $actor, 'finance.manage');
             $order = $this->orders->find($org->id, $sourceOrderId);
-            if ($order === null || $order->origin !== 'digital' || ! self::validDate($from) || ! self::validDate($to) || $from > $to || $to < now()->toDateString()
+            if ($order === null || ! OrderIncomeScope::supportsAutomatic($order) || ! self::validDate($from) || ! self::validDate($to) || $from > $to || $to < now()->toDateString()
                 || $dueDays < 0 || $dueDays > 365 || ! in_array($locale, ['en', 'fr'], true)) {
                 $this->invalid();
             }
@@ -147,7 +147,7 @@ final class AutomaticCheckoutPolicies
         if (DB::transactionLevel() === 0) {
             throw new LogicException('Automatic checkout policy requires a caller-owned transaction.');
         }
-        if (DB::getDriverName() !== 'pgsql' || config('finance-hosted-checkout.automatic_preparation_enabled') !== true || $order->organizationId !== $org->id || $order->origin !== 'digital') {
+        if (DB::getDriverName() !== 'pgsql' || config('finance-hosted-checkout.automatic_preparation_enabled') !== true || $order->organizationId !== $org->id || ! OrderIncomeScope::supportsAutomatic($order)) {
             return null;
         }
         Organization::query()->whereKey($org->id)->lockForUpdate()->firstOrFail();
@@ -176,9 +176,9 @@ final class AutomaticCheckoutPolicies
         $seller = $this->entities->lock($org->id, $order->sellerId);
         $context = new CheckoutContext($policy->provider, $policy->merchant, $policy->mode);
         $source = $this->orders->find($org->id, $policy->source_order_id);
-        if (DB::getDriverName() !== 'pgsql' || $order->origin !== 'digital' || $order->organizationId !== $org->id || $policy->organization_id !== $org->id
+        if (DB::getDriverName() !== 'pgsql' || ! OrderIncomeScope::supportsAutomatic($order) || $order->organizationId !== $org->id || $policy->organization_id !== $org->id
             || $policy->legal_entity_id !== $order->sellerId || $policy->currency !== $order->currency || $seller === null || $seller->status !== 'active' || $seller->currency !== $order->currency
-            || $source === null || $source->origin !== 'digital' || ! hash_equals($policy->scope_key, OrderIncomeScope::key($source)) || ! hash_equals($policy->scope_key, OrderIncomeScope::key($order))
+            || $source === null || ! OrderIncomeScope::supportsAutomatic($source) || ! hash_equals($policy->scope_key, OrderIncomeScope::key($source)) || ! hash_equals($policy->scope_key, OrderIncomeScope::key($order))
             || $context->mode !== 'sandbox' || $context != $this->configuration->forCurrency($order->currency)) {
             $this->invalid();
         }
