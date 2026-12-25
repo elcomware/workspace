@@ -1925,3 +1925,60 @@ button.dir-feed-row:hover {
 .dir-overview .dir-persp-row {
     padding-block: 0.2rem;
 }
+
+/* Contribution register and detail share the current view and selected record. */
+.contribution-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-2, 0.5rem);
+}
+.contribution-toolbar h1 {
+    font-size: var(--fs-lg);
+    font-weight: 650;
+    margin: 0;
+}
+.contribution-register .dt-link[aria-current='true'] {
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.contribution-split .kit-split-pane {
+    min-width: 0;
+}
+.contribution-split.is-stacked .kit-split-start {
+    order: 2;
+}
+.contribution-split.is-stacked .kit-split-end {
+    order: 1;
+}
+.contribution-workspace .contribution-metrics {
+    grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+}
+
+.contribution-row-meta {
+    display: block;
+    color: var(--quiet);
+    font-weight: 400;
+    font-size: var(--fs-xs);
+    line-height: 1.5;
+    text-align: start;
+}
+.contribution-lineage {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
+    gap: var(--space-2, 0.5rem);
+    padding-block-end: var(--space-3, 0.75rem);
+    margin-block: 0 var(--space-2, 0.5rem);
+    border-block-end: 1px solid var(--rule);
+}
+.contribution-lineage dt {
+    font-size: var(--fs-xs);
+    color: var(--quiet);
+}
+.contribution-lineage dd {
+    font-weight: 550;
+    margin: 0;
+    overflow-wrap: anywhere;
+}

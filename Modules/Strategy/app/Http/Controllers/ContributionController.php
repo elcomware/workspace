@@ -20,7 +20,7 @@ final class ContributionController
     {
         $valid = $request->validate(['view' => ['nullable', 'in:mine,queue,all'], 'page' => ['nullable', 'integer', 'min:1'], 'open' => ['nullable', 'integer', 'min:1'], 'history_page' => ['nullable', 'integer', 'min:1'], 'checkin_page' => ['nullable', 'integer', 'min:1'], 'search' => ['nullable', 'string', 'max:120'], 'source' => ['nullable', 'in:my-work']]);
 
-        return Inertia::render('strategy/contributions', ['organization' => ['id' => $organization->id, 'name' => $organization->name, 'slug' => $organization->slug], 'source' => $valid['source'] ?? null] + $workspace->read($organization, $this->actor($request), $valid['view'] ?? 'mine', (int) ($valid['page'] ?? 1), isset($valid['open']) ? (int) $valid['open'] : null, (int) ($valid['history_page'] ?? 1), (int) ($valid['checkin_page'] ?? 1), $valid['search'] ?? ''));
+        return Inertia::render('strategy/contributions', ['organization' => ['id' => $organization->id, 'name' => $organization->name, 'slug' => $organization->slug], 'source' => $valid['source'] ?? null] + $workspace->read($organization, $this->actor($request), $valid['view'] ?? 'mine', (int) ($valid['page'] ?? 1), isset($valid['open']) ? (int) $valid['open'] : null, (int) ($valid['history_page'] ?? 1), (int) ($valid['checkin_page'] ?? 1), $valid['search'] ?? '', ($valid['source'] ?? null) === 'my-work'));
     }
 
     public function choices(Request $request, Organization $organization, ContributionWorkspace $workspace): JsonResponse

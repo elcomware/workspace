@@ -135,13 +135,17 @@ final class ContributionWorkspace
     }
 
     /** @return array<string,mixed> */
-    public function read(Organization $organization, Membership $actor, string $view = 'mine', int $page = 1, ?int $open = null, int $historyPage = 1, int $checkinPage = 1, string $search = ''): array
+    public function read(Organization $organization, Membership $actor, string $view = 'mine', int $page = 1, ?int $open = null, int $historyPage = 1, int $checkinPage = 1, string $search = '', bool $personal = false): array
     {
         [$member, $admin] = $this->scopes->actor($organization, $actor);
         $facts = $this->scopes->facts($organization->id, now()->toDateString());
-        $view = in_array($view, ['mine', 'queue', 'all'], true) ? $view : 'mine';
+        $view = ! $personal && in_array($view, ['mine', 'queue', 'all'], true) ? $view : 'mine';
         $sets = $this->scopeSets($facts, $member->id);
         $base = $this->authorized($organization->id, $admin, $sets, $view === 'mine');
+        if ($personal) {
+            $base->where('c.scope', 'employee')->whereIn('c.employee_id', $sets['owned']['employee']);
+            abort_if($open !== null && ! (clone $base)->where('c.id', $open)->exists(), 404);
+        }
         $latest = DB::table('contribution_definitions as v')->join('strategic_contributions as goal', fn ($join) => $join->on('goal.organization_id', 'v.organization_id')->on('goal.id', 'v.contribution_id'))
             ->where('v.organization_id', $organization->id)
             ->where(fn (Builder $q) => $q->where('v.status', '<>', 'draft')->orWhere('goal.scope', '<>', 'employee')->orWhere('v.created_by', $member->id)->orWhereIn('goal.employee_id', $sets['owned']['employee']))
@@ -321,7 +325,10 @@ final class ContributionWorkspace
             default => null,
         };
 
-        return ['id' => $id, 'scope' => $record->scope, 'subject' => $subject, 'parent_title' => $parentTitle, 'relationship' => $record->relationship] + $this->definitionData($version) + [
+        $objectiveTitle = DB::table('objectives')->where('organization_id', $org)->where('id', $record->objective_id)->value('title');
+        $indicatorName = $record->indicator_id === null ? null : DB::table('indicators')->where('organization_id', $org)->where('objective_id', $record->objective_id)->where('id', $record->indicator_id)->value('name');
+
+        return ['id' => $id, 'scope' => $record->scope, 'subject' => $subject, 'parent_title' => $parentTitle, 'objective_title' => $objectiveTitle, 'indicator_name' => $indicatorName, 'relationship' => $record->relationship] + $this->definitionData($version) + [
             'validated_definition_id' => $validated?->id, 'validated_definition' => $validated === null ? null : $this->definitionData($validated),
             'can_submit' => $isCurrent && $version->status === 'draft' && ($owner || $admin), 'can_revise' => $isCurrent && in_array($version->status, ['draft', 'returned', 'validated'], true) && ($owner || $admin),
             'can_decide' => $version->status === 'submitted' && $supervisor && ! $owner && $version->submitted_by !== $member && ! ($record->scope === 'employee' && $ownsAt($version->starts->toDateString())),

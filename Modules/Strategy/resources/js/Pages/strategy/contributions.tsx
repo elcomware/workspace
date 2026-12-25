@@ -4,21 +4,32 @@ import { DateField } from '@/components/design-system/DateField';
 import { DataTable } from '@/components/design-system/DataTable';
 import { HelpTip } from '@/components/design-system/HelpTip';
 import { Panel } from '@/components/design-system/Panel';
+import { SplitPane } from '@/components/design-system/SplitPane';
 import { useFormat, type Formatter } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import {
-    ArrowLeft,
-    CheckCircle2,
-    ClipboardCheck,
-    Target,
-    Workflow,
-    Plus,
-} from 'lucide-react';
+import { ArrowLeft, ClipboardCheck, Plus } from 'lucide-react';
 import { useEffect, useState, type ComponentProps } from 'react';
 import '@Modules/Strategy/resources/css/strategy.css';
 
 type View = 'mine' | 'queue' | 'all';
+type ReturnContext = {
+    view: View;
+    page: number;
+    search: string;
+    source?: 'my-work';
+};
+function withContext(
+    path: string,
+    context: ReturnContext,
+    extra: Record<string, string | number> = {},
+) {
+    const params = new URLSearchParams();
+    Object.entries({ ...context, ...extra }).forEach(([key, value]) => {
+        if (value !== undefined && value !== '') params.set(key, String(value));
+    });
+    return path + '?' + params.toString();
+}
 type Definition = {
     definition_id: number;
     revision: number;
@@ -77,6 +88,8 @@ type Detail = Definition & {
     scope: string;
     subject: string | null;
     parent_title: string | null;
+    objective_title: string | null;
+    indicator_name: string | null;
     relationship: string;
     validated_definition: Definition | null;
     can_submit: boolean;
@@ -302,16 +315,21 @@ function LabelledChoice(props: ComponentProps<typeof Combobox>) {
 }
 function NewContribution({
     base,
+    actionUrl,
+    ownSubjects,
     onCancel,
 }: {
     base: string;
+    actionUrl: string;
+    ownSubjects?: ChoiceRow[];
     onCancel: () => void;
 }) {
     const { t } = useT();
-    const scopes = useChoices(base, { kind: 'scopes' });
+    const self = ownSubjects !== undefined;
+    const scopes = useChoices(base, { kind: 'scopes' }, !self);
     const form = useForm({
-        scope: '',
-        subject_id: '',
+        scope: self ? 'employee' : '',
+        subject_id: ownSubjects?.length === 1 ? String(ownSubjects[0].id) : '',
         objective_id: '',
         indicator_id: '',
         parent_id: '',
@@ -356,10 +374,14 @@ function NewContribution({
     ];
     return (
         <Panel
-            title={t('New contribution')}
-            description={t(
-                'Connect an objective to a company, unit, team or employee.',
-            )}
+            title={t(self ? 'New objective' : 'New contribution')}
+            description={
+                self
+                    ? undefined
+                    : t(
+                          'Connect an objective to a company, unit, team or employee.',
+                      )
+            }
         >
             <form
                 className="dir-stack contribution-create"
@@ -371,30 +393,58 @@ function NewContribution({
                         indicator_id: v.indicator_id || null,
                         parent_id: v.parent_id || null,
                     }));
-                    form.post(base, {
+                    form.post(actionUrl, {
                         onSuccess: onCancel,
                         preserveScroll: true,
                     });
                 }}
             >
-                <LabelledChoice
-                    label={t('Scope')}
-                    value={data.scope}
-                    options={scopes.result.scopes.map((s) => ({
-                        value: s,
-                        label: t(scopeKeys[s] ?? s),
-                    }))}
-                    disabled={scopes.loading}
-                    required
-                    placeholder={t('Choose')}
-                    onChange={resetScope}
-                />
+                {!self && (
+                    <LabelledChoice
+                        label={t('Scope')}
+                        value={data.scope}
+                        options={scopes.result.scopes.map((s) => ({
+                            value: s,
+                            label: t(scopeKeys[s] ?? s),
+                        }))}
+                        disabled={scopes.loading}
+                        required
+                        placeholder={t('Choose')}
+                        onChange={resetScope}
+                    />
+                )}
                 {scopes.failed && (
                     <p role="alert">
                         {t('Could not load choices. Search again.')}
                     </p>
                 )}
-                {data.scope && data.scope !== 'organization' && (
+                {self && ownSubjects.length === 1 && (
+                    <div className="dir-field">
+                        <span>{t('Employee')}</span>
+                        <strong>{ownSubjects[0].label}</strong>
+                    </div>
+                )}
+                {self && ownSubjects.length > 1 && (
+                    <LabelledChoice
+                        label={t('Employee')}
+                        value={data.subject_id}
+                        options={ownSubjects.map((row) => ({
+                            value: String(row.id),
+                            label: row.label,
+                        }))}
+                        onChange={(subject_id) =>
+                            form.setData({
+                                ...data,
+                                subject_id,
+                                objective_id: '',
+                                indicator_id: '',
+                                parent_id: '',
+                            })
+                        }
+                        required
+                    />
+                )}
+                {!self && data.scope && data.scope !== 'organization' && (
                     <RemoteChoice
                         key={data.scope}
                         base={base}
@@ -412,7 +462,7 @@ function NewContribution({
                         }
                     />
                 )}
-                {data.scope === 'employee' && (
+                {!self && data.scope === 'employee' && (
                     <HelpTip label={t('Employees without a login')}>
                         {t(
                             'An employee without a Workspace account can have a unit objective. A team summary must be recorded by the actual team lead and validated independently.',
@@ -926,11 +976,11 @@ function RevisionForm({
 function DetailView({
     detail,
     base,
-    view,
+    context,
 }: {
     detail: Detail;
     base: string;
-    view: View;
+    context: ReturnContext;
 }) {
     const { t } = useT();
     const fmt = useFormat();
@@ -944,6 +994,11 @@ function DetailView({
     } | null>(null);
     const form = useForm({ revision: detail.revision });
     const path = base + '/' + detail.id;
+    const actionUrl = (url: string) =>
+        withContext(url, context, {
+            history_page: detail.history_page,
+            checkin_page: detail.checkin_page,
+        });
     const close = () => {
         setAction(null);
         setEntry(null);
@@ -957,7 +1012,7 @@ function DetailView({
                     router.get(
                         base,
                         {
-                            view,
+                            ...context,
                             open: detail.id,
                             history_page:
                                 kind === 'history'
@@ -983,7 +1038,7 @@ function DetailView({
                     router.get(
                         base,
                         {
-                            view,
+                            ...context,
                             open: detail.id,
                             history_page:
                                 kind === 'history'
@@ -1007,7 +1062,7 @@ function DetailView({
             <div className="dir-row-actions">
                 <Link
                     className="v-button v-secondary v-size-md"
-                    href={base + '?view=' + view}
+                    href={withContext(base, context)}
                 >
                     <ArrowLeft size={16} />
                     {t('Back to objectives')}
@@ -1027,7 +1082,6 @@ function DetailView({
                     t(scopeKeys[detail.scope] ?? detail.scope),
                     detail.subject,
                     t(pillarKeys[detail.pillar] ?? detail.pillar),
-                    detail.parent_title,
                 ]
                     .filter(Boolean)
                     .join(' · ')}
@@ -1060,7 +1114,9 @@ function DetailView({
                             <Button
                                 variant="primary"
                                 loading={form.processing}
-                                onClick={() => form.post(path + '/submit')}
+                                onClick={() =>
+                                    form.post(actionUrl(path + '/submit'))
+                                }
                             >
                                 {t('Submit for validation')}
                             </Button>
@@ -1079,6 +1135,30 @@ function DetailView({
                     </div>
                 }
             >
+                <dl className="contribution-lineage">
+                    {detail.objective_title && (
+                        <div>
+                            <dt>{t('Strategic objective')}</dt>
+                            <dd>{detail.objective_title}</dd>
+                        </div>
+                    )}
+                    {detail.parent_title && (
+                        <div>
+                            <dt>{t('Parent contribution')}</dt>
+                            <dd>{detail.parent_title}</dd>
+                        </div>
+                    )}
+                    {detail.indicator_name && (
+                        <div>
+                            <dt>{t('Indicator')}</dt>
+                            <dd>{detail.indicator_name}</dd>
+                        </div>
+                    )}
+                    <div>
+                        <dt>{t('Measurement method')}</dt>
+                        <dd>{detail.method}</dd>
+                    </div>
+                </dl>
                 <div className="dir-form-row contribution-metrics">
                     <div>
                         <small>{t('Baseline')}</small>
@@ -1099,7 +1179,6 @@ function DetailView({
                         </strong>
                     </div>
                 </div>
-                <p>{detail.method}</p>
                 {detail.reason && (
                     <p>
                         {t('Reason')}: {detail.reason}
@@ -1108,14 +1187,14 @@ function DetailView({
                 <Errors errors={form.errors} />
                 {action === 'revise' && (
                     <RevisionForm
-                        base={path + '/revise'}
+                        base={actionUrl(path + '/revise')}
                         detail={detail}
                         onCancel={close}
                     />
                 )}
                 {action === 'decide' && (
                     <Decision
-                        base={path + '/decide'}
+                        base={actionUrl(path + '/decide')}
                         revision={detail.revision}
                         onCancel={close}
                     />
@@ -1187,7 +1266,7 @@ function DetailView({
                     {action === 'pinned' && pinned && (
                         <CheckinForm
                             key={pinned.id}
-                            base={path + '/checkins'}
+                            base={actionUrl(path + '/checkins')}
                             definition={pinned.definition}
                             window={pinned}
                             onCancel={close}
@@ -1195,7 +1274,7 @@ function DetailView({
                     )}
                     {action === 'checkin' && (
                         <CheckinForm
-                            base={path + '/checkins'}
+                            base={actionUrl(path + '/checkins')}
                             definition={detail.validated_definition}
                             onCancel={close}
                         />
@@ -1270,20 +1349,20 @@ function DetailView({
                         {entry?.entry.id === item.id &&
                             (entry.kind === 'decide' ? (
                                 <Decision
-                                    base={
+                                    base={actionUrl(
                                         base.replace(
                                             '/contributions',
                                             '/contribution-checkins',
                                         ) +
-                                        '/' +
-                                        item.id +
-                                        '/decide'
-                                    }
+                                            '/' +
+                                            item.id +
+                                            '/decide',
+                                    )}
                                     onCancel={close}
                                 />
                             ) : (
                                 <CheckinForm
-                                    base={path + '/checkins'}
+                                    base={actionUrl(path + '/checkins')}
                                     definition={item.definition}
                                     old={item}
                                     onCancel={close}
@@ -1351,6 +1430,9 @@ export default function Contributions({
     search,
     detail,
     can_create,
+    self_subjects,
+    can_review,
+    source,
 }: {
     organization: { name: string; slug: string };
     view: View;
@@ -1360,180 +1442,192 @@ export default function Contributions({
     search: string;
     detail: Detail | null;
     can_create: boolean;
+    self_subjects: ChoiceRow[];
+    can_review: boolean;
+    source: 'my-work' | null;
 }) {
     const { t } = useT();
     const base = '/work/' + organization.slug + '/strategy/contributions';
     const fmt = useFormat();
     const [creating, setCreating] = useState(false);
+    const personal = source === 'my-work';
+    const context: ReturnContext = {
+        view,
+        page,
+        search,
+        ...(source ? { source } : {}),
+    };
+    const openDetail = (id: number) =>
+        router.get(base, { ...context, open: id });
+    const createAllowed = personal
+        ? self_subjects.length > 0 && can_create
+        : can_create;
+    const detailPanel = detail && (
+        <DetailView
+            key={detail.id + ':' + detail.revision}
+            detail={detail}
+            base={base}
+            context={context}
+        />
+    );
+    const register = (
+        <div className="dir-stack-sm contribution-register">
+            <DataTable
+                id="strategic-contributions"
+                rows={items}
+                title={t('Objectives')}
+                empty={t('No objectives in this view.')}
+                serverState={{
+                    total,
+                    page,
+                    perPage: 25,
+                    search,
+                    sort: null,
+                }}
+                pageSizes={[25]}
+                onQueryChange={(q) =>
+                    router.get(
+                        base,
+                        { ...context, page: q.page, search: q.search },
+                        { preserveState: true, preserveScroll: true },
+                    )
+                }
+                columns={[
+                    {
+                        key: 'title',
+                        label: t('Goal'),
+                        value: (r) => r.title,
+                        sortable: false,
+                        phone: 'title',
+                        render: (r) => (
+                            <button
+                                className="dt-link"
+                                aria-current={
+                                    detail?.id === r.id ? 'true' : undefined
+                                }
+                                onClick={() => openDetail(r.id)}
+                            >
+                                {r.title}
+                                <small className="contribution-row-meta">
+                                    {r.subject ??
+                                        t(scopeKeys[r.scope] ?? r.scope)}{' '}
+                                    · {t(pillarKeys[r.pillar] ?? r.pillar)}
+                                    <br />
+                                    {fmt.date(r.ends)}
+                                </small>
+                            </button>
+                        ),
+                    },
+                    {
+                        key: 'target',
+                        label: t('Target'),
+                        value: (r) => r.target + ' ' + r.unit,
+                        render: (r) =>
+                            displayDecimal(fmt, r.target) + ' ' + r.unit,
+                        sortable: false,
+                    },
+                    {
+                        key: 'status',
+                        label: t('Status'),
+                        value: (r) => t(statusKeys[r.status] ?? r.status),
+                        render: (r) => (
+                            <div className="dir-stack-sm">
+                                <State value={r.status} />
+                                {view === 'queue' &&
+                                    r.status !== 'submitted' && (
+                                        <small>{t('Review check-in')}</small>
+                                    )}
+                            </div>
+                        ),
+                        sortable: false,
+                    },
+                ]}
+            />
+        </div>
+    );
     return (
         <div className="dir-root dir-stack contribution-workspace">
             <Head
                 title={t('Strategic objectives') + ' — ' + organization.name}
             />
-            {detail ? (
-                <DetailView
-                    key={detail.id + ':' + detail.revision}
-                    detail={detail}
-                    base={base}
-                    view={view}
-                />
-            ) : creating ? (
+            <div className="contribution-toolbar">
+                <div className="dir-row-actions">
+                    {personal && (
+                        <Link
+                            className="v-button v-secondary v-size-md"
+                            href={
+                                '/dashboard?view=mine&organization=' +
+                                encodeURIComponent(organization.slug)
+                            }
+                        >
+                            <ArrowLeft size={16} />
+                            {t('My work')}
+                        </Link>
+                    )}
+                    <h1>
+                        {t(personal ? 'My objectives' : 'Strategic objectives')}
+                    </h1>
+                    {!personal && can_review && (
+                        <Combobox
+                            label={t('Objective views')}
+                            value={view}
+                            options={[
+                                { value: 'mine', label: t('My objectives') },
+                                { value: 'queue', label: t('To validate') },
+                                { value: 'all', label: t('All authorised') },
+                            ]}
+                            onChange={(value) => {
+                                setCreating(false);
+                                router.get(base, { view: value, search });
+                            }}
+                        />
+                    )}
+                </div>
+                <div className="dir-row-actions">
+                    {createAllowed && !creating && (
+                        <Button
+                            variant="primary"
+                            onClick={() => setCreating(true)}
+                        >
+                            <Plus size={16} />
+                            {t(personal ? 'New objective' : 'New contribution')}
+                        </Button>
+                    )}
+                    <HelpTip label={t('About evidence')}>
+                        {t(
+                            'Validated evidence updates an indicator only for its configured source window.',
+                        )}
+                    </HelpTip>
+                </div>
+            </div>
+            {creating ? (
                 <NewContribution
                     base={base}
+                    actionUrl={withContext(base, context)}
+                    ownSubjects={personal ? self_subjects : undefined}
                     onCancel={() => setCreating(false)}
                 />
+            ) : items.length || detailPanel ? (
+                <SplitPane
+                    id="strategy-contributions"
+                    start={register}
+                    end={
+                        detailPanel || (
+                            <Panel title={t('Details')}>
+                                <p>{t('Choose a record')}</p>
+                            </Panel>
+                        )
+                    }
+                    startLabel={t('Objectives')}
+                    endLabel={t('Details')}
+                    defaultSize={48}
+                    min={32}
+                    max={58}
+                    stackBelow={960}
+                    className="contribution-split"
+                />
             ) : (
-                <>
-                    <Panel
-                        title={
-                            <>
-                                <Target size={19} /> {t('Strategic objectives')}
-                            </>
-                        }
-                        description={t(
-                            'Follow your objectives and validate contributions.',
-                        )}
-                        actions={
-                            <div className="dir-row-actions">
-                                {can_create && (
-                                    <Button
-                                        variant="primary"
-                                        onClick={() => setCreating(true)}
-                                    >
-                                        <Plus size={16} />
-                                        {t('New contribution')}
-                                    </Button>
-                                )}
-                                <HelpTip label={t('About evidence')}>
-                                    {t(
-                                        'Validated evidence updates an indicator only for its configured source window.',
-                                    )}
-                                </HelpTip>
-                            </div>
-                        }
-                    />
-                    <div
-                        className="dir-row-actions"
-                        role="group"
-                        aria-label={t('Objective views')}
-                    >
-                        {(
-                            [
-                                {
-                                    key: 'mine',
-                                    label: 'My objectives',
-                                    icon: Target,
-                                },
-                                {
-                                    key: 'queue',
-                                    label: 'To validate',
-                                    icon: CheckCircle2,
-                                },
-                                {
-                                    key: 'all',
-                                    label: 'All authorised',
-                                    icon: Workflow,
-                                },
-                            ] as const
-                        ).map((v) => (
-                            <Button
-                                key={v.key}
-                                aria-pressed={view === v.key}
-                                variant={
-                                    view === v.key ? 'primary' : 'secondary'
-                                }
-                                onClick={() =>
-                                    router.get(base, { view: v.key })
-                                }
-                            >
-                                <v.icon size={16} />
-                                {t(v.label)}
-                            </Button>
-                        ))}
-                    </div>
-                    <DataTable
-                        id="strategic-contributions"
-                        rows={items}
-                        title={t('Objectives')}
-                        empty={t('No objectives in this view.')}
-                        serverState={{
-                            total,
-                            page,
-                            perPage: 25,
-                            search,
-                            sort: null,
-                        }}
-                        pageSizes={[25]}
-                        onQueryChange={(q) =>
-                            router.get(
-                                base,
-                                { view, page: q.page, search: q.search },
-                                { preserveState: true, preserveScroll: true },
-                            )
-                        }
-                        columns={[
-                            {
-                                key: 'title',
-                                label: t('Goal'),
-                                value: (r) => r.title,
-                                sortable: false,
-                                phone: 'title',
-                                render: (r) => (
-                                    <button
-                                        className="dt-link"
-                                        onClick={() =>
-                                            router.get(base, {
-                                                view,
-                                                open: r.id,
-                                            })
-                                        }
-                                    >
-                                        {r.title}
-                                    </button>
-                                ),
-                            },
-                            {
-                                key: 'subject',
-                                label: t('Scope'),
-                                value: (r) =>
-                                    r.subject ??
-                                    t(scopeKeys[r.scope] ?? r.scope),
-                                sortable: false,
-                            },
-                            {
-                                key: 'pillar',
-                                label: t('Pillar'),
-                                value: (r) =>
-                                    t(pillarKeys[r.pillar] ?? r.pillar),
-                                sortable: false,
-                            },
-                            {
-                                key: 'target',
-                                label: t('Target'),
-                                value: (r) => r.target + ' ' + r.unit,
-                                render: (r) =>
-                                    displayDecimal(fmt, r.target) +
-                                    ' ' +
-                                    r.unit,
-                                sortable: false,
-                            },
-                            {
-                                key: 'status',
-                                label: t('Status'),
-                                value: (r) =>
-                                    t(statusKeys[r.status] ?? r.status),
-                                render: (r) => <State value={r.status} />,
-                                sortable: false,
-                            },
-                            {
-                                key: 'ends',
-                                label: t('Due date'),
-                                value: (r) => fmt.date(r.ends),
-                                sortable: false,
-                            },
-                        ]}
-                    />
-                </>
+                register
             )}
         </div>
     );
