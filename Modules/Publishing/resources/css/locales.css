@@ -37,7 +37,6 @@
         .lc-tools > div,
         .lc-cardtop,
         .lc-rows button,
-        .lc-tabs,
         .lc-controls,
         .lc-visibility,
         .lc-open,
@@ -54,7 +53,7 @@
 .lc :is(.lc-tools, .lc-rows button, .lc-cardtop, .lc-listmeta) {
     justify-content: space-between;
 }
-.lc :is(.lc-tools, .lc-tools > div, .lc-tabs, .lc-controls, .lc-listmeta) {
+.lc :is(.lc-tools, .lc-tools > div, .lc-controls, .lc-listmeta) {
     flex-wrap: wrap;
 }
 .lc-tools {
@@ -171,33 +170,12 @@
 .lc-rows button:not([aria-pressed='true']) svg {
     color: var(--quiet);
 }
-.lc-tabs {
-    padding: 5px 8px;
-    border-bottom: 1px solid var(--rule);
-    background: #121a23;
-    box-shadow: var(--cut-bottom);
+.lc-settings-frame {
+    border: 0;
+    border-radius: 0;
 }
-.lc .lc-tabs {
-    gap: 2px;
-}
-.lc-tabs button {
-    padding: 5px 8px;
-    min-height: 32px;
-    color: var(--quiet);
-    font-size: var(--fs-md);
-    font-weight: 530;
-    display: inline-flex;
-    gap: 6px;
-    align-items: center;
-    border-radius: var(--r-xs);
-}
-.lc-tabs button:hover {
-    color: white;
-    background: #ffffff08;
-}
-.lc-tabs button[aria-pressed='true'] {
-    color: #f2cb86;
-    background: #e6b96218;
+.lc-settings-panel {
+    padding: 0;
 }
 .lc-form,
 .lc-add {
@@ -205,7 +183,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
 }
-.lc-fields > .lc-form,
+.lc-settings-panel > .lc-form,
 .lc-add,
 .lc-trans {
     padding: var(--lc-inset);
@@ -523,26 +501,19 @@
         box-shadow: none;
         flex-wrap: wrap;
     }
-    .lc-options .lc-tabs {
-        flex: none;
-        padding: 2px;
-        border: 0;
-        border-radius: var(--r-sm);
-        box-shadow: none;
-    }
 }
 @container locale (max-width: 569px) {
-    .lc-tabs button svg {
+    .lc-settings-tabs button svg {
         display: none;
     }
-    .lc-tabs button {
+    .lc-settings-tabs button {
         padding-inline: 6px;
     }
 }
 @media (max-width: 715px) {
     .lc .lc-tools button,
     .lc .lc-add button,
-    .lc-tabs button,
+    .lc-settings-tabs button,
     .lc :is(input:not([type='checkbox']), select) {
         min-height: 40px;
     }

@@ -1325,3 +1325,9 @@
         display: none;
     }
 }
+
+.td-view-panel {
+    display: grid;
+    min-width: 0;
+    gap: var(--ws-gap, 12px);
+}

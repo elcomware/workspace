@@ -55,3 +55,63 @@ await test('legacy EditorTabs does not override the shared selected shape', () =
     assert.match(page, /className="pg-section-tabs"\s*attached/);
     assert.match(page, /className="pg-tabs pg-devices"\s*role="group"/);
 });
+
+await test('locale editor and finance registers are real associated tab panels without changing filters', () => {
+    const locale = read(
+        'Modules/Publishing/resources/js/Components/locales/locales-screen.tsx',
+    );
+    const finance = read(
+        'Modules/Finance/resources/js/Components/finance/InvoicesSection.tsx',
+    );
+    assert.match(
+        locale,
+        /<TabList[^]*?id="locale-settings"[^]*?attached[^]*?onChange=\{\(next\) => switchTab\(Number\(next\)\)\}/,
+    );
+    assert.match(
+        locale,
+        /id="locale-settings-panel"[^]*?role="tabpanel"[^]*?<Settings/,
+    );
+    assert.match(
+        finance,
+        /<TabList[^]*?id="finance-records"[^]*?attached[^]*?onChange=\{changeRecordTab\}/,
+    );
+    assert.match(
+        finance,
+        /id="finance-records-panel"[^]*?role="tabpanel"[^]*?<InvoiceRegister[^]*?<ProjectBalances[^]*?<ReceiptsTable/,
+    );
+    assert.match(finance, /<InvoiceDialogs b=\{b\}/);
+});
+
+await test('team content views retain permission gating and share the associated frame', () => {
+    const team = read(
+        'Modules/People/resources/js/Components/people/TeamDesk.tsx',
+    );
+    assert.match(
+        team,
+        /assign && \(\s*<TabList[^]*?id="team-views"[^]*?attached/,
+    );
+    assert.match(
+        team,
+        /id=\{assign \? 'team-views-panel' : undefined\}[^]*?role=\{assign \? 'tabpanel' : undefined\}/,
+    );
+    assert.match(team, /view === 'Workload'/);
+    assert.match(team, /c\.canAssignTasks/);
+});
+
+await test('desktop tab chrome stays compact while coarse pointer targets reach 44 pixels', () => {
+    assert.match(
+        css,
+        /--tab-height:\s*calc\(var\(--control-h-sm\) \+ 0\.125rem\)/,
+    );
+    assert.match(css, /min-block-size:\s*var\(--tab-height\)/);
+    assert.match(css, /@media \(pointer: coarse\)[^]*?min-block-size:\s*44px/);
+    assert.match(
+        css,
+        /--tab-touch-inset:\s*calc\(44px - var\(--tab-height\)\)/,
+    );
+    const ecosystem = read('Modules/Integrations/resources/css/ecosystem.css');
+    assert.doesNotMatch(
+        ecosystem,
+        /ew-tab\[role='tab'\][^{]*\{[^}]*min-block-size:\s*2\.75rem/,
+    );
+});

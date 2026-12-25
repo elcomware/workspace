@@ -1765,10 +1765,10 @@ html .ws-root .pg-studio .pg-add button.pg-add-choice {
 }
 .pg-section-tabs {
     min-width: 0;
+    --tab-height: var(--control-h-sm);
 }
 .pg-section-tabs .ew-tab {
-    min-height: 1.875rem;
-    padding: 0.3rem 0.45rem;
+    padding-inline: 0.45rem;
     font-size: var(--fs-xs);
 }
 .pg-section-panel {
@@ -1862,15 +1862,10 @@ html .ws-root .pg-studio .pg-add button.pg-add-choice {
     }
 }
 html .ws-root .ws-main .pg-section-tabs > .ew-tab[role='tab'] {
-    min-block-size: 1.875rem;
-    padding: 0.25rem 0.45rem;
+    padding-inline: 0.45rem;
     font-size: var(--fs-xs);
 }
-@media (pointer: coarse) {
-    html .ws-root .ws-main .pg-section-tabs > .ew-tab[role='tab'] {
-        min-block-size: 2.5rem;
-    }
-}
+
 .pg-entry-picker {
     width: min(18rem, 100%);
 }

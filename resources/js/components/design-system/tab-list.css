@@ -2,6 +2,8 @@
    focus/hit target. The selected paper joins the panel without a coloured bar. */
 html .ws-root .ws-main .ew-tabs {
     --tab-shoulder: var(--r-sm);
+    --tab-height: calc(var(--control-h-sm) + 0.125rem);
+    --tab-touch-inset: 0px;
     display: flex;
     flex-wrap: nowrap;
     align-items: stretch;
@@ -24,9 +26,9 @@ html .ws-root .ws-main .ew-tabs > .ew-tab[role='tab'] {
     align-items: center;
     justify-content: center;
     flex: 0 0 auto;
-    min-block-size: var(--control-h);
+    min-block-size: var(--tab-height);
     gap: 0.4rem;
-    padding: 0.4rem calc(var(--tab-shoulder) + 0.45rem);
+    padding: 0.25rem calc(var(--tab-shoulder) + 0.45rem);
     font: inherit;
     font-weight: 550;
     white-space: nowrap;
@@ -40,7 +42,7 @@ html .ws-root .ws-main .ew-tabs > .ew-tab[role='tab'] {
 html .ws-root .ws-main .ew-tabs > .ew-tab[role='tab']::before {
     content: '';
     position: absolute;
-    inset: 0;
+    inset: var(--tab-touch-inset) 0 0;
     z-index: -2;
     pointer-events: none;
     background: var(--rule);
@@ -55,7 +57,7 @@ html .ws-root .ws-main .ew-tabs > .ew-tab[role='tab']::before {
 html .ws-root .ws-main .ew-tabs > .ew-tab[role='tab']::after {
     content: '';
     position: absolute;
-    inset: 1px 1px 0;
+    inset: calc(var(--tab-touch-inset) + 1px) 1px 0;
     z-index: -1;
     pointer-events: none;
     background: var(--chip);
@@ -146,7 +148,9 @@ html .ws-root .ws-main .ew-tab-frame > .ew-tabs[data-attached='true'] {
 }
 @media (pointer: coarse) {
     html .ws-root .ws-main .ew-tabs > .ew-tab[role='tab'] {
-        min-block-size: 40px;
+        --tab-touch-inset: calc(44px - var(--tab-height));
+        min-block-size: 44px;
+        padding-block-start: calc(0.25rem + var(--tab-touch-inset));
     }
 }
 @media (forced-colors: active) {

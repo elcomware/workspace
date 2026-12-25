@@ -713,8 +713,7 @@ html
     .eco-frame
     > .ew-tabs[data-attached='true']
     > .ew-tab[role='tab'] {
-    min-block-size: 2.75rem;
-    padding-inline: 1.1rem;
+    padding-inline: 0.8rem;
     font-size: var(--fs-lg);
 }
 html
