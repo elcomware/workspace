@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Access\Actions\BootstrapOrganization;
+use Modules\Learning\Actions\CorrectLearningGrade;
 use Modules\Learning\Actions\CreateCurriculumNode;
 use Modules\Learning\Actions\CreateLearningOffering;
 use Modules\Learning\Actions\DecideLearningRegistration;
@@ -93,6 +94,18 @@ final class LearningAssessmentAttemptTest extends TestCase
         $released = app(ReleaseLearningGrade::class)->handle($org, $actor, $attempt->id);
         $this->get($path)->assertOk()->assertInertia(fn (Assert $page) => $page->where('assessment.attempt.score', 9000)->where('assessment.attempt.passed', true));
         expect($released->released_at)->not->toBeNull()->and($released->locale)->toBe('fr');
+        $correction = app(CorrectLearningGrade::class);
+        $corrected = $correction->handle($org, $actor, $attempt->id, 0, ['essay' => ['reason' => 6000]], 'Revised feedback', 'Rubric moderation');
+        expect($corrected->score)->toBe(8000)->and($corrected->revision)->toBe(1);
+        expect($attempt->fresh()->score)->toBe(9000)->and($attempt->fresh()->feedback)->toBe('Good evidence');
+        $this->get($path)->assertOk()->assertInertia(fn (Assert $page) => $page->where('assessment.attempt.score', 8000)->where('assessment.attempt.feedback', 'Revised feedback')->where('assessment.attempt.gradeRevision', 1)->missing('assessment.attempt.correctionReason'));
+        expect(fn () => $correction->handle($org, $actor, $attempt->id, 0, ['essay' => ['reason' => 10000]], 'Stale', 'Stale correction'))->toThrow(ValidationException::class);
+        $this->actingAs($owner)->get("/work/{$org->slug}/learning/marking?attempt=".$attempt->id)->assertOk()->assertInertia(fn (Assert $page) => $page->where('selected.score', 8000)->where('selected.gradeRevision', 1)->where('selected.corrections.0.reason', 'Rubric moderation'));
+        $correctPath = "/work/{$org->slug}/learning/marking/".$attempt->id.'/correct';
+        $this->postJson($correctPath, ['marks' => ['essay' => ['reason' => 7000]], 'revision' => 0, 'feedback' => 'private feedback', 'reason' => 'private reason'])->assertUnprocessable();
+        $this->post($correctPath, ['marks' => ['essay' => ['reason' => 7000]], 'revision' => 0, 'feedback' => 'private feedback', 'reason' => 'private reason'])->assertRedirect()->assertSessionMissing('_old_input.reason')->assertSessionMissing('_old_input.feedback');
+        $this->actingAs($learner)->postJson($correctPath, ['marks' => ['essay' => ['reason' => 10000]], 'revision' => 1, 'reason' => 'Self'])->assertNotFound();
+
         expect(fn () => app(MarkLearningAttempt::class)->handle($org, $actor, $attempt->id, ['essay' => ['reason' => 10000]], 'Changed'))->toThrow(ValidationException::class);
         expect(fn () => $submit->handle(User::factory()->create(), $grant->id, $attempt->id, ['choice' => ['b'], 'essay' => 'Other']))->toThrow(ValidationException::class);
         $second = $start->handle($learner, $grant->id, $version->id, 'en');

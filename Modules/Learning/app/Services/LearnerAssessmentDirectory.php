@@ -9,6 +9,7 @@ use Modules\Learning\Actions\StartLearningAttempt;
 use Modules\Learning\Actions\SubmitLearningAttempt;
 use Modules\Learning\Models\LearningAssessmentVersion;
 use Modules\Learning\Models\LearningAttempt;
+use Modules\Learning\Models\LearningGradeCorrection;
 use Modules\Learning\Models\LearningOffering;
 
 final readonly class LearnerAssessmentDirectory implements ClientAssessments
@@ -41,7 +42,8 @@ final readonly class LearnerAssessmentDirectory implements ClientAssessments
         if ($attempt !== null) {
             $result['attempt'] = ['id' => $attempt->id, 'number' => $attempt->attempt_no, 'state' => $state, 'locale' => $attempt->locale, 'deadline' => $attempt->deadline_at?->toIso8601String(), 'released' => $attempt->released_at !== null];
             if ($state === 'graded' && $attempt->released_at !== null) {
-                $result['attempt'] += ['score' => $attempt->score, 'passed' => $attempt->passed, 'feedback' => $attempt->feedback];
+                $correction = LearningGradeCorrection::query()->where('organization_id', $active->organization_id)->where('attempt_id', $attempt->id)->orderByDesc('revision')->first();
+                $result['attempt'] += ['score' => $correction === null ? $attempt->score : $correction->score, 'passed' => $correction === null ? $attempt->passed : $correction->passed, 'feedback' => $correction === null ? $attempt->feedback : $correction->feedback, 'gradeRevision' => $correction === null ? 0 : $correction->revision];
             }
         }
         if ($state === 'started') {

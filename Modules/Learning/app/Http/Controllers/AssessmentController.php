@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use Modules\Learning\Actions\CorrectLearningGrade;
 use Modules\Learning\Actions\MarkLearningAttempt;
 use Modules\Learning\Actions\PublishLearningAssessment;
 use Modules\Learning\Actions\ReleaseLearningGrade;
@@ -77,6 +78,19 @@ final readonly class AssessmentController
     public function release(Request $request, Organization $organization, string $attempt, ReleaseLearningGrade $release): RedirectResponse
     {
         $release->handle($organization, $this->actor($request, $organization), (int) $attempt);
+
+        return to_route('learning.marking.index', ['organization' => $organization->slug, 'attempt' => $attempt]);
+    }
+
+    public function correct(Request $request, Organization $organization, string $attempt, CorrectLearningGrade $correct): Response
+    {
+        $actor = $this->actor($request, $organization);
+        try {
+            $valid = Validator::make($request->only('marks', 'feedback', 'reason', 'revision'), ['marks' => ['present', 'array', 'max:100'], 'feedback' => ['nullable', 'string', 'max:16000'], 'reason' => ['required', 'string', 'max:1000'], 'revision' => ['required', 'integer', 'min:0', 'max:99']])->validate();
+            $correct->handle($organization, $actor, (int) $attempt, (int) $valid['revision'], $valid['marks'], $valid['feedback'] ?? '', $valid['reason']);
+        } catch (ValidationException $e) {
+            return $this->errors($request, $e);
+        }
 
         return to_route('learning.marking.index', ['organization' => $organization->slug, 'attempt' => $attempt]);
     }

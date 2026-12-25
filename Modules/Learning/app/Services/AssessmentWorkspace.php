@@ -8,6 +8,7 @@ use Modules\Learning\Models\CurriculumRelease;
 use Modules\Learning\Models\LearningAssessment;
 use Modules\Learning\Models\LearningAssessmentVersion;
 use Modules\Learning\Models\LearningAttempt;
+use Modules\Learning\Models\LearningGradeCorrection;
 use Modules\Learning\Models\LearningOffering;
 
 final class AssessmentWorkspace
@@ -61,7 +62,9 @@ final class AssessmentWorkspace
                     $questions[] = ['id' => $q['id'], 'type' => $q['type'], 'prompt' => $q['prompts'][$locale], 'answer' => $answer, 'rubric' => array_map(fn ($r) => ['id' => $r['id'], 'label' => $r['labels'][$locale], 'weight' => $r['weight']], $q['rubric'])];
                 }
             }
-            $selected = ['id' => $attempt->id, 'title' => $definition['titles'][$locale], 'state' => $attempt->state, 'locale' => $locale, 'name' => DB::table('users')->where('id', $attempt->user_id)->value('name'), 'questions' => $questions, 'marks' => $attempt->marks, 'feedback' => $attempt->feedback, 'score' => $attempt->score, 'passed' => $attempt->passed, 'released' => $attempt->released_at !== null];
+            $corrections = LearningGradeCorrection::query()->where('organization_id', $org->id)->where('attempt_id', $attempt->id)->orderByDesc('revision')->limit(100)->get();
+            $latest = $corrections->first();
+            $selected = ['id' => $attempt->id, 'title' => $definition['titles'][$locale], 'state' => $attempt->state, 'locale' => $locale, 'name' => DB::table('users')->where('id', $attempt->user_id)->value('name'), 'questions' => $questions, 'marks' => $latest === null ? $attempt->marks : $latest->marks, 'feedback' => $latest === null ? $attempt->feedback : $latest->feedback, 'score' => $latest === null ? $attempt->score : $latest->score, 'passed' => $latest === null ? $attempt->passed : $latest->passed, 'gradeRevision' => $latest === null ? 0 : $latest->revision, 'originalScore' => $attempt->score, 'corrections' => $corrections->map(fn (LearningGradeCorrection $row) => ['revision' => $row->revision, 'score' => $row->score, 'reason' => $row->reason, 'createdAt' => $row->created_at->toIso8601String()])->all(), 'released' => $attempt->released_at !== null];
         }
 
         return ['queue' => ['rows' => $list->items(), 'total' => $list->total(), 'page' => $list->currentPage(), 'lastPage' => $list->lastPage()], 'selected' => $selected];
