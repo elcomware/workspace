@@ -8,12 +8,14 @@ use App\Contracts\Finance\ClientInvoices;
 use App\Contracts\Finance\EntityMonetaryEvidence;
 use App\Contracts\Finance\OrderBilling;
 use App\Contracts\Finance\ProjectExpenses;
+use App\Contracts\Finance\ProviderClearingPolicies;
 use App\Contracts\Finance\Receivables;
 use App\Contracts\Finance\ReceivingInstructions;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Modules\Finance\Console\ApplyChart;
 use Modules\Finance\Models\Invoice;
 use Modules\Finance\Models\Voucher;
+use Modules\Finance\Services\Contracts\ApprovedProviderClearingPolicies;
 use Modules\Finance\Services\Contracts\ApprovedReceivingInstructions;
 use Modules\Finance\Services\Contracts\FinanceAccountingYearEvidence;
 use Modules\Finance\Services\Contracts\FinanceBillingLedger;
@@ -34,6 +36,7 @@ class FinanceServiceProvider extends ModuleServiceProvider
         ProjectExpenses::class => PostedProjectExpenses::class,
         Receivables::class => FinanceReceivables::class,
         BillingLedger::class => FinanceBillingLedger::class,
+        ProviderClearingPolicies::class => ApprovedProviderClearingPolicies::class,
         OrderBilling::class => FinanceOrderBilling::class,
         ReceivingInstructions::class => ApprovedReceivingInstructions::class,
     ];

@@ -30,6 +30,7 @@ export type FinanceProject = {
 const KEYS = [
     'cash',
     'receivable',
+    'provider_clearing',
     'stock',
     'equipment',
     'depreciation',
@@ -195,7 +196,9 @@ export function financeSummary(
         }
     }
 
-    const currentAssets = positiveCash + receivable + closing.stock;
+    const providerClearing = closing.provider_clearing;
+    const currentAssets =
+        positiveCash + receivable + providerClearing + closing.stock;
     const fixed = closing.equipment - closing.depreciation;
     const assets = currentAssets + fixed;
     const currentLiabilities =
@@ -237,7 +240,10 @@ export function financeSummary(
                 'Liquidity',
                 'Quick ratio',
                 'Cash and receivables ÷ current liabilities',
-                ratio(positiveCash + receivable, currentLiabilities),
+                ratio(
+                    positiveCash + receivable + providerClearing,
+                    currentLiabilities,
+                ),
                 '×',
             ],
             [
@@ -411,6 +417,7 @@ export function financeSummary(
         positiveCash,
         overdraft,
         receivable,
+        providerClearing,
         advances,
         currentAssets,
         fixed,
