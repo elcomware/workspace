@@ -287,7 +287,7 @@ class WorkspaceDemoSeeder extends Seeder
                 'position' => 0,
                 'kind' => 'hero',
                 'settings' => json_encode(['fullWidth' => true, 'poster' => '/media/slot/site.film.home.poster'], JSON_THROW_ON_ERROR),
-                'body' => json_encode(['eyebrow' => 'ELCOMWARE WORKSPACE', 'heading' => 'Work should fit people.', 'lead' => 'We build customised identities, software and physical spaces.'], JSON_THROW_ON_ERROR),
+                'body' => json_encode(['eyebrow' => 'ELCOMWARE', 'heading' => 'Work should fit people.', 'lead' => 'We build customised identities, software and physical spaces.'], JSON_THROW_ON_ERROR),
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);

@@ -32,8 +32,9 @@ it('uses the explicit public route language and sends only its public interface 
         ->assertJsonPath('props.translations.Mission', 'Mission')
         ->assertJsonPath('props.translations.Helping people', 'Aider chacun à')
         ->assertJsonPath('props.translations.View :role and apply', 'Voir le poste :role et postuler')
+        ->assertJsonPath('props.translations.Privacy & cookies', 'Confidentialité et cookies')
         ->assertJsonMissingPath('props.translations.Trial balance');
-    expect($public->json('props.translations'))->toHaveCount(697)
+    expect($public->json('props.translations'))->toHaveCount(715)
         ->and($public->json('props.translations')['Attach this plan to my brief'])->toBe('Joindre ce plan à ma demande')
         ->and($public->json('props.translations')['Please shorten your answers.'])->toBe('Raccourcissez vos réponses.');
     $key = collect($public->json('onceProps', []))->search(fn ($meta) => $meta['prop'] === 'translations');

@@ -65,3 +65,16 @@ export function isAllowedEditorVisit(
         visit.url.searchParams.get('page') === confirmation.page
     );
 }
+
+/** A saved response may normalize the submitted revision. Keep edits made while it was in flight. */
+export function reconcileSavedPage<T>(
+    submitted: T,
+    current: T,
+    canonical: T,
+    serialize: (page: T) => string,
+): { page: T; base: string } {
+    return {
+        page: serialize(current) === serialize(submitted) ? canonical : current,
+        base: serialize(canonical),
+    };
+}

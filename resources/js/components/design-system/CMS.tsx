@@ -15,7 +15,8 @@ import {
 import { HelpTip } from './HelpTip';
 import { PreviewFrame } from './PreviewFrame';
 import { RichEditor, RichText } from './RichEditor';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentType } from 'react';
+import type { CmsOfferEditorViewProps } from './CmsOfferEditor';
 import {
     ArrowLeft,
     BookOpenText,
@@ -80,6 +81,8 @@ export type CmsProps = {
     homeUrl: (lang: Lang) => string;
     offersUrl?: string;
     canPublish?: boolean;
+    /** Optional catalogue layout; persistence and validation remain here. */
+    offerEditor?: ComponentType<CmsOfferEditorViewProps>;
 };
 type PanelProps = CmsProps;
 
@@ -700,6 +703,7 @@ function Editor({
     liveUrl,
     homeUrl,
     canPublish = true,
+    offerEditor: OfferEditor,
 }: PanelProps & { id: string; item?: Entry; kind: EntryKind }) {
     const { t, locale } = useT();
     const formatter = useFormat();
@@ -897,6 +901,38 @@ function Editor({
                     'This change could not be saved. Your editing copy is still available.',
                 ),
             );
+    }
+    if (kind === 'offer' && OfferEditor) {
+        return (
+            <OfferEditor
+                item={item}
+                draft={draft}
+                language={lang}
+                setLanguage={setLang}
+                change={change}
+                edit={edit}
+                changed={changed}
+                stale={stale}
+                saving={saving}
+                canManage={canPublish}
+                liveDraft={liveDraft}
+                compare={compare}
+                setCompare={setCompare}
+                error={error}
+                storageError={storageError}
+                save={save}
+                discard={discard}
+                keepEdits={() => {
+                    setBase(item?.updated ?? '');
+                    change(draft, item?.updated ?? '');
+                }}
+                goBack={() => go(view)}
+                liveUrl={(language) =>
+                    live && item ? liveUrl(item, language) || null : null
+                }
+                formRef={form}
+            />
+        );
     }
     const selected = compare && live ? live : draft;
     const text = selected[shownLang];
@@ -1510,7 +1546,7 @@ function Editor({
                                         />
                                         <small>
                                             {t(
-                                                'Illustrative amount, shared across languages.',
+                                                'Starting fee applies to all languages.',
                                             )}
                                         </small>
                                     </label>
