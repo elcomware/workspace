@@ -24,7 +24,9 @@ final readonly class ClientLearningController
         $page = max(1, min(100, $request->integer('page', 1)));
         abort_unless($learning->available($user), 404);
 
-        return $this->render($request, $user, $landing, 'portal/learning-home', ['learning' => $learning->page($user, $page)]);
+        $valid = $request->validate(['filter' => ['nullable', 'in:current,completed,all'], 'search' => ['nullable', 'string', 'max:120'], 'locale' => ['nullable', 'string', 'max:24'], 'sort' => ['nullable', 'in:recent,name,enrolment']]);
+
+        return $this->render($request, $user, $landing, 'portal/learning-home', ['learning' => $learning->page($user, $page, ['filter' => $valid['filter'] ?? 'current', 'search' => trim($valid['search'] ?? ''), 'locale' => $valid['locale'] ?? 'all', 'sort' => $valid['sort'] ?? 'recent'])]);
     }
 
     public function calendar(Request $request, ClientLearning $learning, ClientLanding $landing): Response
