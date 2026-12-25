@@ -2,6 +2,7 @@
 
 use App\Contracts\Access\AuditTrail;
 use App\Contracts\Access\OrganizationProvisioning;
+use App\Contracts\Commerce\BuyerCheckout;
 use App\Contracts\Commerce\CheckoutConfigurationIdentity;
 use App\Contracts\Commerce\CheckoutConfirmation;
 use App\Contracts\Commerce\CheckoutContext;
@@ -9,12 +10,14 @@ use App\Contracts\Commerce\CheckoutIdentity;
 use App\Contracts\Commerce\CheckoutSession;
 use App\Contracts\Commerce\CheckoutStatus;
 use App\Contracts\Commerce\HostedCheckout;
+use App\Contracts\Commerce\HostedCheckoutBrowserDestination;
 use App\Contracts\Commerce\HostedCheckoutResolver;
 use App\Contracts\Finance\OrderSettlementAuthority;
 use App\Contracts\Sales\DigitalOrderAcceptance;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -22,16 +25,14 @@ use Illuminate\Validation\ValidationException;
 use Modules\Finance\Actions\AddSubAccount;
 use Modules\Finance\Actions\ApplyChartOfAccounts;
 use Modules\Finance\Actions\ClaimHostedCheckout;
-use Modules\Finance\Actions\DispatchHostedCheckout;
-use Modules\Finance\Actions\PrepareHostedCheckoutRelease;
 use Modules\Finance\Actions\ProcessHostedCheckoutCapture;
 use Modules\Finance\Models\AutomaticCheckoutExecution;
+use Modules\Finance\Models\HostedCheckoutReservation;
 use Modules\Finance\Models\LedgerAccount;
 use Modules\Finance\Services\AutomaticBuyerCheckoutPreparation;
 use Modules\Finance\Services\AutomaticCheckoutExecutionAuthority;
 use Modules\Finance\Services\AutomaticCheckoutExecutionPermit;
 use Modules\Finance\Services\AutomaticCheckoutPolicies;
-use Modules\Finance\Services\CheckoutReadinessState;
 use Modules\Finance\Services\OrderReceivablePolicies;
 use Modules\Finance\Services\ProviderCaptureCompletion;
 use Modules\Finance\Services\ProviderClearingPolicyVersions;
@@ -163,17 +164,50 @@ final class AutomaticCheckoutPreparationTest extends TestCase
         // Another verified buyer with the same reviewed publication is prepared without a new review.
         $otherBuyer = User::factory()->create();
         $otherOrder = $accept($otherBuyer);
-        $otherReservation = $service->prepare($org, $otherBuyer, $otherOrder->orderId);
-        $this->assertNotNull($otherReservation);
-        expect(app(PrepareHostedCheckoutRelease::class)->handle($org, $otherBuyer, $otherOrder->orderId))->toBe(CheckoutReadinessState::Ready);
+        config(['app.public_site_organization' => $org->slug, 'workspace.commerce_order_review' => true,
+            'finance-hosted-checkout.buyer_enabled' => true, 'finance-hosted-checkout.buyer_release_seconds' => 120]);
         $identity = new CheckoutIdentity($context->provider, $context->merchant, $context->mode, 'synthetic-auto-checkout-token');
-        $creator = $this->mock(HostedCheckout::class, function ($mock) use ($context, $identity): void {
-            $mock->shouldReceive('contextForCurrency')->with('XOF')->andReturn($context);
-            $mock->shouldReceive('create')->once()->andReturn(new CheckoutSession($identity, 'https://checkout.example.test/automatic'));
-            $mock->shouldNotReceive('confirm', 'confirmEvidence', 'notificationIdentity');
+        $creator = Mockery::mock(HostedCheckout::class, HostedCheckoutBrowserDestination::class);
+        $creator->shouldReceive('contextForCurrency')->with('XOF')->andReturn($context);
+        $creator->shouldReceive('supportsBrowserDestination')->with($context)->andReturn(true);
+        $creator->shouldReceive('browserDestination')->with(Mockery::on(fn (CheckoutIdentity $actual): bool => $actual == $identity))->andReturn('https://checkout.example.test/automatic');
+        $creator->shouldReceive('create')->once()->andReturnUsing(function () use ($identity): CheckoutSession {
+            expect(DB::transactionLevel())->toBe(0);
+
+            return new CheckoutSession($identity, 'https://checkout.example.test/automatic');
         });
+        $creator->shouldNotReceive('confirm', 'confirmEvidence', 'notificationIdentity');
         $this->useHostedCheckout($creator);
-        expect(app(DispatchHostedCheckout::class)->handle($org, $otherBuyer, $otherOrder->orderId))->not->toBeNull();
+        $boundary = app(BuyerCheckout::class);
+        $this->actingAs($exemplar);
+        expect($boundary->start($org, $exemplar, $otherOrder->orderId))->toBeNull();
+        $this->actingAs($otherBuyer);
+        expect($boundary->read($org, $otherBuyer, $otherOrder->orderId)?->canStart)->toBeTrue();
+        $path = '/portal/commerce/orders/'.$otherOrder->reference.'/payment';
+        $this->withoutVite()->post($path.'/start')->assertRedirect($path);
+        expect($boundary->start($org, $otherBuyer, $otherOrder->orderId)?->state)->toBe('preparing');
+        expect($boundary->read($org, $otherBuyer, $otherOrder->orderId)?->state)->toBe('preparing');
+        $this->assertDatabaseCount('automatic_buyer_checkout_requests', 1);
+        $this->assertDatabaseCount('jobs', 1);
+        $this->assertDatabaseCount('invoices', 1);
+        $this->assertDatabaseCount('hosted_checkout_dispatch_claims', 0);
+        $this->assertSame(0, Artisan::call('queue:work', ['connection' => 'commerce_checkout_database', '--queue' => 'commerce-checkout', '--once' => true]));
+        $otherReservation = HostedCheckoutReservation::query()->where('organization_id', $org->id)->where('order_id', $otherOrder->orderId)->sole();
+        $this->assertDatabaseCount('invoices', 2);
+        $this->assertDatabaseCount('hosted_checkout_buyer_requests', 1);
+        $this->assertDatabaseCount('jobs', 1);
+        $this->assertDatabaseCount('hosted_checkout_dispatch_claims', 0);
+        $this->assertSame(0, Artisan::call('queue:work', ['connection' => 'commerce_checkout_database', '--queue' => 'commerce-checkout', '--once' => true]));
+        expect($boundary->read($org, $otherBuyer, $otherOrder->orderId)?->state)->toBe('ready');
+        $this->post($path.'/continue')->assertRedirect('https://checkout.example.test/automatic');
+        $this->post($path.'/continue')->assertNotFound();
+        // Each action keeps its own limit: five starts cannot consume the separate return/confirmation budget.
+        for ($i = 0; $i < 4; $i++) {
+            $this->post($path.'/start')->assertNotFound();
+        }
+        $this->post($path.'/start')->assertTooManyRequests();
+        $this->get('/portal/commerce/return?status=paid')->assertRedirect($path);
+        $this->assertDatabaseCount('hosted_checkout_dispatch_claims', 1);
         $reader = $this->mock(HostedCheckout::class, function ($mock) use ($identity, $otherReservation): void {
             $mock->shouldReceive('confirmEvidence')->once()->andReturn(new CheckoutConfirmation(CheckoutStatus::Completed, $identity, $otherReservation->reference, $otherReservation->amount_minor, 'XOF', 'session_full_capture', null, null));
             $mock->shouldNotReceive('create', 'confirm', 'notificationIdentity');
@@ -184,6 +218,9 @@ final class AutomaticCheckoutPreparationTest extends TestCase
         });
         // Revocation stops fresh dispatch, but does not erase funds received for an already recorded session.
         $automatic->revoke($org, $actor, $policy->id);
+        $this->actingAs($buyer);
+        expect($boundary->read($org, $buyer, $order->orderId)?->canStart)->toBeFalse();
+        expect($boundary->start($org, $buyer, $order->orderId))->toBeNull();
         expect(app(ClaimHostedCheckout::class)->handle($org, $buyer, $order->orderId))->toBeNull();
         $this->assertDatabaseCount('hosted_checkout_dispatch_claims', 1);
         config(['finance-hosted-checkout.confirmation_enabled' => true, 'finance-provider-capture.automatic_finalize' => true]);

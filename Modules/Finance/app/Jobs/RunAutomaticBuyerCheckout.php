@@ -2,6 +2,7 @@
 
 namespace Modules\Finance\Jobs;
 
+use App\Contracts\Sales\AcceptedOrders;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -9,6 +10,7 @@ use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
 use Modules\Finance\Models\AutomaticBuyerCheckoutRequest;
 use Modules\Finance\Services\AutomaticBuyerCheckoutPreparation;
+use Modules\Finance\Services\BuyerCheckoutEligibility;
 use Modules\Finance\Services\BuyerCheckoutGate;
 use Modules\Finance\Services\Contracts\FinanceBuyerCheckout;
 use Throwable;
@@ -26,7 +28,7 @@ final class RunAutomaticBuyerCheckout implements ShouldQueue
 
     public function __construct(public readonly int $requestId, public readonly int $generation) {}
 
-    public function handle(AutomaticBuyerCheckoutPreparation $preparation, FinanceBuyerCheckout $checkout): void
+    public function handle(AutomaticBuyerCheckoutPreparation $preparation, FinanceBuyerCheckout $checkout, AcceptedOrders $orders, BuyerCheckoutEligibility $eligibility): void
     {
         if (DB::transactionLevel() !== 0 || ! BuyerCheckoutGate::enabled()) {
             return;
@@ -41,11 +43,15 @@ final class RunAutomaticBuyerCheckout implements ShouldQueue
             return;
         }
         try {
-            $reservation = $preparation->prepare($org, $buyer, $request->order_id);
-            if ($reservation !== null && $checkout->handoffAutomatic($org, $buyer, $request, $reservation->id)) {
-                return;
+            $order = $orders->find($org->id, $request->order_id);
+            if ($order !== null && $eligibility->browserAvailable($order->currency)) {
+                $reservation = $preparation->prepare($org, $buyer, $request->order_id);
+                if ($reservation !== null && $checkout->handoffAutomatic($org, $buyer, $request, $reservation->id)) {
+                    return;
+                }
             }
-        } catch (Throwable) { /* Never log a private payment or provider response. */ }
+        } catch (Throwable) { /* Never log a private payment or provider response. */
+        }
         AutomaticBuyerCheckoutRequest::query()->whereKey($request->id)->where('generation', $this->generation)->where('state', 'queued')->update(['state' => 'retry']);
     }
 }

@@ -42,19 +42,21 @@ final class FinanceBuyerCheckout implements BuyerCheckout
             return null;
         }
 
-        $status = DB::transaction(function () use ($organization, $buyer, $orderId): ?BuyerCheckoutStatus {
+        $canPrepare = false;
+        $status = DB::transaction(function () use ($organization, $buyer, $orderId, &$canPrepare): ?BuyerCheckoutStatus {
             $facts = $this->current($organization, $buyer, $orderId);
             if ($facts === null) {
                 return null;
             }
-            if ($facts->billing === null && $this->canPrepare($facts) && $this->automaticPending($facts)) {
+            $canPrepare = $this->canPrepare($facts);
+            if ($canPrepare && $this->automaticPending($facts)) {
                 return new BuyerCheckoutStatus('preparing');
             }
 
             return $this->status($facts);
         });
 
-        if ($status?->state === 'unavailable' && BuyerCheckoutGate::enabled() && $this->automatic->eligible($organization, $buyer, $orderId)) {
+        if ($status?->state === 'unavailable' && $canPrepare && $this->automatic->eligible($organization, $buyer, $orderId)) {
             return new BuyerCheckoutStatus('awaiting_payment', canStart: true);
         }
 
@@ -67,21 +69,28 @@ final class FinanceBuyerCheckout implements BuyerCheckout
             return null;
         }
 
-        $status = DB::transaction(function () use ($organization, $buyer, $orderId): ?BuyerCheckoutStatus {
+        $canPrepare = false;
+        $status = DB::transaction(function () use ($organization, $buyer, $orderId, &$canPrepare): ?BuyerCheckoutStatus {
             $facts = $this->current($organization, $buyer, $orderId);
-            if ($facts === null || $facts->billing === null) {
+            if ($facts === null) {
+                return null;
+            }
+            if ($facts->billing === null) {
+                $canPrepare = $this->canPrepare($facts);
+
                 return null;
             }
             $candidate = $this->eligibility->candidate($facts);
             if ($candidate === null || ! $this->eligibility->canRequest($candidate)) {
                 return null;
             }
+
             return $this->enqueueReservation($facts, $candidate);
         });
         if ($status !== null) {
             return $status;
         }
-        if (! $this->automatic->eligible($organization, $buyer, $orderId)) {
+        if (! $canPrepare || ! $this->automatic->eligible($organization, $buyer, $orderId)) {
             return null;
         }
 
@@ -111,7 +120,8 @@ final class FinanceBuyerCheckout implements BuyerCheckout
     private function canPrepare(BuyerCheckoutFacts $facts): bool
     {
         return BuyerCheckoutGate::enabled() && $facts->order->origin === 'digital' && $facts->billing === null
-            && $facts->holds !== null && $facts->holds->activeCount === 0 && $facts->holds->lineId === $facts->order->lineId && $facts->holds->revision >= 0;
+            && $facts->holds !== null && $facts->holds->activeCount === 0 && $facts->holds->lineId === $facts->order->lineId && $facts->holds->revision >= 0
+            && $this->eligibility->browserAvailable($facts->order->currency);
     }
 
     private function automaticPending(BuyerCheckoutFacts $facts): bool
