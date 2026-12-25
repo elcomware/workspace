@@ -5,6 +5,8 @@ namespace Modules\Catalogue\Actions;
 use App\Contracts\Access\AuditTrail;
 use App\Models\Membership;
 use App\Models\Organization;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Modules\Catalogue\Models\Offer;
 
 final class ToggleOfferStatus
@@ -17,12 +19,14 @@ final class ToggleOfferStatus
             abort(404);
         }
 
-        $offer->update(['active' => ! $offer->active]);
+        return DB::transaction(function () use ($organization, $actor, $offer): Offer {
+            $locked = Offer::query()->where('organization_id', $organization->id)->lockForUpdate()->findOrFail($offer->id);
+            $locked->forceFill(['active' => ! $locked->active, 'purchase_publication_token' => (string) Str::uuid()])->save();
+            $this->audit->record($organization, $actor, 'offer.status_toggled', 'offer', $locked->id, [
+                'active' => $locked->active,
+            ]);
 
-        $this->audit->record($organization, $actor, 'offer.status_toggled', 'offer', $offer->id, [
-            'active' => $offer->active,
-        ]);
-
-        return $offer;
+            return $locked;
+        });
     }
 }

@@ -93,7 +93,7 @@ final class FinanceController
             'reference' => ['nullable', 'string', 'max:80'],
         ]);
         $action->handle($organization, $actor, $invoice, [
-            'amount' => (float) $request->input('amount'),
+            'amount' => $request->string('amount')->toString(),
             'date' => $request->string('date')->toString(),
             'reference' => $request->filled('reference') ? $request->string('reference')->toString() : null,
         ]);

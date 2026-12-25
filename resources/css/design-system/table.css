@@ -616,3 +616,13 @@ html
 .ew-table .et-sentinel {
     height: 1px;
 }
+
+/* Optional, compact desktop facet group; the default expandable row and
+   phone controls remain the same. */
+.ew-table .et-inline-facets {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    margin-inline-end: auto;
+}

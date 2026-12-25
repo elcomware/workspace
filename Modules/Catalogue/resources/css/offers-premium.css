@@ -622,3 +622,35 @@
     gap: 3px;
     padding: 5px 0;
 }
+
+/* Commercial policy shares the compact offer editor and places review beside it. */
+.offer-policy-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+    min-width: 0;
+}
+.offer-policy-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    min-width: 0;
+}
+.offer-policy-field {
+    display: grid;
+    gap: 5px;
+    min-width: 0;
+    font-size: var(--fs-sm);
+    font-weight: 550;
+}
+@media (max-width: 900px) {
+    .offer-policy-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (max-width: 560px) {
+    .offer-policy-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
