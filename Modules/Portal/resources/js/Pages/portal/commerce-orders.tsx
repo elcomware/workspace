@@ -28,12 +28,14 @@ type Props = {
     hasMore: boolean;
     acceptedReference: string | null;
     catalogueUrl: string;
+    projects: { url: string; name: string }[];
 };
 const kinds: Record<string, string> = {
     software: 'Software download',
     template: 'Digital template',
     premium: 'Premium access',
     generation: 'Document generation',
+    service: 'Training course',
 };
 
 export default function CommerceOrders({
@@ -42,6 +44,7 @@ export default function CommerceOrders({
     hasMore,
     acceptedReference,
     catalogueUrl,
+    projects,
 }: Props) {
     const { t, locale } = useT();
     const f = useFormat();
@@ -49,7 +52,7 @@ export default function CommerceOrders({
     return (
         <ClientShell
             title={t('My orders')}
-            projects={[]}
+            projects={projects}
             commerceOrdersUrl="/portal/commerce/orders"
         >
             <div className="buyer-orders">
@@ -81,11 +84,7 @@ export default function CommerceOrders({
                         <div className="buyer-empty">
                             <Package size={34} />
                             <h3>{t('No accepted orders')}</h3>
-                            <p>
-                                {t(
-                                    'Your accepted digital orders will appear here.',
-                                )}
-                            </p>
+                            <p>{t('Your accepted orders will appear here.')}</p>
                         </div>
                     ) : (
                         <ul className="buyer-order-list">

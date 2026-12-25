@@ -17,6 +17,11 @@ final class NullVerifiedTrainingCheckoutConsents implements VerifiedTrainingChec
         return null;
     }
 
+    public function consumedForOrders(Organization $organization, User $buyer, array $orderIds): array
+    {
+        return [];
+    }
+
     public function lock(Organization $organization, User $buyer, string $intentId): ?VerifiedTrainingCheckoutConsent
     {
         return null;

@@ -22,7 +22,7 @@ final class SalesBuyerOrderReads implements BuyerOrderReads
 {
     public function __construct(private readonly AcceptedOrders $accepted, private readonly BuyerOrderAccess $buyers) {}
 
-    public function trainingByReference(Organization $organization, User $buyer, string $reference): ?array
+    public function checkoutByReference(Organization $organization, User $buyer, string $reference): ?array
     {
         if (DB::getDriverName() !== 'pgsql' || Auth::guard('web')->id() !== $buyer->id || ! $buyer->hasVerifiedEmail()
             || preg_match('/\A[A-Za-z0-9_-]{1,80}\z/', $reference) !== 1) {
@@ -31,11 +31,11 @@ final class SalesBuyerOrderReads implements BuyerOrderReads
 
         return DB::transaction(function () use ($organization, $buyer, $reference): ?array {
             $order = $this->accepted->findByReference($organization->id, $reference);
-            if ($order === null || $order->origin !== 'training' || $order->fulfilment !== 'service') {
+            if ($order === null || ! in_array($order->origin, ['digital', 'training'], true) || ($order->origin === 'training' && $order->fulfilment !== 'service')) {
                 return null;
             }
             $witness = $this->buyers->lockForCheckout($buyer, $organization->id, $order->orderId);
-            if ($witness === null || $witness->origin !== 'training' || $witness->proofKind !== 'training_intent'
+            if ($witness === null || $witness->origin !== $order->origin || $witness->proofKind !== ($order->origin === 'training' ? 'training_intent' : 'digital_intent')
                 || $witness->organizationId !== $order->organizationId || $witness->orderId !== $order->orderId
                 || $witness->lineId !== $order->lineId || $witness->accountId !== $order->accountId || $witness->buyerUserId !== $buyer->id) {
                 return null;
@@ -44,6 +44,59 @@ final class SalesBuyerOrderReads implements BuyerOrderReads
             return ['orderId' => $order->orderId, 'summary' => new BuyerOrderSummary($order->reference, $order->titleEn, $order->titleFr,
                 $order->fulfilment, $order->buyerAcceptedOn, $order->currency, $order->minorUnits, $order->total, str_replace('_', '-', $order->offerCode))];
         });
+    }
+
+    public function pageCandidates(Organization $organization, User $buyer, int $page): array
+    {
+        $fingerprint = VerifiedEmailFingerprint::for($buyer->email);
+        if (Auth::guard('web')->id() !== $buyer->id || ! $buyer->hasVerifiedEmail() || $fingerprint === null || $page < 1 || $page > 1000) {
+            return ['ids' => [], 'hasMore' => false];
+        }
+        $account = SalesCommerceBuyer::query()->where('organization_id', $organization->id)->where('user_id', $buyer->id)->first(['id', 'account_id']);
+        if ($account === null) {
+            return ['ids' => [], 'hasMore' => false];
+        }
+        $rows = SalesOrder::query()->where('organization_id', $organization->id)->where('account_id', $account->account_id)->where('commerce_buyer_id', $account->id)
+            ->whereIn('origin', ['digital', 'training'])->where('status', 'accepted')->where('buyer_email_fingerprint', $fingerprint)
+            ->orderByDesc('id')->offset(($page - 1) * 25)->limit(26)->pluck('id');
+
+        return ['ids' => array_values($rows->take(25)->map(fn ($id) => (int) $id)->all()), 'hasMore' => $rows->count() > 25 && $page < 1000];
+    }
+
+    public function indexedForTraining(Organization $organization, User $buyer, array $consents): array
+    {
+        $fingerprint = VerifiedEmailFingerprint::for($buyer->email);
+        if (Auth::guard('web')->id() !== $buyer->id || ! $buyer->hasVerifiedEmail() || $fingerprint === null || $consents === [] || count($consents) > 25) {
+            return [];
+        }
+        $witnesses = [];
+        foreach ($consents as $consent) {
+            if ($consent->organizationId === $organization->id && $consent->buyerUserId === $buyer->id && hash_equals($fingerprint, $consent->buyerFingerprint)) {
+                $witnesses[$consent->orderId] = $consent;
+            }
+        }
+        if ($witnesses === []) {
+            return [];
+        }
+        $orders = SalesOrder::query()->where('organization_id', $organization->id)->where('origin', 'training')->where('status', 'accepted')
+            ->where('buyer_email_fingerprint', $fingerprint)->whereIn('id', array_keys($witnesses))->with(['line', 'commerceBuyer'])->get()->keyBy('id');
+        $result = [];
+        foreach ($witnesses as $id => $consent) {
+            $order = $orders->get($id);
+            if (! $order instanceof SalesOrder || ! $order->line instanceof SalesOrderLine || ! $order->commerceBuyer instanceof SalesCommerceBuyer
+                || $order->commerceBuyer->organization_id !== $organization->id || $order->commerceBuyer->account_id !== $order->account_id || $order->commerceBuyer->user_id !== $buyer->id
+                || $order->request_id !== $consent->intentId || $order->acceptance_reference !== $consent->intentId || ! hash_equals($order->request_hash, $consent->digest)
+                || $order->line->fulfilment !== 'service' || $order->line->digital_delivery !== null) {
+                continue;
+            }
+            $snapshot = AcceptedOrderFacts::snapshot($order, $order->line);
+            if ($snapshot !== null) {
+                $result[$id] = new BuyerOrderProjection($snapshot->lineId, new BuyerOrderSummary($snapshot->reference, $snapshot->titleEn, $snapshot->titleFr,
+                    $snapshot->fulfilment, $snapshot->buyerAcceptedOn, $snapshot->currency, $snapshot->minorUnits, $snapshot->total, str_replace('_', '-', $snapshot->offerCode)));
+            }
+        }
+
+        return $result;
     }
 
     public function forIntents(Organization $organization, User $buyer, array $intents): array

@@ -4,6 +4,7 @@ namespace Modules\Portal\Http\Controllers;
 
 use App\Contracts\Commerce\BuyerCheckout;
 use App\Contracts\Commerce\BuyerCheckoutStatus;
+use App\Contracts\Portal\ClientLanding;
 use App\Contracts\Sales\BuyerOrderReads;
 use App\Contracts\Sales\BuyerOrderSummary;
 use App\Models\Membership;
@@ -11,6 +12,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Support\PublicCommerce;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Modules\Portal\Services\CommerceIntents;
 use Symfony\Component\HttpFoundation\Response;
@@ -21,7 +23,7 @@ final class CommercePaymentController
 
     public function __construct(private readonly CommerceIntents $intents, private readonly BuyerOrderReads $orders, private readonly BuyerCheckout $checkout) {}
 
-    public function show(Request $request, string $reference): Response
+    public function show(Request $request, string $reference, ClientLanding $landing): Response
     {
         $page = self::page($request);
         $clean = self::query($page);
@@ -41,6 +43,7 @@ final class CommercePaymentController
                 'redirectUrl' => $status->canRedirect ? route('portal.commerce.payment.continue', $parameters, false) : null,
                 'refreshUrl' => $status->canRefresh ? route('portal.commerce.payment.refresh', $parameters, false) : null],
             'ordersUrl' => route('portal.commerce.orders', $clean, false),
+            'projects' => $landing->projects($buyer->id),
         ])->toResponse($request));
     }
 
@@ -104,14 +107,18 @@ final class CommercePaymentController
             ->where('organization_id', $seller->id)->where('user_id', $buyer->id)->exists()) {
             return null;
         }
-        $training = $this->orders->trainingByReference($seller, $buyer, $reference);
-        if ($training !== null) {
-            return [$seller, $buyer, $training['orderId'], $training['summary']];
+        $selected = $this->orders->checkoutByReference($seller, $buyer, $reference);
+        if ($selected !== null) {
+            return [$seller, $buyer, $selected['orderId'], $selected['summary']];
         }
-        $verified = $this->intents->consumedForBuyer($seller, $buyer, $page);
-        foreach ($this->orders->indexedForIntents($seller, $buyer, $verified['intents']) as $id => $projection) {
-            if (hash_equals($projection->summary->reference, $reference)) {
-                return [$seller, $buyer, $id, $projection->summary];
+        // The non-PostgreSQL review environment can still display legacy verified
+        // digital order metadata; all actual checkout authority remains unavailable there.
+        if (DB::getDriverName() !== 'pgsql') {
+            $verified = $this->intents->consumedForBuyer($seller, $buyer, $page);
+            foreach ($this->orders->indexedForIntents($seller, $buyer, $verified['intents']) as $id => $projection) {
+                if (hash_equals($projection->summary->reference, $reference)) {
+                    return [$seller, $buyer, $id, $projection->summary];
+                }
             }
         }
 

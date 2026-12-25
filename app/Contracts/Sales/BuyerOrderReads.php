@@ -3,6 +3,7 @@
 namespace App\Contracts\Sales;
 
 use App\Contracts\Commerce\VerifiedCommerceIntent;
+use App\Contracts\Learning\ConsumedTrainingCheckoutConsent;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Container\Attributes\Bind;
@@ -11,7 +12,17 @@ use Illuminate\Container\Attributes\Bind;
 interface BuyerOrderReads
 {
     /** @return array{orderId:int,summary:BuyerOrderSummary}|null */
-    public function trainingByReference(Organization $organization, User $buyer, string $reference): ?array;
+    public function checkoutByReference(Organization $organization, User $buyer, string $reference): ?array;
+
+    /** Bounded current buyer order candidate IDs, never returned directly to the browser.
+     * @return array{ids:list<int>,hasMore:bool}
+     */
+    public function pageCandidates(Organization $organization, User $buyer, int $page): array;
+
+    /** @param list<ConsumedTrainingCheckoutConsent> $consents
+     * @return array<int,BuyerOrderProjection>
+     */
+    public function indexedForTraining(Organization $organization, User $buyer, array $consents): array;
 
     /**
      * Present at most 25 accepted orders for the current buyer using fresh, consumed Portal identity witnesses.
