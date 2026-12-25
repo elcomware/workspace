@@ -1,5 +1,7 @@
 <?php
 
+use App\Contracts\Portal\ClientDocumentCursor;
+use App\Contracts\Portal\ClientDocumentKind;
 use App\Models\Membership;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -40,6 +42,7 @@ use Modules\Learning\Services\CertificateDesk;
 use Modules\Learning\Services\CertificatePdf;
 use Modules\Learning\Services\CompletionEvidence;
 use Modules\Learning\Services\CredentialDirectory;
+use Modules\Learning\Services\LearningDocumentIndex;
 use Modules\Learning\Services\LearningPlayer;
 use Modules\Learning\Services\LearningRegister;
 use Tests\TestCase;
@@ -299,12 +302,30 @@ final class LearningAssessmentAttemptTest extends TestCase
         app(WithdrawLearningCredential::class)->handle($org, $actor, $award->id, $replacement->id, 'Further moderation');
         $this->getJson($replacementPath)->assertOk()->assertJsonPath('status', 'withdrawn')->assertJsonMissingPath('reason');
 
+        $documentIndex = app(LearningDocumentIndex::class);
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $documents = $documentIndex->entries($learner, null, '', null, 20);
+        $documentQueries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+        expect($documentQueries)->toBe(3);
+        expect(array_map(fn ($item) => $item->kind->value, $documents))->toContain('certificate', 'completion', 'transcript');
+        expect($documentIndex->entries($otherLearner, ClientDocumentKind::Certificate, '', null, 20))->toBe([]);
+        $firstPage = $documentIndex->entries($learner, null, '', null, 2);
+        $last = $firstPage[1];
+        $nextPage = $documentIndex->entries($learner, null, '', new ClientDocumentCursor($last->date, $last->kind, $last->id), 20);
+        expect(array_map(fn ($item) => $item->order(), array_merge($firstPage, $nextPage)))->toBe(array_map(fn ($item) => $item->order(), $documents));
+        expect($documentIndex->entries($learner, null, 'not-real%', null, 20))->toBe([]);
+        $this->actingAs($learner)->get('/portal/documents?kind=certificate')->assertOk()->assertInertia(fn (Assert $page) => $page->component('portal/documents')->has('documents.rows', 2)->where('documents.rows.0.kind', 'certificate'));
+        $this->actingAs($otherLearner)->get('/portal/documents?kind=certificate')->assertOk()->assertInertia(fn (Assert $page) => $page->has('documents.rows', 0));
+        $this->actingAs($learner);
         $this->get($recordPath)->assertOk()->assertInertia(fn (Assert $page) => $page->where('record.reviewNeeded', true)->where('record.evidence.assessments.0.score', 9000));
         $this->travel(31)->minutes();
         expect(fn () => $submit->handle($learner, $grant->id, $second->id, ['choice' => ['a'], 'essay' => 'Late']))->toThrow(ValidationException::class);
         expect(fn () => $start->handle($learner, $grant->id, $version->id, 'en'))->toThrow(ValidationException::class);
         app(ChangeLearningGrant::class)->handle($org, $actor, $grant->id, 'suspend', 'Synthetic access suspension');
         $this->get($recordPath)->assertOk();
+        expect(count($documentIndex->entries($learner, ClientDocumentKind::Certificate, '', null, 20)))->toBe(2);
         $this->getJson($transcriptPath)->assertOk()->assertJsonPath('total', 3)->assertJsonPath('rows.1.score', 9000)->assertJsonPath('rows.2.score', null);
         $this->get($transcriptPath)->assertOk()->assertInertia(fn (Assert $page) => $page->component('portal/learning-transcript')->where('transcript.total', 3));
         $staffTranscript = "/work/{$org->slug}/learning/completions/".$grant->id.'/transcript';
@@ -351,6 +372,12 @@ final class LearningAssessmentAttemptTest extends TestCase
         $bigCertificateRegister = $certificateRegister->load($org, '', 'all', 1, $grant->id);
         $bigCertificateQueries = count(DB::getQueryLog());
         DB::disableQueryLog();
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $afterGrowth = $documentIndex->entries($learner, null, '', null, 20);
+        $documentQueriesAfterGrowth = count(DB::getQueryLog());
+        DB::disableQueryLog();
+        expect($documentQueriesAfterGrowth)->toBe($documentQueries)->and(count($afterGrowth))->toBe(count($documents));
         expect($bigCertificateQueries)->toBe($smallCertificateQueries)->and($bigCertificateRegister['total'])->toBe(31)->and(count($bigCertificateRegister['rows']))->toBe(20);
         expect(count($certificateRegister->load($org, '', 'unissued', 2, null)['rows']))->toBe(10);
         expect($smallQueries)->toBe(3)->and($bigQueries)->toBe(3)->and($big['total'])->toBe(32)->and(count($big['rows']))->toBe(20);
@@ -358,6 +385,7 @@ final class LearningAssessmentAttemptTest extends TestCase
         $this->actingAs($facilitator)->get($registerPath)->assertForbidden();
         $this->actingAs($facilitator)->get($staffTranscript)->assertForbidden();
         $this->actingAs($learner)->get($transcriptPath.'?print=1')->assertOk()->assertSee('Transcript')->assertDontSee('Good evidence')->assertDontSee('Rubric moderation')->assertHeader('Cache-Control', 'no-store, private');
+        $this->get($transcriptPath.'?print=1&preview=1')->assertOk()->assertDontSee('window.print()', false);
         $this->get($pdfPath)->assertOk();
         $this->get('/portal/learning/'.$grant->id)->assertNotFound();
         $this->get('/portal/learning?filter=completed')->assertOk()->assertInertia(fn (Assert $page) => $page->where('learning.rows.0.completionRecordId', $award->id)->where('learning.rows.0.grantId', null));

@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Modules\Portal\Http\Controllers\ClientAssessmentController;
+use Modules\Portal\Http\Controllers\ClientDocumentController;
 use Modules\Portal\Http\Controllers\ClientLearningController;
 use Modules\Portal\Http\Controllers\CommerceCheckoutController;
 use Modules\Portal\Http\Controllers\CommerceDownloadsController;
@@ -79,6 +80,8 @@ Route::middleware(['auth', 'verified'])->prefix('/portal/learning/register')->na
     Route::post('/{key}/claim', [LearningRegistrationController::class, 'claim'])->whereUlid('key')->middleware('throttle:10,1')->name('claim');
     Route::post('/{key}', [LearningRegistrationController::class, 'store'])->where('key', '[0-9A-HJKMNP-TV-Z]{26}')->middleware('throttle:10,1')->name('store');
 });
+
+Route::get('/portal/documents', [ClientDocumentController::class, 'index'])->middleware(['auth', 'verified'])->name('portal.documents');
 
 Route::middleware(['auth', 'verified'])->prefix('/portal/learning')->name('portal.learning.')->group(function (): void {
     Route::get('/', [ClientLearningController::class, 'index'])->name('index');

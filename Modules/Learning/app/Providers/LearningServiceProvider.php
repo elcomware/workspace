@@ -13,6 +13,7 @@ use App\Contracts\Learning\TrainingCheckoutSeatAuthority;
 use App\Contracts\Learning\TrainingPaymentAcceptance;
 use App\Contracts\Learning\TrainingSeatReservations;
 use App\Contracts\Learning\VerifiedTrainingCheckoutConsents;
+use App\Contracts\Portal\ClientDocumentSource;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Modules\Learning\Console\LearningArtifactAudit;
 use Modules\Learning\Models\CurriculumRelease;
@@ -22,6 +23,7 @@ use Modules\Learning\Services\CredentialDirectory;
 use Modules\Learning\Services\CurrentTrainingCheckoutSeat;
 use Modules\Learning\Services\FacilitatorAuthority;
 use Modules\Learning\Services\LearnerAssessmentDirectory;
+use Modules\Learning\Services\LearningDocumentIndex;
 use Modules\Learning\Services\LearningMediaSpace;
 use Modules\Learning\Services\LearningPlayer;
 use Modules\Learning\Services\LearningRegistrationDirectory;
@@ -47,6 +49,7 @@ class LearningServiceProvider extends ModuleServiceProvider
         parent::register();
         $this->app->tag([LearningMediaSpace::class], 'media.space_providers');
         $this->app->tag([LearningSessionCalendarSource::class], CalendarSource::TAG);
+        $this->app->tag([LearningDocumentIndex::class], ClientDocumentSource::TAG);
     }
 
     public function boot(): void

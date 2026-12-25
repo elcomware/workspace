@@ -114,7 +114,7 @@ final readonly class ClientLearningController
             return response()->json($row)->withHeaders(self::HEADERS);
         }
         if ($request->boolean('print')) {
-            return response()->view('learning-transcript-print', ['transcript' => $row])->withHeaders(self::HEADERS);
+            return response()->view('learning-transcript-print', ['transcript' => $row, 'preview' => $request->boolean('preview')])->withHeaders(self::HEADERS);
         }
 
         return $this->render($request, $user, $landing, 'portal/learning-transcript', ['transcript' => $row]);
