@@ -11,8 +11,10 @@ use Modules\Learning\Models\LearningAttempt;
 use Modules\Learning\Models\LearningGradeCorrection;
 use Modules\Learning\Models\LearningOffering;
 
-final class AssessmentWorkspace
+final readonly class AssessmentWorkspace
 {
+    public function __construct(private AttemptEvidence $evidence) {}
+
     /** @return array<string,mixed> */
     public function author(Organization $org, ?int $root, ?int $lesson, ?int $assessmentId, int $page): array
     {
@@ -47,6 +49,7 @@ final class AssessmentWorkspace
             $definition = $version->definition;
             $locale = $attempt->locale;
             $questions = [];
+            $files = collect($this->evidence->files($attempt))->keyBy('key');
             foreach ($definition['sections'] as $section) {
                 foreach ($section['questions'] as $q) {
                     $answer = $attempt->answers[$q['id']] ?? null;
@@ -59,7 +62,7 @@ final class AssessmentWorkspace
                         }
                         $answer = implode(', ', $labels);
                     }
-                    $questions[] = ['id' => $q['id'], 'type' => $q['type'], 'prompt' => $q['prompts'][$locale], 'answer' => $answer, 'rubric' => array_map(fn ($r) => ['id' => $r['id'], 'label' => $r['labels'][$locale], 'weight' => $r['weight']], $q['rubric'])];
+                    $questions[] = ['id' => $q['id'], 'type' => $q['type'], 'prompt' => $q['prompts'][$locale], 'answer' => $q['type'] === 'file' ? null : $answer, 'evidence' => $q['type'] === 'file' && is_string($answer) ? $files->get($answer) : null, 'rubric' => array_map(fn ($r) => ['id' => $r['id'], 'label' => $r['labels'][$locale], 'weight' => $r['weight']], $q['rubric'])];
                 }
             }
             $corrections = LearningGradeCorrection::query()->where('organization_id', $org->id)->where('attempt_id', $attempt->id)->orderByDesc('revision')->limit(100)->get();

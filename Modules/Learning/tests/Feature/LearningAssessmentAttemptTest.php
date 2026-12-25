@@ -3,7 +3,9 @@
 use App\Models\Membership;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Access\Actions\BootstrapOrganization;
@@ -73,6 +75,11 @@ final class LearningAssessmentAttemptTest extends TestCase
         $this->actingAs($foreignOwner)->getJson("/work/{$foreign->slug}/learning/assessments/question-bank?version=".$version->id)->assertNotFound();
         $this->actingAs($owner);
 
+        $fileDefinition = $definition;
+        $fileDefinition['titles'] = ['en' => 'File evidence', 'fr' => 'Justificatif'];
+        $fileDefinition['sections'][0]['questions'] = [['id' => 'evidence', 'type' => 'file', 'weight' => 10000, 'prompts' => ['en' => 'Upload your work', 'fr' => 'Déposez votre travail'], 'choices' => [], 'correct' => [], 'rubric' => [['id' => 'quality', 'weight' => 10000, 'labels' => ['en' => 'Quality', 'fr' => 'Qualité']]]]];
+        $fileDraft = $save->handle($org, $actor, $release->id, $node->id, null, 0, $fileDefinition);
+        $fileVersion = app(PublishLearningAssessment::class)->handle($org, $actor, $fileDraft->id, $fileDraft->revision);
         app(OpenLearningOffering::class)->handle($org, $actor, $offering->id);
         expect(fn () => $save->handle($org, $actor, $release->id, $node->id, null, 0, $definition))->toThrow(ValidationException::class);
         $learner = User::factory()->create();
@@ -82,6 +89,31 @@ final class LearningAssessmentAttemptTest extends TestCase
         $this->actingAs($learner)->getJson($bankPath.'?version='.$version->id)->assertNotFound();
         $this->get($path.'?locale=fr')->assertOk()->assertInertia(fn (Assert $page) => $page->component('portal/learning-assessment')->where('assessment.locale', 'fr')->where('assessment.attempt', null)->missing('assessment.questions'));
         $start = app(StartLearningAttempt::class);
+        Storage::fake('local');
+        $fileAttempt = $start->handle($learner, $grant->id, $fileVersion->id, 'en');
+        $filePath = '/portal/learning/'.$grant->id.'/assessments/'.$fileVersion->id.'/attempts/'.$fileAttempt->id;
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aK7cAAAAASUVORK5CYII=');
+        $upload = $this->postJson($filePath.'/evidence', ['question' => 'evidence', 'file' => UploadedFile::fake()->createWithContent('work.png', $png)])->assertCreated();
+        $fileKey = $upload->json('key');
+        $this->postJson($filePath.'/evidence', ['question' => 'evidence', 'file' => UploadedFile::fake()->createWithContent('duplicate.png', $png)])->assertCreated()->assertJsonPath('key', $fileKey);
+        $this->postJson($filePath.'/evidence', ['question' => 'evidence', 'file' => UploadedFile::fake()->createWithContent('document.txt', 'plain text')])->assertUnprocessable();
+        $this->postJson($filePath.'/evidence', ['question' => 'wrong', 'file' => UploadedFile::fake()->createWithContent('work.png', $png)])->assertUnprocessable();
+        $staffEvidence = "/work/{$org->slug}/learning/marking/{$fileAttempt->id}/evidence/{$fileKey}";
+        $this->actingAs($owner)->get($staffEvidence)->assertNotFound();
+        $this->actingAs($learner);
+        $this->putJson($filePath.'/draft', ['revision' => 0, 'answers' => ['evidence' => '01AAAAAAAAAAAAAAAAAAAAAAAA']])->assertUnprocessable();
+        $this->put($filePath.'/draft', ['revision' => 0, 'answers' => ['evidence' => $fileKey]])->assertRedirect();
+        $this->get($filePath.'/evidence/'.$fileKey)->assertOk();
+        $this->actingAs(User::factory()->create())->get($filePath.'/evidence/'.$fileKey)->assertNotFound();
+        $this->actingAs($learner)->post($filePath.'/submit', ['answers' => ['evidence' => $fileKey]])->assertRedirect();
+        $this->postJson($filePath.'/evidence', ['question' => 'evidence', 'file' => UploadedFile::fake()->createWithContent('late.png', $png)])->assertUnprocessable();
+        $download = $this->actingAs($owner)->get("/work/{$org->slug}/learning/marking/{$fileAttempt->id}/evidence/{$fileKey}")->assertOk();
+        expect($download->streamedContent())->toBe($png);
+        $download->assertHeader('Content-Type', 'application/octet-stream')->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->actingAs($foreignOwner)->get("/work/{$foreign->slug}/learning/marking/{$fileAttempt->id}/evidence/{$fileKey}")->assertNotFound();
+        $this->actingAs($learner);
+        $this->actingAs($learner);
+
         $attempt = $start->handle($learner, $grant->id, $version->id, 'fr');
         expect($attempt->locale)->toBe('fr')->and($attempt->version_id)->toBe($version->id)
             ->and($start->handle($learner, $grant->id, $version->id, 'en')->id)->toBe($attempt->id);

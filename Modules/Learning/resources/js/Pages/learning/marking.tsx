@@ -29,6 +29,7 @@ type Selected = {
         type: string;
         prompt: string;
         answer: string | null;
+        evidence: { key: string; name: string; bytes: number } | null;
         rubric: { id: string; label: string; weight: number }[];
     }[];
     marks: Record<string, Record<string, number>> | null;
@@ -79,7 +80,24 @@ function MarkAttempt({ row, base }: { row: Selected; base: string }) {
                 {row.questions.map((q) => (
                     <section className="learning-question" key={q.id}>
                         <strong>{q.prompt}</strong>
-                        {q.type === 'rich' ? (
+                        {q.type === 'file' ? (
+                            q.evidence ? (
+                                <a
+                                    className="learning-link"
+                                    href={
+                                        base +
+                                        '/' +
+                                        row.id +
+                                        '/evidence/' +
+                                        q.evidence.key
+                                    }
+                                >
+                                    {t('Download evidence')}: {q.evidence.name}
+                                </a>
+                            ) : (
+                                <p>{t('Evidence unavailable')}</p>
+                            )
+                        ) : q.type === 'rich' ? (
                             <RichText value={q.answer ?? ''} />
                         ) : (
                             <p>{q.answer}</p>
