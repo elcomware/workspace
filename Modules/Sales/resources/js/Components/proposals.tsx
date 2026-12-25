@@ -43,7 +43,7 @@ import {
     type QuoteItem,
 } from './sales-model';
 import { actionIcons } from '@/components/design-system/actionIcons';
-import { brandLogo } from '@/lib/media-slots';
+import { ElcomwareLogo } from '@/components/design-system/ElcomwareLogo';
 import '@Modules/Sales/resources/css/proposal-register.css';
 
 const clientOf = (c: Ctx, q: Quote) => {
@@ -505,7 +505,7 @@ export function Proposal({ c, l, quote }: { c: Ctx; l: Lead; quote?: Quote }) {
     const paper = (
         <section className="sales-paper sales-proposal-paper">
             <div className="sales-between sales-proposal-letterhead">
-                <img src={brandLogo()} alt="Elcomware" />
+                <ElcomwareLogo adaptive />
                 <Badge value={status} label={t(status)} />
             </div>
             <div className="sales-proposal-paper-title">
@@ -814,9 +814,8 @@ export function Proposal({ c, l, quote }: { c: Ctx; l: Lead; quote?: Quote }) {
                                     {t('Scope and pricing')}
                                 </>
                             }
-                        >
-                            <div className="sales-between sales-proposal-offerbar">
-                                {availableOffers.length > 0 && (
+                            actions={
+                                availableOffers.length > 0 && (
                                     <select
                                         aria-label={t('Add a published offer')}
                                         value=""
@@ -853,8 +852,9 @@ export function Proposal({ c, l, quote }: { c: Ctx; l: Lead; quote?: Quote }) {
                                             </option>
                                         ))}
                                     </select>
-                                )}
-                            </div>
+                                )
+                            }
+                        >
                             {form.items.map((item, index) => (
                                 <div className="sales-item" key={index}>
                                     <label>
@@ -894,6 +894,7 @@ export function Proposal({ c, l, quote }: { c: Ctx; l: Lead; quote?: Quote }) {
                                         <input
                                             type="number"
                                             min={0}
+                                            step="0.0001"
                                             max={1e11}
                                             required
                                             value={item.price}
