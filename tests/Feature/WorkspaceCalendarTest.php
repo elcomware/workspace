@@ -130,7 +130,8 @@ it('bounds merged pages and keeps query counts flat when the same day overflows'
         DB::table('personal_todo_occurrences')->insert([...$one, 'series_id' => DB::table('personal_todo_series')->insertGetId($base)]);
     }
     [$big, $growth] = $collect();
-    expect(count($growth))->toBe(count($queries))->toBeLessThanOrEqual(6)
+    // Five bounded source queries (including the native learning timetable), plus membership and permissions.
+    expect(count($growth))->toBe(count($queries))->toBeLessThanOrEqual(7)
         ->and($big->entries)->toHaveCount(20)
         ->and($big->next)->not->toBeNull()
         ->and($big->entries[0]->kind)->toBe(CalendarKind::Personal)

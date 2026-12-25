@@ -1,4 +1,9 @@
-export type CalendarKind = 'personal' | 'delivery' | 'goal' | 'marketing';
+export type CalendarKind =
+    | 'personal'
+    | 'delivery'
+    | 'goal'
+    | 'marketing'
+    | 'learning';
 export type CalendarEntry = {
     key: string;
     kind: CalendarKind;
@@ -89,7 +94,10 @@ export type Timing =
     | { type: 'special' }
     | { type: 'grid'; start: number; end: number };
 export function classifyTiming(entry: TimingEntry): Timing {
-    if (entry.kind !== 'personal' || (!entry.startUtc && !entry.endUtc))
+    if (
+        !['personal', 'learning'].includes(entry.kind) ||
+        (!entry.startUtc && !entry.endUtc)
+    )
         return { type: 'dated' };
     if (!entry.startUtc || !entry.endUtc || !entry.timezone)
         return { type: 'special' };
