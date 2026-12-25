@@ -15,6 +15,11 @@ final class NullPublishedWebsite implements PublishedWebsite
         return [];
     }
 
+    public function homeLocales(int $organizationId, string $organizationSlug): array
+    {
+        return [];
+    }
+
     public function page(int $organizationId, string $lang, string $slug): ?PublishedPage
     {
         return null;

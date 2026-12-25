@@ -4,6 +4,8 @@ import { GoogleDriveConnection } from '../../Components/GoogleDriveConnection';
 import { GitHubCiPanel } from '../../Components/GitHubCiPanel';
 import { HubSpotConnection } from '../../Components/HubSpotConnection';
 import { ProviderMark } from '../../Components/ProviderMark';
+import { WebsiteLocaleNavigation } from '../../Components/WebsiteLocaleNavigation';
+import type { WebsiteLocale } from '../../Components/website-locale';
 import { Panel } from '@/components/design-system/Panel';
 import '@Modules/Integrations/resources/css/ecosystem.css';
 import { useT } from '@/lib/i18n';
@@ -120,6 +122,7 @@ type Props = {
 
 type EcosystemMap = {
     published: number;
+    websiteLocales: WebsiteLocale[];
     activeProjects: number;
     canReadFinance: boolean;
 };
@@ -585,21 +588,10 @@ function Architecture({
                     }
                 >
                     <div className="eco-map-links">
-                        <a
-                            className="v-button v-secondary v-size-md"
-                            href="/en"
-                        >
-                            <Globe2 aria-hidden="true" />
-                            {t('English site')}
-                        </a>
-                        <a
-                            className="v-button v-secondary v-size-md"
-                            href="/fr"
-                            lang="fr"
-                        >
-                            <Globe2 aria-hidden="true" />
-                            Site français
-                        </a>
+                        <WebsiteLocaleNavigation
+                            key={organization.id}
+                            locales={ecosystem.websiteLocales}
+                        />
                         <Link
                             className="v-button v-secondary v-size-md"
                             href={work('publishing')}
