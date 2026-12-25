@@ -77,7 +77,7 @@ export default function PurchasePolicy({
         type = 'text',
         multiline = false,
     ) => (
-        <label className="offer-field">
+        <label className="grid min-w-0 gap-1">
             <span>{t(label)}</span>
             {multiline ? (
                 <textarea
@@ -123,160 +123,245 @@ export default function PurchasePolicy({
                 </Button>
                 <span className="offer-editor-crumb"> / {offer.name}</span>
             </div>
-            <Panel
-                className="offer-panel"
-                title={
-                    <span className="offer-panel-title">
-                        <Settings size={18} /> {t('Purchase options')}
-                    </span>
-                }
-                description={t(
-                    'Set commercial terms separately from the indicative website price.',
-                )}
-            >
-                <form
-                    className="offer-edit-start"
-                    onSubmit={(e) => {
-                        e.preventDefault();
-                        form.post(target, {
-                            preserveScroll: true,
-                            preserveState: false,
-                        });
-                    }}
-                >
-                    <div className="offer-field">
-                        <Combobox
-                            label={t('Purchase mode')}
-                            value={terms.mode}
-                            options={[
-                                {
-                                    value: 'enquiry',
-                                    label: modeLabel('enquiry'),
-                                },
-                                {
-                                    value: 'fixed_request',
-                                    label: modeLabel('fixed_request'),
-                                },
-                                {
-                                    value: 'digital',
-                                    label: modeLabel('digital'),
-                                },
-                            ]}
-                            onChange={(value) =>
-                                form.setData('terms', {
-                                    ...terms,
-                                    mode: value,
-                                    fulfilment:
-                                        value === 'digital'
-                                            ? 'template'
-                                            : 'service',
-                                })
-                            }
-                        />
-                        {error('mode') && (
-                            <small role="alert">{error('mode')}</small>
-                        )}
-                    </div>
-                    {terms.mode !== 'enquiry' && (
-                        <>
-                            {terms.mode === 'digital' && (
-                                <>
-                                    <div className="offer-field">
-                                        <Combobox
-                                            label={t('Digital delivery')}
-                                            value={terms.fulfilment}
-                                            options={[
-                                                {
-                                                    value: 'software',
-                                                    label: t(
-                                                        'Software download',
-                                                    ),
-                                                },
-                                                {
-                                                    value: 'premium',
-                                                    label: t('Premium access'),
-                                                },
-                                                {
-                                                    value: 'template',
-                                                    label: t(
-                                                        'Template download',
-                                                    ),
-                                                },
-                                                {
-                                                    value: 'generation',
-                                                    label: t(
-                                                        'Generated document',
-                                                    ),
-                                                },
-                                            ]}
-                                            onChange={(value) =>
-                                                set('fulfilment', value)
-                                            }
-                                        />
-                                        <small>
-                                            {t(
-                                                'Digital purchases need verified fulfilment and payment setup.',
-                                            )}
-                                        </small>
-                                    </div>
-                                    {terms.fulfilment === 'premium' &&
-                                        field(
-                                            'duration_days',
-                                            'Access days',
-                                            'number',
-                                        )}
-                                    {terms.fulfilment === 'generation' &&
-                                        field('output_format', 'Output format')}
-                                </>
-                            )}
-                            <div className="offer-field">
-                                <Combobox
-                                    label={t('Legal entity')}
-                                    value={terms.seller_id}
-                                    options={entities.map((entity) => ({
-                                        value: String(entity.id),
-                                        label: `${entity.name} · ${entity.currency}`,
-                                    }))}
-                                    onChange={(value) => {
-                                        const entity = entities.find(
-                                            (item) => String(item.id) === value,
-                                        );
-                                        form.setData('terms', {
-                                            ...terms,
-                                            seller_id: value,
-                                            currency: entity?.currency ?? '',
-                                            minor_units:
-                                                entity?.currency === 'XOF'
-                                                    ? '0'
-                                                    : '',
-                                        });
-                                    }}
-                                />
-                                {error('seller_id') && (
-                                    <small role="alert">
-                                        {error('seller_id')}
-                                    </small>
-                                )}
-                            </div>
-                            {field('currency', 'Currency')}
-                            {field(
-                                'minor_units',
-                                'Currency decimals',
-                                'number',
-                            )}
-                            {field('net', 'Price before tax')}
-                            {field('tax_rate', 'Tax rate (%)')}
-                            {field('tax_policy', 'Tax policy reference')}
-                            {field('terms_version', 'Terms version')}
-                            {field('effective_from', 'Effective from', 'date')}
-                            {field('effective_to', 'Effective to', 'date')}
-                            {field('scope_en', 'Scope (English)', 'text', true)}
-                            {field('scope_fr', 'Scope (French)', 'text', true)}
-                            {field('terms_en', 'Terms (English)', 'text', true)}
-                            {field('terms_fr', 'Terms (French)', 'text', true)}
-                        </>
+            <div className="grid min-w-0 items-start gap-3 lg:grid-cols-3">
+                <Panel
+                    className="offer-panel lg:col-span-2"
+                    title={
+                        <span className="offer-panel-title">
+                            <Settings size={18} /> {t('Purchase options')}
+                        </span>
+                    }
+                    description={t(
+                        'Set commercial terms separately from the indicative website price.',
                     )}
-                    {Object.entries(form.errors).map(([key, message]) => (
+                >
+                    <form
+                        className="grid min-w-0 gap-3"
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            form.post(target, {
+                                preserveScroll: true,
+                                preserveState: false,
+                            });
+                        }}
+                    >
+                        <div className="grid min-w-0 gap-1">
+                            <span>{t('Purchase mode')}</span>
+                            <Combobox
+                                label={t('Purchase mode')}
+                                value={terms.mode}
+                                options={[
+                                    {
+                                        value: 'enquiry',
+                                        label: modeLabel('enquiry'),
+                                    },
+                                    {
+                                        value: 'fixed_request',
+                                        label: modeLabel('fixed_request'),
+                                    },
+                                    {
+                                        value: 'digital',
+                                        label: modeLabel('digital'),
+                                    },
+                                ]}
+                                onChange={(value) =>
+                                    form.setData('terms', {
+                                        ...terms,
+                                        mode: value,
+                                        fulfilment:
+                                            value === 'digital'
+                                                ? 'template'
+                                                : 'service',
+                                    })
+                                }
+                            />
+                            {error('mode') && (
+                                <small role="alert">{error('mode')}</small>
+                            )}
+                        </div>
+                        {terms.mode !== 'enquiry' && (
+                            <>
+                                {terms.mode === 'digital' && (
+                                    <>
+                                        <div className="grid min-w-0 gap-1">
+                                            <Combobox
+                                                label={t('Digital delivery')}
+                                                value={terms.fulfilment}
+                                                options={[
+                                                    {
+                                                        value: 'software',
+                                                        label: t(
+                                                            'Software download',
+                                                        ),
+                                                    },
+                                                    {
+                                                        value: 'premium',
+                                                        label: t(
+                                                            'Premium access',
+                                                        ),
+                                                    },
+                                                    {
+                                                        value: 'template',
+                                                        label: t(
+                                                            'Template download',
+                                                        ),
+                                                    },
+                                                    {
+                                                        value: 'generation',
+                                                        label: t(
+                                                            'Generated document',
+                                                        ),
+                                                    },
+                                                ]}
+                                                onChange={(value) =>
+                                                    set('fulfilment', value)
+                                                }
+                                            />
+                                            <small>
+                                                {t(
+                                                    'Digital purchases need verified fulfilment and payment setup.',
+                                                )}
+                                            </small>
+                                        </div>
+                                        {terms.fulfilment === 'premium' &&
+                                            field(
+                                                'duration_days',
+                                                'Access days',
+                                                'number',
+                                            )}
+                                        {terms.fulfilment === 'generation' &&
+                                            field(
+                                                'output_format',
+                                                'Output format',
+                                            )}
+                                    </>
+                                )}
+                                <div className="grid min-w-0 gap-1">
+                                    <span>{t('Legal entity')}</span>
+                                    <Combobox
+                                        label={t('Legal entity')}
+                                        value={terms.seller_id}
+                                        options={entities.map((entity) => ({
+                                            value: String(entity.id),
+                                            label: `${entity.name} · ${entity.currency}`,
+                                        }))}
+                                        onChange={(value) => {
+                                            const entity = entities.find(
+                                                (item) =>
+                                                    String(item.id) === value,
+                                            );
+                                            form.setData('terms', {
+                                                ...terms,
+                                                seller_id: value,
+                                                currency:
+                                                    entity?.currency ?? '',
+                                                minor_units:
+                                                    entity?.currency === 'XOF'
+                                                        ? '0'
+                                                        : '',
+                                            });
+                                        }}
+                                    />
+                                    {error('seller_id') && (
+                                        <small role="alert">
+                                            {error('seller_id')}
+                                        </small>
+                                    )}
+                                </div>
+                                <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+                                    {field('currency', 'Currency')}
+                                    {field(
+                                        'minor_units',
+                                        'Currency decimals',
+                                        'number',
+                                    )}
+                                    {field('net', 'Price before tax')}
+                                    {field('tax_rate', 'Tax rate (%)')}
+                                    {field(
+                                        'tax_policy',
+                                        'Tax policy reference',
+                                    )}
+                                    {field('terms_version', 'Terms version')}
+                                    {field(
+                                        'effective_from',
+                                        'Effective from',
+                                        'date',
+                                    )}
+                                    {field(
+                                        'effective_to',
+                                        'Effective to',
+                                        'date',
+                                    )}
+                                    {field(
+                                        'scope_en',
+                                        'Scope (English)',
+                                        'text',
+                                        true,
+                                    )}
+                                    {field(
+                                        'scope_fr',
+                                        'Scope (French)',
+                                        'text',
+                                        true,
+                                    )}
+                                    {field(
+                                        'terms_en',
+                                        'Terms (English)',
+                                        'text',
+                                        true,
+                                    )}
+                                    {field(
+                                        'terms_fr',
+                                        'Terms (French)',
+                                        'text',
+                                        true,
+                                    )}
+                                </div>
+                            </>
+                        )}
+                        {Object.entries(form.errors).map(([key, message]) => (
+                            <p key={key} role="alert">
+                                {message}
+                            </p>
+                        ))}
+                        <div className="offer-actions">
+                            <Button
+                                variant="primary"
+                                type="submit"
+                                loading={form.processing}
+                            >
+                                {t('Save draft')}
+                            </Button>
+                            <Button
+                                onClick={() => form.reset()}
+                                disabled={!form.isDirty}
+                            >
+                                {t('Discard changes')}
+                            </Button>
+                        </div>
+                    </form>
+                </Panel>
+                <Panel className="offer-panel" title={t('Review and approve')}>
+                    <p>
+                        {approved
+                            ? `${modeLabel(approved.mode ?? 'enquiry')} · ${approved.current ? t('Approved') : t('Review required')}`
+                            : modeLabel('enquiry')}
+                    </p>
+                    {approved?.mode === 'fixed_request' && (
+                        <p>
+                            {t('Approved total')}: {approved.terms.total}{' '}
+                            {approved.terms.currency}
+                        </p>
+                    )}
+                    {!offer.published && (
+                        <p>
+                            {t(
+                                'Publish the offer and review its current version before approval.',
+                            )}
+                        </p>
+                    )}
+                    {latest?.status === 'draft' && <p>{t('Draft saved')}</p>}
+                    {Object.entries(approval.errors).map(([key, message]) => (
                         <p key={key} role="alert">
                             {message}
                         </p>
@@ -284,67 +369,26 @@ export default function PurchasePolicy({
                     <div className="offer-actions">
                         <Button
                             variant="primary"
-                            type="submit"
-                            loading={form.processing}
+                            disabled={
+                                form.isDirty ||
+                                latest?.status !== 'draft' ||
+                                terms.mode === 'digital' ||
+                                (terms.mode !== 'enquiry' &&
+                                    (!latest.current || !offer.published))
+                            }
+                            loading={approval.processing}
+                            onClick={() =>
+                                approval.post(`${target}/approve`, {
+                                    preserveState: false,
+                                    preserveScroll: true,
+                                })
+                            }
                         >
-                            {t('Save draft')}
-                        </Button>
-                        <Button
-                            onClick={() => form.reset()}
-                            disabled={!form.isDirty}
-                        >
-                            {t('Discard changes')}
+                            <Check size={15} /> {t('Approve purchase policy')}
                         </Button>
                     </div>
-                </form>
-            </Panel>
-            <Panel className="offer-panel" title={t('Review and approve')}>
-                <p>
-                    {approved
-                        ? `${modeLabel(approved.mode ?? 'enquiry')} · ${approved.current ? t('Approved') : t('Review required')}`
-                        : modeLabel('enquiry')}
-                </p>
-                {approved?.mode === 'fixed_request' && (
-                    <p>
-                        {t('Approved total')}: {approved.terms.total}{' '}
-                        {approved.terms.currency}
-                    </p>
-                )}
-                {!offer.published && (
-                    <p>
-                        {t(
-                            'Publish the offer and review its current version before approval.',
-                        )}
-                    </p>
-                )}
-                {latest?.status === 'draft' && <p>{t('Draft saved')}</p>}
-                {Object.entries(approval.errors).map(([key, message]) => (
-                    <p key={key} role="alert">
-                        {message}
-                    </p>
-                ))}
-                <div className="offer-actions">
-                    <Button
-                        variant="primary"
-                        disabled={
-                            form.isDirty ||
-                            latest?.status !== 'draft' ||
-                            terms.mode === 'digital' ||
-                            (terms.mode !== 'enquiry' &&
-                                (!latest.current || !offer.published))
-                        }
-                        loading={approval.processing}
-                        onClick={() =>
-                            approval.post(`${target}/approve`, {
-                                preserveState: false,
-                                preserveScroll: true,
-                            })
-                        }
-                    >
-                        <Check size={15} /> {t('Approve purchase policy')}
-                    </Button>
-                </div>
-            </Panel>
+                </Panel>
+            </div>
         </div>
     );
 }
