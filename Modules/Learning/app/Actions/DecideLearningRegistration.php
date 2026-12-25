@@ -26,6 +26,9 @@ final readonly class DecideLearningRegistration
             }
             $offering = LearningOffering::query()->where('organization_id', $organization->id)->whereKey($registration->offering_id)->lockForUpdate()->firstOrFail();
             $registration = LearningRegistration::query()->where('organization_id', $organization->id)->whereKey($registrationId)->lockForUpdate()->firstOrFail();
+            if (DB::table('learning_paid_policies')->where('organization_id', $organization->id)->where('offering_id', $offering->id)->exists()) {
+                $this->authority->invalid('registration', 'This offering requires a verified training purchase.');
+            }
             if ($registration->state === 'approved' && $decision === 'approve') {
                 return LearningGrant::query()->where('organization_id', $organization->id)->where('registration_id', $registrationId)->firstOrFail();
             }

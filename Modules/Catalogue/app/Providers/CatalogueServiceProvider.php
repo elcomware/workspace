@@ -8,12 +8,14 @@ use App\Contracts\Catalogue\OfferOutputs;
 use App\Contracts\Catalogue\OfferPortfolio;
 use App\Contracts\Catalogue\PreparedDigitalOffers;
 use App\Contracts\Catalogue\PurchasableOffers;
+use App\Contracts\Catalogue\TrainingPurchasePolicies;
 use App\Contracts\Publishing\PublishedOffers;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Modules\Catalogue\Models\Offer;
 use Modules\Catalogue\Services\Contracts\ApprovedDigitalOffers;
 use Modules\Catalogue\Services\Contracts\ApprovedEntitlementWindows;
 use Modules\Catalogue\Services\Contracts\ApprovedPurchasableOffers;
+use Modules\Catalogue\Services\Contracts\ApprovedTrainingPurchasePolicies;
 use Modules\Catalogue\Services\Contracts\CatalogueOfferDirectory;
 use Modules\Catalogue\Services\Contracts\CatalogueOfferOutputs;
 use Modules\Catalogue\Services\Contracts\CatalogueOfferPortfolio;
@@ -38,6 +40,7 @@ class CatalogueServiceProvider extends ModuleServiceProvider
         OfferOutputs::class => CatalogueOfferOutputs::class,
         OfferCatalogue::class => CatalogueOfferDirectory::class,
         PurchasableOffers::class => ApprovedPurchasableOffers::class,
+        TrainingPurchasePolicies::class => ApprovedTrainingPurchasePolicies::class,
         PreparedDigitalOffers::class => ApprovedDigitalOffers::class,
         EntitlementWindowAuthority::class => ApprovedEntitlementWindows::class,
     ];

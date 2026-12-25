@@ -3,6 +3,7 @@
 namespace Modules\Learning\Actions;
 
 use App\Contracts\Access\AuditTrail;
+use App\Contracts\Catalogue\TrainingPurchasePolicies;
 use App\Models\Membership;
 use App\Models\Organization;
 use Illuminate\Support\Facades\DB;
@@ -13,7 +14,7 @@ use Modules\Learning\Services\CurriculumAuthority;
 
 final readonly class OpenLearningOffering
 {
-    public function __construct(private CurriculumAuthority $authority, private AuditTrail $audit, private CompletionEvidence $completion) {}
+    public function __construct(private CurriculumAuthority $authority, private AuditTrail $audit, private CompletionEvidence $completion, private TrainingPurchasePolicies $purchases) {}
 
     public function handle(Organization $organization, Membership $actor, int $offeringId): LearningOffering
     {
@@ -26,6 +27,13 @@ final readonly class OpenLearningOffering
             if ($offering->state === 'draft') {
                 if (LearningAssessment::query()->where('organization_id', $organization->id)->where('release_id', $offering->release_id)->where('state', 'draft')->exists()) {
                     $this->authority->invalid('offering', 'Publish the assessment drafts before opening registration.');
+                }
+                $paid = DB::table('learning_paid_policies')->where('organization_id', $organization->id)->where('offering_id', $offering->id)->first();
+                if ($paid !== null) {
+                    $current = $this->purchases->lock($organization->id, $paid->offer_code, $paid->currency, today()->toDateString());
+                    if ($current === null || $current->id !== (int) $paid->purchase_policy_id || ! hash_equals($paid->publication_hash, $current->publicationHash)) {
+                        $this->authority->invalid('purchase', 'Choose a reviewed training purchase policy.');
+                    }
                 }
                 $this->completion->freeze($offering);
                 $offering->update(['state' => 'open']);
