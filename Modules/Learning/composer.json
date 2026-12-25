@@ -1,0 +1,9 @@
+{
+    "name": "elcomware/learning",
+    "type": "laravel-module",
+    "autoload": {
+        "psr-4": {
+            "Modules\\Learning\\": "app/"
+        }
+    }
+}
