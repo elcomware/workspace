@@ -87,7 +87,7 @@
     box-shadow: var(--cut-frame);
 }
 .learning-paid-panel form,
-.learning-paid-panel label,
+.learning-paid-panel label:not(.vc-check-field),
 .learning-paid-code {
     display: grid;
     gap: 0.4rem;
@@ -96,7 +96,7 @@
 .learning-paid-panel form {
     gap: 0.75rem;
 }
-.learning-paid-panel input {
+.learning-paid-panel input:not([type='checkbox']) {
     width: 100%;
     min-width: 0;
     background: var(--field);
@@ -116,4 +116,33 @@
     display: block;
     overflow-wrap: anywhere;
     user-select: all;
+}
+
+.learning-purchase-summary {
+    display: grid;
+    min-width: 0;
+    gap: 0.45rem;
+    padding: 0.65rem;
+    border: 1px solid var(--rule);
+    background: var(--chip);
+    border-radius: var(--r-sm);
+}
+.learning-purchase-summary dl {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0;
+}
+.learning-purchase-summary dl > div,
+.learning-purchase-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+}
+.learning-purchase-summary dd,
+.learning-purchase-summary p {
+    margin: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
 }
