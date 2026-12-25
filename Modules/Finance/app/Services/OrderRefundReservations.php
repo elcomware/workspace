@@ -46,6 +46,19 @@ final class OrderRefundReservations
         });
     }
 
+    /** @return list<array{receiptId:int,verifiedAt:string,amount:string,currency:string,minorUnits:int}> */
+    public function sourceOptions(Organization $org, Membership $actor, int $caseId): array
+    {
+        return DB::transaction(function () use ($org, $actor, $caseId): array {
+            $this->lockOrganization($org);
+            $this->access->lockGlobalPermission($org, $actor, 'finance.manage');
+            $this->requireEnabled();
+            [$case, $sources] = $this->sources($org, $caseId);
+
+            return array_map(fn (VerifiedManualReceiptEvidence $source): array => ['receiptId' => $source->receiptId, 'verifiedAt' => $source->verifiedAt, 'amount' => $source->amount, 'currency' => $case->currency, 'minorUnits' => $case->minor_units], $sources);
+        });
+    }
+
     public function submit(Organization $org, Membership $actor, int $caseId, int $receiptId, string $amount, string $expectedUnreserved, int $reviewerId, string $requestId): OrderRefundReservation
     {
         $amount = SettlementAmount::positive($amount);
@@ -153,6 +166,18 @@ final class OrderRefundReservations
     /** @return array{OrderDisputeCase,VerifiedManualReceiptEvidence} */
     private function source(Organization $org, int $caseId, int $receiptId): array
     {
+        [$case, $sources] = $this->sources($org, $caseId);
+        foreach ($sources as $candidate) {
+            if ($candidate->receiptId === $receiptId) {
+                return [$case, $candidate];
+            }
+        }
+        $this->invalid();
+    }
+
+    /** @return array{OrderDisputeCase,list<VerifiedManualReceiptEvidence>} */
+    private function sources(Organization $org, int $caseId): array
+    {
         $case = $this->cases->lockContinuedHold($org, $caseId);
         $order = $this->orders->find($org->id, $case->order_id);
         $link = OrderInvoiceBinding::query()->where('organization_id', $org->id)->where('order_id', $case->order_id)->lockForUpdate()->first();
@@ -167,22 +192,18 @@ final class OrderRefundReservations
             $this->invalid();
         }
         $debit = $entry->lines()->where('organization_id', $org->id)->where('debit', $order->total)->where('credit', '0')->first();
-        $source = null;
         $total = '0.0000';
         foreach ($evidence as $candidate) {
             if ($candidate->receivableAccountId !== $debit?->ledger_account_id || bccomp($candidate->amount, bcadd($candidate->amount, '0', $order->minorUnits), 4) !== 0) {
                 $this->invalid();
             }
-            if ($candidate->receiptId === $receiptId) {
-                $source = $candidate;
-            }
             $total = bcadd($total, $candidate->amount, 4);
         }
-        if ($source === null || ! is_numeric($order->total) || bccomp($total, $order->total, 4) > 0 || ($invoice->status === 'paid' && $total !== $order->total) || ($invoice->status === 'partially_paid' && bccomp($total, $order->total, 4) >= 0) || ! in_array($invoice->status, ['paid', 'partially_paid'], true)) {
+        if ($evidence === [] || ! is_numeric($order->total) || bccomp($total, $order->total, 4) > 0 || ($invoice->status === 'paid' && $total !== $order->total) || ($invoice->status === 'partially_paid' && bccomp($total, $order->total, 4) >= 0) || ! in_array($invoice->status, ['paid', 'partially_paid'], true)) {
             $this->invalid();
         }
 
-        return [$case, $source];
+        return [$case, $evidence];
     }
 
     /** Only review capacity. No completed adjustment authority is implemented. @return numeric-string */

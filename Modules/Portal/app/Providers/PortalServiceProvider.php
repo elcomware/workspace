@@ -7,6 +7,7 @@ use App\Contracts\Commerce\DigitalEntitlementIssuance;
 use App\Contracts\Commerce\GeneratedOutputAccess;
 use App\Contracts\Commerce\GenerationDispatch;
 use App\Contracts\Commerce\GenerationExecutionAuthority;
+use App\Contracts\Commerce\GenerationGrantAccess;
 use App\Contracts\Commerce\PrivateDigitalDeliveryAuthority;
 use App\Contracts\Commerce\VerifiedCommerceIntents;
 use App\Contracts\Portal\ClientLanding;
@@ -17,6 +18,7 @@ use Modules\Portal\Console\MarkStaleGenerationAttempts;
 use Modules\Portal\Console\PurgeGeneratedOutputs;
 use Modules\Portal\Services\Commerce\CurrentGeneratedOutput;
 use Modules\Portal\Services\Commerce\CurrentGenerationExecution;
+use Modules\Portal\Services\Commerce\CurrentGenerationGrantAccess;
 use Modules\Portal\Services\Commerce\CurrentPrivateDigitalDelivery;
 use Modules\Portal\Services\Commerce\IssueCommerceEntitlement;
 use Modules\Portal\Services\Commerce\VerifiedGenerationDispatch;
@@ -45,6 +47,7 @@ class PortalServiceProvider extends ModuleServiceProvider
         BuyerOrderAccess::class => CommerceBuyerDirectory::class,
         DigitalEntitlementIssuance::class => IssueCommerceEntitlement::class,
         GenerationExecutionAuthority::class => CurrentGenerationExecution::class,
+        GenerationGrantAccess::class => CurrentGenerationGrantAccess::class,
         GenerationDispatch::class => VerifiedGenerationDispatch::class,
         GeneratedOutputAccess::class => CurrentGeneratedOutput::class,
         PrivateDigitalDeliveryAuthority::class => CurrentPrivateDigitalDelivery::class,
