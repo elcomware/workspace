@@ -1,4 +1,5 @@
 import { type Formatter } from '@/lib/format';
+import type { ProductCategory } from '@/lib/product-categories';
 // Content types of the prototype's website CMS (office/model.ts), shared by the
 // Publishing (website content) and Catalogue (offers & pricing) screens.
 export type Lang = 'en' | 'fr';
@@ -24,6 +25,7 @@ export type Content = {
     heroShade?: number;
     icon?: string;
     category?: 'identity' | 'website' | 'technology' | 'environment';
+    product_category?: ProductCategory | null;
     en: Copy;
     fr: Copy;
     cover?: import('@/components/design-system/MediaPicker').MediaRef | null;

@@ -126,13 +126,6 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                 'A school office, a grants team and a reception desk each have a different rhythm. See how those differences shape the brief.',
             ),
         ],
-        products: [
-            t('Products'),
-            t('In the workshop'),
-            t(
-                'Two tools we’re developing for the people who build websites and prepare books for publication.',
-            ),
-        ],
         about: [
             t('About Elcomware'),
             t('We start with people.'),
@@ -232,7 +225,6 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
         work: 'briefcase',
         insights: 'book',
         sectors: 'building',
-        products: 'tool',
         about: 'people',
         privacy: 'shield',
     };
@@ -595,69 +587,6 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                     href={href('work/' + item.id)}
                                 >
                                     {item.title} · {concept}
-                                </a>
-                            </div>
-                        </section>
-                    ))}
-
-                {path === 'products' &&
-                    ['Studiora', 'BookSmith'].map((name) => (
-                        <section className="product" id={name.toLowerCase()}>
-                            <div className="product-visual" aria-hidden="true">
-                                {name === 'Studiora' ? (
-                                    <LibrarySample />
-                                ) : (
-                                    <div className="book-spread">
-                                        <div className="cover">
-                                            <span>Aa</span>
-                                            <i></i>
-                                        </div>
-                                        <div className="page">
-                                            <b>A</b>
-                                            <i></i>
-                                            <i></i>
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                            <div>
-                                <div className="eyebrow">
-                                    <span className="glyph">
-                                        <Glyph
-                                            name={
-                                                name === 'Studiora'
-                                                    ? 'panels'
-                                                    : 'book'
-                                            }
-                                            size={24}
-                                        />
-                                    </span>
-                                    {name === 'Studiora'
-                                        ? t('Web design')
-                                        : t('Book publishing')}
-                                </div>
-                                <h2>{name}</h2>
-                                <p>
-                                    {name === 'Studiora'
-                                        ? t(
-                                              'Design a website visually, arrange each section and check the layout on different screens before handing it over.',
-                                          )
-                                        : t(
-                                              'Prepare a manuscript for publication and work on its cover and interior pages together.',
-                                          )}
-                                </p>
-                                <span>{t('In development')}</span>
-                                <a
-                                    className="go"
-                                    href={href(
-                                        name === 'Studiora'
-                                            ? 'work/library'
-                                            : 'resources',
-                                    )}
-                                >
-                                    {name === 'Studiora'
-                                        ? t('Explore a website concept')
-                                        : t('Browse free publications')}
                                 </a>
                             </div>
                         </section>

@@ -15,6 +15,7 @@ use Modules\Finance\Http\Controllers\ManagementProfitAndLossController;
 use Modules\Finance\Http\Controllers\PostedCashBridgeController;
 use Modules\Finance\Http\Controllers\PostedCashMovementsController;
 use Modules\Finance\Http\Controllers\ReceivablesDueController;
+use Modules\Finance\Http\Controllers\ReceivingInstructionsController;
 use Modules\Finance\Http\Controllers\RecordedBankReconciliationEvidenceController;
 use Modules\Finance\Http\Controllers\RecordedBankReconciliationHistoryController;
 use Modules\Finance\Http\Controllers\ReviewedDraftInvoiceTaxEstimateController;
@@ -26,6 +27,12 @@ Route::middleware(['auth', 'verified', 'org.member'])
     ->group(function (): void {
         Route::get('/', [FinanceController::class, 'index'])->middleware(EnsureFinanceRead::class)->name('index');
         Route::get('/receivables-due', ReceivablesDueController::class)->middleware(EnsureFinanceRead::class)->name('receivables-due');
+        Route::get('/receiving-instructions', [ReceivingInstructionsController::class, 'index'])->name('receiving-instructions.index');
+        Route::get('/receiving-instructions/latest', [ReceivingInstructionsController::class, 'latest'])->name('receiving-instructions.latest');
+        Route::post('/receiving-instructions', [ReceivingInstructionsController::class, 'store'])->name('receiving-instructions.store');
+        Route::get('/receiving-instructions/{version}/review', [ReceivingInstructionsController::class, 'review'])->whereNumber('version')->name('receiving-instructions.review');
+        Route::post('/receiving-instructions/{version}/decision', [ReceivingInstructionsController::class, 'decide'])->whereNumber('version')->name('receiving-instructions.decide');
+        Route::post('/receiving-instructions/{version}/revoke', [ReceivingInstructionsController::class, 'revoke'])->whereNumber('version')->name('receiving-instructions.revoke');
         Route::post('/invoices', [FinanceController::class, 'storeInvoice'])->name('invoices.store');
         Route::post('/invoices/issue', [FinanceController::class, 'issueInvoices'])->name('invoices.issue');
         Route::put('/invoices/{invoice}', [FinanceController::class, 'updateInvoice'])->whereNumber('invoice')->name('invoices.update');

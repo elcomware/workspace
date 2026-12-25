@@ -9,7 +9,11 @@ interface HostedCheckout
 {
     public function enabled(): bool;
 
+    /** General configured availability, not eligibility for a particular currency. */
     public function context(): ?CheckoutContext;
+
+    /** New attempts must capture a context for the accepted currency. No network call. */
+    public function contextForCurrency(string $currency): ?CheckoutContext;
 
     /** Caller must durably claim a single attempt before making this non-idempotent request. */
     public function create(CheckoutRequest $request, CheckoutContext $context): CheckoutSession;
