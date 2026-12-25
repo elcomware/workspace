@@ -177,6 +177,36 @@ final readonly class TrainingCheckoutConsents implements VerifiedTrainingCheckou
         return new ConsumedTrainingCheckoutConsent($row->id, $organization->id, $buyer->id, $offering->id, $offering->release_id, $offering->course_node_id, (int) $row->paid_policy_id, $orderId, $row->digest, $fingerprint, $row->participant_fingerprint);
     }
 
+    public function consumedForOrders(Organization $organization, User $buyer, array $orderIds): array
+    {
+        if (DB::getDriverName() !== 'pgsql' || Auth::guard('web')->id() !== $buyer->id || $orderIds === [] || count($orderIds) > 25) {
+            return [];
+        }
+
+        return DB::transaction(function () use ($organization, $buyer, $orderIds): array {
+            if (Organization::query()->whereKey($organization->id)->lockForUpdate()->first() === null) {
+                return [];
+            }
+            $fingerprint = $this->buyerFingerprint($organization->id, $buyer);
+            if ($fingerprint === null) {
+                return [];
+            }
+            $rows = DB::table('learning_checkout_intents as i')->join('learning_offerings as o', function ($join): void {
+                $join->on('i.organization_id', 'o.organization_id')->on('i.offering_id', 'o.id')->on('i.release_id', 'o.release_id')->on('i.course_node_id', 'o.course_node_id');
+            })->where('i.organization_id', $organization->id)->where('i.buyer_user_id', $buyer->id)->where('i.buyer_fingerprint', $fingerprint)
+                ->whereIn('i.consumed_order_id', $orderIds)->whereNotNull('i.accepted_at')->whereNotNull('i.consumed_at')
+                ->whereColumn('i.consumed_at', '>=', 'i.accepted_at')->whereColumn('i.consumed_at', '<', 'i.expires_at')->where('i.consumed_at', '<=', now())
+                ->orderByDesc('i.consumed_order_id')->limit(25)->get(['i.*']);
+            $witnesses = [];
+            foreach ($rows as $row) {
+                $witnesses[] = new ConsumedTrainingCheckoutConsent($row->id, $organization->id, $buyer->id, (int) $row->offering_id, (int) $row->release_id,
+                    (int) $row->course_node_id, (int) $row->paid_policy_id, (int) $row->consumed_order_id, $row->digest, $fingerprint, $row->participant_fingerprint);
+            }
+
+            return $witnesses;
+        });
+    }
+
     /** New charges require the original reviewed offer and native policy to remain current. */
     public function forPayment(Organization $organization, User $buyer, int $orderId): ?ConsumedTrainingCheckoutConsent
     {

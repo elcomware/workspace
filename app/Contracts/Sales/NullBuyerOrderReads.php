@@ -7,9 +7,19 @@ use App\Models\User;
 
 final class NullBuyerOrderReads implements BuyerOrderReads
 {
-    public function trainingByReference(Organization $organization, User $buyer, string $reference): ?array
+    public function checkoutByReference(Organization $organization, User $buyer, string $reference): ?array
     {
         return null;
+    }
+
+    public function pageCandidates(Organization $organization, User $buyer, int $page): array
+    {
+        return ['ids' => [], 'hasMore' => false];
+    }
+
+    public function indexedForTraining(Organization $organization, User $buyer, array $consents): array
+    {
+        return [];
     }
 
     public function forIntents(Organization $organization, User $buyer, array $intents): array

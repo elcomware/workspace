@@ -38,6 +38,14 @@ final class DigitalOrderFixture
         $owner = User::factory()->create();
         $org = app(BootstrapOrganization::class)->handle($owner, 'Synthetic digital seller', $slug, 'XOF');
         $actor = Membership::query()->where('organization_id', $org->id)->where('user_id', $owner->id)->sole();
+        [$offer, $prepared] = self::inOrganization($org, $actor, $taxRate, $accessDays);
+
+        return [$org, $actor, $offer, $prepared, User::factory()->create()];
+    }
+
+    /** @return array{Offer,PreparedDigitalOffer} */
+    public static function inOrganization(Organization $org, Membership $actor, string $taxRate = '0', ?int $accessDays = null): array
+    {
         $libraryId = app(MediaSpaces::class)->ensureSpace($org->id, $actor->id, new MediaSpaceDefinition('commerce-releases', 'Private release files', 'catalogue'));
         $library = MediaLibrary::findOrFail($libraryId);
         $ingest = app(LibraryIngest::class);
@@ -64,6 +72,6 @@ final class DigitalOrderFixture
             throw new LogicException('Synthetic prepared policy missing.');
         }
 
-        return [$org, $actor, $offer, $prepared, User::factory()->create()];
+        return [$offer, $prepared];
     }
 }
