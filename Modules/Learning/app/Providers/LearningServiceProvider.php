@@ -8,6 +8,7 @@ use App\Contracts\Learning\ClientLearning;
 use App\Contracts\Learning\FacilitatorNavigation;
 use App\Contracts\Learning\LearningRegistrationPortal;
 use App\Contracts\Learning\PublicCredentialVerification;
+use App\Contracts\Learning\TrainingCheckoutSeatAuthority;
 use App\Contracts\Learning\TrainingSeatReservations;
 use App\Contracts\Learning\VerifiedTrainingCheckoutConsents;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -16,6 +17,7 @@ use Modules\Learning\Models\CurriculumRelease;
 use Modules\Learning\Models\CurriculumTranslation;
 use Modules\Learning\Services\Contracts\LearningSessionCalendarSource;
 use Modules\Learning\Services\CredentialDirectory;
+use Modules\Learning\Services\CurrentTrainingCheckoutSeat;
 use Modules\Learning\Services\FacilitatorAuthority;
 use Modules\Learning\Services\LearnerAssessmentDirectory;
 use Modules\Learning\Services\LearningMediaSpace;
@@ -32,7 +34,7 @@ class LearningServiceProvider extends ModuleServiceProvider
     protected string $nameLower = 'learning';
 
     /** @var array<class-string, class-string> */
-    public array $bindings = [LearningRegistrationPortal::class => LearningRegistrationDirectory::class, ClientLearning::class => LearningPlayer::class, ClientAssessments::class => LearnerAssessmentDirectory::class, FacilitatorNavigation::class => FacilitatorAuthority::class, PublicCredentialVerification::class => CredentialDirectory::class, VerifiedTrainingCheckoutConsents::class => TrainingCheckoutConsents::class, TrainingSeatReservations::class => PaidLearningSeats::class];
+    public array $bindings = [LearningRegistrationPortal::class => LearningRegistrationDirectory::class, ClientLearning::class => LearningPlayer::class, ClientAssessments::class => LearnerAssessmentDirectory::class, FacilitatorNavigation::class => FacilitatorAuthority::class, PublicCredentialVerification::class => CredentialDirectory::class, VerifiedTrainingCheckoutConsents::class => TrainingCheckoutConsents::class, TrainingSeatReservations::class => PaidLearningSeats::class, TrainingCheckoutSeatAuthority::class => CurrentTrainingCheckoutSeat::class];
 
     /** @var string[] */
     protected array $providers = [RouteServiceProvider::class];
