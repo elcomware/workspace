@@ -210,7 +210,7 @@ for (const [locale, theme, width] of cases) {
                     );
                 else assert.ok(items.length > 0, name + ' has genuine tabs');
                 for (const item of items) {
-                    assert.match(item.shape, /polygon/);
+                    assert.match(item.shape, /(?:polygon|shape)\(/);
                     assert.equal(item.tabClip, 'none');
                     assert.equal(item.shadow, 'none');
                     assert.ok(

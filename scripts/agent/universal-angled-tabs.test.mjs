@@ -115,3 +115,13 @@ await test('desktop tab chrome stays compact while coarse pointer targets reach 
         /ew-tab\[role='tab'\][^{]*\{[^}]*min-block-size:\s*2\.75rem/,
     );
 });
+
+await test('angled shoulders ease into the rounded host with small token corners and a safe polygon fallback', () => {
+    assert.match(css, /--tab-corner:\s*var\(--r-xs\)/);
+    assert.match(css, /@supports\s*\(clip-path:\s*shape\(/);
+    assert.match(
+        css,
+        /curve to calc\(var\(--tab-shoulder\) \+ var\(--tab-corner\)\) 0/,
+    );
+    assert.match(css, /polygon\([^]*?var\(--tab-corner\)/);
+});
