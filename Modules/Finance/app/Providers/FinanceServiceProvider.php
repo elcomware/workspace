@@ -3,6 +3,7 @@
 namespace Modules\Finance\Providers;
 
 use App\Contracts\Calendar\AccountingYearEvidence;
+use App\Contracts\Commerce\VerifiedProviderCaptures;
 use App\Contracts\Finance\BillingLedger;
 use App\Contracts\Finance\ClientInvoices;
 use App\Contracts\Finance\EntityMonetaryEvidence;
@@ -27,6 +28,7 @@ use Modules\Finance\Services\Contracts\FinanceOrderAccessHolds;
 use Modules\Finance\Services\Contracts\FinanceOrderBilling;
 use Modules\Finance\Services\Contracts\FinanceOrderSettlementAuthority;
 use Modules\Finance\Services\Contracts\FinanceReceivables;
+use Modules\Finance\Services\Contracts\FinanceVerifiedProviderCaptures;
 use Modules\Finance\Services\Contracts\IssuedClientInvoices;
 use Modules\Finance\Services\PostedProjectExpenses;
 use Nwidart\Modules\Support\ModuleServiceProvider;
@@ -42,6 +44,7 @@ class FinanceServiceProvider extends ModuleServiceProvider
         BillingLedger::class => FinanceBillingLedger::class,
         OrderAccessHolds::class => FinanceOrderAccessHolds::class,
         ProviderClearingPolicies::class => ApprovedProviderClearingPolicies::class,
+        VerifiedProviderCaptures::class => FinanceVerifiedProviderCaptures::class,
         OrderBilling::class => FinanceOrderBilling::class,
         OrderSettlementAuthority::class => FinanceOrderSettlementAuthority::class,
         ReceivingInstructions::class => ApprovedReceivingInstructions::class,
