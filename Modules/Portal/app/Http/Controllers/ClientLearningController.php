@@ -10,6 +10,8 @@ use App\Support\PublicCommerce;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\Response;
@@ -177,6 +179,21 @@ final readonly class ClientLearningController
         $response->headers->add(self::HEADERS);
 
         return $response;
+    }
+
+    public function saveNote(Request $request, string $grant, string $node, ClientLearning $learning): Response
+    {
+        $user = $this->user($request);
+        try {
+            $valid = Validator::make($request->only('body', 'revision'), ['body' => ['present', 'nullable', 'string', 'max:12000'], 'revision' => ['required', 'integer', 'min:0', 'max:2147483646']])->validate();
+            $note = $learning->saveNote($user, (int) $grant, (int) $node, $valid['body'] ?? '', (int) $valid['revision']);
+            abort_if($note === null, 404);
+
+            return response()->json($note, 200, self::HEADERS);
+        } catch (ValidationException $e) {
+            // Private notes are never flashed as old input, even on a non-JSON request.
+            return response()->json(['errors' => $e->errors()], 422, self::HEADERS);
+        }
     }
 
     private function user(Request $request): User

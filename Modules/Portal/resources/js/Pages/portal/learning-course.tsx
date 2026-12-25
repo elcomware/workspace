@@ -15,6 +15,8 @@ import {
     PlayCircle,
     FileText,
     Headphones,
+    NotebookPen,
+    Save,
 } from 'lucide-react';
 import { Button } from '@/components/design-system/Button';
 import { Panel } from '@/components/design-system/Panel';
@@ -27,7 +29,10 @@ import {
     TreeToolbar,
     useTreeState,
 } from '@/components/design-system/CollapsibleTree';
-import { RichText } from '@/components/design-system/RichEditor';
+import { RichText, RichEditor } from '@/components/design-system/RichEditor';
+import { NativeModalFrame } from '@/components/design-system/NativeModalFrame';
+import { useEffect, useRef, useState } from 'react';
+import { useFormat } from '@/lib/format';
 import { validLink } from '@/components/design-system/documentMarkup';
 import {
     LearningCompletionEvidence,
@@ -54,6 +59,11 @@ type Selected = {
     outcomes: { level: string; text: string }[];
     assessments?: { id: number; title: string; kind: string }[];
     resources: { title: string; kind: string; url: string }[];
+    personalNote: {
+        body: string;
+        revision: number;
+        updatedAt: string | null;
+    } | null;
     nativeResources: {
         title: string;
         caption: string | null;
@@ -158,6 +168,164 @@ function CourseOutline({
                     ? rows(roots[0].id, 0)
                     : rows(null, 0)}
             </Tree>
+        </Panel>
+    );
+}
+function PersonalNote({ course }: { course: Course }) {
+    const { t } = useT(),
+        f = useFormat();
+    const original = course.selected.personalNote!;
+    const [saved, setSaved] = useState(original),
+        [draft, setDraft] = useState(original.body),
+        [busy, setBusy] = useState(false),
+        [error, setError] = useState(''),
+        [pending, setPending] = useState<string | null>(null);
+    const allow = useRef(false),
+        dirty = draft !== saved.body;
+    useEffect(() => {
+        if (!dirty) return;
+        const off = router.on('before', ({ detail: { visit } }) => {
+            if (visit.prefetch || visit.method !== 'get') return;
+            if (allow.current) {
+                allow.current = false;
+                return;
+            }
+            const url = new URL(visit.url, window.location.origin);
+            if (url.origin !== window.location.origin) return false;
+            setPending(url.pathname + url.search + url.hash);
+            return false;
+        });
+        const unload = (event: BeforeUnloadEvent) => {
+            event.preventDefault();
+            event.returnValue = '';
+        };
+        window.addEventListener('beforeunload', unload);
+        return () => {
+            off();
+            window.removeEventListener('beforeunload', unload);
+        };
+    }, [dirty]);
+    const save = async () => {
+        if (!dirty || busy) return;
+        setBusy(true);
+        setError('');
+        const body = draft;
+        try {
+            const token =
+                document.cookie
+                    .split('; ')
+                    .find((c) => c.startsWith('XSRF-TOKEN='))
+                    ?.slice('XSRF-TOKEN='.length) ?? '';
+            const response = await fetch(
+                '/portal/learning/' +
+                    course.id +
+                    '/lessons/' +
+                    course.selected.id +
+                    '/note',
+                {
+                    method: 'PATCH',
+                    credentials: 'same-origin',
+                    headers: {
+                        Accept: 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-XSRF-TOKEN': decodeURIComponent(token),
+                    },
+                    body: JSON.stringify({ body, revision: saved.revision }),
+                },
+            );
+            if (!response.ok) {
+                if (response.status === 422) {
+                    const payload = await response.json();
+                    const message =
+                        payload.errors?.revision?.[0] ??
+                        payload.errors?.body?.[0];
+                    setError(
+                        typeof message === 'string'
+                            ? message
+                            : t('Could not save your note.'),
+                    );
+                } else setError(t('Could not save your note.'));
+                return;
+            }
+            const note = await response.json();
+            setSaved(note);
+        } catch {
+            setError(t('Could not save your note.'));
+        } finally {
+            setBusy(false);
+        }
+    };
+    return (
+        <Panel
+            className="client-personal-note"
+            title={
+                <span className="client-lesson-rail-title">
+                    <NotebookPen size={18} />
+                    {t('My notes')}
+                </span>
+            }
+        >
+            <RichEditor
+                compact
+                label={t('My notes')}
+                maxLength={12000}
+                value={draft}
+                onChange={setDraft}
+            />
+            {error && (
+                <p role="alert" className="client-note-error">
+                    {error}
+                </p>
+            )}
+            <div className="client-note-footer">
+                <small>
+                    {dirty
+                        ? t('Unsaved changes')
+                        : saved.updatedAt
+                          ? f.dateTime(saved.updatedAt)
+                          : t('Private to you')}
+                </small>
+                <Button
+                    size="sm"
+                    variant="primary"
+                    loading={busy}
+                    disabled={!dirty}
+                    onClick={save}
+                >
+                    <Save size={14} />
+                    {dirty ? t('Save note') : t('Saved')}
+                </Button>
+            </div>
+            {pending && (
+                <NativeModalFrame
+                    aria-label={t('Discard unsaved changes?')}
+                    onRequestClose={() => setPending(null)}
+                >
+                    <div className="client-note-confirm">
+                        <h2>{t('Discard unsaved changes?')}</h2>
+                        <p>{t('Your unsaved changes will be lost.')}</p>
+                        <div className="client-learning-actions">
+                            <Button
+                                data-dialog-initial-focus
+                                onClick={() => setPending(null)}
+                            >
+                                {t('Cancel')}
+                            </Button>
+                            <Button
+                                variant="primary"
+                                onClick={() => {
+                                    const target = pending;
+                                    setPending(null);
+                                    allow.current = true;
+                                    router.visit(target);
+                                }}
+                            >
+                                {t('Discard changes')}
+                            </Button>
+                        </div>
+                    </div>
+                </NativeModalFrame>
+            )}
         </Panel>
     );
 }
@@ -361,6 +529,7 @@ function Lesson({ course }: { course: Course }) {
                             ),
                     )}
                 </Panel>
+                {p.personalNote !== null && <PersonalNote course={course} />}
             </aside>
         </div>
     );
