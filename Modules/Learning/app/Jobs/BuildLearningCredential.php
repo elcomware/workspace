@@ -35,6 +35,10 @@ final class BuildLearningCredential implements ShouldQueue
                     throw new \RuntimeException('Certificate storage unavailable.');
                 }
                 $credential->update(['state' => 'ready', 'storage_key' => $path, 'checksum' => hash('sha256', $pdf), 'bytes' => strlen($pdf)]);
+                $event = DB::table('learning_credential_events')->where('organization_id', $credential->organization_id)->where('credential_id', $credential->id)->where('kind', 'replacement_requested')->first();
+                if ($event !== null) {
+                    DB::table('learning_credential_events')->insert(['organization_id' => $credential->organization_id, 'credential_id' => $event->related_credential_id, 'actor_id' => $event->actor_id, 'related_credential_id' => $credential->id, 'kind' => 'superseded', 'reason' => $event->reason, 'created_at' => now(), 'updated_at' => now()]);
+                }
             });
         } catch (\Throwable $e) {
             if ($path !== null) {

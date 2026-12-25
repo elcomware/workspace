@@ -8,9 +8,13 @@ use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Modules\Learning\Actions\IssueLearningCredential;
 use Modules\Learning\Actions\RecordLearningCompletion;
+use Modules\Learning\Actions\ReissueLearningCredential;
+use Modules\Learning\Actions\WithdrawLearningCredential;
 use Modules\Learning\Models\LearningCompletionRecord;
 use Modules\Learning\Models\LearningGrant;
 use Modules\Learning\Models\LearningOffering;
@@ -59,6 +63,34 @@ final readonly class CompletionController
         abort_if($response === null, 404);
 
         return $response;
+    }
+
+    public function reissueCertificate(Request $request, Organization $organization, string $grant, ReissueLearningCredential $reissue): Response
+    {
+        $actor = $this->actor($request, $organization);
+        $record = LearningCompletionRecord::query()->where('organization_id', $organization->id)->where('grant_id', (int) $grant)->firstOrFail();
+        try {
+            $valid = Validator::make($request->only('credential', 'reason'), ['credential' => ['required', 'integer', 'min:1'], 'reason' => ['required', 'string', 'max:1000']])->validate();
+            $reissue->handle($organization, $actor, $record->id, (int) $valid['credential'], $valid['reason']);
+        } catch (ValidationException $e) {
+            return $request->expectsJson() ? response()->json(['errors' => $e->errors()], 422) : back()->withErrors($e->errors());
+        }
+
+        return to_route('learning.completions.show', ['organization' => $organization->slug, 'grant' => $grant]);
+    }
+
+    public function withdrawCertificate(Request $request, Organization $organization, string $grant, WithdrawLearningCredential $withdraw): Response
+    {
+        $actor = $this->actor($request, $organization);
+        $record = LearningCompletionRecord::query()->where('organization_id', $organization->id)->where('grant_id', (int) $grant)->firstOrFail();
+        try {
+            $valid = Validator::make($request->only('credential', 'reason'), ['credential' => ['required', 'integer', 'min:1'], 'reason' => ['required', 'string', 'max:1000']])->validate();
+            $withdraw->handle($organization, $actor, $record->id, (int) $valid['credential'], $valid['reason']);
+        } catch (ValidationException $e) {
+            return $request->expectsJson() ? response()->json(['errors' => $e->errors()], 422) : back()->withErrors($e->errors());
+        }
+
+        return to_route('learning.completions.show', ['organization' => $organization->slug, 'grant' => $grant]);
     }
 
     private function actor(Request $request, Organization $organization): Membership
