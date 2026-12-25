@@ -1,10 +1,18 @@
 import { Head, router, usePage } from '@inertiajs/react';
 import { CMS, type CmsProps } from '@/components/design-system/CMS';
 import type { Entry } from '@/components/design-system/cmsModel';
+import {
+    OfferCatalogue,
+    type OfferRecord,
+    type OfferGroup,
+} from '../../Components/catalogue/OfferCatalogue';
+import '@Modules/Catalogue/resources/css/offers-premium.css';
 
 type Props = {
     organization: { id: number; name: string; slug: string; currency: string };
     entries: Entry[];
+    offers: OfferRecord[];
+    serviceGroups: OfferGroup[];
     capabilities: { manage: boolean };
 };
 
@@ -12,6 +20,8 @@ type Props = {
 export default function CatalogueIndex({
     organization,
     entries,
+    offers,
+    serviceGroups,
     capabilities,
 }: Props) {
     const page = usePage<{ auth: { user: { id: number } } }>();
@@ -21,8 +31,12 @@ export default function CatalogueIndex({
         : '';
     const open = new URLSearchParams(query).get('open');
 
-    const go: CmsProps['go'] = (_view, id) =>
-        router.get(base, id ? { open: id } : {});
+    const go: CmsProps['go'] = (_view, id) => {
+        const params = new URLSearchParams(query);
+        if (id) params.set('open', id);
+        else params.delete('open');
+        router.get(base + (params.size ? '?' + params.toString() : ''));
+    };
 
     const onSave: CmsProps['onSave'] = ({ id, content, action }) =>
         new Promise((resolve) => {
@@ -41,6 +55,22 @@ export default function CatalogueIndex({
         });
 
     const site = `/site/${organization.slug}/en-GB/`;
+
+    if (!open)
+        return (
+            <>
+                <Head title={organization.name} />
+                <OfferCatalogue
+                    entries={entries}
+                    offers={offers}
+                    groups={serviceGroups}
+                    base={base}
+                    query={query}
+                    currency={organization.currency}
+                    canManage={capabilities.manage}
+                />
+            </>
+        );
 
     return (
         <>
