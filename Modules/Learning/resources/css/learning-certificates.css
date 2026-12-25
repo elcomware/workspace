@@ -1,0 +1,210 @@
+.learning-certificates {
+    min-width: 0;
+    display: grid;
+    gap: 0.75rem;
+}
+.learning-certificate-heading {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+.learning-certificate-desk {
+    display: grid;
+    grid-template-columns: minmax(15rem, 0.9fr) minmax(0, 1.65fr) minmax(
+            15rem,
+            1fr
+        );
+    gap: 0.75rem;
+    align-items: start;
+    min-width: 0;
+}
+.learning-certificate-register,
+.learning-certificate-inspector {
+    min-width: 0;
+}
+.learning-certificate-search {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-bottom: 0.5rem;
+}
+.learning-certificate-search input {
+    width: 100%;
+    min-width: 0;
+    padding: 0.36rem 0.5rem;
+    background: var(--field);
+    color: var(--ink);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-well);
+    font: inherit;
+}
+.learning-certificate-register-list {
+    list-style: none;
+    display: grid;
+    gap: 0.25rem;
+    margin: 0.6rem 0;
+    padding: 0;
+}
+.learning-certificate-register-list a {
+    display: flex;
+    align-items: start;
+    gap: 0.5rem;
+    padding: 0.5rem 0.3rem;
+    color: var(--ink);
+    text-decoration: none;
+    border: 1px solid transparent;
+    border-bottom-color: var(--rule);
+    border-radius: var(--r-sm);
+}
+.learning-certificate-register-list a[data-active='true'] {
+    background: var(--chip);
+    border-color: var(--accent);
+    box-shadow: var(--cut-frame);
+}
+.learning-certificate-person {
+    display: grid;
+    place-items: center;
+    flex: 0 0 1.85rem;
+    height: 1.85rem;
+    background: var(--chip);
+    color: var(--accent);
+    border-radius: var(--r-sm);
+    font-weight: 650;
+}
+.learning-certificate-label {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.learning-certificate-label > strong,
+.learning-certificate-label > small {
+    display: block;
+}
+.learning-certificate-label small,
+.learning-certificate-page small {
+    color: var(--quiet);
+}
+.learning-certificate-state {
+    align-self: start;
+    flex: 0 1 auto;
+    font-size: var(--fs-xs);
+    padding: 0.2rem 0.35rem;
+    border-radius: var(--r-xs);
+    color: var(--quiet);
+    background: var(--chip);
+    overflow-wrap: anywhere;
+}
+.learning-certificate-state[data-state='ready'] {
+    color: var(--success);
+}
+.learning-certificate-state[data-state='withdrawn'],
+.learning-certificate-state[data-state='failed'] {
+    color: var(--warning);
+}
+.learning-certificate-page {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.learning-certificate-inspector {
+    display: grid;
+    gap: 0.6rem;
+}
+.learning-certificate-inspector dl {
+    display: grid;
+    gap: 0.3rem;
+    margin: 0.6rem 0;
+}
+.learning-certificate-inspector dt {
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+}
+.learning-certificate-inspector dd {
+    margin: 0 0 0.35rem;
+    overflow-wrap: anywhere;
+}
+.learning-certificate-inspector .learning-link {
+    display: flex;
+    margin-top: 0.5rem;
+}
+@media (max-width: 1250px) {
+    .learning-certificate-desk {
+        grid-template-columns: minmax(14rem, 0.8fr) minmax(0, 1.5fr);
+    }
+    .learning-certificate-inspector {
+        grid-column: 2;
+    }
+}
+@media (max-width: 800px) {
+    .learning-certificate-desk {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .learning-certificate-inspector {
+        grid-column: auto;
+    }
+}
+/* Operations' full-form defaults must not inflate this compact search row. */
+.learning-certificates.op .learning-certificate-search {
+    display: flex;
+    padding: 0;
+    gap: 0.35rem;
+    align-items: center;
+    grid-template-columns: none;
+}
+.learning-certificates.op .learning-certificate-search > input {
+    flex: 1;
+    min-width: 0;
+}
+.learning-certificates.op .learning-certificate-search > button {
+    flex: 0 0 var(--control-h-sm);
+    min-height: var(--control-h-sm);
+    width: var(--control-h-sm);
+}
+.learning-certificates.op .op-metrics {
+    gap: 0.4rem;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: stretch;
+}
+.learning-certificates.op .op-metrics > div {
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr);
+    gap: 0.1rem 0.5rem;
+    align-items: center;
+    padding: 0.45rem 0.6rem;
+    min-width: 0;
+}
+.learning-certificates.op .op-metrics svg {
+    grid-row: 1 / span 2;
+    padding: 0.36rem;
+    width: 2rem;
+    height: 2rem;
+    color: #fff;
+    background: #326f87;
+    border-radius: var(--r-sm);
+}
+.learning-certificates.op .op-metrics > div:nth-child(2) svg {
+    background: #216e59;
+}
+.learning-certificates.op .op-metrics > div:nth-child(3) svg {
+    background: #926812;
+}
+.learning-certificates.op .op-metrics > div:nth-child(4) svg {
+    background: #7259a3;
+}
+.learning-certificates.op .op-metrics > div:nth-child(5) svg {
+    background: #994f44;
+}
+.learning-certificates.op .op-metrics strong {
+    margin: 0;
+    font-size: var(--fs-xl);
+}
+.learning-certificates.op .op-metrics span {
+    font-size: var(--fs-sm);
+    overflow-wrap: anywhere;
+}
+@media (max-width: 1000px) {
+    .learning-certificates.op .op-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}

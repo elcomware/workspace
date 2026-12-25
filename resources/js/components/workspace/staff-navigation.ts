@@ -366,6 +366,13 @@ function buildSections(
                                         ownHeading: true,
                                     },
                                     {
+                                        key: 'learning-certificates',
+                                        label: t('Certificates'),
+                                        href: work('learning/certificates'),
+                                        icon: GraduationCap,
+                                        ownHeading: true,
+                                    },
+                                    {
                                         key: 'learning-reports',
                                         label: t('Learning reports'),
                                         href: work('learning/reports'),

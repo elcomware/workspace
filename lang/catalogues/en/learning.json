@@ -617,5 +617,12 @@
     "Rubric results": "Rubric results",
     "Submission timeline": "Submission timeline",
     "Certificate preview": "Certificate preview",
-    "Certificate preview unavailable": "Certificate preview unavailable"
+    "Certificate preview unavailable": "Certificate preview unavailable",
+    "Rendered": "Rendered",
+    "Not issued": "Not issued",
+    "Search learners or courses": "Search learners or courses",
+    "Manage certificate": "Manage certificate",
+    "Certificate record": "Certificate record",
+    "Certificate register": "Certificate register",
+    "No certificate records found": "No certificate records found"
 }
