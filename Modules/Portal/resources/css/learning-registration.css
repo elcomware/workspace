@@ -1,0 +1,64 @@
+.learning-register-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(15rem, 2fr);
+    gap: 0.75rem;
+    align-items: start;
+}
+.learning-register-course {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.75rem;
+    align-items: center;
+    padding: 0.85rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    box-shadow: var(--cut-frame);
+}
+.learning-register-emblem {
+    display: grid;
+    place-items: center;
+    width: 4rem;
+    height: 4rem;
+    border-radius: var(--r-md);
+    background: var(--chip);
+    color: var(--accent);
+    box-shadow: var(--cut-well);
+}
+.learning-register-course h2,
+.learning-register-course p,
+.learning-register-action p,
+.learning-register-action h3 {
+    margin: 0.3rem 0;
+}
+.learning-register-course small {
+    color: var(--quiet);
+}
+.learning-register-facts {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.6rem 0;
+    border-top: 1px solid var(--rule);
+}
+.learning-register-action {
+    display: grid;
+    justify-items: start;
+    gap: 0.45rem;
+    padding: 0.85rem;
+    background: var(--chip);
+    border: 1px solid var(--rule);
+    box-shadow: var(--cut-frame);
+    border-radius: var(--r-sm);
+}
+.learning-register-action p {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+@media (max-width: 768px) {
+    .learning-register-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

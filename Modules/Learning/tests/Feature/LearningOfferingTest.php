@@ -1,0 +1,132 @@
+<?php
+
+use App\Models\Membership;
+use App\Models\Organization;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
+use Inertia\Testing\AssertableInertia as Assert;
+use Modules\Access\Actions\BootstrapOrganization;
+use Modules\Learning\Actions\ChangeLearningGrant;
+use Modules\Learning\Actions\CreateCurriculumNode;
+use Modules\Learning\Actions\CreateLearningOffering;
+use Modules\Learning\Actions\DecideLearningRegistration;
+use Modules\Learning\Actions\OpenLearningOffering;
+use Modules\Learning\Actions\PublishCurriculumRelease;
+use Modules\Learning\Actions\RequestLearningRegistration;
+use Modules\Learning\Actions\ReviewCurriculumTranslation;
+use Modules\Learning\Actions\SaveCurriculumTranslation;
+use Modules\Learning\Models\CurriculumRelease;
+use Modules\Learning\Services\LearnerAccess;
+use Tests\TestCase;
+
+final class LearningOfferingTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_confirmed_free_registration_is_independently_authorized_and_capacity_is_enforced(): void
+    {
+        expect(Schema::hasTable('learning_offerings'))->toBeTrue();
+        [$org, $manager, $release] = $this->fixture('learning-offering');
+        $create = app(CreateLearningOffering::class);
+        $offering = $create->handle($org, $manager, $release->id, $release->root_node_id, 'en', 'cohort', 1, now()->subDay(), now()->addDays(10));
+        expect($offering->state)->toBe('draft');
+        $learner = User::factory()->create();
+        $second = User::factory()->create();
+        $request = app(RequestLearningRegistration::class);
+        expect(fn () => $request->handle($learner, $offering->public_key))->toThrow(ValidationException::class);
+        app(OpenLearningOffering::class)->handle($org, $manager, $offering->id);
+        $registration = $request->handle($learner, $offering->public_key);
+        $again = $request->handle($learner, $offering->public_key);
+        expect($again->id)->toBe($registration->id)->and($registration->state)->toBe('requested')
+            ->and(DB::table('learning_grants')->count())->toBe(0);
+        $other = $request->handle($second, $offering->public_key);
+        $decide = app(DecideLearningRegistration::class);
+        $grant = $decide->handle($org, $manager, $registration->id, 'approve', null);
+        expect($grant?->user_id)->toBe($learner->id)->and($grant?->release_id)->toBe($release->id)
+            ->and(app(LearnerAccess::class)->active($learner, $grant->id)?->id)->toBe($grant->id)
+            ->and(app(LearnerAccess::class)->active($second, $grant->id))->toBeNull();
+        expect(fn () => $decide->handle($org, $manager, $other->id, 'approve', null))->toThrow(ValidationException::class);
+        expect(DB::table('learning_grants')->count())->toBe(1);
+        expect($decide->handle($org, $manager, $registration->id, 'approve', null)?->id)->toBe($grant->id);
+        $change = app(ChangeLearningGrant::class);
+        $change->handle($org, $manager, $grant->id, 'suspend', 'Pause course access');
+        expect(app(LearnerAccess::class)->active($learner, $grant->id))->toBeNull();
+        $change->handle($org, $manager, $grant->id, 'resume', 'Access restored');
+        expect(app(LearnerAccess::class)->active($learner, $grant->id)?->id)->toBe($grant->id);
+        expect(DB::table('learning_grant_events')->where('grant_id', $grant->id)->count())->toBe(2);
+        app(OpenLearningOffering::class)->close($org, $manager, $offering->id);
+        expect(app(LearnerAccess::class)->active($learner, $grant->id)?->id)->toBe($grant->id);
+        expect(fn () => $request->handle(User::factory()->create(), $offering->public_key))->toThrow(ValidationException::class);
+        $this->travel(11)->days();
+        expect(app(LearnerAccess::class)->active($learner, $grant->id))->toBeNull();
+        expect(DB::table('memberships')->where('user_id', $learner->id)->count())->toBe(0);
+    }
+
+    public function test_foreign_release_and_unpublished_locale_are_rejected(): void
+    {
+        [$org, $manager, $release] = $this->fixture('learning-offering-local');
+        [, , $foreign] = $this->fixture('learning-offering-foreign');
+        $create = app(CreateLearningOffering::class);
+        expect(fn () => $create->handle($org, $manager, $foreign->id, $foreign->root_node_id, 'en', 'self_paced', null, null, null))->toThrow(ValidationException::class)
+            ->and(fn () => $create->handle($org, $manager, $release->id, $release->root_node_id, 'fr', 'self_paced', null, null, null))->toThrow(ValidationException::class);
+        expect(DB::table('learning_offerings')->count())->toBe(0);
+    }
+
+    public function test_verified_client_registers_via_existing_portal_and_sees_only_own_registration(): void
+    {
+        $this->withoutVite();
+        [$org, $manager, $release] = $this->fixture('learning-register');
+        $offering = app(CreateLearningOffering::class)->handle($org, $manager, $release->id, $release->root_node_id, 'en', 'self_paced', null, null, null);
+        app(OpenLearningOffering::class)->handle($org, $manager, $offering->id);
+        $url = '/portal/learning/register/'.$offering->public_key;
+        $learner = User::factory()->create();
+        $this->actingAs($learner)->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page->component('portal/learning-registration')->where('offering.title', 'course')->where('offering.registrationState', null));
+        $this->post($url)->assertRedirect();
+        $this->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page->where('offering.registrationState', 'requested'));
+        $other = User::factory()->create();
+        $this->actingAs($other)->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page->where('offering.registrationState', null));
+        expect(DB::table('learning_grants')->count())->toBe(0);
+    }
+
+    public function test_staff_offering_workbench_is_tenant_scoped_and_can_create_open_and_approve(): void
+    {
+        $this->withoutVite();
+        [$org,$manager,$release] = $this->fixture('learning-staff-offerings');
+        [$foreign, $foreignManager, $foreignRelease] = $this->fixture('learning-staff-foreign');
+        $foreignOffering = app(CreateLearningOffering::class)->handle($foreign, $foreignManager, $foreignRelease->id, $foreignRelease->root_node_id, 'en', 'self_paced', null, null, null);
+        $path = "/work/{$org->slug}/learning/offerings";
+        $this->actingAs($manager->user)->get($path.'?root='.$release->root_node_id)->assertOk()->assertInertia(fn (Assert $page) => $page->component('learning/offerings')->where('creation.releaseId', $release->id)->where('offerings.total', 0));
+        $this->post($path, ['release' => $release->id, 'node' => $release->root_node_id, 'locale' => 'en', 'mode' => 'cohort', 'capacity' => 2, 'starts' => now()->toDateString(), 'ends' => now()->addDays(2)->toDateString()])->assertRedirect();
+        $offering = DB::table('learning_offerings')->where('organization_id', $org->id)->first();
+        $this->post($path.'/'.$offering->id.'/open')->assertRedirect();
+        $learner = User::factory()->create();
+        $registration = app(RequestLearningRegistration::class)->handle($learner, $offering->public_key);
+        $this->get($path.'?offering='.$offering->id)->assertOk()->assertInertia(fn (Assert $page) => $page->where('selected.id', $offering->id)->where('registrations.total', 1)->where('registrations.rows.0.name', $learner->name));
+        $this->post($path.'/registrations/'.$registration->id.'/decision', ['decision' => 'approve'])->assertRedirect();
+        expect(DB::table('learning_grants')->where('user_id', $learner->id)->count())->toBe(1);
+        $this->get($path.'?offering='.$foreignOffering->id)->assertNotFound();
+    }
+
+    /** @return array{Organization, Membership, CurriculumRelease} */
+    private function fixture(string $slug): array
+    {
+        $owner = User::factory()->create();
+        $org = app(BootstrapOrganization::class)->handle($owner, 'Synthetic learning', $slug);
+        $actor = Membership::where('organization_id', $org->id)->where('user_id', $owner->id)->firstOrFail();
+        $parent = null;
+        foreach (['course', 'module', 'unit', 'lesson'] as $kind) {
+            $node = app(CreateCurriculumNode::class)->handle($org, $actor, $parent, $kind, 'en');
+            $translation = app(SaveCurriculumTranslation::class)->handle($org, $actor, $node->id, 'en', 0, $kind, 'Notes');
+            app(ReviewCurriculumTranslation::class)->handle($org, $actor, $node->id, 'en', $translation->revision);
+            $parent = $node->id;
+            if ($kind === 'course') {
+                $root = $node;
+            }
+        }
+
+        return [$org, $actor, app(PublishCurriculumRelease::class)->handle($org, $actor, $root->id, ['en'], 0)];
+    }
+}

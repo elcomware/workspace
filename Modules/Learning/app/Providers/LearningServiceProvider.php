@@ -2,10 +2,12 @@
 
 namespace Modules\Learning\Providers;
 
+use App\Contracts\Learning\LearningRegistrationPortal;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Modules\Learning\Models\CurriculumRelease;
 use Modules\Learning\Models\CurriculumTranslation;
 use Modules\Learning\Services\LearningMediaSpace;
+use Modules\Learning\Services\LearningRegistrationDirectory;
 use Nwidart\Modules\Support\ModuleServiceProvider;
 
 class LearningServiceProvider extends ModuleServiceProvider
@@ -13,6 +15,9 @@ class LearningServiceProvider extends ModuleServiceProvider
     protected string $name = 'Learning';
 
     protected string $nameLower = 'learning';
+
+    /** @var array<class-string, class-string> */
+    public array $bindings = [LearningRegistrationPortal::class => LearningRegistrationDirectory::class];
 
     /** @var string[] */
     protected array $providers = [RouteServiceProvider::class];
