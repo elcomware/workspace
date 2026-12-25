@@ -1,6 +1,9 @@
 <?php
 
+use App\Contracts\Access\AccessControl;
+use App\Contracts\Commerce\DigitalReleaseChoices;
 use App\Contracts\Commerce\EligibleDigitalReleases;
+use App\Contracts\Commerce\NullDigitalReleaseChoices;
 use App\Contracts\Media\MediaSpaceDefinition;
 use App\Contracts\Media\MediaSpaces;
 use App\Models\Membership;
@@ -15,6 +18,7 @@ use Modules\Access\Actions\BootstrapOrganization;
 use Modules\Media\Actions\ApproveDigitalRelease;
 use Modules\Media\Actions\MoveMediaItems;
 use Modules\Media\Actions\WithdrawDigitalRelease;
+use Modules\Media\Models\MediaGrant;
 use Modules\Media\Models\MediaItem;
 use Modules\Media\Models\MediaLibrary;
 use Modules\Media\Models\MediaRight;
@@ -139,3 +143,67 @@ function digitalReleaseFixture(): array
 
     return [$org, $owner, $membership, $library, $item, $version, $right];
 }
+
+it('lists only reviewed metadata candidates in the current authorized release space, with bounded pages', function () {
+    [$org, $owner, $membership, $library, $item, $version, $right] = digitalReleaseFixture();
+    $approve = app(ApproveDigitalRelease::class);
+    $first = $approve->handle($org, $membership, $version->id, $right->id, 'Book 01', true);
+    for ($i = 2; $i <= 27; $i++) {
+        $approve->handle($org, $membership, $version->id, $right->id, sprintf('Book %02d', $i), true);
+    }
+    $withdrawn = $approve->handle($org, $membership, $version->id, $right->id, 'Book withdrawn', true);
+    app(WithdrawDigitalRelease::class)->handle($org, $membership, $withdrawn->id);
+    $choices = app(DigitalReleaseChoices::class);
+    $queries = 0;
+    DB::listen(function () use (&$queries): void {
+        $queries++;
+    });
+    $page = $choices->page($owner, $org, 'book');
+    expect($page->options)->toHaveCount(25)
+        ->and($page->nextBeforeId)->toBe($page->options[24]->id)
+        ->and($queries)->toBeLessThan(15)
+        ->and(array_keys(get_object_vars($page->options[0])))->toBe(['id', 'label', 'revision']);
+    $tail = $choices->page($owner, $org, 'Book', $page->nextBeforeId);
+    expect($tail->options)->toHaveCount(2)
+        ->and($tail->options[1]->id)->toBe($first->id)
+        ->and($tail->nextBeforeId)->toBeNull()
+        ->and($choices->page($owner, $org, '%')->options)->toBe([])
+        ->and($choices->canSelect($owner, $org, $first->id))->toBeTrue()
+        ->and($choices->canSelect($owner, $org, $withdrawn->id))->toBeFalse();
+    // Choice lists are review metadata, not verified availability. Current approval rechecks the actual file.
+    Storage::disk('local')->delete($version->asset->object_key);
+    expect($choices->canSelect($owner, $org, $first->id))->toBeTrue()
+        ->and(app(EligibleDigitalReleases::class)->find($org->id, $first->id))->toBeNull();
+});
+
+it('reveals no release candidates outside the verified actor permission and current library scope', function () {
+    [$org, $owner, $membership, $library, $item, $version, $right] = digitalReleaseFixture();
+    $release = app(ApproveDigitalRelease::class)->handle($org, $membership, $version->id, $right->id, 'Product 1', true);
+    $choices = app(DigitalReleaseChoices::class);
+    $ordinary = User::factory()->create();
+    $member = Membership::create(['organization_id' => $org->id, 'user_id' => $ordinary->id, 'status' => 'active']);
+    $outside = User::factory()->create();
+    $foreign = app(BootstrapOrganization::class)->handle($outside, 'Other Seller', 'other-seller');
+    expect($choices->page($ordinary, $org)->options)->toBe([])
+        ->and($choices->canSelect($ordinary, $org, $release->id))->toBeFalse()
+        ->and($choices->page($outside, $org)->options)->toBe([])
+        ->and($choices->canSelect($outside, $org, $release->id))->toBeFalse()
+        ->and($choices->canSelect($outside, $foreign, $release->id))->toBeFalse();
+    // Global catalogue permission alone, or a grant to a single item, is not the whole release-library scope.
+    $role = DB::table('roles')->insertGetId(['organization_id' => $org->id, 'code' => 'test_catalogue_manager', 'title' => 'Catalogue manager']);
+    $permission = DB::table('permissions')->where('organization_id', $org->id)->where('code', 'catalogue.manage')->value('id');
+    DB::table('role_permissions')->insert(['organization_id' => $org->id, 'role_id' => $role, 'permission_id' => $permission]);
+    DB::table('role_assignments')->insert(['organization_id' => $org->id, 'member_id' => $member->id, 'role_id' => $role, 'granted_by' => $membership->id, 'starts' => now()->subMinute()]);
+    expect(app(AccessControl::class)->hasPermission($ordinary, $org, 'catalogue.manage'))->toBeTrue()
+        ->and($choices->page($ordinary, $org)->options)->toBe([]);
+    MediaGrant::create(['organization_id' => $org->id, 'library_id' => $library->id, 'item_id' => $item->id, 'member_id' => $member->id, 'action' => 'list', 'effect' => 'allow', 'granted_by' => $membership->id, 'starts_at' => now()->subMinute()]);
+    expect($choices->page($ordinary, $org)->options)->toBe([])->and($choices->canSelect($ordinary, $org, $release->id))->toBeFalse();
+    $owner->forceFill(['email_verified_at' => null])->save();
+    expect($choices->page($owner, $org)->options)->toBe([]);
+    $owner->forceFill(['email_verified_at' => now()])->save();
+    $library->forceFill(['archived_at' => now()])->save();
+    expect($choices->page($owner, $org)->options)->toBe([])
+        ->and($choices->canSelect($owner, $org, $release->id))->toBeFalse();
+    $null = new NullDigitalReleaseChoices;
+    expect($null->page($owner, $org)->options)->toBe([])->and($null->canSelect($owner, $org, $release->id))->toBeFalse();
+});

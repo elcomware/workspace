@@ -2,10 +2,12 @@
 
 namespace Modules\Finance\Services;
 
+use App\Contracts\Access\AccessControl;
 use App\Contracts\Access\AuditTrail;
 use App\Contracts\Access\LegalEntities;
 use App\Contracts\Access\LegalEntitySummary;
 use App\Contracts\Finance\EntityMonetaryEvidence;
+use App\Contracts\Sales\AcceptedOrderSnapshot;
 use App\Models\Membership;
 use App\Models\Organization;
 use Illuminate\Database\Query\Builder;
@@ -24,6 +26,7 @@ final class ReviewedInvoiceDraftTax
         private readonly EntityMonetaryEvidence $monetaryEvidence,
         private readonly ReviewedDraftInvoiceTaxEstimates $estimates,
         private readonly ReviewedInvoiceApplicationPolicy $policies,
+        private readonly AccessControl $access,
     ) {}
 
     /** @return array<string,mixed> */
@@ -59,12 +62,33 @@ final class ReviewedInvoiceDraftTax
     /** @return array<string,mixed> */
     public function apply(Organization $org, Membership $actor, int $entityId, int $invoiceId, int $activationId, string $treatment, string $date, string $expectedRevision): array
     {
-        return DB::transaction(function () use ($org, $actor, $entityId, $invoiceId, $activationId, $treatment, $date, $expectedRevision): array {
+        return $this->applyReviewed($org, $actor, $entityId, $invoiceId, $activationId, $treatment, $date, $expectedRevision, null);
+    }
+
+    /** Dedicated exact order-only application. Caller retains the encompassing issue/bind transaction.
+     * @return array<string,mixed>
+     */
+    public function applyOrder(Organization $org, Membership $actor, AcceptedOrderSnapshot $order, int $invoiceId, int $activationId, string $treatment, string $date, string $expectedRevision): array
+    {
+        if (DB::transactionLevel() === 0 || config('finance-estimates.reviewed_order_invoice_issuance') !== true) {
+            throw ValidationException::withMessages(['invoice' => __('Reviewed order invoice issuance is not available.')]);
+        }
+
+        return $this->applyReviewed($org, $actor, $order->sellerId, $invoiceId, $activationId, $treatment, $date, $expectedRevision, $order);
+    }
+
+    /** @return array<string,mixed> */
+    private function applyReviewed(Organization $org, Membership $actor, int $entityId, int $invoiceId, int $activationId, string $treatment, string $date, string $expectedRevision, ?AcceptedOrderSnapshot $order): array
+    {
+        return DB::transaction(function () use ($org, $actor, $entityId, $invoiceId, $activationId, $treatment, $date, $expectedRevision, $order): array {
             $entity = $this->entity($org, $entityId, true);
-            $actor = $this->estimates->manager($org, $actor, 'finance.manage', true);
+            $actor = $order === null
+                ? $this->estimates->manager($org, $actor, 'finance.manage', true)
+                : $this->access->lockGlobalPermission($org, $actor, 'finance.manage');
             $invoice = $this->invoice($org, $entityId, $invoiceId, true);
             $this->estimates->manager($org, $actor, 'finance.manage');
-            if (($reason = $this->blockedReason()) !== null) {
+            $reason = $order === null ? $this->blockedReason() : $this->estimates->blockedReason();
+            if ($reason !== null) {
                 throw new HttpException(409, $reason);
             }
             if ($entity->status !== 'active') {
@@ -106,6 +130,15 @@ final class ReviewedInvoiceDraftTax
             $gross = bcadd($net, $tax, 4);
             if (bccomp($net, '0', 4) <= 0 || bccomp($gross, '9999999999999999.9999', 4) > 0) {
                 self::invalidAmount();
+            }
+            if ($order !== null && ($order->organizationId !== $org->id || $order->sellerId !== $entityId
+                || $order->accountId !== $invoice->account_id || $order->currency !== $invoice->currency || $invoice->project_id !== null
+                || $order->offerId !== $line->offer_id || ! in_array($line->description, [$order->titleEn, $order->titleFr], true)
+                || $line->quantity !== '1.000000' || $line->unit_price !== $order->net || $order->buyerAcceptedOn > $date
+                || $policy['sourceReference'] !== $order->taxPolicy || $policy['rate'] !== $order->taxRate
+                || $policy['mode'] !== 'half_up' || $policy['scale'] !== $order->minorUnits
+                || $net !== $order->net || $tax !== $order->tax || $gross !== $order->total)) {
+                throw ValidationException::withMessages(['invoice' => __('The accepted order does not match the reviewed invoice tax policy.')]);
             }
             $id = $applications->insertGetId([
                 'organization_id' => $org->id, 'legal_entity_id' => $entityId, 'invoice_id' => $invoiceId,
@@ -161,7 +194,7 @@ final class ReviewedInvoiceDraftTax
             ->where('legal_entity_id', $invoice->legal_entity_id)->where('invoice_id', $invoice->id);
     }
 
-    private static function fingerprint(Invoice $invoice, InvoiceLine $line): string
+    public static function fingerprint(Invoice $invoice, InvoiceLine $line): string
     {
         return hash('sha256', json_encode([
             $invoice->id, $invoice->account_id, $invoice->project_id, $invoice->currency, $invoice->due_on->toDateString(),

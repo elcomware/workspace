@@ -5,10 +5,12 @@ namespace Modules\Catalogue\Providers;
 use App\Contracts\Catalogue\OfferCatalogue;
 use App\Contracts\Catalogue\OfferOutputs;
 use App\Contracts\Catalogue\OfferPortfolio;
+use App\Contracts\Catalogue\PreparedDigitalOffers;
 use App\Contracts\Catalogue\PurchasableOffers;
 use App\Contracts\Publishing\PublishedOffers;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Modules\Catalogue\Models\Offer;
+use Modules\Catalogue\Services\Contracts\ApprovedDigitalOffers;
 use Modules\Catalogue\Services\Contracts\ApprovedPurchasableOffers;
 use Modules\Catalogue\Services\Contracts\CatalogueOfferDirectory;
 use Modules\Catalogue\Services\Contracts\CatalogueOfferOutputs;
@@ -34,6 +36,7 @@ class CatalogueServiceProvider extends ModuleServiceProvider
         OfferOutputs::class => CatalogueOfferOutputs::class,
         OfferCatalogue::class => CatalogueOfferDirectory::class,
         PurchasableOffers::class => ApprovedPurchasableOffers::class,
+        PreparedDigitalOffers::class => ApprovedDigitalOffers::class,
     ];
 
     public function boot(): void

@@ -35,8 +35,10 @@ final class PurchasePolicyTerms
             'scope_fr' => ['nullable', 'string', 'max:3000'],
             'effective_from' => ['nullable', 'date_format:Y-m-d'],
             'effective_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:effective_from'],
-            'asset_id' => ['nullable', 'integer', 'min:1'],
-            'asset_version_id' => ['nullable', 'integer', 'min:1'],
+            'asset_id' => ['prohibited'],
+            'asset_version_id' => ['prohibited'],
+            'release_id' => ['nullable', 'integer', 'min:1'],
+            'capability_version' => ['nullable', 'string', 'max:100'],
             'feature_key' => ['nullable', 'string', 'max:80'],
             'duration_days' => ['nullable', 'integer', 'between:1,3660'],
             'output_format' => ['nullable', 'string', 'max:80'],
@@ -53,14 +55,12 @@ final class PurchasePolicyTerms
         if ($draft['mode'] === PurchaseMode::Enquiry->value) {
             return ['mode' => PurchaseMode::Enquiry->value, 'fulfilment' => FulfilmentKind::Service->value];
         }
-        // Direct digital must remain unavailable until the versioned private entitlement and verified billing capabilities exist.
-        if ($draft['mode'] === PurchaseMode::Digital->value) {
-            throw ValidationException::withMessages(['mode' => __('Digital purchases need verified fulfilment and payment setup.')]);
-        }
 
         $terms = Validator::make($draft, [
-            'mode' => ['required', Rule::in([PurchaseMode::FixedRequest->value])],
-            'fulfilment' => ['required', Rule::in([FulfilmentKind::Service->value])],
+            'mode' => ['required', Rule::in([PurchaseMode::FixedRequest->value, PurchaseMode::Digital->value])],
+            'fulfilment' => ['required', Rule::in($draft['mode'] === PurchaseMode::Digital->value
+                ? [FulfilmentKind::Software->value, FulfilmentKind::Template->value, FulfilmentKind::Premium->value, FulfilmentKind::Generation->value]
+                : [FulfilmentKind::Service->value])],
             'seller_id' => ['required', 'integer', 'min:1'],
             'currency' => ['required', 'string', 'regex:/^[A-Z]{3}$/D'],
             'minor_units' => ['required', 'integer', 'between:0,4'],
@@ -95,6 +95,9 @@ final class PurchasePolicyTerms
         $total = bcadd($net, $tax, $scale);
         if (bccomp($total, '9999999999999999.9999', 4) > 0) {
             throw ValidationException::withMessages(['net' => __('Check the amount, tax rate and currency precision.')]);
+        }
+        if ($draft['mode'] === PurchaseMode::Digital->value && bccomp($total, '0', 4) <= 0) {
+            throw ValidationException::withMessages(['net' => __('Digital purchases require a positive approved total.')]);
         }
         $terms['net'] = bcadd($net, '0', 4);
         $terms['tax_rate'] = bcadd($rate, '0', 4);

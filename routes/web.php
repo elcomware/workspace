@@ -13,6 +13,11 @@ Route::post('{lang}/contact', [WebsiteController::class, 'brief'])
     ->whereIn('lang', ['en', 'fr'])
     ->middleware('throttle:public-contact')
     ->name('site.brief');
+Route::post('{lang}/offers/{code}/request', [WebsiteController::class, 'submitFixedRequest'])
+    ->whereIn('lang', ['en', 'fr'])
+    ->where('code', '[a-zA-Z0-9-]{1,48}')
+    ->middleware('throttle:public-contact')
+    ->name('site.fixed-request');
 Route::post('{lang}/careers/apply', [WebsiteController::class, 'apply'])
     ->whereIn('lang', ['en', 'fr'])
     ->middleware('throttle:public-careers')
