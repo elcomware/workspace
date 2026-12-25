@@ -5,13 +5,16 @@ namespace Modules\Catalogue\Actions;
 use App\Contracts\Access\AccessControl;
 use App\Contracts\Access\AuditTrail;
 use App\Contracts\Access\LegalEntities;
-use App\Contracts\Media\MediaAssets;
+use App\Contracts\Catalogue\FulfilmentKind;
+use App\Contracts\Catalogue\PurchaseMode;
+use App\Contracts\Commerce\DigitalReleaseChoices;
 use App\Models\Membership;
 use App\Models\Organization;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Catalogue\Models\Offer;
 use Modules\Catalogue\Models\OfferPurchasePolicy;
+use Modules\Catalogue\Services\DigitalPolicyTerms;
 use Modules\Catalogue\Services\PurchasePolicyTerms;
 
 final class SavePurchasePolicyDraft
@@ -20,7 +23,8 @@ final class SavePurchasePolicyDraft
         private readonly AccessControl $access,
         private readonly AuditTrail $audit,
         private readonly LegalEntities $entities,
-        private readonly MediaAssets $media,
+        private readonly DigitalPolicyTerms $digital,
+        private readonly DigitalReleaseChoices $releaseChoices,
     ) {}
 
     /** @param array<string,mixed> $input */
@@ -49,12 +53,11 @@ final class SavePurchasePolicyDraft
                 $terms['currency'] = $entity->currency;
                 $terms['minor_units'] = $scale;
             }
-            if (isset($terms['asset_id'])) {
-                $asset = $this->media->find($organization->id, [(int) $terms['asset_id']])[(int) $terms['asset_id']] ?? null;
-                if ($asset === null || $asset->publicUrl !== null || $asset->scanStatus !== 'clean') {
-                    throw ValidationException::withMessages(['asset_id' => __('Choose a private, checked asset.')]);
-                }
+            if ($terms['mode'] === PurchaseMode::Digital->value && in_array($terms['fulfilment'], [FulfilmentKind::Software->value, FulfilmentKind::Template->value], true)
+                && isset($terms['release_id']) && ! $this->releaseChoices->canSelect($actor->user, $organization, (int) $terms['release_id'])) {
+                throw ValidationException::withMessages(['release_id' => __('Choose an eligible private release.')]);
             }
+            $terms = $this->digital->draft($organization->id, $terms);
 
             $draft = OfferPurchasePolicy::query()->create([
                 'organization_id' => $organization->id, 'offer_id' => $locked->id, 'actor_id' => $actor->id,

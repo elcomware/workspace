@@ -1,6 +1,7 @@
 /* The fixed request has a reviewed offer on the left and a compact request form on the right. */
-.pcr-page {
+.pc-page.pcr-page {
     color: var(--ink);
+    padding-block-start: clamp(1rem, 2.5vw, 2.1rem);
 }
 .pcr-layout {
     display: grid;
@@ -72,8 +73,8 @@
     color: var(--muted);
 }
 .pcr-panel {
-    margin-top: clamp(1.25rem, 5vw, 4rem);
-    padding: clamp(0.85rem, 1.8vw, 1.4rem);
+    margin-top: clamp(1.25rem, 4vw, 3rem);
+    padding: clamp(0.85rem, 1.6vw, 1.1rem);
     border: 1px solid var(--line);
     border-radius: var(--r-md);
     background: var(--soft);
@@ -95,7 +96,7 @@
     border-radius: var(--r-sm);
     background: var(--paper);
     padding: 0.8rem;
-    margin-bottom: 1rem;
+    margin-bottom: 0.55rem;
     box-shadow: var(--cut-frame);
 }
 .pcr-price > small {
@@ -175,7 +176,9 @@
 .pcr-check input {
     flex: none;
     accent-color: var(--accent);
-    margin-top: 0.2rem;
+    margin-top: 0.13rem;
+    width: 18px;
+    height: 18px;
 }
 .pcr-form .btn {
     width: 100%;
@@ -195,9 +198,9 @@
 .pcr-note {
     display: flex;
     gap: 0.5rem;
-    border-top: 1px solid var(--line);
-    padding-top: 0.8rem;
-    margin: 0.8rem 0 0;
+    padding: 0.35rem 0 0.65rem;
+    margin: 0 0 0.6rem;
+    border-bottom: 1px solid var(--line);
     color: var(--muted);
     font-size: var(--fs-sm);
     line-height: 1.5;
@@ -225,9 +228,28 @@
 .pcr-fields [role='alert'] {
     color: var(--accent);
 }
+.pcr-mobile-jump {
+    display: none;
+}
 @media (max-width: 800px) {
     .pcr-layout {
         grid-template-columns: minmax(0, 1fr);
+    }
+    .pcr-mobile-jump {
+        display: flex;
+        justify-content: space-between;
+        width: 100%;
+        gap: 0.6rem;
+        flex-wrap: wrap;
+        padding: 0.65rem;
+        min-height: var(--control-h);
+        margin: 0.75rem 0;
+    }
+    .pcr-mobile-jump span {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        font-size: var(--fs-sm);
     }
     .pcr-panel {
         margin-top: 0;

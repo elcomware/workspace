@@ -156,6 +156,19 @@ export default function OfferRequestPage({
                         {offer.summary && (
                             <p className="pcr-summary">{offer.summary}</p>
                         )}
+                        <a
+                            className="pcr-mobile-jump btn outline"
+                            href="#pcr-request-title"
+                        >
+                            <span>
+                                {t('Reviewed total')}{' '}
+                                <b>{amount(review.total)}</b>
+                            </span>
+                            <span>
+                                {t('Request this service')}{' '}
+                                <ArrowRight size={17} />
+                            </span>
+                        </a>
                         <div className="pcr-image">
                             <ProductCover
                                 image={offer.image}
@@ -210,6 +223,12 @@ export default function OfferRequestPage({
                                 </span>
                             </div>
                         </div>
+                        <p className="pcr-note">
+                            <Info size={18} />{' '}
+                            {t(
+                                'No payment is taken now. This is a request for review, not an accepted order.',
+                            )}
+                        </p>
                         {state === 'received' ? (
                             <div className="pcr-result" role="status">
                                 <CheckCircle2 size={32} />
@@ -225,6 +244,22 @@ export default function OfferRequestPage({
                             </div>
                         ) : (
                             <form onSubmit={submit} className="pcr-form">
+                                {state === 'changed' && (
+                                    <div className="pcr-result" role="alert">
+                                        <Info size={22} />
+                                        <p>
+                                            {t(
+                                                'The offer has changed. Review the latest terms before sending a new request.',
+                                            )}
+                                        </p>
+                                        <a
+                                            className="btn outline"
+                                            href={offerPath}
+                                        >
+                                            {t('Back to offer')}
+                                        </a>
+                                    </div>
+                                )}
                                 <fieldset
                                     disabled={
                                         state === 'sending' ||
@@ -287,7 +322,7 @@ export default function OfferRequestPage({
                                             <small>({t('optional')})</small>
                                             <textarea
                                                 name="objective"
-                                                rows={3}
+                                                rows={2}
                                                 maxLength={5000}
                                                 placeholder={t(
                                                     'Tell us what you need.',
@@ -330,22 +365,6 @@ export default function OfferRequestPage({
                                         <ArrowRight size={18} />
                                     </button>
                                 </fieldset>
-                                {state === 'changed' && (
-                                    <div className="pcr-result" role="alert">
-                                        <Info size={22} />
-                                        <p>
-                                            {t(
-                                                'The offer has changed. Review the latest terms before sending a new request.',
-                                            )}
-                                        </p>
-                                        <a
-                                            className="btn outline"
-                                            href={offerPath}
-                                        >
-                                            {t('Back to offer')}
-                                        </a>
-                                    </div>
-                                )}
                                 {state === 'failed' && (
                                     <p className="pcr-error" role="alert">
                                         {t(
@@ -361,12 +380,6 @@ export default function OfferRequestPage({
                                 </a>
                             </form>
                         )}
-                        <p className="pcr-note">
-                            <Info size={18} />{' '}
-                            {t(
-                                'No payment is taken now. This is a request for review, not an accepted order.',
-                            )}
-                        </p>
                     </section>
                 </div>
             </div>

@@ -117,7 +117,7 @@ final class WebsiteEnquiryIntake implements EnquiryIntake
         return DB::transaction(function () use ($organization, $enquiry, $data, $published): ReceivedEnquiry {
             $reference = $enquiry->fixedRequest;
             $submission = $data['public_submission'] ?? null;
-            if ($reference === null || $submission === null) {
+            if ($submission === null) {
                 throw new FixedRequestUnavailable;
             }
             $existing = $this->replay($organization->id, $submission);
@@ -140,6 +140,11 @@ final class WebsiteEnquiryIntake implements EnquiryIntake
                 throw new FixedRequestUnavailable;
             }
 
+            // Use the verified published related service for the staff brief.
+            $service = $entry->published['service'] ?? null;
+            if (in_array($service, ['identity', 'technology', 'environment'], true)) {
+                $data['brief']['service'] = $service;
+            }
             $data['fixed_request'] = [
                 'snapshot' => PublicFixedRequest::snapshot($policy),
                 'language' => $reference->language,

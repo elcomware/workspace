@@ -37,7 +37,11 @@ final class PublicFixedRequest
         return hash_hmac('sha256', json_encode(self::snapshot($policy), JSON_THROW_ON_ERROR), $encryption->getKey());
     }
 
-    /** Only reviewed, public commercial wording; never internal identifiers. @return array<string, int|string|null> */
+    /**
+     * Only reviewed, public commercial wording; never internal identifiers.
+     *
+     * @return array<string, int|string|null>
+     */
     public static function present(PurchaseSnapshot $policy, string $lang, Encrypter $encryption): array
     {
         return [

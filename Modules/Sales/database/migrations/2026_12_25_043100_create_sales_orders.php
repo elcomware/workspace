@@ -85,6 +85,9 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (DB::table('sales_orders')->exists() || DB::table('sales_order_lines')->exists()) {
+            throw new RuntimeException('Orders must be preserved; a downgrade requires commercial records review.');
+        }
         Schema::dropIfExists('sales_order_lines');
         Schema::dropIfExists('sales_orders');
     }

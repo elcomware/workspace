@@ -129,3 +129,12 @@ it('uses authorized routes and server pricing with bounded register and order de
     DB::disableQueryLog();
     expect($large)->toBe($small)->toBeLessThan(30)->and($register['table']['rows'])->toHaveCount(10);
 });
+
+it('preserves populated immutable order records when a migration rollback is requested', function () {
+    [$org, $actor, $account, $offer, $policy, $code] = salesOrderFixture('sales-order-retention');
+    $order = app(RequestOrder::class)->handle($org, $actor, $account->id, $code, 'XOF', $policy, (string) Str::uuid());
+    $migration = require base_path('Modules/Sales/database/migrations/2026_12_25_043100_create_sales_orders.php');
+    expect(fn () => $migration->down())->toThrow(RuntimeException::class, 'Orders must be preserved');
+    expect(SalesOrder::query()->find($order->id)?->total)->toBe('1125.0000')
+        ->and(SalesOrderLine::query()->where('sales_order_id', $order->id)->count())->toBe(1);
+});

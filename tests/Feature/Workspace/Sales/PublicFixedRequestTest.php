@@ -78,8 +78,11 @@ it('records one immutable reviewed request and replays it after publication chan
     expect($frozen['total'])->toBe('1125.0000')->and($frozen['currency'])->toBe('XOF')
         ->and($frozen['terms_en'])->toBe('Reviewed English terms')->and($frozen['scope_fr'])->toBe('Périmètre français')
         ->and($record->status)->toBe('new')->and($record->contact_id)->toBeNull()
+        ->and($record->brief['service'])->toBe('technology')
         ->and(SalesOrder::query()->where('organization_id', $org->id)->count())->toBe(0)
-        ->and(User::query()->count())->toBe($users)->and(Membership::query()->count())->toBe($members);
+        ->and(User::query()->count())->toBe($users)->and(Membership::query()->count())->toBe($members)
+        ->and(DB::table('commerce_buyer_claims')->where('organization_id', $org->id)->count())->toBe(0)
+        ->and(DB::table('commerce_buyer_bindings')->where('organization_id', $org->id)->count())->toBe(0);
     app(SaveOfferEntry::class)->handle($org, $actor, $offer, $offer->published_content ?? [], 'publish');
     $this->postJson($path, $body)->assertCreated()->assertExactJson(['received' => true]);
     $this->postJson($path, [...$body, 'name' => 'Changed guest'])->assertConflict();
@@ -96,7 +99,9 @@ it('records one immutable reviewed request and replays it after publication chan
     $opportunity = $record->opportunity()->sole();
     $this->get($sales.'?open=o'.$opportunity->id)->assertOk()->assertInertia(fn ($page) => $page
         ->where('leads.0.fixedRequest.total', '1125.0000')->where('leads.0.fixedRequest.terms_version', 'tested-v1'));
-
+    $otherUser = User::factory()->create();
+    app(BootstrapOrganization::class)->handle($otherUser, 'Other organisation', 'other-fixed-request-test', 'XOF');
+    $this->actingAs($otherUser)->get($sales.'?open=o'.$opportunity->id)->assertNotFound();
 });
 
 it('keeps draft only policies unavailable and refuses unreviewed submissions', function () {
@@ -109,4 +114,18 @@ it('keeps draft only policies unavailable and refuses unreviewed submissions', f
     $this->postJson($path, $body)->assertUnprocessable()->assertJsonValidationErrors('reviewed');
     $this->postJson($path, [...$body, 'reviewed' => true])->assertConflict();
     expect(Enquiry::query()->where('organization_id', $org->id)->count())->toBe(0);
+});
+
+it('does not elevate a general project enquiry into a reviewed request using extra fields', function () {
+    $this->travelTo(now()->setDate(2026, 6, 1));
+    [$org, $actor, $offer, $code] = publicFixedFixture();
+    $this->postJson('/en/contact', [
+        'id' => (string) Str::uuid(), 'name' => 'Standard guest', 'contact' => 'standard@example.test',
+        'objective' => 'A normal project brief', 'offerIds' => [$code],
+        'fixedRequest' => ['code' => $code, 'version' => str_repeat('a', 64)],
+        'reviewed' => true, 'total' => '1',
+    ])->assertCreated()->assertExactJson(['received' => true]);
+    expect(Enquiry::query()->where('organization_id', $org->id)->count())->toBe(1)
+        ->and(DB::table('enquiry_fixed_requests')->where('organization_id', $org->id)->count())->toBe(0)
+        ->and(SalesOrder::query()->where('organization_id', $org->id)->count())->toBe(0);
 });
