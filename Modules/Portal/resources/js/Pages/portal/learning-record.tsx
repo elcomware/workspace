@@ -39,10 +39,11 @@ export default function LearningRecord({
     const pending = record.credentials.some((item) => item.state === 'pending');
     useEffect(() => {
         if (!pending) return;
-        const timer = window.setInterval(
-            () => router.reload({ only: ['record'] }),
-            3000,
-        );
+        let count = 0;
+        const timer = window.setInterval(() => {
+            router.reload({ only: ['record'] });
+            if (++count >= 10) window.clearInterval(timer);
+        }, 3000);
         return () => window.clearInterval(timer);
     }, [pending]);
     return (

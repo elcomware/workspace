@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CredentialVerificationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\NotebookController;
 use App\Http\Controllers\WebsiteController;
@@ -22,6 +23,7 @@ Route::post('{lang}/careers/apply', [WebsiteController::class, 'apply'])
     ->whereIn('lang', ['en', 'fr'])
     ->middleware('throttle:public-careers')
     ->name('site.apply');
+Route::get('/{locale}/verify/certificate/{reference}', CredentialVerificationController::class)->whereIn('locale', ['en', 'fr'])->whereUlid('reference')->middleware('throttle:30,1')->name('learning.certificate.verify');
 Route::get('{lang}/{path}', [WebsiteController::class, 'show'])
     ->whereIn('lang', ['en', 'fr'])
     ->where('path', '.*')

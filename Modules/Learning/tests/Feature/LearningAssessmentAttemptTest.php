@@ -21,6 +21,7 @@ use Modules\Learning\Actions\OpenLearningOffering;
 use Modules\Learning\Actions\PublishCurriculumRelease;
 use Modules\Learning\Actions\PublishLearningAssessment;
 use Modules\Learning\Actions\RecordLearningCompletion;
+use Modules\Learning\Actions\ReissueLearningCredential;
 use Modules\Learning\Actions\ReleaseLearningGrade;
 use Modules\Learning\Actions\RequestLearningRegistration;
 use Modules\Learning\Actions\ReviewCurriculumTranslation;
@@ -30,6 +31,7 @@ use Modules\Learning\Actions\SetLearningCompletionPolicy;
 use Modules\Learning\Actions\SetLearningFacilitator;
 use Modules\Learning\Actions\StartLearningAttempt;
 use Modules\Learning\Actions\SubmitLearningAttempt;
+use Modules\Learning\Actions\WithdrawLearningCredential;
 use Modules\Learning\Jobs\BuildLearningCredential;
 use Modules\Learning\Services\CompletionEvidence;
 use Modules\Learning\Services\LearningPlayer;
@@ -191,6 +193,14 @@ final class LearningAssessmentAttemptTest extends TestCase
         expect(app(IssueLearningCredential::class)->handle($org, $actor, $award->id)->id)->toBe($credential->id);
         $pdfPath = '/portal/learning/records/'.$award->id.'/certificate/'.$credential->id;
         $this->get($pdfPath)->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $verificationPath = '/en/verify/certificate/'.$credential->reference;
+        $this->getJson($verificationPath)->assertOk()->assertJsonPath('status', 'valid')->assertJsonPath('checksum', $credential->checksum)->assertJsonMissingPath('learner')->assertJsonMissingPath('score')->assertJsonMissingPath('course');
+        $this->get('/fr/verify/certificate/'.$credential->reference)->assertOk()->assertSee('Certificat valide')->assertDontSee($award->learner_name)->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        Storage::disk('local')->delete($credential->storage_key);
+        $this->getJson($verificationPath)->assertOk()->assertJsonPath('status', 'unavailable');
+        $this->get($pdfPath)->assertNotFound();
+        Storage::disk('local')->put($credential->storage_key, $bytes);
+
         $this->actingAs($otherLearner)->get($pdfPath)->assertNotFound();
         $this->actingAs($learner);
 
@@ -220,6 +230,19 @@ final class LearningAssessmentAttemptTest extends TestCase
         $correction->handle($org, $actor, $attempt->id, 1, ['essay' => ['reason' => 2000]], 'Moderation', 'Revised score');
         expect($completion->evaluate($grant)['eligible'])->toBeFalse();
         expect($completion->reviewNeeded($award))->toBeTrue()->and($award->fresh()->evidence['assessments'][0]['score'])->toBe(9000);
+        $this->getJson($verificationPath)->assertOk()->assertJsonPath('status', 'review_required');
+        expect(fn () => app(ReissueLearningCredential::class)->handle($org, $actor, $award->id, $credential->id, 'Review'))->toThrow(ValidationException::class);
+        $correction->handle($org, $actor, $attempt->id, 2, ['essay' => ['reason' => 8000]], 'Reviewed', 'Reviewed evidence');
+        $replacement = app(ReissueLearningCredential::class)->handle($org, $actor, $award->id, $credential->id, 'Evidence corrected');
+        app()->call([new BuildLearningCredential($replacement->id), 'handle']);
+        $replacement->refresh();
+        expect($replacement->state)->toBe('ready')->and($replacement->revision)->toBe(2)->and($replacement->reference)->not->toBe($credential->reference);
+        $this->getJson($verificationPath)->assertOk()->assertJsonPath('status', 'superseded');
+        $replacementPath = '/en/verify/certificate/'.$replacement->reference;
+        $this->getJson($replacementPath)->assertOk()->assertJsonPath('status', 'valid');
+        app(WithdrawLearningCredential::class)->handle($org, $actor, $award->id, $replacement->id, 'Further moderation');
+        $this->getJson($replacementPath)->assertOk()->assertJsonPath('status', 'withdrawn')->assertJsonMissingPath('reason');
+
         $this->get($recordPath)->assertOk()->assertInertia(fn (Assert $page) => $page->where('record.reviewNeeded', true)->where('record.evidence.assessments.0.score', 9000));
         $this->travel(31)->minutes();
         expect(fn () => $submit->handle($learner, $grant->id, $second->id, ['choice' => ['a'], 'essay' => 'Late']))->toThrow(ValidationException::class);
