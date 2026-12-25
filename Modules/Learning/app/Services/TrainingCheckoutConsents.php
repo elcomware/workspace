@@ -176,6 +176,19 @@ final readonly class TrainingCheckoutConsents implements VerifiedTrainingCheckou
         return new ConsumedTrainingCheckoutConsent($row->id, $organization->id, $buyer->id, $offering->id, $offering->release_id, $offering->course_node_id, (int) $row->paid_policy_id, $orderId, $row->digest, $fingerprint, $row->participant_fingerprint);
     }
 
+    /** New charges require the original reviewed offer and native policy to remain current. */
+    public function forPayment(Organization $organization, User $buyer, int $orderId): ?ConsumedTrainingCheckoutConsent
+    {
+        $consumed = $this->consumed($organization, $buyer, $orderId);
+        $quote = $consumed === null ? null : $this->quote($organization->id, $consumed->offeringId);
+        if ($consumed === null || $quote === null || (int) $quote->policy->id !== $consumed->paidPolicyId
+            || ! hash_equals($consumed->digest, $quote->digest($consumed->buyerFingerprint, $consumed->participantFingerprint))) {
+            return null;
+        }
+
+        return $consumed;
+    }
+
     /** @return array{row:\stdClass,quote:TrainingCheckoutQuote}|null */
     private function current(Organization $organization, User $buyer, string $intentId): ?array
     {
