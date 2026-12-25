@@ -368,3 +368,15 @@
 .sales-proposal-paper .sales-amount {
     background: color-mix(in srgb, var(--accent) 10%, var(--sales-line));
 }
+
+/* The browser's inherited application canvas must not print below the letter. */
+@media print {
+    html:has(> body > .sales-print),
+    body:has(> .sales-print),
+    .sales-root.sales-print {
+        background: none !important;
+    }
+    .sales-print .sales-proposal-paper {
+        background: none;
+    }
+}

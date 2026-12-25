@@ -14,13 +14,15 @@
 - Final local client and SSR build, TypeScript, format/lint: 1270 formatted files, 534 lint files, zero warnings or errors.
 - Translation compiler: 5800 keys each EN/FR, consistent. Module isolation: 0 refs. Proposal CSS token audit: TOTAL {} dry run.
 - Final exact hosted commit requires its own CI run; do not infer this from the checkpoint.
-- Full write-through browser attempt terminated with a Chromium page crash before mutation. Existing hosted backend tests cover the retained workflows; no browser write completion is claimed.
+- The first write-through attempt encountered a Chromium page crash before mutation. A retry using reduced shared-memory use succeeded: draft PR-2026-101 r2, share and decline r3, revise/share/accept r4, real contract CTR-2026-0001 and Open project visible; FCFA 150,000 retained and zero page errors. See PR comment 8055842571.
 
 ## Screenshots
 
 Actual synthetic browser evidence: `Sales-Proposals-actual-browser-proof.zip`, Library `libfile_fde3_f-1587567782c08191a115d0f7aefd8f78_af15f6f097d88191962835064756b0fe`.
 
 24 final captures: six states (register, choose enquiry, details, client preview, decline feedback, edit) × EN light and FR dark × 1440 px and 390 px. Zero viewport overflow and browser page errors. Status filter applied and cleared; modal opened and Escape closed; actual proposal and its decision views opened; revision form entered. These use actual seeded values, not the illustrative three-record mockup.
+
+The final synthetic accepted proposal print was generated and visually inspected as one A4 page (595.92 × 842.88 pt). Fixed an inherited cream background below the printable letter; verified clean white paper, correct wordmark/tagline, record, price and terms. PDF Library: `libfile_fde3_f-1bc5285110a88191a3c5ecedae156f04_af15f6f097d88191962835064756b0fe`.
 
 ## Self-review against guide
 
