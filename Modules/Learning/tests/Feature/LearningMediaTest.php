@@ -20,6 +20,7 @@ use Modules\Learning\Actions\RequestLearningRegistration;
 use Modules\Learning\Actions\ReviewCurriculumTranslation;
 use Modules\Learning\Actions\SaveCurriculumTranslation;
 use Modules\Learning\Services\LearningCaptionTracks;
+use Modules\Learning\Services\LearningPlayer;
 use Tests\TestCase;
 
 final class LearningMediaTest extends TestCase
@@ -176,9 +177,16 @@ final class LearningMediaTest extends TestCase
             $resources[] = $resource;
         }
         $parent = null;
+        $prerequisite = null;
         foreach (['course', 'module', 'unit', 'lesson'] as $kind) {
+            if ($kind === 'lesson') {
+                $prior = app(CreateCurriculumNode::class)->handle($org, $actor, $parent, 'lesson', 'en');
+                $priorTranslation = app(SaveCurriculumTranslation::class)->handle($org, $actor, $prior->id, 'en', 0, 'First lesson', 'Prerequisite notes');
+                app(ReviewCurriculumTranslation::class)->handle($org, $actor, $prior->id, 'en', $priorTranslation->revision);
+                $prerequisite = $prior->id;
+            }
             $node = app(CreateCurriculumNode::class)->handle($org, $actor, $parent, $kind, 'en');
-            $content = $kind === 'lesson' ? ['format' => 'plain', 'outcomes' => [], 'activities' => [], 'resources' => [], 'native_resources' => $resources] : null;
+            $content = $kind === 'lesson' ? ['format' => 'plain', 'outcomes' => [], 'activities' => [], 'resources' => [], 'native_resources' => $resources, 'settings' => ['prerequisites' => [$prerequisite]]] : null;
             if ($kind === 'lesson') {
                 $invalid = $content;
                 $invalid['native_resources'][1]['captions'] = $resources[0]['captions'];
@@ -203,6 +211,11 @@ final class LearningMediaTest extends TestCase
         $grant = app(DecideLearningRegistration::class)->handle($org, $actor, $registration->id, 'approve', null);
         $base = '/portal/learning/'.$grant->id.'/lessons/'.$node->id.'/resources/';
         $this->actingAs($learner)->get($previewPath)->assertNotFound();
+        $this->get('/portal/learning/'.$grant->id.'?node='.$node->id)->assertNotFound();
+        $this->get($base.'0?locale=en')->assertNotFound();
+        $this->get($base.'0/play?locale=en', ['Range' => 'bytes=0-7'])->assertNotFound();
+        $this->get($base.'0/captions/1?locale=en')->assertNotFound();
+        expect(app(LearningPlayer::class)->complete($learner, $grant->id, $prerequisite, 'en'))->toBeTrue();
         $this->actingAs($learner)->get('/portal/learning/'.$grant->id.'?node='.$node->id)->assertOk()
             ->assertInertia(fn ($p) => $p->where('course.selected.nativeResources.0.playback.kind', 'video')->where('course.selected.nativeResources.1.playback.kind', 'audio')->where('course.selected.nativeResources.0.playback.url', $base.'0/play?locale=en'));
         $captions = $base.'0/captions/1?locale=en';

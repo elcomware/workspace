@@ -11,6 +11,7 @@ use Modules\Learning\Models\CurriculumRelease;
 use Modules\Learning\Models\CurriculumTranslation;
 use Modules\Learning\Services\CurriculumAuthority;
 use Modules\Learning\Services\LearningMediaResources;
+use Modules\Learning\Services\LessonAccessPolicy;
 
 final readonly class PublishCurriculumRelease
 {
@@ -78,13 +79,18 @@ final readonly class PublishCurriculumRelease
                         }
                     }
                 }
-                $snapshot[] = [
+                $entry = [
                     'id' => $node->id, 'parent_id' => $node->id === $rootId ? null : $node->parent_id,
                     'kind' => $node->kind, 'position' => $node->position,
                     'source_locale' => $node->source_locale, 'translations' => $versions,
                 ];
+                if ($node->kind === 'lesson') {
+                    $entry['access'] = LessonAccessPolicy::source($source->content ?? []);
+                }
+                $snapshot[] = $entry;
             }
 
+            LessonAccessPolicy::validateRelease($snapshot);
             if (count($nativeResources) > 100) {
                 $this->authority->invalid('curriculum', 'This release exceeds the native resource limit.');
             }

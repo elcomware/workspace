@@ -60,8 +60,8 @@ final readonly class LearningPlayer implements ClientLearning
                 [$grant, , , $nodes, $locale] = $scope;
                 $notes = $nodes[0]['translations'][$locale]['notes'] ?? '';
                 $result['featured']['description'] = mb_strimwidth(trim(preg_replace('/\s+/u', ' ', strip_tags($notes)) ?? ''), 0, 200, '…');
-                $done = DB::table('learning_progress')->where('organization_id', $grant->organization_id)->where('grant_id', $grant->id)->pluck('node_id')->map(fn ($id) => (int) $id)->all();
-                $next = collect($nodes)->first(fn ($node) => $node['kind'] === 'lesson' && ! in_array($node['id'], $done, true));
+                $done = array_values(DB::table('learning_progress')->where('organization_id', $grant->organization_id)->where('grant_id', $grant->id)->pluck('node_id')->map(fn ($id) => (int) $id)->all());
+                $next = $this->nextLesson($nodes, $done);
                 if ($next !== null) {
                     $result['nextLesson'] = ['title' => $next['translations'][$locale]['title'], 'nodeId' => $next['id']];
                 }
@@ -123,7 +123,40 @@ final readonly class LearningPlayer implements ClientLearning
     {
         $scope = $this->scope($user, $grantId, $locale);
 
-        return $scope !== null && collect($scope[3])->first(fn ($node) => $node['id'] === $lessonId && $node['kind'] === 'lesson') !== null;
+        if ($scope === null) {
+            return false;
+        }
+        $node = collect($scope[3])->first(fn ($node) => $node['id'] === $lessonId && $node['kind'] === 'lesson');
+
+        return $node !== null && $this->canOpen($scope[0], $node);
+    }
+
+    /**
+     * @param  list<array<string,mixed>>  $nodes
+     * @param  list<int>  $completed
+     * @return array<string,mixed>|null
+     */
+    private function nextLesson(array $nodes, array $completed): ?array
+    {
+        $available = array_values(array_filter($nodes, fn ($node) => $node['kind'] === 'lesson' && ! in_array($node['id'], $completed, true) && LessonAccessPolicy::unlocked($node, $completed)));
+        foreach ($available as $node) {
+            if (LessonAccessPolicy::required($node)) {
+                return $node;
+            }
+        }
+
+        return $available[0] ?? null;
+    }
+
+    /** @param array<string,mixed> $node */
+    private function canOpen(LearningGrant $grant, array $node): bool
+    {
+        $prerequisites = LessonAccessPolicy::prerequisites($node);
+        if ($prerequisites === []) {
+            return true;
+        }
+
+        return DB::table('learning_progress')->where('organization_id', $grant->organization_id)->where('grant_id', $grant->id)->whereIn('node_id', $prerequisites)->count() === count($prerequisites);
     }
 
     public function course(User $user, int $grantId, ?int $nodeId, ?string $locale): ?array
@@ -133,19 +166,13 @@ final readonly class LearningPlayer implements ClientLearning
             return null;
         }
         [$grant,$offering,$release,$nodes,$locale] = $scope;
-        $completed = DB::table('learning_progress')->where('organization_id', $grant->organization_id)->where('grant_id', $grant->id)->pluck('node_id')->map(fn ($id) => (int) $id)->all();
+        $completed = array_values(DB::table('learning_progress')->where('organization_id', $grant->organization_id)->where('grant_id', $grant->id)->pluck('node_id')->map(fn ($id) => (int) $id)->all());
         $lessons = array_values(array_filter($nodes, fn ($node) => $node['kind'] === 'lesson'));
         if ($nodeId === null) {
-            foreach ($lessons as $lesson) {
-                if (! in_array($lesson['id'], $completed, true)) {
-                    $nodeId = $lesson['id'];
-                    break;
-                }
-            }
-            $nodeId ??= $lessons[0]['id'] ?? $offering->course_node_id;
+            $nodeId = $this->nextLesson($nodes, $completed)['id'] ?? $lessons[0]['id'] ?? $offering->course_node_id;
         }
         $selected = collect($nodes)->firstWhere('id', $nodeId);
-        if ($selected === null) {
+        if ($selected === null || ! LessonAccessPolicy::unlocked($selected, $completed)) {
             return null;
         }
         $version = $selected['translations'][$locale];
@@ -168,10 +195,10 @@ final readonly class LearningPlayer implements ClientLearning
         }
         $tree = [];
         foreach ($nodes as $node) {
-            $tree[] = ['id' => $node['id'], 'parentId' => $node['id'] === $offering->course_node_id ? null : $node['parent_id'], 'kind' => $node['kind'], 'title' => $node['translations'][$locale]['title'], 'completed' => in_array($node['id'], $completed, true), 'durationMinutes' => $node['kind'] === 'lesson' ? TeachingContent::duration($node['translations'][$locale]['content'] ?? []) : null];
+            $tree[] = ['id' => $node['id'], 'parentId' => $node['id'] === $offering->course_node_id ? null : $node['parent_id'], 'kind' => $node['kind'], 'title' => $node['translations'][$locale]['title'], 'completed' => in_array($node['id'], $completed, true), 'locked' => ! LessonAccessPolicy::unlocked($node, $completed), 'prerequisites' => LessonAccessPolicy::prerequisites($node), 'required' => $node['kind'] !== 'lesson' || LessonAccessPolicy::required($node), 'durationMinutes' => $node['kind'] === 'lesson' ? TeachingContent::duration($node['translations'][$locale]['content'] ?? []) : null];
         }
 
-        return ['id' => $grantId, 'title' => $nodes[0]['translations'][$locale]['title'], 'coverUrl' => isset($nodes[0]['translations'][$locale]['content']['cover']) ? '/portal/learning/'.$grantId.'/cover?locale='.rawurlencode($locale) : null, 'locale' => $locale, 'locales' => $release->locales, 'tree' => $tree, 'completed' => count(array_filter($lessons, fn ($lesson) => in_array($lesson['id'], $completed, true))), 'total' => count($lessons), 'completion' => $this->completion->evaluate($grant, array_values($completed)),
+        return ['id' => $grantId, 'title' => $nodes[0]['translations'][$locale]['title'], 'coverUrl' => isset($nodes[0]['translations'][$locale]['content']['cover']) ? '/portal/learning/'.$grantId.'/cover?locale='.rawurlencode($locale) : null, 'locale' => $locale, 'locales' => $release->locales, 'tree' => $tree, 'completed' => count(array_filter($lessons, fn ($lesson) => in_array($lesson['id'], $completed, true))), 'total' => count($lessons), 'completion' => $this->completion->evaluate($grant, $completed),
             'selected' => ['id' => $nodeId, 'kind' => $selected['kind'], 'title' => $version['title'], 'notes' => $version['notes'], 'format' => $content['format'] ?? 'plain', 'outcomes' => $content['outcomes'] ?? [], 'assessments' => $assessments, 'resources' => $content['resources'] ?? [], 'nativeResources' => $resources, 'personalNote' => $selected['kind'] === 'lesson' ? $this->notes->read($grant, $nodeId) : null, 'completed' => in_array($nodeId, $completed, true)]];
     }
 
@@ -218,7 +245,7 @@ final readonly class LearningPlayer implements ClientLearning
             }
             [$grant,,, $nodes] = $scope;
             $node = collect($nodes)->firstWhere('id', $nodeId);
-            if ($node === null || $node['kind'] !== 'lesson') {
+            if ($node === null || $node['kind'] !== 'lesson' || ! $this->canOpen($grant, $node)) {
                 return false;
             }
             DB::table('learning_progress')->insertOrIgnore(['organization_id' => $grant->organization_id, 'grant_id' => $grant->id, 'node_id' => $nodeId, 'completed_at' => now()]);
@@ -235,6 +262,9 @@ final readonly class LearningPlayer implements ClientLearning
         }
         [$grant,,, $nodes,$locale] = $scope;
         $node = collect($nodes)->firstWhere('id', $nodeId);
+        if ($node === null || ! $this->canOpen($grant, $node)) {
+            return null;
+        }
         $row = $node['translations'][$locale]['content']['native_resources'][$resource] ?? null;
         if ($row === null) {
             return null;
@@ -273,7 +303,7 @@ final readonly class LearningPlayer implements ClientLearning
             }
             [$grant,,, $nodes] = $scope;
             $node = collect($nodes)->firstWhere('id', $nodeId);
-            if ($node === null || $node['kind'] !== 'lesson') {
+            if ($node === null || $node['kind'] !== 'lesson' || ! $this->canOpen($grant, $node)) {
                 return null;
             }
 
@@ -289,6 +319,9 @@ final readonly class LearningPlayer implements ClientLearning
         }
         [$grant,,, $nodes, $locale] = $scope;
         $node = collect($nodes)->firstWhere('id', $nodeId);
+        if ($node === null || ! $this->canOpen($grant, $node)) {
+            return null;
+        }
         $row = $node['translations'][$locale]['content']['native_resources'][$resource] ?? null;
         $caption = $row['captions'][$track] ?? null;
         if ($row === null || $caption === null) {
@@ -311,6 +344,9 @@ final readonly class LearningPlayer implements ClientLearning
         }
         [$grant,,, $nodes, $locale] = $scope;
         $node = collect($nodes)->firstWhere('id', $nodeId);
+        if ($node === null || ! $this->canOpen($grant, $node)) {
+            return null;
+        }
         $row = $node['translations'][$locale]['content']['native_resources'][$resource] ?? null;
         if ($row === null) {
             return null;
