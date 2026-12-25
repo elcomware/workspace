@@ -32,8 +32,8 @@ use Modules\Sales\Models\Account;
 /** Real accepted order and protected reviewed tax fixture, not a production issuance path. */
 trait OrderBillingFixture
 {
-    /** @return array{Organization,Membership,AcceptedOrderSnapshot,Invoice,Membership} */
-    private function fixture(string $slug): array
+    /** @return array{Organization,Membership,AcceptedOrderSnapshot,Membership} */
+    private function acceptedOrderFixture(string $slug): array
     {
         $this->seed(JurisdictionPackSeeder::class);
         $this->travelTo(now()->setDate(2026, 6, 10)->startOfDay());
@@ -58,16 +58,24 @@ trait OrderBillingFixture
         app(ReviewOrder::class)->accept($org, $actor, $confirmed, 2, now()->toDateString(), 'TEST-ORDER-ACCEPTANCE');
         $accepted = app(AcceptedOrders::class)->find($org->id, $order->id);
         expect($accepted)->toBeInstanceOf(AcceptedOrderSnapshot::class);
-        $invoice = Invoice::query()->create(['organization_id' => $org->id, 'legal_entity_id' => $seller->id,
-            'account_id' => $account->id, 'reference' => 'DRAFT-SYNTHETIC-ORDER', 'issued_on' => now()->toDateString(),
+
+        return [$org, $actor, $accepted, $reviewer];
+    }
+
+    /** @return array{Organization,Membership,AcceptedOrderSnapshot,Invoice,Membership} */
+    private function fixture(string $slug): array
+    {
+        [$org, $actor, $accepted, $reviewer] = $this->acceptedOrderFixture($slug);
+        $invoice = Invoice::query()->create(['organization_id' => $org->id, 'legal_entity_id' => $accepted->sellerId,
+            'account_id' => $accepted->accountId, 'reference' => 'DRAFT-SYNTHETIC-ORDER', 'issued_on' => now()->toDateString(),
             'due_on' => now()->addDays(10)->toDateString(), 'currency' => 'XOF', 'status' => 'draft']);
         $invoice->lines()->create(['organization_id' => $org->id, 'description' => $accepted->titleEn,
-            'offer_id' => $offer->id, 'quantity' => '1', 'unit_price' => $accepted->net, 'tax_rate' => '0']);
+            'offer_id' => $accepted->offerId, 'quantity' => '1', 'unit_price' => $accepted->net, 'tax_rate' => '0']);
 
         return [$org, $actor, $accepted, $invoice, $reviewer];
     }
 
-    private function freezeReviewedFixture(Organization $org, Membership $actor, AcceptedOrderSnapshot $order, Invoice $invoice, Membership $reviewer, int $roundingScale = 0): void
+    private function activateReviewedPolicyFixture(Organization $org, Membership $actor, AcceptedOrderSnapshot $order, Membership $reviewer, int $roundingScale = 0): int
     {
         $author = app(OrganizationProvisioning::class)->addMember($org, User::factory()->create(), 'Synthetic tax author', 'executive_director', $actor);
         $version = InvoiceTaxPolicyVersion::query()->create([
@@ -77,13 +85,21 @@ trait OrderBillingFixture
         ]);
         $review = "/work/{$org->slug}/finance/tax-estimate-policies/{$version->id}/review";
         $internal = "/work/{$org->slug}/finance/tax-estimate-policies/{$version->id}/internal-use";
-        config(['finance-estimates.reviewed_draft_tax_application' => true]);
         $fingerprint = $this->actingAs($actor->user)->postJson($review, [
             'entity' => $order->sellerId, 'reviewer_id' => $reviewer->id, 'assessment_date' => '2026-06-10',
             'source_revision' => 'Synthetic review revision', 'basis' => 'exclusive_net', 'rounding_mode' => 'half_up', 'rounding_scale' => $roundingScale,
         ])->assertCreated()->json('review.fingerprint');
         $this->actingAs($reviewer->user)->postJson($review.'/decision', ['entity' => $order->sellerId, 'fingerprint' => $fingerprint, 'decision' => 'approved'])->assertOk();
         $activation = $this->postJson($internal.'/activate', ['entity' => $order->sellerId, 'starts_on' => '2026-06-10', 'ends_on' => '2026-06-30'])->assertCreated()->json('activation.id');
+        $this->assertIsInt($activation);
+
+        return $activation;
+    }
+
+    private function freezeReviewedFixture(Organization $org, Membership $actor, AcceptedOrderSnapshot $order, Invoice $invoice, Membership $reviewer, int $roundingScale = 0): void
+    {
+        config(['finance-estimates.reviewed_draft_tax_application' => true]);
+        $activation = $this->activateReviewedPolicyFixture($org, $actor, $order, $reviewer, $roundingScale);
         $service = app(ReviewedInvoiceDraftTax::class);
         $revision = $service->state($org, $actor, $order->sellerId, $invoice->id)['draftRevision'];
         $service->apply($org, $actor, $order->sellerId, $invoice->id, $activation, 'taxable', '2026-06-10', $revision);
