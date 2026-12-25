@@ -6,6 +6,7 @@ use App\Contracts\Calendar\CalendarWindow;
 use App\Contracts\Learning\ClientLearning;
 use App\Contracts\Media\MediaAssets;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Modules\Learning\Models\CurriculumRelease;
 use Modules\Learning\Models\LearningAssessmentVersion;
@@ -18,7 +19,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final readonly class LearningPlayer implements ClientLearning
 {
-    public function __construct(private LearnerAccess $access, private MediaAssets $media, private CompletionEvidence $completion, private CredentialDirectory $credentials, private LearningTranscript $transcripts, private LearningAgenda $agenda, private CourseCovers $covers) {}
+    public function __construct(private LearnerAccess $access, private MediaAssets $media, private CompletionEvidence $completion, private CredentialDirectory $credentials, private LearningTranscript $transcripts, private LearningAgenda $agenda, private CourseCovers $covers, private LearnerDirectory $directory) {}
 
     public function available(User $user): bool
     {
@@ -35,27 +36,50 @@ final readonly class LearningPlayer implements ClientLearning
         return $this->agenda->session($user, $grantId, $sessionId);
     }
 
-    public function page(User $user, int $page): array
+    public function page(User $user, int $page, array $filters = []): array
     {
-        if (! $user->hasVerifiedEmail()) {
-            return ['rows' => [], 'total' => 0, 'page' => 1, 'lastPage' => 1];
+        $result = $this->directory->page($user, $page, $filters);
+        if ($filters === [] || ! $user->hasVerifiedEmail()) {
+            return $result;
         }
-        $list = DB::table('learning_registrations as r')->join('learning_offerings as o', fn ($join) => $join->on('r.organization_id', 'o.organization_id')->on('r.offering_id', 'o.id'))
-            ->leftJoin('learning_grants as g', fn ($join) => $join->on('r.organization_id', 'g.organization_id')->on('r.id', 'g.registration_id')->on('r.user_id', 'g.user_id'))
-            ->leftJoin('learning_paid_policies as pp', fn ($join) => $join->on('r.organization_id', 'pp.organization_id')->on('r.offering_id', 'pp.offering_id'))
-            ->leftJoin('learning_completion_records as cr', fn ($join) => $join->on('g.organization_id', 'cr.organization_id')->on('g.id', 'cr.grant_id')->on('g.user_id', 'cr.user_id'))
-            ->leftJoin('learning_release_covers as cv', fn ($join) => $join->on('o.organization_id', 'cv.organization_id')->on('o.release_id', 'cv.release_id')->on('o.course_node_id', 'cv.node_id')->on('o.locale', 'cv.locale'))
-            ->where('r.user_id', $user->id)->select(['r.id', 'r.state as registration_state', 'o.title', 'o.locale', 'o.mode', 'o.public_key', 'o.lesson_count', 'o.course_node_id', 'g.id as grant_id', 'g.state as grant_state', 'g.starts_at', 'g.ends_at', 'cr.id as completion_record_id', 'pp.id as paid_policy_id', 'cv.asset_id as cover_asset_id'])
-            ->selectSub(DB::table('learning_progress as p')->selectRaw('COUNT(*)')->whereColumn('p.organization_id', 'g.organization_id')->whereColumn('p.grant_id', 'g.id'), 'completed_count')
-            ->orderByDesc('r.id')->paginate(12, ['*'], 'page', $page);
-        $now = now();
-        $rows = [];
-        foreach ($list->items() as $row) {
-            $state = $row->grant_state === null ? $row->registration_state : ($row->grant_state !== 'active' ? $row->grant_state : ($row->ends_at !== null && $now->greaterThanOrEqualTo($row->ends_at) ? 'expired' : ($now->lessThan($row->starts_at) ? 'not_started' : 'active')));
-            $rows[] = ['id' => (int) $row->id, 'title' => $row->title, 'locale' => $row->locale, 'mode' => $row->mode, 'registrationState' => $row->registration_state, 'state' => $state === 'active' && $row->paid_policy_id !== null ? 'payment_check' : $state, 'grantId' => $state === 'active' ? (int) $row->grant_id : null, 'coverUrl' => $state === 'active' && $row->cover_asset_id !== null ? '/portal/learning/'.$row->grant_id.'/cover' : null, 'transcriptGrantId' => $row->grant_id === null ? null : (int) $row->grant_id, 'registrationKey' => $row->public_key, 'courseNodeId' => (int) $row->course_node_id, 'lessonCount' => $row->lesson_count === null ? null : (int) $row->lesson_count, 'completedLessons' => $row->grant_id === null ? null : (int) $row->completed_count, 'startsAt' => $row->starts_at, 'endsAt' => $row->ends_at, 'completionRecordId' => $row->completion_record_id === null ? null : (int) $row->completion_record_id];
+        $zone = in_array($user->timezone, \DateTimeZone::listIdentifiers(\DateTimeZone::ALL_WITH_BC), true) ? $user->timezone : 'UTC';
+        $agenda = $this->agenda->load($user, new CalendarWindow(now($zone)->toDateString(), now($zone)->addDays(30)->toDateString()), $zone);
+        $future = collect($agenda['entries'])->filter(fn ($entry) => $entry['kind'] === 'learning' && $entry['status'] === 'scheduled' && Carbon::parse($entry['startUtc']) >= now());
+        $result['summary']['upcoming'] = $future->count();
+        $result['summary']['timezone'] = $zone;
+        $result['summary']['truncated'] = $agenda['truncated'];
+        $result['nextSession'] = $future->first();
+        $result['nextDeadline'] = collect($agenda['entries'])->first(fn ($entry) => $entry['kind'] === 'goal' && $entry['status'] === 'pending');
+        $result['nextLesson'] = null;
+        $result['results'] = null;
+        $featured = $result['featured'];
+        if ($featured !== null && $featured['grantId'] !== null) {
+            $scope = $this->scope($user, $featured['grantId'], $featured['locale']);
+            if ($scope !== null) {
+                [$grant, , , $nodes, $locale] = $scope;
+                $notes = $nodes[0]['translations'][$locale]['notes'] ?? '';
+                $result['featured']['description'] = mb_strimwidth(trim(preg_replace('/\s+/u', ' ', strip_tags($notes)) ?? ''), 0, 200, '…');
+                $done = DB::table('learning_progress')->where('organization_id', $grant->organization_id)->where('grant_id', $grant->id)->pluck('node_id')->map(fn ($id) => (int) $id)->all();
+                $next = collect($nodes)->first(fn ($node) => $node['kind'] === 'lesson' && ! in_array($node['id'], $done, true));
+                if ($next !== null) {
+                    $result['nextLesson'] = ['title' => $next['translations'][$locale]['title'], 'nodeId' => $next['id']];
+                }
+                $result['results'] = $this->transcripts->summary($grant);
+            }
         }
 
-        return ['rows' => $rows, 'total' => $list->total(), 'page' => $list->currentPage(), 'lastPage' => $list->lastPage()];
+        if ($result['completed'] !== null && $result['completed']['completionRecordId'] !== null) {
+            $record = LearningCompletionRecord::query()->where('user_id', $user->id)->whereKey($result['completed']['completionRecordId'])->first();
+            if ($record !== null) {
+                $certificate = collect($this->credentials->forRecord($record))->firstWhere('status', 'valid');
+                if ($certificate !== null && ($this->credentials->verify($certificate['reference'])['status'] ?? null) === 'valid') {
+                    $result['completed']['certificateUrl'] = '/portal/learning/records/'.$record->id.'/certificate/'.$certificate['id'];
+                    $result['completed']['certificateBytes'] = $certificate['bytes'];
+                }
+            }
+        }
+
+        return $result;
     }
 
     /**

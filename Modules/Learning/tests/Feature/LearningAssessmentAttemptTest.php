@@ -197,11 +197,13 @@ final class LearningAssessmentAttemptTest extends TestCase
         expect(app(IssueLearningCredential::class)->handle($org, $actor, $award->id)->id)->toBe($credential->id);
         $pdfPath = '/portal/learning/records/'.$award->id.'/certificate/'.$credential->id;
         $this->get($pdfPath)->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->get('/portal/learning?filter=completed')->assertOk()->assertInertia(fn (Assert $page) => $page->where('learning.summary.completed', 1)->where('learning.completed.certificateUrl', $pdfPath));
         $verificationPath = '/en/verify/certificate/'.$credential->reference;
         $this->getJson($verificationPath)->assertOk()->assertJsonPath('status', 'valid')->assertJsonPath('checksum', $credential->checksum)->assertJsonMissingPath('learner')->assertJsonMissingPath('score')->assertJsonMissingPath('course');
         $this->get('/fr/verify/certificate/'.$credential->reference)->assertOk()->assertSee('Certificat valide')->assertDontSee($award->learner_name)->assertHeader('X-Robots-Tag', 'noindex, nofollow');
         Storage::disk('local')->delete($credential->storage_key);
         $this->getJson($verificationPath)->assertOk()->assertJsonPath('status', 'unavailable');
+        $this->get('/portal/learning?filter=completed')->assertOk()->assertInertia(fn (Assert $page) => $page->missing('learning.completed.certificateUrl'));
         $this->get($pdfPath)->assertNotFound();
         Storage::disk('local')->put($credential->storage_key, $bytes);
 
@@ -287,6 +289,6 @@ final class LearningAssessmentAttemptTest extends TestCase
         $this->actingAs($learner)->get($transcriptPath.'?print=1')->assertOk()->assertSee('Transcript')->assertDontSee('Good evidence')->assertDontSee('Rubric moderation')->assertHeader('Cache-Control', 'no-store, private');
         $this->get($pdfPath)->assertOk();
         $this->get('/portal/learning/'.$grant->id)->assertNotFound();
-        $this->get('/portal/learning')->assertOk()->assertInertia(fn (Assert $page) => $page->where('learning.rows.0.completionRecordId', $award->id)->where('learning.rows.0.grantId', null));
+        $this->get('/portal/learning?filter=completed')->assertOk()->assertInertia(fn (Assert $page) => $page->where('learning.rows.0.completionRecordId', $award->id)->where('learning.rows.0.grantId', null));
     }
 }
