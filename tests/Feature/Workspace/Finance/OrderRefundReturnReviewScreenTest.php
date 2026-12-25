@@ -48,6 +48,6 @@ final class OrderRefundReturnReviewScreenTest extends TestCase
         expect(DB::table('payments')->count())->toBe($payments);
         expect(DB::table('journal_entries')->count())->toBe($entries);
         expect(app(OrderAccessHolds::class)->active($org->id, $order->orderId)?->activeCount)->toBe(1);
-        $this->assertDatabaseCount('order_refund_adjustments',1);
+        $this->assertDatabaseCount('order_refund_adjustments', 1);
     }
 }
