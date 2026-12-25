@@ -2,6 +2,7 @@
 
 namespace Modules\Catalogue\Providers;
 
+use App\Contracts\Catalogue\EntitlementWindowAuthority;
 use App\Contracts\Catalogue\OfferCatalogue;
 use App\Contracts\Catalogue\OfferOutputs;
 use App\Contracts\Catalogue\OfferPortfolio;
@@ -11,6 +12,7 @@ use App\Contracts\Publishing\PublishedOffers;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Modules\Catalogue\Models\Offer;
 use Modules\Catalogue\Services\Contracts\ApprovedDigitalOffers;
+use Modules\Catalogue\Services\Contracts\ApprovedEntitlementWindows;
 use Modules\Catalogue\Services\Contracts\ApprovedPurchasableOffers;
 use Modules\Catalogue\Services\Contracts\CatalogueOfferDirectory;
 use Modules\Catalogue\Services\Contracts\CatalogueOfferOutputs;
@@ -37,6 +39,7 @@ class CatalogueServiceProvider extends ModuleServiceProvider
         OfferCatalogue::class => CatalogueOfferDirectory::class,
         PurchasableOffers::class => ApprovedPurchasableOffers::class,
         PreparedDigitalOffers::class => ApprovedDigitalOffers::class,
+        EntitlementWindowAuthority::class => ApprovedEntitlementWindows::class,
     ];
 
     public function boot(): void

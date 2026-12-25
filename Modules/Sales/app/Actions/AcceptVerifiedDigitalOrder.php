@@ -80,7 +80,7 @@ final class AcceptVerifiedDigitalOrder implements DigitalOrderAcceptance
             }
             $on = today()->toDateString();
             $prepared = $this->offers->lock($organization->id, $intent->offerCode, $intent->currency, $on);
-            if ($prepared === null || ! self::matches($prepared, $intent)) {
+            if ($prepared === null || $prepared->accessWindow === null || ! $prepared->accessWindow->validFor($prepared->purchase->fulfilment, $prepared->durationDays) || ! self::matches($prepared, $intent)) {
                 return null;
             }
             $association = $this->buyerAccount($organization, $current);

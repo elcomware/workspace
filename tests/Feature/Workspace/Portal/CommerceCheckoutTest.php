@@ -31,6 +31,7 @@ it('accepts only the actually reviewed exact digital terms and shows a redacted 
 
     $this->actingAs($buyer)->get($reviewUrl)->assertOk()->assertInertia(fn (Assert $page) => $page->component('portal/commerce-review')
         ->where('product.total', $prepared->purchase->total)->where('product.termsEn', 'Terms')
+        ->where('product.accessWindow.startBasis', 'verified_settlement')->where('product.accessWindow.nonExpiring', true)->where('product.accessWindow.durationDays', null)
         ->missing('product.release')->missing('product.publicationHash')->missing('digest')->has('reviewHandle'));
     $witness = session()->get('commerce.current_review');
     expect($witness)->toBeArray();

@@ -42,6 +42,8 @@ final class PurchasePolicyTerms
             'feature_key' => ['nullable', 'string', 'max:80'],
             'duration_days' => ['nullable', 'integer', 'between:1,3660'],
             'output_format' => ['nullable', 'string', 'max:80'],
+            'access_window' => ['nullable', Rule::in(['finite', 'non_expiring'])],
+            'access_days' => ['nullable', 'integer', 'between:1,3660'],
         ];
 
         return Validator::make($input, $rules)->validate();

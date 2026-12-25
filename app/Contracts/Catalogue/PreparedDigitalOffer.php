@@ -15,6 +15,7 @@ final readonly class PreparedDigitalOffer
         public ?int $durationDays,
         public ?string $outputFormat,
         public ?int $generationQuota,
+        public ?DigitalAccessWindow $accessWindow = null,
     ) {}
 
     /** The protocol is explicit so adding DTO fields cannot silently change a v1 acceptance. */
@@ -24,7 +25,7 @@ final readonly class PreparedDigitalOffer
         $r = $this->release;
         $c = $this->capability;
         $canonical = [
-            'elcomware-digital-intent-v1',
+            $this->accessWindow === null ? 'elcomware-digital-intent-v1' : 'elcomware-digital-intent-v2',
             [
                 $p->id, $p->organizationId, $p->offerId, $p->offerCode, $p->titleEn, $p->titleFr,
                 $p->mode->value, $p->fulfilment->value, $p->sellerId, $p->currency, $p->minorUnits,
@@ -39,6 +40,11 @@ final readonly class PreparedDigitalOffer
             $c === null ? null : [$c->kind->value, $c->key, $c->version, $c->label, $c->maxDurationDays, $c->formats],
             $this->durationDays, $this->outputFormat, $this->generationQuota,
         ];
+
+        if ($this->accessWindow !== null) {
+            $window = $this->accessWindow;
+            $canonical[] = [1, $window->startBasis, $window->durationDays, $window->nonExpiring];
+        }
 
         return hash('sha256', json_encode($canonical, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     }
