@@ -8,21 +8,21 @@ L5a implements the real bilingual native assessment authoring, learner attempt a
 
 ## Checks
 
-| Check | Command | Real final output line |
-|---|---|---|
-| Full tests | `vendor/bin/pest --parallel --processes=4` | `{"tool":"pest","result":"passed","tests":1142,"passed":1018,"assertions":22608,"duration_ms":88433,"skipped":124}` |
-| TS | `npx tsc --noEmit` | exit 0, no compiler output |
-| PHPStan | `vendor/bin/phpstan analyse --memory-limit=2G` | `{"tool":"phpstan","result":"passed","errors":0}` |
-| Pint | `vendor/bin/pint --test` | `{"tool":"pint","result":"passed"}` |
-| Frontend | `npx vp check` | All 1433 files are correctly formatted; no warnings or lint errors in 588 files |
-| Module boundary | `php scripts/agent/xmod.php` | `0 refs` |
-| Tokens | `python3 scripts/agent/tokenize.py Modules/Learning/resources/css/learning.css Modules/Portal/resources/css/learning-player.css` | `TOTAL {} dry run` |
-| Media | `php artisan media:doctor` (isolated fresh PG storage) | `Media storage is healthy.` |
-| Fresh | `php artisan migrate:fresh --seed` (isolated PG scratch schema) | exit 0; optional Learning/Reporting seeders not defined (warnings) |
-| FK indexes | `php artisan db:index-audit` | `Missing foreign-key indexes: 0` |
-| Focused PG | `vendor/bin/pest Modules/Learning/tests` | `{"tool":"pest","result":"passed","tests":21,"passed":21,"assertions":390,"duration_ms":8360}` |
-| Locale | `php scripts/agent/build-translation-catalogues.php` | 6664 keys each; Translation catalogues are consistent. |
-| Build | `npm run build:ssr` | exit 0 |
+| Check           | Command                                                                                                                          | Real final output line                                                                                              |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Full tests      | `vendor/bin/pest --parallel --processes=4`                                                                                       | `{"tool":"pest","result":"passed","tests":1142,"passed":1018,"assertions":22608,"duration_ms":88433,"skipped":124}` |
+| TS              | `npx tsc --noEmit`                                                                                                               | exit 0, no compiler output                                                                                          |
+| PHPStan         | `vendor/bin/phpstan analyse --memory-limit=2G`                                                                                   | `{"tool":"phpstan","result":"passed","errors":0}`                                                                   |
+| Pint            | `vendor/bin/pint --test`                                                                                                         | `{"tool":"pint","result":"passed"}`                                                                                 |
+| Frontend        | `npx vp check`                                                                                                                   | All 1433 files are correctly formatted; no warnings or lint errors in 588 files                                     |
+| Module boundary | `php scripts/agent/xmod.php`                                                                                                     | `0 refs`                                                                                                            |
+| Tokens          | `python3 scripts/agent/tokenize.py Modules/Learning/resources/css/learning.css Modules/Portal/resources/css/learning-player.css` | `TOTAL {} dry run`                                                                                                  |
+| Media           | `php artisan media:doctor` (isolated fresh PG storage)                                                                           | `Media storage is healthy.`                                                                                         |
+| Fresh           | `php artisan migrate:fresh --seed` (isolated PG scratch schema)                                                                  | exit 0; optional Learning/Reporting seeders not defined (warnings)                                                  |
+| FK indexes      | `php artisan db:index-audit`                                                                                                     | `Missing foreign-key indexes: 0`                                                                                    |
+| Focused PG      | `vendor/bin/pest Modules/Learning/tests`                                                                                         | `{"tool":"pest","result":"passed","tests":21,"passed":21,"assertions":390,"duration_ms":8360}`                      |
+| Locale          | `php scripts/agent/build-translation-catalogues.php`                                                                             | 6664 keys each; Translation catalogues are consistent.                                                              |
+| Build           | `npm run build:ssr`                                                                                                              | exit 0                                                                                                              |
 
 ## Screenshots
 
