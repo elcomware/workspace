@@ -9,25 +9,27 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use Modules\Learning\Actions\IssueLearningCredential;
 use Modules\Learning\Actions\RecordLearningCompletion;
 use Modules\Learning\Models\LearningCompletionRecord;
 use Modules\Learning\Models\LearningGrant;
 use Modules\Learning\Models\LearningOffering;
 use Modules\Learning\Services\CompletionEvidence;
+use Modules\Learning\Services\CredentialDirectory;
 use Symfony\Component\HttpFoundation\Response;
 
 final readonly class CompletionController
 {
     public function __construct(private AccessControl $access) {}
 
-    public function show(Request $request, Organization $organization, string $grant, CompletionEvidence $evidence): Response
+    public function show(Request $request, Organization $organization, string $grant, CompletionEvidence $evidence, CredentialDirectory $credentials): Response
     {
         $this->actor($request, $organization);
         $row = LearningGrant::query()->where('organization_id', $organization->id)->whereKey((int) $grant)->firstOrFail();
         $offering = LearningOffering::query()->where('organization_id', $organization->id)->whereKey($row->offering_id)->firstOrFail();
         $learner = User::query()->whereKey($row->user_id)->firstOrFail();
         $record = LearningCompletionRecord::query()->where('organization_id', $organization->id)->where('grant_id', $row->id)->first();
-        $response = Inertia::render('learning/completion', ['organization' => ['id' => $organization->id, 'slug' => $organization->slug, 'name' => $organization->name], 'grant' => ['id' => $row->id, 'learner' => $learner->name, 'offeringId' => $offering->id, 'course' => $offering->title], 'completion' => $evidence->evaluate($row), 'record' => $record === null ? null : ['reference' => $record->reference, 'recordedAt' => $record->recorded_at->toIso8601String(), 'evidence' => $record->evidence, 'reviewNeeded' => $evidence->reviewNeeded($record)]])->toResponse($request);
+        $response = Inertia::render('learning/completion', ['organization' => ['id' => $organization->id, 'slug' => $organization->slug, 'name' => $organization->name], 'grant' => ['id' => $row->id, 'learner' => $learner->name, 'offeringId' => $offering->id, 'course' => $offering->title], 'completion' => $evidence->evaluate($row), 'record' => $record === null ? null : ['reference' => $record->reference, 'recordedAt' => $record->recorded_at->toIso8601String(), 'evidence' => $record->evidence, 'reviewNeeded' => $evidence->reviewNeeded($record)], 'credentials' => $record === null ? [] : $credentials->forRecord($record)])->toResponse($request);
         $response->headers->set('Cache-Control', 'private, no-store');
 
         return $response;
@@ -38,6 +40,25 @@ final readonly class CompletionController
         $record->handle($organization, $this->actor($request, $organization), (int) $grant);
 
         return to_route('learning.completions.show', ['organization' => $organization->slug, 'grant' => $grant]);
+    }
+
+    public function certificate(Request $request, Organization $organization, string $grant, IssueLearningCredential $issue): RedirectResponse
+    {
+        $actor = $this->actor($request, $organization);
+        $record = LearningCompletionRecord::query()->where('organization_id', $organization->id)->where('grant_id', (int) $grant)->firstOrFail();
+        $issue->handle($organization, $actor, $record->id);
+
+        return to_route('learning.completions.show', ['organization' => $organization->slug, 'grant' => $grant]);
+    }
+
+    public function downloadCertificate(Request $request, Organization $organization, string $grant, string $credential, CredentialDirectory $credentials): Response
+    {
+        $this->actor($request, $organization);
+        $record = LearningCompletionRecord::query()->where('organization_id', $organization->id)->where('grant_id', (int) $grant)->firstOrFail();
+        $response = $credentials->download($record, (int) $credential);
+        abort_if($response === null, 404);
+
+        return $response;
     }
 
     private function actor(Request $request, Organization $organization): Membership

@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final readonly class LearningPlayer implements ClientLearning
 {
-    public function __construct(private LearnerAccess $access, private MediaAssets $media, private CompletionEvidence $completion) {}
+    public function __construct(private LearnerAccess $access, private MediaAssets $media, private CompletionEvidence $completion, private CredentialDirectory $credentials) {}
 
     public function available(User $user): bool
     {
@@ -133,7 +133,17 @@ final readonly class LearningPlayer implements ClientLearning
         }
         $record = LearningCompletionRecord::query()->where('user_id', $user->id)->whereKey($recordId)->first();
 
-        return $record === null ? null : ['id' => $record->id, 'reference' => $record->reference, 'issuer' => $record->issuer_name, 'learner' => $record->learner_name, 'course' => $record->course_title, 'locale' => $record->locale, 'recordedAt' => $record->recorded_at->toIso8601String(), 'evidence' => $record->evidence, 'reviewNeeded' => $this->completion->reviewNeeded($record)];
+        return $record === null ? null : ['id' => $record->id, 'reference' => $record->reference, 'issuer' => $record->issuer_name, 'learner' => $record->learner_name, 'course' => $record->course_title, 'locale' => $record->locale, 'recordedAt' => $record->recorded_at->toIso8601String(), 'evidence' => $record->evidence, 'reviewNeeded' => $this->completion->reviewNeeded($record), 'credentials' => $this->credentials->forRecord($record)];
+    }
+
+    public function certificate(User $user, int $recordId, int $credentialId): ?Response
+    {
+        if (! $user->hasVerifiedEmail()) {
+            return null;
+        }
+        $record = LearningCompletionRecord::query()->where('user_id', $user->id)->whereKey($recordId)->first();
+
+        return $record === null ? null : $this->credentials->download($record, $credentialId);
     }
 
     public function complete(User $user, int $grantId, int $nodeId, ?string $locale): bool

@@ -49,3 +49,14 @@
 .learning-evidence-warning {
     color: var(--warning);
 }
+.learning-evidence-download {
+    display: inline-flex;
+    gap: 0.4rem;
+    align-items: center;
+    color: var(--accent);
+    text-decoration: underline;
+}
+.learning-evidence-checksum {
+    overflow-wrap: anywhere;
+    color: var(--quiet);
+}

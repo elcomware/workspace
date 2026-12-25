@@ -1,0 +1,10 @@
+<?php
+
+return [
+    // Only the designated Elcomware organisation uses the built-in company
+    // mark and tagline. Other organisations retain their own issuer name.
+    'brand_organization' => env('LEARNING_BRAND_ORGANIZATION', 'elcomware-studio'),
+    'brand_name' => env('LEARNING_BRAND_NAME', 'Elcomware'),
+    'brand_tagline_en' => env('LEARNING_BRAND_TAGLINE_EN', 'Built for how you work'),
+    'brand_tagline_fr' => env('LEARNING_BRAND_TAGLINE_FR', 'Pensé pour votre métier'),
+];
