@@ -27,7 +27,7 @@ const items = [
         icon: 'monitor',
     },
 ];
-test('only explicit product metadata determines category membership', () => {
+await test('only explicit product metadata determines category membership', () => {
     assert.equal(categoryCount(items, 'all'), 2);
     assert.equal(categoryCount(items, 'software'), 0);
     assert.deepEqual(
@@ -43,7 +43,7 @@ test('only explicit product metadata determines category membership', () => {
     assert.equal(filterCatalogue(items, 'training', '').length, 0);
 });
 
-test('price availability distinguishes a missing price from a published starting fee', () => {
+await test('price availability distinguishes a missing price from a published starting fee', () => {
     assert.deepEqual(
         filterCatalogue(items, 'all', '', 'priced').map((x) => x.id),
         ['two'],

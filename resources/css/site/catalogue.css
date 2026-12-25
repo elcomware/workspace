@@ -620,15 +620,12 @@
         ) auto auto;
 }
 .pc-price-filter {
-    min-height: 40px;
+    min-width: 130px;
     max-width: 175px;
-    padding-inline: 0.6rem;
-    border: 1px solid var(--line);
-    border-radius: var(--r-sm);
-    background: var(--soft);
-    box-shadow: var(--cut-frame);
-    color: var(--ink);
-    font-size: var(--fs-sm);
+}
+.pc-price-filter .vc-wrap,
+.pc-price-filter .vc-control {
+    width: 100%;
 }
 @media (max-width: 600px) {
     .pc-results-head {
@@ -638,6 +635,30 @@
         grid-row: 3;
         grid-column: 1/-1;
         max-width: none;
+        width: 100%;
+    }
+}
+
+.pc-category-mobile {
+    display: none;
+}
+@media (max-width: 600px) {
+    .pc-heading {
+        gap: 0.8rem;
+        padding-bottom: 0.9rem;
+        margin-bottom: 0.9rem;
+    }
+    .pc-categories {
+        gap: 0.45rem;
+    }
+    .pc-category-list {
+        display: none;
+    }
+    .pc-category-mobile {
+        display: block;
+    }
+    .pc-category-mobile .vc-wrap,
+    .pc-category-mobile .vc-control {
         width: 100%;
     }
 }

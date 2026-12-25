@@ -34,7 +34,7 @@ it('uses the explicit public route language and sends only its public interface 
         ->assertJsonPath('props.translations.View :role and apply', 'Voir le poste :role et postuler')
         ->assertJsonPath('props.translations.Privacy & cookies', 'Confidentialité et cookies')
         ->assertJsonMissingPath('props.translations.Trial balance');
-    expect($public->json('props.translations'))->toHaveCount(715)
+    expect($public->json('props.translations'))->toHaveCount(749)
         ->and($public->json('props.translations')['Attach this plan to my brief'])->toBe('Joindre ce plan à ma demande')
         ->and($public->json('props.translations')['Please shorten your answers.'])->toBe('Raccourcissez vos réponses.');
     $key = collect($public->json('onceProps', []))->search(fn ($meta) => $meta['prop'] === 'translations');
@@ -108,7 +108,7 @@ REGEX, $source, $matches, PREG_SET_ORDER);
         }
     }
     $keys = array_values(array_unique($keys));
-    expect($keys)->toHaveCount(69);
+    expect($keys)->toHaveCount(74);
     foreach (['en', 'fr'] as $locale) {
         expect(array_diff($keys, array_keys(PublicSiteTranslations::forLocale($locale))))->toBe([]);
     }
@@ -140,7 +140,29 @@ it('covers the public interior interface keys in both public languages', functio
 /\bt\(\s*(['"])((?:\\.|(?!\1).)*?)\1\s*,?\s*\)/s
 REGEX, $source, $matches, PREG_SET_ORDER);
     $keys = array_values(array_unique(array_column($matches, 2)));
-    expect($keys)->toHaveCount(121);
+    expect($keys)->toHaveCount(111);
+    foreach (['en', 'fr'] as $locale) {
+        expect(array_diff($keys, array_keys(PublicSiteTranslations::forLocale($locale))))->toBe([]);
+    }
+});
+
+it('covers the catalogue, product categories and development product interface in both public languages', function () {
+    $keys = [];
+    foreach (['products.tsx', 'components/DevelopmentProducts.tsx'] as $page) {
+        $source = file_get_contents(base_path('resources/js/pages/site/'.$page));
+        expect($source)->toContain('useT()')->not->toContain('const t = (en:');
+        preg_match_all(<<<'REGEX'
+/\bt\(\s*(['"])((?:\\.|(?!\1).)*?)\1\s*,?\s*\)/s
+REGEX, $source, $matches, PREG_SET_ORDER);
+        $keys = array_merge($keys, array_column($matches, 2));
+    }
+    $keys = array_values(array_unique($keys));
+    expect($keys)->toHaveCount(30);
+    $keys = array_merge($keys, [
+        ':count published offers', 'All offers', 'Service offers', 'Service offer',
+        'Software products', 'Brand & stationery templates', 'Books & guides',
+        'Digital resources', 'Training',
+    ]);
     foreach (['en', 'fr'] as $locale) {
         expect(array_diff($keys, array_keys(PublicSiteTranslations::forLocale($locale))))->toBe([]);
     }

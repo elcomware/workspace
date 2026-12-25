@@ -3,14 +3,12 @@
 use App\Contracts\Access\OrganizationProvisioning;
 use App\Contracts\Publishing\PublishedEntry;
 use App\Contracts\Publishing\PublishedOffers;
-use App\Models\Membership;
 use App\Models\User;
 use Modules\Catalogue\Models\Offer;
 
 it('publishes an explicit product category without turning a draft or legacy service into a product', function () {
     $owner = User::factory()->create();
     $org = app(OrganizationProvisioning::class)->bootstrap($owner, 'Product Studio', 'product-studio');
-    $actor = Membership::query()->where('organization_id', $org->id)->sole();
     config(['app.public_site_organization' => $org->slug, 'app.url' => 'https://public.example.test', 'inertia.ssr.enabled' => false]);
     $this->withoutVite();
     $this->actingAs($owner);
@@ -24,9 +22,11 @@ it('publishes an explicit product category without turning a draft or legacy ser
     $offer = Offer::query()->sole();
     expect($offer->published_content['product_category'] ?? null)->toBe('books-guides');
     $publicId = str_replace('_', '-', $offer->code);
+    $publication = $offer->purchase_publication_token;
     $this->put($url.'/'.$offer->id, ['content' => [...$copy, 'product_category' => 'software'], 'action' => 'draft'])->assertSessionHasNoErrors();
     expect($offer->refresh()->draft_content['product_category'])->toBe('software')
-        ->and($offer->published_content['product_category'])->toBe('books-guides');
+        ->and($offer->published_content['product_category'])->toBe('books-guides')
+        ->and($offer->purchase_publication_token)->toBe($publication);
     $this->put($url.'/'.$offer->id, ['content' => [...$copy, 'product_category' => 'unknown'], 'action' => 'publish'])->assertSessionHasErrors('content.product_category');
     $this->get('/en/products/')->assertOk()->assertInertia(fn ($page) => $page->component('site/products')
         ->where('catalogue.0.id', $publicId)->where('catalogue.0.category', 'books-guides')
@@ -34,6 +34,8 @@ it('publishes an explicit product category without turning a draft or legacy ser
     $this->get('/fr/offers/'.$publicId.'/')->assertOk()->assertInertia(fn ($page) => $page->component('site/offer')
         ->where('offer.category', 'books-guides')->where('offer.title', 'Ressource synthétique')->where('offer.price', 10000));
     $this->put($url.'/'.$offer->id, ['content' => $copy, 'action' => 'publish'])->assertSessionHasNoErrors();
+    expect($offer->refresh()->purchase_publication_token)->not->toBe($publication);
+    expect($offer->publications()->latest('id')->firstOrFail()->content['product_category'])->toBe('books-guides');
     $this->get('/en/products/')->assertInertia(fn ($page) => $page->where('catalogue.0.category', null));
     $this->put($url.'/'.$offer->id, ['content' => $copy, 'action' => 'hide'])->assertSessionHasNoErrors();
     $this->get('/en/products/')->assertOk()->assertInertia(fn ($page) => $page->has('catalogue', 0));

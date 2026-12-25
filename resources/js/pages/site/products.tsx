@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useT } from '@/lib/i18n';
+import { Combobox } from '@/components/design-system/Controls';
 import {
     Grid2X2,
     List,
@@ -108,6 +109,25 @@ export default function Products({
                             <SlidersHorizontal size={17} />{' '}
                             {t('Browse categories')}
                         </h2>
+                        <div className="pc-category-mobile">
+                            <Combobox
+                                label={t('Browse categories')}
+                                value={category}
+                                options={categories.map((value) => ({
+                                    value,
+                                    label:
+                                        t(categoryOption(value).label) +
+                                        ' · ' +
+                                        categoryCount(catalogue, value),
+                                }))}
+                                onChange={(value) => {
+                                    const selection = categories.find(
+                                        (entry) => entry === value,
+                                    );
+                                    if (selection) choose(selection);
+                                }}
+                            />
+                        </div>
                         <div className="pc-category-list">
                             {categories.map((value) => {
                                 const option = categoryOption(value);
@@ -171,27 +191,34 @@ export default function Products({
                                     aria-label={t('Find an offer')}
                                 />
                             </label>
-                            <select
-                                className="pc-price-filter"
-                                value={price}
-                                aria-label={t('Filter by price')}
-                                onChange={(e) => {
-                                    const value = e.target.value;
-                                    setPrice(
-                                        value === 'priced' || value === 'quote'
-                                            ? value
-                                            : 'all',
-                                    );
-                                }}
-                            >
-                                <option value="all">{t('All prices')}</option>
-                                <option value="priced">
-                                    {t('Starting price')}
-                                </option>
-                                <option value="quote">
-                                    {t('Quote needed')}
-                                </option>
-                            </select>
+                            <div className="pc-price-filter">
+                                <Combobox
+                                    label={t('Filter by price')}
+                                    options={[
+                                        {
+                                            value: 'all',
+                                            label: t('All prices'),
+                                        },
+                                        {
+                                            value: 'priced',
+                                            label: t('Starting price'),
+                                        },
+                                        {
+                                            value: 'quote',
+                                            label: t('Quote needed'),
+                                        },
+                                    ]}
+                                    value={price}
+                                    onChange={(value) =>
+                                        setPrice(
+                                            value === 'priced' ||
+                                                value === 'quote'
+                                                ? value
+                                                : 'all',
+                                        )
+                                    }
+                                />
+                            </div>
                             <div
                                 className="pc-view-toggle"
                                 role="group"
