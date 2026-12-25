@@ -351,6 +351,118 @@ html
         .bg-destructive
     ):focus-visible {
     outline: 2px solid var(--quiet);
-    outline-offset: 0;
+    outline-offset: -2px;
     box-shadow: var(--cut-frame);
+}
+
+/* Focus is part of the control edge, not a second floating frame. Keep
+   a full 2px high-contrast keyboard cue without increasing visual size.
+   Only true modal fields and buttons participate; small checkboxes and
+   radio controls retain their existing accessible cues. */
+html
+    :is(
+        dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog, .pg-full),
+        [data-slot='dialog-content'],
+        [data-slot='sheet-content']
+    )
+    :is(
+        input:not(
+            [type='checkbox'],
+            [type='radio'],
+            [type='hidden'],
+            [type='range'],
+            [type='color'],
+            [type='file'],
+            [type='button'],
+            [type='submit'],
+            [type='reset']
+        ),
+        textarea,
+        select,
+        [role='combobox'],
+        button:is(.vc-field, .vc-member),
+        .vc-date > button:first-child
+    ):focus-visible {
+    outline: 2px solid var(--quiet);
+    outline-offset: -2px;
+    border-color: var(--rule);
+    box-shadow: var(--cut-well);
+}
+html
+    :is(
+        dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog, .pg-full),
+        [data-slot='dialog-content'],
+        [data-slot='sheet-content']
+    )
+    :is(
+        input,
+        textarea,
+        select,
+        [role='combobox'],
+        button:is(.vc-field, .vc-member)
+    )[aria-invalid='true']:focus-visible {
+    outline-color: var(--danger);
+    border-color: var(--danger);
+}
+html
+    :is(
+        dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog, .pg-full),
+        [data-slot='dialog-content'],
+        [data-slot='sheet-content']
+    )
+    button:is(.v-primary, .bg-primary):focus-visible {
+    outline: 2px solid var(--brand-action-ink);
+    outline-offset: -2px;
+    box-shadow: var(--cut-frame);
+}
+html
+    :is(
+        dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog, .pg-full),
+        [data-slot='dialog-content'],
+        [data-slot='sheet-content']
+    )
+    button:is(
+        .v-icon,
+        .v-ghost,
+        [data-slot='dialog-close'],
+        [data-slot='sheet-close']
+    ):focus-visible {
+    outline: 2px solid var(--quiet);
+    outline-offset: -2px;
+}
+html
+    :is(
+        dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog, .pg-full),
+        [data-slot='dialog-content'],
+        [data-slot='sheet-content']
+    )
+    button:is(.v-danger, .bg-destructive):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+    box-shadow: var(--cut-frame);
+}
+
+@media (forced-colors: active) {
+    html
+        :is(
+            dialog:modal:not(
+                    .ew-menu,
+                    .site-privacy-dialog,
+                    .fr-dialog,
+                    .pg-full
+                ),
+            [data-slot='dialog-content'],
+            [data-slot='sheet-content']
+        )
+        :is(
+            input:not([type='checkbox'], [type='radio']),
+            textarea,
+            select,
+            [role='combobox'],
+            button
+        ):focus-visible {
+        outline: 2px solid Highlight !important;
+        outline-offset: -2px;
+        box-shadow: none;
+    }
 }

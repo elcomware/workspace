@@ -31,7 +31,9 @@ await test('the same obsidian scrim covers native and Radix modal surfaces in bo
     assert.match(css, /background-color: var\(--dialog-control\)/);
     assert.match(css, /button:is\(\.vc-field, \.vc-member\)/);
     assert.match(css, /outline: 2px solid var\(--quiet\)/);
-    assert.match(css, /outline-offset: 0/);
+    assert.match(css, /outline-offset: -2px/);
+    assert.match(css, /outline: 2px solid var\(--brand-action-ink\)/);
+    assert.match(css, /forced-colors: active/);
     assert.match(css, /\.ew-native-dialog:not\(\[open\]\)/);
     assert.match(
         read('resources/css/app.css'),
