@@ -33,5 +33,7 @@ final readonly class AcceptedOrderSnapshot
         public string $termsFr,
         public string $acceptedAt,
         public string $buyerAcceptedOn,
+        /** fixed_request (staff-recorded) or digital (verified buyer intent). */
+        public string $origin = 'fixed_request',
     ) {}
 }
