@@ -7,18 +7,21 @@ export function useBoardCards(
     board: string,
     member: string,
     rows: { id: string }[],
+    initialExpanded: readonly string[] = [],
 ) {
     const { t } = useT();
     const key = 'ew-fold:' + member + ':' + board;
     const [expanded, setExpanded] = useState<Set<string>>(() => {
         try {
-            const previous = JSON.parse(sessionStorage.getItem(key) ?? '[]');
+            const saved = sessionStorage.getItem(key);
+            if (saved === null) return new Set(initialExpanded);
+            const previous = JSON.parse(saved);
             if (Array.isArray(previous))
                 return new Set(previous.filter((id) => typeof id === 'string'));
         } catch {
             /* Private browsing may disable storage. */
         }
-        return new Set();
+        return new Set(initialExpanded);
     });
     function change(ids: string[], open: boolean) {
         const next = new Set(expanded);

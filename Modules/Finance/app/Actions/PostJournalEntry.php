@@ -18,6 +18,7 @@ use Modules\Finance\Models\FiscalPeriod;
 use Modules\Finance\Models\JournalEntry;
 use Modules\Finance\Models\JournalLine;
 use Modules\Finance\Models\LedgerAccount;
+use Modules\Finance\Models\VerifiedReceipt;
 use Modules\Finance\Services\FiscalCalendar;
 use Modules\Finance\Services\Money;
 
@@ -93,6 +94,13 @@ final class PostJournalEntry
         $txDate = Carbon::parse($data['transaction_date'])->toDateString();
 
         return DB::transaction(function () use ($organization, $actor, $data, $draft, $journal, $currency, $description, $lines, $txDate, $asDraft): JournalEntry {
+            if (($data['reversal_of_id'] ?? null) !== null) {
+                $original = JournalEntry::query()->where('organization_id', $organization->id)->whereKey($data['reversal_of_id'])->lockForUpdate()->firstOrFail();
+                if ($original->legal_entity_id !== ($data['legal_entity_id'] ?? $original->legal_entity_id)
+                    || VerifiedReceipt::query()->where('organization_id', $organization->id)->where('journal_entry_id', $original->id)->exists()) {
+                    throw ValidationException::withMessages(['entry' => __('Review the verified receipt before reversing this entry.')]);
+                }
+            }
             // Lock entity before the fiscal period/draft, then validate against
             // the currency observed after any concurrent settings change.
             $entity = $this->lockedEntity($organization, $data['legal_entity_id'] ?? $draft?->legal_entity_id);

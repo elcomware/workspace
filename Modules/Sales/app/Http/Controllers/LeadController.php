@@ -68,9 +68,22 @@ final class LeadController
     public function stage(Request $request, Organization $organization, string $lead): RedirectResponse
     {
         $this->authorize($request, $organization);
-        $request->validate(['stage' => ['required', 'string', 'in:New,Discovery,Proposal,Lost']]);
+        $request->validate(['stage' => ['required', 'string', 'in:New,Discovery,Proposal']]);
         $this->workflow->moveTo($organization, $this->actor($request), $this->workflow->resolve($organization, $lead), $request->string('stage')->toString());
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Enquiry moved to '.$request->string('stage')->toString()]);
+
+        return back();
+    }
+
+    public function close(Request $request, Organization $organization, string $lead): RedirectResponse
+    {
+        $this->authorize($request, $organization);
+        $request->validate([
+            'reason' => ['required', 'string', 'in:'.implode(',', array_keys(LeadWorkflow::CLOSURE_REASONS))],
+            'note' => ['nullable', 'string', 'max:1200'],
+        ]);
+        $this->workflow->close($organization, $this->actor($request), $this->workflow->resolve($organization, $lead), $request->string('reason')->toString(), $request->filled('note') ? trim($request->string('note')->toString()) : null);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Enquiry closed']);
 
         return back();
     }
@@ -79,7 +92,7 @@ final class LeadController
     {
         $this->authorize($request, $organization);
         $request->validate([
-            'stage' => ['required', 'string', 'in:New,Discovery,Proposal,Lost'],
+            'stage' => ['required', 'string', 'in:New,Discovery,Proposal'],
             'owner_id' => ['required', 'integer', 'min:1'],
             'next_action' => ['nullable', 'string', 'max:220'],
             'follow_up' => ['nullable', 'date'],
