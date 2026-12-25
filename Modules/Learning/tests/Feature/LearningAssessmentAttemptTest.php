@@ -227,6 +227,21 @@ final class LearningAssessmentAttemptTest extends TestCase
         $this->get($path)->assertOk()->assertInertia(fn (Assert $page) => $page->where('assessment.attempt.score', 8000)->where('assessment.attempt.feedback', 'Revised feedback')->where('assessment.attempt.gradeRevision', 1)->missing('assessment.attempt.correctionReason'));
         expect(fn () => $correction->handle($org, $actor, $attempt->id, 0, ['essay' => ['reason' => 10000]], 'Stale', 'Stale correction'))->toThrow(ValidationException::class);
         $this->actingAs($owner)->get("/work/{$org->slug}/learning/marking?attempt=".$attempt->id)->assertOk()->assertInertia(fn (Assert $page) => $page->where('selected.score', 8000)->where('selected.gradeRevision', 1)->where('selected.corrections.0.reason', 'Rubric moderation'));
+        $reportPath = "/work/{$org->slug}/learning/reports";
+        $report = $this->actingAs($owner)->getJson($reportPath)->assertOk()->assertJsonMissingPath('assessments.0.feedback')->json();
+        $results = $report['assessments'] ?? [];
+        expect($results)->toBeArray();
+        $result = null;
+        foreach ($results as $candidate) {
+            if ($candidate['title'] === $version->definition['titles']['fr']) {
+                $result = $candidate;
+                break;
+            }
+        }
+        expect($result)->not->toBeNull();
+        expect($result['average'])->toEqual(80)->and($result['attempts'])->toBe(1)->and($result['passRate'])->toEqual(100);
+        $this->actingAs($learner)->getJson($reportPath)->assertNotFound();
+        $this->actingAs($owner);
         $correctPath = "/work/{$org->slug}/learning/marking/".$attempt->id.'/correct';
         $this->postJson($correctPath, ['marks' => ['essay' => ['reason' => 7000]], 'revision' => 0, 'feedback' => 'private feedback', 'reason' => 'private reason'])->assertUnprocessable();
         $this->post($correctPath, ['marks' => ['essay' => ['reason' => 7000]], 'revision' => 0, 'feedback' => 'private feedback', 'reason' => 'private reason'])->assertRedirect()->assertSessionMissing('_old_input.reason')->assertSessionMissing('_old_input.feedback');

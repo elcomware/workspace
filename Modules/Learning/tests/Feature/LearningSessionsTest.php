@@ -22,6 +22,7 @@ use Modules\Learning\Actions\ReviewCurriculumTranslation;
 use Modules\Learning\Actions\SaveCurriculumTranslation;
 use Modules\Learning\Actions\ScheduleLearningSession;
 use Modules\Learning\Actions\SetLearningFacilitator;
+use Modules\Learning\Services\LearningReports;
 use Modules\Learning\Services\LearningSessionTiming;
 use Tests\TestCase;
 
@@ -111,5 +112,43 @@ final class LearningSessionsTest extends TestCase
         app(SetLearningFacilitator::class)->handle($organization, $actor, $offering->id, $facilitator->id, false);
         expect(fn () => $attendance->record($organization, $facilitator, $session->id, $grant->id, 2, 'attended', 'Denied'))->toThrow(ValidationException::class);
         expect(DB::table('learning_completion_records')->count())->toBe(0);
+        $report = "/work/{$organization->slug}/learning/reports";
+        $this->actingAs($owner)->getJson($report.'?days=30')->assertOk()
+            ->assertJsonPath('metrics.enrolled', 2)
+            ->assertJsonPath('metrics.completed', 0)
+            ->assertJsonPath('metrics.expiring', 2)
+            ->assertJsonPath('cohorts.rows.0.attendance', null)
+            ->assertJsonPath('cohorts.rows.0.attendanceObservations', 0)
+            ->assertJsonPath('breakdown.notStarted', 2);
+        $this->actingAs($owner)->getJson($report.'?cohort='.$offering->id)->assertOk()
+            ->assertJsonPath('metrics.enrolled', 1)->assertJsonPath('cohorts.total', 1);
+        $this->actingAs($owner)->getJson($report.'?locale=fr')->assertOk()
+            ->assertJsonPath('metrics.enrolled', 0)->assertJsonPath('cohorts.total', 0);
+        $this->actingAs($owner)->get($report.'?export=1')->assertOk()
+            ->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
+        $attendance->record($organization, $actor, $session->id, $grant->id, 2, 'absent', 'Rechecked.');
+        $this->actingAs($owner)->getJson($report.'?cohort='.$offering->id)->assertOk()
+            ->assertJsonPath('cohorts.rows.0.attendance', 0)
+            ->assertJsonPath('cohorts.rows.0.attendanceObservations', 1)
+            ->assertJsonPath('attendance.0.weeks.0.rate', 0);
+        $attendance->record($organization, $actor, $session->id, $grant->id, 3, 'attended', 'Final correction.');
+        $this->getJson($report.'?cohort='.$offering->id)->assertOk()
+            ->assertJsonPath('cohorts.rows.0.attendance', 100)
+            ->assertJsonPath('cohorts.rows.0.attendanceObservations', 1);
+        $reports = app(LearningReports::class);
+        $countQueries = function (?int $cohort) use ($reports, $organization) {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            try {
+                $reports->load($organization, 30, null, $cohort, 'all', 1, 5);
+
+                return count(DB::getQueryLog());
+            } finally {
+                DB::disableQueryLog();
+            }
+        };
+        expect($countQueries(null))->toBe($countQueries($offering->id))->toBeLessThanOrEqual(20);
+        $this->actingAs($facilitator->user)->get($report)->assertForbidden();
+
     }
 }

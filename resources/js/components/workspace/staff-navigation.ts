@@ -366,6 +366,13 @@ function buildSections(
                                         ownHeading: true,
                                     },
                                     {
+                                        key: 'learning-reports',
+                                        label: t('Learning reports'),
+                                        href: work('learning/reports'),
+                                        icon: ChartNoAxesCombined,
+                                        ownHeading: true,
+                                    },
+                                    {
                                         key: 'learning-assessments',
                                         label: t('Assessments'),
                                         href: work('learning/assessments'),
