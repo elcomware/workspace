@@ -21,6 +21,7 @@ use Modules\Finance\Models\Payment;
 use Modules\Finance\Models\VerifiedReceipt;
 use Modules\Finance\Services\LedgerChart;
 use Modules\Finance\Services\Money;
+use Modules\Finance\Services\OrderReceiptAuthority;
 use Modules\Finance\Services\SettlementAmount;
 
 /** Internal Finance verification of an independently matched bank receipt; does not post a second journal. */
@@ -32,10 +33,11 @@ final class VerifyBankReceipt
         private readonly LegalEntities $entities,
         private readonly ReferenceNumbers $numbers,
         private readonly AllocatePayment $allocate,
+        private readonly OrderReceiptAuthority $orderReceipts,
     ) {}
 
     /** @param array{entity_id:int, account_id:int, currency:string, amount:string, minor_units:int} $expected */
-    public function handle(Organization $organization, User $user, int $invoiceId, int $bankId, int $transactionId, array $expected): Payment
+    public function handle(Organization $organization, User $user, int $invoiceId, int $bankId, int $transactionId, array $expected, ?int $orderReviewId = null): Payment
     {
         $this->actor($user, $organization);
         if (DB::getDriverName() !== 'pgsql') {
@@ -49,8 +51,9 @@ final class VerifyBankReceipt
             throw ValidationException::withMessages(['amount' => __('The amount exceeds the approved currency precision.')]);
         }
 
-        return DB::transaction(function () use ($organization, $user, $invoiceId, $bankId, $transactionId, $expected, $amount): Payment {
+        return DB::transaction(function () use ($organization, $user, $invoiceId, $bankId, $transactionId, $expected, $amount, $orderReviewId): Payment {
             Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail();
+            $actor = $this->access->lockGlobalPermission($organization, $this->actor($user, $organization), 'finance.manage');
             $bank = BankAccount::query()->ofEntity($organization->id, $expected['entity_id'])->whereKey($bankId)->lockForUpdate()->firstOrFail();
             $transaction = BankTransaction::query()->where('organization_id', $organization->id)->where('bank_id', $bank->id)->whereKey($transactionId)->lockForUpdate()->firstOrFail();
             $match = BankTransactionMatch::query()->where('organization_id', $organization->id)->where('bank_transaction_id', $transaction->id)->first();
@@ -60,7 +63,9 @@ final class VerifyBankReceipt
             $entry = JournalEntry::query()->ofEntity($organization->id, $bank->legal_entity_id)->whereKey($transaction->entry_id)->lockForUpdate()->firstOrFail();
             $line = JournalLine::query()->where('organization_id', $organization->id)->where('entry_id', $entry->id)->whereKey($match->journal_line_id)->lockForUpdate()->firstOrFail();
             $invoice = Invoice::query()->where('organization_id', $organization->id)->whereKey($invoiceId)->lockForUpdate()->firstOrFail();
-            $actor = $this->actor($user, $organization);
+            if (! $this->orderReceipts->allows($invoice, $orderReviewId, $bankId, $transactionId, $amount)) {
+                $this->invalid();
+            }
             $entity = $this->entities->find($organization->id, $bank->legal_entity_id);
             $reversed = JournalEntry::query()->ofEntity($organization->id, $bank->legal_entity_id)->where('reversal_of_id', $entry->id)->where('status', 'posted')->exists();
             if ($entity === null || $entity->currency !== $expected['currency']
@@ -119,7 +124,7 @@ final class VerifyBankReceipt
                 'entry_id' => $entry->id,
                 'recorded_by' => $actor->id,
             ]);
-            $this->allocate->handle($organization, $actor, $payment, $invoice, $amount);
+            $this->allocate->handle($organization, $actor, $payment, $invoice, $amount, $orderReviewId);
             $receipt = VerifiedReceipt::create([
                 'organization_id' => $organization->id,
                 'source_kind' => 'bank_statement',
