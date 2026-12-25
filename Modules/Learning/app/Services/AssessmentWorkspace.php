@@ -36,16 +36,43 @@ final readonly class AssessmentWorkspace
         return ['assessments' => ['rows' => $list->items(), 'total' => $list->total(), 'page' => $list->currentPage(), 'lastPage' => $list->lastPage()], 'selected' => $selected, 'creation' => $creation];
     }
 
-    /** @return array<string,mixed> */
-    public function marking(Organization $org, ?int $attemptId, int $page, ?Membership $scope = null): array
+    /**
+     * @param  array{search:string,status:string,locale:string,kind:string,offering:?int}  $filters
+     * @return array<string,mixed>
+     */
+    public function marking(Organization $org, ?int $attemptId, int $page, ?Membership $scope = null, array $filters = ['search' => '', 'status' => '', 'locale' => '', 'kind' => '', 'offering' => null]): array
     {
         $list = DB::table('learning_attempts as a')->join('learning_assessment_versions as v', fn ($j) => $j->on('a.organization_id', 'v.organization_id')->on('a.version_id', 'v.id'))
             ->join('learning_assessments as d', fn ($j) => $j->on('v.organization_id', 'd.organization_id')->on('v.assessment_id', 'd.id'))
+            ->join('learning_grants as ag', fn ($j) => $j->on('a.organization_id', 'ag.organization_id')->on('a.grant_id', 'ag.id'))
+            ->join('learning_offerings as o', fn ($j) => $j->on('ag.organization_id', 'o.organization_id')->on('ag.offering_id', 'o.id'))
             ->join('users as u', 'a.user_id', '=', 'u.id')->where('a.organization_id', $org->id)->whereIn('a.state', ['pending_marking', 'graded']);
         if ($scope !== null) {
             $list->whereExists(fn ($q) => $q->selectRaw('1')->from('learning_grants as g')->join('learning_facilitators as f', fn ($join) => $join->on('g.organization_id', 'f.organization_id')->on('g.offering_id', 'f.offering_id'))->whereColumn('g.organization_id', 'a.organization_id')->whereColumn('g.id', 'a.grant_id')->where('f.membership_id', $scope->id)->where('f.active', true));
         }
-        $list = $list->orderByRaw("CASE WHEN a.state='pending_marking' THEN 0 WHEN a.released_at IS NULL THEN 1 ELSE 2 END")->orderByDesc('a.id')->paginate(20, ['a.id', 'a.state', 'a.locale', 'a.released_at', 'a.submitted_at', 'd.title', 'u.name'], 'page', $page);
+        // Options and all filters share the same tenant and facilitator scope.
+        $options = ['offerings' => (clone $list)->select('o.id', 'o.title')->distinct()->orderBy('o.title')->orderBy('o.id')->limit(100)->get()->all(), 'locales' => (clone $list)->select('a.locale')->distinct()->orderBy('a.locale')->limit(100)->pluck('a.locale')->all()];
+        if ($filters['search'] !== '') {
+            $term = '%'.mb_strtolower($filters['search']).'%';
+            $list->where(fn ($q) => $q->whereRaw('LOWER(u.name) LIKE ?', [$term])->orWhereRaw('LOWER(d.title) LIKE ?', [$term]));
+        }
+        if ($filters['status'] === 'pending') {
+            $list->where('a.state', 'pending_marking');
+        } elseif ($filters['status'] === 'unreleased') {
+            $list->where('a.state', 'graded')->whereNull('a.released_at');
+        } elseif ($filters['status'] === 'released') {
+            $list->whereNotNull('a.released_at');
+        }
+        if ($filters['locale'] !== '') {
+            $list->where('a.locale', $filters['locale']);
+        }
+        if ($filters['kind'] !== '') {
+            $list->where('d.kind', $filters['kind']);
+        }
+        if ($filters['offering'] !== null) {
+            $list->where('o.id', $filters['offering']);
+        }
+        $list = $list->orderByRaw("CASE WHEN a.state='pending_marking' THEN 0 WHEN a.released_at IS NULL THEN 1 ELSE 2 END")->orderByDesc('a.id')->paginate(20, ['a.id', 'a.state', 'a.locale', 'a.released_at', 'a.submitted_at', 'd.title', 'u.name', 'o.title as offering'], 'page', $page);
         $selected = null;
         if ($attemptId !== null) {
             if ($scope !== null) {
@@ -74,9 +101,9 @@ final readonly class AssessmentWorkspace
             }
             $corrections = LearningGradeCorrection::query()->where('organization_id', $org->id)->where('attempt_id', $attempt->id)->orderByDesc('revision')->limit(100)->get();
             $latest = $corrections->first();
-            $selected = ['id' => $attempt->id, 'title' => $definition['titles'][$locale], 'state' => $attempt->state, 'locale' => $locale, 'name' => DB::table('users')->where('id', $attempt->user_id)->value('name'), 'questions' => $questions, 'marks' => $latest === null ? $attempt->marks : $latest->marks, 'feedback' => $latest === null ? $attempt->feedback : $latest->feedback, 'score' => $latest === null ? $attempt->score : $latest->score, 'passed' => $latest === null ? $attempt->passed : $latest->passed, 'gradeRevision' => $latest === null ? 0 : $latest->revision, 'originalScore' => $scope === null ? $attempt->score : null, 'corrections' => $scope !== null ? [] : $corrections->map(fn (LearningGradeCorrection $row) => ['revision' => $row->revision, 'score' => $row->score, 'reason' => $row->reason, 'createdAt' => $row->created_at->toIso8601String()])->all(), 'released' => $attempt->released_at !== null];
+            $selected = ['id' => $attempt->id, 'title' => $definition['titles'][$locale], 'state' => $attempt->state, 'locale' => $locale, 'name' => DB::table('users')->where('id', $attempt->user_id)->value('name'), 'submittedAt' => $attempt->submitted_at?->toIso8601String(), 'questions' => $questions, 'marks' => $latest === null ? $attempt->marks : $latest->marks, 'feedback' => $latest === null ? $attempt->feedback : $latest->feedback, 'score' => $latest === null ? $attempt->score : $latest->score, 'passed' => $latest === null ? $attempt->passed : $latest->passed, 'gradeRevision' => $latest === null ? 0 : $latest->revision, 'originalScore' => $scope === null ? $attempt->score : null, 'corrections' => $scope !== null ? [] : $corrections->map(fn (LearningGradeCorrection $row) => ['revision' => $row->revision, 'score' => $row->score, 'reason' => $row->reason, 'createdAt' => $row->created_at->toIso8601String()])->all(), 'released' => $attempt->released_at !== null];
         }
 
-        return ['queue' => ['rows' => $list->items(), 'total' => $list->total(), 'page' => $list->currentPage(), 'lastPage' => $list->lastPage()], 'selected' => $selected];
+        return ['queue' => ['rows' => $list->items(), 'total' => $list->total(), 'page' => $list->currentPage(), 'lastPage' => $list->lastPage()], 'selected' => $selected, 'filters' => $filters, 'filterOptions' => $options];
     }
 }
