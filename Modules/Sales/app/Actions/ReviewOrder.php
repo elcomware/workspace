@@ -55,6 +55,9 @@ final class ReviewOrder
         return DB::transaction(function () use ($organization, $actor, $order, $revision, $target, $data): SalesOrder {
             $actor = $this->access->lockGlobalPermission($organization, $actor, 'sales.manage');
             $locked = SalesOrder::query()->where('organization_id', $organization->id)->lockForUpdate()->findOrFail($order->id);
+            if ($locked->origin !== 'fixed_request') {
+                throw ValidationException::withMessages(['revision' => __('Order changed. Review the latest version.')]);
+            }
             if ($locked->status === $target && $locked->revision === $revision + 1) {
                 $matches = match ($target) {
                     'accepted' => $locked->buyer_accepted_on?->toDateString() === $data['buyer_accepted_on'] && $locked->acceptance_reference === $data['acceptance_reference'],

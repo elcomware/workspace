@@ -15,6 +15,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\Sales\Models\Account;
 use Modules\Sales\Models\SalesOrder;
 use Modules\Sales\Models\SalesOrderLine;
+use Modules\Sales\Services\OrderLineFields;
 
 final class RequestOrder
 {
@@ -39,7 +40,7 @@ final class RequestOrder
             Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail(['id']);
             $existing = SalesOrder::query()->where('organization_id', $organization->id)->where('request_id', $requestId)->first();
             if ($existing !== null) {
-                if (! hash_equals($existing->request_hash, $hash)) {
+                if ($existing->origin !== 'fixed_request' || ! hash_equals($existing->request_hash, $hash)) {
                     throw ValidationException::withMessages(['request_id' => __('This order request has changed. Start a new request.')]);
                 }
 
@@ -61,12 +62,8 @@ final class RequestOrder
                 'net' => $snapshot->net, 'tax' => $snapshot->tax, 'total' => $snapshot->total, 'status' => 'requested', 'revision' => 1, 'requested_by' => $actor->id,
             ]);
             SalesOrderLine::query()->create([
-                'organization_id' => $organization->id, 'sales_order_id' => $order->id, 'offer_id' => $snapshot->offerId,
-                'purchase_policy_id' => $snapshot->id, 'offer_code' => $snapshot->offerCode, 'publication_hash' => $snapshot->publicationHash,
-                'fulfilment' => $snapshot->fulfilment->value, 'title_en' => $snapshot->titleEn, 'title_fr' => $snapshot->titleFr,
-                'scope_en' => $snapshot->scopeEn, 'scope_fr' => $snapshot->scopeFr, 'terms_version' => $snapshot->termsVersion,
-                'terms_en' => $snapshot->termsEn, 'terms_fr' => $snapshot->termsFr, 'effective_from' => $snapshot->effectiveFrom, 'effective_to' => $snapshot->effectiveTo,
-                'tax_policy' => $snapshot->taxPolicy, 'net' => $snapshot->net, 'tax_rate' => $snapshot->taxRate, 'tax' => $snapshot->tax, 'total' => $snapshot->total,
+                'organization_id' => $organization->id, 'sales_order_id' => $order->id,
+                ...OrderLineFields::from($snapshot),
             ]);
             $this->audit->record($organization, $actor, 'sales.order.requested', 'sales_order', $order->id, ['policy_id' => $snapshot->id]);
 

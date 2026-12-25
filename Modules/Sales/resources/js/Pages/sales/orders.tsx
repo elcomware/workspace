@@ -29,6 +29,7 @@ type Row = {
     offer_name: string;
     offer_fr: string;
     status: string;
+    origin: 'fixed_request' | 'digital';
     currency: string;
     minor_units: number;
     total: string;
@@ -76,6 +77,8 @@ const statuses = [
     ['accepted', 'Accepted'],
     ['cancelled', 'Cancelled'],
 ] as const;
+const originLabel = (origin: string) =>
+    origin === 'digital' ? 'Digital order' : 'Staff request';
 const statusLabel = (status: string) =>
     statuses.find(([code]) => code === status)?.[1] ?? status;
 
@@ -316,7 +319,9 @@ function OrderDetail({
                     <strong>
                         {french ? order.offer_fr : order.offer_name}
                     </strong>
-                    <p>{order.account_name}</p>
+                    <p>
+                        {order.account_name} · {t(originLabel(order.origin))}
+                    </p>
                 </div>
                 <dl className="sales-order-values">
                     <div>
@@ -363,7 +368,13 @@ function OrderDetail({
                 </div>
                 <dl className="sales-order-values">
                     <div>
-                        <dt>{t('Requested')}</dt>
+                        <dt>
+                            {t(
+                                order.origin === 'digital'
+                                    ? 'Order placed'
+                                    : 'Requested',
+                            )}
+                        </dt>
                         <dd>{f.dateTime(order.created)}</dd>
                     </div>
                     {order.confirmed_at && (
@@ -400,7 +411,9 @@ function OrderDetail({
                 {order.status === 'accepted' && (
                     <small>
                         {t(
-                            'Buyer acceptance recorded. Billing and delivery are separate.',
+                            order.origin === 'digital'
+                                ? 'Verified buyer acceptance. Payment and delivery are separate.'
+                                : 'Buyer acceptance recorded. Billing and delivery are separate.',
                         )}
                     </small>
                 )}
@@ -623,6 +636,15 @@ export default function Orders({
                                         ? r.offer_fr
                                         : r.offer_name,
                                 sortable: false,
+                                phone: 'hide',
+                            },
+                            {
+                                key: 'origin',
+                                label: t('Order source'),
+                                value: (r) => r.origin,
+                                render: (r) => t(originLabel(r.origin)),
+                                filter: true,
+                                facetLabel: (value) => t(originLabel(value)),
                                 phone: 'hide',
                             },
                             {
