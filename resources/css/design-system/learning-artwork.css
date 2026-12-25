@@ -1,0 +1,17 @@
+.learning-artwork {
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border-radius: var(--r-sm);
+    background: color-mix(in srgb, var(--surface), var(--ws-delivery) 16%);
+    color: var(--ws-delivery);
+    border: 1px solid var(--rule);
+    aspect-ratio: 16 / 9;
+    min-width: 0;
+}
+.learning-artwork img {
+    display: block;
+    height: 100%;
+    width: 100%;
+    object-fit: cover;
+}

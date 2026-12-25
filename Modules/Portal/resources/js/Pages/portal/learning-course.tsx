@@ -14,6 +14,7 @@ import {
 import { useState } from 'react';
 import { Button } from '@/components/design-system/Button';
 import { Panel } from '@/components/design-system/Panel';
+import { LearningArtwork } from '@/components/design-system/LearningArtwork';
 import { Combobox } from '@/components/design-system/Controls';
 import { SplitPane } from '@/components/design-system/SplitPane';
 import {
@@ -60,6 +61,7 @@ type Selected = {
 };
 type Course = {
     id: number;
+    coverUrl: string | null;
     title: string;
     locale: string;
     locales: string[];
@@ -372,6 +374,12 @@ export default function LearningCourse({
                         <ArrowLeft size={16} />
                         {t('My learning')}
                     </Link>
+                    {course.coverUrl && (
+                        <LearningArtwork
+                            className="client-learning-course-cover"
+                            url={course.coverUrl}
+                        />
+                    )}
                     <h1>{course.title}</h1>
                     <span className="client-learning-spacer" />
                     <Combobox

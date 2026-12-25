@@ -51,14 +51,28 @@ final readonly class SaveCurriculumTranslation
             } elseif (isset($previous['native_resources'])) {
                 $validated['native_resources'] = $previous['native_resources'];
             }
+            if ($validated !== null && array_key_exists('cover', $validated)) {
+                if (! in_array($node->kind, ['programme', 'course'], true)) {
+                    $this->authority->invalid('content.cover', 'Choose a cover for a programme or course.');
+                }
+                if ($validated['cover'] !== null) {
+                    $validated['cover'] = $this->media->resolveCover($actor, $validated['cover'], $previous['cover'] ?? null);
+                }
+            } elseif (isset($previous['cover'])) {
+                $validated['cover'] = $previous['cover'];
+            }
             $row->fill([
                 'title' => $title, 'notes' => $notes, 'content' => $validated, 'revision' => $revision,
                 'source_revision' => $locale === $node->source_locale ? $revision : $source?->revision,
                 'state' => 'draft',
             ])->save();
 
-            if (isset($validated['native_resources']) || isset($previous['native_resources'])) {
-                $this->media->attach($actor, 'learning_curriculum_translation', $row->id, $validated['native_resources'] ?? []);
+            if (isset($validated['native_resources']) || isset($previous['native_resources']) || isset($validated['cover']) || isset($previous['cover'])) {
+                $attachments = array_values($validated['native_resources'] ?? []);
+                if (isset($validated['cover'])) {
+                    $attachments[] = $validated['cover'];
+                }
+                $this->media->attach($actor, 'learning_curriculum_translation', $row->id, $attachments);
             }
 
             if ($locale === $node->source_locale) {

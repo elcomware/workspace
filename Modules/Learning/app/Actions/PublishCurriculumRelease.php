@@ -48,6 +48,7 @@ final readonly class PublishCurriculumRelease
 
             $snapshot = [];
             $nativeResources = [];
+            $covers = [];
             foreach ($nodes as $node) {
                 $source = $byNode[$node->id][$node->source_locale] ?? null;
                 if ($source === null || $source->state !== 'reviewed') {
@@ -67,6 +68,11 @@ final readonly class PublishCurriculumRelease
                     ];
                     if ($translation->content !== null) {
                         $versions[$locale]['content'] = $translation->content;
+                        if (isset($translation->content['cover'])) {
+                            $cover = $translation->content['cover'];
+                            $nativeResources[$cover['version_id']] = $cover;
+                            $covers[] = ['organization_id' => $organization->id, 'node_id' => $node->id, 'locale' => $locale, 'asset_id' => $cover['asset_id']];
+                        }
                         foreach ($translation->content['native_resources'] ?? [] as $resource) {
                             $nativeResources[$resource['version_id']] = $resource;
                         }
@@ -87,6 +93,9 @@ final readonly class PublishCurriculumRelease
                 'organization_id' => $organization->id, 'root_node_id' => $rootId,
                 'revision' => $latest + 1, 'locales' => $locales, 'snapshot' => $snapshot,
             ]);
+            if ($covers !== []) {
+                DB::table('learning_release_covers')->insert(array_map(fn ($cover) => $cover + ['release_id' => $release->id], $covers));
+            }
             if ($nativeResources !== []) {
                 $this->media->attach($actor, 'learning_curriculum_release', $release->id, array_values($nativeResources));
             }

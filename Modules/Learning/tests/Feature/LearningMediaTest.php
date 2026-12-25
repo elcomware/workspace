@@ -53,11 +53,24 @@ final class LearningMediaTest extends TestCase
             }
         }
         $content = ['format' => 'plain', 'outcomes' => [], 'activities' => [], 'resources' => [], 'native_resources' => [['item_id' => $item->id, 'title' => 'Practice illustration']]];
+        $cover = ['format' => 'plain', 'outcomes' => [], 'activities' => [], 'resources' => [], 'cover' => ['item_id' => $item->id, 'title' => 'Course artwork']];
+        $rootSaved = $save->handle($org, $actor, $root->id, 'en', 1, 'Course', 'Notes', $cover);
+        expect($rootSaved->content['cover']['asset_id'])->toBe((int) $version->asset_id);
+        $review->handle($org, $actor, $root->id, 'en', 2);
+        $badCover = $cover;
+        $badCover['cover']['version_id'] = $version->id + 100;
+        expect(fn () => $save->handle($org, $actor, $root->id, 'en', 2, 'Course', 'Notes', $badCover))->toThrow(ValidationException::class);
+        expect(fn () => $save->handle($org, $actor, $node->id, 'en', 1, 'Lesson', 'Notes', $cover))->toThrow(ValidationException::class);
         $saved = $save->handle($org, $actor, $node->id, 'en', 1, 'Lesson', 'Notes', $content);
         $resource = $saved->content['native_resources'][0];
         expect($resource['version_id'])->toBe((int) $version->id)->and($resource['asset_id'])->toBe((int) $version->asset_id);
         $review->handle($org, $actor, $node->id, 'en', 2);
         $release = app(PublishCurriculumRelease::class)->handle($org, $actor, $root->id, ['en'], 0);
+        $withoutCover = $cover;
+        $withoutCover['cover'] = null;
+        $removed = $save->handle($org, $actor, $root->id, 'en', 2, 'Course', 'Notes', $withoutCover);
+        expect($removed->content['cover'])->toBeNull();
+        expect($release->snapshot[0]['translations']['en']['content']['cover']['asset_id'])->toBe((int) $version->asset_id);
         expect($release->snapshot[3]['translations']['en']['content']['native_resources'][0])->toBe($resource)
             ->and(DB::table('media_attachments')->where('organization_id', $org->id)->where('mediable_type', 'learning_curriculum_release')->where('mediable_id', $release->id)->where('version_id', $version->id)->exists())->toBeTrue();
         $forged = $content;
@@ -80,6 +93,17 @@ final class LearningMediaTest extends TestCase
         $learner = User::factory()->create();
         $registration = app(RequestLearningRegistration::class)->handle($learner, $offering->public_key);
         $grant = app(DecideLearningRegistration::class)->handle($org, $actor, $registration->id, 'approve', null);
+        $coverUrl = '/portal/learning/'.$grant->id.'/cover';
+        $staffCoverUrl = '/work/'.$org->slug.'/learning/releases/'.$release->id.'/cover/'.$root->id.'?locale=en';
+        $staffCover = $this->actingAs($owner)->get($staffCoverUrl)->assertOk()->assertHeader('Content-Type', 'image/png');
+        expect(strlen($staffCover->streamedContent()))->toBeGreaterThan(0);
+        $this->actingAs($learner)->get($staffCoverUrl)->assertNotFound();
+        $image = $this->get($coverUrl)->assertOk()->assertHeader('Content-Type', 'image/png')->assertHeader('Content-Disposition', 'inline');
+        expect(strlen($image->streamedContent()))->toBeGreaterThan(0);
+        $this->get('/portal/learning')->assertInertia(fn ($page) => $page->where('learning.rows.0.coverUrl', $coverUrl));
+        $this->get($coverUrl.'?locale=fr')->assertNotFound();
+        $this->actingAs(User::factory()->create())->get($coverUrl)->assertNotFound();
+        $this->actingAs($learner);
         $url = '/portal/learning/'.$grant->id.'/lessons/'.$node->id.'/resources/0?locale=en';
         $this->actingAs($learner)->get('/media/items/'.$item->id.'/download')->assertNotFound();
         $response = $this->get($url)->assertOk()->assertDownload('practice.png');
@@ -87,9 +111,11 @@ final class LearningMediaTest extends TestCase
         $this->get('/portal/learning/'.$grant->id.'/lessons/'.$node->id.'/resources/1?locale=en')->assertNotFound();
         $this->actingAs(User::factory()->create())->get($url)->assertNotFound();
         $pendingStream = $this->actingAs($learner)->get($url)->assertOk();
+        $pendingCover = $this->get($coverUrl)->assertOk();
         app(ChangeLearningGrant::class)->handle($org, $actor, $grant->id, 'suspend', 'Pause');
-        expect($pendingStream->streamedContent())->toBe('');
+        expect($pendingStream->streamedContent())->toBe('')->and($pendingCover->streamedContent())->toBe('');
         $this->get($url)->assertNotFound();
+        $this->get($coverUrl)->assertNotFound();
 
     }
 

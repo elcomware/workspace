@@ -48,5 +48,6 @@ Route::middleware(['auth', 'verified', 'org.member'])->prefix('/work/{organizati
     Route::post('/nodes', [CurriculumController::class, 'store'])->name('nodes.store');
     Route::put('/nodes/{node}/translation', [CurriculumController::class, 'save'])->whereNumber('node')->name('nodes.save');
     Route::post('/nodes/{node}/review', [CurriculumController::class, 'review'])->whereNumber('node')->name('nodes.review');
+    Route::get('/releases/{release}/cover/{node}', [CurriculumController::class, 'cover'])->whereNumber(['release', 'node'])->name('release.cover');
     Route::post('/releases/{root}', [CurriculumController::class, 'release'])->whereNumber('root')->name('release');
 });

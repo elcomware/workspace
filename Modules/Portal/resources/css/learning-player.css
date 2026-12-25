@@ -176,3 +176,11 @@
     color: var(--ink);
     box-shadow: var(--cut-frame);
 }
+.client-learning-cover {
+    max-height: 9rem;
+    margin-bottom: 0.55rem;
+}
+.client-learning-course-cover {
+    width: 6.5rem;
+    flex-shrink: 0;
+}

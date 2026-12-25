@@ -143,6 +143,17 @@ final readonly class ClientLearningController
         return to_route('portal.learning.course', ['grant' => $grant, 'node' => $node, 'locale' => $valid['locale'] ?? null]);
     }
 
+    public function cover(Request $request, string $grant, ClientLearning $learning): Response
+    {
+        $user = $this->user($request);
+        $validated = $request->validate(['locale' => ['nullable', 'string', 'max:24']]);
+        $response = $learning->cover($user, (int) $grant, $validated['locale'] ?? null);
+        abort_if($response === null, 404);
+        $response->headers->add(self::HEADERS);
+
+        return $response;
+    }
+
     public function download(Request $request, string $grant, string $node, string $resource, ClientLearning $learning): Response
     {
         $user = $this->user($request);

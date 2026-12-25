@@ -9,6 +9,7 @@ import {
 import { ClientShell } from '../../Components/ClientShell';
 import { Button } from '@/components/design-system/Button';
 import { Panel } from '@/components/design-system/Panel';
+import { LearningArtwork } from '@/components/design-system/LearningArtwork';
 import { useT, msg } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import '@Modules/Portal/resources/css/learning-player.css';
@@ -20,6 +21,7 @@ type LearningRow = {
     mode: 'self_paced' | 'cohort';
     state: string;
     grantId: number | null;
+    coverUrl: string | null;
     transcriptGrantId: number | null;
     registrationKey: string;
     lessonCount: number | null;
@@ -84,6 +86,10 @@ export default function LearningHome({
                                 </span>
                             }
                         >
+                            <LearningArtwork
+                                className="client-learning-cover"
+                                url={row.coverUrl}
+                            />
                             <div className="client-learning-facts">
                                 <span>
                                     <BookOpen size={15} />
