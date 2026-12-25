@@ -67,6 +67,12 @@ export default function Completion({
                     <ArrowLeft size={15} />
                     {t('Offerings & cohorts')}
                 </Link>
+                <Link
+                    className="learning-link"
+                    href={base + 'completions/' + grant.id + '/transcript'}
+                >
+                    {t('Learning transcript')}
+                </Link>
             </div>
             <Panel
                 title={grant.course}

@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final readonly class LearningPlayer implements ClientLearning
 {
-    public function __construct(private LearnerAccess $access, private MediaAssets $media, private CompletionEvidence $completion, private CredentialDirectory $credentials) {}
+    public function __construct(private LearnerAccess $access, private MediaAssets $media, private CompletionEvidence $completion, private CredentialDirectory $credentials, private LearningTranscript $transcripts) {}
 
     public function available(User $user): bool
     {
@@ -39,7 +39,7 @@ final readonly class LearningPlayer implements ClientLearning
         $rows = [];
         foreach ($list->items() as $row) {
             $state = $row->grant_state === null ? $row->registration_state : ($row->grant_state !== 'active' ? $row->grant_state : ($row->ends_at !== null && $now->greaterThanOrEqualTo($row->ends_at) ? 'expired' : ($now->lessThan($row->starts_at) ? 'not_started' : 'active')));
-            $rows[] = ['id' => (int) $row->id, 'title' => $row->title, 'locale' => $row->locale, 'mode' => $row->mode, 'registrationState' => $row->registration_state, 'state' => $state, 'grantId' => $state === 'active' ? (int) $row->grant_id : null, 'registrationKey' => $row->public_key, 'lessonCount' => $row->lesson_count === null ? null : (int) $row->lesson_count, 'completedLessons' => $row->grant_id === null ? null : (int) $row->completed_count, 'startsAt' => $row->starts_at, 'endsAt' => $row->ends_at, 'completionRecordId' => $row->completion_record_id === null ? null : (int) $row->completion_record_id];
+            $rows[] = ['id' => (int) $row->id, 'title' => $row->title, 'locale' => $row->locale, 'mode' => $row->mode, 'registrationState' => $row->registration_state, 'state' => $state, 'grantId' => $state === 'active' ? (int) $row->grant_id : null, 'transcriptGrantId' => $row->grant_id === null ? null : (int) $row->grant_id, 'registrationKey' => $row->public_key, 'lessonCount' => $row->lesson_count === null ? null : (int) $row->lesson_count, 'completedLessons' => $row->grant_id === null ? null : (int) $row->completed_count, 'startsAt' => $row->starts_at, 'endsAt' => $row->ends_at, 'completionRecordId' => $row->completion_record_id === null ? null : (int) $row->completion_record_id];
         }
 
         return ['rows' => $rows, 'total' => $list->total(), 'page' => $list->currentPage(), 'lastPage' => $list->lastPage()];
@@ -124,6 +124,11 @@ final readonly class LearningPlayer implements ClientLearning
 
         return ['id' => $grantId, 'title' => $nodes[0]['translations'][$locale]['title'], 'locale' => $locale, 'locales' => $release->locales, 'tree' => $tree, 'completed' => count(array_filter($lessons, fn ($lesson) => in_array($lesson['id'], $completed, true))), 'total' => count($lessons), 'completion' => $this->completion->evaluate($grant, array_values($completed)),
             'selected' => ['id' => $nodeId, 'kind' => $selected['kind'], 'title' => $version['title'], 'notes' => $version['notes'], 'format' => $content['format'] ?? 'plain', 'outcomes' => $content['outcomes'] ?? [], 'assessments' => $assessments, 'resources' => $content['resources'] ?? [], 'nativeResources' => $resources, 'completed' => in_array($nodeId, $completed, true)]];
+    }
+
+    public function transcript(User $user, int $grantId, int $page): ?array
+    {
+        return $this->transcripts->own($user, $grantId, $page);
     }
 
     public function record(User $user, int $recordId): ?array

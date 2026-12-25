@@ -60,3 +60,52 @@
     overflow-wrap: anywhere;
     color: var(--quiet);
 }
+
+.learning-transcript-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(5rem, 0.22fr) minmax(
+            5rem,
+            0.3fr
+        );
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.65rem 0;
+    border-bottom: 1px solid var(--rule);
+}
+.learning-transcript-row small {
+    display: block;
+}
+@media (max-width: 520px) {
+    .learning-transcript-row {
+        grid-template-columns: minmax(0, 1fr) 4.75rem;
+    }
+    .learning-transcript-row > :last-child {
+        grid-column: 1 / -1;
+    }
+}
+
+.learning-transcript-body {
+    display: grid;
+    gap: 0.75rem;
+}
+.learning-transcript-actions,
+.learning-transcript-facts,
+.learning-transcript-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+}
+.learning-transcript-actions {
+    margin-block: 0.75rem;
+}
+.learning-transcript-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--accent);
+}
+.learning-transcript-row small,
+.learning-transcript-facts {
+    color: var(--quiet);
+}
