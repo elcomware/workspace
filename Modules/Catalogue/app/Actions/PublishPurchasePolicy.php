@@ -5,13 +5,16 @@ namespace Modules\Catalogue\Actions;
 use App\Contracts\Access\AccessControl;
 use App\Contracts\Access\AuditTrail;
 use App\Contracts\Access\LegalEntities;
+use App\Contracts\Catalogue\FulfilmentKind;
 use App\Contracts\Catalogue\PurchaseMode;
+use App\Contracts\Commerce\DigitalReleaseChoices;
 use App\Models\Membership;
 use App\Models\Organization;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Catalogue\Models\Offer;
 use Modules\Catalogue\Models\OfferPurchasePolicy;
+use Modules\Catalogue\Services\DigitalPolicyTerms;
 use Modules\Catalogue\Services\PurchasePolicyTerms;
 
 final class PublishPurchasePolicy
@@ -20,6 +23,8 @@ final class PublishPurchasePolicy
         private readonly AccessControl $access,
         private readonly AuditTrail $audit,
         private readonly LegalEntities $entities,
+        private readonly DigitalPolicyTerms $digital,
+        private readonly DigitalReleaseChoices $releaseChoices,
     ) {}
 
     public function handle(Organization $organization, Membership $actor, Offer $offer, int $draftId): OfferPurchasePolicy
@@ -52,6 +57,13 @@ final class PublishPurchasePolicy
                 if ($entity === null || $entity->status !== 'active' || $entity->currency !== $terms['currency']) {
                     throw ValidationException::withMessages(['seller_id' => __('Choose an active legal entity with the same currency.')]);
                 }
+            }
+            if ($latest->mode === PurchaseMode::Digital) {
+                if (in_array($latest->fulfilment, [FulfilmentKind::Software, FulfilmentKind::Template], true)
+                    && (! isset($latest->terms['release_id']) || ! $this->releaseChoices->canSelect($actor->user, $organization, (int) $latest->terms['release_id']))) {
+                    throw ValidationException::withMessages(['release_id' => __('Choose an eligible private release.')]);
+                }
+                $terms = [...$terms, ...$this->digital->approve($organization->id, $latest->terms)];
             }
             $approved = OfferPurchasePolicy::query()->create([
                 'organization_id' => $organization->id, 'offer_id' => $offer->id, 'actor_id' => $actor->id,

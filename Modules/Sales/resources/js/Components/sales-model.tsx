@@ -31,6 +31,21 @@ export type Lead = {
     stage: Stage;
     activities: Activity[];
     requestedOffers: { id: string; label: string; price: number }[];
+    fixedRequest?: {
+        offer_code: string;
+        title_en: string;
+        title_fr: string;
+        scope_en: string;
+        scope_fr: string;
+        terms_en: string;
+        terms_fr: string;
+        terms_version: string;
+        currency: string;
+        minor_units: number;
+        net: string;
+        tax: string;
+        total: string;
+    };
     title: string;
     forecast: string;
     currency: string;

@@ -7,6 +7,8 @@ use Illuminate\Support\Facades\Route;
 it('uses distinct named limits for the public contact and careers forms', function () {
     expect(Route::getRoutes()->getByName('site.brief')->gatherMiddleware())
         ->toContain('throttle:public-contact')
+        ->and(Route::getRoutes()->getByName('site.fixed-request')->gatherMiddleware())
+        ->toContain('throttle:public-contact')
         ->and(Route::getRoutes()->getByName('site.apply')->gatherMiddleware())
         ->toContain('throttle:public-careers');
 });

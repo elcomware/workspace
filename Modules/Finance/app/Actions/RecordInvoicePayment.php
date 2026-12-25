@@ -10,6 +10,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\Finance\Models\Invoice;
 use Modules\Finance\Models\Payment;
 use Modules\Finance\Models\VerifiedReceipt;
+use Modules\Finance\Services\OrderReceiptAuthority;
 use Modules\Finance\Services\SettlementAmount;
 
 /** Legacy receipt recording. This is not independently verified settlement authority. */
@@ -18,6 +19,7 @@ final class RecordInvoicePayment
     public function __construct(
         private readonly AllocatePayment $allocate,
         private readonly ReferenceNumbers $numbers,
+        private readonly OrderReceiptAuthority $orderReceipts,
     ) {}
 
     /** @param array{amount: float|int|string, date: string, reference?: string|null} $data */
@@ -37,6 +39,9 @@ final class RecordInvoicePayment
             // for different invoices cannot both allocate the same legacy receipt identity.
             Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail();
             $locked = Invoice::query()->where('organization_id', $organization->id)->whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+            if ($this->orderReceipts->bound($locked)) {
+                throw ValidationException::withMessages(['amount' => __('The receipt needs independent evidence matching this order and buyer.')]);
+            }
             if ($external !== null) {
                 $verifiedReference = VerifiedReceipt::query()->where('verified_receipts.organization_id', $organization->id)
                     ->join('bank_transactions', function ($join): void {

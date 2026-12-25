@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Contracts\Access\OrganizationContactDetails;
+use App\Contracts\Catalogue\PurchasableOffers;
 use App\Contracts\People\OpenVacancies;
 use App\Contracts\People\PublicVacancy;
 use App\Contracts\People\VacancyApplicant;
@@ -14,16 +15,20 @@ use App\Contracts\Publishing\PublishedPage;
 use App\Contracts\Publishing\PublishedWebsite;
 use App\Contracts\Sales\EnquiryIntake;
 use App\Contracts\Sales\EnquirySubmissionConflict;
+use App\Contracts\Sales\FixedRequestReference;
+use App\Contracts\Sales\FixedRequestUnavailable;
 use App\Contracts\Sales\PublicEnquiry;
 use App\Contracts\Sales\PublicEnquiryAttribution;
 use App\Http\PublicEnquiryTracking;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\PublicCatalogue;
+use App\Support\PublicFixedRequest;
 use App\Support\PublicOfferRoute;
 use App\Support\PublicSiteRoutes;
 use App\Support\PublicSiteSeo;
 use App\Support\PublicSiteTranslations;
+use Illuminate\Encryption\Encrypter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -200,6 +205,10 @@ final class WebsiteController
         [$section, $slug] = array_pad(explode('/', $path, 2), 2, null);
 
         if ($section === 'offers' && $slug !== null) {
+            if (preg_match('~^([a-zA-Z0-9-]{1,48})/request$~D', $slug, $match) === 1) {
+                return $this->fixedRequestPage($request, $lang, $match[1]);
+            }
+
             return $this->offer($request, $lang, $slug);
         }
 
@@ -251,8 +260,82 @@ final class WebsiteController
         }
         $path = 'offers/'.$slug;
 
-        return Inertia::render('site/offer', array_replace($this->props($lang, $path), ['offer' => $offer, 'entries' => $this->entriesForLanguage($entries, $lang)]))
+        $review = $this->fixedRequestProjection($entry, $lang);
+        $page = Inertia::render('site/offer', array_replace($this->props($lang, $path), ['offer' => $offer, 'fixedRequest' => $review, 'entries' => $this->entriesForLanguage($entries, $lang)]))
             ->withViewData('publicSeo', PublicSiteSeo::page($lang, $path, $request->has('layout-preview'), $languages));
+        if ($review === null) {
+            return $page;
+        }
+        $response = $page->toResponse($request);
+        $response->headers->set('Cache-Control', 'no-store, private');
+
+        return $response;
+    }
+
+    /** @return array<string, int|string|null>|null */
+    private function fixedRequestProjection(PublishedEntry $entry, string $lang): ?array
+    {
+        $organization = Organization::query()->where('slug', $this->organizationSlug())->first(['id', 'currency']);
+        if ($organization === null) {
+            return null;
+        }
+        $policy = app(PurchasableOffers::class)->find($organization->id, $entry->id, $organization->currency, now()->toDateString());
+        if ($policy === null || ! PublicFixedRequest::eligible($policy)
+            || $policy->organizationId !== $organization->id || $policy->offerId !== $entry->catalogueId() || $policy->offerCode !== $entry->id) {
+            return null;
+        }
+
+        return PublicFixedRequest::present($policy, $lang, app(Encrypter::class));
+    }
+
+    private function fixedRequestPage(Request $request, string $lang, string $code): HttpResponse
+    {
+        $entries = $this->feed()['entries'];
+        $entry = PublicOfferRoute::find($entries, $code);
+        $offer = $entry === null ? null : PublicCatalogue::present($entry, $lang);
+        $review = $entry === null || $offer === null ? null : $this->fixedRequestProjection($entry, $lang);
+        if ($review === null) {
+            return $this->missing($lang, $entries);
+        }
+
+        $response = Inertia::render('site/offer-request', array_replace($this->props($lang, 'offers/'.$code.'/request'), [
+            'offer' => $offer, 'fixedRequest' => $review, 'entries' => $this->entriesForLanguage($entries, $lang),
+        ]))->withViewData('publicSeo', new PublicSiteSeo($lang))->toResponse($request);
+        $response->headers->set('Cache-Control', 'no-store, private');
+
+        return $response;
+    }
+
+    public function submitFixedRequest(Request $request, EnquiryIntake $intake, string $lang, string $code): JsonResponse
+    {
+        $data = $request->validate([
+            'id' => ['required', 'uuid:4'],
+            'version' => ['required', 'string', 'regex:/^[0-9a-f]{64}$/D'],
+            'name' => ['required', 'string', 'max:160'],
+            'contact' => ['required', 'email', 'max:254'],
+            'organisation' => ['nullable', 'string', 'max:160'],
+            'objective' => ['nullable', 'string', 'max:5000'],
+            'reviewed' => ['required', 'accepted'],
+        ]);
+
+        try {
+            $received = $intake->receive($this->organizationSlug(), new PublicEnquiry(
+                sender: $data['name'],
+                email: $data['contact'],
+                needs: $data['objective'] ?? __('Fixed-scope service request'),
+                organisation: $data['organisation'] ?? null,
+                attribution: $this->briefTracking($request, $lang, $code),
+                offerIds: [$code],
+                requestId: strtolower($data['id']),
+                fixedRequest: new FixedRequestReference($code, $data['version'], $lang),
+            ));
+        } catch (FixedRequestUnavailable) {
+            return response()->json(['received' => false, 'reason' => 'offer_changed'], 409)->header('Cache-Control', 'no-store');
+        } catch (EnquirySubmissionConflict) {
+            return response()->json(['received' => false], 409)->header('Cache-Control', 'no-store');
+        }
+
+        return response()->json(['received' => $received !== null], $received === null ? 503 : 201)->header('Cache-Control', 'no-store');
     }
 
     public function sitemap(): HttpResponse
@@ -338,26 +421,7 @@ final class WebsiteController
             $request->validate(['contact' => ['max:32', 'regex:/^\+?[0-9][0-9 ().-]{4,31}$/D']]);
         }
 
-        $referrer = PublicEnquiryTracking::origin($request->input('referrerOrigin', $request->headers->get('referer')));
-        if ($referrer === PublicEnquiryTracking::origin($request->getSchemeAndHttpHost())) {
-            $referrer = null;
-        }
-        $campaign = $request->input('campaignCode');
-        $sourcePage = PublicSiteRoutes::candidateBriefSource($request->input('sourcePage'));
-        $sourceLanguage = $request->input('sourceLanguage');
-        $tracking = new PublicEnquiryAttribution(
-            language: $lang,
-            page: 'contact',
-            sourcePage: $sourcePage,
-            campaignCode: is_string($campaign) && strlen($campaign) === 36 && Str::isUuid($campaign, 4) ? strtolower($campaign) : null,
-            utmSource: PublicEnquiryTracking::token($request->input('utmSource')),
-            utmMedium: PublicEnquiryTracking::token($request->input('utmMedium')),
-            utmCampaign: PublicEnquiryTracking::token($request->input('utmCampaign')),
-            referrerOrigin: $referrer,
-            sourceLanguage: PublicSiteRoutes::offerAlias($sourcePage) !== null
-                ? (is_string($sourceLanguage) && in_array($sourceLanguage, PublicSiteSeo::LANGUAGES, true) ? $sourceLanguage : null)
-                : null,
-        );
+        $tracking = $this->briefTracking($request, $lang);
 
         try {
             $received = $intake->receive($this->organizationSlug(), new PublicEnquiry(
@@ -386,6 +450,32 @@ final class WebsiteController
         }
 
         return response()->json(['received' => true], 201)->header('Cache-Control', 'no-store');
+    }
+
+    private function briefTracking(Request $request, string $lang, ?string $fixedCode = null): PublicEnquiryAttribution
+    {
+        $referrer = PublicEnquiryTracking::origin($request->input('referrerOrigin', $request->headers->get('referer')));
+        if ($referrer === PublicEnquiryTracking::origin($request->getSchemeAndHttpHost())) {
+            $referrer = null;
+        }
+        $campaign = $request->input('campaignCode');
+        $sourcePage = $fixedCode === null ? PublicSiteRoutes::candidateBriefSource($request->input('sourcePage')) : 'offers/'.$fixedCode;
+        $sourceLanguage = $fixedCode === null ? $request->input('sourceLanguage') : $lang;
+
+        return new PublicEnquiryAttribution(
+            language: $lang,
+            page: 'contact',
+            sourcePage: $sourcePage,
+            campaignCode: is_string($campaign) && strlen($campaign) === 36 && Str::isUuid($campaign, 4) ? strtolower($campaign) : null,
+            utmSource: PublicEnquiryTracking::token($request->input('utmSource')),
+            utmMedium: PublicEnquiryTracking::token($request->input('utmMedium')),
+            utmCampaign: PublicEnquiryTracking::token($request->input('utmCampaign')),
+            referrerOrigin: $referrer,
+            sourceLanguage: PublicSiteRoutes::offerAlias($sourcePage) !== null
+                ? (is_string($sourceLanguage) && in_array($sourceLanguage, PublicSiteSeo::LANGUAGES, true) ? $sourceLanguage : null)
+                : null,
+        );
+
     }
 
     public function apply(Request $request, OpenVacancies $vacancies, string $lang): JsonResponse

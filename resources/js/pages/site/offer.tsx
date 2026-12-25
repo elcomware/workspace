@@ -10,6 +10,12 @@ import {
 } from './components/SiteLayout';
 import type { CatalogueItem } from './lib/public-catalogue';
 import { money } from './lib/model';
+import {
+    fixedRequestFormatter,
+    type FixedRequestReview,
+} from './lib/fixed-request';
+import { briefAcquisitionQuery } from './lib/briefAttribution';
+import { usePage } from '@inertiajs/react';
 import '@styles/site/catalogue.css';
 
 type Offer = CatalogueItem & {
@@ -24,7 +30,8 @@ export default function OfferPage({
     path,
     contact,
     offer,
-}: SitePageProps & { offer: Offer }) {
+    fixedRequest,
+}: SitePageProps & { offer: Offer; fixedRequest?: FixedRequestReview | null }) {
     const { t } = useT();
     const category = offer.category ? productCategories[offer.category] : null;
     const sections = [
@@ -41,6 +48,17 @@ export default function OfferPage({
         .map((line) => line.trim())
         .filter(Boolean);
     const root = `/${lang}/`;
+    const { url } = usePage();
+    const acquisition = briefAcquisitionQuery(
+        new URLSearchParams(url.split('?')[1] ?? ''),
+    );
+    const requestPath =
+        root +
+        'offers/' +
+        offer.id +
+        '/request/' +
+        (acquisition.size ? '?' + acquisition : '');
+
     const brief =
         root +
         'contact/?' +
@@ -93,29 +111,65 @@ export default function OfferPage({
                         <h1 id="pc-offer-title">{offer.title}</h1>
                         {offer.summary && <p>{offer.summary}</p>}
                         <div className="pc-detail-request">
-                            <div className="pc-price">
-                                {offer.price === null ? (
-                                    <strong>{t('Quote needed')}</strong>
-                                ) : (
-                                    <>
-                                        <small>
-                                            {t('Indicative starting price')}
-                                        </small>
-                                        <strong data-money={offer.price}>
-                                            {money(offer.price, lang)}
+                            {fixedRequest ? (
+                                <>
+                                    <div className="pc-price">
+                                        <small>{t('Reviewed total')}</small>
+                                        <strong>
+                                            {fixedRequestFormatter(
+                                                lang,
+                                                fixedRequest.currency,
+                                            ).money(
+                                                fixedRequest.total,
+                                                fixedRequest.currency,
+                                                fixedRequest.minor_units,
+                                            )}
                                         </strong>
-                                    </>
-                                )}
-                            </div>
-                            <p>
-                                {t(
-                                    'We will confirm the scope, availability and final price with you before work begins.',
-                                )}
-                            </p>
-                            <a className="btn" href={brief}>
-                                {t('Include in my brief')}{' '}
-                                <Glyph name="arrow" size={18} />
-                            </a>
+                                    </div>
+                                    <p>
+                                        {t(
+                                            'Review the defined scope and terms before sending a request.',
+                                        )}
+                                    </p>
+                                    <a className="btn" href={requestPath}>
+                                        {t('Request this service')}{' '}
+                                        <Glyph name="arrow" size={18} />
+                                    </a>
+                                    <a className="text-link" href={brief}>
+                                        {t('Include in my brief')}
+                                    </a>
+                                </>
+                            ) : (
+                                <>
+                                    <div className="pc-price">
+                                        {offer.price === null ? (
+                                            <strong>{t('Quote needed')}</strong>
+                                        ) : (
+                                            <>
+                                                <small>
+                                                    {t(
+                                                        'Indicative starting price',
+                                                    )}
+                                                </small>
+                                                <strong
+                                                    data-money={offer.price}
+                                                >
+                                                    {money(offer.price, lang)}
+                                                </strong>
+                                            </>
+                                        )}
+                                    </div>
+                                    <p>
+                                        {t(
+                                            'We will confirm the scope, availability and final price with you before work begins.',
+                                        )}
+                                    </p>
+                                    <a className="btn" href={brief}>
+                                        {t('Include in my brief')}{' '}
+                                        <Glyph name="arrow" size={18} />
+                                    </a>
+                                </>
+                            )}
                         </div>
                     </div>
                 </section>

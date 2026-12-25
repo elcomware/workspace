@@ -67,6 +67,7 @@ function buildSections(
     canManageEntities: boolean,
     canManageClientSpaces: boolean,
     canReadFinance: boolean,
+    canManageFinance: boolean,
     canViewProcessHealth: boolean,
     canOverseeContributions: boolean,
     canManageSales: boolean,
@@ -366,6 +367,17 @@ function buildSections(
                               href: finance('invoices'),
                               icon: ReceiptText,
                           },
+                          ...(canManageFinance
+                              ? [
+                                    {
+                                        key: 'finance-order-receipts',
+                                        ownHeading: true,
+                                        label: t('Order receipt reviews'),
+                                        href: work('finance/order-receipts'),
+                                        icon: ClipboardCheck,
+                                    },
+                                ]
+                              : []),
                           {
                               key: 'finance-banking',
                               ownHeading: true,
@@ -638,6 +650,8 @@ export function staffNavigation(
         workspace.navigation?.canManageEntities ?? false,
         workspace.navigation?.canManageClientSpaces ?? false,
         workspace.navigation?.canReadFinance ?? false,
+        workspace.permissions.includes('finance.manage') ||
+            workspace.permissions.includes('access.manage'),
         workspace.navigation?.canViewProcessHealth ?? false,
         workspace.navigation?.canOverseeContributions ?? false,
         workspace.permissions.includes('sales.manage') ||

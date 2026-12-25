@@ -5,6 +5,8 @@ namespace Modules\Sales\Services\Contracts;
 use App\Contracts\Sales\ClientContact;
 use App\Contracts\Sales\ClientContacts;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+use LogicException;
 use Modules\Sales\Models\Contact;
 use Modules\Sales\Models\Contract;
 
@@ -24,6 +26,16 @@ final class SalesClientContacts implements ClientContacts
     public function find(int $organizationId, int $contactId): ?ClientContact
     {
         $contact = Contact::query()->where('organization_id', $organizationId)->whereKey($contactId)->first();
+
+        return $contact instanceof Contact ? self::dto($contact) : null;
+    }
+
+    public function lock(int $organizationId, int $contactId): ?ClientContact
+    {
+        if (DB::transactionLevel() === 0) {
+            throw new LogicException('Contact witness needs an active transaction.');
+        }
+        $contact = Contact::query()->where('organization_id', $organizationId)->whereKey($contactId)->sharedLock()->first();
 
         return $contact instanceof Contact ? self::dto($contact) : null;
     }
