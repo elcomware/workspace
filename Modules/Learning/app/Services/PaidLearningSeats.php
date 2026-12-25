@@ -168,6 +168,11 @@ final readonly class PaidLearningSeats implements TrainingPaymentAcceptance, Tra
                 'state' => 'paid', 'settlement_digest' => $settlement->evidenceDigest, 'settlement_revision' => $settlement->revision, 'updated_at' => now(),
             ]);
             $this->audit->record($org, null, 'learning.paid_seat_funded', 'learning_paid_seat', $seat->id, ['order_id' => $orderId]);
+            // Only explicit self-purchase consent permits immediate access. For a different
+            // participant, retain the funded seat until that verified identity claims it.
+            if (hash_equals($consumed->buyerFingerprint, $consumed->participantFingerprint)) {
+                return $this->grant($org, $buyer, (int) $seat->id, $offering, $policy, $order, $settlement, $verifiedAt)['state'];
+            }
 
             return 'paid';
         });
@@ -222,25 +227,32 @@ final readonly class PaidLearningSeats implements TrainingPaymentAcceptance, Tra
             if ($expired || $verifiedAt < Carbon::parse($seat->created_at) || $verifiedAt > now() || $offering->state !== 'open' || ! $this->space($offering, (int) $seat->id)) {
                 return $this->review($org, $seat->id, $settlement);
             }
-            if (LearningRegistration::query()->where('organization_id', $org->id)->where('offering_id', $offering->id)->where('user_id', $participant->id)->exists()) {
-                return $this->review($org, $seat->id, $settlement);
-            }
-            $starts = $offering->starts_at !== null && $offering->starts_at > $verifiedAt ? $offering->starts_at : $verifiedAt;
-            $ends = $offering->ends_at;
-            if ($policy->access_days !== null) {
-                $durationEnd = $starts->copy()->addDays((int) $policy->access_days);
-                $ends = $ends === null || $durationEnd < $ends ? $durationEnd : $ends;
-            }
-            if ($ends !== null && ($ends <= now() || $ends <= $starts)) {
-                return $this->review($org, $seat->id, $settlement);
-            }
-            $registration = LearningRegistration::query()->create(['organization_id' => $org->id, 'offering_id' => $offering->id, 'user_id' => $participant->id, 'state' => 'approved', 'decided_at' => now()]);
-            $grant = LearningGrant::query()->create(['organization_id' => $org->id, 'offering_id' => $offering->id, 'release_id' => $offering->release_id, 'registration_id' => $registration->id, 'user_id' => $participant->id, 'state' => 'active', 'starts_at' => $starts, 'ends_at' => $ends]);
-            DB::table('learning_paid_seats')->where('id', $seat->id)->update(['state' => 'claimed', 'participant_user_id' => $participant->id, 'grant_id' => $grant->id, 'settlement_digest' => $settlement->evidenceDigest, 'settlement_revision' => $settlement->revision, 'updated_at' => now()]);
-            $this->audit->record($org, null, 'learning.paid_seat_claimed', 'learning_paid_seat', $seat->id, ['grant_id' => $grant->id, 'order_id' => $order->orderId]);
 
-            return ['state' => 'claimed', 'grantId' => $grant->id];
+            return $this->grant($org, $participant, (int) $seat->id, $offering, $policy, $order, $settlement, $verifiedAt);
         });
+    }
+
+    /** @return array{state:string,grantId:?int} */
+    private function grant(Organization $org, User $participant, int $seatId, LearningOffering $offering, \stdClass $policy, AcceptedOrderSnapshot $order, VerifiedOrderSettlementSnapshot $settlement, Carbon $verifiedAt): array
+    {
+        if (LearningRegistration::query()->where('organization_id', $org->id)->where('offering_id', $offering->id)->where('user_id', $participant->id)->exists()) {
+            return $this->review($org, $seatId, $settlement);
+        }
+        $starts = $offering->starts_at !== null && $offering->starts_at > $verifiedAt ? $offering->starts_at : $verifiedAt;
+        $ends = $offering->ends_at;
+        if ($policy->access_days !== null) {
+            $durationEnd = $starts->copy()->addDays((int) $policy->access_days);
+            $ends = $ends === null || $durationEnd < $ends ? $durationEnd : $ends;
+        }
+        if ($ends !== null && ($ends <= now() || $ends <= $starts)) {
+            return $this->review($org, $seatId, $settlement);
+        }
+        $registration = LearningRegistration::query()->create(['organization_id' => $org->id, 'offering_id' => $offering->id, 'user_id' => $participant->id, 'state' => 'approved', 'decided_at' => now()]);
+        $grant = LearningGrant::query()->create(['organization_id' => $org->id, 'offering_id' => $offering->id, 'release_id' => $offering->release_id, 'registration_id' => $registration->id, 'user_id' => $participant->id, 'state' => 'active', 'starts_at' => $starts, 'ends_at' => $ends]);
+        DB::table('learning_paid_seats')->where('id', $seatId)->update(['state' => 'claimed', 'participant_user_id' => $participant->id, 'grant_id' => $grant->id, 'settlement_digest' => $settlement->evidenceDigest, 'settlement_revision' => $settlement->revision, 'updated_at' => now()]);
+        $this->audit->record($org, null, 'learning.paid_seat_claimed', 'learning_paid_seat', $seatId, ['grant_id' => $grant->id, 'order_id' => $order->orderId]);
+
+        return ['state' => 'claimed', 'grantId' => $grant->id];
     }
 
     /** @return array{state:string,grantId:null} */
