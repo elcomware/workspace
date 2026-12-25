@@ -51,6 +51,22 @@ x-runtime: &runtime
         WORKSPACE_GOOGLE_CALENDAR_ENABLED: 'false'
         WORKSPACE_HUBSPOT_COMPANY_PREVIEW_ENABLED: 'false'
         GITHUB_CI_ENABLED: 'false'
+        # Ordinary laptop review cannot activate commerce or contact a payment provider.
+        WORKSPACE_COMMERCE_ORDER_REVIEW: 'false'
+        WORKSPACE_COMMERCE_GUEST_VERIFICATION: 'false'
+        WORKSPACE_COMMERCE_GUEST_REGISTRATION: 'false'
+        WORKSPACE_COMMERCE_DOWNLOADS: 'false'
+        WORKSPACE_COMMERCE_GENERATION_DISPATCH: 'false'
+        WORKSPACE_COMMERCE_GENERATION_RESULTS: 'false'
+        WORKSPACE_CHECKOUT_BUYER_ENABLED: 'false'
+        WORKSPACE_CHECKOUT_DISPATCH_ENABLED: 'false'
+        WORKSPACE_CHECKOUT_CONFIRMATION_ENABLED: 'false'
+        WORKSPACE_CHECKOUT_RECONCILIATION_ENABLED: 'false'
+        WORKSPACE_PAYDUNYA_ENABLED: 'false'
+        FINANCE_REVIEWED_ORDER_RECEIVABLE_ENABLED: 'false'
+        FINANCE_PROVIDER_CAPTURE_ENABLED: 'false'
+        FINANCE_PROVIDER_CAPTURE_AUTO_FINALIZE_ENABLED: 'false'
+        FINANCE_MANUAL_REFUND_REVIEW_ENABLED: 'false'
     tmpfs:
         - /tmp:uid=10001,gid=10001,mode=0700
         - /app/bootstrap/cache:uid=10001,gid=10001,mode=0700
@@ -216,6 +232,36 @@ services:
                 '--timeout=60',
                 '--sleep=1',
             ]
+    commerce-worker:
+        <<: *runtime
+        profiles: [commerce]
+        mem_limit: 384m
+        cpus: '0.20'
+        command:
+            [
+                'php',
+                'artisan',
+                'queue:work',
+                'commerce_checkout_database',
+                '--queue=commerce-checkout',
+                '--tries=1',
+                '--timeout=90',
+                '--sleep=1',
+                '--no-interaction',
+            ]
+        healthcheck:
+            test:
+                [
+                    'CMD',
+                    'php',
+                    'artisan',
+                    'workspace:failed-jobs-count',
+                    '--no-interaction',
+                    '--quiet',
+                ]
+            interval: 60s
+            timeout: 10s
+            retries: 3
     scheduler:
         <<: *runtime
         mem_limit: 192m

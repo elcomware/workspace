@@ -42,6 +42,42 @@ files, local database, or generated build. Failed setup stops; no reset, destruc
 or automatic production publication. The first build should run from a reviewed green commit;
 the OCI handoff commit remains pinned independently.
 
+## Optional commerce queue (plumbing only)
+
+Normal startup does **not** start the commerce worker, and this laptop profile explicitly disables all real checkout/payment, guest registration, provider, capture, download and generation activation. The local data network remains internal with no external provider egress. Do not introduce merchant credentials or change these flags for ordinary review.
+
+Once the installed exact source contains the approved transactional PostgreSQL queue connection, the launcher can verify its configuration and start the **idle, isolated** worker without changing other services:
+
+```sh
+bash deploy/local-review/review commerce
+bash deploy/local-review/review status
+bash deploy/local-review/review commerce-restart
+bash deploy/local-review/review status
+bash deploy/local-review/review commerce-stop
+```
+
+The worker runs only the `commerce_checkout_database` connection / `commerce-checkout` queue. One attempt, timeout 90 seconds below the connection's fixed 120-second retry-after, 120-second stop grace, 384 MiB and 0.20 CPU cap; same read-only runtime identity and no published ports. Existing Redis default/mail workers and single scheduler remain unchanged. The launcher checks the **installed** cached config and refuses a release lacking the exact queue or with commerce/provider flags on. Its basic DB aggregate-count healthcheck is not proof of throughput. General `review stop` also stops the optional worker; profile-only repair checks it is stopped first.
+
+### Synthetic checkout and delayed confirmation verification
+
+The runtime image is production-mode, not a dev/test image. It contains no approved fake-provider runtime configuration, real merchant or standalone test fixture. Do **not** try to manufacture a payable buyer UI in the normal demo stack. Use the repository's synthetic PostgreSQL Pest gate in a separate disposable database and test process, not the review's persistent volumes, runtime role or existing local customer/demo data. The current checkout branch owns the actual fake provider tests: buyer start and queue transaction, bounded delayed confirmation/recheck, immutable verified capture and entitlement, no duplicate create/ledger/grant, current buyer download/generation. Run the exact integrated suite in CI or with the development test dependencies and an isolated scratch PostgreSQL database; prove a queued job survives process restart and confirm a fresh read cannot duplicate an already committed capture. Never replay an unknown create, insert a fake paid row, use `migrate:fresh` against the review database, or enter actual payment credentials. The laptop worker commands above only verify process/profile/restart readiness; they do not establish the entire synthetic payment journey.
+
+**After the buyer checkout, reconciliation and delivery source is synchronized**, the focused synthetic gate is:
+
+```sh
+php vendor/bin/pest \
+  tests/Feature/Workspace/Finance/BuyerCheckoutRequestTest.php \
+  tests/Feature/Workspace/Finance/BuyerCheckoutStatusTest.php \
+  tests/Feature/Workspace/Portal/CommerceBuyerPaymentTest.php \
+  tests/Feature/Workspace/Finance/HostedCheckoutConfirmationTest.php \
+  tests/Feature/Workspace/Finance/ProviderCaptureToEntitlementTest.php \
+  tests/Feature/Workspace/Commerce/SignatureGenerationTest.php
+```
+
+Run this only on the development/test harness with **APP_ENV=testing** and a separately verified fresh disposable PostgreSQL database. Do not run it through the persistent review web container. If a named file is absent, that implementation has not been synchronized; stop rather than skipping the missing gate. For restart recovery, the separate scratch test run must prove persisted queued/observation identities, bounded retry, and one durable capture before treating any actual worker restart result as payment recovery. Keep the normal local review isolated and disabled.
+
+See the candidate commerce readiness runbook in the production deployment directory when present in the exact synchronized source for the separate staging approval and activation gates. Real payment is not approved.
+
 ## Boundaries
 
 This is production **mode**, not the OCI production profile or verified private staging deployment.
