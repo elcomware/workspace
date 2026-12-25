@@ -30,7 +30,7 @@ final readonly class PaidSeatReviewWorkspace
             $ids[] = (int) $selected->order_id;
         }
         $orders = $this->orders->byIds($organization->id, array_values(array_unique($ids)));
-        $project = fn ($r) => ['id' => (int) $r->id, 'reference' => $r->reference, 'buyer' => $r->buyer, 'orderReference' => $orders[(int) $r->order_id]->reference ?? null, 'state' => $r->state, 'expiresAt' => $r->expires_at, 'createdAt' => $r->created_at, 'revision' => (int) $r->revision, 'latePaymentRecorded' => $r->settlement_revision !== null];
+        $project = fn ($r) => ['id' => (int) $r->id, 'reference' => $r->reference, 'buyer' => $r->buyer, 'orderReference' => $orders[(int) $r->order_id]->reference ?? null, 'state' => $r->state, 'expiresAt' => $r->expires_at, 'createdAt' => $r->created_at, 'revision' => (int) $r->revision, 'latePaymentRecorded' => $r->settlement_revision !== null && in_array($r->state, ['review_required', 'finance_review', 'waitlisted'], true)];
         $detail = null;
         if ($selected !== null) {
             $payment = $this->settlement->find($organization->id, $selected->order_id);

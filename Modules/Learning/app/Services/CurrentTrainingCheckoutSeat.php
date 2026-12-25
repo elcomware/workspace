@@ -2,6 +2,7 @@
 
 namespace Modules\Learning\Services;
 
+use App\Contracts\Learning\ConsumedTrainingCheckoutConsent;
 use App\Contracts\Learning\TrainingCheckoutSeatAuthority;
 use App\Contracts\Learning\TrainingCheckoutSeatEvidence;
 use App\Contracts\Sales\AcceptedOrders;
@@ -37,13 +38,18 @@ final readonly class CurrentTrainingCheckoutSeat implements TrainingCheckoutSeat
             return null;
         }
         $expires = Carbon::parse($seat->expires_at)->utc()->toIso8601String();
-        $digest = hash('sha256', json_encode([
-            'version' => 'training-checkout-seat-v1', 'consent' => $consumed->digest,
-            'organization' => $org->id, 'order' => $order->orderId, 'line' => $order->lineId,
-            'offering' => $consumed->offeringId, 'release' => $consumed->releaseId, 'course' => $consumed->courseNodeId,
-            'policy' => $consumed->paidPolicyId, 'seat' => $seat->reference, 'expires' => $expires,
-        ], JSON_THROW_ON_ERROR));
+        $digest = self::digest($consumed, $order, $seat->reference, $expires);
 
         return new TrainingCheckoutSeatEvidence($org->id, $order->orderId, $order->lineId, $consumed->offeringId, $consumed->releaseId, $consumed->courseNodeId, $expires, $digest, $consumed->digest);
+    }
+
+    public static function digest(ConsumedTrainingCheckoutConsent $consumed, AcceptedOrderSnapshot $order, string $reference, string $expires): string
+    {
+        return hash('sha256', json_encode([
+            'version' => 'training-checkout-seat-v1', 'consent' => $consumed->digest,
+            'organization' => $order->organizationId, 'order' => $order->orderId, 'line' => $order->lineId,
+            'offering' => $consumed->offeringId, 'release' => $consumed->releaseId, 'course' => $consumed->courseNodeId,
+            'policy' => $consumed->paidPolicyId, 'seat' => $reference, 'expires' => $expires,
+        ], JSON_THROW_ON_ERROR));
     }
 }

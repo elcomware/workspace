@@ -38,6 +38,7 @@ type Detail = Seat & {
 };
 const labels: Record<string, string> = {
     held: msg('Seat held'),
+    paid: msg('Paid · awaiting participant'),
     expired: msg('Expired'),
     waitlisted: msg('Waitlisted'),
     review_required: msg('Review required'),
@@ -251,7 +252,7 @@ export default function PaidSeats({
                                     )}
                                 </small>
                             </div>
-                            {selected.state !== 'held' && (
+                            {!['held', 'paid'].includes(selected.state) && (
                                 <div className="learning-actions">
                                     {(
                                         [
