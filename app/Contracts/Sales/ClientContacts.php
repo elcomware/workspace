@@ -18,6 +18,9 @@ interface ClientContacts
 
     public function find(int $organizationId, int $contactId): ?ClientContact;
 
+    /** Transactional current contact witness for order-specific identity proof. */
+    public function lock(int $organizationId, int $contactId): ?ClientContact;
+
     /** @param list<int> $contactIds
      * @return array<int,int> Current scoped account ids keyed by requested contact id.
      */
