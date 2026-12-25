@@ -47,6 +47,15 @@ final readonly class SaveCurriculumTranslation
             $previous = $current?->content;
             $sourceContent = $locale === $node->source_locale ? null : $source?->content;
             $validated = $content === null ? $previous : $this->teaching->validate($content);
+            if (isset($validated['settings']['required']) || isset($validated['settings']['prerequisites'])) {
+                if ($node->kind !== 'lesson') {
+                    $this->authority->invalid('content.settings', 'Lesson access settings belong to a lesson.');
+                }
+                if ($locale !== $node->source_locale) {
+                    // Shared policy is exclusively authored in the source locale.
+                    unset($validated['settings']['required'], $validated['settings']['prerequisites']);
+                }
+            }
             if ($validated !== null && array_key_exists('native_resources', $validated)) {
                 $validated['native_resources'] = $this->media->resolve($actor, $validated['native_resources'], array_values(array_merge($sourceContent['native_resources'] ?? [], $previous['native_resources'] ?? [])));
             } elseif (isset($previous['native_resources'])) {

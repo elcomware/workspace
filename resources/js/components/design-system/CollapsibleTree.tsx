@@ -182,6 +182,7 @@ export type TreeRowProps = {
     trailing?: ReactNode;
     selected?: boolean;
     muted?: boolean;
+    disabled?: boolean;
     /** Defined for rows that can open; omit for leaves. */
     open?: boolean;
     onToggle?: (open: boolean) => void;
@@ -245,7 +246,7 @@ export function TreeRow(p: TreeRowProps) {
                 );
         } else if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            p.onSelect();
+            if (!p.disabled) p.onSelect();
         }
     }
     return (
@@ -262,11 +263,12 @@ export function TreeRow(p: TreeRowProps) {
             data-depth={p.depth}
             aria-level={p.depth + 1}
             aria-selected={!!p.selected}
+            aria-disabled={p.disabled || undefined}
             aria-expanded={expandable ? !!p.open : undefined}
             aria-label={p.name}
             tabIndex={p.tabbable || p.selected ? 0 : -1}
             style={{ '--kit-depth': p.depth } as CSSProperties}
-            onClick={p.onSelect}
+            onClick={p.disabled ? undefined : p.onSelect}
             onKeyDown={keys}
             {...dragProps}
         >
