@@ -32,6 +32,20 @@ final readonly class CreateCurriculumNode
                 $this->authority->invalid('kind', 'This item cannot be added at that level.');
             }
 
+            if ($parent !== null) {
+                $root = $parent;
+                for ($depth = 0; $depth < 4 && $root->parent_id !== null; $depth++) {
+                    $root = $this->authority->node($organization, $root->parent_id);
+                }
+                $count = DB::selectOne(
+                    'WITH RECURSIVE subtree(id) AS (SELECT id FROM learning_curriculum_nodes WHERE organization_id = ? AND id = ? UNION ALL SELECT n.id FROM learning_curriculum_nodes n JOIN subtree s ON n.parent_id = s.id WHERE n.organization_id = ?) SELECT COUNT(*) AS total FROM subtree',
+                    [$organization->id, $root->id, $organization->id],
+                );
+                if ((int) ($count->total ?? 0) >= CurriculumAuthority::MAX_NODES) {
+                    $this->authority->invalid('parent', 'This release exceeds the curriculum item limit.');
+                }
+            }
+
             $siblings = CurriculumNode::query()->where('organization_id', $organization->id)->where('parent_id', $parentId);
             if ($siblings->count() >= CurriculumAuthority::MAX_NODES) {
                 $this->authority->invalid('parent', 'This level has reached its item limit.');

@@ -13,6 +13,7 @@ export type WorkspaceContext = {
     permissions: string[];
     navigation?: {
         canManagePeople: boolean;
+        canManageLearning?: boolean;
         canAssignTasks: boolean;
         canManageControls?: boolean;
         canManageEntities?: boolean;

@@ -2,6 +2,7 @@ import { type Translate } from '@/lib/i18n';
 import {
     BookOpen,
     BookOpenCheck,
+    GraduationCap,
     BriefcaseBusiness,
     Building2,
     CalendarDays,
@@ -72,6 +73,7 @@ function buildSections(
     canViewProcessHealth: boolean,
     canOverseeContributions: boolean,
     canManageSales: boolean,
+    canManageLearning: boolean,
     url: string,
 ): NavSection[] {
     const work = (module: string, view?: string) =>
@@ -323,6 +325,33 @@ function buildSections(
                 },
             ],
         },
+        ...(org && canManageLearning
+            ? [
+                  {
+                      name: t('Learning'),
+                      icon: GraduationCap,
+                      tone: 'delivery' as const,
+                      links: [
+                          {
+                              key: 'learning-overview',
+                              heading: t('Learning'),
+                              ownHeading: true,
+                              label: t('Overview'),
+                              href: work('learning'),
+                              icon: GraduationCap,
+                              exactOnly: true,
+                          },
+                          {
+                              key: 'learning-curriculum',
+                              label: t('Programmes & courses'),
+                              href: work('learning/curriculum'),
+                              icon: BookOpen,
+                              ownHeading: true,
+                          },
+                      ],
+                  },
+              ]
+            : []),
         {
             name: t('Operations'),
             icon: Wrench,
@@ -664,6 +693,7 @@ export function staffNavigation(
         workspace.navigation?.canOverseeContributions ?? false,
         workspace.permissions.includes('sales.manage') ||
             workspace.permissions.includes('access.manage'),
+        workspace.navigation?.canManageLearning ?? false,
         url,
     ).filter((section) => section.links.length > 0);
     if (!org)
