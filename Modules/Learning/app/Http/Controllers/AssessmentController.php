@@ -47,9 +47,10 @@ final readonly class AssessmentController
     {
         $actor = $this->markingActor($request, $organization, $facilitator);
         $manager = $facilitator->manages($organization, $actor);
-        $valid = $request->validate(['attempt' => ['nullable', 'integer', 'min:1'], 'page' => ['nullable', 'integer', 'min:1', 'max:100']]);
+        $valid = $request->validate(['attempt' => ['nullable', 'integer', 'min:1'], 'page' => ['nullable', 'integer', 'min:1', 'max:100'], 'search' => ['nullable', 'string', 'max:120'], 'status' => ['nullable', 'in:pending,unreleased,released'], 'locale' => ['nullable', 'string', 'max:16'], 'kind' => ['nullable', 'in:diagnostic,formative,summative'], 'offering' => ['nullable', 'integer', 'min:1']]);
+        $filters = ['search' => trim($valid['search'] ?? ''), 'status' => $valid['status'] ?? '', 'locale' => $valid['locale'] ?? '', 'kind' => $valid['kind'] ?? '', 'offering' => isset($valid['offering']) ? (int) $valid['offering'] : null];
 
-        return $this->page($request, $organization, 'learning/marking', $workspace->marking($organization, isset($valid['attempt']) ? (int) $valid['attempt'] : null, (int) ($valid['page'] ?? 1), $manager ? null : $actor) + ['canRelease' => $manager]);
+        return $this->page($request, $organization, 'learning/marking', $workspace->marking($organization, isset($valid['attempt']) ? (int) $valid['attempt'] : null, (int) ($valid['page'] ?? 1), $manager ? null : $actor, $filters) + ['canRelease' => $manager]);
     }
 
     public function save(Request $request, Organization $organization, SaveLearningAssessment $save): Response

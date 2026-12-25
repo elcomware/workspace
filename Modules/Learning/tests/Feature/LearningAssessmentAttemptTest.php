@@ -159,6 +159,10 @@ final class LearningAssessmentAttemptTest extends TestCase
         $this->actingAs($facilitator)->get($markingPath)->assertForbidden();
         app(SetLearningFacilitator::class)->handle($org, $actor, $offering->id, $facilitatorMembership->id, true);
         $this->get($markingPath.'?attempt='.$attempt->id)->assertOk()->assertInertia(fn (Assert $page) => $page->where('selected.id', $attempt->id)->where('canRelease', false)->where('queue.total', 2)->where('workspace.navigation.canFacilitateLearning', true));
+        $this->get($markingPath.'?locale=fr&status=pending')->assertOk()->assertInertia(fn (Assert $page) => $page->where('queue.total', 1)->where('queue.rows.0.id', $attempt->id)->where('filters.locale', 'fr')->where('filters.status', 'pending'));
+        $this->get($markingPath.'?offering='.$otherOffering->id)->assertOk()->assertInertia(fn (Assert $page) => $page->where('queue.total', 0)->has('filterOptions.offerings', 1)->where('filterOptions.offerings.0.id', $offering->id));
+        $this->get($markingPath.'?search=File%20evidence&kind=formative')->assertOk()->assertInertia(fn (Assert $page) => $page->where('queue.total', 1)->where('queue.rows.0.id', $fileAttempt->id));
+        $this->get($markingPath.'?status=released')->assertOk()->assertInertia(fn (Assert $page) => $page->where('queue.total', 0));
         $this->get($markingPath.'?attempt='.$otherAttempt->id)->assertNotFound();
         $this->postJson($markingPath.'/'.$otherAttempt->id.'/mark', ['marks' => ['essay' => ['reason' => 8000]], 'feedback' => 'Denied'])->assertNotFound();
         $this->get($staffPath)->assertForbidden();

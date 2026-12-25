@@ -1,0 +1,212 @@
+.learning-marking-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    padding: 0.5rem;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-frame);
+}
+.learning-marking-title {
+    display: flex;
+    gap: 0.35rem;
+    align-items: center;
+    margin-inline-end: auto;
+}
+.learning-marking-title small {
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+}
+.learning-marking-search {
+    display: flex;
+    gap: 0.2rem;
+    align-items: center;
+    min-width: 9rem;
+    max-width: 18rem;
+}
+.learning-marking-search input {
+    min-width: 0;
+    width: 100%;
+}
+.learning-marking-toolbar > .vc-combobox {
+    min-width: 0;
+    max-width: 13rem;
+}
+.learning-marking-workbench {
+    display: grid;
+    grid-template-columns: minmax(13rem, 0.95fr) minmax(0, 3.35fr);
+    gap: 0.55rem;
+    align-items: start;
+}
+.learning-marking-queue,
+.learning-marking-selected,
+.learning-marking-form > * {
+    min-width: 0;
+}
+.learning-marking-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 0.55rem;
+}
+.learning-marking-inspector,
+.learning-marking-submissions {
+    display: grid;
+    gap: 0.55rem;
+}
+.learning-marking-form .v-panel,
+.learning-marking-queue {
+    padding: 0.55rem;
+    gap: 0.45rem;
+}
+.learning-marking-avatar {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 50%;
+    background: var(--chip);
+    border: 1px solid var(--rule);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    color: var(--accent);
+}
+.learning-marking-person {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem;
+    border-block-end: 1px solid var(--rule);
+}
+.learning-marking-person > span:nth-child(2) {
+    display: grid;
+    gap: 0.2rem;
+    min-width: 0;
+    flex: 1;
+}
+.learning-marking-person small {
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+}
+.learning-marking-queue .learning-offering-list a {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 0.45rem;
+    min-width: 0;
+}
+.learning-marking-queue-details {
+    display: grid;
+    gap: 0.15rem;
+    min-width: 0;
+    flex: 1;
+}
+.learning-marking-queue-details small {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    overflow-wrap: anywhere;
+}
+.learning-marking-state {
+    font-size: var(--fs-xs);
+    color: var(--warning);
+    background: color-mix(in srgb, var(--warning) 8%, var(--surface));
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    padding: 0.18rem 0.35rem;
+    justify-self: start;
+}
+.learning-marking-state[data-state='released'] {
+    color: var(--success);
+    background: color-mix(in srgb, var(--success) 10%, var(--surface));
+}
+.learning-submission-answer p {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    margin: 0;
+}
+.learning-submission-answer small {
+    color: var(--quiet);
+}
+.learning-submission-answer .ew-prose {
+    overflow-wrap: anywhere;
+    max-height: 32rem;
+    overflow: auto;
+}
+.learning-marking-rubric {
+    display: grid;
+    gap: 0.3rem;
+    border-bottom: 1px solid var(--rule);
+    padding: 0.35rem;
+}
+.learning-marking-rubric > strong {
+    font-size: var(--fs-sm);
+}
+.learning-marking-criterion {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 6rem;
+    gap: 0.4rem;
+    align-items: center;
+    border-bottom: 1px solid var(--rule);
+    padding: 0.35rem 0;
+}
+.learning-marking-criterion > span {
+    display: grid;
+    gap: 0.15rem;
+    overflow-wrap: anywhere;
+}
+.learning-marking-criterion small,
+.learning-marking-criterion label {
+    font-size: var(--fs-xs);
+    color: var(--quiet);
+}
+.learning-marking-criterion input {
+    min-width: 0;
+    width: 100%;
+}
+.learning-marking-rubric-total {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.4rem;
+    background: var(--chip);
+    border-radius: var(--r-sm);
+}
+.learning-marking-selected > .learning-question {
+    margin-top: 0.55rem;
+}
+@media (max-width: 1180px) {
+    .learning-marking-form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (max-width: 760px) {
+    .learning-marking-workbench {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .learning-marking-queue .learning-offering-list {
+        max-height: 15rem;
+        overflow: auto;
+    }
+    .learning-marking-toolbar > .vc-combobox {
+        max-width: 100%;
+    }
+    .learning-marking-search {
+        max-width: 100%;
+    }
+}
+.learning-marking-queue
+    .learning-offering-list
+    a
+    .learning-marking-queue-details
+    small {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+.learning-marking-toolbar .learning-marking-search input {
+    width: 100%;
+    min-width: 0;
+}
