@@ -3,7 +3,7 @@
 namespace Modules\Documents\Services\Commerce;
 
 /** Exact bounded server-owned signature inputs. No markup, style, image or arbitrary protocol. */
-final readonly class SignatureFields implements \JsonSerializable
+final readonly class SignatureFields implements \JsonSerializable, GenerationFields
 {
     private function __construct(public string $name, public string $organization, public string $title, public string $email, public string $phone, public string $website) {}
 
@@ -29,7 +29,7 @@ final readonly class SignatureFields implements \JsonSerializable
             || ! preg_match('/^\+?[0-9]{7,15}$/D', preg_replace('/[^+0-9]/', '', $values['phone']) ?? ''))) {
             return null;
         }
-        if ($values['website'] !== '' && ! self::validWebsite($values['website'])) {
+        if ($values['website'] !== '' && ! GenerationFieldValidation::validWebsite($values['website'])) {
             return null;
         }
 
@@ -58,19 +58,5 @@ final readonly class SignatureFields implements \JsonSerializable
     public function __serialize(): array
     {
         throw new \LogicException('Private signature input cannot be serialized.');
-    }
-
-    private static function validWebsite(string $url): bool
-    {
-        if (! str_starts_with($url, 'https://') || str_contains($url, '\\') || strlen($url) > 180 || filter_var($url, FILTER_VALIDATE_URL) === false) {
-            return false;
-        }
-        $parts = parse_url($url);
-        if ($parts === false || ($parts['scheme'] ?? null) !== 'https' || isset($parts['user']) || isset($parts['pass']) || isset($parts['port'])) {
-            return false;
-        }
-        $host = $parts['host'] ?? '';
-
-        return preg_match('/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z][a-z0-9-]{0,61}[a-z0-9])$/iD', $host) === 1;
     }
 }
