@@ -65,7 +65,7 @@ it('binds only the verified selected buyer to the exact accepted order after one
     $row = (array) DB::table('commerce_buyer_bindings')->where('id', $binding->bindingId)->first();
     unset($row['id']);
     $row['order_id'] = $secondAccepted->id;
-    expect(fn () => DB::table('commerce_buyer_bindings')->insert($row))->toThrow(QueryException::class);
+    expect(fn () => DB::transaction(fn () => DB::table('commerce_buyer_bindings')->insert($row)))->toThrow(QueryException::class);
     expect(DB::table('memberships')->where('user_id', $recipient->id)->exists())->toBeFalse()
         ->and(DB::table('portal_access')->where('user_id', $recipient->id)->exists())->toBeFalse()
         ->and(DB::table('audit_events')->where('organization_id', $org->id)->where('action', 'commerce.buyer_claim.accepted')->count())->toBe(1);
