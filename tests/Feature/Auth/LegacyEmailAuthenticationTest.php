@@ -7,6 +7,7 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Fortify\Features;
@@ -83,28 +84,35 @@ class LegacyEmailAuthenticationTest extends TestCase
         $primary = User::factory()->create(['email' => $email, 'password' => 'primary-fixture-password']);
         $this->postJson('/forgot-password', ['email' => strtolower($email)])->assertOk();
         $oldToken = Notification::sent($primary, ResetPassword::class)->sole()->token;
-        $other = User::factory()->create(['email' => strtolower($email), 'password' => 'other-fixture-password']);
-        $primaryHash = $primary->password;
-        $otherHash = $other->password;
+        DB::beginTransaction();
+        try {
+            // Synthetic legacy state before the normalized uniqueness migration.
+            (require database_path('migrations/2026_12_25_000012_enforce_unique_normalized_user_email.php'))->down();
+            $other = User::factory()->create(['email' => strtolower($email), 'password' => 'other-fixture-password']);
+            $primaryHash = $primary->password;
+            $otherHash = $other->password;
 
-        foreach ([[$email, 'primary-fixture-password'], [$other->email, 'other-fixture-password']] as [$input, $password]) {
-            $this->post('/login', ['email' => $input, 'password' => $password])->assertSessionHasErrors('email');
-            $this->assertGuest();
-        }
-        Notification::fake();
-        $known = ['message' => 'If that address can receive a reset link, we will email instructions.'];
-        foreach ([$email, $other->email, 'not-on-file@example.org'] as $input) {
-            $this->postJson('/forgot-password', ['email' => $input])->assertOk()->assertExactJson($known);
-        }
-        Notification::assertNothingSent();
-        $this->assertDatabaseMissing('password_reset_tokens', ['email' => $other->email]);
+            foreach ([[$email, 'primary-fixture-password'], [$other->email, 'other-fixture-password']] as [$input, $password]) {
+                $this->post('/login', ['email' => $input, 'password' => $password])->assertSessionHasErrors('email');
+                $this->assertGuest();
+            }
+            Notification::fake();
+            $known = ['message' => 'If that address can receive a reset link, we will email instructions.'];
+            foreach ([$email, $other->email, 'not-on-file@example.org'] as $input) {
+                $this->postJson('/forgot-password', ['email' => $input])->assertOk()->assertExactJson($known);
+            }
+            Notification::assertNothingSent();
+            $this->assertDatabaseMissing('password_reset_tokens', ['email' => $other->email]);
 
-        $this->postJson('/reset-password', [
-            'email' => $email, 'token' => $oldToken,
-            'password' => 'a-new-fixture-password', 'password_confirmation' => 'a-new-fixture-password',
-        ])->assertUnprocessable()->assertJsonPath('errors.email.0', 'The password reset link is invalid or expired.');
-        $this->assertSame($primaryHash, $primary->refresh()->password);
-        $this->assertSame($otherHash, $other->refresh()->password);
+            $this->postJson('/reset-password', [
+                'email' => $email, 'token' => $oldToken,
+                'password' => 'a-new-fixture-password', 'password_confirmation' => 'a-new-fixture-password',
+            ])->assertUnprocessable()->assertJsonPath('errors.email.0', 'The password reset link is invalid or expired.');
+            $this->assertSame($primaryHash, $primary->refresh()->password);
+            $this->assertSame($otherHash, $other->refresh()->password);
+        } finally {
+            DB::rollBack();
+        }
     }
 
     public function test_provider_preserves_non_email_and_constrained_email_lookups(): void
@@ -119,7 +127,13 @@ class LegacyEmailAuthenticationTest extends TestCase
         $this->assertNull($provider->retrieveByCredentials($input + [
             static fn (Builder $query) => $query->where('name', 'unmatched')->orWhere('id', $other->id),
         ]));
-        User::factory()->create(['name' => 'Duplicate', 'email' => strtolower($legacy->email)]);
-        $this->assertNull($provider->retrieveByCredentials($input + ['name' => ['Legacy']]));
+        DB::beginTransaction();
+        try {
+            (require database_path('migrations/2026_12_25_000012_enforce_unique_normalized_user_email.php'))->down();
+            User::factory()->create(['name' => 'Duplicate', 'email' => strtolower($legacy->email)]);
+            $this->assertNull($provider->retrieveByCredentials($input + ['name' => ['Legacy']]));
+        } finally {
+            DB::rollBack();
+        }
     }
 }

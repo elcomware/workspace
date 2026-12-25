@@ -1,0 +1,63 @@
+<?php
+
+namespace Modules\Sales\Services\Contracts;
+
+use App\Contracts\Commerce\VerifiedEmailFingerprint;
+use App\Contracts\Sales\BuyerOrderReads;
+use App\Contracts\Sales\BuyerOrderSummary;
+use App\Models\Organization;
+use App\Models\User;
+use Illuminate\Support\Facades\Auth;
+use Modules\Sales\Models\SalesCommerceBuyer;
+use Modules\Sales\Models\SalesOrder;
+use Modules\Sales\Models\SalesOrderLine;
+use Modules\Sales\Services\AcceptedOrderFacts;
+use Modules\Sales\Services\DigitalOrderPin;
+
+final class SalesBuyerOrderReads implements BuyerOrderReads
+{
+    public function forIntents(Organization $organization, User $buyer, array $intents): array
+    {
+        $fingerprint = VerifiedEmailFingerprint::for($buyer->email);
+        if (Auth::guard('web')->id() !== $buyer->id || ! $buyer->hasVerifiedEmail() || $fingerprint === null || $intents === [] || count($intents) > 25) {
+            return [];
+        }
+        $witnesses = [];
+        foreach ($intents as $intent) {
+            if ($intent->organizationId === $organization->id && $intent->buyerUserId === $buyer->id
+                && $intent->consumedOrderId !== null && hash_equals($fingerprint, $intent->emailFingerprint)) {
+                $witnesses[$intent->consumedOrderId] = $intent;
+            }
+        }
+        if ($witnesses === []) {
+            return [];
+        }
+
+        // The existing immutable Sales pin and association are revalidated in one bounded batch.
+        $orders = SalesOrder::query()->where('organization_id', $organization->id)->where('origin', 'digital')
+            ->where('status', 'accepted')->where('buyer_email_fingerprint', $fingerprint)
+            ->whereIn('id', array_keys($witnesses))->with(['line', 'commerceBuyer'])->get()->keyBy('id');
+        $result = [];
+        foreach ($witnesses as $id => $intent) {
+            $order = $orders->get($id);
+            if (! $order instanceof SalesOrder || ! $order->line instanceof SalesOrderLine || ! $order->commerceBuyer instanceof SalesCommerceBuyer
+                || $order->commerceBuyer->organization_id !== $organization->id || $order->commerceBuyer->account_id !== $order->account_id
+                || $order->commerceBuyer->user_id !== $buyer->id || $order->request_id !== $intent->intentId
+                || ! hash_equals($order->request_hash, $intent->snapshotDigest)) {
+                continue;
+            }
+            $pin = DigitalOrderPin::read($order, $order->line);
+            $snapshot = AcceptedOrderFacts::snapshot($order, $order->line);
+            if ($pin === null || $snapshot === null || $snapshot->purchasePolicyId !== $intent->purchasePolicyId
+                || str_replace('_', '-', $snapshot->offerCode) !== $intent->offerCode || $snapshot->publicationHash !== $intent->publicationHash
+                || $snapshot->sellerId !== $intent->sellerId || $snapshot->currency !== $intent->currency
+                || $snapshot->minorUnits !== $intent->minorUnits || $snapshot->total !== $intent->total) {
+                continue;
+            }
+            $result[] = new BuyerOrderSummary($snapshot->reference, $snapshot->titleEn, $snapshot->titleFr,
+                $snapshot->fulfilment, $snapshot->buyerAcceptedOn, $snapshot->currency, $snapshot->minorUnits, $snapshot->total);
+        }
+
+        return $result;
+    }
+}

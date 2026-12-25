@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\Sales\Http\Controllers\ClientShortCodeController;
 use Modules\Sales\Http\Controllers\ContactDuplicateAdvisoryController;
 use Modules\Sales\Http\Controllers\ContactWorkbenchController;
+use Modules\Sales\Http\Controllers\FixedRequestOrderController;
 use Modules\Sales\Http\Controllers\LeadController;
 use Modules\Sales\Http\Controllers\OrdersController;
 use Modules\Sales\Http\Controllers\PublicEnquiryController;
@@ -21,6 +22,8 @@ Route::middleware(['auth', 'verified', 'org.member'])
         Route::get('/', [SalesController::class, 'index'])->name('index');
         Route::get('/orders', [OrdersController::class, 'index'])->name('orders.index');
         Route::get('/orders/options', [OrdersController::class, 'options'])->middleware('throttle:60,1')->name('orders.options');
+        Route::post('/orders/from-fixed-request/{enquiry}', FixedRequestOrderController::class)
+            ->whereNumber('enquiry')->name('orders.from-fixed-request');
         Route::post('/orders', [OrdersController::class, 'store'])->name('orders.store');
         Route::patch('/orders/{order}/confirm', [OrdersController::class, 'confirm'])->whereNumber('order')->name('orders.confirm');
         Route::patch('/orders/{order}/accept', [OrdersController::class, 'accept'])->whereNumber('order')->name('orders.accept');

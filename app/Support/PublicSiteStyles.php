@@ -72,6 +72,8 @@ final class PublicSiteStyles extends Vite
         return match ($component) {
             'publishing/index' => 'Modules/Publishing/resources/js/Pages/publishing/index.tsx',
             'portal/home' => 'Modules/Portal/resources/js/Pages/portal/home.tsx',
+            'portal/commerce-review' => 'Modules/Portal/resources/js/Pages/portal/commerce-review.tsx',
+            'portal/commerce-orders' => 'Modules/Portal/resources/js/Pages/portal/commerce-orders.tsx',
             'portal/project' => 'Modules/Portal/resources/js/Pages/portal/project.tsx',
             'sales/index' => 'Modules/Sales/resources/js/Pages/sales/index.tsx',
             'reporting/index' => 'Modules/Reporting/resources/js/Pages/reporting/index.tsx',
