@@ -47,6 +47,7 @@ const states: Record<string, string> = {
     revoked: msg('Revoked'),
     expired: msg('Expired'),
     not_started: msg('Not started'),
+    payment_check: msg('Access checked on opening'),
 };
 export default function LearningHome({
     learning,

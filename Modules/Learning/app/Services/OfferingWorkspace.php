@@ -19,8 +19,16 @@ final class OfferingWorkspace
         $selected = $offeringId === null ? null : LearningOffering::query()->where('organization_id', $organization->id)->whereKey($offeringId)->firstOrFail();
         $facilitators = [];
         $completionPolicy = null;
+        $paidPolicy = null;
+        $paidSeats = [];
         $registrations = ['rows' => [], 'total' => 0, 'page' => 1, 'lastPage' => 1];
         if ($selected !== null) {
+            $paid = DB::table('learning_paid_policies')->where('organization_id', $organization->id)->where('offering_id', $selected->id)->first();
+            if ($paid !== null) {
+                $paidPolicy = ['code' => $paid->offer_code, 'currency' => $paid->currency, 'total' => (string) $paid->total, 'minorUnits' => (int) $paid->minor_units, 'holdMinutes' => (int) $paid->hold_minutes, 'accessDays' => $paid->access_days === null ? null : (int) $paid->access_days];
+                $seatStates = DB::table('learning_paid_seats')->where('organization_id', $organization->id)->where('offering_id', $selected->id)->selectRaw("CASE WHEN state = 'held' AND expires_at <= ? THEN 'expired' ELSE state END AS state", [now()]);
+                $paidSeats = DB::query()->fromSub($seatStates, 'seat_states')->selectRaw('state, COUNT(*) AS total')->groupBy('state')->pluck('total', 'state')->map(fn ($count) => (int) $count)->all();
+            }
             $policy = LearningCompletionPolicy::query()->where('organization_id', $organization->id)->where('offering_id', $selected->id)->first();
             if ($policy !== null) {
                 $completionPolicy = ['rule' => $policy->rule, 'frozen' => $policy->frozen_at !== null, 'requiredAssessments' => count($policy->requirements['assessments'] ?? [])];
@@ -48,6 +56,6 @@ final class OfferingWorkspace
         }
 
         return ['offerings' => ['rows' => $offerings->items(), 'total' => $offerings->total(), 'page' => $offerings->currentPage(), 'lastPage' => $offerings->lastPage()],
-            'selected' => $selected?->only(['id', 'title', 'locale', 'mode', 'state', 'capacity', 'starts_at', 'ends_at', 'public_key']), 'registrations' => $registrations, 'creation' => $creation, 'facilitators' => $facilitators, 'completionPolicy' => $completionPolicy];
+            'selected' => $selected?->only(['id', 'title', 'locale', 'mode', 'state', 'capacity', 'starts_at', 'ends_at', 'public_key']), 'registrations' => $registrations, 'creation' => $creation, 'facilitators' => $facilitators, 'completionPolicy' => $completionPolicy, 'paidPolicy' => $paidPolicy, 'paidSeats' => $paidSeats];
     }
 }

@@ -31,15 +31,16 @@ final readonly class LearningPlayer implements ClientLearning
         }
         $list = DB::table('learning_registrations as r')->join('learning_offerings as o', fn ($join) => $join->on('r.organization_id', 'o.organization_id')->on('r.offering_id', 'o.id'))
             ->leftJoin('learning_grants as g', fn ($join) => $join->on('r.organization_id', 'g.organization_id')->on('r.id', 'g.registration_id')->on('r.user_id', 'g.user_id'))
+            ->leftJoin('learning_paid_policies as pp', fn ($join) => $join->on('r.organization_id', 'pp.organization_id')->on('r.offering_id', 'pp.offering_id'))
             ->leftJoin('learning_completion_records as cr', fn ($join) => $join->on('g.organization_id', 'cr.organization_id')->on('g.id', 'cr.grant_id')->on('g.user_id', 'cr.user_id'))
-            ->where('r.user_id', $user->id)->select(['r.id', 'r.state as registration_state', 'o.title', 'o.locale', 'o.mode', 'o.public_key', 'o.lesson_count', 'g.id as grant_id', 'g.state as grant_state', 'g.starts_at', 'g.ends_at', 'cr.id as completion_record_id'])
+            ->where('r.user_id', $user->id)->select(['r.id', 'r.state as registration_state', 'o.title', 'o.locale', 'o.mode', 'o.public_key', 'o.lesson_count', 'g.id as grant_id', 'g.state as grant_state', 'g.starts_at', 'g.ends_at', 'cr.id as completion_record_id', 'pp.id as paid_policy_id'])
             ->selectSub(DB::table('learning_progress as p')->selectRaw('COUNT(*)')->whereColumn('p.organization_id', 'g.organization_id')->whereColumn('p.grant_id', 'g.id'), 'completed_count')
             ->orderByDesc('r.id')->paginate(12, ['*'], 'page', $page);
         $now = now();
         $rows = [];
         foreach ($list->items() as $row) {
             $state = $row->grant_state === null ? $row->registration_state : ($row->grant_state !== 'active' ? $row->grant_state : ($row->ends_at !== null && $now->greaterThanOrEqualTo($row->ends_at) ? 'expired' : ($now->lessThan($row->starts_at) ? 'not_started' : 'active')));
-            $rows[] = ['id' => (int) $row->id, 'title' => $row->title, 'locale' => $row->locale, 'mode' => $row->mode, 'registrationState' => $row->registration_state, 'state' => $state, 'grantId' => $state === 'active' ? (int) $row->grant_id : null, 'transcriptGrantId' => $row->grant_id === null ? null : (int) $row->grant_id, 'registrationKey' => $row->public_key, 'lessonCount' => $row->lesson_count === null ? null : (int) $row->lesson_count, 'completedLessons' => $row->grant_id === null ? null : (int) $row->completed_count, 'startsAt' => $row->starts_at, 'endsAt' => $row->ends_at, 'completionRecordId' => $row->completion_record_id === null ? null : (int) $row->completion_record_id];
+            $rows[] = ['id' => (int) $row->id, 'title' => $row->title, 'locale' => $row->locale, 'mode' => $row->mode, 'registrationState' => $row->registration_state, 'state' => $state === 'active' && $row->paid_policy_id !== null ? 'payment_check' : $state, 'grantId' => $state === 'active' ? (int) $row->grant_id : null, 'transcriptGrantId' => $row->grant_id === null ? null : (int) $row->grant_id, 'registrationKey' => $row->public_key, 'lessonCount' => $row->lesson_count === null ? null : (int) $row->lesson_count, 'completedLessons' => $row->grant_id === null ? null : (int) $row->completed_count, 'startsAt' => $row->starts_at, 'endsAt' => $row->ends_at, 'completionRecordId' => $row->completion_record_id === null ? null : (int) $row->completion_record_id];
         }
 
         return ['rows' => $rows, 'total' => $list->total(), 'page' => $list->currentPage(), 'lastPage' => $list->lastPage()];

@@ -1,0 +1,142 @@
+<?php
+
+use App\Contracts\Finance\OrderSettlementAuthority;
+use App\Models\Membership;
+use App\Models\Organization;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Inertia\Testing\AssertableInertia;
+use Modules\Finance\Actions\ApplyChartOfAccounts;
+use Modules\Finance\Actions\CreateReviewedOrderInvoice;
+use Modules\Finance\Actions\PostReviewedOrderReceivable;
+use Modules\Finance\Models\LedgerAccount;
+use Modules\Finance\Services\OrderDisputeCases;
+use Modules\Finance\Services\OrderReceiptReviews;
+use Modules\Finance\Services\OrderReceivablePolicies;
+use Modules\Learning\Actions\ConfigurePaidLearningOffering;
+use Modules\Learning\Actions\CreateCurriculumNode;
+use Modules\Learning\Actions\CreateLearningOffering;
+use Modules\Learning\Actions\OpenLearningOffering;
+use Modules\Learning\Actions\PublishCurriculumRelease;
+use Modules\Learning\Actions\RequestLearningRegistration;
+use Modules\Learning\Actions\ReviewCurriculumTranslation;
+use Modules\Learning\Actions\SaveCurriculumTranslation;
+use Modules\Learning\Models\LearningOffering;
+use Modules\Learning\Services\LearnerAccess;
+use Modules\Learning\Services\PaidLearningSeats;
+use Modules\Portal\Services\CommerceBuyerClaims;
+use Modules\Sales\Actions\CreateContact;
+use Modules\Sales\Actions\RequestOrder;
+use Modules\Sales\Actions\ReviewOrder;
+use Tests\Support\Commerce\OrderBillingFixture;
+use Tests\TestCase;
+
+final class PaidLearningSeatTest extends TestCase
+{
+    use OrderBillingFixture, RefreshDatabase;
+
+    public function test_distinct_verified_participant_claim_requires_exact_actual_settlement(): void
+    {
+        $this->paidJourney(false);
+    }
+
+    public function test_late_verified_payment_cannot_claim_an_expired_seat(): void
+    {
+        $this->paidJourney(true);
+    }
+
+    private function paidJourney(bool $late): void
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Exact commerce authority requires PostgreSQL.');
+        }
+        [$org, $actor, $order, $reviewer] = $this->acceptedOrderFixture($late ? 'synthetic-late-learning' : 'synthetic-paid-learning', 'training');
+        $offering = $this->offering($org, $actor);
+        app(ConfigurePaidLearningOffering::class)->handle($org, $actor, $offering->id, str_replace('_', '-', $order->offerCode), $order->currency, 60, 30);
+        app(OpenLearningOffering::class)->handle($org, $actor, $offering->id);
+        $participant = User::factory()->create();
+        expect(fn () => app(RequestLearningRegistration::class)->handle($participant, $offering->public_key))->toThrow(ValidationException::class);
+        $contact = app(CreateContact::class)->handle($org, $actor, ['account_id' => $order->accountId, 'name' => 'Synthetic payer', 'email' => 'training-buyer@example.test', 'phone' => null, 'job_title' => null, 'consented' => false]);
+        $claims = app(CommerceBuyerClaims::class);
+        $proof = $claims->prepare($org, $actor, $order->orderId, $contact->id, true);
+        $buyer = User::query()->where('email', $contact->email)->sole();
+        $buyer->forceFill(['email_verified_at' => now()])->save();
+        $claims->accept($org, $buyer, $order->orderId, $proof->id, hash('sha256', $proof->token()));
+        $seats = app(PaidLearningSeats::class);
+        expect($seats->reserve($participant, $offering->public_key, $order->orderId, $participant->email))->toBeNull();
+        $hold = $seats->reserve($buyer, $offering->public_key, $order->orderId, $participant->email);
+        expect($hold)->not->toBeNull();
+        $path = '/portal/learning/register/'.$offering->public_key;
+        $this->withoutVite()->actingAs($buyer)->get($path)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('offering.paid.total', $order->total));
+        $response = $this->postJson($path.'/reserve', ['orderReference' => $order->reference, 'participantEmail' => $participant->email])->assertCreated()->assertHeader('Cache-Control', 'no-store, private');
+        $hold = $response->json();
+        expect($seats->reserve($buyer, $offering->public_key, $order->orderId, 'other-participant@example.test'))->toBeNull();
+        $secondOrder = app(RequestOrder::class)->handle($org, $actor, $order->accountId, str_replace('_', '-', $order->offerCode), $order->currency, $order->purchasePolicyId, (string) Str::uuid());
+        $confirmed = app(ReviewOrder::class)->confirm($org, $actor, $secondOrder, 1);
+        app(ReviewOrder::class)->accept($org, $actor, $confirmed, 2, now()->toDateString(), 'SYNTHETIC-SECOND-SEAT');
+        $secondProof = $claims->prepare($org, $actor, $secondOrder->id, $contact->id, true);
+        $claims->accept($org, $buyer, $secondOrder->id, $secondProof->id, hash('sha256', $secondProof->token()));
+        expect($seats->reserve($buyer, $offering->public_key, $secondOrder->id, 'other-participant@example.test'))->toBeNull();
+        expect($seats->claim($buyer, $hold['reference'], $hold['token']))->toBeNull();
+        expect($seats->claim($participant, $hold['reference'], $hold['token'])['state'])->toBe('awaiting_payment');
+        expect(DB::table('learning_grants')->count())->toBe(0);
+        $activation = $this->activateReviewedPolicyFixture($org, $actor, $order, $reviewer);
+        config(['finance-estimates.reviewed_order_invoice_issuance' => true, 'finance-receivable.enabled' => true]);
+        app(CreateReviewedOrderInvoice::class)->handle($org, $actor, $order->orderId, $activation, '2026-06-20');
+        app(ApplyChartOfAccounts::class)->handle($org, $order->sellerId);
+        $accounts = LedgerAccount::query()->ofEntity($org->id, $order->sellerId)->whereIn('role', ['receivable', 'sales', 'vat_collected'])->pluck('id', 'role');
+        $policies = app(OrderReceivablePolicies::class);
+        $policy = $policies->submitForOrder($org, $actor, $order->orderId, $activation, $accounts['receivable'], $accounts['sales'], $accounts['vat_collected'], $reviewer->id, null);
+        $policies->decide($org, $reviewer, $order->sellerId, $policy->id, $policy->binding, 'approved');
+        app(PostReviewedOrderReceivable::class)->handle($org, $actor, $order->orderId, $policy->id);
+        [$bank, $tx] = $this->matchedReceiptFixture($org, $actor, $order, $order->total, 'SYNTHETIC-TRAINING-RECEIPT');
+        $reviews = app(OrderReceiptReviews::class);
+        $receipt = $reviews->submit($org, $actor, $order->orderId, $bank->id, $tx->id, $reviewer->id, 'Synthetic payer', 'SYNTHETIC-TRAINING-RECEIPT');
+        expect(app(OrderSettlementAuthority::class)->find($org->id, $order->orderId))->toBeNull();
+        if ($late) {
+            $this->travel(61)->minutes();
+            expect($seats->reserve($buyer, $offering->public_key, $secondOrder->id, 'other-participant@example.test'))->not->toBeNull();
+        }
+        $reviews->decide($org, $reviewer, $receipt->id, $receipt->binding, 'approved');
+        expect(app(OrderSettlementAuthority::class)->find($org->id, $order->orderId))->not->toBeNull();
+        $claimed = $this->actingAs($participant)->postJson($path.'/claim', ['reference' => $hold['reference'], 'token' => $hold['token']])->assertOk()->assertHeader('Cache-Control', 'no-store, private')->json();
+        if ($late) {
+            expect($claimed['state'])->toBe('review_required')->and(DB::table('learning_grants')->count())->toBe(0);
+            expect($seats->reserve($buyer, $offering->public_key, $order->orderId, $participant->email))->toBeNull();
+            expect(DB::table('learning_paid_seats')->where('state', 'review_required')->count())->toBe(1);
+
+            return;
+        }
+        expect($claimed['state'])->toBe('claimed')->and($claimed['grantId'])->toBeInt();
+        expect($seats->claim($participant, $hold['reference'], $hold['token'])['grantId'])->toBe($claimed['grantId']);
+        expect(app(LearnerAccess::class)->active($participant, $claimed['grantId']))->not->toBeNull();
+        expect(app(LearnerAccess::class)->active($buyer, $claimed['grantId']))->toBeNull();
+        $disputes = app(OrderDisputeCases::class);
+        $dispute = $disputes->submit($org, $actor, $order->orderId, $reviewer->id, (string) Str::uuid(), 'dispute', 'source_discrepancy');
+        expect(app(LearnerAccess::class)->active($participant, $claimed['grantId']))->toBeNull();
+        $disputes->decide($org, $reviewer, $dispute->id, $dispute->binding, 'dismiss');
+        expect(app(LearnerAccess::class)->active($participant, $claimed['grantId']))->not->toBeNull();
+        expect(DB::table('learning_grants')->count())->toBe(1);
+        expect(DB::table('memberships')->where('user_id', $participant->id)->exists())->toBeFalse();
+    }
+
+    private function offering(Organization $org, Membership $actor): LearningOffering
+    {
+        $parent = null;
+        foreach (['course', 'module', 'unit', 'lesson'] as $kind) {
+            $node = app(CreateCurriculumNode::class)->handle($org, $actor, $parent, $kind, 'en');
+            $translation = app(SaveCurriculumTranslation::class)->handle($org, $actor, $node->id, 'en', 0, $kind, 'Notes');
+            app(ReviewCurriculumTranslation::class)->handle($org, $actor, $node->id, 'en', $translation->revision);
+            $parent = $node->id;
+            if ($kind === 'course') {
+                $root = $node->id;
+            }
+        }
+        $release = app(PublishCurriculumRelease::class)->handle($org, $actor, $root, ['en'], 0);
+
+        return app(CreateLearningOffering::class)->handle($org, $actor, $release->id, $release->root_node_id, 'en', 'self_paced', 1, null, null);
+    }
+}

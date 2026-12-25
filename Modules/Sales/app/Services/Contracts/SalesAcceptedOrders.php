@@ -11,6 +11,13 @@ use Modules\Sales\Services\DigitalOrderPin;
 
 final class SalesAcceptedOrders implements AcceptedOrders
 {
+    public function findByReference(int $organizationId, string $reference): ?AcceptedOrderSnapshot
+    {
+        $id = SalesOrder::query()->where('organization_id', $organizationId)->where('reference', $reference)->where('status', 'accepted')->value('id');
+
+        return $id === null ? null : $this->find($organizationId, (int) $id);
+    }
+
     public function find(int $organizationId, int $orderId): ?AcceptedOrderSnapshot
     {
         $order = SalesOrder::query()->where('organization_id', $organizationId)->where('status', 'accepted')
