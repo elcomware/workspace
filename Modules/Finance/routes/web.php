@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\Finance\Http\Controllers\AutomaticCheckoutPolicyController;
 use Modules\Finance\Http\Controllers\BankReconciliationController;
 use Modules\Finance\Http\Controllers\BankStatementComparisonController;
 use Modules\Finance\Http\Controllers\BankStatementImportController;
@@ -31,6 +32,14 @@ Route::middleware(['auth', 'verified', 'org.member'])
     ->name('finance.')
     ->group(function (): void {
         Route::get('/', [FinanceController::class, 'index'])->middleware(EnsureFinanceRead::class)->name('index');
+        Route::prefix('automatic-checkout-policies')->middleware(EnsureFinanceRead::class)->name('automatic-checkout-policies.')->group(function (): void {
+            Route::get('/', [AutomaticCheckoutPolicyController::class, 'index'])->name('index');
+            Route::get('/mappings/{mapping}/options', [AutomaticCheckoutPolicyController::class, 'options'])->whereNumber('mapping')->block(10, 10)->name('options');
+            Route::post('/mappings/{mapping}', [AutomaticCheckoutPolicyController::class, 'store'])->whereNumber('mapping')->block(10, 10)->name('store');
+            Route::get('/{policy}/review', [AutomaticCheckoutPolicyController::class, 'review'])->whereNumber('policy')->block(10, 10)->name('review');
+            Route::post('/{policy}/decide', [AutomaticCheckoutPolicyController::class, 'decide'])->whereNumber('policy')->block(10, 10)->name('decide');
+            Route::post('/{policy}/revoke', [AutomaticCheckoutPolicyController::class, 'revoke'])->whereNumber('policy')->name('revoke');
+        });
         Route::prefix('order-income-policies')->middleware(EnsureFinanceRead::class)->name('order-income-policies.')->group(function (): void {
             Route::get('/', [OrderIncomeConfigurationController::class, 'index'])->name('index');
             Route::get('/orders', [OrderIncomeConfigurationController::class, 'orders'])->name('orders');
