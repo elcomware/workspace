@@ -118,6 +118,7 @@ export function OkrModal({
                     <input
                         className="dir-input"
                         required
+                        data-dialog-initial-focus
                         value={title}
                         onChange={(e) => setTitle(e.target.value)}
                     />

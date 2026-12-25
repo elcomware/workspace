@@ -292,3 +292,65 @@ html .ew-native-dialog:modal > form > footer {
     padding-inline: 0.45rem;
     padding-block: 0.4rem;
 }
+
+/* Secondary modal actions use a quiet warm control with the same chiseled
+   frame. Keyboard focus is a single high-contrast neutral contour, rather
+   than a gold outline separated from the button by a second visible ring.
+   The approved primary, danger and icon actions are not affected. */
+html
+    dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog)
+    button:is(.v-secondary, .bg-secondary, .border-input):not(
+        .v-primary,
+        .v-danger,
+        .bg-primary,
+        .bg-destructive
+    ),
+html
+    [data-slot='dialog-content']
+    button:is(.v-secondary, .bg-secondary, .border-input):not(
+        .v-primary,
+        .v-danger,
+        .bg-primary,
+        .bg-destructive
+    ),
+html
+    [data-slot='sheet-content']
+    button:is(.v-secondary, .bg-secondary, .border-input):not(
+        .v-primary,
+        .v-danger,
+        .bg-primary,
+        .bg-destructive
+    ) {
+    background-color: var(--dialog-control);
+    color: var(--ink);
+    border-color: var(--rule);
+    box-shadow: var(--cut-frame);
+}
+html
+    dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog)
+    button:is(.v-secondary, .bg-secondary, .border-input):not(
+        .v-primary,
+        .v-danger,
+        .bg-primary,
+        .bg-destructive
+    ):focus-visible,
+html
+    [data-slot='dialog-content']
+    button:is(.v-secondary, .bg-secondary, .border-input):not(
+        .v-primary,
+        .v-danger,
+        .bg-primary,
+        .bg-destructive
+    ):focus-visible,
+html
+    [data-slot='sheet-content']
+    button:is(.v-secondary, .bg-secondary, .border-input):not(
+        .v-primary,
+        .v-danger,
+        .bg-primary,
+        .bg-destructive
+    ):focus-visible {
+    outline: 2px solid var(--quiet);
+    outline-offset: 0;
+    box-shadow: var(--cut-frame);
+}

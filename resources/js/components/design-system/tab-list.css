@@ -1,7 +1,8 @@
 /* Canonical browser-style tabs: the shoulders are decorative layers, not the
    focus/hit target. The selected paper joins the panel without a coloured bar. */
 html .ws-root .ws-main .ew-tabs {
-    --tab-shoulder: var(--r-sm);
+    --tab-shoulder: var(--r-md);
+    --tab-flare: var(--r-xs);
     --tab-corner: var(--r-xs);
     --tab-height: calc(var(--control-h-sm) + 0.125rem);
     --tab-touch-inset: 0px;
@@ -29,7 +30,7 @@ html .ws-root .ws-main .ew-tabs > .ew-tab[role='tab'] {
     flex: 0 0 auto;
     min-block-size: var(--tab-height);
     gap: 0.4rem;
-    padding: 0.25rem calc(var(--tab-shoulder) + 0.45rem);
+    padding: 0.25rem calc(var(--r-sm) + 0.45rem);
     font: inherit;
     font-weight: 550;
     white-space: nowrap;
@@ -49,12 +50,14 @@ html .ws-root .ws-main .ew-tabs > .ew-tab[role='tab']::before {
     background: var(--rule);
     clip-path: polygon(
         0 100%,
+        var(--tab-flare) calc(100% - var(--tab-flare)),
         calc(var(--tab-shoulder) - 1px) var(--tab-corner),
         calc(var(--tab-shoulder) + 1px) 1px,
         calc(var(--tab-shoulder) + var(--tab-corner)) 0,
         calc(100% - var(--tab-shoulder) - var(--tab-corner)) 0,
         calc(100% - var(--tab-shoulder) - 1px) 1px,
         calc(100% - var(--tab-shoulder) + 1px) var(--tab-corner),
+        calc(100% - var(--tab-flare)) calc(100% - var(--tab-flare)),
         100% 100%
     );
     opacity: 0;
@@ -68,30 +71,35 @@ html .ws-root .ws-main .ew-tabs > .ew-tab[role='tab']::after {
     background: var(--chip);
     clip-path: polygon(
         0 100%,
+        var(--tab-flare) calc(100% - var(--tab-flare)),
         calc(var(--tab-shoulder) - 1px) var(--tab-corner),
         calc(var(--tab-shoulder) + 1px) 1px,
         calc(var(--tab-shoulder) + var(--tab-corner)) 0,
         calc(100% - var(--tab-shoulder) - var(--tab-corner)) 0,
         calc(100% - var(--tab-shoulder) - 1px) 1px,
         calc(100% - var(--tab-shoulder) + 1px) var(--tab-corner),
+        calc(100% - var(--tab-flare)) calc(100% - var(--tab-flare)),
         100% 100%
     );
     opacity: 0;
 }
 /* On engines with shape() support use a gentle quadratic ease at the
-   shoulder corners; the bevelled polygon above is a compatible fallback. */
+   shoulder corners and feet; the bevelled polygon above is a compatible fallback. */
 @supports (clip-path: shape(from 0 100%, line to 100% 100%, close)) {
     html .ws-root .ws-main .ew-tabs > .ew-tab[role='tab']::before,
     html .ws-root .ws-main .ew-tabs > .ew-tab[role='tab']::after {
         clip-path: shape(
             from 0 100%,
+            curve to var(--tab-flare) calc(100% - var(--tab-flare)) with
+                var(--tab-flare) 100%,
             line to calc(var(--tab-shoulder) - 1px) var(--tab-corner),
             curve to calc(var(--tab-shoulder) + var(--tab-corner)) 0 with
                 var(--tab-shoulder) 0,
             line to calc(100% - var(--tab-shoulder) - var(--tab-corner)) 0,
             curve to calc(100% - var(--tab-shoulder) + 1px) var(--tab-corner)
                 with calc(100% - var(--tab-shoulder)) 0,
-            line to 100% 100%,
+            line to calc(100% - var(--tab-flare)) calc(100% - var(--tab-flare)),
+            curve to 100% 100% with calc(100% - var(--tab-flare)) 100%,
             close
         );
     }
