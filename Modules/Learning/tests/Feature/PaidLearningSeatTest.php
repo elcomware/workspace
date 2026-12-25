@@ -1,7 +1,9 @@
 <?php
 
+use App\Contracts\Commerce\BuyerOrderAccess;
 use App\Contracts\Finance\OrderSettlementAuthority;
 use App\Contracts\Learning\VerifiedTrainingCheckoutConsents;
+use App\Contracts\Sales\TrainingOrderAcceptance;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
@@ -94,6 +96,64 @@ final class PaidLearningSeatTest extends TestCase
         $this->travelBack();
         DB::table('learning_paid_policies')->where('organization_id', $org->id)->where('offering_id', $offering->id)->update(['publication_hash' => str_repeat('0', 64)]);
         expect($service->confirm($buyer, $preview->intentId, $preview->digest))->toBeNull();
+    }
+
+    public function test_verified_training_order_and_capacity_hold_commit_together_without_payment(): void
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Exact commerce authority requires PostgreSQL.');
+        }
+        [$org, $actor, $fixtureOrder] = $this->acceptedOrderFixture('synthetic-training-order', 'training');
+        $offering = $this->offering($org, $actor);
+        app(ConfigurePaidLearningOffering::class)->handle($org, $actor, $offering->id, str_replace('_', '-', $fixtureOrder->offerCode), $fixtureOrder->currency, 60, 30);
+        app(OpenLearningOffering::class)->handle($org, $actor, $offering->id);
+        $buyer = User::factory()->create();
+        $participant = User::factory()->create();
+        $other = User::factory()->create();
+        $consents = app(TrainingCheckoutConsents::class);
+        $acceptance = app(TrainingOrderAcceptance::class);
+        $this->actingAs($buyer);
+        $preview = $consents->begin($buyer, $offering->public_key, $participant->email);
+        expect($preview)->not->toBeNull();
+        if ($preview === null) {
+            throw new RuntimeException('No consent preview.');
+        }
+        expect($acceptance->accept($org, $buyer, $preview->intentId))->toBeNull();
+        $consents->confirm($buyer, $preview->intentId, $preview->digest);
+        $reservation = $acceptance->accept($org, $buyer, $preview->intentId);
+        expect($reservation)->not->toBeNull();
+        if ($reservation === null) {
+            throw new RuntimeException('No accepted training reservation.');
+        }
+        expect($reservation->order->origin)->toBe('training')
+            ->and($reservation->order->total)->toBe($fixtureOrder->total)
+            ->and($reservation->state)->toBe('held')
+            ->and(DB::table('learning_paid_seats')->where('order_id', $reservation->order->orderId)->count())->toBe(1)
+            ->and(DB::table('learning_grants')->count())->toBe(0);
+        $proof = DB::transaction(fn () => app(BuyerOrderAccess::class)->lockForCheckout($buyer, $org->id, $reservation->order->orderId));
+        expect($proof?->origin)->toBe('training')->and($proof?->proofKind)->toBe('training_intent');
+        expect(DB::transaction(fn () => app(BuyerOrderAccess::class)->lockForCheckout($other, $org->id, $reservation->order->orderId)))->toBeNull();
+        $repeat = $acceptance->accept($org, $buyer, $preview->intentId);
+        expect($repeat?->order->orderId)->toBe($reservation->order->orderId);
+        if ($repeat === null || $repeat->claimToken === null) {
+            throw new RuntimeException('No recoverable claim token.');
+        }
+        expect(app(PaidLearningSeats::class)->reserve($buyer, $offering->public_key, $reservation->order->orderId, $other->email))->toBeNull();
+        expect(app(PaidLearningSeats::class)->claim($participant, $repeat->seatReference, $repeat->claimToken)['state'])->toBe('awaiting_payment');
+        $this->actingAs($other);
+        $second = $consents->begin($other, $offering->public_key, $other->email);
+        if ($second === null) {
+            throw new RuntimeException('No second consent preview.');
+        }
+        $consents->confirm($other, $second->intentId, $second->digest);
+        expect(fn () => $acceptance->accept($org, $other, $second->intentId))->toThrow(ValidationException::class);
+        expect(DB::table('sales_orders')->count())->toBe(2)->and(DB::table('learning_paid_seats')->count())->toBe(1)->and(DB::table('learning_grants')->count())->toBe(0);
+        // Simulate a missing synthetic hold after acceptance; never rebuild it on replay.
+        DB::table('learning_paid_seats')->where('organization_id', $org->id)->where('order_id', $reservation->order->orderId)->delete();
+        $this->actingAs($buyer);
+        expect($acceptance->accept($org, $buyer, $preview->intentId))->toBeNull();
+        expect(app(PaidLearningSeats::class)->reserve($buyer, $offering->public_key, $reservation->order->orderId, $participant->email))->toBeNull();
+        expect(DB::table('learning_paid_seats')->count())->toBe(0);
     }
 
     private function paidJourney(bool $late): void

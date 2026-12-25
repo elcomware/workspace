@@ -6,8 +6,10 @@ use App\Contracts\Commerce\BuyerOrderAccess;
 use App\Contracts\Commerce\CheckoutBuyerWitness;
 use App\Contracts\Commerce\VerifiedBuyerOrder;
 use App\Contracts\Commerce\VerifiedCommerceIntents;
+use App\Contracts\Learning\VerifiedTrainingCheckoutConsents;
 use App\Contracts\Sales\AcceptedDigitalOrders;
 use App\Contracts\Sales\AcceptedOrders;
+use App\Contracts\Sales\AcceptedTrainingOrders;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +25,8 @@ final class CommerceBuyerDirectory implements BuyerOrderAccess
         private readonly AcceptedOrders $orders,
         private readonly AcceptedDigitalOrders $digitalOrders,
         private readonly VerifiedCommerceIntents $intents,
+        private readonly AcceptedTrainingOrders $trainingOrders,
+        private readonly VerifiedTrainingCheckoutConsents $trainingConsents,
     ) {}
 
     public function find(User $buyer, int $organizationId, int $orderId): ?VerifiedBuyerOrder
@@ -52,6 +56,16 @@ final class CommerceBuyerDirectory implements BuyerOrderAccess
             }
 
             return new CheckoutBuyerWitness($organizationId, $orderId, $order->lineId, $order->accountId, $buyer->id, 'fixed_request', 'fixed_binding', (string) $fixed->bindingId);
+        }
+        if ($order->origin === 'training') {
+            $training = $this->trainingOrders->find($organizationId, $orderId);
+            $consent = $this->trainingConsents->consumed($org, $buyer, $orderId);
+            if ($training === null || $consent === null || get_object_vars($training->order) !== get_object_vars($order) || $training->buyerUserId !== $buyer->id
+                || $consent->orderId !== $orderId || $consent->intentId !== $training->intentId || ! hash_equals($consent->digest, $training->digest)) {
+                return null;
+            }
+
+            return new CheckoutBuyerWitness($organizationId, $orderId, $order->lineId, $order->accountId, $buyer->id, 'training', 'training_intent', $training->intentId);
         }
         if ($order->origin !== 'digital') {
             return null;

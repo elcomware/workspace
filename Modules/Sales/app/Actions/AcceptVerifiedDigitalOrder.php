@@ -20,13 +20,11 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use Modules\Sales\Models\Account;
-use Modules\Sales\Models\Contact;
-use Modules\Sales\Models\SalesCommerceBuyer;
 use Modules\Sales\Models\SalesOrder;
 use Modules\Sales\Models\SalesOrderLine;
 use Modules\Sales\Services\DigitalOrderPin;
 use Modules\Sales\Services\OrderLineFields;
+use Modules\Sales\Services\VerifiedBuyerAccount;
 
 /** Authenticated buyer's exact verified intent; no login/signup, payment or entitlement issuance. */
 final class AcceptVerifiedDigitalOrder implements DigitalOrderAcceptance
@@ -37,6 +35,7 @@ final class AcceptVerifiedDigitalOrder implements DigitalOrderAcceptance
         private readonly AcceptedDigitalOrders $accepted,
         private readonly ReferenceNumbers $numbers,
         private readonly AuditTrail $audit,
+        private readonly VerifiedBuyerAccount $buyerAccounts,
     ) {}
 
     public function available(): bool
@@ -83,7 +82,7 @@ final class AcceptVerifiedDigitalOrder implements DigitalOrderAcceptance
             if ($prepared === null || $prepared->accessWindow === null || ! $prepared->accessWindow->validFor($prepared->purchase->fulfilment, $prepared->durationDays) || ! self::matches($prepared, $intent)) {
                 return null;
             }
-            $association = $this->buyerAccount($organization, $current);
+            $association = $this->buyerAccounts->resolve($organization, $current);
             if ($association === null) {
                 return null;
             }
@@ -125,32 +124,5 @@ final class AcceptVerifiedDigitalOrder implements DigitalOrderAcceptance
             && $p->currency === $intent->currency && $p->minorUnits === $intent->minorUnits
             && is_numeric($total) && bccomp($total, '0', 4) > 0 && $total === $intent->total
             && hash_equals($prepared->intentFingerprint(), $intent->snapshotDigest);
-    }
-
-    private function buyerAccount(Organization $organization, User $buyer): ?SalesCommerceBuyer
-    {
-        $association = SalesCommerceBuyer::query()->where('organization_id', $organization->id)->where('user_id', $buyer->id)->lockForUpdate()->first();
-        if ($association !== null) {
-            $account = Account::query()->where('organization_id', $organization->id)->lockForUpdate()->find($association->account_id);
-            $contact = Contact::query()->where('organization_id', $organization->id)->where('account_id', $association->account_id)->lockForUpdate()->find($association->contact_id);
-            if ($account === null || $account->status !== 'active' || $account->kind !== 'client' || $contact === null) {
-                return null;
-            }
-            if ($contact->email !== $buyer->email) {
-                $contact->forceFill(['email' => $buyer->email])->save();
-            }
-
-            return $association;
-        }
-
-        // Never find or link existing CRM contact by email. Current verified consent starts a dedicated association.
-        $name = trim($buyer->name);
-        if ($name === '') {
-            return null;
-        }
-        $account = Account::query()->create(['organization_id' => $organization->id, 'name' => mb_substr($name, 0, 180), 'kind' => 'client', 'status' => 'active']);
-        $contact = Contact::query()->create(['organization_id' => $organization->id, 'account_id' => $account->id, 'name' => mb_substr($name, 0, 160), 'email' => $buyer->email]);
-
-        return SalesCommerceBuyer::query()->create(['organization_id' => $organization->id, 'user_id' => $buyer->id, 'account_id' => $account->id, 'contact_id' => $contact->id]);
     }
 }
