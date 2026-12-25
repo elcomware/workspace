@@ -6,10 +6,14 @@ use App\Contracts\Access\AccessControl;
 use App\Contracts\Access\MembershipRoles;
 use App\Contracts\Access\ReviewScopeDirectory;
 use App\Contracts\Communications\InboxSummary;
+use App\Contracts\Learning\ClientLearning;
 use App\Contracts\People\ReviewStaffDirectory;
+use App\Contracts\Portal\ClientLanding;
 use App\Contracts\Support\ServiceDesk;
 use App\Models\Organization;
+use App\Models\User;
 use App\Support\PeopleDirectory;
+use App\Support\PublicCommerce;
 use App\Support\PublicSiteSlots;
 use App\Support\WorkspaceTranslations;
 use Illuminate\Http\Request;
@@ -165,6 +169,9 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $user ? [...$user->toArray(), 'avatar' => $user->avatar_path ? route('avatar.show', ['v' => PeopleDirectory::version($user)]) : null] : null,
             ],
+            'portalProjectLinks' => fn () => $user instanceof User && $user->hasVerifiedEmail() && $request->is('portal/commerce/*') ? array_map(fn ($project) => ['url' => $project->url, 'name' => $project->name], app(ClientLanding::class)->projects($user->id)) : [],
+            'portalCommerceOrdersUrl' => fn () => $user instanceof User && $request->routeIs('portal.client.*') ? PublicCommerce::ordersUrl($user) : null,
+            'portalLearningUrl' => fn () => $user instanceof User && $request->is('portal', 'portal/*') && Route::has('portal.learning.index') && app(ClientLearning::class)->available($user) ? route('portal.learning.index', [], false) : null,
             'mediaSlots' => fn (): array => PublicSiteSlots::toProps(),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'people' => fn () => $currentOrganization ? PeopleDirectory::for($currentOrganization['id']) : [],

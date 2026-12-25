@@ -10,8 +10,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Modules\Access\Actions\BootstrapOrganization;
+use Modules\Learning\Actions\ChangeLearningGrant;
 use Modules\Learning\Actions\CreateCurriculumNode;
+use Modules\Learning\Actions\CreateLearningOffering;
+use Modules\Learning\Actions\DecideLearningRegistration;
+use Modules\Learning\Actions\OpenLearningOffering;
 use Modules\Learning\Actions\PublishCurriculumRelease;
+use Modules\Learning\Actions\RequestLearningRegistration;
 use Modules\Learning\Actions\ReviewCurriculumTranslation;
 use Modules\Learning\Actions\SaveCurriculumTranslation;
 use Tests\TestCase;
@@ -70,6 +75,22 @@ final class LearningMediaTest extends TestCase
         expect(DB::table('media_attachments')->where('mediable_type', 'learning_curriculum_translation')->where('mediable_id', $saved->id)->count())->toBe(0)
             ->and($release->fresh()->snapshot[3]['translations']['en']['content']['native_resources'][0])->toBe($resource)
             ->and(DB::table('media_attachments')->where('mediable_type', 'learning_curriculum_release')->where('mediable_id', $release->id)->count())->toBe(1);
+        $offering = app(CreateLearningOffering::class)->handle($org, $actor, $release->id, $root->id, 'en', 'self_paced', null, null, null);
+        app(OpenLearningOffering::class)->handle($org, $actor, $offering->id);
+        $learner = User::factory()->create();
+        $registration = app(RequestLearningRegistration::class)->handle($learner, $offering->public_key);
+        $grant = app(DecideLearningRegistration::class)->handle($org, $actor, $registration->id, 'approve', null);
+        $url = '/portal/learning/'.$grant->id.'/lessons/'.$node->id.'/resources/0?locale=en';
+        $this->actingAs($learner)->get('/media/items/'.$item->id.'/download')->assertNotFound();
+        $response = $this->get($url)->assertOk()->assertDownload('practice.png');
+        expect(strlen($response->streamedContent()))->toBeGreaterThan(0);
+        $this->get('/portal/learning/'.$grant->id.'/lessons/'.$node->id.'/resources/1?locale=en')->assertNotFound();
+        $this->actingAs(User::factory()->create())->get($url)->assertNotFound();
+        $pendingStream = $this->actingAs($learner)->get($url)->assertOk();
+        app(ChangeLearningGrant::class)->handle($org, $actor, $grant->id, 'suspend', 'Pause');
+        expect($pendingStream->streamedContent())->toBe('');
+        $this->get($url)->assertNotFound();
+
     }
 
     public function test_only_access_administrator_can_provision_learning_media(): void

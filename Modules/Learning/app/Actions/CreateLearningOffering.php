@@ -30,20 +30,20 @@ final readonly class CreateLearningOffering
                 $this->authority->invalid('course', 'Choose a course or programme in this release.');
             }
             $descendants = [$nodeId => true];
-            $hasLesson = false;
+            $lessonCount = 0;
             foreach ($release->snapshot as $entry) {
                 if ($entry['parent_id'] !== null && isset($descendants[$entry['parent_id']])) {
                     $descendants[$entry['id']] = true;
-                    $hasLesson = $hasLesson || $entry['kind'] === 'lesson';
+                    $lessonCount += $entry['kind'] === 'lesson' ? 1 : 0;
                 }
             }
-            if (! $hasLesson) {
+            if ($lessonCount === 0) {
                 $this->authority->invalid('course', 'Choose a course or programme with a lesson.');
             }
             if (! in_array($mode, ['self_paced', 'cohort'], true) || ($capacity !== null && ($capacity < 1 || $capacity > 10000)) || ($starts !== null && $ends !== null && $starts >= $ends) || ($ends !== null && $ends <= now()) || ($mode === 'cohort' && ($capacity === null || $starts === null || $ends === null))) {
                 $this->authority->invalid('offering', 'Set a valid mode, capacity and access period.');
             }
-            $offering = LearningOffering::query()->create(['organization_id' => $organization->id, 'release_id' => $release->id, 'course_node_id' => $nodeId, 'public_key' => (string) Str::ulid(), 'locale' => $locale, 'title' => $selected['translations'][$locale]['title'], 'mode' => $mode, 'state' => 'draft', 'capacity' => $capacity, 'starts_at' => $starts, 'ends_at' => $ends]);
+            $offering = LearningOffering::query()->create(['organization_id' => $organization->id, 'release_id' => $release->id, 'course_node_id' => $nodeId, 'public_key' => (string) Str::ulid(), 'locale' => $locale, 'title' => $selected['translations'][$locale]['title'], 'mode' => $mode, 'state' => 'draft', 'lesson_count' => $lessonCount, 'capacity' => $capacity, 'starts_at' => $starts, 'ends_at' => $ends]);
             $this->audit->record($organization, $actor, 'learning.offering_created', 'learning_offering', $offering->id, ['release_id' => $releaseId]);
 
             return $offering;

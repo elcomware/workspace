@@ -1,0 +1,34 @@
+<?php
+
+namespace App\Contracts\Learning;
+
+use App\Models\User;
+use Symfony\Component\HttpFoundation\Response;
+
+final class NullClientLearning implements ClientLearning
+{
+    public function available(User $user): bool
+    {
+        return false;
+    }
+
+    public function page(User $user, int $page): array
+    {
+        return ['rows' => [], 'total' => 0, 'page' => 1, 'lastPage' => 1];
+    }
+
+    public function course(User $user, int $grantId, ?int $nodeId, ?string $locale): ?array
+    {
+        return null;
+    }
+
+    public function complete(User $user, int $grantId, int $nodeId, ?string $locale): bool
+    {
+        return false;
+    }
+
+    public function download(User $user, int $grantId, int $nodeId, string $locale, int $resource): ?Response
+    {
+        return null;
+    }
+}
