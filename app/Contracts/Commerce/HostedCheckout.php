@@ -21,6 +21,9 @@ interface HostedCheckout
     /** Use the provider identity from the stored attempt, not from browser or notification input. */
     public function confirm(CheckoutRequest $request, CheckoutIdentity $identity): CheckoutStatus;
 
+    /** Authoritative exact checked facts; completed requires identifiable full capture evidence, never inferred time. */
+    public function confirmEvidence(CheckoutRequest $request, CheckoutIdentity $identity): CheckoutConfirmation;
+
     /**
      * Return only a provider-checked trigger to look up an already stored attempt and confirm.
      * This never authorises a payment or a new attempt.

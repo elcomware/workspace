@@ -8,12 +8,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Finance\Actions\LinkAcceptedOrderInvoice;
-use Tests\Support\Commerce\OrderBillingFixture;
+use Modules\Finance\Services\OrderDisputeCases;
+use Modules\Finance\Services\OrderRefundReservations;
+use Tests\Support\Commerce\ManualRefundFixture;
 use Tests\TestCase;
 
 final class OrderDisputeReviewScreenTest extends TestCase
 {
-    use OrderBillingFixture, RefreshDatabase;
+    use ManualRefundFixture, RefreshDatabase;
 
     public function test_empty_register_is_metadata_only_and_requires_finance_permission(): void
     {
@@ -73,5 +75,62 @@ final class OrderDisputeReviewScreenTest extends TestCase
             ->where('counts.dismissed', 1)->where('counts.continued', 1));
         expect(DB::table('payments')->count())->toBe(0)
             ->and(DB::table('journal_entries')->count())->toBe(0);
+    }
+
+    public function test_continued_case_release_screen_requires_independent_review_and_opaque_witness(): void
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Exact continued release requires PostgreSQL.');
+        }
+        $this->withoutVite();
+        [$org, $actor, $order, $invoice, $reviewer] = $this->fixture('dispute-release-ui');
+        $this->freezeReviewedFixture($org, $actor, $order, $invoice, $reviewer);
+        app(LinkAcceptedOrderInvoice::class)->handle($org, $actor, $order->orderId, $invoice->id);
+        $service = app(OrderDisputeCases::class);
+        $case = $service->submit($org, $actor, $order->orderId, $reviewer->id, (string) Str::uuid(), 'dispute', 'source_discrepancy');
+        $service->decide($org, $reviewer, $case->id, $case->binding, 'continue_hold');
+        $base = "/work/{$org->slug}/finance/order-disputes";
+        $url = $base."/{$case->id}/release";
+        $this->actingAs($actor->user)->get($base.'?open='.$case->id)->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('selected.status', 'continued')->where('selected.release.canRequest', true)->where('selected.release.latest', null));
+        $this->getJson($url.'/options')->assertOk()->assertJsonPath('reviewers.0.id', $reviewer->id)->assertJsonMissingPath('binding');
+        $input = ['request_id' => (string) Str::uuid(), 'reviewer_id' => $reviewer->id, 'reason' => 'evidence_reconciled'];
+        $this->postJson($url, [...$input, 'amount' => '1'])->assertUnprocessable();
+        $id = $this->postJson($url, $input)->assertCreated()->json('id');
+        $this->get($base.'?open='.$case->id)->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('selected.release.latest.status', 'pending')->where('selected.release.canRequest', false)
+            ->where('selected.release.latest.canReview', false)->missing('selected.release.latest.reason')->missing('selected.release.latest.binding'));
+        $reviewUrl = $base."/releases/{$id}";
+        $this->getJson($reviewUrl.'/review')->assertNotFound();
+        $this->actingAs($reviewer->user)->getJson($reviewUrl.'/review')->assertOk()
+            ->assertJsonPath('reason', 'evidence_reconciled')->assertJsonPath('canApprove', true)->assertJsonMissingPath('binding')
+            ->assertJsonMissingPath('case_binding');
+        $handle = session()->get('finance.dispute_release_review')['handle'];
+        $this->postJson($reviewUrl.'/decision', ['review' => str_repeat('x', 40), 'outcome' => 'approved'])->assertUnprocessable();
+        $this->postJson($reviewUrl.'/decision', ['review' => $handle, 'outcome' => 'approved'])->assertOk()->assertJsonPath('outcome', 'approved');
+        $this->get($base.'?open='.$case->id)->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('selected.status', 'released')->where('selected.activeHolds', 0)->where('selected.release.latest.status', 'approved')->where('counts.released', 1));
+        expect(DB::table('payments')->count())->toBe(0)->and(DB::table('journal_entries')->count())->toBe(0);
+    }
+
+    public function test_active_refund_reservation_blocks_release_action_and_approval_in_staff_screen(): void
+    {
+        [$org, $actor, $reviewer, $order, , $case, $receipt] = $this->refundFixture('dispute-release-ui-refund-guard');
+        $this->withoutVite();
+        $service = app(OrderDisputeCases::class);
+        $release = $service->requestRelease($org, $actor, $case->id, $reviewer->id, (string) Str::uuid(), 'evidence_reconciled');
+        app(OrderRefundReservations::class)->submit($org, $actor, $case->id, $receipt->id, '100', '600', $reviewer->id, (string) Str::uuid());
+        $base = "/work/{$org->slug}/finance/order-disputes";
+        $url = $base."/{$case->id}/release";
+        $this->actingAs($actor->user)->get($base.'?open='.$case->id)->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('selected.release.available', false)->where('selected.release.canRequest', false)->where('selected.release.latest.status', 'pending'));
+        $this->getJson($url.'/options')->assertUnprocessable();
+        $this->postJson($url, ['request_id' => (string) Str::uuid(), 'reviewer_id' => $reviewer->id, 'reason' => 'evidence_reconciled'])->assertUnprocessable();
+        $reviewUrl = $base."/releases/{$release->id}";
+        $handle = $this->actingAs($reviewer->user)->getJson($reviewUrl.'/review')->assertOk()->assertJsonPath('canApprove', false)->json('reviewHandle');
+        $this->postJson($reviewUrl.'/decision', ['review' => $handle, 'outcome' => 'approved'])->assertUnprocessable();
+        $this->postJson($reviewUrl.'/decision', ['review' => $handle, 'outcome' => 'rejected'])->assertOk()->assertJsonPath('outcome', 'rejected');
+        expect(app(OrderAccessHolds::class)->active($org->id, $order->orderId)?->activeCount)->toBe(1)
+            ->and(DB::table('order_dispute_release_decisions')->where('outcome', 'approved')->count())->toBe(0);
     }
 }

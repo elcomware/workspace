@@ -9,19 +9,23 @@ use App\Models\Membership;
 use App\Models\Organization;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Modules\Finance\Services\OrderDisputeCases;
 use Modules\Finance\Services\OrderDisputeRegister;
+use Modules\Finance\Services\OrderDisputeReleaseRegister;
 use Symfony\Component\HttpFoundation\Response;
 
 final class OrderDisputeReviewController
 {
     private const REVIEW_KEY = 'finance.dispute_review';
 
-    public function __construct(private readonly AccessControl $access, private readonly Approvals $approvals, private readonly OrderDisputeRegister $register, private readonly OrderDisputeCases $cases, private readonly OrderAccessHolds $holds) {}
+    private const RELEASE_REVIEW_KEY = 'finance.dispute_release_review';
+
+    public function __construct(private readonly AccessControl $access, private readonly Approvals $approvals, private readonly OrderDisputeRegister $register, private readonly OrderDisputeCases $cases, private readonly OrderAccessHolds $holds, private readonly OrderDisputeReleaseRegister $releases) {}
 
     public function index(Request $request, Organization $organization): Response
     {
@@ -102,6 +106,65 @@ final class OrderDisputeReviewController
                 throw ValidationException::withMessages(['review' => __('commerce-dispute.unavailable')]);
             }
             $decision = $this->cases->decide($organization, $actor, $case, $witness['binding'], $data['outcome']);
+
+            return ['outcome' => $decision->outcome];
+        });
+    }
+
+    public function releaseOptions(Request $request, Organization $organization, int $case): JsonResponse
+    {
+        return $this->respond(function () use ($request, $organization, $case): array {
+            $actor = $this->manager($request, $organization);
+
+            return ['reviewers' => $this->releases->reviewers($organization, $actor, $case)];
+        });
+    }
+
+    public function releaseStore(Request $request, Organization $organization, int $case): JsonResponse
+    {
+        return $this->respond(function () use ($request, $organization, $case): array {
+            $actor = $this->manager($request, $organization);
+            $data = $this->validate($request, ['request_id' => ['required', 'uuid:4'], 'reviewer_id' => ['required', 'integer', 'min:1'],
+                'reason' => ['required', 'in:evidence_reconciled,dispute_resolved,duplicate_resolved'], 'amount' => ['prohibited'], 'outcome' => ['prohibited']]);
+
+            return DB::transaction(function () use ($organization, $actor, $case, $data): array {
+                $this->releases->reviewers($organization, $actor, $case);
+                $release = $this->cases->requestRelease($organization, $actor, $case, (int) $data['reviewer_id'], $data['request_id'], $data['reason']);
+
+                return ['id' => $release->id];
+            });
+        }, 201);
+    }
+
+    public function releaseReview(Request $request, Organization $organization, int $release): JsonResponse
+    {
+        return $this->respond(function () use ($request, $organization, $release): array {
+            $actor = $this->manager($request, $organization);
+            abort_if(config('session.driver') === 'cookie', 503);
+            $record = $this->cases->reviewRelease($organization, $actor, $release);
+            $handle = Str::random(40);
+            $request->session()->put(self::RELEASE_REVIEW_KEY, ['organization' => $organization->id, 'reviewer' => $actor->id, 'release' => $record->id,
+                'handle' => $handle, 'binding' => $record->binding, 'expires' => now()->getTimestamp() + 900]);
+
+            return ['reviewHandle' => $handle, 'reason' => $record->reason_code, 'observedState' => $record->observed_billing_state,
+                'observedReceived' => $record->observed_verified_received, 'observedRemaining' => $record->observed_remaining,
+                'expires' => $record->expires_at->toISOString(), 'canApprove' => $this->releases->available($organization, $record->case_id)];
+        });
+    }
+
+    public function releaseDecide(Request $request, Organization $organization, int $release): JsonResponse
+    {
+        return $this->respond(function () use ($request, $organization, $release): array {
+            $actor = $this->manager($request, $organization);
+            abort_if(config('session.driver') === 'cookie', 503);
+            $data = $this->validate($request, ['review' => ['required', 'alpha_num:ascii', 'size:40'], 'outcome' => ['required', 'in:approved,rejected'], 'amount' => ['prohibited']]);
+            $witness = $request->session()->get(self::RELEASE_REVIEW_KEY);
+            if (! is_array($witness) || ($witness['organization'] ?? null) !== $organization->id || ($witness['reviewer'] ?? null) !== $actor->id
+                || ($witness['release'] ?? null) !== $release || ! is_string($witness['handle'] ?? null) || ! hash_equals($witness['handle'], $data['review'])
+                || ! is_string($witness['binding'] ?? null) || ! is_int($witness['expires'] ?? null) || $witness['expires'] <= now()->getTimestamp()) {
+                throw ValidationException::withMessages(['review' => __('commerce-dispute.unavailable')]);
+            }
+            $decision = $this->cases->decideRelease($organization, $actor, $release, $witness['binding'], $data['outcome']);
 
             return ['outcome' => $decision->outcome];
         });

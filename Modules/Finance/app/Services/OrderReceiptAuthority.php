@@ -19,7 +19,7 @@ use Modules\Finance\Models\VerifiedReceipt;
 /** Exact protected manual-payer association; a matched amount alone is not enough. */
 final class OrderReceiptAuthority
 {
-    public function __construct(private readonly Approvals $approvals, private readonly HostedCheckoutInFlight $checkout) {}
+    public function __construct(private readonly Approvals $approvals, private readonly HostedCheckoutInFlight $checkout, private readonly ProviderCaptureSettlementEvidence $provider) {}
 
     public static function reviewBinding(OrderReceiptReview $review): string
     {
@@ -184,6 +184,14 @@ final class OrderReceiptAuthority
             $received = bcadd($received, $receipt->amount, 4);
         }
 
+        $provider = $this->provider->forInvoice($invoice, $orderId);
+        if ($provider === null) {
+            return null;
+        }
+        foreach ($provider as $receipt) {
+            $received = bcadd($received, $receipt->amount, 4);
+        }
+
         return $received;
     }
 
@@ -198,6 +206,15 @@ final class OrderReceiptAuthority
             return null;
         }
         $allocations = $invoice->allocations()->where('organization_id', $invoice->organization_id)->with('payment')->limit(101)->get();
+        $provider = $this->provider->forInvoice($invoice, $orderId);
+        if ($provider === null) {
+            return null;
+        }
+        $providerIds = array_map(fn (VerifiedProviderReceiptEvidence $receipt): int => $receipt->paymentId, $provider);
+        if ($allocations->count() > 100 || count($providerIds) !== $allocations->filter(fn ($allocation) => in_array($allocation->payment_id, $providerIds, true))->count()) {
+            return null;
+        }
+        $allocations = $allocations->reject(fn ($allocation) => in_array($allocation->payment_id, $providerIds, true))->values();
         $verified = VerifiedReceipt::query()->where('organization_id', $invoice->organization_id)->where('invoice_id', $invoice->id)
             ->limit(101)->get()->keyBy('payment_id');
         $reviews = OrderReceiptReview::query()->where('organization_id', $invoice->organization_id)->where('order_id', $orderId)

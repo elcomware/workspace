@@ -29,6 +29,11 @@ final class NullHostedCheckout implements HostedCheckout
         throw new CheckoutUnavailable('Hosted checkout is not available.');
     }
 
+    public function confirmEvidence(CheckoutRequest $request, CheckoutIdentity $identity): CheckoutConfirmation
+    {
+        throw new CheckoutUnavailable('Hosted checkout is not available.');
+    }
+
     public function notificationIdentity(array $payload): ?CheckoutIdentity
     {
         return null;
