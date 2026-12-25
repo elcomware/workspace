@@ -96,3 +96,19 @@ it('enforces the composite tenant parent constraint in the database', function (
         'source_locale' => 'en', 'position' => 1, 'created_at' => now(), 'updated_at' => now(),
     ]))->toThrow(QueryException::class);
 });
+
+it('refuses a child that would make the shared curriculum exceed its bounded display and release size', function (): void {
+    [$org,$actor] = learningFixture('learning-bounded');
+    $create = app(CreateCurriculumNode::class);
+    $programme = $create->handle($org, $actor, null, 'programme', 'en');
+    $rows = [];
+    for ($i = 1; $i < 500; $i++) {
+        $rows[] = ['organization_id' => $org->id, 'parent_id' => $programme->id, 'kind' => 'course', 'source_locale' => 'en', 'position' => $i, 'created_at' => now(), 'updated_at' => now()];
+    }
+    foreach (array_chunk($rows, 50) as $chunk) {
+        DB::table('learning_curriculum_nodes')->insert($chunk);
+    }
+    $course = DB::table('learning_curriculum_nodes')->where('organization_id', $org->id)->where('kind', 'course')->value('id');
+    expect(fn () => $create->handle($org, $actor, (int) $course, 'module', 'en'))->toThrow(ValidationException::class);
+    expect(DB::table('learning_curriculum_nodes')->where('organization_id', $org->id)->count())->toBe(500);
+});

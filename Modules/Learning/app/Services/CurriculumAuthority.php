@@ -18,9 +18,9 @@ final readonly class CurriculumAuthority
 
     public function lock(Organization $organization, Membership $actor): Membership
     {
-        // Separate explicit learning permission may be delegated later; the existing
-        // access administrator is the initial authoring authority.
-        $verified = $this->access->lockGlobalPermission($organization, $actor, 'access.manage');
+        // Only an explicit curriculum administration permission (or the existing
+        // global access administrator) is an authoring authority.
+        $verified = $this->access->lockGlobalPermission($organization, $actor, 'learning.manage');
         Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail();
 
         return $verified;
