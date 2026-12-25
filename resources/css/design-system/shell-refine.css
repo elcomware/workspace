@@ -385,3 +385,93 @@ html:not([data-theme='light']) .ws-logo .ws-brand img {
         white-space: nowrap;
     }
 }
+
+/* A primary destination may own children while remaining a normal link. */
+html .ws-root .ws-group[data-landing='true'],
+html .ws-root .ws-group[data-landing='true'] + .ws-group[data-grouped='false'] {
+    margin-top: 0;
+    padding-top: 0;
+    box-shadow: none;
+}
+.ws-group-landing {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.15rem;
+    min-width: 0;
+}
+.ws-group-landing > a {
+    min-width: 0;
+}
+html .ws-root .ws-group-disclosure {
+    width: 2.25rem;
+    min-height: 2.25rem;
+    padding: 0;
+    justify-content: center;
+    border-radius: var(--r-sm);
+}
+.ws-group-disclosure:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+.ws-crumb {
+    min-width: 0;
+}
+.ws-crumb > strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+}
+.ws-mobile-return {
+    display: none;
+}
+@media (min-width: 961px) {
+    .ws-compact .ws-group-landing {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (min-width: 761px) and (max-width: 1200px) {
+    .ws-crumb[data-nested='true'] > [data-parent='true'] {
+        display: inline;
+    }
+}
+@media (max-width: 760px) {
+    .ws-mobile-return {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        font-size: var(--fs-sm);
+        min-width: 0;
+    }
+    .ws-mobile-return > a {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        color: var(--accent);
+        min-height: 2.75rem;
+    }
+}
+
+@media (pointer: coarse) {
+    html .ws-root .ws-group-disclosure {
+        width: 44px;
+        min-height: 44px;
+    }
+    html .ws-root .ws-group-landing > a {
+        min-height: 44px;
+    }
+}
+
+@media (max-width: 760px) {
+    /* The compact return trail already names the page. Keep its semantic H1
+       available without drawing a second visible title. */
+    html .ws-root .ws-heading-represented {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}

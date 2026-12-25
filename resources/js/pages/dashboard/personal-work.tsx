@@ -462,26 +462,6 @@ export function PersonalWork({
     return (
         <div className="pw-work" data-workspace="delivery">
             <div className="pw-toolbar pw-page-actions">
-                <Link
-                    className="v-button v-secondary v-size-md"
-                    href={calendarHref}
-                >
-                    <CalendarDays size={16} />
-                    {t('Calendar')}
-                </Link>
-                {tab === 'personal' && (
-                    <Link
-                        href={
-                            '/work/' +
-                            panel.organization.slug +
-                            '/strategy/contributions?view=mine'
-                        }
-                        className="v-button v-secondary v-size-md"
-                    >
-                        <Target size={16} />
-                        {t('My objectives')}
-                    </Link>
-                )}
                 {tab === 'personal' && (
                     <Button variant="primary" onClick={() => setForm('new')}>
                         <Plus size={16} />

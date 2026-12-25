@@ -46,6 +46,9 @@ import {
     Wrench,
 } from 'lucide-react';
 import { dashboard } from '@/routes';
+import { calendar } from '@/routes/delivery/my-work';
+import { index as contributions } from '@/routes/strategy/contributions';
+import { scopedReturnHref, type WorkspaceCrumb } from './navigation-context';
 import { index as media } from '@/routes/media';
 import type { WorkspaceContext } from '@/types/global';
 import type {
@@ -65,6 +68,7 @@ function buildSections(
     canManageClientSpaces: boolean,
     canReadFinance: boolean,
     canViewProcessHealth: boolean,
+    canOverseeContributions: boolean,
     url: string,
 ): NavSection[] {
     const work = (module: string, view?: string) =>
@@ -101,12 +105,68 @@ function buildSections(
                     href: work('integrations', 'ecosystem'),
                     icon: Network,
                 },
-                {
-                    key: 'mine',
-                    label: t('My work'),
-                    href: `${dashboard.url()}?view=mine`,
-                    icon: ListChecks,
-                },
+            ],
+        },
+        ...(org
+            ? [
+                  {
+                      name: t('My work'),
+                      icon: ListChecks,
+                      landing: {
+                          key: 'mine',
+                          label: t('My work'),
+                          href: dashboard.url({
+                              query: { view: 'mine', organization: org },
+                          }),
+                          icon: ListChecks,
+                      },
+                      links: [
+                          {
+                              key: 'my-tasks',
+                              label: t('Tasks'),
+                              icon: ClipboardCheck,
+                              href: dashboard.url({
+                                  query: {
+                                      view: 'mine',
+                                      organization: org,
+                                      work_tab: 'personal',
+                                  },
+                              }),
+                          },
+                          {
+                              key: 'my-calendar',
+                              label: t('Calendar'),
+                              icon: CalendarDays,
+                              href: calendar.url(org),
+                          },
+                          {
+                              key: 'my-objectives',
+                              label: t('My objectives'),
+                              icon: Target,
+                              href: contributions.url(org, {
+                                  query: { view: 'mine', source: 'my-work' },
+                              }),
+                              ownHeading: true,
+                          },
+                      ],
+                  },
+              ]
+            : [
+                  {
+                      name: '',
+                      links: [
+                          {
+                              key: 'mine',
+                              label: t('My work'),
+                              href: dashboard.url({ query: { view: 'mine' } }),
+                              icon: ListChecks,
+                          },
+                      ],
+                  },
+              ]),
+        {
+            name: '',
+            links: [
                 {
                     key: 'inbox',
                     badge: unread,
@@ -127,6 +187,19 @@ function buildSections(
                     href: work('strategy'),
                     icon: Target,
                 },
+                ...(org && canOverseeContributions
+                    ? [
+                          {
+                              key: 'contributions',
+                              label: t('Contributions'),
+                              href: contributions.url(org, {
+                                  query: { view: 'all' },
+                              }),
+                              icon: ClipboardCheck,
+                              ownHeading: true,
+                          },
+                      ]
+                    : []),
                 {
                     key: 'units',
                     label: t('Business units'),
@@ -555,14 +628,52 @@ export function staffNavigation(
         workspace.navigation?.canManageClientSpaces ?? false,
         workspace.navigation?.canReadFinance ?? false,
         workspace.navigation?.canViewProcessHealth ?? false,
+        workspace.navigation?.canOverseeContributions ?? false,
         url,
     ).filter((section) => section.links.length > 0);
     if (!org)
         for (const section of sections)
             for (const link of section.links)
                 if (link.href === '/work') link.exactOnly = true;
+    let contextTrail: WorkspaceCrumb[] | undefined;
+    if (org) {
+        const [path, query = ''] = url.split('#')[0].split('?');
+        const strategy = `/work/${org.slug}/strategy`;
+        const prefix = strategy + '/b4w/company/';
+        const match = path.startsWith(prefix)
+            ? /^([1-9][0-9]{0,17})(\/rules)?$/.exec(path.slice(prefix.length))
+            : null;
+        if (match) {
+            const allowed = {
+                year: (value: string) =>
+                    /^(?:19[0-9]{2}|20[0-9]{2}|2100)$/.test(value),
+            };
+            const scorecard = prefix + match[1];
+            contextTrail = [
+                {
+                    title: t('Strategy'),
+                    href: scopedReturnHref(
+                        `${strategy}?plan=${match[1]}`,
+                        `${strategy}?${query}`,
+                        allowed,
+                    ),
+                },
+                {
+                    title: t('B4W company scorecard'),
+                    href: scopedReturnHref(
+                        scorecard,
+                        `${scorecard}?${query}`,
+                        allowed,
+                    ),
+                },
+                ...(match[2] ? [{ title: t('Edit measurement rules') }] : []),
+            ];
+        }
+    }
     return {
         home: dashboard.url(),
+        organizationSlug: org?.slug,
+        contextTrail,
         label: t('Workspace'),
         brand: org?.name ?? t('Workspace'),
         role: workspace.role ?? org?.name ?? t('Workspace member'),
