@@ -1,0 +1,23 @@
+<?php
+
+namespace App\Contracts\Learning;
+
+use App\Models\User;
+use Illuminate\Container\Attributes\Bind;
+use Symfony\Component\HttpFoundation\Response;
+
+#[Bind(NullClientLearning::class)]
+interface ClientLearning
+{
+    public function available(User $user): bool;
+
+    /** @return array<string,mixed> */
+    public function page(User $user, int $page): array;
+
+    /** @return array<string,mixed>|null */
+    public function course(User $user, int $grantId, ?int $nodeId, ?string $locale): ?array;
+
+    public function complete(User $user, int $grantId, int $nodeId, ?string $locale): bool;
+
+    public function download(User $user, int $grantId, int $nodeId, string $locale, int $resource): ?Response;
+}

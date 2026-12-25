@@ -1,7 +1,7 @@
 import { useT, msg } from '@/lib/i18n';
 import '../../css/portal.css';
 import { type Formatter } from '@/lib/format';
-import { Head } from '@inertiajs/react';
+import { Head, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import {
     FolderKanban,
@@ -15,6 +15,7 @@ import {
     Download,
     FilePenLine,
     Check,
+    GraduationCap,
 } from 'lucide-react';
 import { WorkspaceShell } from '@/components/workspace/workspace-shell';
 import type { WorkspaceNavigation } from '@/components/workspace/navigation';
@@ -78,6 +79,7 @@ export function ClientShell({
     counts = {},
     preview,
     commerceOrdersUrl,
+    learningUrl,
 }: {
     title: string;
     children: ReactNode;
@@ -86,9 +88,24 @@ export function ClientShell({
     counts?: Record<string, number>;
     preview?: StaffPreview;
     commerceOrdersUrl?: string | null;
+    learningUrl?: string | null;
 }) {
     const { t } = useT();
-    const current = projects.find((p) => p.url === project) ?? projects[0];
+    const portalProps = usePage<{
+        portalLearningUrl?: string | null;
+        portalProjectLinks?: ProjectLink[];
+        portalCommerceOrdersUrl?: string | null;
+    }>().props;
+    const sharedLearning = portalProps.portalLearningUrl;
+    const projectLinks =
+        !preview &&
+        projects.length === 0 &&
+        portalProps.portalProjectLinks?.length
+            ? portalProps.portalProjectLinks
+            : projects;
+    const ordersUrl = commerceOrdersUrl ?? portalProps.portalCommerceOrdersUrl;
+    const current =
+        projectLinks.find((p) => p.url === project) ?? projectLinks[0];
     const navigation: WorkspaceNavigation = {
         home: preview?.back ?? '/portal',
         label: t(preview ? 'Staff preview' : 'Client portal'),
@@ -120,14 +137,28 @@ export function ClientShell({
         ],
         searchItems: preview
             ? []
-            : projects.map((p) => ({
+            : projectLinks.map((p) => ({
                   key: p.url,
                   label: p.name,
                   group: t('Projects'),
                   href: p.url,
               })),
     };
-    if (!preview && commerceOrdersUrl)
+    const myLearning = learningUrl ?? sharedLearning;
+    if (!preview && myLearning)
+        navigation.sections.push({
+            name: t('Learning'),
+            links: [
+                {
+                    key: 'client-learning',
+                    label: t('My learning'),
+                    icon: GraduationCap,
+                    href: myLearning,
+                    ownHeading: true,
+                },
+            ],
+        });
+    if (!preview && ordersUrl)
         navigation.sections.push({
             name: t('Purchases'),
             links: [
@@ -135,7 +166,7 @@ export function ClientShell({
                     key: 'commerce-orders',
                     label: t('Orders'),
                     icon: ShoppingBag,
-                    href: commerceOrdersUrl,
+                    href: ordersUrl,
                     ownHeading: true,
                 },
                 {
@@ -187,10 +218,10 @@ export function ClientShell({
                     .map(link),
             },
         );
-        if (!preview && projects.length > 1)
+        if (!preview && projectLinks.length > 1)
             navigation.sections.push({
                 name: t('Your projects'),
-                links: projects.map((p) => ({
+                links: projectLinks.map((p) => ({
                     key: 'project-' + p.url,
                     label: p.name,
                     href: p.url,
@@ -204,11 +235,11 @@ export function ClientShell({
             title: t('Pending reviews'),
             active: counts.files > 0,
         };
-        if (!preview && projects.length > 1)
+        if (!preview && projectLinks.length > 1)
             navigation.switcher = {
                 label: t('Project'),
                 value: current.url,
-                options: projects.map((p) => ({
+                options: projectLinks.map((p) => ({
                     value: p.url,
                     label: p.name,
                     href: p.url,

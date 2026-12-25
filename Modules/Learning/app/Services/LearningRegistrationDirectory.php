@@ -5,12 +5,13 @@ namespace Modules\Learning\Services;
 use App\Contracts\Learning\LearningRegistrationPortal;
 use App\Models\User;
 use Modules\Learning\Actions\RequestLearningRegistration;
+use Modules\Learning\Models\LearningGrant;
 use Modules\Learning\Models\LearningOffering;
 use Modules\Learning\Models\LearningRegistration;
 
 final readonly class LearningRegistrationDirectory implements LearningRegistrationPortal
 {
-    public function __construct(private RequestLearningRegistration $registrations) {}
+    public function __construct(private RequestLearningRegistration $registrations, private LearnerAccess $access) {}
 
     public function offering(User $user, string $key): ?array
     {
@@ -26,7 +27,10 @@ final readonly class LearningRegistrationDirectory implements LearningRegistrati
             return null;
         }
 
-        return ['title' => $offering->title, 'locale' => $offering->locale, 'mode' => $offering->mode, 'startsAt' => $offering->starts_at?->toIso8601String(), 'endsAt' => $offering->ends_at?->toIso8601String(), 'registrationState' => $registration?->state, 'key' => $offering->public_key];
+        $grant = $registration?->state === 'approved' ? LearningGrant::query()->where('organization_id', $offering->organization_id)->where('registration_id', $registration->id)->where('user_id', $user->id)->first() : null;
+        $active = $grant === null ? null : $this->access->active($user, $grant->id);
+
+        return ['grantId' => $active?->id, 'title' => $offering->title, 'locale' => $offering->locale, 'mode' => $offering->mode, 'startsAt' => $offering->starts_at?->toIso8601String(), 'endsAt' => $offering->ends_at?->toIso8601String(), 'registrationState' => $registration?->state, 'key' => $offering->public_key];
     }
 
     public function request(User $user, string $key): bool

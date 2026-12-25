@@ -11,6 +11,7 @@ import {
     CircleCheck,
     FileCheck2,
     FolderKanban,
+    GraduationCap,
     LifeBuoy,
     ListChecks,
     MessageSquare,
@@ -523,9 +524,19 @@ function Access({ projects }: { projects: Shared[] }) {
 export default function Home({
     projects,
     commerceOrdersUrl,
+    learning = [],
 }: {
     projects: Shared[];
     commerceOrdersUrl?: string | null;
+    learning?: {
+        id: number;
+        title: string;
+        state: string;
+        grantId: number | null;
+        registrationKey: string;
+        lessonCount: number | null;
+        completedLessons: number | null;
+    }[];
 }) {
     const { t, tc, locale } = useT();
     const formatter = useFormat();
@@ -599,7 +610,13 @@ export default function Home({
         >
             <div className="db-root client-dashboard client-home">
                 <div className="db-row db-title">
-                    <h1>{t('Project dashboard')}</h1>
+                    <h1>
+                        {t(
+                            learning.length
+                                ? 'Client dashboard'
+                                : 'Project dashboard',
+                        )}
+                    </h1>
                     {target && (
                         <div className="db-actions">
                             {projects.length > 1 && (
@@ -624,28 +641,78 @@ export default function Home({
                         </div>
                     )}
                 </div>
-                {!projects.length || !target ? (
+                {learning.length > 0 && (
                     <section className="vz-card">
-                        <div className="vz-head">
-                            <h2>{t('No projects shared yet')}</h2>
+                        <header className="vz-head">
+                            <h2>
+                                <GraduationCap size={18} /> {t('My learning')}
+                            </h2>
+                            <Link className="vz-link" href="/portal/learning">
+                                {t('View all')} <ChevronRight size={15} />
+                            </Link>
+                        </header>
+                        <div className="dpx-rows">
+                            {learning.map((row) => (
+                                <Link
+                                    key={row.id}
+                                    className="dpx-item"
+                                    href={
+                                        row.grantId
+                                            ? '/portal/learning/' + row.grantId
+                                            : '/portal/learning/register/' +
+                                              row.registrationKey
+                                    }
+                                >
+                                    <span className="dpx-icon">
+                                        <GraduationCap size={16} />
+                                    </span>
+                                    <span className="dpx-text">
+                                        <strong>{row.title}</strong>
+                                        <small>
+                                            {row.completedLessons !== null &&
+                                            row.lessonCount !== null
+                                                ? row.completedLessons +
+                                                  ' / ' +
+                                                  row.lessonCount +
+                                                  ' ' +
+                                                  t('Lessons completed')
+                                                : t(
+                                                      row.grantId
+                                                          ? 'Continue learning'
+                                                          : 'Registration',
+                                                  )}
+                                        </small>
+                                    </span>
+                                    <ChevronRight size={15} />
+                                </Link>
+                            ))}
                         </div>
-                        <p className="dpx-empty">
-                            {t(
-                                'Signed in as :email. Ask your project lead to share a project with this email address or renew your access.',
-                                { email: user.email },
-                            )}
-                        </p>
-                        <Link
-                            className="vz-link"
-                            href={
-                                locale === 'fr'
-                                    ? '/fr/contact/'
-                                    : '/en/contact/'
-                            }
-                        >
-                            {t('Contact Elcomware')}
-                        </Link>
                     </section>
+                )}
+                {!projects.length || !target ? (
+                    learning.length > 0 ? null : (
+                        <section className="vz-card">
+                            <div className="vz-head">
+                                <h2>{t('No projects shared yet')}</h2>
+                            </div>
+                            <p className="dpx-empty">
+                                {t(
+                                    'Signed in as :email. Ask your project lead to share a project with this email address or renew your access.',
+                                    { email: user.email },
+                                )}
+                            </p>
+                            <Link
+                                className="vz-link"
+                                href={
+                                    locale === 'fr'
+                                        ? '/fr/contact/'
+                                        : '/en/contact/'
+                                }
+                            >
+                                {t('Contact Elcomware')}
+                            </Link>
+                        </section>
+                    )
                 ) : (
                     <div
                         className="db-layout"

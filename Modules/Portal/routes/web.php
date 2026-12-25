@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\Portal\Http\Controllers\ClientLearningController;
 use Modules\Portal\Http\Controllers\CommerceCheckoutController;
 use Modules\Portal\Http\Controllers\CommerceDownloadsController;
 use Modules\Portal\Http\Controllers\CommerceGenerationsController;
@@ -71,6 +72,13 @@ Route::middleware(['auth', 'verified'])->prefix('/portal/commerce')->name('porta
 Route::middleware(['auth', 'verified'])->prefix('/portal/learning/register')->name('portal.learning.registration.')->group(function (): void {
     Route::get('/{key}', [LearningRegistrationController::class, 'show'])->where('key', '[0-9A-HJKMNP-TV-Z]{26}')->middleware('throttle:30,1')->name('show');
     Route::post('/{key}', [LearningRegistrationController::class, 'store'])->where('key', '[0-9A-HJKMNP-TV-Z]{26}')->middleware('throttle:10,1')->name('store');
+});
+
+Route::middleware(['auth', 'verified'])->prefix('/portal/learning')->name('portal.learning.')->group(function (): void {
+    Route::get('/', [ClientLearningController::class, 'index'])->name('index');
+    Route::get('/{grant}', [ClientLearningController::class, 'show'])->whereNumber('grant')->name('course');
+    Route::post('/{grant}/lessons/{node}/complete', [ClientLearningController::class, 'complete'])->whereNumber(['grant', 'node'])->middleware('throttle:30,1')->name('complete');
+    Route::get('/{grant}/lessons/{node}/resources/{resource}', [ClientLearningController::class, 'download'])->whereNumber(['grant', 'node', 'resource'])->middleware('throttle:30,1')->name('resource');
 });
 
 // External client portal (requires active PortalAccess grant, NOT org membership)

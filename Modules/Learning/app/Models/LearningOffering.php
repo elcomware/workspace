@@ -15,13 +15,14 @@ use Illuminate\Support\Carbon;
  * @property string $locale
  * @property string $mode
  * @property string $state
+ * @property int|null $lesson_count
  * @property int|null $capacity
  * @property Carbon|null $starts_at
  * @property Carbon|null $ends_at
  */
 final class LearningOffering extends Model
 {
-    protected $fillable = ['organization_id', 'release_id', 'course_node_id', 'public_key', 'locale', 'title', 'mode', 'state', 'capacity', 'starts_at', 'ends_at'];
+    protected $fillable = ['organization_id', 'release_id', 'course_node_id', 'public_key', 'locale', 'title', 'mode', 'state', 'lesson_count', 'capacity', 'starts_at', 'ends_at'];
 
     protected function casts(): array
     {
