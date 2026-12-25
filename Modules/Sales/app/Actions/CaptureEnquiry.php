@@ -43,6 +43,7 @@ final class CaptureEnquiry
      *     brief?: array<string, mixed>|null,
      *     attribution?: array<string, mixed>|null,
      *     public_submission?: array{id: string, digest: string},
+     *     fixed_request?: array{snapshot: array<string, int|string|null>, language: string},
      * }  $data
      */
     public function handle(Organization $organization, ?Membership $actor, array $data): Enquiry
@@ -126,6 +127,16 @@ final class CaptureEnquiry
 
                     return $enquiry;
                 }
+            }
+
+            if ($submission !== null && isset($data['fixed_request'])) {
+                DB::table('enquiry_fixed_requests')->insert([
+                    'organization_id' => $organization->id,
+                    'enquiry_id' => $enquiry->id,
+                    'snapshot' => json_encode($data['fixed_request']['snapshot'], JSON_THROW_ON_ERROR),
+                    'language' => $data['fixed_request']['language'],
+                    'created_at' => now(),
+                ]);
             }
 
             foreach ($data['answers'] as $answer) {

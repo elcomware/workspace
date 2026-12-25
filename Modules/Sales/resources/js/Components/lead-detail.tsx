@@ -315,7 +315,70 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                             />
                         </div>
                         <p className="sales-prose">{l.objective}</p>
-                        {!!l.requestedOffers.length && (
+                        {l.fixedRequest && (
+                            <div className="sales-request">
+                                <h3>{t('Reviewed service request')}</h3>
+                                <p>
+                                    <span>
+                                        {formatter.locale.startsWith('fr')
+                                            ? l.fixedRequest.title_fr
+                                            : l.fixedRequest.title_en}
+                                    </span>
+                                    <strong>
+                                        {formatter.money(
+                                            l.fixedRequest.total,
+                                            l.fixedRequest.currency,
+                                            l.fixedRequest.minor_units,
+                                        )}
+                                    </strong>
+                                </p>
+                                <p>
+                                    <span>{t('Before tax')}</span>
+                                    <strong>
+                                        {formatter.money(
+                                            l.fixedRequest.net,
+                                            l.fixedRequest.currency,
+                                            l.fixedRequest.minor_units,
+                                        )}
+                                    </strong>
+                                </p>
+                                <p>
+                                    <span>{t('Tax')}</span>
+                                    <strong>
+                                        {formatter.money(
+                                            l.fixedRequest.tax,
+                                            l.fixedRequest.currency,
+                                            l.fixedRequest.minor_units,
+                                        )}
+                                    </strong>
+                                </p>
+                                <details>
+                                    <summary>{t('Reviewed scope')}</summary>
+                                    <div className="sales-prose">
+                                        {formatter.locale.startsWith('fr')
+                                            ? l.fixedRequest.scope_fr
+                                            : l.fixedRequest.scope_en}
+                                    </div>
+                                </details>
+                                <details>
+                                    <summary>
+                                        {t('Reviewed terms')} ·{' '}
+                                        {l.fixedRequest.terms_version}
+                                    </summary>
+                                    <div className="sales-prose">
+                                        {formatter.locale.startsWith('fr')
+                                            ? l.fixedRequest.terms_fr
+                                            : l.fixedRequest.terms_en}
+                                    </div>
+                                </details>
+                                <p className="sales-prose">
+                                    {t(
+                                        'No payment is taken now. This is a request for review, not an accepted order.',
+                                    )}
+                                </p>
+                            </div>
+                        )}
+                        {!l.fixedRequest && !!l.requestedOffers.length && (
                             <div className="sales-request">
                                 <h3>{t('Selected offers')}</h3>
                                 {l.requestedOffers.map((o) => (

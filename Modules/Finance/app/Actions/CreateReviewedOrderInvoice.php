@@ -52,11 +52,10 @@ final class CreateReviewedOrderInvoice
             $existing = OrderInvoiceBinding::query()->where('organization_id', $org->id)->where('order_id', $orderId)->lockForUpdate()->first();
             if ($existing !== null) {
                 $invoice = Invoice::query()->where('organization_id', $org->id)->whereKey($existing->invoice_id)->lockForUpdate()->firstOrFail();
-                $fingerprint = $this->evidence->binding($order, $invoice);
                 $applied = DB::table('issued_invoice_tax_snapshots as i')
                     ->join('draft_invoice_tax_applications as a', fn ($j) => $j->on('a.organization_id', '=', 'i.organization_id')->on('a.legal_entity_id', '=', 'i.legal_entity_id')->on('a.invoice_id', '=', 'i.invoice_id')->on('a.id', '=', 'i.application_id'))
                     ->where('i.organization_id', $org->id)->where('i.invoice_id', $invoice->id)->value('a.activation_id');
-                if ($fingerprint === null || ! hash_equals($existing->binding, $fingerprint) || (int) $applied !== $activationId || $invoice->due_on->toDateString() !== $dueOn) {
+                if (! $this->evidence->matches($order, $invoice, $existing->binding) || (int) $applied !== $activationId || $invoice->due_on->toDateString() !== $dueOn) {
                     $this->invalid();
                 }
 

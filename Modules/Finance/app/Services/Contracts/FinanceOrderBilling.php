@@ -76,8 +76,7 @@ final class FinanceOrderBilling implements OrderBilling
         if ($invoice === null) {
             return null;
         }
-        $fingerprint = $this->evidence->binding($order, $invoice);
-        if ($fingerprint === null || ! hash_equals($binding->binding, $fingerprint)) {
+        if (! $this->evidence->matches($order, $invoice, $binding->binding)) {
             return null;
         }
 
