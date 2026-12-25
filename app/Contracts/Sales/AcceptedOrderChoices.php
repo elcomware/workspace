@@ -8,7 +8,7 @@ use Illuminate\Container\Attributes\Bind;
 interface AcceptedOrderChoices
 {
     /** @return list<AcceptedOrderChoice> Authorized caller, bounded accepted order search. */
-    public function options(int $organizationId, string $search): array;
+    public function options(int $organizationId, string $search, ?int $sellerId = null, ?string $currency = null): array;
 
     /**
      * Authorized caller, bounded visible page.

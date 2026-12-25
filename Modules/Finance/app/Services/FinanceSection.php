@@ -116,7 +116,7 @@ final class FinanceSection
             'assets' => $this->assets->forEntity($org, $entity->id, $request, $entity->currency),
             'periods' => $this->periods->forEntity($org, $entity->id, $entity->fiscalYearStartMonth) + ['today' => $today],
             'chart' => ['accounts' => $this->chart->accounts($organization, $entity, $today), 'asAt' => $today],
-            'invoices' => ['billing' => $this->dashboard->billing($organization, $entity, $permissions, false)],
+            'invoices' => $requestedView === 'order-income-policies' ? ['invoiceView' => 'order-income-policies'] : ['billing' => $this->dashboard->billing($organization, $entity, $permissions, false)],
             'reports' => ['reportView' => $reportView] + (in_array($reportView, ['health', 'projects', 'ratios', 'postings'], true)
                 ? ['billing' => $this->dashboard->billing($organization, $entity, $permissions, true)]
                 : []),

@@ -11,4 +11,9 @@ final class NullBuyerOrderReads implements BuyerOrderReads
     {
         return [];
     }
+
+    public function indexedForIntents(Organization $organization, User $buyer, array $intents): array
+    {
+        return [];
+    }
 }

@@ -11,12 +11,12 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
-use Inertia\Response;
 use Modules\Sales\Actions\RequestOrder;
 use Modules\Sales\Actions\ReviewOrder;
 use Modules\Sales\Models\Account;
 use Modules\Sales\Models\SalesOrder;
 use Modules\Sales\Services\OrderRegister;
+use Symfony\Component\HttpFoundation\Response;
 
 final class OrdersController
 {
@@ -27,11 +27,14 @@ final class OrdersController
         $this->actor($request, $organization);
         $request->validate(['open' => ['nullable', 'integer', 'min:1']]);
 
-        return Inertia::render('sales/orders', [
+        $response = Inertia::render('sales/orders', [
             'organization' => ['slug' => $organization->slug, 'name' => $organization->name],
             'today' => now()->toDateString(),
             ...$register->forOrganization($organization, $request->filled('open') ? $request->integer('open') : null),
-        ]);
+        ])->toResponse($request);
+        $response->headers->set('Cache-Control', 'private, no-store');
+
+        return $response;
     }
 
     public function options(Request $request, Organization $organization, PurchasableOffers $offers): JsonResponse

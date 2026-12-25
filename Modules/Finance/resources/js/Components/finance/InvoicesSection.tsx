@@ -24,6 +24,7 @@ import {
     sum,
 } from '@/components/design-system/OperationsKit';
 import {
+    BookOpenCheck,
     CircleDollarSign,
     HandCoins,
     NotebookPen,
@@ -40,6 +41,7 @@ import {
 import { router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { useFormat } from '@/lib/format';
+import { financeUrl } from './books';
 
 export function InvoicesSection({
     ctx,
@@ -359,6 +361,21 @@ export function InvoicesSection({
                                 ),
                             })}
                         </button>
+                    )}
+                    {ctx.canManage && (
+                        <Button
+                            size="sm"
+                            onClick={() =>
+                                router.visit(
+                                    financeUrl(base, entity.id, 'invoices', {
+                                        view: 'order-income-policies',
+                                    }),
+                                )
+                            }
+                        >
+                            <BookOpenCheck size={15} aria-hidden="true" />
+                            {t('Order income mappings')}
+                        </Button>
                     )}
                     {ctx.canManage && (
                         <Button

@@ -12,6 +12,7 @@ import {
     LifeBuoy,
     ReceiptText,
     ShoppingBag,
+    Download,
     Check,
 } from 'lucide-react';
 import { WorkspaceShell } from '@/components/workspace/workspace-shell';
@@ -134,6 +135,13 @@ export function ClientShell({
                     label: t('Orders'),
                     icon: ShoppingBag,
                     href: commerceOrdersUrl,
+                    ownHeading: true,
+                },
+                {
+                    key: 'commerce-downloads',
+                    label: t('Downloads'),
+                    icon: Download,
+                    href: '/portal/commerce/downloads',
                     ownHeading: true,
                 },
             ],

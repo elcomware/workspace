@@ -2,42 +2,38 @@
 
 namespace Modules\Finance\Services;
 
-use App\Contracts\Catalogue\EntitlementWindowAuthority;
 use App\Contracts\Catalogue\FulfilmentKind;
 use App\Contracts\Commerce\CheckoutBuyerWitness;
 use App\Contracts\Commerce\DigitalCapabilities;
-use App\Contracts\Sales\AcceptedDigitalOrders;
 use App\Contracts\Sales\AcceptedOrderSnapshot;
+use Modules\Finance\Models\HostedCheckoutReservation;
 
 /** Digital orders require independently reviewed access terms and current supported fulfilment before a new charge. */
 final class CheckoutDigitalPreflight
 {
-    public function __construct(private readonly AcceptedDigitalOrders $orders, private readonly EntitlementWindowAuthority $windows, private readonly DigitalCapabilities $capabilities) {}
+    public function __construct(private readonly CheckoutDigitalEvidence $digital, private readonly CheckoutFileEligibility $files, private readonly HostedCheckoutReleaseReadiness $readiness, private readonly DigitalCapabilities $capabilities) {}
 
-    /** @return array{digital_snapshot_digest:?string,digital_window_digest:?string}|null */
-    public function resolve(AcceptedOrderSnapshot $order, CheckoutBuyerWitness $buyer): ?array
+    /** @return array{digital_snapshot_digest:?string,digital_window_digest:?string,release_readiness_id:?int}|null */
+    public function resolve(AcceptedOrderSnapshot $order, CheckoutBuyerWitness $buyer, HostedCheckoutReservation $reservation): ?array
     {
         if ($order->origin === 'fixed_request') {
-            return $order->fulfilment === 'service' ? ['digital_snapshot_digest' => null, 'digital_window_digest' => null] : null;
+            return $order->fulfilment === 'service' ? ['digital_snapshot_digest' => null, 'digital_window_digest' => null, 'release_readiness_id' => null] : null;
         }
         if ($order->origin !== 'digital') {
             return null;
         }
-        $accepted = $this->orders->find($order->organizationId, $order->orderId);
-        $window = $this->windows->find($order->organizationId, $order->orderId, $order->lineId);
-        $kind = FulfilmentKind::tryFrom($order->fulfilment);
-        if ($accepted === null || $kind === null || $accepted->order != $order || $accepted->buyerUserId !== $buyer->buyerUserId || $accepted->intentId !== $buyer->proofReference
-            || $accepted->accessWindow === null || ! $accepted->accessWindow->validFor($kind, $accepted->durationDays)
-            || $window === null || $window->organizationId !== $order->organizationId || $window->orderId !== $order->orderId || $window->lineId !== $order->lineId
-            || $window->purchasePolicyId !== $order->purchasePolicyId || $window->snapshotDigest !== $accepted->snapshotDigest
-            || $window->policyVersion !== 'purchase-policy-v2:'.$order->purchasePolicyId || preg_match('/\A[a-f0-9]{64}\z/', $window->policyDigest) !== 1
-            || preg_match('/\A[a-f0-9]{64}\z/', $window->snapshotDigest) !== 1
-            || $window->startBasis !== $accepted->accessWindow->startBasis || $window->durationDays !== $accepted->accessWindow->durationDays || $window->nonExpiring !== $accepted->accessWindow->nonExpiring) {
+        $reviewed = $this->digital->resolve($order, $buyer);
+        if ($reviewed === null) {
             return null;
         }
-        // File releases need trusted full-byte readiness outside this transaction. Metadata alone cannot establish physical availability.
+        $accepted = $reviewed->accepted;
+        $window = $reviewed->window;
+        $kind = $reviewed->kind;
         if (in_array($kind, [FulfilmentKind::Software, FulfilmentKind::Template], true)) {
-            return null;
+            $release = $this->files->resolve($reviewed);
+            $proof = $release === null ? null : $this->readiness->fresh($reservation, $reviewed, $release);
+
+            return $proof === null ? null : ['digital_snapshot_digest' => $window->snapshotDigest, 'digital_window_digest' => $window->policyDigest, 'release_readiness_id' => $proof->id];
         }
         $pinned = $accepted->capability;
         if ($accepted->release !== null || $pinned === null || $pinned->kind !== $kind) {
@@ -55,6 +51,6 @@ final class CheckoutDigitalPreflight
             default => false,
         };
 
-        return $supported ? ['digital_snapshot_digest' => $window->snapshotDigest, 'digital_window_digest' => $window->policyDigest] : null;
+        return $supported ? ['digital_snapshot_digest' => $window->snapshotDigest, 'digital_window_digest' => $window->policyDigest, 'release_readiness_id' => null] : null;
     }
 }

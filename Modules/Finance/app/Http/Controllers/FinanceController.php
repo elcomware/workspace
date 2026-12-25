@@ -33,6 +33,7 @@ final class FinanceController
         $entity = $this->entities->current($request, $organization);
         // The cash bridge is a read of the posted books, including an unprepared entity.
         if (! ($request->input('section') === 'banking' && $request->input('view') === 'provider-clearing')
+            && ! ($request->input('section') === 'invoices' && $request->input('view') === 'order-income-policies')
             && ($request->input('section') !== 'reports' || ! in_array($request->input('view'), ['cash-bridge', 'cash-scenario'], true))) {
             $this->entities->prepare($organization, $entity);
         }

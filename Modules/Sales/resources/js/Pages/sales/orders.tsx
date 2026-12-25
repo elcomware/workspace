@@ -6,10 +6,14 @@ import {
     FileText,
     Plus,
     ShoppingCart,
+    ShieldAlert,
+    ShieldCheck,
+    Wallet,
     X,
 } from 'lucide-react';
 import { Button } from '@/components/design-system/Button';
 import { Panel } from '@/components/design-system/Panel';
+import { TabList } from '@/components/design-system/TabList';
 import {
     DataTable,
     type DataServerState,
@@ -53,6 +57,14 @@ type Detail = Row & {
     source_request?: { enquiry_id: number; lead_key: string } | null;
     cancelled_at: string | null;
     cancellation_reason: string | null;
+    collection: {
+        billing: {
+            state: 'collectible' | 'settled';
+            verifiedReceived: string;
+            remaining: string;
+        } | null;
+        holds: { activeCount: number; revision: number } | null;
+    } | null;
 };
 type Option = {
     id: number;
@@ -284,6 +296,133 @@ function CreateOrder({ base, close }: { base: string; close: () => void }) {
     );
 }
 
+function OrderCollection({ order }: { order: Detail }) {
+    const { t } = useT();
+    const f = useFormat();
+    const billing = order.collection?.billing ?? null;
+    const holds = order.collection?.holds ?? null;
+    const holdState =
+        holds === null ? 'unknown' : holds.activeCount > 0 ? 'held' : 'clear';
+    return (
+        <div className="sales-order-collection">
+            <section className="sales-order-collection-card">
+                <header>
+                    <span className="sales-order-heading">
+                        <span className="v-icon-tile is-sm">
+                            <Wallet size={17} />
+                        </span>
+                        <strong>{t('Verified collection')}</strong>
+                    </span>
+                    <span
+                        className="sales-order-fact-chip"
+                        data-tone={
+                            billing?.state === 'settled' ? 'good' : 'neutral'
+                        }
+                    >
+                        {t(
+                            billing?.state === 'settled'
+                                ? 'Verified settled'
+                                : billing?.state === 'collectible'
+                                  ? 'Collectible'
+                                  : 'Billing unavailable',
+                        )}
+                    </span>
+                </header>
+                <dl className="sales-order-values">
+                    <div>
+                        <dt>{t('Verified received')}</dt>
+                        <dd>
+                            {billing
+                                ? f.money(
+                                      billing.verifiedReceived,
+                                      order.currency,
+                                      order.minor_units,
+                                  )
+                                : t('Unavailable')}
+                        </dd>
+                    </div>
+                    <div className="sales-order-total">
+                        <dt>{t('Remaining balance')}</dt>
+                        <dd>
+                            {billing
+                                ? f.money(
+                                      billing.remaining,
+                                      order.currency,
+                                      order.minor_units,
+                                  )
+                                : t('Unavailable')}
+                        </dd>
+                    </div>
+                </dl>
+                {!billing && (
+                    <p>
+                        {t(
+                            'Current billing evidence is unavailable. No payment status is implied.',
+                        )}
+                    </p>
+                )}
+            </section>
+            <section className="sales-order-collection-card">
+                <header>
+                    <span className="sales-order-heading">
+                        <span className="v-icon-tile is-sm">
+                            {holdState === 'clear' ? (
+                                <ShieldCheck size={17} />
+                            ) : (
+                                <ShieldAlert size={17} />
+                            )}
+                        </span>
+                        <strong>{t('Access holds')}</strong>
+                    </span>
+                    <span
+                        className="sales-order-fact-chip"
+                        data-tone={
+                            holdState === 'held'
+                                ? 'warning'
+                                : holdState === 'clear'
+                                  ? 'good'
+                                  : 'neutral'
+                        }
+                    >
+                        {t(
+                            holdState === 'held'
+                                ? 'Active case holds'
+                                : holdState === 'clear'
+                                  ? 'No active case holds'
+                                  : 'Hold status unavailable',
+                        )}
+                    </span>
+                </header>
+                <dl className="sales-order-values">
+                    <div>
+                        <dt>{t('Active case holds on order')}</dt>
+                        <dd>
+                            {holds === null
+                                ? t('Unavailable')
+                                : f.number(holds.activeCount)}
+                        </dd>
+                    </div>
+                </dl>
+                <p>
+                    {t(
+                        'Hold status is separate from collection and delivery eligibility.',
+                    )}
+                </p>
+            </section>
+            <small className="sales-order-collection-help">
+                <HelpTip label={t('Collection and access holds')}>
+                    {t(
+                        'Acceptance, verified collection and access are independent. A cleared hold does not authorize delivery.',
+                    )}
+                </HelpTip>
+                {t(
+                    'Acceptance, verified collection and access are independent.',
+                )}
+            </small>
+        </div>
+    );
+}
+
 function OrderDetail({
     base,
     order,
@@ -296,6 +435,7 @@ function OrderDetail({
     const { t, locale } = useT();
     const f = useFormat();
     const [action, setAction] = useState<'accept' | 'cancel' | null>(null);
+    const [tab, setTab] = useState<'terms' | 'collection'>('terms');
     const review = useForm({
         revision: order.revision,
         buyer_accepted_on: today,
@@ -368,191 +508,259 @@ function OrderDetail({
                         </dd>
                     </div>
                 </dl>
-                <div className="sales-order-text">
-                    <strong>{t('Scope')}</strong>
-                    <p>{french ? order.scope_fr : order.scope_en}</p>
-                </div>
-                <div className="sales-order-text">
-                    <strong>{t('Terms')}</strong>
-                    <p>{french ? order.terms_fr : order.terms_en}</p>
-                    <small>
-                        {t('Terms version')}: {order.terms_version}
-                    </small>
-                </div>
-                <dl className="sales-order-values">
-                    <div>
-                        <dt>
-                            {t(
-                                order.origin === 'digital'
-                                    ? 'Order placed'
-                                    : 'Requested',
-                            )}
-                        </dt>
-                        <dd>{f.dateTime(order.created)}</dd>
-                    </div>
-                    {order.confirmed_at && (
-                        <div>
-                            <dt>{t('Confirmed')}</dt>
-                            <dd>{f.dateTime(order.confirmed_at)}</dd>
-                        </div>
-                    )}
-                    {order.buyer_accepted_on && (
-                        <div>
-                            <dt>{t('Buyer acceptance date')}</dt>
-                            <dd>{f.date(order.buyer_accepted_on)}</dd>
-                        </div>
-                    )}
-                    {order.acceptance_reference && (
-                        <div>
-                            <dt>{t('Acceptance reference')}</dt>
-                            <dd>{order.acceptance_reference}</dd>
-                        </div>
-                    )}
-                    {order.cancelled_at && (
-                        <div>
-                            <dt>{t('Cancelled')}</dt>
-                            <dd>{f.dateTime(order.cancelled_at)}</dd>
-                        </div>
-                    )}
-                    {order.cancellation_reason && (
-                        <div>
-                            <dt>{t('Reason')}</dt>
-                            <dd>{order.cancellation_reason}</dd>
-                        </div>
-                    )}
-                </dl>
-                {order.status === 'accepted' && (
-                    <small>
-                        {t(
-                            order.origin === 'digital'
-                                ? 'Verified buyer acceptance. Payment and delivery are separate.'
-                                : 'Buyer acceptance recorded. Billing and delivery are separate.',
-                        )}
-                    </small>
+                {order.collection && (
+                    <TabList
+                        id="sales-order-detail"
+                        label={t('Order details')}
+                        attached
+                        value={tab}
+                        items={[
+                            {
+                                id: 'terms',
+                                label: t('Terms'),
+                                panelId: 'sales-order-detail-panel-terms',
+                            },
+                            {
+                                id: 'collection',
+                                label: t('Collection and access holds'),
+                                panelId: 'sales-order-detail-panel-collection',
+                            },
+                        ]}
+                        onChange={setTab}
+                    />
                 )}
-                {order.status === 'requested' && !action && (
-                    <div className="sales-order-actions">
-                        <Button onClick={() => setAction('cancel')}>
-                            {t('Cancel order')}
-                        </Button>
-                        <Button
-                            variant="primary"
-                            loading={review.processing}
-                            onClick={() => review.patch(endpoint + '/confirm')}
-                        >
-                            <Check size={15} />
-                            {t('Confirm order')}
-                        </Button>
-                    </div>
-                )}
-                {order.status === 'confirmed' && !action && (
-                    <div className="sales-order-actions">
-                        <Button onClick={() => setAction('cancel')}>
-                            {t('Cancel order')}
-                        </Button>
-                        <Button
-                            variant="primary"
-                            onClick={() => setAction('accept')}
-                        >
-                            <ClipboardCheck size={15} />
-                            {t('Record buyer acceptance')}
-                        </Button>
-                    </div>
-                )}
-                {action && (
-                    <form
-                        className="sales-order-fields"
-                        onSubmit={(e) => {
-                            e.preventDefault();
-                            review.patch(endpoint + '/' + action);
-                        }}
+                {order.collection && tab === 'collection' ? (
+                    <section
+                        className="sales-order-tabpanel"
+                        id="sales-order-detail-panel-collection"
+                        role="tabpanel"
+                        aria-labelledby="sales-order-detail-tab-collection"
                     >
-                        {action === 'accept' ? (
-                            <>
-                                <strong>{t('Record buyer acceptance')}</strong>
+                        <OrderCollection order={order} />
+                    </section>
+                ) : (
+                    <section
+                        id="sales-order-detail-panel-terms"
+                        role={order.collection ? 'tabpanel' : undefined}
+                        aria-labelledby={
+                            order.collection
+                                ? 'sales-order-detail-tab-terms'
+                                : undefined
+                        }
+                        className={
+                            order.collection
+                                ? 'sales-order-tabpanel'
+                                : 'sales-order-fields'
+                        }
+                    >
+                        <div className="sales-order-text">
+                            <strong>{t('Scope')}</strong>
+                            <p>{french ? order.scope_fr : order.scope_en}</p>
+                        </div>
+                        <div className="sales-order-text">
+                            <strong>{t('Terms')}</strong>
+                            <p>{french ? order.terms_fr : order.terms_en}</p>
+                            <small>
+                                {t('Terms version')}: {order.terms_version}
+                            </small>
+                        </div>
+                        <dl className="sales-order-values">
+                            <div>
+                                <dt>
+                                    {t(
+                                        order.origin === 'digital'
+                                            ? 'Order placed'
+                                            : 'Requested',
+                                    )}
+                                </dt>
+                                <dd>{f.dateTime(order.created)}</dd>
+                            </div>
+                            {order.confirmed_at && (
                                 <div>
-                                    {t('Buyer acceptance date')}
-                                    <DateField
-                                        label={t('Buyer acceptance date')}
-                                        value={review.data.buyer_accepted_on}
-                                        onChange={(value) =>
-                                            review.setData(
-                                                'buyer_accepted_on',
-                                                value,
-                                            )
-                                        }
-                                        required
-                                    />
+                                    <dt>{t('Confirmed')}</dt>
+                                    <dd>{f.dateTime(order.confirmed_at)}</dd>
                                 </div>
-                                <div className="sales-order-fields">
-                                    <span>
-                                        {t('Acceptance reference')}{' '}
-                                        <HelpTip
-                                            label={t('Acceptance reference')}
-                                        >
-                                            {t(
-                                                'Record the reference to the buyer’s documented acceptance. Do not include private correspondence or payment details.',
-                                            )}
-                                        </HelpTip>
-                                    </span>
-                                    <input
-                                        aria-label={t('Acceptance reference')}
-                                        value={review.data.acceptance_reference}
-                                        onChange={(e) =>
-                                            review.setData(
-                                                'acceptance_reference',
-                                                e.target.value,
-                                            )
-                                        }
-                                        maxLength={160}
-                                        required
-                                    />
+                            )}
+                            {order.buyer_accepted_on && (
+                                <div>
+                                    <dt>{t('Buyer acceptance date')}</dt>
+                                    <dd>{f.date(order.buyer_accepted_on)}</dd>
                                 </div>
-                            </>
-                        ) : (
-                            <label>
-                                {t('Cancellation reason')}
-                                <textarea
-                                    rows={3}
-                                    value={review.data.reason}
-                                    maxLength={500}
-                                    onChange={(e) =>
-                                        review.setData('reason', e.target.value)
-                                    }
-                                    required
-                                />
-                            </label>
+                            )}
+                            {order.acceptance_reference && (
+                                <div>
+                                    <dt>{t('Acceptance reference')}</dt>
+                                    <dd>{order.acceptance_reference}</dd>
+                                </div>
+                            )}
+                            {order.cancelled_at && (
+                                <div>
+                                    <dt>{t('Cancelled')}</dt>
+                                    <dd>{f.dateTime(order.cancelled_at)}</dd>
+                                </div>
+                            )}
+                            {order.cancellation_reason && (
+                                <div>
+                                    <dt>{t('Reason')}</dt>
+                                    <dd>{order.cancellation_reason}</dd>
+                                </div>
+                            )}
+                        </dl>
+                        {order.status === 'accepted' && (
+                            <small>
+                                {t(
+                                    order.origin === 'digital'
+                                        ? 'Verified buyer acceptance. Payment and delivery are separate.'
+                                        : 'Buyer acceptance recorded. Billing and delivery are separate.',
+                                )}
+                            </small>
                         )}
-                        <div className="sales-order-actions">
-                            <Button
-                                onClick={() => {
-                                    setAction(null);
-                                    review.clearErrors();
+                        {order.status === 'requested' && !action && (
+                            <div className="sales-order-actions">
+                                <Button onClick={() => setAction('cancel')}>
+                                    {t('Cancel order')}
+                                </Button>
+                                <Button
+                                    variant="primary"
+                                    loading={review.processing}
+                                    onClick={() =>
+                                        review.patch(endpoint + '/confirm')
+                                    }
+                                >
+                                    <Check size={15} />
+                                    {t('Confirm order')}
+                                </Button>
+                            </div>
+                        )}
+                        {order.status === 'confirmed' && !action && (
+                            <div className="sales-order-actions">
+                                <Button onClick={() => setAction('cancel')}>
+                                    {t('Cancel order')}
+                                </Button>
+                                <Button
+                                    variant="primary"
+                                    onClick={() => setAction('accept')}
+                                >
+                                    <ClipboardCheck size={15} />
+                                    {t('Record buyer acceptance')}
+                                </Button>
+                            </div>
+                        )}
+                        {action && (
+                            <form
+                                className="sales-order-fields"
+                                onSubmit={(e) => {
+                                    e.preventDefault();
+                                    review.patch(endpoint + '/' + action);
                                 }}
                             >
-                                {t('Back')}
-                            </Button>
-                            <Button
-                                variant={
-                                    action === 'cancel' ? 'danger' : 'primary'
-                                }
-                                type="submit"
-                                loading={review.processing}
-                            >
-                                {t(
-                                    action === 'accept'
-                                        ? 'Record acceptance'
-                                        : 'Cancel order',
+                                {action === 'accept' ? (
+                                    <>
+                                        <strong>
+                                            {t('Record buyer acceptance')}
+                                        </strong>
+                                        <div>
+                                            {t('Buyer acceptance date')}
+                                            <DateField
+                                                label={t(
+                                                    'Buyer acceptance date',
+                                                )}
+                                                value={
+                                                    review.data
+                                                        .buyer_accepted_on
+                                                }
+                                                onChange={(value) =>
+                                                    review.setData(
+                                                        'buyer_accepted_on',
+                                                        value,
+                                                    )
+                                                }
+                                                required
+                                            />
+                                        </div>
+                                        <div className="sales-order-fields">
+                                            <span>
+                                                {t('Acceptance reference')}{' '}
+                                                <HelpTip
+                                                    label={t(
+                                                        'Acceptance reference',
+                                                    )}
+                                                >
+                                                    {t(
+                                                        'Record the reference to the buyer’s documented acceptance. Do not include private correspondence or payment details.',
+                                                    )}
+                                                </HelpTip>
+                                            </span>
+                                            <input
+                                                aria-label={t(
+                                                    'Acceptance reference',
+                                                )}
+                                                value={
+                                                    review.data
+                                                        .acceptance_reference
+                                                }
+                                                onChange={(e) =>
+                                                    review.setData(
+                                                        'acceptance_reference',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                maxLength={160}
+                                                required
+                                            />
+                                        </div>
+                                    </>
+                                ) : (
+                                    <label>
+                                        {t('Cancellation reason')}
+                                        <textarea
+                                            rows={3}
+                                            value={review.data.reason}
+                                            maxLength={500}
+                                            onChange={(e) =>
+                                                review.setData(
+                                                    'reason',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            required
+                                        />
+                                    </label>
                                 )}
-                            </Button>
-                        </div>
-                    </form>
+                                <div className="sales-order-actions">
+                                    <Button
+                                        onClick={() => {
+                                            setAction(null);
+                                            review.clearErrors();
+                                        }}
+                                    >
+                                        {t('Back')}
+                                    </Button>
+                                    <Button
+                                        variant={
+                                            action === 'cancel'
+                                                ? 'danger'
+                                                : 'primary'
+                                        }
+                                        type="submit"
+                                        loading={review.processing}
+                                    >
+                                        {t(
+                                            action === 'accept'
+                                                ? 'Record acceptance'
+                                                : 'Cancel order',
+                                        )}
+                                    </Button>
+                                </div>
+                            </form>
+                        )}
+                        {Object.entries(review.errors).map(([key, message]) => (
+                            <small key={key} role="alert">
+                                {message}
+                            </small>
+                        ))}
+                    </section>
                 )}
-                {Object.entries(review.errors).map(([key, message]) => (
-                    <small key={key} role="alert">
-                        {message}
-                    </small>
-                ))}
             </div>
         </Panel>
     );
