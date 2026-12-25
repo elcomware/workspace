@@ -1,100 +1,30 @@
 <?php
 
-use App\Contracts\Access\LegalEntities;
 use App\Contracts\Access\OrganizationProvisioning;
 use App\Contracts\Finance\OrderBilling;
-use App\Contracts\Sales\AcceptedOrders;
-use App\Contracts\Sales\AcceptedOrderSnapshot;
-use App\Models\Membership;
-use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Access\Actions\BootstrapOrganization;
-use Modules\Catalogue\Actions\PublishPurchasePolicy;
-use Modules\Catalogue\Actions\SaveOfferEntry;
-use Modules\Catalogue\Actions\SavePurchasePolicyDraft;
+use Modules\Finance\Actions\ApplyChartOfAccounts;
 use Modules\Finance\Actions\LinkAcceptedOrderInvoice;
-use Modules\Finance\Models\Invoice;
-use Modules\Finance\Models\InvoiceTaxPolicyVersion;
-use Modules\Finance\Services\ReviewedInvoiceDraftTax;
-use Modules\Jurisdictions\Database\Seeders\JurisdictionPackSeeder;
-use Modules\Sales\Actions\RequestOrder;
-use Modules\Sales\Actions\ReviewOrder;
-use Modules\Sales\Models\Account;
+use Modules\Finance\Actions\PostJournalEntry;
+use Modules\Finance\Actions\RecordInvoicePayment;
+use Modules\Finance\Actions\SetBankTransactionMatch;
+use Modules\Finance\Actions\VerifyBankReceipt;
+use Modules\Finance\Models\BankAccount;
+use Modules\Finance\Models\BankTransaction;
+use Modules\Finance\Models\LedgerAccount;
+use Modules\Finance\Services\OrderReceiptReviews;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+use Tests\Support\Commerce\OrderBillingFixture;
 use Tests\TestCase;
 
 final class OrderBillingLinkTest extends TestCase
 {
-    use RefreshDatabase;
-
-    /** @return array{Organization,Membership,AcceptedOrderSnapshot,Invoice,Membership} */
-    private function fixture(string $slug): array
-    {
-        $this->seed(JurisdictionPackSeeder::class);
-        $this->travelTo(now()->setDate(2026, 6, 10)->startOfDay());
-        $owner = User::factory()->create();
-        $org = app(BootstrapOrganization::class)->handle($owner, 'Synthetic accepted order', $slug, 'XOF');
-        $actor = Membership::query()->where('organization_id', $org->id)->sole();
-        $directory = app(OrganizationProvisioning::class);
-        $reviewer = $directory->addMember($org, User::factory()->create(), 'Synthetic independent reviewer', 'executive_director', $actor);
-        $account = Account::query()->create(['organization_id' => $org->id, 'name' => 'Synthetic client', 'kind' => 'client', 'status' => 'active']);
-        $offer = app(SaveOfferEntry::class)->handle($org, $actor, null, ['service' => 'technology', 'price' => 999, 'en' => ['title' => 'Synthetic package'], 'fr' => ['title' => 'Forfait test']], 'publish');
-        $seller = app(LegalEntities::class)->primary($org->id);
-        expect($seller)->not->toBeNull();
-        $draft = app(SavePurchasePolicyDraft::class)->handle($org, $actor, $offer, [
-            'mode' => 'fixed_request', 'fulfilment' => 'service', 'seller_id' => $seller->id, 'currency' => 'XOF', 'minor_units' => 0,
-            'net' => '1001', 'tax_rate' => '12.5', 'tax_policy' => 'Synthetic reviewed source', 'terms_version' => 'test-1',
-            'scope_en' => 'Synthetic scope', 'scope_fr' => 'Périmètre test', 'terms_en' => 'Synthetic terms', 'terms_fr' => 'Conditions test',
-            'effective_from' => now()->subDay()->toDateString(), 'effective_to' => now()->addDay()->toDateString(),
-        ], null);
-        $policy = app(PublishPurchasePolicy::class)->handle($org, $actor, $offer, $draft->id);
-        $order = app(RequestOrder::class)->handle($org, $actor, $account->id, str_replace('_', '-', $offer->code), 'XOF', $policy->id, (string) Str::uuid());
-        $confirmed = app(ReviewOrder::class)->confirm($org, $actor, $order, 1);
-        app(ReviewOrder::class)->accept($org, $actor, $confirmed, 2, now()->toDateString(), 'TEST-ORDER-ACCEPTANCE');
-        $accepted = app(AcceptedOrders::class)->find($org->id, $order->id);
-        expect($accepted)->toBeInstanceOf(AcceptedOrderSnapshot::class);
-        $invoice = Invoice::query()->create(['organization_id' => $org->id, 'legal_entity_id' => $seller->id,
-            'account_id' => $account->id, 'reference' => 'DRAFT-SYNTHETIC-ORDER', 'issued_on' => now()->toDateString(),
-            'due_on' => now()->addDays(10)->toDateString(), 'currency' => 'XOF', 'status' => 'draft']);
-        $invoice->lines()->create(['organization_id' => $org->id, 'description' => $accepted->titleEn,
-            'offer_id' => $offer->id, 'quantity' => '1', 'unit_price' => $accepted->net, 'tax_rate' => '0']);
-
-        return [$org, $actor, $accepted, $invoice, $reviewer];
-    }
-
-    private function freezeReviewedFixture(Organization $org, Membership $actor, AcceptedOrderSnapshot $order, Invoice $invoice, Membership $reviewer, int $roundingScale = 0): void
-    {
-        $author = app(OrganizationProvisioning::class)->addMember($org, User::factory()->create(), 'Synthetic tax author', 'executive_director', $actor);
-        $version = InvoiceTaxPolicyVersion::query()->create([
-            'organization_id' => $org->id, 'legal_entity_id' => $order->sellerId, 'recorded_by' => $author->id,
-            'treatment' => 'taxable', 'rate' => $order->taxRate, 'provenance' => 'unverified',
-            'source_reference' => $order->taxPolicy, 'effective_from' => '2026-06-01', 'effective_to' => '2026-06-30', 'recorded_at' => now(),
-        ]);
-        $review = "/work/{$org->slug}/finance/tax-estimate-policies/{$version->id}/review";
-        $internal = "/work/{$org->slug}/finance/tax-estimate-policies/{$version->id}/internal-use";
-        config(['finance-estimates.reviewed_draft_tax_application' => true]);
-        $fingerprint = $this->actingAs($actor->user)->postJson($review, [
-            'entity' => $order->sellerId, 'reviewer_id' => $reviewer->id, 'assessment_date' => '2026-06-10',
-            'source_revision' => 'Synthetic review revision', 'basis' => 'exclusive_net', 'rounding_mode' => 'half_up', 'rounding_scale' => $roundingScale,
-        ])->assertCreated()->json('review.fingerprint');
-        $this->actingAs($reviewer->user)->postJson($review.'/decision', ['entity' => $order->sellerId, 'fingerprint' => $fingerprint, 'decision' => 'approved'])->assertOk();
-        $activation = $this->postJson($internal.'/activate', ['entity' => $order->sellerId, 'starts_on' => '2026-06-10', 'ends_on' => '2026-06-30'])->assertCreated()->json('activation.id');
-        $service = app(ReviewedInvoiceDraftTax::class);
-        $revision = $service->state($org, $actor, $order->sellerId, $invoice->id)['draftRevision'];
-        $service->apply($org, $actor, $order->sellerId, $invoice->id, $activation, 'taxable', '2026-06-10', $revision);
-        $application = DB::table('draft_invoice_tax_applications')->where('invoice_id', $invoice->id)->sole();
-        // Synthetic existing issued snapshot only: C3b does not implement issuance.
-        $invoice->forceFill(['status' => 'issued', 'reference' => 'SYNTHETIC-ISSUED-ORDER'])->save();
-        DB::table('issued_invoice_tax_snapshots')->insert([
-            'organization_id' => $org->id, 'legal_entity_id' => $order->sellerId, 'invoice_id' => $invoice->id,
-            'application_id' => $application->id, 'issued_reference' => $invoice->reference, 'issue_date' => '2026-06-10',
-            'currency' => $order->currency, 'net' => $application->net, 'tax' => $application->tax, 'gross' => $application->gross, 'frozen_at' => now(),
-        ]);
-    }
+    use OrderBillingFixture, RefreshDatabase;
 
     public function test_never_exposes_legacy_invoice_or_inexact_storage(): void
     {
@@ -144,5 +74,47 @@ final class OrderBillingLinkTest extends TestCase
         expect(fn () => app(LinkAcceptedOrderInvoice::class)->handle($org, $actor, $order->orderId, $invoice->id))->toThrow(ValidationException::class);
         expect(DB::table('order_invoice_bindings')->count())->toBe(0);
         expect(app(OrderBilling::class)->find($org->id, $order->orderId))->toBeNull();
+    }
+
+    public function test_order_receipt_requires_independently_reviewed_payer_association_before_allocation(): void
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Exact collectible amounts require PostgreSQL.');
+        }
+        [$org, $actor, $order, $invoice, $reviewer] = $this->fixture('synthetic-order-receipt');
+        $this->freezeReviewedFixture($org, $actor, $order, $invoice, $reviewer);
+        app(LinkAcceptedOrderInvoice::class)->handle($org, $actor, $order->orderId, $invoice->id);
+        app(ApplyChartOfAccounts::class)->handle($org, $order->sellerId);
+        $cash = LedgerAccount::query()->ofEntity($org->id, $order->sellerId)->where('role', 'cash')->sole();
+        $receivable = LedgerAccount::query()->ofEntity($org->id, $order->sellerId)->where('role', 'receivable')->sole();
+        $bank = BankAccount::query()->create(['organization_id' => $org->id, 'legal_entity_id' => $order->sellerId,
+            'ledger_account_id' => $cash->id, 'name' => 'Synthetic bank', 'currency' => $order->currency, 'masked_number' => '•• 0101']);
+        $entry = app(PostJournalEntry::class)->handle($org, $actor, [
+            'legal_entity_id' => $order->sellerId, 'transaction_date' => '2026-06-10', 'journal' => 'BQ', 'description' => 'Synthetic matched deposit',
+            'currency' => $order->currency, 'lines' => [
+                ['ledger_account_id' => $cash->id, 'debit' => '600', 'credit' => '0'],
+                ['ledger_account_id' => $receivable->id, 'debit' => '0', 'credit' => '600'],
+            ],
+        ]);
+        $transaction = BankTransaction::query()->create(['organization_id' => $org->id, 'bank_id' => $bank->id, 'booked_on' => '2026-06-10',
+            'reference' => 'SYNTHETIC-RECEIPT-REVIEW', 'amount' => '600.0000']);
+        $line = $entry->lines()->where('ledger_account_id', $cash->id)->sole();
+        app(SetBankTransactionMatch::class)->match($org, $actor->user, $order->sellerId, $bank->id, $transaction->id, $line->id);
+        $expected = ['entity_id' => $order->sellerId, 'account_id' => $order->accountId, 'currency' => $order->currency, 'amount' => '600.0000', 'minor_units' => 0];
+        expect(fn () => app(VerifyBankReceipt::class)->handle($org, $actor->user, $invoice->id, $bank->id, $transaction->id, $expected))->toThrow(ValidationException::class);
+        expect(fn () => app(RecordInvoicePayment::class)->handle($org, $actor, $invoice, ['amount' => '600', 'date' => '2026-06-10']))->toThrow(ValidationException::class);
+        $service = app(OrderReceiptReviews::class);
+        $claim = $service->submit($org, $actor, $order->orderId, $bank->id, $transaction->id, $reviewer->id, 'Synthetic payer', 'SYNTHETIC-INDEPENDENT-REFERENCE');
+        expect(DB::table('payments')->count())->toBe(0);
+        expect(app(OrderBilling::class)->find($org->id, $order->orderId))->toBeNull(); // Pending review holds collection.
+        expect(fn () => $service->review($org, $actor, $claim->id))->toThrow(HttpException::class);
+        $review = $service->review($org, $reviewer, $claim->id);
+        expect($review['payer'])->toBe('Synthetic payer')->and($review['evidence'])->toBe('SYNTHETIC-INDEPENDENT-REFERENCE');
+        $service->decide($org, $reviewer, $claim->id, $review['binding'], 'approved');
+        $current = app(OrderBilling::class)->find($org->id, $order->orderId);
+        expect($current->verifiedReceived)->toBe('600.0000')->and($current->remaining)->toBe('526.0000')->and($current->state)->toBe('collectible');
+        expect(DB::table('payments')->count())->toBe(1)->and(DB::table('journal_entries')->count())->toBe(1);
+        expect(DB::table('order_receipt_reviews')->where('id', $claim->id)->value('payer'))->not->toBe('Synthetic payer');
+        expect(json_encode(DB::table('audit_events')->get(), JSON_THROW_ON_ERROR))->not->toContain('SYNTHETIC-INDEPENDENT-REFERENCE');
     }
 }

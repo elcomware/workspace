@@ -13,25 +13,30 @@ use Modules\Finance\Models\JournalEntry;
 use Modules\Finance\Models\Payment;
 use Modules\Finance\Services\CollectibleInvoiceAmount;
 use Modules\Finance\Services\Money;
+use Modules\Finance\Services\OrderReceiptAuthority;
 use Modules\Finance\Services\SettlementAmount;
 
 final class AllocatePayment
 {
-    public function __construct(private readonly AuditTrail $audit, private readonly CollectibleInvoiceAmount $amounts) {}
+    public function __construct(private readonly AuditTrail $audit, private readonly CollectibleInvoiceAmount $amounts, private readonly OrderReceiptAuthority $orderReceipts) {}
 
     /**
      * Prevents mixed currencies, mismatched payer accounts, and over-allocation.
      */
-    public function handle(Organization $organization, Membership $actor, Payment $payment, Invoice $invoice, string|float|int $amount): Allocation
+    public function handle(Organization $organization, Membership $actor, Payment $payment, Invoice $invoice, string|float|int $amount, ?int $orderReviewId = null): Allocation
     {
         if ($actor->organization_id !== $organization->id) {
             throw ValidationException::withMessages(['invoice_id' => __('Payment and invoice must belong to the same organisation.')]);
         }
         $allocAmount = SettlementAmount::positive($amount);
 
-        return DB::transaction(function () use ($organization, $actor, $payment, $invoice, $allocAmount): Allocation {
+        return DB::transaction(function () use ($organization, $actor, $payment, $invoice, $allocAmount, $orderReviewId): Allocation {
             $lockedPayment = Payment::query()->where('organization_id', $organization->id)->whereKey($payment->id)->with('allocations')->lockForUpdate()->firstOrFail();
             $lockedInvoice = Invoice::query()->where('organization_id', $organization->id)->whereKey($invoice->id)->with(['lines', 'allocations'])->lockForUpdate()->firstOrFail();
+
+            if (! $this->orderReceipts->allowsAllocation($lockedInvoice, $lockedPayment, $orderReviewId, $allocAmount)) {
+                throw ValidationException::withMessages(['amount' => __('The receipt needs independent evidence matching this order and buyer.')]);
+            }
 
             if ($lockedPayment->account_id !== $lockedInvoice->account_id) {
                 throw ValidationException::withMessages(['invoice_id' => 'Payment and invoice must belong to the same account.']);

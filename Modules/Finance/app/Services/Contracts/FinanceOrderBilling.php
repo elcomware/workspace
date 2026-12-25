@@ -12,6 +12,7 @@ use LogicException;
 use Modules\Finance\Models\Invoice;
 use Modules\Finance\Models\OrderInvoiceBinding;
 use Modules\Finance\Services\OrderInvoiceEvidence;
+use Modules\Finance\Services\OrderReceiptAuthority;
 
 final class FinanceOrderBilling implements OrderBilling
 {
@@ -19,6 +20,7 @@ final class FinanceOrderBilling implements OrderBilling
         private readonly AcceptedOrders $orders,
         private readonly LegalEntities $entities,
         private readonly OrderInvoiceEvidence $evidence,
+        private readonly OrderReceiptAuthority $receipts,
     ) {}
 
     public function find(int $organizationId, int $orderId): ?OrderBillingSnapshot
@@ -38,7 +40,20 @@ final class FinanceOrderBilling implements OrderBilling
         return $this->read($organizationId, $orderId, true);
     }
 
-    private function read(int $organizationId, int $orderId, bool $locked): ?OrderBillingSnapshot
+    /** Internal decision confirmation can inspect the one pending review it is deciding. */
+    public function lockForReview(int $organizationId, int $orderId, int $reviewId): ?OrderBillingSnapshot
+    {
+        if (DB::transactionLevel() === 0) {
+            throw new LogicException('Order billing lock requires an open transaction.');
+        }
+        if (DB::getDriverName() !== 'pgsql' || Organization::query()->whereKey($organizationId)->lockForUpdate()->first() === null) {
+            return null;
+        }
+
+        return $this->read($organizationId, $orderId, true, $reviewId);
+    }
+
+    private function read(int $organizationId, int $orderId, bool $locked, ?int $allowedPending = null): ?OrderBillingSnapshot
     {
         if (DB::getDriverName() !== 'pgsql') {
             return null;
@@ -58,9 +73,7 @@ final class FinanceOrderBilling implements OrderBilling
         }
         $invoices = Invoice::query()->where('organization_id', $organizationId)->whereKey($binding->invoice_id);
         $invoice = ($locked ? $invoices->lockForUpdate() : $invoices)->first();
-        // A receipt amount or generic paid state never supplies payer-to-order authority.
-        // C3b reviewed receipt association must precede any nonzero verifiedReceived projection.
-        if ($invoice === null || $invoice->allocations()->exists()) {
+        if ($invoice === null) {
             return null;
         }
         $fingerprint = $this->evidence->binding($order, $invoice);
@@ -68,7 +81,18 @@ final class FinanceOrderBilling implements OrderBilling
             return null;
         }
 
+        $received = $this->receipts->received($invoice, $orderId, $allowedPending);
+        if ($received === null || ! is_numeric($order->total) || bccomp($received, $order->total, 4) > 0) {
+            return null;
+        }
+        $remaining = bcsub($order->total, $received, 4);
+        $settled = bccomp($remaining, '0', 4) === 0;
+        if (($invoice->status === 'paid') !== $settled
+            || ($invoice->status === 'partially_paid') !== (! $settled && bccomp($received, '0', 4) > 0)) {
+            return null;
+        }
+
         return new OrderBillingSnapshot($organizationId, $orderId, $invoice->id, $order->accountId, $order->sellerId,
-            $order->currency, $order->minorUnits, $order->total, '0.0000', $order->total, 'collectible');
+            $order->currency, $order->minorUnits, $order->total, $received, $remaining, $settled ? 'settled' : 'collectible');
     }
 }

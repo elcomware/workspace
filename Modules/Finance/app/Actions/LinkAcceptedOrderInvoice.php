@@ -40,7 +40,7 @@ final class LinkAcceptedOrderInvoice
             }
             $existing = OrderInvoiceBinding::query()->where('organization_id', $org->id)->where('order_id', $orderId)->lockForUpdate()->first();
             $invoice = Invoice::query()->where('organization_id', $org->id)->whereKey($invoiceId)->lockForUpdate()->first();
-            if ($invoice === null || $invoice->allocations()->exists()) {
+            if ($invoice === null || $invoice->status !== 'issued' || $invoice->allocations()->exists()) {
                 $this->invalid();
             }
             $binding = $this->evidence->binding($order, $invoice);

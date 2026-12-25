@@ -18,7 +18,7 @@ final class OrderInvoiceEvidence
         if (DB::getDriverName() !== 'pgsql' || $invoice->organization_id !== $order->organizationId
             || $invoice->legal_entity_id !== $order->sellerId || $invoice->account_id !== $order->accountId
             || $invoice->currency !== $order->currency || $invoice->issued_on->toDateString() < $order->buyerAcceptedOn
-            || $invoice->status !== 'issued' || str_starts_with($invoice->reference, 'DRAFT-')
+            || ! in_array($invoice->status, ['issued', 'partially_paid', 'paid'], true) || str_starts_with($invoice->reference, 'DRAFT-')
             || $order->minorUnits < 0 || $order->minorUnits > 4 || ! self::exact($order->net) || ! self::exact($order->tax)
             || ! self::exact($order->total) || ! self::exact($order->taxRate)
             || bccomp($order->total, '0', 4) <= 0 || bccomp(bcadd($order->net, $order->tax, 4), $order->total, 4) !== 0

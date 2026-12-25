@@ -516,6 +516,7 @@
     "The payment reference is too long.": "The payment reference is too long.",
     "The period does not continue the previous recorded balance.": "The period does not continue the previous recorded balance.",
     "The preview could not load. Try again.": "The preview could not load. Try again.",
+    "The receipt needs independent evidence matching this order and buyer.": "The receipt needs independent evidence matching this order and buyer.",
     "The reconciliation evidence changed or is incomplete.": "The reconciliation evidence changed or is incomplete.",
     "The reconciliation preview must be refreshed.": "The reconciliation preview must be refreshed.",
     "The recorded rate changed. Reopen its history.": "The recorded rate changed. Reopen its history.",

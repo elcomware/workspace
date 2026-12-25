@@ -516,6 +516,7 @@
     "The payment reference is too long.": "La référence du paiement est trop longue.",
     "The period does not continue the previous recorded balance.": "La période ne prolonge pas le dernier solde enregistré.",
     "The preview could not load. Try again.": "Impossible de charger l’aperçu. Réessayez.",
+    "The receipt needs independent evidence matching this order and buyer.": "Ce règlement requiert une preuve indépendante pour cette commande et ce client.",
     "The reconciliation evidence changed or is incomplete.": "Les éléments ont changé ou sont incomplets.",
     "The reconciliation preview must be refreshed.": "Actualisez la vérification du rapprochement.",
     "The recorded rate changed. Reopen its history.": "Le taux a changé. Rouvrez son historique.",

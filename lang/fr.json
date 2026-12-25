@@ -5224,6 +5224,7 @@
     "The quantity or unit price exceeds the supported precision.": "La quantité ou le prix dépasse la précision autorisée.",
     "The questionnaire answers are too large.": "Les réponses sont trop volumineuses.",
     "The quote has expired. Update its validity date and share it again.": "Le devis a expiré. Modifiez sa date de validité puis partagez-le à nouveau.",
+    "The receipt needs independent evidence matching this order and buyer.": "Ce règlement requiert une preuve indépendante pour cette commande et ce client.",
     "The reconciliation evidence changed or is incomplete.": "Les éléments ont changé ou sont incomplets.",
     "The reconciliation preview must be refreshed.": "Actualisez la vérification du rapprochement.",
     "The recorded manager is suggested. If none is available, choose a reviewer explicitly.": "Le responsable enregistré est proposé. Sinon, choisissez un évaluateur.",
