@@ -13,8 +13,8 @@ use Modules\Publishing\Models\PageRoute;
 use Modules\Publishing\Models\PageVersion;
 use Modules\Publishing\Models\Site;
 use Modules\Publishing\Models\SiteLocale;
-use Modules\Publishing\Services\Contracts\LiveWebsite;
 use Modules\Publishing\Services\CmsEntries;
+use Modules\Publishing\Services\Contracts\LiveWebsite;
 
 /** Inertia props for the website CMS screen (prototype office/CMS.tsx, view "cms"). */
 final class CmsScreenData
@@ -69,7 +69,8 @@ final class CmsScreenData
         $homeLocales = collect($this->website->homeLocales($organization->id, $organization->slug))->keyBy('tag');
         $enabled = SiteLocale::query()->where('organization_id', $organization->id)
             ->where('site_id', $site->id)->where('enabled', true)->pluck('locale_id')->all();
-        $genericCounts = PageRoute::query()->where('organization_id', $organization->id)
+        $genericCounts = $native ? collect() : PageRoute::query()->where('organization_id', $organization->id)
+            ->whereIn('locale_id', $enabled)
             ->whereExists(function ($query): void {
                 $query->selectRaw('1')->from('site_locales')
                     ->whereColumn('site_locales.organization_id', 'page_routes.organization_id')

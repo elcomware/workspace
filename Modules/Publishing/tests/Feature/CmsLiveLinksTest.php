@@ -77,4 +77,33 @@ it('links only direct enabled published CMS locales to the correct renderer', fu
     expect($urls[(string) $home->id])->toBe(['en' => '/site/cms-link-proof/en-GB/'])
         ->and($urls[(string) $story->id])->toBe(['en' => '/site/cms-link-proof/en-GB/story'])
         ->and($result['proofHome'])->toBe([]);
+
+    // Generic route URLs omit a site id; do not advertise an ambiguous same-tenant path.
+    $second = app(CreateSite::class)->handle($org, $member, [
+        'hostname' => 'second-cms-link-proof.example.test', 'default_locale_id' => $en->id, 'name' => 'Second site',
+    ]);
+    $secondPage = Page::query()->create([
+        'organization_id' => $org->id, 'site_id' => $second->id, 'kind' => 'landing', 'internal_name' => 'Second homepage',
+        'template' => 'front', 'author_id' => $member->id,
+    ]);
+    $secondRoute = PageRoute::query()->create([
+        'organization_id' => $org->id, 'site_id' => $second->id, 'page_id' => $secondPage->id,
+        'locale_id' => $en->id, 'path' => '/',
+    ]);
+    PageVersion::query()->create([
+        'organization_id' => $org->id, 'route_id' => $secondRoute->id, 'revision' => 1, 'status' => 'published',
+        'title' => 'Different page', 'description' => 'Proof summary', 'published_at' => now(), 'author_id' => $member->id,
+    ]);
+    $result = app(CmsScreenData::class)->forOrganization($org, $member);
+    expect(((array) $result['urls'])[(string) $home->id])->toBe([]);
+    config(['app.public_site_organization' => $org->slug]);
+    $result = app(CmsScreenData::class)->forOrganization($org, $member);
+    expect(((array) $result['urls'])[(string) $home->id])->toBe(['en' => '/en/']);
+
+    // Draft-only native locale still has a private proof destination, never a View live URL.
+    $frEnabled->update(['enabled' => true]);
+    PageVersion::query()->whereIn('route_id', PageRoute::query()->where('page_id', $home->id)->where('locale_id', $fr->id)->select('id'))->update(['status' => 'draft', 'published_at' => null]);
+    $result = app(CmsScreenData::class)->forOrganization($org, $member);
+    expect(((array) $result['urls'])[(string) $home->id])->toBe(['en' => '/en/'])
+        ->and($result['proofHome'])->toBe(['en' => '/en/', 'fr' => '/fr/']);
 });
