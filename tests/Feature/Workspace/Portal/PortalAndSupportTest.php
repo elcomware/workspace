@@ -115,6 +115,9 @@ it('isolates external client portal access, enforces approval permissions, and h
     expect($sourceQueries)->toBe(2);
     expect(count($deliverables))->toBe(1)->and($deliverables[0]->id)->toBe($version->id)->and($deliverables[0]->downloadUrl)->toContain('/versions/'.$version->id.'/asset');
     expect(count($invoices))->toBe(1)->and($invoices[0]->reference)->toBe('issued');
+    $this->actingAs($clientUser)->get('/portal/documents')->assertOk()->assertInertia(fn ($p) => $p->component('portal/documents')->has('documents.rows', 2));
+    $this->get('/portal/documents?kind=invoice')->assertOk()->assertInertia(fn ($p) => $p->has('documents.rows', 1)->where('documents.rows.0.reference', 'issued'));
+    $this->get('/portal/documents?cursor=invalid')->assertUnprocessable();
     expect(app(ClientDocumentProjectScopes::class)->forUser($founder))->toBe([]);
     $project->forceFill(['client_access' => false])->save();
     expect(app(ClientProjectDocumentIndex::class)->entries($clientUser, null, '', null, 21, $scope))->toBe([]);

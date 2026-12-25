@@ -115,15 +115,18 @@ export function ClientShell({
         role: t('Client'),
         search: t('Search portal'),
         preferenceKey: 'ew-client-sidebar',
-        expanded: preview
-            ? current?.name
-            : myLearning && portalUrl.split('?')[0] === '/portal'
-              ? t('Learning')
-              : current
-                ? t('Projects')
-                : ordersUrl
-                  ? t('Purchases')
-                  : t('Learning'),
+        expanded:
+            !preview && portalUrl.split('?')[0] === '/portal/documents'
+                ? t('Documents')
+                : preview
+                  ? current?.name
+                  : myLearning && portalUrl.split('?')[0] === '/portal'
+                    ? t('Learning')
+                    : current
+                      ? t('Projects')
+                      : ordersUrl
+                        ? t('Purchases')
+                        : t('Learning'),
         sections: [
             {
                 name: '',
@@ -282,6 +285,25 @@ export function ClientShell({
                 name: t('Documents'),
                 icon: FilePenLine,
                 links: [generated],
+            });
+    }
+    if (!preview && (myLearning || current || ordersUrl)) {
+        const register = {
+            key: 'document-register',
+            label: t('Document register'),
+            icon: FilePenLine,
+            href: '/portal/documents',
+            ownHeading: true,
+        };
+        const section = navigation.sections.find(
+            (item) => item.name === t('Documents'),
+        );
+        if (section) section.links.unshift(register);
+        else
+            navigation.sections.push({
+                name: t('Documents'),
+                icon: FilePenLine,
+                links: [register],
             });
     }
     return (

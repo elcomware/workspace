@@ -316,6 +316,9 @@ final class LearningAssessmentAttemptTest extends TestCase
         $nextPage = $documentIndex->entries($learner, null, '', new ClientDocumentCursor($last->date, $last->kind, $last->id), 20);
         expect(array_map(fn ($item) => $item->order(), array_merge($firstPage, $nextPage)))->toBe(array_map(fn ($item) => $item->order(), $documents));
         expect($documentIndex->entries($learner, null, 'not-real%', null, 20))->toBe([]);
+        $this->actingAs($learner)->get('/portal/documents?kind=certificate')->assertOk()->assertInertia(fn (Assert $page) => $page->component('portal/documents')->has('documents.rows', 2)->where('documents.rows.0.kind', 'certificate'));
+        $this->actingAs($otherLearner)->get('/portal/documents?kind=certificate')->assertOk()->assertInertia(fn (Assert $page) => $page->has('documents.rows', 0));
+        $this->actingAs($learner);
         $this->get($recordPath)->assertOk()->assertInertia(fn (Assert $page) => $page->where('record.reviewNeeded', true)->where('record.evidence.assessments.0.score', 9000));
         $this->travel(31)->minutes();
         expect(fn () => $submit->handle($learner, $grant->id, $second->id, ['choice' => ['a'], 'essay' => 'Late']))->toThrow(ValidationException::class);
@@ -382,6 +385,7 @@ final class LearningAssessmentAttemptTest extends TestCase
         $this->actingAs($facilitator)->get($registerPath)->assertForbidden();
         $this->actingAs($facilitator)->get($staffTranscript)->assertForbidden();
         $this->actingAs($learner)->get($transcriptPath.'?print=1')->assertOk()->assertSee('Transcript')->assertDontSee('Good evidence')->assertDontSee('Rubric moderation')->assertHeader('Cache-Control', 'no-store, private');
+        $this->get($transcriptPath.'?print=1&preview=1')->assertOk()->assertDontSee('window.print()', false);
         $this->get($pdfPath)->assertOk();
         $this->get('/portal/learning/'.$grant->id)->assertNotFound();
         $this->get('/portal/learning?filter=completed')->assertOk()->assertInertia(fn (Assert $page) => $page->where('learning.rows.0.completionRecordId', $award->id)->where('learning.rows.0.grantId', null));

@@ -47,7 +47,7 @@ final class LearningDocumentIndex implements ClientDocumentSource
             ClientDocumentQuery::search($rows, $search, ['o.title']);
             foreach (ClientDocumentQuery::order($rows, ClientDocumentKind::Transcript, 'DATE(g.starts_at)', 'g.id', $after)->limit($limit)->get() as $row) {
                 $path = '/portal/learning/'.$row->id.'/transcript';
-                $entries[] = new ClientDocumentEntry(ClientDocumentKind::Transcript, (int) $row->id, (string) $row->date, $row->title, null, 'available', $row->locale, $path);
+                $entries[] = new ClientDocumentEntry(ClientDocumentKind::Transcript, (int) $row->id, (string) $row->date, $row->title, null, 'available', $row->locale, $path, null, $path.'?print=1&preview=1');
             }
         }
         usort($entries, fn (ClientDocumentEntry $a, ClientDocumentEntry $b) => $b->order() <=> $a->order());
