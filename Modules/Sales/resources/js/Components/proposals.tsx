@@ -2,6 +2,12 @@ import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import {
     Check,
+    CheckCircle2,
+    CircleX,
+    Clock3,
+    FilePenLine,
+    Building2,
+    ChevronRight,
     ChevronLeft,
     FileText,
     Pencil,
@@ -14,6 +20,7 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/components/design-system/Button';
 import { DataTable } from '@/components/design-system/DataTable';
+import { Panel } from '@/components/design-system/Panel';
 import { HelpTip } from '@/components/design-system/HelpTip';
 import {
     Badge,
@@ -37,7 +44,7 @@ import {
 } from './sales-model';
 import { actionIcons } from '@/components/design-system/actionIcons';
 import { brandLogo } from '@/lib/media-slots';
-import '../../css/proposal-register.css';
+import '@Modules/Sales/resources/css/proposal-register.css';
 
 const clientOf = (c: Ctx, q: Quote) => {
     const l = c.leads.find((x) => x.id === q.leadId);
@@ -72,75 +79,85 @@ export function Proposals({ c }: { c: Ctx }) {
         ));
     return (
         <>
-            <div className="sales-proposal-head">
-                <div className="sales-proposal-title">
-                    <h1>{t('Proposals')}</h1>
-                    <div className="sales-proposal-summary">
-                        <span className="v-icon-tile is-sm">
-                            <FileText size={17} aria-hidden="true" />
-                        </span>
-                        <div>
-                            <span>{t('Awaiting review')}</span>
-                            <div className="sales-proposal-amounts">
-                                <strong>
-                                    {tc(
-                                        ':shown shared proposal|:shown shared proposals',
-                                        shared.length,
-                                        {
-                                            shown: formatter.number(
-                                                shared.length,
-                                            ),
-                                        },
-                                    )}
-                                </strong>
-                                {totalsOf(shared)}
-                            </div>
-                        </div>
-                        <HelpTip label={t('Awaiting review')}>
-                            {t(
-                                'Shared proposals are awaiting a response. Amounts are grouped by currency.',
-                            )}
-                        </HelpTip>
-                    </div>
-                </div>
-                {c.canManage && (
-                    <Button variant="primary" onClick={() => setChoose(true)}>
-                        <Plus size={16} aria-hidden="true" />
-                        {t('New proposal')}
-                    </Button>
-                )}
-            </div>
-            <div
-                className="sales-proposal-statuses"
-                role="group"
-                aria-label={t('Filter by proposal status')}
-            >
-                {proposalStatuses.map((value) => {
-                    const byStatus = live.filter((q) => q.status === value);
-                    return (
-                        <Button
-                            key={value}
-                            size="sm"
-                            className="sales-proposal-status"
-                            aria-pressed={status === value}
-                            onClick={() =>
-                                setStatus(status === value ? '' : value)
-                            }
-                        >
-                            <span className="sales-proposal-status-heading">
-                                <span>{t(value)}</span>
-                                <strong>
-                                    {formatter.number(byStatus.length)}
-                                </strong>
-                            </span>
-                            {byStatus.length > 0 && (
-                                <span className="sales-proposal-amounts">
-                                    {totalsOf(byStatus)}
+            <div className="sales-proposal-overview">
+                <div
+                    className="sales-proposal-statuses"
+                    role="group"
+                    aria-label={t('Filter by proposal status')}
+                >
+                    {proposalStatuses.map((value) => {
+                        const byStatus = live.filter((q) => q.status === value);
+                        const Icon = {
+                            Draft: FilePenLine,
+                            Shared: Clock3,
+                            Accepted: CheckCircle2,
+                            Declined: CircleX,
+                        }[value];
+                        return (
+                            <Button
+                                key={value}
+                                className="sales-proposal-status"
+                                data-status={value}
+                                aria-pressed={status === value}
+                                onClick={() =>
+                                    setStatus(status === value ? '' : value)
+                                }
+                            >
+                                <span className="sales-proposal-status-heading">
+                                    <span className="v-icon-tile is-sm">
+                                        <Icon size={16} aria-hidden />
+                                    </span>
+                                    <span>{t(value)}</span>
+                                    <strong>
+                                        {formatter.number(byStatus.length)}
+                                    </strong>
                                 </span>
+                                <span className="sales-proposal-amounts">
+                                    {byStatus.length ? totalsOf(byStatus) : '—'}
+                                </span>
+                            </Button>
+                        );
+                    })}
+                </div>
+                <Panel
+                    className="sales-proposal-awaiting"
+                    title={
+                        <>
+                            <span className="v-icon-tile is-sm">
+                                <Clock3 size={16} aria-hidden />
+                            </span>
+                            {t('Awaiting review')}{' '}
+                            <HelpTip label={t('Awaiting review')}>
+                                {t(
+                                    'Shared proposals are awaiting a response. Amounts are grouped by currency.',
+                                )}
+                            </HelpTip>
+                        </>
+                    }
+                    actions={
+                        c.canManage && (
+                            <Button
+                                size="sm"
+                                variant="primary"
+                                onClick={() => setChoose(true)}
+                            >
+                                <Plus size={16} aria-hidden />
+                                {t('New proposal')}
+                            </Button>
+                        )
+                    }
+                >
+                    <div className="sales-proposal-amounts">
+                        <strong>
+                            {tc(
+                                ':shown shared proposal|:shown shared proposals',
+                                shared.length,
+                                { shown: formatter.number(shared.length) },
                             )}
-                        </Button>
-                    );
-                })}
+                        </strong>
+                        {totalsOf(shared)}
+                    </div>
+                </Panel>
             </div>
             <DataTable
                 title={t('Proposal register')}
@@ -154,13 +171,16 @@ export function Proposals({ c }: { c: Ctx }) {
                         value: (q) => q.title,
                         render: (q) => (
                             <div>
-                                <button
-                                    className="sales-link"
+                                <Button
+                                    variant="ghost"
+                                    className="sales-proposal-record-link"
                                     onClick={() => c.go('proposals', q.id)}
                                 >
+                                    <span className="v-icon-tile is-sm">
+                                        <FileText size={16} aria-hidden />
+                                    </span>
                                     {q.title}
-                                </button>
-                                <small>{refNo(q)}</small>
+                                </Button>
                             </div>
                         ),
                     },
@@ -260,7 +280,7 @@ export function Proposals({ c }: { c: Ctx }) {
                             'Choose an enquiry to open or prepare its proposal.',
                         )}
                     </p>
-                    <div className="sales-choices">
+                    <div className="sales-choices sales-proposal-choices">
                         {c.leads.filter(isOpen).map((l) => {
                             const draft = byLead(c, l).find(
                                 (q) =>
@@ -274,7 +294,10 @@ export function Proposals({ c }: { c: Ctx }) {
                                         c.go('proposals', draft?.id || l.id)
                                     }
                                 >
-                                    <span>
+                                    <span className="v-icon-tile is-sm">
+                                        <Building2 size={18} aria-hidden />
+                                    </span>
+                                    <span className="sales-proposal-choice-copy">
                                         <strong>{title(l)}</strong>
                                         <small>
                                             {serviceNames[l.service] && (
@@ -290,6 +313,7 @@ export function Proposals({ c }: { c: Ctx }) {
                                         value={draft?.status || 'New'}
                                         label={t(draft?.status || 'New')}
                                     />
+                                    <ChevronRight size={16} aria-hidden />
                                 </button>
                             );
                         })}
@@ -314,7 +338,10 @@ type Form = {
 };
 
 function seed(c: Ctx, l: Lead): Form {
-    const offer = c.offers[0];
+    const currency = l.currency || c.organization.currency;
+    const offer = c.offers.find(
+        (item) => !item.price_currency || item.price_currency === currency,
+    );
     return {
         title: (l.title || serviceNames[l.service]) + ' for ' + title(l),
         validUntil: offset(30),
@@ -346,6 +373,7 @@ const totalOf = (items: QuoteItem[]) =>
 
 export function Proposal({ c, l, quote }: { c: Ctx; l: Lead; quote?: Quote }) {
     const formatter = useFormat();
+    const { t } = useT();
     const [form, setForm] = useState<Form>(() =>
         quote
             ? {
@@ -378,6 +406,9 @@ export function Proposal({ c, l, quote }: { c: Ctx; l: Lead; quote?: Quote }) {
               ? choice
               : '';
     const currency = quote?.currency || l.currency || c.organization.currency;
+    const availableOffers = c.offers.filter(
+        (offer) => !offer.price_currency || offer.price_currency === currency,
+    );
     const shown = editing || !quote ? form : quote;
     const status = editing || !quote ? 'Draft' : quote.status;
     const total = editing || !quote ? totalOf(form.items) : quote.total;
@@ -472,99 +503,196 @@ export function Proposal({ c, l, quote }: { c: Ctx; l: Lead; quote?: Quote }) {
         !signed;
     const readOnly = !editing || !isOpen(l) || signed;
     const paper = (
-        <section className="sales-paper">
-            <div className="sales-between">
+        <section className="sales-paper sales-proposal-paper">
+            <div className="sales-between sales-proposal-letterhead">
                 <img src={brandLogo()} alt="Elcomware" />
-                <Badge value={status} />
+                <Badge value={status} label={t(status)} />
             </div>
-            <p className="sales-ref">
-                Proposal · {quote ? refNo(quote) : 'Draft'}
-            </p>
-            <h2>{shown.title}</h2>
-            <div className="sales-between">
-                <p>
-                    <small>Prepared for</small>
+            <div className="sales-proposal-paper-title">
+                <p className="sales-ref">
+                    {t('Proposal')} · {quote ? refNo(quote) : t('Draft')}
+                </p>
+                <h2>{shown.title}</h2>
+            </div>
+            <div className="sales-proposal-paper-meta">
+                <div>
+                    <small>{t('Prepared for')}</small>
                     <strong>{title(l)}</strong>
-                    {l.organisation && <small>{l.name}</small>}
-                </p>
-                <p>
-                    <small>
-                        Issued {stamp(formatter, quote?.created || today())}
-                    </small>
-                    Valid until {stamp(formatter, shown.validUntil)}
-                </p>
-            </div>
-            {shown.items.map((i, index) => (
-                <div className="sales-line" key={index}>
-                    <span>
-                        <strong>{i.label}</strong>
-                        <small>
-                            {i.qty} × {money(formatter, i.price, currency)}
-                            {i.taxRate ? ' · tax ' + i.taxRate + '%' : ''}
-                        </small>
-                    </span>
-                    <b>{money(formatter, i.qty * i.price, currency)}</b>
+                    {l.organisation && <span>{l.name}</span>}
                 </div>
-            ))}
+                <div>
+                    <small>
+                        {t('Issued')}{' '}
+                        {stamp(formatter, quote?.created || today())}
+                    </small>
+                    <strong>
+                        {t('Valid until')} {stamp(formatter, shown.validUntil)}
+                    </strong>
+                </div>
+            </div>
+            <div className="sales-proposal-paper-lines">
+                <div className="sales-proposal-paper-line-head">
+                    <strong>{t('Deliverable')}</strong>
+                    <strong>{t('Value')}</strong>
+                </div>
+                {shown.items.map((i, index) => (
+                    <div className="sales-line" key={index}>
+                        <span>
+                            <strong>{i.label}</strong>
+                            <small>
+                                {formatter.number(i.qty)} ×{' '}
+                                {money(formatter, i.price, currency)}
+                                {i.taxRate
+                                    ? ' · ' +
+                                      t('Tax') +
+                                      ' ' +
+                                      formatter.number(i.taxRate) +
+                                      '%'
+                                    : ''}
+                            </small>
+                        </span>
+                        <b>{money(formatter, i.qty * i.price, currency)}</b>
+                    </div>
+                ))}
+            </div>
+            {!editing && quote && quote.tax > 0 && (
+                <div className="sales-proposal-tax">
+                    <span>
+                        {t('Subtotal')}{' '}
+                        <strong>
+                            {money(formatter, quote.subtotal, currency)}
+                        </strong>
+                    </span>
+                    <span>
+                        {t('Tax')}{' '}
+                        <strong>{money(formatter, quote.tax, currency)}</strong>
+                    </span>
+                </div>
+            )}
             <div className="sales-amount">
-                Estimated total{' '}
+                {t('Estimated total')}{' '}
                 <strong>{money(formatter, total, currency)}</strong>
             </div>
-            {shown.notes && <p className="sales-prose">{shown.notes}</p>}
-            <DocumentContact c={c} />
-            <small>
-                Estimate for review. Acceptance signs a contract for the agreed
-                scope.
-            </small>
+            {shown.notes && (
+                <div className="sales-proposal-terms">
+                    <strong>{t('Delivery notes and terms')}</strong>
+                    <p className="sales-prose">{shown.notes}</p>
+                </div>
+            )}
+            <footer className="sales-proposal-paper-foot">
+                <DocumentContact c={c} />
+                <small>
+                    {t(
+                        'Estimate for review. Acceptance signs a contract for the agreed scope.',
+                    )}
+                </small>
+            </footer>
         </section>
+    );
+    const proposalSummary = (
+        <Panel
+            className="sales-proposal-summary-panel"
+            title={
+                <>
+                    <span className="v-icon-tile is-sm">
+                        <FileText size={17} aria-hidden />
+                    </span>
+                    {t('Proposal summary')}
+                </>
+            }
+        >
+            <div className="sales-proposal-summary-total">
+                <span>{t('Estimated total')}</span>
+                <strong>{money(formatter, total, currency)}</strong>
+            </div>
+            <dl className="sales-proposal-meta">
+                <div>
+                    <dt>{t('Prepared for')}</dt>
+                    <dd>
+                        {title(l)}
+                        {l.organisation && <small>{l.name}</small>}
+                    </dd>
+                </div>
+                <div>
+                    <dt>{t('Status')}</dt>
+                    <dd>
+                        <Badge value={status} label={t(status)} />
+                    </dd>
+                </div>
+                {quote && (
+                    <div>
+                        <dt>{t('Reference')}</dt>
+                        <dd>{refNo(quote)}</dd>
+                    </div>
+                )}
+                <div>
+                    <dt>{t('Valid until')}</dt>
+                    <dd>
+                        {shown.validUntil
+                            ? stamp(formatter, shown.validUntil)
+                            : '—'}
+                    </dd>
+                </div>
+                {l.contractReference && (
+                    <div>
+                        <dt>{t('Contract')}</dt>
+                        <dd>
+                            {l.contractReference}
+                            {l.contractStarts && (
+                                <small>
+                                    {stamp(formatter, l.contractStarts)}
+                                </small>
+                            )}
+                        </dd>
+                    </div>
+                )}
+            </dl>
+            <Button variant="ghost" size="sm" onClick={() => c.go('crm', l.id)}>
+                {t('View enquiry')}
+                <ChevronRight size={14} aria-hidden />
+            </Button>
+        </Panel>
     );
     return (
         <>
-            <div className="sales-head">
+            <div className="sales-head sales-proposal-detail-head">
                 <div className="sales-record-title">
                     <button
                         className="sales-link"
                         onClick={() => c.go('proposals')}
                     >
                         <ChevronLeft />
-                        Proposals
+                        {t('Proposals')}
                     </button>
                     <div>
                         <h2>
-                            {readOnly
-                                ? review
-                                    ? 'Client preview'
-                                    : 'Proposal details'
-                                : quote
-                                  ? 'Edit proposal'
-                                  : 'New proposal'}
+                            {t(
+                                readOnly
+                                    ? review
+                                        ? 'Client preview'
+                                        : 'Proposal details'
+                                    : quote
+                                      ? 'Edit proposal'
+                                      : 'New proposal',
+                            )}
                         </h2>
-                        <button
-                            className="sales-link"
-                            onClick={() => c.go('crm', l.id)}
-                        >
-                            {title(l)} · View enquiry
-                        </button>
+                        <small>{title(l)}</small>
                     </div>
                 </div>
                 <div className="sales-actions">
                     {c.canManage && readOnly && !review && quote && (
-                        <button
-                            className="sales-btn"
+                        <Button
                             onClick={() => draftQuote(formatter, c, l, quote)}
                         >
                             <FileText />
-                            Create branded copy
-                        </button>
+                            {t('Create branded copy')}
+                        </Button>
                     )}
                     {readOnly && (
-                        <button
-                            className="sales-btn"
-                            onClick={() => window.print()}
-                        >
+                        <Button onClick={() => window.print()}>
                             <Printer />
-                            Print / PDF
-                        </button>
+                            {t('Print / PDF')}
+                        </Button>
                     )}
                     {readOnly &&
                         c.canManage &&
@@ -574,8 +702,7 @@ export function Proposal({ c, l, quote }: { c: Ctx; l: Lead; quote?: Quote }) {
                         quote &&
                         quote.status !== 'Accepted' &&
                         quote.status !== 'Superseded' && (
-                            <button
-                                className="sales-btn"
+                            <Button
                                 onClick={() => {
                                     setForm({
                                         title: quote.title,
@@ -592,371 +719,447 @@ export function Proposal({ c, l, quote }: { c: Ctx; l: Lead; quote?: Quote }) {
                                 }}
                             >
                                 <Pencil />
-                                {quote.status === 'Declined'
-                                    ? 'Revise proposal'
-                                    : 'Edit proposal'}
-                            </button>
+                                {t(
+                                    quote.status === 'Declined'
+                                        ? 'Revise proposal'
+                                        : 'Edit proposal',
+                                )}
+                            </Button>
                         )}
                     {readOnly &&
                         c.canManage &&
                         isOpen(l) &&
                         !signed &&
                         quote?.status === 'Shared' && (
-                            <button
-                                className="sales-btn"
-                                onClick={() => setPreview(!review)}
-                            >
-                                {review ? 'Team view' : 'Client preview'}
-                            </button>
+                            <Button onClick={() => setPreview(!review)}>
+                                {t(review ? 'Team view' : 'Client preview')}
+                            </Button>
                         )}
                     {l.projectId && (
-                        <button
-                            className="sales-btn sales-primary"
+                        <Button
+                            variant="primary"
                             onClick={() =>
                                 c.go('projects', l.projectId ?? undefined)
                             }
                         >
-                            Open project
-                        </button>
+                            {t('Open project')}
+                        </Button>
                     )}
                 </div>
             </div>
             {!readOnly ? (
-                <form
-                    className="sales-panel sales-builder"
-                    onSubmit={(e) => {
-                        e.preventDefault();
-                        save(
-                            (
-                                e.nativeEvent as SubmitEvent
-                            ).submitter?.getAttribute('value') === 'share',
-                        );
-                    }}
-                >
-                    <div className="sales-quotehead">
-                        <label>
-                            Proposal title
-                            <input
-                                required
-                                maxLength={250}
-                                value={form.title}
-                                onChange={(e) =>
-                                    setForm({ ...form, title: e.target.value })
-                                }
-                            />
-                        </label>
-                        <label>
-                            Valid until
-                            <input
-                                required
-                                type="date"
-                                value={form.validUntil}
-                                min={today()}
-                                onChange={(e) =>
-                                    setForm({
-                                        ...form,
-                                        validUntil: e.target.value,
-                                    })
-                                }
-                            />
-                        </label>
-                    </div>
-                    <div className="sales-between">
-                        <h3>Scope and pricing</h3>
-                        {c.offers.length > 0 && (
-                            <select
-                                aria-label="Add a published offer"
-                                value=""
-                                onChange={(e) => {
-                                    const offer = c.offers.find(
-                                        (o) => String(o.id) === e.target.value,
-                                    );
-                                    if (offer)
-                                        setForm({
-                                            ...form,
-                                            items: [
-                                                ...form.items,
-                                                {
-                                                    offerId: offer.id,
-                                                    qty: 1,
-                                                    label: offer.name,
+                <div className="sales-proposal-detail-grid">
+                    <form
+                        className="sales-builder sales-proposal-editor"
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            save(
+                                (
+                                    e.nativeEvent as SubmitEvent
+                                ).submitter?.getAttribute('value') === 'share',
+                            );
+                        }}
+                    >
+                        <Panel
+                            title={
+                                <>
+                                    <span className="v-icon-tile is-sm">
+                                        <FilePenLine size={16} aria-hidden />
+                                    </span>
+                                    {t('Proposal details')}
+                                </>
+                            }
+                        >
+                            <div className="sales-quotehead">
+                                <label>
+                                    {t('Proposal title')}
+
+                                    <input
+                                        required
+                                        maxLength={250}
+                                        value={form.title}
+                                        onChange={(e) =>
+                                            setForm({
+                                                ...form,
+                                                title: e.target.value,
+                                            })
+                                        }
+                                    />
+                                </label>
+                                <label>
+                                    {t('Valid until')}
+
+                                    <input
+                                        required
+                                        type="date"
+                                        value={form.validUntil}
+                                        min={today()}
+                                        onChange={(e) =>
+                                            setForm({
+                                                ...form,
+                                                validUntil: e.target.value,
+                                            })
+                                        }
+                                    />
+                                </label>
+                            </div>
+                        </Panel>
+                        <Panel
+                            className="sales-proposal-scope"
+                            title={
+                                <>
+                                    <span className="v-icon-tile is-sm">
+                                        <FileText size={16} aria-hidden />
+                                    </span>
+                                    {t('Scope and pricing')}
+                                </>
+                            }
+                        >
+                            <div className="sales-between sales-proposal-offerbar">
+                                {availableOffers.length > 0 && (
+                                    <select
+                                        aria-label={t('Add a published offer')}
+                                        value=""
+                                        onChange={(e) => {
+                                            const offer = availableOffers.find(
+                                                (o) =>
+                                                    String(o.id) ===
+                                                    e.target.value,
+                                            );
+                                            if (offer)
+                                                setForm({
+                                                    ...form,
+                                                    items: [
+                                                        ...form.items,
+                                                        {
+                                                            offerId: offer.id,
+                                                            qty: 1,
+                                                            label: offer.name,
+                                                            price: Number(
+                                                                offer.price_amount,
+                                                            ),
+                                                            taxRate: 0,
+                                                        },
+                                                    ],
+                                                });
+                                        }}
+                                    >
+                                        <option value="">
+                                            {t('Add a published offer')}
+                                        </option>
+                                        {availableOffers.map((o) => (
+                                            <option value={o.id} key={o.id}>
+                                                {o.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                )}
+                            </div>
+                            {form.items.map((item, index) => (
+                                <div className="sales-item" key={index}>
+                                    <label>
+                                        {t('Deliverable')}
+
+                                        <input
+                                            required
+                                            maxLength={250}
+                                            value={item.label}
+                                            onChange={(e) =>
+                                                line(index, {
+                                                    label: e.target.value,
+                                                })
+                                            }
+                                        />
+                                    </label>
+                                    <label>
+                                        {t('Quantity')}
+
+                                        <input
+                                            type="number"
+                                            required
+                                            min={1}
+                                            max={1000}
+                                            value={item.qty || ''}
+                                            onChange={(e) =>
+                                                line(index, {
+                                                    qty: Number(e.target.value),
+                                                })
+                                            }
+                                        />
+                                    </label>
+                                    <label>
+                                        {t('Unit price')} (
+                                        {currency === 'XOF' ? 'FCFA' : currency}
+                                        )
+                                        <input
+                                            type="number"
+                                            min={0}
+                                            max={1e11}
+                                            required
+                                            value={item.price}
+                                            onChange={(e) =>
+                                                line(index, {
                                                     price: Number(
-                                                        offer.price_amount,
+                                                        e.target.value,
                                                     ),
-                                                    taxRate: 0,
-                                                },
-                                            ],
-                                        });
-                                }}
-                            >
-                                <option value="">Add a published offer</option>
-                                {c.offers.map((o) => (
-                                    <option value={o.id} key={o.id}>
-                                        {o.name}
-                                    </option>
-                                ))}
-                            </select>
-                        )}
-                    </div>
-                    {form.items.map((item, index) => (
-                        <div className="sales-item" key={index}>
-                            <label>
-                                Deliverable
-                                <input
-                                    required
-                                    maxLength={250}
-                                    value={item.label}
-                                    onChange={(e) =>
-                                        line(index, { label: e.target.value })
-                                    }
-                                />
-                            </label>
-                            <label>
-                                Quantity
-                                <input
-                                    type="number"
-                                    required
-                                    min={1}
-                                    max={1000}
-                                    value={item.qty || ''}
-                                    onChange={(e) =>
-                                        line(index, {
-                                            qty: Number(e.target.value),
-                                        })
-                                    }
-                                />
-                            </label>
-                            <label>
-                                Unit price (
-                                {currency === 'XOF' ? 'FCFA' : currency})
-                                <input
-                                    type="number"
-                                    min={0}
-                                    max={1e11}
-                                    required
-                                    value={item.price}
-                                    onChange={(e) =>
-                                        line(index, {
-                                            price: Number(e.target.value),
-                                        })
-                                    }
-                                />
-                            </label>
+                                                })
+                                            }
+                                        />
+                                    </label>
+                                    <button
+                                        type="button"
+                                        className="sales-icon"
+                                        disabled={form.items.length === 1}
+                                        aria-label={t('Remove item :number', {
+                                            number: index + 1,
+                                        })}
+                                        onClick={() =>
+                                            setForm({
+                                                ...form,
+                                                items: form.items.filter(
+                                                    (_, i) => i !== index,
+                                                ),
+                                            })
+                                        }
+                                    >
+                                        <Trash2 />
+                                    </button>
+                                </div>
+                            ))}
                             <button
+                                className="sales-link"
                                 type="button"
-                                className="sales-icon"
-                                disabled={form.items.length === 1}
-                                aria-label={'Remove item ' + (index + 1)}
                                 onClick={() =>
                                     setForm({
                                         ...form,
-                                        items: form.items.filter(
-                                            (_, i) => i !== index,
-                                        ),
+                                        items: [
+                                            ...form.items,
+                                            {
+                                                offerId: null,
+                                                qty: 1,
+                                                label: '',
+                                                price: 0,
+                                                taxRate: 0,
+                                            },
+                                        ],
                                     })
                                 }
                             >
-                                <Trash2 />
+                                <Plus />
+                                {t('Add line item')}
                             </button>
+                        </Panel>
+                        <Panel title={t('Delivery notes and terms')}>
+                            <label className="sales-proposal-terms-input">
+                                <span className="sr-only">
+                                    {t('Delivery notes and terms')}
+                                </span>
+                                <textarea
+                                    rows={3}
+                                    maxLength={2500}
+                                    placeholder={t(
+                                        'Include milestones, taxes, payment dates or exclusions.',
+                                    )}
+                                    value={form.notes}
+                                    onChange={(e) =>
+                                        setForm({
+                                            ...form,
+                                            notes: e.target.value,
+                                        })
+                                    }
+                                />
+                            </label>
+                        </Panel>
+                        <div className="sales-proposal-editor-actions">
+                            <small>
+                                {t(
+                                    'Saving creates a new revision of this proposal. Sharing marks it as sent and schedules a follow-up.',
+                                )}
+                            </small>
+                            <div className="sales-end">
+                                <Button
+                                    type="submit"
+                                    value="draft"
+                                    disabled={busy}
+                                >
+                                    {t('Save draft')}
+                                </Button>
+                                <Button
+                                    variant="primary"
+                                    type="submit"
+                                    value="share"
+                                    disabled={busy}
+                                >
+                                    <Send />
+                                    {t('Share for review')}
+                                </Button>
+                            </div>
                         </div>
-                    ))}
-                    <button
-                        className="sales-link"
-                        type="button"
-                        onClick={() =>
-                            setForm({
-                                ...form,
-                                items: [
-                                    ...form.items,
-                                    {
-                                        offerId: null,
-                                        qty: 1,
-                                        label: '',
-                                        price: 0,
-                                        taxRate: 0,
-                                    },
-                                ],
-                            })
-                        }
-                    >
-                        <Plus />
-                        Add line item
-                    </button>
-                    <div className="sales-amount">
-                        Estimated total{' '}
-                        <strong>
-                            {money(formatter, totalOf(form.items), currency)}
-                        </strong>
-                    </div>
-                    <label>
-                        Delivery notes and terms
-                        <textarea
-                            rows={3}
-                            maxLength={2500}
-                            placeholder="Include milestones, taxes, payment dates or exclusions."
-                            value={form.notes}
-                            onChange={(e) =>
-                                setForm({ ...form, notes: e.target.value })
-                            }
-                        />
-                    </label>
-                    <small>
-                        Saving creates a new revision of this proposal. Sharing
-                        marks it as sent and schedules a follow-up.
-                    </small>
-                    <div className="sales-end">
-                        <button
-                            className="sales-btn"
-                            type="submit"
-                            value="draft"
-                            disabled={busy}
-                        >
-                            Save draft
-                        </button>
-                        <button
-                            className="sales-btn sales-primary"
-                            type="submit"
-                            value="share"
-                            disabled={busy}
-                        >
-                            <Send />
-                            Share for review
-                        </button>
-                    </div>
-                </form>
+                    </form>
+                    <aside className="sales-proposal-side">
+                        {proposalSummary}
+                    </aside>
+                </div>
             ) : (
-                <>
-                    <div className="sales-document">{paper}</div>
+                <div className="sales-proposal-detail-grid sales-proposal-reading">
+                    <div className="sales-document sales-proposal-document">
+                        {paper}
+                    </div>
                     {createPortal(
                         <div className="sales-print sales-root">{paper}</div>,
                         document.body,
                     )}
-                    {quote?.status === 'Draft' &&
-                        c.canManage &&
-                        isOpen(l) &&
-                        !signed && (
-                            <div className="sales-end">
-                                <button
-                                    className="sales-btn sales-primary"
-                                    disabled={busy}
-                                    onClick={() => {
-                                        setBusy(true);
-                                        c.post(
-                                            '/proposals/' +
-                                                quote.recordId +
-                                                '/share',
-                                            {},
-                                            done,
-                                        );
-                                    }}
-                                >
-                                    Share for review
-                                </button>
-                            </div>
-                        )}
-                    {quote?.status === 'Shared' &&
-                        isOpen(l) &&
-                        !signed &&
-                        !review && (
-                            <p className="sales-notice">
-                                Shared for review. Use Client preview to record
-                                the client’s decision.
-                            </p>
-                        )}
-                    {quote?.status === 'Superseded' && (
-                        <p className="sales-notice">
-                            A later revision replaced this version.
-                        </p>
-                    )}
-                    {review && (
-                        <section className="sales-panel sales-decision">
-                            <h3>Review as {l.name}</h3>
-                            <p className="sales-help">
-                                {expired
-                                    ? 'This proposal has expired. Return to the team view to revise it.'
-                                    : 'Accepting this proposal opens a project for the agreed work and records your decision.'}
-                            </p>
-                            {!decline && !expired && stages.length > 1 && (
-                                <label>
-                                    Which work should we start with?
-                                    <select
-                                        value={choice}
-                                        onChange={(e) =>
-                                            setChoice(e.target.value)
-                                        }
-                                    >
-                                        <option value="">
-                                            Choose the first priority
-                                        </option>
-                                        {stages.map(([stage, service]) => (
-                                            <option key={stage} value={stage}>
-                                                {serviceNames[service]}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </label>
-                            )}
-                            {decline ? (
-                                <>
-                                    <label>
-                                        Feedback
-                                        <textarea
-                                            rows={3}
-                                            maxLength={1000}
-                                            value={reason}
-                                            onChange={(e) =>
-                                                setReason(e.target.value)
-                                            }
-                                            placeholder="What should change?"
-                                        />
-                                    </label>
-                                    <div className="sales-end">
-                                        <button
-                                            className="sales-btn"
-                                            onClick={() => setDecline(false)}
-                                        >
-                                            Cancel
-                                        </button>
-                                        <button
-                                            className="sales-btn sales-primary"
-                                            disabled={busy}
-                                            onClick={() => decide(false)}
-                                        >
-                                            Decline proposal
-                                        </button>
-                                    </div>
-                                </>
-                            ) : (
+                    <aside className="sales-proposal-side">
+                        {proposalSummary}
+                        {quote?.status === 'Draft' &&
+                            c.canManage &&
+                            isOpen(l) &&
+                            !signed && (
                                 <div className="sales-end">
-                                    <button
-                                        className="sales-btn"
-                                        onClick={() => setDecline(true)}
+                                    <Button
+                                        variant="primary"
+                                        disabled={busy}
+                                        onClick={() => {
+                                            setBusy(true);
+                                            c.post(
+                                                '/proposals/' +
+                                                    quote.recordId +
+                                                    '/share',
+                                                {},
+                                                done,
+                                            );
+                                        }}
                                     >
-                                        Decline
-                                    </button>
-                                    <button
-                                        className="sales-btn sales-primary"
-                                        disabled={busy || expired || !start}
-                                        onClick={() => decide(true)}
-                                    >
-                                        <Check />
-                                        Accept proposal
-                                    </button>
+                                        {t('Share for review')}
+                                    </Button>
                                 </div>
                             )}
-                        </section>
-                    )}
-                    {l.stage === 'Lost' && (
-                        <p className="sales-notice">
-                            This enquiry is closed. Reopen it in the pipeline
-                            before resuming the proposal.
-                        </p>
-                    )}
-                </>
+                        {quote?.status === 'Shared' &&
+                            isOpen(l) &&
+                            !signed &&
+                            !review && (
+                                <p className="sales-notice">
+                                    {t(
+                                        'Shared for review. Use Client preview to record the client’s decision.',
+                                    )}
+                                </p>
+                            )}
+                        {quote?.status === 'Superseded' && (
+                            <p className="sales-notice">
+                                {t('A later revision replaced this version.')}
+                            </p>
+                        )}
+                        {review && (
+                            <Panel
+                                className="sales-decision sales-proposal-decision"
+                                title={
+                                    <>
+                                        <span className="v-icon-tile is-sm">
+                                            <CheckCircle2
+                                                size={16}
+                                                aria-hidden
+                                            />
+                                        </span>
+                                        {t('Review as :name', { name: l.name })}
+                                    </>
+                                }
+                            >
+                                <p className="sales-help">
+                                    {t(
+                                        expired
+                                            ? 'This proposal has expired. Return to the team view to revise it.'
+                                            : 'Accepting this proposal opens a project for the agreed work and records your decision.',
+                                    )}
+                                </p>
+                                {!decline && !expired && stages.length > 1 && (
+                                    <label>
+                                        {t('Which work should we start with?')}
+
+                                        <select
+                                            value={choice}
+                                            onChange={(e) =>
+                                                setChoice(e.target.value)
+                                            }
+                                        >
+                                            <option value="">
+                                                {t('Choose the first priority')}
+                                            </option>
+                                            {stages.map(([stage, service]) => (
+                                                <option
+                                                    key={stage}
+                                                    value={stage}
+                                                >
+                                                    {t(serviceNames[service])}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </label>
+                                )}
+                                {decline ? (
+                                    <>
+                                        <label>
+                                            {t('Feedback')}
+
+                                            <textarea
+                                                rows={3}
+                                                maxLength={1000}
+                                                value={reason}
+                                                onChange={(e) =>
+                                                    setReason(e.target.value)
+                                                }
+                                                placeholder={t(
+                                                    'What should change?',
+                                                )}
+                                            />
+                                        </label>
+                                        <div className="sales-end">
+                                            <Button
+                                                onClick={() =>
+                                                    setDecline(false)
+                                                }
+                                            >
+                                                {t('Cancel')}
+                                            </Button>
+                                            <Button
+                                                variant="primary"
+                                                disabled={busy}
+                                                onClick={() => decide(false)}
+                                            >
+                                                {t('Decline proposal')}
+                                            </Button>
+                                        </div>
+                                    </>
+                                ) : (
+                                    <div className="sales-end">
+                                        <Button
+                                            onClick={() => setDecline(true)}
+                                        >
+                                            {t('Decline')}
+                                        </Button>
+                                        <Button
+                                            variant="primary"
+                                            disabled={busy || expired || !start}
+                                            onClick={() => decide(true)}
+                                        >
+                                            <Check />
+                                            {t('Accept proposal')}
+                                        </Button>
+                                    </div>
+                                )}
+                            </Panel>
+                        )}
+                        {l.stage === 'Lost' && (
+                            <p className="sales-notice">
+                                This enquiry is closed. Reopen it in the
+                                pipeline before resuming the proposal.
+                            </p>
+                        )}
+                    </aside>
+                </div>
             )}
             {error && (
                 <p role="alert" className="sales-warn">
-                    {error}
+                    {t(error)}
                 </p>
             )}
         </>

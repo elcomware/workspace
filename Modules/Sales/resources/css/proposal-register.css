@@ -1,75 +1,334 @@
-.sales-proposal-head,
-.sales-proposal-summary,
-.sales-proposal-amounts,
-.sales-proposal-status-heading {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.4rem 0.65rem;
-    min-inline-size: 0;
+/* Proposal register and workbench. Use shared cards, buttons and token surfaces. */
+.sales-proposal-overview,
+.sales-proposal-detail-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+    gap: 0.75rem;
+    align-items: start;
+    min-width: 0;
 }
-
-.sales-proposal-head,
-.sales-proposal-status-heading {
-    justify-content: space-between;
-}
-
-.sales-proposal-summary {
-    font-size: var(--fs-sm);
-    color: var(--quiet);
-}
-
-.sales-proposal-amounts,
-.sales-proposal-status-heading strong {
-    font-variant-numeric: tabular-nums;
-    color: var(--ink);
-    overflow-wrap: anywhere;
-}
-
 .sales-proposal-statuses {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0.45rem;
-    max-inline-size: 46rem;
 }
-
 .sales-proposal-statuses .sales-proposal-status {
     display: grid;
-    grid-template-rows: auto 1fr;
-    align-items: start;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    justify-items: stretch;
     justify-content: stretch;
     text-align: start;
-    min-inline-size: 0;
     white-space: normal;
+    min-height: 4.75rem;
+    padding: 0.6rem;
+    background: var(--surface);
+    box-shadow: var(--cut-frame);
 }
-
 .sales-proposal-statuses .sales-proposal-status[aria-pressed='true'] {
     background: var(--chip);
     box-shadow: var(--cut-pressed);
     color: var(--ink);
 }
-
-@container (min-width: 670px) {
-    .sales-proposal-statuses {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
+.sales-proposal-status-heading,
+.sales-proposal-amounts {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    min-width: 0;
 }
-
-.sales-proposal-title {
+.sales-proposal-status-heading strong {
+    margin-inline-start: auto;
+    font-size: var(--fs-xl);
+    font-variant-numeric: tabular-nums;
+}
+.sales-proposal-status-heading .v-icon-tile {
+    flex: none;
+}
+.sales-proposal-status[data-status='Accepted'] .v-icon-tile {
+    color: var(--success);
+}
+.sales-proposal-status[data-status='Declined'] .v-icon-tile {
+    color: var(--danger);
+}
+.sales-proposal-status[data-status='Shared'] .v-icon-tile {
+    color: var(--accent);
+}
+.sales-proposal-amounts {
+    font-size: var(--fs-sm);
+    font-variant-numeric: tabular-nums;
+    color: var(--quiet);
+    overflow-wrap: anywhere;
+}
+.sales-proposal-awaiting .v-panel-head {
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+.sales-proposal-awaiting .v-panel-head h2,
+.sales-proposal-summary-panel .v-panel-head h2,
+.sales-proposal-editor .v-panel-head h2,
+.sales-proposal-decision .v-panel-head h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+.sales-proposal-awaiting .sales-proposal-amounts strong:nth-child(n + 2) {
+    color: var(--ink);
+    margin-inline-start: auto;
+    font-size: var(--fs-lg);
+}
+.sales-proposal-record-link {
+    justify-content: flex-start;
+    text-align: start;
+    white-space: normal;
+    font-weight: 650;
+    padding-inline: 0;
+    min-width: 0;
+}
+.sales-root .sales-proposal-choices button {
+    padding: 0.6rem 0.25rem;
+    gap: 0.5rem;
+    text-align: start;
+}
+.sales-proposal-choice-copy {
+    flex: 1;
+    min-width: 0;
+}
+.sales-proposal-choice-copy strong,
+.sales-proposal-choice-copy small {
+    display: block;
+}
+.sales-proposal-detail-grid {
+    grid-template-columns: minmax(0, 2.25fr) minmax(15rem, 1fr);
+}
+.sales-proposal-detail-head .sales-actions {
+    flex-wrap: wrap;
+}
+.sales-proposal-detail-head h2 {
+    font-size: var(--fs-xl);
+}
+.sales-proposal-detail-grid > *,
+.sales-proposal-editor .v-panel {
+    min-width: 0;
+}
+.sales-proposal-editor,
+.sales-proposal-side {
+    display: grid;
+    align-content: start;
+    gap: 0.65rem;
+}
+.sales-root .sales-proposal-editor .sales-quotehead {
+    grid-template-columns: minmax(0, 2fr) minmax(9rem, 1fr);
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    gap: 0.65rem;
+}
+.sales-proposal-offerbar {
+    justify-content: flex-end;
+}
+.sales-proposal-offerbar:empty {
+    display: none;
+}
+.sales-proposal-scope .sales-item {
+    padding-block: 0.5rem;
+    border-bottom: 1px solid var(--rule);
+}
+.sales-proposal-scope .sales-link {
+    margin-top: 0.5rem;
+}
+.sales-proposal-editor-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+}
+.sales-proposal-editor-actions small {
+    flex: 1;
+    min-width: 12rem;
+}
+.sales-proposal-summary-total {
     display: grid;
     gap: 0.35rem;
-    min-inline-size: 0;
+    background: var(--chip);
+    padding: 0.7rem;
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-pressed);
 }
-
-.sales-proposal-title h1 {
-    margin: 0;
+.sales-proposal-summary-total strong {
     color: var(--ink);
-    font-size: calc(var(--fs-xl) * 1.2);
-    line-height: 1.15;
+    font-size: var(--fs-2xl);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
 }
-
-@media screen {
-    .ws-root .ws-canvas:has(.sales-proposal-title) > .ws-heading {
-        display: none;
+.sales-proposal-meta {
+    display: grid;
+    margin-block: 0.55rem;
+}
+.sales-proposal-meta > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+    gap: 0.35rem;
+    padding: 0.45rem 0;
+    border-bottom: 1px solid var(--rule);
+}
+.sales-proposal-meta dt {
+    color: var(--quiet);
+}
+.sales-proposal-meta dd {
+    text-align: end;
+    overflow-wrap: anywhere;
+}
+.sales-proposal-meta dd small {
+    display: block;
+    font-weight: 400;
+}
+.sales-proposal-document {
+    background: var(--chip);
+    padding: 0.75rem;
+    border-radius: var(--r-md);
+    box-shadow: var(--cut-pressed);
+}
+.sales-root .sales-proposal-paper {
+    gap: 0.85rem;
+    max-width: 44rem;
+    padding: clamp(0.9rem, 2.7cqw, 2.25rem);
+    border-top: 3px solid var(--accent);
+}
+.sales-proposal-paper .sales-proposal-letterhead {
+    align-items: flex-start;
+}
+.sales-proposal-paper .sales-proposal-letterhead img {
+    margin: 0;
+    width: 10.5rem;
+    max-width: 65%;
+}
+.sales-proposal-paper-title {
+    padding-bottom: 0.65rem;
+    border-bottom: 1px solid var(--rule);
+}
+.sales-proposal-paper-title h2 {
+    font-size: var(--fs-3xl);
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+    margin-top: 0.35rem;
+}
+.sales-proposal-paper-meta {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.6rem;
+}
+.sales-proposal-paper-meta > div {
+    display: grid;
+    gap: 0.15rem;
+    overflow-wrap: anywhere;
+}
+.sales-proposal-paper-meta > div:last-child {
+    text-align: end;
+}
+.sales-proposal-paper-line-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    color: var(--quiet);
+    background: var(--chip);
+    padding: 0.5rem;
+}
+.sales-proposal-paper .sales-line {
+    padding: 0.6rem 0.5rem;
+    box-shadow: none;
+    border-color: var(--rule);
+}
+.sales-proposal-paper .sales-line b {
+    white-space: normal;
+    text-align: end;
+}
+.sales-proposal-paper .sales-amount {
+    padding: 0.65rem;
+    background: var(--chip);
+    border-color: var(--rule);
+    border-radius: var(--r-sm);
+}
+.sales-proposal-tax {
+    display: grid;
+    gap: 0.3rem;
+}
+.sales-proposal-tax span {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.35rem;
+}
+.sales-proposal-terms p.sales-prose {
+    margin: 0.35rem 0 0;
+}
+.sales-proposal-paper-foot {
+    border-top: 1px solid var(--rule);
+    padding-top: 0.75rem;
+    display: grid;
+    gap: 0.5rem;
+    color: var(--quiet);
+}
+.sales-root .sales-proposal-decision {
+    margin: 0;
+}
+.sales-proposal-decision .sales-end {
+    flex-wrap: wrap;
+}
+.sales-proposal-side .sales-notice {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+@container (max-width: 920px) {
+    .sales-proposal-overview {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@container (max-width: 720px) {
+    .sales-proposal-statuses {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .sales-proposal-detail-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .sales-proposal-editor-actions .sales-end {
+        justify-content: flex-start;
+    }
+}
+@container (max-width: 450px) {
+    .sales-root .sales-proposal-editor .sales-quotehead {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .sales-root .sales-proposal-scope .sales-item {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    }
+    .sales-proposal-scope .sales-item label:first-child {
+        grid-column: 1 / -1;
+    }
+    .sales-proposal-document {
+        padding: 0.35rem;
+    }
+    .sales-proposal-paper-title h2 {
+        font-size: var(--fs-2xl);
+    }
+    .sales-proposal-paper-meta {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .sales-proposal-paper-meta > div:last-child {
+        text-align: start;
+    }
+}
+@media print {
+    .sales-print .sales-proposal-paper {
+        display: block;
+        padding: 0;
+        border: 0;
+        max-width: none;
+        box-shadow: none;
+        color: var(--ink);
+    }
+    .sales-print .sales-proposal-paper-foot {
+        break-inside: avoid;
     }
 }
