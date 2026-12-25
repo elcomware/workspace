@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Inertia\Testing\AssertableInertia;
 use Modules\Access\Actions\BootstrapOrganization;
 use Modules\Catalogue\Actions\PublishPurchasePolicy;
 use Modules\Catalogue\Actions\SaveOfferEntry;
@@ -21,6 +22,7 @@ use Modules\Sales\Actions\ReviewOrder;
 use Modules\Sales\Models\Account;
 use Modules\Sales\Models\SalesOrder;
 use Modules\Sales\Models\SalesOrderLine;
+use Modules\Sales\Services\OrderRegister;
 
 /** @return array{Organization,Membership,Account,Offer,int,string} */
 function salesOrderFixture(string $slug, string $net = '1000'): array
@@ -93,7 +95,37 @@ it('isolates order permissions and foreign accounts and blocks unapproved price'
     expect(fn () => $request->handle($org, $otherActor, $account->id, $code, 'XOF', $policy, (string) Str::uuid()))->toThrow(AuthorizationException::class);
     expect(fn () => $request->handle($org, $actor, $account->id, $code, 'XOF', $policy + 1, (string) Str::uuid()))->toThrow(ValidationException::class);
     expect(fn () => $request->handle($org, $actor, $otherAccount->id, $code, 'XOF', $policy, (string) Str::uuid()))->toThrow(ModelNotFoundException::class);
-    $order = $request->handle($org,$actor,$account->id,$code,'XOF',$policy,(string) Str::uuid());
-    expect(app(AcceptedOrders::class)->find($other->id,$order->id))->toBeNull()
-        ->and(SalesOrder::query()->where('organization_id',$other->id)->count())->toBe(0);
+    $order = $request->handle($org, $actor, $account->id, $code, 'XOF', $policy, (string) Str::uuid());
+    expect(app(AcceptedOrders::class)->find($other->id, $order->id))->toBeNull()
+        ->and(SalesOrder::query()->where('organization_id', $other->id)->count())->toBe(0);
+});
+
+it('uses authorized routes and server pricing with bounded register and order detail', function () {
+    [$org,$actor,$account,$offer,$policy,$code] = salesOrderFixture('sales-order-routes');
+    [$other,$otherActor] = salesOrderFixture('sales-order-routes-other');
+    $path = "/work/{$org->slug}/sales/orders";
+    $this->actingAs($otherActor->user)->getJson($path.'/options')->assertNotFound();
+    $this->actingAs($actor->user)->getJson($path.'/options?offer_search=synthetic')->assertOk()->assertJsonPath('offers.0.id', $policy)
+        ->assertJsonPath('accounts.0.id', $account->id)->assertJsonMissingPath('offers.0.terms_en');
+    $this->post($path, ['account_id' => $account->id, 'offer_code' => $code, 'currency' => 'XOF', 'policy_id' => $policy, 'request_id' => (string) Str::uuid(), 'total' => '1'])->assertRedirect();
+    $order = SalesOrder::query()->where('organization_id', $org->id)->sole();
+    expect($order->total)->toBe('1125.0000');
+    $this->withoutVite()->get($path.'?open='.$order->id)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+        ->component('sales/orders')->where('selected.id', $order->id)->where('table.rows.0.total', '1125.0000'));
+    $this->from($path.'?open='.$order->id)->patch($path.'/'.$order->id.'/confirm', ['revision' => 1])->assertRedirect();
+    $this->from($path.'?open='.$order->id)->patch($path.'/'.$order->id.'/accept', ['revision' => 2, 'buyer_accepted_on' => now()->toDateString(), 'acceptance_reference' => 'TEST-PAPER'])->assertRedirect();
+    expect(app(AcceptedOrders::class)->find($org->id, $order->id)?->orderId)->toBe($order->id);
+    DB::enableQueryLog();
+    app(OrderRegister::class)->forOrganization($org, null);
+    $small = count(DB::getQueryLog());
+    DB::disableQueryLog();
+    for ($i = 0; $i < 25; $i++) {
+        app(RequestOrder::class)->handle($org, $actor, $account->id, $code, 'XOF', $policy, (string) Str::uuid());
+    }
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    $register = app(OrderRegister::class)->forOrganization($org, null);
+    $large = count(DB::getQueryLog());
+    DB::disableQueryLog();
+    expect($large)->toBe($small)->toBeLessThan(30)->and($register['table']['rows'])->toHaveCount(10);
 });

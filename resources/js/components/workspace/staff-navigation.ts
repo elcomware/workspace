@@ -69,6 +69,7 @@ function buildSections(
     canReadFinance: boolean,
     canViewProcessHealth: boolean,
     canOverseeContributions: boolean,
+    canManageSales: boolean,
     url: string,
 ): NavSection[] {
     const work = (module: string, view?: string) =>
@@ -278,6 +279,16 @@ function buildSections(
                     href: work('sales', 'proposals'),
                     icon: FileText,
                 },
+                ...(canManageSales
+                    ? [
+                          {
+                              key: 'orders',
+                              label: t('Orders'),
+                              href: work('sales/orders'),
+                              icon: ShoppingCart,
+                          },
+                      ]
+                    : []),
             ],
         },
         {
@@ -629,6 +640,8 @@ export function staffNavigation(
         workspace.navigation?.canReadFinance ?? false,
         workspace.navigation?.canViewProcessHealth ?? false,
         workspace.navigation?.canOverseeContributions ?? false,
+        workspace.permissions.includes('sales.manage') ||
+            workspace.permissions.includes('access.manage'),
         url,
     ).filter((section) => section.links.length > 0);
     if (!org)
