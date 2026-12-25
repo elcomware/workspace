@@ -44,16 +44,46 @@ export type Selected = {
     source: Translation | null;
     statuses: { locale: string; state: string }[];
 };
+export type CatalogueRow = {
+    id: number;
+    rootId: number;
+    kind: Kind;
+    title: string | null;
+    state: string | null;
+    published: boolean;
+    description: string;
+    locales: string[];
+    lessons: number;
+    reviewed: number;
+    enrolments: number;
+    modes: string[];
+    coverUrl: string | null;
+};
 export type Catalogue = {
-    rows: {
-        id: number;
-        kind: Kind;
-        source_locale: string;
-        title: string | null;
-        source_title: string | null;
-        state: string | null;
-    }[];
+    rows: CatalogueRow[];
     total: number;
     page: number;
     lastPage: number;
+    perPage: number;
+    metrics: {
+        activeLearners: number;
+        publishedCourses: number;
+        cohorts: number;
+        awaiting: number;
+    };
+    next: {
+        id: number;
+        offeringId: number;
+        title: string;
+        course: string;
+        startsAt: string;
+        coverUrl: string | null;
+    } | null;
+    languages: string[];
+    filters: {
+        kind: string;
+        delivery: string;
+        language: string;
+        status: string;
+    };
 };

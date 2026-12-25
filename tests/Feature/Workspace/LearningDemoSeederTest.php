@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Modules\Access\Actions\BootstrapOrganization;
 use Modules\Learning\Database\Seeders\LearningDatabaseSeeder;
+use Modules\Learning\Services\LearningCatalogue;
 use Tests\TestCase;
 
 final class LearningDemoSeederTest extends TestCase
@@ -45,6 +46,24 @@ final class LearningDemoSeederTest extends TestCase
         }
         $this->withoutVite()->actingAs($client)->get('/portal/learning')->assertOk();
         $this->actingAs($owner)->get('/work/elcomware-studio/learning/reports')->assertOk();
+        $catalogue = $this->actingAs($owner)->get('/work/elcomware-studio/learning/curriculum')->assertOk();
+        $catalogue->assertInertia(fn ($page) => $page->where('catalogue.total', 6)->has('catalogue.rows', 6)->where('catalogue.metrics.publishedCourses', 3)->where('catalogue.metrics.activeLearners', 3));
+        $this->get('/work/elcomware-studio/learning/curriculum?kind=programme')->assertOk()->assertInertia(fn ($page) => $page->where('catalogue.total', 3)->where('catalogue.rows.0.coverUrl', fn ($url) => is_string($url) && str_contains($url, '/cover/')));
+        $this->get('/work/elcomware-studio/learning/curriculum?kind=course&delivery=self_paced')->assertOk()->assertInertia(fn ($page) => $page->where('catalogue.total', 1)->where('catalogue.rows.0.title', 'Digital skills for educators')->where('catalogue.rows.0.lessons', 3)->where('catalogue.rows.0.enrolments', 4)->where('catalogue.rows.0.published', true));
+
+        $catalogueService = app(LearningCatalogue::class);
+        $measure = function (string $kind) use ($catalogueService, $organization) {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            try {
+                $catalogueService->load($organization, 'en', '', $kind, 'all', 'all', 'all', 1, 6);
+
+                return count(DB::getQueryLog());
+            } finally {
+                DB::disableQueryLog();
+            }
+        };
+        expect($measure('all'))->toBe($measure('programme'))->toBeLessThanOrEqual(14);
         config(['app.env' => 'production']);
         expect(fn () => app(LearningDatabaseSeeder::class)->run())->toThrow(RuntimeException::class, 'Demo data may only be seeded');
     }
