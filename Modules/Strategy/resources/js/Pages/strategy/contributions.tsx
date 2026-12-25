@@ -1617,6 +1617,7 @@ export default function Contributions({
                     sort: null,
                 }}
                 pageSizes={[25]}
+                maxPageSize={25}
                 onQueryChange={(q) =>
                     router.get(
                         base,

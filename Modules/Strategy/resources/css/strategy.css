@@ -2114,3 +2114,8 @@ button.dir-feed-row:hover {
     align-items: center;
     gap: var(--space-2, 0.5rem);
 }
+
+/* Contribution reads are deliberately fixed at 25 records per server page. */
+.contribution-register label:has(> .et-per) {
+    display: none;
+}
