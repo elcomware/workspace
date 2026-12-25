@@ -285,6 +285,41 @@ final class PaidLearningSeatTest extends TestCase
             ->and(DB::table('learning_grants')->count())->toBe(0);
     }
 
+    public function test_reverified_buyer_epoch_cannot_replay_old_training_consent_or_checkout(): void
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Exact commerce authority requires PostgreSQL.');
+        }
+        [$org, $actor, $fixture] = $this->acceptedOrderFixture('synthetic-training-buyer-epoch', 'training');
+        $offering = $this->offering($org, $actor);
+        app(ConfigurePaidLearningOffering::class)->handle($org, $actor, $offering->id, str_replace('_', '-', $fixture->offerCode), $fixture->currency, 60, 30);
+        app(OpenLearningOffering::class)->handle($org, $actor, $offering->id);
+        $buyer = User::factory()->create();
+        $this->actingAs($buyer);
+        $consents = app(TrainingCheckoutConsents::class);
+        $preview = $consents->begin($buyer, $offering->public_key, $buyer->email);
+        if ($preview === null) {
+            throw new RuntimeException('No consent.');
+        }
+        $consents->confirm($buyer, $preview->intentId, $preview->digest);
+        $reservation = app(TrainingOrderAcceptance::class)->accept($org, $buyer, $preview->intentId);
+        if ($reservation === null) {
+            throw new RuntimeException('No held reservation.');
+        }
+        $id = $reservation->order->orderId;
+        expect(DB::transaction(fn () => app(BuyerOrderAccess::class)->lockForCheckout($buyer, $org->id, $id)))->not->toBeNull();
+        $this->travel(1)->minutes();
+        $buyer->forceFill(['email_verified_at' => now()])->save();
+        expect(DB::transaction(fn () => app(BuyerOrderAccess::class)->lockForCheckout($buyer, $org->id, $id)))->toBeNull()
+            ->and($consents->confirm($buyer, $preview->intentId, $preview->digest))->toBeNull()
+            ->and($consents->consumedForOrders($org, $buyer, [$id]))->toBe([])
+            ->and(app(TrainingOrderAcceptance::class)->accept($org, $buyer, $preview->intentId))->toBeNull();
+        $fresh = $consents->begin($buyer, $offering->public_key, $buyer->email);
+        expect($fresh)->not->toBeNull()->and($fresh?->intentId)->not->toBe($preview->intentId);
+        expect(DB::table('sales_orders')->count())->toBe(2)
+            ->and(DB::table('learning_grants')->count())->toBe(0);
+    }
+
     private function paidJourney(bool $late): void
     {
         if (DB::getDriverName() !== 'pgsql') {

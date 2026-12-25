@@ -41,14 +41,15 @@ final readonly class TrainingCheckoutConsents implements VerifiedTrainingCheckou
 
         return DB::transaction(function () use ($buyer, $found, $participant): ?VerifiedTrainingCheckoutConsent {
             Organization::query()->whereKey($found->organization_id)->lockForUpdate()->firstOrFail(['id']);
-            $fingerprint = $this->buyerFingerprint($found->organization_id, $buyer);
+            $identity = $this->buyerIdentity($found->organization_id, $buyer);
             $quote = $this->quote($found->organization_id, $found->id);
-            if ($fingerprint === null || $quote === null) {
+            if ($identity === null || $quote === null) {
                 return null;
             }
+            $fingerprint = $identity['fingerprint'];
             $digest = $quote->digest($fingerprint, $participant);
             $base = DB::table('learning_checkout_intents')->where('organization_id', $found->organization_id)->where('buyer_user_id', $buyer->id)->where('expires_at', '>', now());
-            $prior = (clone $base)->where('offering_id', $found->id)->where('digest', $digest)->lockForUpdate()->first();
+            $prior = (clone $base)->where('buyer_verified_at', $identity['verifiedAt'])->where('offering_id', $found->id)->where('digest', $digest)->lockForUpdate()->first();
             if ($prior !== null) {
                 return $quote->consent($prior);
             }
@@ -68,7 +69,7 @@ final readonly class TrainingCheckoutConsents implements VerifiedTrainingCheckou
             }
             DB::table('learning_checkout_intents')->insert([
                 'id' => $id, 'organization_id' => $found->organization_id, 'offering_id' => $found->id, 'paid_policy_id' => $quote->policy->id,
-                'buyer_user_id' => $buyer->id, 'buyer_fingerprint' => $fingerprint, 'participant_fingerprint' => $participant, 'digest' => $digest,
+                'buyer_user_id' => $buyer->id, 'buyer_fingerprint' => $fingerprint, 'buyer_verified_at' => $identity['verifiedAt'], 'participant_fingerprint' => $participant, 'digest' => $digest,
                 'created_at' => $now, 'expires_at' => $expires, 'accepted_at' => null,
             ]);
             $row = DB::table('learning_checkout_intents')->where('organization_id', $found->organization_id)->where('id', $id)->sole();
@@ -160,12 +161,12 @@ final readonly class TrainingCheckoutConsents implements VerifiedTrainingCheckou
             return null;
         }
         Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail(['id']);
-        $fingerprint = $this->buyerFingerprint($organization->id, $buyer);
+        $identity = $this->buyerIdentity($organization->id, $buyer);
         $row = DB::table('learning_checkout_intents')->where('organization_id', $organization->id)->where('buyer_user_id', $buyer->id)->where('consumed_order_id', $orderId)->lockForUpdate()->first();
         $accepted = $row === null ? null : $this->orders->find($organization->id, $orderId);
-        if ($fingerprint === null || $row === null || $accepted === null || $row->accepted_at === null || $row->consumed_at === null
-            || $row->release_id === null || $row->course_node_id === null || ! hash_equals($row->buyer_fingerprint, $fingerprint)
-            || $accepted->buyerUserId !== $buyer->id || $accepted->intentId !== $row->id || ! hash_equals($accepted->digest, $row->digest) || ! hash_equals($accepted->buyerFingerprint, $fingerprint)
+        if ($identity === null || $row === null || $accepted === null || $row->buyer_verified_at === null || ! Carbon::parse($row->buyer_verified_at)->eq($identity['verifiedAt']) || $row->accepted_at === null || $row->consumed_at === null
+            || $row->release_id === null || $row->course_node_id === null || ! hash_equals($row->buyer_fingerprint, $identity['fingerprint'])
+            || $accepted->buyerUserId !== $buyer->id || $accepted->intentId !== $row->id || ! hash_equals($accepted->digest, $row->digest) || ! hash_equals($accepted->buyerFingerprint, $identity['fingerprint'])
             || Carbon::parse($row->consumed_at)->lt(Carbon::parse($row->accepted_at)) || Carbon::parse($row->consumed_at)->gte(Carbon::parse($row->expires_at)) || Carbon::parse($row->consumed_at)->isFuture()) {
             return null;
         }
@@ -174,7 +175,7 @@ final readonly class TrainingCheckoutConsents implements VerifiedTrainingCheckou
             return null;
         }
 
-        return new ConsumedTrainingCheckoutConsent($row->id, $organization->id, $buyer->id, $offering->id, $offering->release_id, $offering->course_node_id, (int) $row->paid_policy_id, $orderId, $row->digest, $fingerprint, $row->participant_fingerprint);
+        return new ConsumedTrainingCheckoutConsent($row->id, $organization->id, $buyer->id, $offering->id, $offering->release_id, $offering->course_node_id, (int) $row->paid_policy_id, $orderId, $row->digest, $identity['fingerprint'], $row->participant_fingerprint);
     }
 
     public function consumedForOrders(Organization $organization, User $buyer, array $orderIds): array
@@ -187,20 +188,20 @@ final readonly class TrainingCheckoutConsents implements VerifiedTrainingCheckou
             if (Organization::query()->whereKey($organization->id)->lockForUpdate()->first() === null) {
                 return [];
             }
-            $fingerprint = $this->buyerFingerprint($organization->id, $buyer);
-            if ($fingerprint === null) {
+            $identity = $this->buyerIdentity($organization->id, $buyer);
+            if ($identity === null) {
                 return [];
             }
             $rows = DB::table('learning_checkout_intents as i')->join('learning_offerings as o', function ($join): void {
                 $join->on('i.organization_id', 'o.organization_id')->on('i.offering_id', 'o.id')->on('i.release_id', 'o.release_id')->on('i.course_node_id', 'o.course_node_id');
-            })->where('i.organization_id', $organization->id)->where('i.buyer_user_id', $buyer->id)->where('i.buyer_fingerprint', $fingerprint)
+            })->where('i.organization_id', $organization->id)->where('i.buyer_user_id', $buyer->id)->where('i.buyer_fingerprint', $identity['fingerprint'])->where('i.buyer_verified_at', $identity['verifiedAt'])
                 ->whereIn('i.consumed_order_id', $orderIds)->whereNotNull('i.accepted_at')->whereNotNull('i.consumed_at')
                 ->whereColumn('i.consumed_at', '>=', 'i.accepted_at')->whereColumn('i.consumed_at', '<', 'i.expires_at')->where('i.consumed_at', '<=', now())
                 ->orderByDesc('i.consumed_order_id')->limit(25)->get(['i.*']);
             $witnesses = [];
             foreach ($rows as $row) {
                 $witnesses[] = new ConsumedTrainingCheckoutConsent($row->id, $organization->id, $buyer->id, (int) $row->offering_id, (int) $row->release_id,
-                    (int) $row->course_node_id, (int) $row->paid_policy_id, (int) $row->consumed_order_id, $row->digest, $fingerprint, $row->participant_fingerprint);
+                    (int) $row->course_node_id, (int) $row->paid_policy_id, (int) $row->consumed_order_id, $row->digest, $identity['fingerprint'], $row->participant_fingerprint);
             }
 
             return $witnesses;
@@ -223,30 +224,33 @@ final readonly class TrainingCheckoutConsents implements VerifiedTrainingCheckou
     /** @return array{row:\stdClass,quote:TrainingCheckoutQuote}|null */
     private function current(Organization $organization, User $buyer, string $intentId): ?array
     {
-        $fingerprint = $this->buyerFingerprint($organization->id, $buyer);
+        $identity = $this->buyerIdentity($organization->id, $buyer);
         $row = DB::table('learning_checkout_intents')->where('organization_id', $organization->id)->where('id', $intentId)->where('buyer_user_id', $buyer->id)->lockForUpdate()->first();
-        if ($fingerprint === null || $row === null || ! hash_equals($row->buyer_fingerprint, $fingerprint) || Carbon::parse($row->expires_at) <= now()) {
+        if ($identity === null || $row === null || $row->buyer_verified_at === null || ! Carbon::parse($row->buyer_verified_at)->eq($identity['verifiedAt']) || ! hash_equals($row->buyer_fingerprint, $identity['fingerprint']) || Carbon::parse($row->expires_at) <= now()) {
             return null;
         }
         if ($row->accepted_at !== null && (Carbon::parse($row->accepted_at)->lt(Carbon::parse($row->created_at)) || Carbon::parse($row->accepted_at)->gte(Carbon::parse($row->expires_at)) || Carbon::parse($row->accepted_at)->isFuture())) {
             return null;
         }
         $quote = $this->quote($organization->id, (int) $row->offering_id);
-        if ($quote === null || (int) $quote->policy->id !== (int) $row->paid_policy_id || ! hash_equals($row->digest, $quote->digest($fingerprint, $row->participant_fingerprint))) {
+        if ($quote === null || (int) $quote->policy->id !== (int) $row->paid_policy_id || ! hash_equals($row->digest, $quote->digest($identity['fingerprint'], $row->participant_fingerprint))) {
             return null;
         }
 
         return ['row' => $row, 'quote' => $quote];
     }
 
-    private function buyerFingerprint(int $organizationId, User $buyer): ?string
+    /** @return array{fingerprint:string,verifiedAt:Carbon}|null */
+    private function buyerIdentity(int $organizationId, User $buyer): ?array
     {
         $current = User::query()->whereKey($buyer->id)->whereNotNull('email_verified_at')->lockForUpdate()->first();
         if ($current === null || $current->email_verified_at === null || $current->email_verified_at->isFuture() || Membership::query()->where('organization_id', $organizationId)->where('user_id', $buyer->id)->exists()) {
             return null;
         }
 
-        return VerifiedEmailFingerprint::for($current->email);
+        $fingerprint = VerifiedEmailFingerprint::for($current->email);
+
+        return $fingerprint === null ? null : ['fingerprint' => $fingerprint, 'verifiedAt' => $current->email_verified_at];
     }
 
     /** Current reviewed native offer without making or consuming a consent. Caller owns the transaction. */
@@ -254,7 +258,7 @@ final readonly class TrainingCheckoutConsents implements VerifiedTrainingCheckou
     {
         if (DB::transactionLevel() < 1 || Auth::guard('web')->id() !== $buyer->id || ! Str::isUlid($key)
             || Organization::query()->whereKey($organization->id)->lockForUpdate()->first() === null
-            || $this->buyerFingerprint($organization->id, $buyer) === null) {
+            || $this->buyerIdentity($organization->id, $buyer) === null) {
             return null;
         }
         $id = LearningOffering::query()->where('organization_id', $organization->id)->where('public_key', $key)->value('id');
