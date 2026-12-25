@@ -2,6 +2,7 @@ import '@Modules/Sales/resources/css/sales.css';
 
 import { Head, router, usePage } from '@inertiajs/react';
 import { useView } from '@/hooks/use-view';
+import { ContactWorkbench } from '../../Components/contact-workbench';
 import { Directory } from '../../Components/directory';
 import { LeadDetail } from '../../Components/lead-detail';
 import { Proposal, Proposals } from '../../Components/proposals';
@@ -84,6 +85,8 @@ export default function SalesIndex(props: SalesProps) {
                     )
                 ) : lead ? (
                     <LeadDetail c={c} l={lead} />
+                ) : view === 'contacts' ? (
+                    <ContactWorkbench c={c} />
                 ) : (
                     <Directory c={c} />
                 )}

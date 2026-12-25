@@ -17,6 +17,7 @@ use Modules\Finance\Models\BankTransactionMatch;
 use Modules\Finance\Models\JournalEntry;
 use Modules\Finance\Models\JournalLine;
 use Modules\Finance\Models\LedgerAccount;
+use Modules\Finance\Models\VerifiedReceipt;
 use Modules\Finance\Services\Money;
 
 final class SetBankTransactionMatch
@@ -102,6 +103,8 @@ final class SetBankTransactionMatch
             }
 
             $actor = $this->actor($user, $organization);
+
+            abort_if(VerifiedReceipt::query()->where('organization_id', $organization->id)->where('bank_match_id', $match->id)->exists(), 409, __('Review the verified receipt before changing this match.'));
 
             // Only the current association is removed. Journal records and append-only audit survive.
             $match->delete();

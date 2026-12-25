@@ -57,7 +57,16 @@ final class ContactDirectory
         $lower = $postgres ? 'lower(('.$trim.') COLLATE "C")' : "lower($trim)";
         $slots = implode(', ', array_fill(0, count($keys), '?'));
 
-        return array_values(DB::query()->fromSub(self::leads($orgId, [], []), 'leads')
+        $candidates = DB::query()->fromSub(self::leads($orgId, [], []), 'directory_leads')->select(['about', 'objective']);
+        if (! $includeBrief) {
+            $contactEmail = DB::table('contacts')->where('organization_id', $orgId)->whereNotNull('email')
+                ->selectRaw("email as about, '' as objective");
+            $contactPhone = DB::table('contacts')->where('organization_id', $orgId)->whereNotNull('phone')
+                ->selectRaw("phone as about, '' as objective");
+            $candidates->unionAll($contactEmail)->unionAll($contactPhone);
+        }
+
+        return array_values(DB::query()->fromSub($candidates, 'leads')
             ->whereRaw("($lower in ($slots) or ($phoneKey) in ($slots) or $unicode)", [...$keys, ...$keys])
             ->limit($limit)->get($includeBrief ? ['about', 'objective'] : ['about'])->all());
     }
