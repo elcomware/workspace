@@ -156,9 +156,27 @@ final class PayDunyaHostedCheckoutTest extends TestCase
         Http::assertSentCount(1);
     }
 
-    public function test_opaque_reference_and_whole_xof_are_validated_without_scalar_coercion(): void
+    public function test_neutral_checkout_preserves_exact_minor_units_and_currency_without_provider_restrictions(): void
     {
-        foreach ([['not/email', 15000, 'XOF'], [self::REFERENCE, 0, 'XOF'], [self::REFERENCE, 15000.0, 'XOF'], [self::REFERENCE, '15000', 'XOF'], [self::REFERENCE, 15000, 'EUR']] as $facts) {
+        foreach (['XOF', 'EUR', 'USD', 'JPY', 'KWD'] as $currency) {
+            $request = new CheckoutRequest(self::REFERENCE, 15001, $currency);
+            self::assertSame(self::REFERENCE, $request->reference);
+            self::assertSame(15001, $request->amountMinor);
+            self::assertSame($currency, $request->currency);
+        }
+        self::assertSame(9_007_199_254_740_991, (new CheckoutRequest(self::REFERENCE, 9_007_199_254_740_991, 'EUR'))->amountMinor);
+    }
+
+    public function test_opaque_reference_minor_units_and_currency_are_validated_without_scalar_coercion(): void
+    {
+        foreach ([
+            ['not/email', 15000, 'XOF'], [self::REFERENCE, 0, 'XOF'], [self::REFERENCE, -1, 'EUR'],
+            [self::REFERENCE, 15000.0, 'XOF'], [self::REFERENCE, '15000', 'XOF'],
+            [self::REFERENCE, 9_007_199_254_740_992, 'USD'], [self::REFERENCE, true, 'USD'],
+            [self::REFERENCE, 15000, 'eur'], [self::REFERENCE, 15000, ' EUR'], [self::REFERENCE, 15000, 'EUR '],
+            [self::REFERENCE, 15000, 'EU'], [self::REFERENCE, 15000, 'EURR'], [self::REFERENCE, 15000, '12A'],
+            [self::REFERENCE, 15000, 978], [self::REFERENCE, 15000, null],
+        ] as $facts) {
             try {
                 new CheckoutRequest(...$facts);
                 self::fail('Invalid checkout facts accepted');
@@ -166,6 +184,37 @@ final class PayDunyaHostedCheckoutTest extends TestCase
                 self::assertSame('Invalid hosted checkout facts.', $exception->getMessage());
             }
         }
+    }
+
+    public function test_paydunya_rejects_every_non_xof_request_before_create_or_confirm_transport(): void
+    {
+        $this->configure();
+        // Even a successful-looking, explicitly foreign-currency response cannot
+        // justify a provider call for a currency this adapter does not support.
+        Http::fake([
+            self::API.'create' => Http::response(['response_code' => '00', 'response_text' => 'https://app.paydunya.com/sandbox-checkout/invoice/'.self::TOKEN, 'token' => self::TOKEN]),
+            self::API.'confirm/'.self::TOKEN => Http::response(array_replace($this->confirmed('completed'), [
+                'invoice' => ['token' => self::TOKEN, 'total_amount' => '15000', 'currency' => 'EUR'],
+                'custom_data' => ['order_reference' => self::REFERENCE, 'currency' => 'EUR'],
+            ])),
+        ]);
+        $adapter = app(HostedCheckoutResolver::class)->forProvider('paydunya');
+        foreach (['EUR', 'USD', 'JPY', 'KWD'] as $currency) {
+            $request = new CheckoutRequest(self::REFERENCE, 15000, $currency);
+            try {
+                $adapter->create($request, $this->context());
+                self::fail('Unsupported create currency accepted');
+            } catch (CheckoutUnavailable $exception) {
+                self::assertSame('Hosted checkout is not available.', $exception->getMessage());
+            }
+            try {
+                $adapter->confirm($request, $this->identity());
+                self::fail('Unsupported confirm currency accepted');
+            } catch (CheckoutUnavailable $exception) {
+                self::assertSame('Hosted checkout result could not be verified.', $exception->getMessage());
+            }
+        }
+        Http::assertNothingSent();
     }
 
     public function test_create_requires_the_already_claimed_context_and_old_modes_are_not_reinterpreted(): void
