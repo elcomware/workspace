@@ -142,6 +142,18 @@ const tools = {
     download: { name: 'Publication or template', icon: FileDown },
 };
 const actionTypes = ['text', 'feature', 'callout', 'download'] as const;
+const nativeIcons: Record<string, typeof PanelTop> = {
+    hero: LayoutPanelTop,
+    intro: LayoutPanelTop,
+    band: Link2,
+    story: Type,
+    services: Layers3,
+    tools: Settings,
+    journal: FilePenLine,
+    gallery: Image,
+    offers: PanelBottom,
+    publication: FileDown,
+};
 
 const downloadFields = (
     item?: (typeof downloads)[number],
@@ -709,6 +721,7 @@ function Editor({
     const [tab, setTab] = useState<'copy' | 'style' | 'settings'>('copy');
     const [focusCanvas, setFocusCanvas] = useState(false);
     const [zoom, setZoom] = useState<CanvasZoom>('fit');
+    const [savedPreviewRevision, setSavedPreviewRevision] = useState(0);
     const addSection = useRef<HTMLDetailsElement>(null);
     const uiKey = 'ew-pg-ui-v1:' + member;
     const [ui, setUi] = useState<{
@@ -1212,6 +1225,7 @@ function Editor({
                 );
                 setBaseSerial(result.base);
                 setDraft(result.page);
+                setSavedPreviewRevision((revision) => revision + 1);
                 setStored(
                     remember(
                         key,
@@ -1551,7 +1565,9 @@ function Editor({
                                     const title = label(item);
                                     const Icon =
                                         item.kind === 'built-in'
-                                            ? PanelTop
+                                            ? (nativeIcons[
+                                                  item.section ?? ''
+                                              ] ?? PanelTop)
                                             : tools[item.kind].icon;
                                     return (
                                         <div
@@ -1922,7 +1938,7 @@ function Editor({
                                         key={
                                             nativePreview
                                                 ? liveUrl(lang)
-                                                : `${active.id}-${lang}-${active.updated ?? ''}`
+                                                : `${active.id}-${lang}-${active.updated ?? ''}-${savedPreviewRevision}`
                                         }
                                         url={
                                             nativePreview
@@ -2158,6 +2174,56 @@ function Editor({
                                                         </button>
                                                         {native &&
                                                             layoutControls}
+                                                        <h4>
+                                                            {t(
+                                                                'Section position',
+                                                            )}
+                                                        </h4>
+                                                        <div className="pg-order">
+                                                            <button
+                                                                type="button"
+                                                                className="pg-button"
+                                                                disabled={
+                                                                    draft.blocks.indexOf(
+                                                                        chosen,
+                                                                    ) === 0
+                                                                }
+                                                                onClick={() =>
+                                                                    nudge(
+                                                                        chosen.id,
+                                                                        -1,
+                                                                    )
+                                                                }
+                                                            >
+                                                                <ArrowUp
+                                                                    size={15}
+                                                                />
+                                                                {t('Move up')}
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                className="pg-button"
+                                                                disabled={
+                                                                    draft.blocks.indexOf(
+                                                                        chosen,
+                                                                    ) ===
+                                                                    draft.blocks
+                                                                        .length -
+                                                                        1
+                                                                }
+                                                                onClick={() =>
+                                                                    nudge(
+                                                                        chosen.id,
+                                                                        1,
+                                                                    )
+                                                                }
+                                                            >
+                                                                <ArrowDown
+                                                                    size={15}
+                                                                />
+                                                                {t('Move down')}
+                                                            </button>
+                                                        </div>
                                                         <label>
                                                             {t('Link anchor')}
                                                             <input
@@ -2228,56 +2294,11 @@ function Editor({
                                                                 </button>
                                                             )}
                                                         </label>
-                                                        <h4>
+                                                        <p className="pg-canvas-notice">
                                                             {t(
-                                                                'Section position',
+                                                                'Section visibility does not publish your draft.',
                                                             )}
-                                                        </h4>
-                                                        <div className="pg-order">
-                                                            <button
-                                                                type="button"
-                                                                className="pg-button"
-                                                                disabled={
-                                                                    draft.blocks.indexOf(
-                                                                        chosen,
-                                                                    ) === 0
-                                                                }
-                                                                onClick={() =>
-                                                                    nudge(
-                                                                        chosen.id,
-                                                                        -1,
-                                                                    )
-                                                                }
-                                                            >
-                                                                <ArrowUp
-                                                                    size={15}
-                                                                />
-                                                                {t('Move up')}
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                className="pg-button"
-                                                                disabled={
-                                                                    draft.blocks.indexOf(
-                                                                        chosen,
-                                                                    ) ===
-                                                                    draft.blocks
-                                                                        .length -
-                                                                        1
-                                                                }
-                                                                onClick={() =>
-                                                                    nudge(
-                                                                        chosen.id,
-                                                                        1,
-                                                                    )
-                                                                }
-                                                            >
-                                                                <ArrowDown
-                                                                    size={15}
-                                                                />
-                                                                {t('Move down')}
-                                                            </button>
-                                                        </div>
+                                                        </p>
                                                     </div>
                                                 ) : native ? (
                                                     <div className="pg-form pg-flush">

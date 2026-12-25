@@ -1642,3 +1642,22 @@ html .ws-root .pg-studio .pg-canvas-toolbar {
         display: none;
     }
 }
+
+/* Equal-height desktop workbench panels form one coherent editor surface.
+   Long outlines and section content scroll inside their own columns. */
+@container page-builder (width >= 1050px) {
+    html .ws-root .pg-studio :is(.pg-left, .pg-inspector) {
+        min-height: max(22rem, calc(100dvh - 10.9rem));
+        max-height: max(22rem, calc(100dvh - 10.9rem));
+        overflow-y: auto;
+        overscroll-behavior-y: contain;
+        scrollbar-width: thin;
+    }
+}
+.pg-section-panel .kit-media-field {
+    display: flex;
+    flex-direction: column;
+}
+.pg-section-panel .kit-media-field > button:first-child {
+    order: 1;
+}

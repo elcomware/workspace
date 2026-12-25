@@ -103,6 +103,9 @@ export function Section({
             data-spacing={block.spacing}
             data-editor-block={canvas ? block.id : undefined}
             data-editor-selected={canvas?.selected === block.id || undefined}
+            data-editor-label={
+                canvas ? title || marker || undefined : undefined
+            }
             tabIndex={canvas ? 0 : undefined}
             data-pbx="section"
             data-kind={kind}
@@ -283,6 +286,25 @@ export function useBuilderPreview(home = false) {
     const selected = state.canvas?.selected;
     const focused = state.canvas?.focus;
     const editing = Boolean(state.canvas);
+    // The page is a selectable design surface, never an operable public form.
+    // Keep the real markup/style, but remove interactive descendants from the
+    // keyboard order. The section itself remains keyboard-selectable.
+    useEffect(() => {
+        if (!editing) return;
+        const controls = Array.from(
+            document.querySelectorAll<HTMLElement>(
+                '[data-editor-block] :is(a,button,form,input,select,textarea,[contenteditable])',
+            ),
+        ).filter((element) => !element.inert);
+        controls.forEach((element) => {
+            element.inert = true;
+        });
+        return () =>
+            controls.forEach((element) => {
+                element.inert = false;
+            });
+    }, [editing, state.layout, focused]);
+
     useEffect(() => {
         if (!editing) return;
         const token = new URLSearchParams(location.search).get(
