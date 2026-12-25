@@ -5,6 +5,7 @@ import {
     BookOpen,
     BookOpenCheck,
     CheckCircle2,
+    ClipboardCheck,
     Download,
     ExternalLink,
     Layers3,
@@ -43,6 +44,7 @@ type Selected = {
     format: 'plain' | 'rich';
     completed: boolean;
     outcomes: { level: string; text: string }[];
+    assessments?: { id: number; title: string; kind: string }[];
     resources: { title: string; kind: string; url: string }[];
     nativeResources: {
         title: string;
@@ -220,6 +222,30 @@ function Lesson({
                             <p>{p.notes}</p>
                         )}
                     </article>
+                    {!!p.assessments?.length && (
+                        <section className="client-learning-outcomes">
+                            <h3>{t('Assessments')}</h3>
+                            {p.assessments.map((assessment) => (
+                                <Link
+                                    key={assessment.id}
+                                    className="client-learning-link"
+                                    href={
+                                        base +
+                                        '/assessments/' +
+                                        assessment.id +
+                                        '?locale=' +
+                                        encodeURIComponent(course.locale)
+                                    }
+                                >
+                                    <ClipboardCheck
+                                        size={16}
+                                        aria-hidden="true"
+                                    />
+                                    {assessment.title}
+                                </Link>
+                            ))}
+                        </section>
+                    )}
                     <div className="client-learning-actions">
                         {idx > 0 && (
                             <Button

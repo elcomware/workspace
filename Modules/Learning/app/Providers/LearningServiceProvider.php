@@ -2,11 +2,13 @@
 
 namespace Modules\Learning\Providers;
 
+use App\Contracts\Learning\ClientAssessments;
 use App\Contracts\Learning\ClientLearning;
 use App\Contracts\Learning\LearningRegistrationPortal;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Modules\Learning\Models\CurriculumRelease;
 use Modules\Learning\Models\CurriculumTranslation;
+use Modules\Learning\Services\LearnerAssessmentDirectory;
 use Modules\Learning\Services\LearningMediaSpace;
 use Modules\Learning\Services\LearningPlayer;
 use Modules\Learning\Services\LearningRegistrationDirectory;
@@ -19,7 +21,7 @@ class LearningServiceProvider extends ModuleServiceProvider
     protected string $nameLower = 'learning';
 
     /** @var array<class-string, class-string> */
-    public array $bindings = [LearningRegistrationPortal::class => LearningRegistrationDirectory::class, ClientLearning::class => LearningPlayer::class];
+    public array $bindings = [LearningRegistrationPortal::class => LearningRegistrationDirectory::class, ClientLearning::class => LearningPlayer::class, ClientAssessments::class => LearnerAssessmentDirectory::class];
 
     /** @var string[] */
     protected array $providers = [RouteServiceProvider::class];

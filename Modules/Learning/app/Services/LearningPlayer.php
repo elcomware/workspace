@@ -7,6 +7,7 @@ use App\Contracts\Media\MediaAssets;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Modules\Learning\Models\CurriculumRelease;
+use Modules\Learning\Models\LearningAssessmentVersion;
 use Modules\Learning\Models\LearningGrant;
 use Modules\Learning\Models\LearningOffering;
 use Modules\Learning\Models\LearningRegistration;
@@ -78,6 +79,13 @@ final readonly class LearningPlayer implements ClientLearning
         return [$grant, $offering, $release, $tree, $locale];
     }
 
+    public function permitsLesson(User $user, int $grantId, int $lessonId, string $locale): bool
+    {
+        $scope = $this->scope($user, $grantId, $locale);
+
+        return $scope !== null && collect($scope[3])->first(fn ($node) => $node['id'] === $lessonId && $node['kind'] === 'lesson') !== null;
+    }
+
     public function course(User $user, int $grantId, ?int $nodeId, ?string $locale): ?array
     {
         $scope = $this->scope($user, $grantId, $locale);
@@ -102,6 +110,7 @@ final readonly class LearningPlayer implements ClientLearning
         }
         $version = $selected['translations'][$locale];
         $content = $version['content'] ?? [];
+        $assessments = LearningAssessmentVersion::query()->where('organization_id', $grant->organization_id)->where('release_id', $release->id)->where('lesson_node_id', $nodeId)->orderBy('id')->limit(20)->get()->map(fn (LearningAssessmentVersion $assessment) => ['id' => $assessment->id, 'title' => $assessment->definition['titles'][$locale], 'kind' => $assessment->definition['kind']])->all();
         $resources = [];
         foreach ($content['native_resources'] ?? [] as $index => $row) {
             $resources[] = ['title' => $row['title'], 'caption' => $row['caption'] ?? null, 'transcript' => $row['transcript'] ?? null, 'index' => $index, 'downloadUrl' => '/portal/learning/'.$grantId.'/lessons/'.$nodeId.'/resources/'.$index.'?locale='.rawurlencode($locale)];
@@ -112,7 +121,7 @@ final readonly class LearningPlayer implements ClientLearning
         }
 
         return ['id' => $grantId, 'title' => $nodes[0]['translations'][$locale]['title'], 'locale' => $locale, 'locales' => $release->locales, 'tree' => $tree, 'completed' => count(array_filter($lessons, fn ($lesson) => in_array($lesson['id'], $completed, true))), 'total' => count($lessons),
-            'selected' => ['id' => $nodeId, 'kind' => $selected['kind'], 'title' => $version['title'], 'notes' => $version['notes'], 'format' => $content['format'] ?? 'plain', 'outcomes' => $content['outcomes'] ?? [], 'resources' => $content['resources'] ?? [], 'nativeResources' => $resources, 'completed' => in_array($nodeId, $completed, true)]];
+            'selected' => ['id' => $nodeId, 'kind' => $selected['kind'], 'title' => $version['title'], 'notes' => $version['notes'], 'format' => $content['format'] ?? 'plain', 'outcomes' => $content['outcomes'] ?? [], 'assessments' => $assessments, 'resources' => $content['resources'] ?? [], 'nativeResources' => $resources, 'completed' => in_array($nodeId, $completed, true)]];
     }
 
     public function complete(User $user, int $grantId, int $nodeId, ?string $locale): bool

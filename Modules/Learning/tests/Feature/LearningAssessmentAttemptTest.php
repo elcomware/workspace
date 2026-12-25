@@ -1,0 +1,103 @@
+<?php
+
+use App\Models\Membership;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
+use Inertia\Testing\AssertableInertia as Assert;
+use Modules\Access\Actions\BootstrapOrganization;
+use Modules\Learning\Actions\CreateCurriculumNode;
+use Modules\Learning\Actions\CreateLearningOffering;
+use Modules\Learning\Actions\DecideLearningRegistration;
+use Modules\Learning\Actions\MarkLearningAttempt;
+use Modules\Learning\Actions\OpenLearningOffering;
+use Modules\Learning\Actions\PublishCurriculumRelease;
+use Modules\Learning\Actions\PublishLearningAssessment;
+use Modules\Learning\Actions\ReleaseLearningGrade;
+use Modules\Learning\Actions\RequestLearningRegistration;
+use Modules\Learning\Actions\ReviewCurriculumTranslation;
+use Modules\Learning\Actions\SaveCurriculumTranslation;
+use Modules\Learning\Actions\SaveLearningAssessment;
+use Modules\Learning\Actions\StartLearningAttempt;
+use Modules\Learning\Actions\SubmitLearningAttempt;
+use Tests\TestCase;
+
+final class LearningAssessmentAttemptTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_published_version_and_attempt_freeze_language_policy_and_pending_marks(): void
+    {
+        $this->withoutVite();
+        expect(Schema::hasTable('learning_assessment_versions'))->toBeTrue();
+        $owner = User::factory()->create();
+        $org = app(BootstrapOrganization::class)->handle($owner, 'Synthetic assessment', 'learning-assess');
+        $actor = Membership::where('organization_id', $org->id)->where('user_id', $owner->id)->firstOrFail();
+        $parent = null;
+        foreach (['course', 'module', 'unit', 'lesson'] as $kind) {
+            $node = app(CreateCurriculumNode::class)->handle($org, $actor, $parent, $kind, 'en');
+            foreach (['en', 'fr'] as $locale) {
+                $row = app(SaveCurriculumTranslation::class)->handle($org, $actor, $node->id, $locale, 0, $kind.' '.$locale, 'Notes');
+                app(ReviewCurriculumTranslation::class)->handle($org, $actor, $node->id, $locale, $row->revision);
+            }
+            $parent = $node->id;
+            if ($kind === 'course') {
+                $root = $node;
+            }
+        }
+        $release = app(PublishCurriculumRelease::class)->handle($org, $actor, $root->id, ['en', 'fr'], 0);
+        $definition = [
+            'titles' => ['en' => 'Assessment', 'fr' => 'Évaluation'], 'instructions' => ['en' => 'Answer', 'fr' => 'Répondez'], 'kind' => 'summative', 'max_attempts' => 2, 'time_limit_minutes' => 30, 'pass_threshold' => 7000, 'feedback' => 'reviewed',
+            'sections' => [['id' => 'main', 'weight' => 10000, 'titles' => ['en' => 'Questions', 'fr' => 'Questions'], 'questions' => [
+                ['id' => 'choice', 'type' => 'single', 'weight' => 5000, 'prompts' => ['en' => 'Select correct', 'fr' => 'Choisir la bonne réponse'], 'choices' => [['id' => 'a', 'labels' => ['en' => 'A', 'fr' => 'A']], ['id' => 'b', 'labels' => ['en' => 'B', 'fr' => 'B']]], 'correct' => ['a'], 'rubric' => []],
+                ['id' => 'essay', 'type' => 'rich', 'weight' => 5000, 'prompts' => ['en' => 'Explain', 'fr' => 'Expliquez'], 'choices' => [], 'correct' => [], 'rubric' => [['id' => 'reason', 'weight' => 10000, 'labels' => ['en' => 'Reasoning', 'fr' => 'Raisonnement']]]],
+            ]]],
+        ];
+        $staffPath = "/work/{$org->slug}/learning/assessments";
+        $this->actingAs($owner)->get($staffPath.'?root='.$root->id.'&lesson='.$node->id)->assertOk()->assertInertia(fn (Assert $page) => $page->component('learning/assessments')->where('creation.releaseId', $release->id));
+        $save = app(SaveLearningAssessment::class);
+        $assessment = $save->handle($org, $actor, $release->id, $node->id, null, 0, $definition);
+        $this->get($staffPath.'?assessment='.$assessment->id)->assertOk()->assertInertia(fn (Assert $page) => $page->where('selected.id', $assessment->id)->where('selected.state', 'draft'));
+        $offering = app(CreateLearningOffering::class)->handle($org, $actor, $release->id, $root->id, 'en', 'self_paced', null, null, null);
+        expect(fn () => app(OpenLearningOffering::class)->handle($org, $actor, $offering->id))->toThrow(ValidationException::class);
+        $version = app(PublishLearningAssessment::class)->handle($org, $actor, $assessment->id, $assessment->revision);
+        expect($version->definition)->toBe($definition);
+        app(OpenLearningOffering::class)->handle($org, $actor, $offering->id);
+        expect(fn () => $save->handle($org, $actor, $release->id, $node->id, null, 0, $definition))->toThrow(ValidationException::class);
+        $learner = User::factory()->create();
+        $registration = app(RequestLearningRegistration::class)->handle($learner, $offering->public_key);
+        $grant = app(DecideLearningRegistration::class)->handle($org, $actor, $registration->id, 'approve', null);
+        $path = '/portal/learning/'.$grant->id.'/assessments/'.$version->id;
+        $this->actingAs($learner)->get($path.'?locale=fr')->assertOk()->assertInertia(fn (Assert $page) => $page->component('portal/learning-assessment')->where('assessment.locale', 'fr')->where('assessment.attempt', null)->missing('assessment.questions'));
+        $start = app(StartLearningAttempt::class);
+        $attempt = $start->handle($learner, $grant->id, $version->id, 'fr');
+        expect($attempt->locale)->toBe('fr')->and($attempt->version_id)->toBe($version->id)
+            ->and($start->handle($learner, $grant->id, $version->id, 'en')->id)->toBe($attempt->id);
+        $this->get($path.'?locale=en')->assertOk()->assertInertia(fn (Assert $page) => $page->where('assessment.locale', 'fr')->has('assessment.sections', 1)->missing('assessment.sections.0.questions.0.correct'));
+        $this->post($path.'/attempts/'.$attempt->id.'/submit', ['answers' => ['essay' => 'private sensitive answer']])->assertRedirect();
+        expect(session()->get('_old_input.answers'))->toBeNull();
+        $this->put($path.'/attempts/'.$attempt->id.'/draft', ['answers' => ['choice' => ['a']], 'revision' => 0])->assertRedirect();
+        $this->get($path)->assertOk()->assertInertia(fn (Assert $page) => $page->where('assessment.attempt.draftRevision', 1)->where('assessment.attempt.draftAnswers.choice.0', 'a'));
+        $this->putJson($path.'/attempts/'.$attempt->id.'/draft', ['answers' => ['essay' => 'Stale text'], 'revision' => 0])->assertUnprocessable();
+        $submit = app(SubmitLearningAttempt::class);
+        $submitted = $submit->handle($learner, $grant->id, $attempt->id, ['choice' => ['a'], 'essay' => '<b>Explication</b>']);
+        expect($submitted->state)->toBe('pending_marking')->and($submitted->score)->toBeNull()->and($submitted->released_at)->toBeNull();
+        expect(fn () => $start->handle($learner, $grant->id, $version->id, 'en'))->toThrow(ValidationException::class);
+        $this->get($path)->assertOk()->assertInertia(fn (Assert $page) => $page->where('assessment.attempt.state', 'pending_marking')->missing('assessment.attempt.score'));
+        $this->actingAs($owner)->get("/work/{$org->slug}/learning/marking?attempt=".$attempt->id)->assertOk()->assertInertia(fn (Assert $page) => $page->component('learning/marking')->where('selected.id', $attempt->id)->where('selected.questions.1.answer', '<b>Explication</b>'));
+        $this->actingAs($learner)->get("/work/{$org->slug}/learning/marking?attempt=".$attempt->id)->assertNotFound();
+        $marked = app(MarkLearningAttempt::class)->handle($org, $actor, $attempt->id, ['essay' => ['reason' => 8000]], 'Good evidence');
+        expect($marked->score)->toBe(9000)->and($marked->passed)->toBeTrue()->and($marked->released_at)->toBeNull();
+        $this->get($path)->assertOk()->assertInertia(fn (Assert $page) => $page->missing('assessment.attempt.score'));
+        $released = app(ReleaseLearningGrade::class)->handle($org, $actor, $attempt->id);
+        $this->get($path)->assertOk()->assertInertia(fn (Assert $page) => $page->where('assessment.attempt.score', 9000)->where('assessment.attempt.passed', true));
+        expect($released->released_at)->not->toBeNull()->and($released->locale)->toBe('fr');
+        expect(fn () => app(MarkLearningAttempt::class)->handle($org, $actor, $attempt->id, ['essay' => ['reason' => 10000]], 'Changed'))->toThrow(ValidationException::class);
+        expect(fn () => $submit->handle(User::factory()->create(), $grant->id, $attempt->id, ['choice' => ['b'], 'essay' => 'Other']))->toThrow(ValidationException::class);
+        $second = $start->handle($learner, $grant->id, $version->id, 'en');
+        $this->travel(31)->minutes();
+        expect(fn () => $submit->handle($learner, $grant->id, $second->id, ['choice' => ['a'], 'essay' => 'Late']))->toThrow(ValidationException::class);
+        expect(fn () => $start->handle($learner, $grant->id, $version->id, 'en'))->toThrow(ValidationException::class);
+    }
+}
