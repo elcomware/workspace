@@ -93,6 +93,7 @@ commerce_ready() {
         if (config("database.default") !== "pgsql" || config("queue.default") !== "redis"
             || config("integrations-paydunya.enabled") !== false || config("workspace.commerce_order_review") !== false
             || config("finance-hosted-checkout.buyer_enabled", false) !== false
+            || config("finance-hosted-checkout.automatic_preparation_enabled", false) !== false
             || config("finance-hosted-checkout.dispatch_enabled") !== false
             || config("finance-hosted-checkout.confirmation_enabled") !== false
             || config("finance-hosted-checkout.reconciliation_enabled", false) !== false
