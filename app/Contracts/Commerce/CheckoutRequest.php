@@ -4,23 +4,27 @@ namespace App\Contracts\Commerce;
 
 use InvalidArgumentException;
 
-/** Immutable checkout facts read from a server-owned accepted order. Amount is in whole XOF. */
+/**
+ * Immutable, server-owned accepted order facts. The amount is an exact integer
+ * in the currency's minor unit. The approved order policy determines currency
+ * eligibility and precision; this DTO checks only shape and a safe integer bound.
+ */
 final readonly class CheckoutRequest
 {
     public string $reference;
 
-    public int $amount;
+    public int $amountMinor;
 
     public string $currency;
 
-    public function __construct(mixed $reference, mixed $amount, mixed $currency)
+    public function __construct(mixed $reference, mixed $amountMinor, mixed $currency)
     {
-        if (! is_string($reference) || preg_match('/\A[A-Za-z0-9_-]{8,128}\z/', $reference) !== 1 || ! is_int($amount) || $amount <= 0 || $amount > 9_007_199_254_740_991 || $currency !== 'XOF') {
+        if (! is_string($reference) || preg_match('/\A[A-Za-z0-9_-]{8,128}\z/', $reference) !== 1 || ! is_int($amountMinor) || $amountMinor <= 0 || $amountMinor > 9_007_199_254_740_991 || ! is_string($currency) || preg_match('/\A[A-Z]{3}\z/', $currency) !== 1) {
             throw new InvalidArgumentException('Invalid hosted checkout facts.');
         }
 
         $this->reference = $reference;
-        $this->amount = $amount;
+        $this->amountMinor = $amountMinor;
         $this->currency = $currency;
     }
 }
