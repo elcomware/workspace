@@ -39,7 +39,7 @@ final class CommerceBuyerGenerations
             }
             $generations[] = ['id' => $grant->id, 'titleEn' => $order->titleEn, 'titleFr' => $order->titleFr, 'reference' => $order->reference,
                 'startsAt' => $grant->starts_at->toISOString(), 'expiresAt' => $grant->expires_at?->toISOString(), 'issuedAt' => $grant->issued_at->toISOString(),
-                'phase' => $phase, 'resultRetained' => $retained, 'resultSupported' => BuyerGenerationCapability::signatureGrant($grant),
+                'phase' => $phase, 'resultRetained' => $retained, 'resultKind' => BuyerGenerationCapability::formForGrant($grant),
                 'resultExpiresAt' => $retained ? CarbonImmutable::parse((string) $state->output_expires_at)->toISOString() : null];
         }
 
@@ -52,19 +52,25 @@ final class CommerceBuyerGenerations
     }
 
     /** Resolve retained result id through exact owner scope; final current access authority must still verify it. */
-    public function resultId(Organization $organization, User $buyer, int $grantId): ?int
+    /** @return array{id:int,filename:string}|null */
+    public function result(Organization $organization, User $buyer, int $grantId): ?array
     {
         if (! $this->schemaAvailable()) {
             return null;
         }
         $grant = CommerceEntitlementGrant::query()->where('organization_id', $organization->id)
             ->where('buyer_user_id', $buyer->id)->where('fulfilment', FulfilmentKind::Generation->value)->whereKey($grantId)->first();
-        if ($grant === null || ! BuyerGenerationCapability::signatureGrant($grant)) {
+        if ($grant === null) {
+            return null;
+        }
+        $form = BuyerGenerationCapability::formForGrant($grant);
+        $filename = $form === null ? null : BuyerGenerationCapability::filename($form);
+        if ($filename === null) {
             return null;
         }
         $state = $this->states($organization, [$grantId])->get($grantId);
 
-        return $state !== null && $this->retained($state) ? (int) $state->output_id : null;
+        return $state !== null && $this->retained($state) ? ['id' => (int) $state->output_id, 'filename' => $filename] : null;
     }
 
     private function schemaAvailable(): bool

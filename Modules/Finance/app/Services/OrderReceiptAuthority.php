@@ -19,7 +19,7 @@ use Modules\Finance\Models\VerifiedReceipt;
 /** Exact protected manual-payer association; a matched amount alone is not enough. */
 final class OrderReceiptAuthority
 {
-    public function __construct(private readonly Approvals $approvals, private readonly HostedCheckoutInFlight $checkout, private readonly ProviderCaptureSettlementEvidence $provider) {}
+    public function __construct(private readonly Approvals $approvals, private readonly HostedCheckoutInFlight $checkout, private readonly ProviderCaptureSettlementEvidence $provider, private readonly OrderRefundAdjustmentEvidence $refunds) {}
 
     public static function reviewBinding(OrderReceiptReview $review): string
     {
@@ -50,7 +50,7 @@ final class OrderReceiptAuthority
     {
         $link = OrderInvoiceBinding::query()->where('organization_id', $invoice->organization_id)->where('invoice_id', $invoice->id)->first();
 
-        return $link !== null && $this->checkout->blocksManualAllocation($invoice->organization_id, $link->order_id);
+        return $link !== null && ($this->refunds->blocksCollectible($invoice->organization_id, $link->order_id, $invoice->id) || $this->checkout->blocksManualAllocation($invoice->organization_id, $link->order_id));
     }
 
     public function allows(Invoice $invoice, ?int $reviewId, int $bankId, int $transactionId, string $amount): bool
