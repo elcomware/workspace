@@ -95,6 +95,7 @@ type Review = {
     sourceReference: string;
     bookedOn: string;
     sourceStillMatches: boolean;
+    allocationBlocked: boolean;
 };
 const labels = {
     pending: 'Pending receipt review',
@@ -640,9 +641,11 @@ function ReviewForm({
                     </dl>
                     <p className="fr-review-help">
                         {t(
-                            data.sourceStillMatches
-                                ? 'Confirm the payer, existing bank evidence and exact order. Approval verifies the receipt and records the allocation atomically.'
-                                : 'The bank source no longer matches. Do not approve. Reject the association or leave it pending for review.',
+                            data.allocationBlocked
+                                ? 'Online checkout is unresolved. Keep the bank evidence pending for reconciliation.'
+                                : data.sourceStillMatches
+                                  ? 'Confirm the payer, existing bank evidence and exact order. Approval verifies the receipt and records the allocation atomically.'
+                                  : 'The bank source no longer matches. Do not approve. Reject the association or leave it pending for review.',
                         )}
                     </p>
                     {decision ? (
@@ -675,6 +678,11 @@ function ReviewForm({
                                             : 'danger'
                                     }
                                     loading={busy}
+                                    disabled={
+                                        decision === 'approved' &&
+                                        (data.allocationBlocked ||
+                                            !data.sourceStillMatches)
+                                    }
                                     onClick={() => void confirm()}
                                 >
                                     {t(
@@ -696,7 +704,10 @@ function ReviewForm({
                             </Button>
                             <Button
                                 variant="primary"
-                                disabled={!data.sourceStillMatches}
+                                disabled={
+                                    data.allocationBlocked ||
+                                    !data.sourceStillMatches
+                                }
                                 onClick={() => setDecision('approved')}
                             >
                                 <CheckCircle2 size={16} />

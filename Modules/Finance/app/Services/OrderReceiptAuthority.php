@@ -17,7 +17,7 @@ use Modules\Finance\Models\VerifiedReceipt;
 /** Exact protected manual-payer association; a matched amount alone is not enough. */
 final class OrderReceiptAuthority
 {
-    public function __construct(private readonly Approvals $approvals) {}
+    public function __construct(private readonly Approvals $approvals, private readonly HostedCheckoutInFlight $checkout) {}
 
     public static function reviewBinding(OrderReceiptReview $review): string
     {
@@ -41,6 +41,14 @@ final class OrderReceiptAuthority
     public function bound(Invoice $invoice): bool
     {
         return OrderInvoiceBinding::query()->where('organization_id', $invoice->organization_id)->where('invoice_id', $invoice->id)->exists();
+    }
+
+    /** Caller holds organization lock before payment/invoice links; historical verification is unchanged. */
+    public function blocksNewManualAllocation(Invoice $invoice): bool
+    {
+        $link = OrderInvoiceBinding::query()->where('organization_id', $invoice->organization_id)->where('invoice_id', $invoice->id)->first();
+
+        return $link !== null && $this->checkout->blocksManualAllocation($invoice->organization_id, $link->order_id);
     }
 
     public function allows(Invoice $invoice, ?int $reviewId, int $bankId, int $transactionId, string $amount): bool
@@ -70,7 +78,7 @@ final class OrderReceiptAuthority
         }
         $review = OrderReceiptReview::query()->where('organization_id', $invoice->organization_id)->whereKey($reviewId)->first();
 
-        return $review !== null && $review->invoice_id === $invoice->id && $review->journal_entry_id === $payment->entry_id
+        return $review !== null && ! $this->blocksNewManualAllocation($invoice) && $review->invoice_id === $invoice->id && $review->journal_entry_id === $payment->entry_id
             && $review->amount === $amount && $payment->amount === $amount && $payment->account_id === $invoice->account_id
             && $payment->legal_entity_id === $invoice->legal_entity_id && $payment->currency === $invoice->currency
             && ! VerifiedReceipt::query()->where('organization_id', $invoice->organization_id)->where('bank_transaction_id', $review->bank_transaction_id)->exists()
