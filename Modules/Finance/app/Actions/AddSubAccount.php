@@ -24,6 +24,9 @@ final class AddSubAccount
             if (! $parent instanceof LedgerAccount) {
                 throw ValidationException::withMessages(['parent' => 'The parent account was not found.']);
             }
+            if ($parent->role === 'provider_clearing') {
+                throw ValidationException::withMessages(['parent' => __('A dedicated provider clearing account cannot have subaccounts.')]);
+            }
             if (preg_match('/^[0-9A-Za-z]{1,32}$/', $code) !== 1 || ! str_starts_with($code, $parent->code) || strlen($code) <= strlen($parent->code)) {
                 throw ValidationException::withMessages(['code' => 'The code must start with '.$parent->code.' and be longer, for example '.$parent->code.'1.']);
             }

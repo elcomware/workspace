@@ -1,7 +1,13 @@
 import type { FinanceSummary } from '../../lib/finance-summary';
 import { ChevronRight, Landmark, Layers3, Scale, Wallet } from 'lucide-react';
 import { HelpTip } from '@/components/design-system/HelpTip';
-import { percent, shortMoney, classes, Statement } from './report-lines';
+import {
+    percent,
+    shortMoney,
+    classes,
+    Statement,
+    type Line,
+} from './report-lines';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 
@@ -70,6 +76,14 @@ export function Health({
                     title="Near-term position"
                     items={[
                         ['Trade receivables', s.receivable],
+                        ...(s.providerClearing
+                            ? [
+                                  [
+                                      'Funds with payment providers',
+                                      s.providerClearing,
+                                  ] as Line,
+                              ]
+                            : []),
                         ['Current assets', s.currentAssets],
                         ['Current liabilities', s.currentLiabilities],
                         ['Working capital', s.working, true],

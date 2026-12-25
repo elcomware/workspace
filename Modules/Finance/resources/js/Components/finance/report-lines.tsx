@@ -1,6 +1,7 @@
 import type { FinanceSummary } from '../../lib/finance-summary';
 import type { Formatter } from '@/lib/format';
 import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 
 export const percent = (formatter: Formatter, n: number | null, suffix = '%') =>
     n === null
@@ -21,6 +22,9 @@ export function lines(s: FinanceSummary) {
     const balanceLines: Line[] = [
         ['Cash and bank', s.positiveCash],
         ['Trade receivables', s.receivable],
+        ...(s.providerClearing
+            ? [['Funds with payment providers', s.providerClearing] as Line]
+            : []),
         ['Inventory', c.stock],
         ['Current assets', s.currentAssets, true],
         ['Equipment at cost', c.equipment],
@@ -77,6 +81,7 @@ export function lines(s: FinanceSummary) {
 
 export function Statement({ title, items }: { title: string; items: Line[] }) {
     const formatter = useFormat();
+    const { t } = useT();
     return (
         <section className="suite-card fin-statement">
             <div className="suite-head">
@@ -86,7 +91,7 @@ export function Statement({ title, items }: { title: string; items: Line[] }) {
             <dl>
                 {items.map(([label, n, total]) => (
                     <div className={total ? 'fin-total' : ''} key={label}>
-                        <dt>{label}</dt>
+                        <dt>{t(label)}</dt>
                         <dd className={classes(n)}>
                             {lineMoney(formatter, n)}
                         </dd>
