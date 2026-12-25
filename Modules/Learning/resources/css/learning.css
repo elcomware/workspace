@@ -588,3 +588,22 @@
     background: var(--chart-2);
     border-radius: var(--r-sm);
 }
+.learning-caption-editor {
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    padding: 0.5rem;
+}
+.learning-caption-editor summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+.learning-caption-track {
+    display: grid;
+    gap: 0.4rem;
+    padding: 0.45rem 0;
+    border-bottom: 1px solid var(--rule);
+}
+.learning-caption-track textarea {
+    font-family: monospace;
+    font-size: var(--fs-sm);
+}

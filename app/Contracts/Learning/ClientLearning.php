@@ -43,5 +43,7 @@ interface ClientLearning
     /** @return array{body:string,revision:int,updatedAt:string}|null */
     public function saveNote(User $user, int $grantId, int $nodeId, string $body, int $revision): ?array;
 
+    public function captions(User $user, int $grantId, int $nodeId, string $locale, int $resource, int $track): ?Response;
+
     public function playback(User $user, int $grantId, int $nodeId, string $locale, int $resource, ?string $range): ?Response;
 }

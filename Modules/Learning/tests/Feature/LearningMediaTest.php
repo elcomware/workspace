@@ -19,6 +19,7 @@ use Modules\Learning\Actions\PublishCurriculumRelease;
 use Modules\Learning\Actions\RequestLearningRegistration;
 use Modules\Learning\Actions\ReviewCurriculumTranslation;
 use Modules\Learning\Actions\SaveCurriculumTranslation;
+use Modules\Learning\Services\LearningCaptionTracks;
 use Tests\TestCase;
 
 final class LearningMediaTest extends TestCase
@@ -162,12 +163,24 @@ final class LearningMediaTest extends TestCase
             $file = new UploadedFile(__DIR__.'/../Fixtures/'.$name, $name, null, null, true);
             $this->post('/media/'.$space->id.'/items', ['folder_id' => $folder->id, 'title' => 'Playback '.$extension, 'file' => $file])->assertRedirect()->assertSessionHasNoErrors();
             $item = DB::table('media_items')->where('library_id', $space->id)->where('title', 'Playback '.$extension)->sole();
-            $resources[] = ['item_id' => $item->id, 'title' => 'Media '.$extension, 'transcript' => 'Synthetic transcript'];
+            $resource = ['item_id' => $item->id, 'title' => 'Media '.$extension, 'transcript' => 'Synthetic transcript'];
+            if ($extension === 'webm') {
+                $resource['captions'] = [
+                    ['locale' => 'en', 'vtt' => "WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nSynthetic test caption\n"],
+                    ['locale' => 'fr', 'vtt' => "WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nSous-titre de test\n"],
+                ];
+            }
+            $resources[] = $resource;
         }
         $parent = null;
         foreach (['course', 'module', 'unit', 'lesson'] as $kind) {
             $node = app(CreateCurriculumNode::class)->handle($org, $actor, $parent, $kind, 'en');
             $content = $kind === 'lesson' ? ['format' => 'plain', 'outcomes' => [], 'activities' => [], 'resources' => [], 'native_resources' => $resources] : null;
+            if ($kind === 'lesson') {
+                $invalid = $content;
+                $invalid['native_resources'][1]['captions'] = $resources[0]['captions'];
+                expect(fn () => app(SaveCurriculumTranslation::class)->handle($org, $actor, $node->id, 'en', 0, $kind, 'Notes', $invalid))->toThrow(ValidationException::class);
+            }
             $row = app(SaveCurriculumTranslation::class)->handle($org, $actor, $node->id, 'en', 0, $kind, 'Notes', $content);
             app(ReviewCurriculumTranslation::class)->handle($org, $actor, $node->id, 'en', $row->revision);
             $parent = $node->id;
@@ -184,6 +197,13 @@ final class LearningMediaTest extends TestCase
         $base = '/portal/learning/'.$grant->id.'/lessons/'.$node->id.'/resources/';
         $this->actingAs($learner)->get('/portal/learning/'.$grant->id.'?node='.$node->id)->assertOk()
             ->assertInertia(fn ($p) => $p->where('course.selected.nativeResources.0.playback.kind', 'video')->where('course.selected.nativeResources.1.playback.kind', 'audio')->where('course.selected.nativeResources.0.playback.url', $base.'0/play?locale=en'));
+        $captions = $base.'0/captions/1?locale=en';
+        $this->get('/portal/learning/'.$grant->id.'?node='.$node->id)->assertOk()->assertInertia(fn ($p) => $p->where('course.selected.nativeResources.0.tracks.1.locale', 'fr')->where('course.selected.nativeResources.0.tracks.1.url', $captions)->missing('course.selected.nativeResources.0.tracks.1.vtt'));
+        $this->get($captions)->assertOk()->assertHeader('Content-Type', 'text/vtt; charset=UTF-8')->assertSee('Sous-titre de test');
+        $this->get($base.'1/captions/0?locale=en')->assertNotFound();
+        $this->get($base.'0/captions/2?locale=en')->assertNotFound();
+        $this->actingAs(User::factory()->create())->get($captions)->assertNotFound();
+        $this->actingAs($learner);
         $media = $base.'0/play?locale=en';
         $video = file_get_contents(__DIR__.'/../Fixtures/playback-test.webm');
         if ($video === false) {
@@ -206,5 +226,21 @@ final class LearningMediaTest extends TestCase
         app(ChangeLearningGrant::class)->handle($org, $actor, $grant->id, 'suspend', 'Pause');
         expect($pending->streamedContent())->toBe('');
         $this->get($media, ['Range' => 'bytes=0-7'])->assertNotFound();
+        $this->get($captions)->assertNotFound();
+    }
+
+    public function test_caption_cues_are_normalized_and_invalid_tracks_refused(): void
+    {
+        $tracks = app(LearningCaptionTracks::class);
+        $good = [['locale' => 'fr-FR', 'vtt' => "WEBVTT\r\n\r\n1\r\n00:00.000 --> 00:02.000\r\nBonjour\r\n"]];
+        expect($tracks->validate($good))->toBe([['locale' => 'fr-fr', 'vtt' => "WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nBonjour\n"]]);
+        foreach ([
+            [['locale' => 'en', 'vtt' => "WEBVTT\n\n00:02.000 --> 00:01.000\nInvalid interval"]],
+            [['locale' => 'en', 'vtt' => "WEBVTT\n\nSTYLE\n::cue { color: red; }"]],
+            [['locale' => 'en', 'vtt' => "WEBVTT\n\n00:01.000 --> 00:02.000\n<b>HTML</b>"]],
+            [['locale' => 'fr', 'vtt' => $good[0]['vtt']], ['locale' => 'fr', 'vtt' => $good[0]['vtt']]],
+        ] as $bad) {
+            expect(fn () => $tracks->validate($bad))->toThrow(ValidationException::class);
+        }
     }
 }
