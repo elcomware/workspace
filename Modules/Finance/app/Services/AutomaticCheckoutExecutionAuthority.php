@@ -3,6 +3,7 @@
 namespace Modules\Finance\Services;
 
 use App\Contracts\Commerce\BuyerOrderAccess;
+use App\Contracts\Commerce\CheckoutBuyerWitness;
 use App\Contracts\Commerce\CheckoutContext;
 use App\Contracts\Commerce\HostedCheckoutResolver;
 use App\Contracts\Finance\OrderAccessHolds;
@@ -31,7 +32,7 @@ final class AutomaticCheckoutExecutionAuthority
         private readonly HostedCheckoutResolver $providers,
     ) {}
 
-    /** @return array{order:AcceptedOrderSnapshot,policy:AutomaticCheckoutPolicy,snapshotDigest:string,trainingSeatDigest:?string}|null */
+    /** @return array{order:AcceptedOrderSnapshot,policy:AutomaticCheckoutPolicy,snapshotDigest:string,trainingSeatDigest:?string,witness:CheckoutBuyerWitness}|null */
     public function forBuyer(Organization $org, User $buyer, int $orderId): ?array
     {
         if (DB::transactionLevel() === 0 || DB::getDriverName() !== 'pgsql' || config('finance-hosted-checkout.automatic_preparation_enabled') !== true
@@ -65,17 +66,17 @@ final class AutomaticCheckoutExecutionAuthority
             return null;
         }
 
-        return ['order' => $order, 'policy' => $policy, 'snapshotDigest' => $snapshot, 'trainingSeatDigest' => $trainingSeat];
+        return ['order' => $order, 'policy' => $policy, 'snapshotDigest' => $snapshot, 'trainingSeatDigest' => $trainingSeat, 'witness' => $witness];
     }
 
     /** Exact durable execution, not a Membership, author or arbitrary caller-provided policy. */
-    public function require(Organization $org, AutomaticCheckoutExecution $execution, int $orderId): AutomaticCheckoutPolicy
+    public function require(Organization $org, AutomaticCheckoutExecution $execution, int $orderId, ?CheckoutBuyerWitness $expectedBuyer = null): AutomaticCheckoutPolicy
     {
         $orgLocked = DB::transactionLevel() > 0 && Organization::query()->whereKey($org->id)->lockForUpdate()->first() !== null;
         $buyer = ! $orgLocked || $execution->buyer_user_id === null ? null : User::query()->whereKey($execution->buyer_user_id)->first();
         $current = $buyer === null ? null : $this->forBuyer($org, $buyer, $orderId);
         $actual = $current === null ? null : $this->evidence->find($current['order'], $execution->id);
-        if ($current === null || $actual === null || $execution->organization_id !== $org->id || $execution->order_id !== $orderId
+        if ($current === null || $actual === null || ($expectedBuyer !== null && $current['witness'] != $expectedBuyer) || $execution->organization_id !== $org->id || $execution->order_id !== $orderId
             || $execution->policy_id !== $current['policy']->id || $execution->purpose !== $current['order']->origin || $execution->snapshot_digest !== $current['snapshotDigest'] || $execution->training_seat_digest !== $current['trainingSeatDigest']
             || $actual->buyer_user_id !== $execution->buyer_user_id || ! hash_equals($actual->binding, $execution->binding)
             || ! hash_equals($actual->binding, AutomaticCheckoutExecutionEvidence::binding($execution, $current['order']))) {

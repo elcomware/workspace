@@ -24,7 +24,7 @@ final class CheckoutDispatchAuthority
         private readonly AcceptedOrders $orders,
         private readonly OrderBilling $billing,
         private readonly OrderAccessHolds $holds,
-        private readonly CheckoutDigitalPreflight $digital,
+        private readonly CheckoutPurposePreflight $purpose,
         private readonly CheckoutFinancePreflight $finance,
         private readonly HostedCheckoutResolver $checkouts,
         private readonly HostedCheckoutSessionVault $vault,
@@ -77,13 +77,13 @@ final class CheckoutDispatchAuthority
             if ($context === null || $context != $permit->context) {
                 return null;
             }
-            $digital = $this->digital->resolve($order, $witness, $reservation);
-            $finance = $digital === null ? null : $this->finance->resolve($order, $bill, $context);
-            if ($digital === null || $finance === null || ! $this->vault->prepareLookupWitness()) {
+            $purpose = $this->purpose->resolve($order, $witness, $reservation);
+            $finance = $purpose === null ? null : $this->finance->resolve($order, $bill, $context);
+            if ($purpose === null || $finance === null || ! $this->vault->prepareLookupWitness()) {
                 return null;
             }
             unset($finance['checked_at']);
-            foreach ($finance + $digital as $field => $value) {
+            foreach ($finance + $purpose as $field => $value) {
                 if ($proof->getAttribute($field) !== $value) {
                     return null;
                 }
