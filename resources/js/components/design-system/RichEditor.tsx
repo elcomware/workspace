@@ -198,6 +198,7 @@ interface EditorProps {
     mergeFields?: string[];
     typeface?: string;
     pageBreaks?: boolean;
+    compact?: boolean;
 }
 export function RichEditor({
     value,
@@ -208,6 +209,7 @@ export function RichEditor({
     mergeFields = [],
     typeface,
     pageBreaks = false,
+    compact = false,
 }: EditorProps) {
     const formatter = useFormat();
     const { t, tc } = useT();
@@ -466,27 +468,31 @@ export function RichEditor({
                 }
             }}
         >
-            <div className="re-bar">
-                {heading ?? <span id={id}>{editorLabel}</span>}
-                <div className="re-set">
-                    {control(
-                        msg('Source mode'),
-                        Code2,
-                        () => {
-                            showSource(!source);
-                            changeURL(null);
-                            warn('');
-                        },
-                        source,
-                    )}
-                    {control(
-                        expanded ? msg('Exit focus mode') : msg('Focus mode'),
-                        expanded ? Minimize2 : Maximize2,
-                        () => enlarge(!expanded),
-                        expanded,
-                    )}
+            {!compact && (
+                <div className="re-bar">
+                    {heading ?? <span id={id}>{editorLabel}</span>}
+                    <div className="re-set">
+                        {control(
+                            msg('Source mode'),
+                            Code2,
+                            () => {
+                                showSource(!source);
+                                changeURL(null);
+                                warn('');
+                            },
+                            source,
+                        )}
+                        {control(
+                            expanded
+                                ? msg('Exit focus mode')
+                                : msg('Focus mode'),
+                            expanded ? Minimize2 : Maximize2,
+                            () => enlarge(!expanded),
+                            expanded,
+                        )}
+                    </div>
                 </div>
-            </div>
+            )}
             {source ? (
                 <div className="re-code">
                     <p>
@@ -508,24 +514,30 @@ export function RichEditor({
                         role="group"
                         aria-label={t('Formatting')}
                     >
-                        <div className="re-set">
-                            {control(msg('Undo'), Undo2, () => run('undo'))}
-                            {control(msg('Redo'), Redo2, () => run('redo'))}
-                        </div>
-                        <select
-                            aria-label={t('Paragraph style')}
-                            value={style}
-                            onChange={(e) => run('formatBlock', e.target.value)}
-                        >
-                            {styles.map(([tag, name]) => (
-                                <option value={tag} key={tag}>
-                                    {t(name)}
-                                </option>
-                            ))}
-                        </select>
+                        {!compact && (
+                            <div className="re-set">
+                                {control(msg('Undo'), Undo2, () => run('undo'))}
+                                {control(msg('Redo'), Redo2, () => run('redo'))}
+                            </div>
+                        )}
+                        {!compact && (
+                            <select
+                                aria-label={t('Paragraph style')}
+                                value={style}
+                                onChange={(e) =>
+                                    run('formatBlock', e.target.value)
+                                }
+                            >
+                                {styles.map(([tag, name]) => (
+                                    <option value={tag} key={tag}>
+                                        {t(name)}
+                                    </option>
+                                ))}
+                            </select>
+                        )}
                         {tools(marks)}
                         {tools(lists)}
-                        {tools(alignments)}
+                        {!compact && tools(alignments)}
                         <div className="re-set">
                             {control(
                                 msg('Insert link'),
@@ -594,8 +606,10 @@ export function RichEditor({
                         contentEditable
                         role="textbox"
                         aria-multiline="true"
-                        aria-labelledby={heading ? undefined : id}
-                        aria-label={heading ? editorLabel : undefined}
+                        aria-labelledby={heading || compact ? undefined : id}
+                        aria-label={
+                            heading || compact ? editorLabel : undefined
+                        }
                         spellCheck
                         style={{ '--re-type': typeface } as CSSProperties}
                         onInput={sync}

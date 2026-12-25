@@ -75,6 +75,18 @@ final class LearningPlayerTest extends TestCase
 
         $this->get($path.'?node='.$lessons[0].'&locale=en')->assertOk()->assertInertia(fn (Assert $page) => $page->component('portal/learning-course')->where('course.selected.notes', 'Learner notes en')->missing('course.selected.activities')->has('course.tree', 4))->assertDontSee('PRIVATE TEACHER PLAN')->assertDontSee('Other private course');
         $this->get($path.'?node='.$lessons[1])->assertNotFound();
+        $notePath = $path.'/lessons/'.$lessons[0].'/note';
+        $this->get($path.'?node='.$lessons[0])->assertOk()->assertInertia(fn (Assert $page) => $page->where('course.selected.personalNote.revision', 0)->where('course.selected.personalNote.body', ''));
+        $this->patchJson($notePath, ['body' => "<b>Private learner insight</b>\n- Next action", 'revision' => 0])->assertOk()->assertJsonPath('revision', 1);
+        $this->get($path.'?node='.$lessons[0].'&locale=fr')->assertOk()->assertInertia(fn (Assert $page) => $page->where('course.selected.personalNote.body', "<b>Private learner insight</b>\n- Next action")->where('course.selected.personalNote.revision', 1));
+        $this->patchJson($notePath, ['body' => 'Stale edit', 'revision' => 0])->assertUnprocessable();
+        $this->patch($notePath, ['body' => str_repeat('PRIVATE', 2000), 'revision' => 1])->assertStatus(422)->assertSessionMissing('_old_input.body');
+        $this->patchJson($path.'/lessons/'.$lessons[1].'/note', ['body' => 'Other lesson', 'revision' => 0])->assertNotFound();
+        $this->actingAs($owner)->get($path.'?node='.$lessons[0])->assertNotFound();
+        $this->actingAs($owner)->patchJson($notePath, ['body' => 'Other person', 'revision' => 1])->assertNotFound();
+        $this->actingAs($learner)->get('/portal/learning')->assertOk()->assertDontSee('Private learner insight');
+        $this->patchJson($notePath, ['body' => 'Updated privately', 'revision' => 1])->assertOk()->assertJsonPath('revision', 2);
+
         $this->post($path.'/lessons/'.$lessons[0].'/complete', ['locale' => 'en'])->assertRedirect();
         $this->get($path.'?node='.$lessons[0].'&locale=fr')->assertOk()->assertInertia(fn (Assert $page) => $page->where('course.selected.notes', 'Learner notes fr')->where('course.selected.completed', true)->where('course.completed', 1));
         $this->post($path.'/lessons/'.$lessons[0].'/complete', ['locale' => 'fr'])->assertRedirect();
@@ -84,6 +96,7 @@ final class LearningPlayerTest extends TestCase
         app(ChangeLearningGrant::class)->handle($org, $actor, $grant->id, 'suspend', 'Pause');
         $this->actingAs($learner)->get($path)->assertNotFound();
         $this->post($path.'/lessons/'.$lessons[0].'/complete', ['locale' => 'en'])->assertNotFound();
+        $this->patchJson($notePath, ['body' => 'Denied', 'revision' => 2])->assertNotFound();
         $directory = app(LearnerDirectory::class);
         $measure = function () use ($directory, $learner) {
             DB::flushQueryLog();
@@ -104,6 +117,10 @@ final class LearningPlayerTest extends TestCase
         [$two, $big] = $measure();
         expect($one['total'])->toBe(1)->and($two['total'])->toBe(2)->and($small)->toBe($big)->toBeLessThanOrEqual(8);
         $this->get('/portal/learning?locale=fr')->assertOk()->assertInertia(fn (Assert $page) => $page->where('learning.total', 1)->where('learning.rows.0.grantId', $otherGrant->id)->where('learning.featured.grantId', $otherGrant->id));
+        app(ChangeLearningGrant::class)->handle($org, $actor, $grant->id, 'resume', 'Return');
+        $this->get($path.'?node='.$lessons[0])->assertOk()->assertInertia(fn (Assert $page) => $page->where('course.selected.personalNote.body', 'Updated privately')->where('course.selected.personalNote.revision', 2));
+        $this->patchJson($notePath, ['body' => '', 'revision' => 2])->assertOk()->assertJsonPath('body', '')->assertJsonPath('revision', 3);
+        expect(DB::table('learning_lesson_notes')->where('grant_id', $grant->id)->value('body'))->toBe('');
 
     }
 }
