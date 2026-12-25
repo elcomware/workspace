@@ -3,12 +3,15 @@
 namespace Modules\Learning\Services;
 
 use App\Models\Organization;
+use Illuminate\Support\Facades\DB;
 use Modules\Learning\Models\CurriculumNode;
 use Modules\Learning\Models\CurriculumRelease;
 use Modules\Learning\Models\CurriculumTranslation;
 
 final readonly class CurriculumWorkspace
 {
+    public function __construct(private AuthorResourcePreview $previews) {}
+
     /** @return array<string, int> */
     public function overview(Organization $organization): array
     {
@@ -28,7 +31,7 @@ final readonly class CurriculumWorkspace
         if ($rootId === null) {
             abort_if($selectedId !== null, 404);
 
-            return ['root' => null, 'selected' => null, 'tree' => [], 'releaseRevision' => 0, 'locales' => ['en', 'fr']];
+            return ['root' => null, 'selected' => null, 'tree' => [], 'releaseRevision' => 0, 'rootInfo' => null, 'locales' => ['en', 'fr']];
         }
         $root = CurriculumNode::query()->where('organization_id', $organization->id)->whereNull('parent_id')->whereKey($rootId)->firstOrFail();
         $nodes = collect([$root]);
@@ -57,15 +60,23 @@ final readonly class CurriculumWorkspace
         $translations = (clone $selectedTranslations)->whereIn('locale', [$locale, $selected->source_locale])->get();
         $show = static fn (?CurriculumTranslation $row): ?array => $row === null ? null : ['locale' => $row->locale, 'title' => $row->title, 'notes' => $row->notes, 'content' => $row->content, 'revision' => $row->revision, 'state' => $row->state];
 
+        $release = CurriculumRelease::query()->where('organization_id', $organization->id)->where('root_node_id', $rootId)->orderByDesc('revision')->first(['id', 'revision']);
+        $cover = $release === null ? null : DB::table('learning_release_covers')->where('organization_id', $organization->id)->where('release_id', $release->id)->where('node_id', $root->id)->whereIn('locale', [$locale, $root->source_locale])->get()->sortBy(fn ($c) => $c->locale === $locale ? 0 : 1)->first();
+        $rootTranslation = $byNode->get($root->id, collect());
+        $rootInfo = ['title' => $rootTranslation->firstWhere('locale', $locale)->title ?? $rootTranslation->firstWhere('locale', $root->source_locale)?->title, 'kind' => $root->kind, 'modules' => $nodes->where('kind', 'module')->count(), 'lessons' => $nodes->where('kind', 'lesson')->count(), 'coverUrl' => $cover === null ? null : '/work/'.$organization->slug.'/learning/releases/'.$cover->release_id.'/cover/'.$cover->node_id.'?locale='.rawurlencode($cover->locale)];
+
         return [
+            'rootInfo' => $rootInfo,
             'root' => $root->id, 'tree' => $tree, 'locales' => array_values(array_unique(['en', 'fr', ...$locales, $locale])),
             'selected' => [
                 'id' => $selected->id, 'kind' => $selected->kind, 'sourceLocale' => $selected->source_locale,
                 'translation' => $show($translations->firstWhere('locale', $locale)),
                 'source' => $show($translations->firstWhere('locale', $selected->source_locale)),
+                'previewResources' => $this->previews->list($organization, $translations->firstWhere('locale', $locale)),
+                'sourcePreviewResources' => $locale === $selected->source_locale ? [] : $this->previews->list($organization, $translations->firstWhere('locale', $selected->source_locale)),
                 'statuses' => $selectedTranslations->get(['locale', 'state'])->map(fn ($row) => ['locale' => $row->locale, 'state' => $row->state])->values()->all(),
             ],
-            'releaseRevision' => (int) CurriculumRelease::query()->where('organization_id', $organization->id)->where('root_node_id', $rootId)->max('revision'),
+            'releaseRevision' => $release->revision ?? 0,
         ];
     }
 }

@@ -13,8 +13,13 @@ final class TeachingContent
     public function validate(array $content): array
     {
         $validated = Validator::make(['content' => $content], [
-            'content' => ['required', 'array:format,outcomes,activities,resources,native_resources,cover'],
+            'content' => ['required', 'array:format,outcomes,activities,resources,native_resources,cover,settings'],
             'content.format' => ['required', 'in:plain,rich'],
+            'content.settings' => ['sometimes', 'array:framework,duration_minutes,competencies'],
+            'content.settings.framework' => ['sometimes', 'nullable', 'in:test_teach_test,bloom,inquiry,direct,workshop,custom'],
+            'content.settings.duration_minutes' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:480'],
+            'content.settings.competencies' => ['sometimes', 'array', 'list', 'max:12'],
+            'content.settings.competencies.*' => ['required', 'string', 'max:100', 'distinct:ignore_case'],
             'content.outcomes' => ['present', 'array', 'list', 'max:20'],
             'content.outcomes.*' => ['required', 'array:level,text'],
             'content.outcomes.*.level' => ['required', 'in:remember,understand,apply,analyse,evaluate,create'],
@@ -47,6 +52,9 @@ final class TeachingContent
             'content.native_resources.*.captions.*.locale' => ['required', 'string', 'max:24'],
             'content.native_resources.*.captions.*.vtt' => ['required', 'string', 'max:16000'],
         ])->validate()['content'];
+        if (isset($validated['settings']['duration_minutes'])) {
+            $validated['settings']['duration_minutes'] = (int) $validated['settings']['duration_minutes'];
+        }
         foreach ($validated['activities'] as &$activity) {
             $activity['minutes'] = (int) $activity['minutes'];
         }
@@ -63,5 +71,19 @@ final class TeachingContent
         }
 
         return $validated;
+    }
+
+    /** @param array<string,mixed> $content */
+    public static function duration(array $content): ?int
+    {
+        if (isset($content['settings']['duration_minutes'])) {
+            return (int) $content['settings']['duration_minutes'];
+        }
+        $minutes = 0;
+        foreach ($content['activities'] ?? [] as $activity) {
+            $minutes += (int) $activity['minutes'];
+        }
+
+        return $minutes > 0 ? $minutes : null;
     }
 }

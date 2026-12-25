@@ -1,10 +1,12 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, GraduationCap } from 'lucide-react';
 import { Button } from '@/components/design-system/Button';
 import { SplitPane } from '@/components/design-system/SplitPane';
 import { Combobox } from '@/components/design-system/Controls';
 import { useT } from '@/lib/i18n';
+import { LearningArtwork } from '@/components/design-system/LearningArtwork';
+import '@Modules/Learning/resources/css/learning-author.css';
 import { LearningCatalogueView } from '../../Components/LearningCatalogueView';
 import { CurriculumTree } from '../../Components/CurriculumTree';
 import { TranslationEditor } from '../../Components/TranslationEditor';
@@ -28,6 +30,7 @@ export default function Curriculum({
     tree,
     locales,
     releaseRevision,
+    rootInfo,
     mediaLibrary,
     canPrepareMedia,
 }: {
@@ -40,6 +43,13 @@ export default function Curriculum({
     tree: Node[];
     locales: string[];
     releaseRevision: number;
+    rootInfo: {
+        title: string | null;
+        kind: string;
+        modules: number;
+        lessons: number;
+        coverUrl: string | null;
+    } | null;
     mediaLibrary: number | null;
     canPrepareMedia: boolean;
 }) {
@@ -69,7 +79,13 @@ export default function Curriculum({
                   : code.toUpperCase(),
     }));
     return (
-        <main data-workspace="delivery" className="learning-workspace">
+        <main
+            data-workspace="delivery"
+            className={
+                'learning-workspace' +
+                (root ? ' learning-author-workspace' : '')
+            }
+        >
             <Head title={t('Programmes & courses')} />
             {root && selected ? (
                 <>
@@ -81,6 +97,28 @@ export default function Curriculum({
                             <ArrowLeft size={16} />
                             {t('Programmes & courses')}
                         </Button>
+                        {rootInfo && (
+                            <div className="learning-author-heading">
+                                <LearningArtwork
+                                    className="learning-author-root-cover"
+                                    url={rootInfo.coverUrl}
+                                    icon={GraduationCap}
+                                />
+                                <span>
+                                    <strong>
+                                        {rootInfo.title ??
+                                            t('Programmes & courses')}
+                                    </strong>
+                                    <small>
+                                        {rootInfo.modules} {t('Modules')} ·{' '}
+                                        {rootInfo.lessons} {t('Lessons')} ·{' '}
+                                        {releaseRevision > 0
+                                            ? t('Published')
+                                            : t('Draft')}
+                                    </small>
+                                </span>
+                            </div>
+                        )}
                         <span className="learning-spacer" />
                         <Combobox
                             label={t('Content language')}
@@ -125,7 +163,7 @@ export default function Curriculum({
                     </div>
                     <SplitPane
                         id="learning-curriculum"
-                        defaultSize={29}
+                        defaultSize={25}
                         collapsibleStart
                         startLabel={t('Course structure')}
                         endLabel={t('Content')}
@@ -151,6 +189,7 @@ export default function Curriculum({
                                     selected.translation?.state
                                 }
                                 selected={selected}
+                                rootCover={rootInfo?.coverUrl ?? null}
                                 locale={locale}
                                 locales={locales}
                                 base={base}

@@ -48,6 +48,7 @@ Route::middleware(['auth', 'verified', 'org.member'])->prefix('/work/{organizati
     Route::get('/curriculum', [CurriculumController::class, 'curriculum'])->name('curriculum');
     Route::post('/media/prepare', [CurriculumController::class, 'prepareMedia'])->name('media.prepare');
     Route::post('/nodes', [CurriculumController::class, 'store'])->name('nodes.store');
+    Route::get('/nodes/{node}/resources/{resource}/preview', [CurriculumController::class, 'preview'])->whereNumber(['node', 'resource'])->middleware('throttle:120,1')->name('nodes.preview');
     Route::put('/nodes/{node}/translation', [CurriculumController::class, 'save'])->whereNumber('node')->name('nodes.save');
     Route::post('/nodes/{node}/review', [CurriculumController::class, 'review'])->whereNumber('node')->name('nodes.review');
     Route::get('/releases/{release}/cover/{node}', [CurriculumController::class, 'cover'])->whereNumber(['release', 'node'])->name('release.cover');

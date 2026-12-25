@@ -16,6 +16,7 @@ use Modules\Learning\Actions\PublishCurriculumRelease;
 use Modules\Learning\Actions\ReviewCurriculumTranslation;
 use Modules\Learning\Actions\SaveCurriculumTranslation;
 use Modules\Learning\Models\CurriculumNode;
+use Modules\Learning\Services\AuthorResourcePreview;
 use Modules\Learning\Services\CourseCovers;
 use Modules\Learning\Services\CurriculumAuthority;
 use Modules\Learning\Services\CurriculumWorkspace;
@@ -44,6 +45,17 @@ final readonly class CurriculumController
         $valid = $request->validate(['locale' => ['required', 'string', 'max:24']]);
         $locale = $this->authority->locale($valid['locale']);
         $response = $covers->staff($organization->id, (int) $release, (int) $node, $locale, fn () => $this->access->activeMembership($actor->user, $organization) !== null && $this->access->hasPermission($actor->user, $organization, 'learning.manage'));
+        abort_if($response === null, 404);
+
+        return $response;
+    }
+
+    public function preview(Request $request, Organization $organization, string $node, string $resource, AuthorResourcePreview $previews): Response
+    {
+        $actor = $this->actor($request, $organization);
+        $valid = $request->validate(['locale' => ['required', 'string', 'max:24'], 'revision' => ['required', 'integer', 'min:1']]);
+        $locale = $this->authority->locale($valid['locale']);
+        $response = $previews->preview($organization->id, (int) $node, $locale, (int) $valid['revision'], (int) $resource, $request->header('If-Range') === null ? $request->header('Range') : null, fn () => $this->access->activeMembership($actor->user, $organization) !== null && $this->access->hasPermission($actor->user, $organization, 'learning.manage'));
         abort_if($response === null, 404);
 
         return $response;

@@ -48,6 +48,7 @@ type Node = {
     kind: 'programme' | 'course' | 'module' | 'unit' | 'lesson';
     title: string;
     completed: boolean;
+    durationMinutes?: number | null;
 };
 type Selected = {
     id: number;
@@ -148,8 +149,20 @@ function CourseOutline({
                     onToggle={(open) => tree.setOpen(String(node.id), open)}
                     onSelect={() => select(node.id)}
                     trailing={
-                        node.completed ? (
-                            <CheckCircle2 size={15} aria-hidden="true" />
+                        node.kind === 'lesson' ? (
+                            <span className="client-lesson-tree-detail">
+                                {node.durationMinutes ? (
+                                    <small>
+                                        {node.durationMinutes} {t('min')}
+                                    </small>
+                                ) : null}
+                                {node.completed ? (
+                                    <CheckCircle2
+                                        size={15}
+                                        aria-hidden="true"
+                                    />
+                                ) : null}
+                            </span>
                         ) : null
                     }
                 />,
