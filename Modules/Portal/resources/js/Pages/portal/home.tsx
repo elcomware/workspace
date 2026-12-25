@@ -4,6 +4,7 @@ import { Combobox } from '@/components/design-system/Controls';
 import { Link, usePage } from '@inertiajs/react';
 import {
     CalendarDays,
+    ArrowLeft,
     Check,
     ChevronDown,
     ChevronRight,
@@ -31,6 +32,10 @@ import {
     type Summary,
 } from '../../Components/ClientShell';
 import '@/components/design-system/charts.css';
+import {
+    UnifiedClientDashboard,
+    type PortalHighlights,
+} from '../../Components/UnifiedClientDashboard';
 
 type Shared = Summary & {
     url: string;
@@ -525,9 +530,11 @@ export default function Home({
     projects,
     commerceOrdersUrl,
     learning = [],
+    highlights,
 }: {
     projects: Shared[];
     commerceOrdersUrl?: string | null;
+    highlights?: PortalHighlights;
     learning?: {
         id: number;
         title: string;
@@ -600,6 +607,34 @@ export default function Home({
             })),
     ];
 
+    const showProjectDetails =
+        new URL(usePage().url, 'http://localhost').searchParams.get('view') ===
+        'projects';
+    if (highlights && !showProjectDetails)
+        return (
+            <ClientShell
+                title={t('Dashboard')}
+                projects={projects}
+                project={highlights.project?.summary.url ?? target?.url}
+                commerceOrdersUrl={commerceOrdersUrl}
+                counts={{
+                    files:
+                        highlights.project?.summary.pending ?? target?.pending,
+                    support:
+                        highlights.project?.summary.openTickets ??
+                        target?.openTickets,
+                }}
+            >
+                <UnifiedClientDashboard
+                    highlights={highlights}
+                    firstName={user.name.trim().split(/\s+/)[0]}
+                    projectCount={projects.length}
+                    learningCount={learning.length}
+                    ordersUrl={commerceOrdersUrl}
+                />
+            </ClientShell>
+        );
+
     return (
         <ClientShell
             title={t('Client dashboard')}
@@ -610,6 +645,15 @@ export default function Home({
         >
             <div className="db-root client-dashboard client-home">
                 <div className="db-row db-title">
+                    {showProjectDetails && (
+                        <Link
+                            className="v-button v-secondary v-size-sm"
+                            href="/portal"
+                        >
+                            <ArrowLeft size={15} />
+                            {t('Dashboard')}
+                        </Link>
+                    )}
                     <h1>
                         {t(
                             learning.length

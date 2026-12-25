@@ -28,6 +28,9 @@ interface ClientSupport
     /** @return list<SupportRequest> Ticket summaries without replies. */
     public function requestSummaries(int $organizationId, int $projectId, int $accessId): array;
 
+    /** @return array{id:int,title:string,status:string,at:string}|null Latest request metadata for this exact portal access. */
+    public function latestRequestSummary(int $organizationId, int $projectId, int $accessId): ?array;
+
     /** @return array{replies:list<ConversationMessage>,olderBefore:?string}|null */
     public function visibleReplyPage(int $organizationId, int $projectId, int $accessId, int $ticketId, ?int $before = null): ?array;
 

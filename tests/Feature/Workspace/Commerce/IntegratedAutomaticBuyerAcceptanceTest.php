@@ -14,6 +14,7 @@ use App\Contracts\Commerce\HostedCheckoutBrowserDestination;
 use App\Contracts\Commerce\HostedCheckoutResolver;
 use App\Contracts\Finance\OrderSettlementAuthority;
 use App\Contracts\Sales\DigitalOrderAcceptance;
+use App\Contracts\Support\ClientSupport;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\Artisan;
@@ -23,6 +24,7 @@ use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Catalogue\Actions\PublishPurchasePolicy;
 use Modules\Catalogue\Actions\SavePurchasePolicyDraft;
+use Modules\Delivery\Actions\CreateProject;
 use Modules\Documents\Services\Commerce\LetterheadRenderer;
 use Modules\Documents\Services\Commerce\SignatureRenderer;
 use Modules\Finance\Actions\AddSubAccount;
@@ -33,7 +35,18 @@ use Modules\Finance\Services\OrderDisputeCases;
 use Modules\Finance\Services\OrderReceivablePolicies;
 use Modules\Finance\Services\ProviderClearingPolicyVersions;
 use Modules\Jurisdictions\Database\Seeders\JurisdictionPackSeeder;
+use Modules\Learning\Actions\CreateCurriculumNode;
+use Modules\Learning\Actions\CreateLearningOffering;
+use Modules\Learning\Actions\DecideLearningRegistration;
+use Modules\Learning\Actions\OpenLearningOffering;
+use Modules\Learning\Actions\PublishCurriculumRelease;
+use Modules\Learning\Actions\RequestLearningRegistration;
+use Modules\Learning\Actions\ReviewCurriculumTranslation;
+use Modules\Learning\Actions\SaveCurriculumTranslation;
+use Modules\Learning\Actions\ScheduleLearningSession;
+use Modules\Portal\Actions\GrantPortalAccess;
 use Modules\Portal\Services\CommerceIntents;
+use Modules\Sales\Models\Contact;
 use Modules\Sales\Models\SalesOrder;
 use Tests\Support\Commerce\DigitalOrderFixture;
 use Tests\Support\Commerce\HostedCheckoutClaimFixture;
@@ -218,6 +231,34 @@ final class IntegratedAutomaticBuyerAcceptanceTest extends TestCase
             $url = '/portal/commerce/downloads/'.$grant;
             $response = $this->actingAs($buyer)->post($url)->assertOk();
             expect($response->streamedContent())->toBe('Synthetic purchased file');
+            $this->get('/portal')->assertOk()->assertInertia(fn (Assert $page) => $page->where('highlights.latestOrder.reference', $order->reference)->where('highlights.latestOrder.downloadAvailable', true));
+            $contact = Contact::query()->where('organization_id', $org->id)->where('account_id', $order->account_id)->where('email', $buyer->email)->firstOrFail();
+            $project = app(CreateProject::class)->handle($org, $actor, ['account_id' => $order->account_id, 'contract_id' => null, 'code' => 'SYN-MIXED-01', 'name' => 'Website review', 'manager_id' => $actor->id, 'status' => 'active', 'starts' => now()->toDateString(), 'ends' => now()->addDays(7)->toDateString(), 'currency' => 'XOF']);
+            $portalGrant = app(GrantPortalAccess::class)->handle($org, $actor, ['project_id' => $project->id, 'contact_id' => $contact->id, 'user_id' => $buyer->id, 'can_approve' => true, 'expires_at' => null]);
+            $project->forceFill(['client_access' => true])->save();
+            app(ClientSupport::class)->openRequest($org->id, $project->id, $order->account_id, $portalGrant->id, 'Template assistance', 'Synthetic help request.');
+            $parent = null;
+            foreach (['course', 'module', 'unit', 'lesson'] as $kindOfNode) {
+                $node = app(CreateCurriculumNode::class)->handle($org, $actor, $parent, $kindOfNode, 'en');
+                foreach (['en', 'fr'] as $language) {
+                    $translation = app(SaveCurriculumTranslation::class)->handle($org, $actor, $node->id, $language, 0, $kindOfNode === 'course' ? 'Digital learning' : $kindOfNode, 'Synthetic practice.');
+                    app(ReviewCurriculumTranslation::class)->handle($org, $actor, $node->id, $language, $translation->revision);
+                }
+                $parent = $node->id;
+                if ($kindOfNode === 'course') {
+                    $root = $node->id;
+                }
+            }
+            $release = app(PublishCurriculumRelease::class)->handle($org, $actor, $root, ['en', 'fr'], 0);
+            $offering = app(CreateLearningOffering::class)->handle($org, $actor, $release->id, $root, 'en', 'cohort', 10, now()->subDay(), now()->addDays(14));
+            app(OpenLearningOffering::class)->handle($org, $actor, $offering->id);
+            $registration = app(RequestLearningRegistration::class)->handle($buyer, $offering->public_key);
+            app(DecideLearningRegistration::class)->handle($org, $actor, $registration->id, 'approve', null);
+            app(ScheduleLearningSession::class)->save($org, $actor, $offering->id, null, 0, ['en' => 'Practice session', 'fr' => 'Séance pratique'], now()->addDay()->toDateString(), '09:00', '10:00', 'Africa/Lome', 'online', null, 'https://example.test/synthetic-session');
+            $this->get('/portal')->assertOk()->assertInertia(fn (Assert $page) => $page->where('highlights.project.summary.name', 'Website review')->where('highlights.latestOrder.reference', $order->reference)->where('highlights.latestOrder.downloadAvailable', true)->where('highlights.learning.title', 'Digital learning')->where('highlights.nextSession.title', 'Practice session')->missing('highlights.nextSession.joinUrl')->where('highlights.support.title', 'Template assistance'));
+            $this->actingAs(User::factory()->create())->get('/portal')->assertOk()->assertInertia(fn (Assert $page) => $page->where('highlights.project', null)->where('highlights.latestOrder', null)->where('highlights.learning', null)->where('highlights.nextSession', null)->where('highlights.support', null));
+            $this->actingAs($buyer);
+
         } else {
             $url = '/portal/commerce/generations/'.$grant;
             $this->get('/portal/commerce/generations?grant='.$grant)->assertOk()->assertInertia(fn (Assert $page) => $page->where('selected.formKind', $kind));

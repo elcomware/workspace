@@ -14,5 +14,6 @@ final readonly class BuyerOrderSummary
         public string $currency,
         public int $minorUnits,
         public string $total,
+        public ?string $offerCode = null,
     ) {}
 }

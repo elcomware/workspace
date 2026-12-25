@@ -95,6 +95,7 @@ it('isolates client gate revisions and locks agreed scope', function () {
             $download->assertNotFound();
         }
     }
+    $this->actingAs($clientUser)->get('/portal')->assertOk()->assertInertia(fn ($p) => $p->has('highlights.project.files', 1)->where('highlights.project.files.0.native', true)->where('highlights.project.summary.name', 'Website Redesign'));
     $internal = app(LibraryIngest::class)->file($org, $library, 'Internal/Estimates', $actor, 'Private notes', 'costs.pdf', '%PDF-1.4 private')['item'];
     $this->actingAs($founder)->post($deliver, ['gate' => $gate->id, 'index' => 0, 'item' => $internal->id])->assertSessionHasErrors('item');
     $go = ['operation' => 'decision', 'phase_id' => $phase->id, 'revision' => 1, 'decision' => 'Go'];

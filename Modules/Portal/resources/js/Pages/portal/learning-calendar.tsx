@@ -701,6 +701,9 @@ export default function LearningCalendar({
                                                     <a
                                                         className="learning-register-course-link"
                                                         href={e.icsHref}
+                                                        title={t(
+                                                            'Downloaded calendar events do not update automatically.',
+                                                        )}
                                                     >
                                                         <Download size={14} />
                                                         {t('Add to calendar')}

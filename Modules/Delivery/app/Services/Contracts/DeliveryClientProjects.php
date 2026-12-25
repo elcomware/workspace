@@ -93,6 +93,16 @@ final class DeliveryClientProjects implements ClientProjects
         return $rows;
     }
 
+    public function recentSharedVersions(int $organizationId, int $projectId): array
+    {
+        if (! Project::query()->where('organization_id', $organizationId)->whereKey($projectId)->where('client_access', true)->exists()) {
+            return [];
+        }
+        $versions = DeliverableVersion::query()->where('organization_id', $organizationId)->whereNotNull('published_at')->whereIn('deliverable_id', Deliverable::query()->where('project_id', $projectId)->select('id'))->with('deliverable:id,title')->orderByDesc('created_at')->orderByDesc('id')->limit(2)->get();
+
+        return array_values($versions->map(fn (DeliverableVersion $version) => ['id' => $version->id, 'title' => self::versionTitle($version), 'created' => $version->created_at->toIso8601String(), 'status' => self::reviewLabel($version->review_status), 'native' => $version->file_id !== null])->all());
+    }
+
     public function respond(int $organizationId, int $projectId, int $versionId, string $author, string $body, ?string $decision = null): bool
     {
         return DB::transaction(function () use ($organizationId, $projectId, $versionId, $author, $body, $decision): bool {

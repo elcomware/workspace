@@ -1,13 +1,15 @@
-import { GraduationCap } from 'lucide-react';
+import { GraduationCap, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import '@styles/design-system/learning-artwork.css';
 
 export function LearningArtwork({
     url,
     className = '',
+    icon: Icon = GraduationCap,
 }: {
     url?: string | null;
     className?: string;
+    icon?: LucideIcon;
 }) {
     const [failed, setFailed] = useState<string | null>(null);
     return (
@@ -21,7 +23,7 @@ export function LearningArtwork({
                     onError={() => setFailed(url)}
                 />
             ) : (
-                <GraduationCap size={28} />
+                <Icon size={28} />
             )}
         </span>
     );
