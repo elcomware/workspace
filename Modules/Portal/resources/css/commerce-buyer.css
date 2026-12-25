@@ -444,3 +444,60 @@
         grid-template-columns: auto minmax(0, 1fr) auto;
     }
 }
+
+.buyer-payment-detail {
+    display: grid;
+    gap: 0.75rem;
+}
+.buyer-payment-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.75rem;
+    align-items: start;
+}
+.buyer-payment-product,
+.buyer-payment-state {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.7rem;
+    min-width: 0;
+}
+.buyer-payment-product h2,
+.buyer-payment-state h2 {
+    margin: 0 0 0.25rem;
+    font-size: var(--fs-lg);
+    overflow-wrap: anywhere;
+}
+.buyer-payment-product small,
+.buyer-payment-state p {
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+}
+.buyer-payment-state {
+    background: var(--chip);
+    padding: 0.75rem;
+    box-shadow: var(--cut-frame);
+    border-radius: var(--r-md);
+}
+.buyer-payment-state > svg {
+    flex-shrink: 0;
+}
+.buyer-payment-state p {
+    margin: 0;
+}
+.buyer-payment-state[data-verified='true'] > svg {
+    color: var(--success);
+}
+@media (max-width: 760px) {
+    .buyer-payment-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.buyer-payment-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+}

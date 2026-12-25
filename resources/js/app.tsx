@@ -31,6 +31,7 @@ function shell(name: string) {
         name === 'portal/commerce-review' ||
         name === 'portal/commerce-guest' ||
         name === 'portal/commerce-orders' ||
+        name === 'portal/commerce-payment' ||
         name === 'portal/commerce-downloads'
     )
         return 'none';
