@@ -39,6 +39,9 @@ return new class extends Migration
                 $table->foreign(['organization_id', $key], 'pcpost_'.$key.'_fk')->references(['organization_id', 'id'])->on($target)->restrictOnDelete();
             }
         });
+        // SQLite's table-rebuild introspection cannot reconstruct expression/partial indexes.
+        // Remove only the existing named reference index during rebuild, then recreate its exact SQL.
+        $this->beforeSqlitePaymentRebuild();
         foreach (['journal_entries', 'payments'] as $target) {
             Schema::table($target, function (Blueprint $table) use ($target): void {
                 $table->foreignId('provider_capture_posting_id')->nullable();
@@ -46,6 +49,7 @@ return new class extends Migration
                 $table->foreign(['organization_id', 'provider_capture_posting_id'], $target.'_capture_fk')->references(['organization_id', 'id'])->on('provider_capture_postings')->restrictOnDelete();
             });
         }
+        $this->afterSqlitePaymentRebuild();
         if (DB::getDriverName() === 'pgsql') {
             DB::statement("ALTER TABLE provider_capture_postings ADD CONSTRAINT pcpost_exact_check CHECK (amount > 0 AND clearing_account_id <> receivable_account_id AND capture_identity_digest ~ '^[a-f0-9]{64}$' AND binding ~ '^[a-f0-9]{64}$')");
             DB::statement('ALTER TABLE journal_entries DROP CONSTRAINT journal_entries_status_check');
@@ -64,6 +68,7 @@ return new class extends Migration
             DB::statement('ALTER TABLE journal_entries DROP CONSTRAINT journal_entries_status_check');
             DB::statement("ALTER TABLE journal_entries ADD CONSTRAINT journal_entries_status_check CHECK (status IN ('draft','posted','void') AND (status <> 'posted' OR (posted_at IS NOT NULL AND posted_by IS NOT NULL)))");
         }
+        $this->beforeSqlitePaymentRebuild();
         foreach (['journal_entries', 'payments'] as $target) {
             Schema::table($target, function (Blueprint $table) use ($target): void {
                 $table->dropForeign($target.'_capture_fk');
@@ -71,6 +76,21 @@ return new class extends Migration
                 $table->dropColumn('provider_capture_posting_id');
             });
         }
+        $this->afterSqlitePaymentRebuild();
         Schema::dropIfExists('provider_capture_postings');
+    }
+
+    private function beforeSqlitePaymentRebuild(): void
+    {
+        if (DB::getDriverName() === 'sqlite') {
+            DB::statement('DROP INDEX payments_external_reference_unique');
+        }
+    }
+
+    private function afterSqlitePaymentRebuild(): void
+    {
+        if (DB::getDriverName() === 'sqlite') {
+            DB::statement("CREATE UNIQUE INDEX payments_external_reference_unique ON payments (organization_id, lower(trim(external_reference))) WHERE external_reference IS NOT NULL AND trim(external_reference) <> ''");
+        }
     }
 };
