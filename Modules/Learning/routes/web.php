@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\Learning\Http\Controllers\AssessmentController;
 use Modules\Learning\Http\Controllers\CompletionController;
 use Modules\Learning\Http\Controllers\CurriculumController;
+use Modules\Learning\Http\Controllers\LearningReportController;
 use Modules\Learning\Http\Controllers\LearningSessionController;
 use Modules\Learning\Http\Controllers\OfferingController;
 
@@ -29,6 +30,7 @@ Route::middleware(['auth', 'verified', 'org.member'])->prefix('/work/{organizati
     Route::post('/offerings/{offering}/paid-policy', [OfferingController::class, 'paidPolicy'])->whereNumber('offering')->name('offerings.paid-policy');
     Route::get('/offerings/facilitator-candidates', [OfferingController::class, 'facilitatorCandidates'])->name('offerings.facilitator-candidates');
     Route::post('/offerings/{offering}/completion-policy', [OfferingController::class, 'completionPolicy'])->whereNumber('offering')->name('offerings.completion-policy');
+    Route::get('/reports', [LearningReportController::class, 'index'])->name('reports.index');
     Route::get('/records', [CompletionController::class, 'index'])->name('records.index');
     Route::get('/completions/{grant}/transcript', [CompletionController::class, 'transcript'])->whereNumber('grant')->name('completions.transcript');
     Route::get('/completions/{grant}', [CompletionController::class, 'show'])->whereNumber('grant')->name('completions.show');
