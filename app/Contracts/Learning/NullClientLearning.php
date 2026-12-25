@@ -2,6 +2,7 @@
 
 namespace App\Contracts\Learning;
 
+use App\Contracts\Calendar\CalendarWindow;
 use App\Models\User;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -10,6 +11,16 @@ final class NullClientLearning implements ClientLearning
     public function available(User $user): bool
     {
         return false;
+    }
+
+    public function agenda(User $user, CalendarWindow $window, string $timezone): array
+    {
+        return ['entries' => [], 'truncated' => false];
+    }
+
+    public function session(User $user, int $grantId, int $sessionId): ?array
+    {
+        return null;
     }
 
     public function page(User $user, int $page): array

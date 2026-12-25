@@ -2,6 +2,7 @@
 
 namespace Modules\Learning\Providers;
 
+use App\Contracts\Calendar\CalendarSource;
 use App\Contracts\Learning\ClientAssessments;
 use App\Contracts\Learning\ClientLearning;
 use App\Contracts\Learning\FacilitatorNavigation;
@@ -10,6 +11,7 @@ use App\Contracts\Learning\PublicCredentialVerification;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Modules\Learning\Models\CurriculumRelease;
 use Modules\Learning\Models\CurriculumTranslation;
+use Modules\Learning\Services\Contracts\LearningSessionCalendarSource;
 use Modules\Learning\Services\CredentialDirectory;
 use Modules\Learning\Services\FacilitatorAuthority;
 use Modules\Learning\Services\LearnerAssessmentDirectory;
@@ -34,6 +36,7 @@ class LearningServiceProvider extends ModuleServiceProvider
     {
         parent::register();
         $this->app->tag([LearningMediaSpace::class], 'media.space_providers');
+        $this->app->tag([LearningSessionCalendarSource::class], CalendarSource::TAG);
     }
 
     public function boot(): void

@@ -1,8 +1,12 @@
 <?php
 
+use App\Contracts\Calendar\CalendarKind;
+use App\Contracts\Calendar\CalendarWindow;
 use App\Models\Membership;
 use App\Models\User;
+use App\Support\WorkspaceCalendar;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia;
@@ -64,6 +68,18 @@ final class LearningSessionsTest extends TestCase
         $day = now()->addDay()->toDateString();
         $session = $schedule->save($organization, $actor, $offering->id, null, 0, ['en' => 'Workshop', 'fr' => 'Atelier'], $day, '09:00', '11:00', 'Africa/Lome', 'online', null, 'https://example.test/synthetic-meeting');
         expect($session->revision)->toBe(1);
+        $calendarPath = '/portal/learning/calendar?anchor='.$day.'&view=month&timezone=Africa%2FLome';
+        $this->withoutVite()->actingAs($learner)->get($calendarPath)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->component('portal/learning-calendar')->where('calendar.entries.0.title', 'Workshop')->missing('calendar.entries.0.joinUrl')->where('calendar.entries.0.kind', 'learning'));
+        $previousDay = Carbon::parse($day)->subDay()->toDateString();
+        $this->get('/portal/learning/calendar?anchor='.$previousDay.'&view=day&timezone=Pacific%2FHonolulu')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('calendar.entries.0.date', $previousDay)->where('calendar.timezone', 'Pacific/Honolulu'));
+        $this->get('/portal/learning/calendar?anchor='.$day.'&view=invalid')->assertStatus(422);
+        $this->get('/portal/learning/'.$grant->id.'/sessions/'.$session->id)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->component('portal/learning-session')->where('session.joinUrl', 'https://example.test/synthetic-meeting'));
+        $this->get('/portal/learning/'.$grant->id.'/sessions/'.$session->id.'/ics')->assertOk()->assertSee('BEGIN:VCALENDAR')->assertDontSee('synthetic-meeting');
+        $this->actingAs($otherLearner)->get($calendarPath)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('calendar.entries', []));
+        $this->get('/portal/learning/'.$grant->id.'/sessions/'.$session->id)->assertNotFound();
+        $window = new CalendarWindow($day, $day);
+        $staffCalendar = app(WorkspaceCalendar::class)->read($owner, $organization, $window);
+        expect(collect($staffCalendar->entries)->where('kind', CalendarKind::Learning)->first()?->id)->toBe($session->id);
         $path = "/work/{$organization->slug}/learning/sessions";
         $this->withoutVite()->actingAs($owner)->get($path.'?offering='.$offering->id.'&session='.$session->id)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->component('learning/sessions')->where('selected.id', $session->id)->where('selected.joinUrl', 'https://example.test/synthetic-meeting')->missing('sessions.rows.0.joinUrl')->where('roster.total', 1));
         $this->actingAs($learner)->get($path.'?session='.$session->id)->assertNotFound();
@@ -76,6 +92,13 @@ final class LearningSessionsTest extends TestCase
         expect(fn () => $schedule->save($organization, $actor, $other->id, null, 0, ['en' => 'Other'], $day, '10:00', '12:00', 'Africa/Lome', 'online', null, 'https://example.test/other', $facilitator->id))->toThrow(ValidationException::class);
         $this->actingAs($facilitator->user)->get($path.'?offering='.$offering->id.'&session='.$session->id)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('canManage', false)->where('selected.canEdit', false));
         $this->get($path.'?offering='.$other->id)->assertNotFound();
+        $anotherSession = $schedule->save($organization, $actor, $other->id, null, 0, ['en' => 'Private other cohort'], $day, '10:00', '12:00', 'Africa/Lome', 'online', null, 'https://example.test/other');
+        $facilitatorCalendar = app(WorkspaceCalendar::class)->read($facilitator->user, $organization, $window);
+        expect(collect($facilitatorCalendar->entries)->where('kind', CalendarKind::Learning)->pluck('id')->all())->toBe([$session->id]);
+        $schedule->cancel($organization, $actor, $anotherSession->id, 1, 'Schedule changed');
+        $this->actingAs($otherLearner)->get('/portal/learning/'.$otherGrant->id.'/sessions/'.$anotherSession->id)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('session.state', 'cancelled')->where('session.joinUrl', null));
+        $this->get('/portal/learning/'.$otherGrant->id.'/sessions/'.$anotherSession->id.'/ics')->assertNotFound();
+
         $attendance = app(RecordLearningAttendance::class);
         expect(fn () => $attendance->record($organization, $facilitator, $session->id, $grant->id, 0, 'attended', null))->toThrow(ValidationException::class);
         $this->travelTo(now()->addDay()->setTime(11, 0));

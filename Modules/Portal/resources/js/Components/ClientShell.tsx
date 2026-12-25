@@ -16,6 +16,7 @@ import {
     FilePenLine,
     Check,
     GraduationCap,
+    CalendarDays,
 } from 'lucide-react';
 import { WorkspaceShell } from '@/components/workspace/workspace-shell';
 import type { WorkspaceNavigation } from '@/components/workspace/navigation';
@@ -91,11 +92,11 @@ export function ClientShell({
     learningUrl?: string | null;
 }) {
     const { t } = useT();
-    const portalProps = usePage<{
+    const { props: portalProps, url: portalUrl } = usePage<{
         portalLearningUrl?: string | null;
         portalProjectLinks?: ProjectLink[];
         portalCommerceOrdersUrl?: string | null;
-    }>().props;
+    }>();
     const sharedLearning = portalProps.portalLearningUrl;
     const projectLinks =
         !preview &&
@@ -154,6 +155,15 @@ export function ClientShell({
                     label: t('My learning'),
                     icon: GraduationCap,
                     href: myLearning,
+                    exactOnly:
+                        portalUrl.split('?')[0] === '/portal/learning/calendar',
+                    ownHeading: true,
+                },
+                {
+                    key: 'client-learning-calendar',
+                    label: t('Calendar'),
+                    icon: CalendarDays,
+                    href: '/portal/learning/calendar',
                     ownHeading: true,
                 },
             ],

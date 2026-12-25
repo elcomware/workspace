@@ -2,6 +2,7 @@
 
 namespace App\Contracts\Learning;
 
+use App\Contracts\Calendar\CalendarWindow;
 use App\Models\User;
 use Illuminate\Container\Attributes\Bind;
 use Symfony\Component\HttpFoundation\Response;
@@ -10,6 +11,12 @@ use Symfony\Component\HttpFoundation\Response;
 interface ClientLearning
 {
     public function available(User $user): bool;
+
+    /** @return array{entries:list<array<string,mixed>>,truncated:bool} */
+    public function agenda(User $user, CalendarWindow $window, string $timezone): array;
+
+    /** @return array<string,mixed>|null */
+    public function session(User $user, int $grantId, int $sessionId): ?array;
 
     /** @return array<string,mixed> */
     public function page(User $user, int $page): array;
