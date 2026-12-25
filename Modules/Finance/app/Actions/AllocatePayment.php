@@ -9,21 +9,25 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Finance\Models\Allocation;
 use Modules\Finance\Models\Invoice;
+use Modules\Finance\Models\JournalEntry;
 use Modules\Finance\Models\Payment;
+use Modules\Finance\Services\CollectibleInvoiceAmount;
+use Modules\Finance\Services\Money;
+use Modules\Finance\Services\SettlementAmount;
 
 final class AllocatePayment
 {
-    public function __construct(private readonly AuditTrail $audit) {}
+    public function __construct(private readonly AuditTrail $audit, private readonly CollectibleInvoiceAmount $amounts) {}
 
     /**
      * Prevents mixed currencies, mismatched payer accounts, and over-allocation.
      */
     public function handle(Organization $organization, Membership $actor, Payment $payment, Invoice $invoice, string|float|int $amount): Allocation
     {
-        $allocAmount = round((float) $amount, 4);
-        if ($allocAmount <= 0) {
-            throw ValidationException::withMessages(['amount' => 'Allocation amount must be positive.']);
+        if ($actor->organization_id !== $organization->id) {
+            throw ValidationException::withMessages(['invoice_id' => __('Payment and invoice must belong to the same organisation.')]);
         }
+        $allocAmount = SettlementAmount::positive($amount);
 
         return DB::transaction(function () use ($organization, $actor, $payment, $invoice, $allocAmount): Allocation {
             $lockedPayment = Payment::query()->where('organization_id', $organization->id)->whereKey($payment->id)->with('allocations')->lockForUpdate()->firstOrFail();
@@ -36,20 +40,33 @@ final class AllocatePayment
                 throw ValidationException::withMessages(['invoice_id' => 'Payment and invoice currencies must match.']);
             }
 
-            $paymentUsed = (float) $lockedPayment->allocations->sum(fn (Allocation $a): float => (float) $a->amount);
-            $paymentRemaining = round((float) $lockedPayment->amount - $paymentUsed, 4);
-            if ($allocAmount > $paymentRemaining + 0.0001) {
+            if (! in_array($lockedInvoice->status, ['issued', 'partially_paid'], true)) {
+                throw ValidationException::withMessages(['amount' => __('The balance has changed. Review this invoice again.')]);
+            }
+            $entry = $lockedPayment->entry_id === null ? null : JournalEntry::query()->where('organization_id', $organization->id)->whereKey($lockedPayment->entry_id)->first();
+            if (($lockedPayment->legal_entity_id !== null && $lockedPayment->legal_entity_id !== $lockedInvoice->legal_entity_id)
+                || ($lockedPayment->entry_id !== null && ($entry === null || $entry->legal_entity_id !== $lockedInvoice->legal_entity_id))
+                || Invoice::query()->where('organization_id', $organization->id)->whereIn('id', $lockedPayment->allocations->pluck('invoice_id'))->where('legal_entity_id', '<>', $lockedInvoice->legal_entity_id)->exists()) {
+                throw ValidationException::withMessages(['invoice_id' => __('Payment and invoice must belong to the same legal entity.')]);
+            }
+            if ($lockedPayment->allocations->contains(fn (Allocation $a): bool => $a->invoice_id === $lockedInvoice->id)) {
+                throw ValidationException::withMessages(['amount' => __('This payment is already allocated to the invoice.')]);
+            }
+            $paymentUsed = '0.0000';
+            foreach ($lockedPayment->allocations as $used) {
+                $paymentUsed = Money::add($paymentUsed, $used->amount);
+            }
+            $paymentRemaining = Money::sub($lockedPayment->amount, $paymentUsed);
+            if (Money::cmp($allocAmount, $paymentRemaining) > 0) {
                 throw ValidationException::withMessages(['amount' => 'Allocation exceeds the unallocated payment balance.']);
             }
 
-            $invoiceTotal = 0.0;
-            foreach ($lockedInvoice->lines as $l) {
-                $net = (float) $l->quantity * (float) $l->unit_price;
-                $invoiceTotal += $net * (1.0 + (float) $l->tax_rate / 100.0);
+            $invoicePaid = '0.0000';
+            foreach ($lockedInvoice->allocations as $used) {
+                $invoicePaid = Money::add($invoicePaid, $used->amount);
             }
-            $invoicePaid = (float) $lockedInvoice->allocations->sum(fn (Allocation $a): float => (float) $a->amount);
-            $invoiceRemaining = round($invoiceTotal - $invoicePaid, 4);
-            if ($allocAmount > $invoiceRemaining + 0.0001) {
+            $invoiceRemaining = Money::sub($this->amounts->gross($lockedInvoice), $invoicePaid);
+            if (Money::cmp($allocAmount, $invoiceRemaining) > 0) {
                 throw ValidationException::withMessages(['amount' => 'Allocation exceeds the remaining invoice balance.']);
             }
 
@@ -57,11 +74,11 @@ final class AllocatePayment
                 'organization_id' => $organization->id,
                 'payment_id' => $lockedPayment->id,
                 'invoice_id' => $lockedInvoice->id,
-                'amount' => number_format($allocAmount, 4, '.', ''),
+                'amount' => $allocAmount,
             ]);
 
-            $newRemaining = round($invoiceRemaining - $allocAmount, 4);
-            $lockedInvoice->forceFill(['status' => $newRemaining <= 0.0001 ? 'paid' : 'partially_paid'])->save();
+            $newRemaining = Money::sub($invoiceRemaining, $allocAmount);
+            $lockedInvoice->forceFill(['status' => Money::isZero($newRemaining) ? 'paid' : 'partially_paid'])->save();
 
             $this->audit->record($organization, $actor, 'finance.payment.allocated', 'allocation', $allocation->id, [
                 'payment_id' => $lockedPayment->id,

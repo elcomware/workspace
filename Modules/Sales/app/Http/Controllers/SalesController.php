@@ -51,7 +51,7 @@ final class SalesController
 
         /** @var Membership $actor */
         $actor = $request->attributes->get('active_membership');
-        $action->handle($organization, $actor, [
+        $account = $action->handle($organization, $actor, [
             'name' => $request->string('name')->toString(),
             'kind' => $request->string('kind')->toString(),
             'status' => $request->string('status')->toString(),
@@ -61,6 +61,7 @@ final class SalesController
         ]);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Account created.']);
+        Inertia::flash('createdAccount', ['id' => $account->id, 'name' => $account->name, 'kind' => $account->kind, 'status' => $account->status, 'short_code' => $account->short_code]);
 
         return back();
     }
@@ -80,7 +81,7 @@ final class SalesController
 
         /** @var Membership $actor */
         $actor = $request->attributes->get('active_membership');
-        $action->handle($organization, $actor, [
+        $contact = $action->handle($organization, $actor, [
             'account_id' => $request->integer('account_id'),
             'name' => $request->string('name')->toString(),
             'email' => $request->filled('email') ? $request->string('email')->toString() : null,
@@ -90,6 +91,7 @@ final class SalesController
         ]);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Contact added.']);
+        Inertia::flash('createdContactId', $contact->id);
 
         return back();
     }

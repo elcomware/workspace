@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use Modules\Catalogue\Http\Controllers\CatalogueController;
 use Modules\Catalogue\Http\Controllers\OfferEntryController;
+use Modules\Catalogue\Http\Controllers\PurchasePolicyController;
 
 Route::middleware(['auth', 'verified', 'org.member'])
     ->prefix('/work/{organization:slug}/catalogue')
@@ -16,5 +17,8 @@ Route::middleware(['auth', 'verified', 'org.member'])
         // Offers & pricing editor (bilingual draft → publish)
         Route::post('/entries', [OfferEntryController::class, 'store'])->name('entries.store');
         Route::put('/entries/{offer}', [OfferEntryController::class, 'update'])->whereNumber('offer')->name('entries.update');
+        Route::get('/offers/{offer}/purchase-policy', [PurchasePolicyController::class, 'show'])->whereNumber('offer')->name('purchase-policy.show');
+        Route::post('/offers/{offer}/purchase-policy', [PurchasePolicyController::class, 'store'])->whereNumber('offer')->name('purchase-policy.store');
+        Route::post('/offers/{offer}/purchase-policy/approve', [PurchasePolicyController::class, 'publish'])->whereNumber('offer')->name('purchase-policy.approve');
         Route::post('/offers/{offer}/outputs', [CatalogueController::class, 'storeOutput'])->whereNumber('offer')->name('outputs.store');
     });

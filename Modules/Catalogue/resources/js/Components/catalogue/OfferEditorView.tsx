@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { usePage } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import {
     ArrowLeft,
     BookOpenText,
@@ -154,6 +154,7 @@ export function OfferEditorView({
     formRef,
 }: CmsOfferEditorViewProps) {
     const { t } = useT();
+    const path = usePage().url.split('?')[0];
     const f = useFormat();
     const [previewLanguage, setPreviewLanguage] = useState<Lang>(language);
     const [confirm, setConfirm] = useState<'hide' | 'discard' | null>(null);
@@ -227,6 +228,20 @@ export function OfferEditorView({
                         <strong>{heading}</strong>
                     </span>
                     <div className="offer-actions">
+                        {item && canManage && (
+                            <Button
+                                size="sm"
+                                disabled={changed || saving}
+                                onClick={() =>
+                                    router.get(
+                                        `${path}/offers/${item.id}/purchase-policy`,
+                                    )
+                                }
+                            >
+                                <Settings size={15} />
+                                {t('Purchase options')}
+                            </Button>
+                        )}
                         {item && (
                             <>
                                 <span

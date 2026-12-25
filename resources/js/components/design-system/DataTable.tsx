@@ -20,6 +20,7 @@ import {
     ArrowDown,
     ArrowUp,
     Check,
+    ChevronDown,
     ChevronLeft,
     ChevronRight,
     ChevronsLeft,
@@ -110,6 +111,8 @@ export type DataProps<T extends { id: RowId }> = {
     heading?: ReactNode;
     /** Mount table tools beside the section switcher when the table is inside a split pane. */
     toolbarHost?: HTMLElement | null;
+    /** Show the same facet controls directly in the desktop toolbar; phones retain Filters. */
+    inlineFilters?: boolean;
     /** Extra controls beside the title (kept for older callers). */
     tools?: ReactNode;
     /** Page-level build actions, e.g. a "New record" button, in the toolbar. */
@@ -313,9 +316,11 @@ function FacetFilter({
     facetLabel,
     selected,
     onChange,
+    inline = false,
 }: {
     label: string;
     options: { value: string; count?: number }[];
+    inline?: boolean;
     facetLabel?: (value: string) => string;
     selected: string[];
     onChange: (values: string[]) => void;
@@ -345,6 +350,7 @@ function FacetFilter({
                     {selected.length > 0 && (
                         <span className="et-badge">{selected.length}</span>
                     )}
+                    {inline && <ChevronDown size={14} aria-hidden />}
                 </>
             }
         >
@@ -554,6 +560,7 @@ export function DataTable<T extends { id: RowId }>({
     title: givenTitle,
     heading,
     toolbarHost,
+    inlineFilters = false,
     tools,
     buildActions,
     help,
@@ -835,6 +842,20 @@ export function DataTable<T extends { id: RowId }>({
         .sort((a, b) => a - b);
     const first = total ? offset + 1 : 0;
     const last = offset + visible.length;
+    const inlineFacets = inlineFilters && !phone;
+    const filterControls = filterable.map((col) => (
+        <FacetFilter
+            key={col.key}
+            label={col.label}
+            options={facets[col.key] ?? []}
+            facetLabel={col.facetLabel}
+            selected={q.filters[col.key] ?? []}
+            inline={inlineFacets}
+            onChange={(values) =>
+                narrowed({ filters: { ...q.filters, [col.key]: values } })
+            }
+        />
+    ));
 
     return (
         <section
@@ -880,7 +901,10 @@ export function DataTable<T extends { id: RowId }>({
                         </button>
                     )}
                 </div>
-                {filterable.length > 0 && (
+                {inlineFacets && filterable.length > 0 && (
+                    <div className="et-inline-facets">{filterControls}</div>
+                )}
+                {!inlineFacets && filterable.length > 0 && (
                     <button
                         type="button"
                         aria-expanded={expanded}
@@ -895,7 +919,7 @@ export function DataTable<T extends { id: RowId }>({
                         )}
                     </button>
                 )}
-                {filterCount > 0 && !expanded && (
+                {filterCount > 0 && (inlineFacets || !expanded) && (
                     <button
                         type="button"
                         aria-label={t('Clear filters')}
@@ -1056,25 +1080,9 @@ export function DataTable<T extends { id: RowId }>({
                 </button>
                 {buildActions && <div className="et-build">{buildActions}</div>}
             </TableToolbar>
-            {expanded && (
+            {expanded && !inlineFacets && (
                 <div className="et-filters" id={identity}>
-                    {filterable.map((col) => (
-                        <FacetFilter
-                            key={col.key}
-                            label={col.label}
-                            options={facets[col.key] ?? []}
-                            facetLabel={col.facetLabel}
-                            selected={q.filters[col.key] ?? []}
-                            onChange={(values) =>
-                                narrowed({
-                                    filters: {
-                                        ...q.filters,
-                                        [col.key]: values,
-                                    },
-                                })
-                            }
-                        />
-                    ))}
+                    {filterControls}
                     {filterCount > 0 && (
                         <button type="button" onClick={clear}>
                             <X size={15} /> {t('Clear filters')}

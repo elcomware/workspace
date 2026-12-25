@@ -102,7 +102,8 @@ final class SalesDashboardData
             $questionPrompts[$q->id] = $q->prompt;
         }
 
-        $directory = request()->query('view') === 'contacts' && ! request()->filled('open');
+        $open = request()->string('open')->toString();
+        $directory = request()->query('view') === 'contacts' && preg_match('/^[eo][0-9]+$/D', $open) !== 1;
         $contactPage = request()->query('view') === 'contacts' ? ContactDirectory::page($orgId, $memberNames, $campaignNames) : null;
         $ids = ['c' => [], 'e' => [], 'o' => []];
         foreach ($contactPage['ids'] ?? [] as $id) {

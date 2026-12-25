@@ -1,7 +1,8 @@
 import { type Formatter } from '@/lib/format';
 import { router } from '@inertiajs/react';
 import { X } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { NativeModalFrame } from '@/components/design-system/NativeModalFrame';
 
 // Server props, shaped like the v11 office model (see SalesDashboardData.php).
 export type Stage = 'New' | 'Discovery' | 'Proposal' | 'Won' | 'Lost';
@@ -291,18 +292,11 @@ export function Dialog({
     close: () => void;
     children: ReactNode;
 }) {
-    const ref = useRef<HTMLDialogElement>(null);
-    useEffect(() => {
-        const el = ref.current!;
-        el.showModal();
-        return () => el.close();
-    }, []);
     return (
-        <dialog
+        <NativeModalFrame
             className="sales-dialog"
-            ref={ref}
             aria-label={label}
-            onCancel={close}
+            onRequestClose={close}
         >
             <div className="sales-head">
                 <h2>{label}</h2>
@@ -316,7 +310,7 @@ export function Dialog({
                 </button>
             </div>
             {children}
-        </dialog>
+        </NativeModalFrame>
     );
 }
 
