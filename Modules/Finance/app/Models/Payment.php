@@ -10,6 +10,7 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property int $organization_id
+ * @property int|null $legal_entity_id
  * @property int $account_id
  * @property string $reference
  * @property string|null $external_reference
@@ -22,7 +23,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
-#[Fillable(['organization_id', 'account_id', 'reference', 'external_reference', 'paid_on', 'method', 'currency', 'amount', 'entry_id', 'recorded_by'])]
+#[Fillable(['organization_id', 'legal_entity_id', 'account_id', 'reference', 'external_reference', 'paid_on', 'method', 'currency', 'amount', 'entry_id', 'recorded_by'])]
 class Payment extends Model
 {
     /** @return array<string, string> */
