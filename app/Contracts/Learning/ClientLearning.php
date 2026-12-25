@@ -39,4 +39,6 @@ interface ClientLearning
     public function complete(User $user, int $grantId, int $nodeId, ?string $locale): bool;
 
     public function download(User $user, int $grantId, int $nodeId, string $locale, int $resource): ?Response;
+
+    public function playback(User $user, int $grantId, int $nodeId, string $locale, int $resource, ?string $range): ?Response;
 }

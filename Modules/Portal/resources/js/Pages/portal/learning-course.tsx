@@ -10,8 +10,12 @@ import {
     ExternalLink,
     Layers3,
     LibraryBig,
+    Target,
+    FolderOpen,
+    PlayCircle,
+    FileText,
+    Headphones,
 } from 'lucide-react';
-import { useState } from 'react';
 import { Button } from '@/components/design-system/Button';
 import { Panel } from '@/components/design-system/Panel';
 import { LearningArtwork } from '@/components/design-system/LearningArtwork';
@@ -25,7 +29,6 @@ import {
 } from '@/components/design-system/CollapsibleTree';
 import { RichText } from '@/components/design-system/RichEditor';
 import { validLink } from '@/components/design-system/documentMarkup';
-import { TabList } from '@/components/design-system/TabList';
 import {
     LearningCompletionEvidence,
     type CompletionView,
@@ -57,6 +60,8 @@ type Selected = {
         transcript: string | null;
         index: number;
         downloadUrl: string;
+        bytes: number | null;
+        playback: { kind: 'video' | 'audio'; url: string; mime: string } | null;
     }[];
 };
 type Course = {
@@ -142,210 +147,221 @@ function CourseOutline({
                     : []),
             ];
         });
+    const roots = children.get(null) ?? [];
     return (
         <Panel
-            title={t('Learning path')}
+            title={t('Course outline')}
             actions={<TreeToolbar state={tree} />}
         >
-            <div className="client-learning-facts">
-                <strong>
-                    {course.completed} / {course.total} {t('Lessons completed')}
-                </strong>
-                <progress
-                    aria-label={t('Lessons completed')}
-                    max={Math.max(1, course.total)}
-                    value={course.completed}
-                />
-            </div>
-            <Tree label={t('Learning path')}>{rows(null, 0)}</Tree>
+            <Tree label={t('Course outline')}>
+                {roots.length === 1 && roots[0].kind === 'course'
+                    ? rows(roots[0].id, 0)
+                    : rows(null, 0)}
+            </Tree>
         </Panel>
     );
 }
-function Lesson({
-    course,
-    select,
-}: {
-    course: Course;
-    select: (id: number) => void;
-}) {
+function Lesson({ course }: { course: Course }) {
     const { t } = useT(),
-        [tab, setTab] = useState<'lesson' | 'resources'>('lesson'),
         p = course.selected;
-    const base = '/portal/learning/' + course.id,
-        lessons = course.tree.filter((node) => node.kind === 'lesson'),
-        idx = lessons.findIndex((node) => node.id === p.id);
+    const base = '/portal/learning/' + course.id;
+    const playables = p.nativeResources.filter((row) => row.playback !== null);
     return (
-        <div className="ew-tab-frame">
-            <TabList
-                id="client-lesson-tabs"
-                label={t('Lesson sections')}
-                attached
-                value={tab}
-                onChange={setTab}
-                items={[
-                    {
-                        id: 'lesson',
-                        label: t('Lesson'),
-                        panelId: 'client-lesson-panel',
-                    },
-                    {
-                        id: 'resources',
-                        label: t('Resources'),
-                        panelId: 'client-resources-panel',
-                    },
-                ]}
-            />
-            <div
-                className="ew-tab-panel"
-                role="tabpanel"
-                id="client-lesson-panel"
-                aria-labelledby="client-lesson-tabs-tab-lesson"
-                hidden={tab !== 'lesson'}
-            >
-                <Panel
-                    title={p.title}
-                    description={
-                        p.kind === 'lesson'
-                            ? p.completed
-                                ? t('Lesson complete')
-                                : t('Lesson')
-                            : undefined
-                    }
-                >
-                    {p.outcomes.length > 0 && (
-                        <section className="client-learning-outcomes">
+        <div className="client-lesson-layout">
+            <Panel className="client-lesson-body">
+                <header className="client-lesson-heading">
+                    <h1>{p.title}</h1>
+                    {p.completed && (
+                        <span className="client-lesson-status">
+                            <CheckCircle2 size={16} />
+                            {t('Lesson complete')}
+                        </span>
+                    )}
+                </header>
+                {p.outcomes.length > 0 && (
+                    <section className="client-learning-outcomes client-lesson-objectives">
+                        <span className="v-icon-tile tone-warning">
+                            <Target size={23} />
+                        </span>
+                        <div>
                             <h3>{t('Learning outcomes')}</h3>
                             <ul>
                                 {p.outcomes.map((row, i) => (
                                     <li key={i}>{row.text}</li>
                                 ))}
                             </ul>
-                        </section>
-                    )}
+                        </div>
+                    </section>
+                )}
+                {p.notes && (
                     <article className="client-learning-note">
+                        <h3>{t('Lesson notes')}</h3>
                         {p.format === 'rich' ? (
                             <RichText value={p.notes} />
                         ) : (
                             <p>{p.notes}</p>
                         )}
                     </article>
-                    {!!p.assessments?.length && (
-                        <section className="client-learning-outcomes">
-                            <h3>{t('Assessments')}</h3>
-                            {p.assessments.map((assessment) => (
-                                <Link
-                                    key={assessment.id}
-                                    className="client-learning-link"
-                                    href={
-                                        base +
-                                        '/assessments/' +
-                                        assessment.id +
-                                        '?locale=' +
-                                        encodeURIComponent(course.locale)
-                                    }
-                                >
-                                    <ClipboardCheck
-                                        size={16}
-                                        aria-hidden="true"
-                                    />
-                                    {assessment.title}
-                                </Link>
-                            ))}
-                        </section>
-                    )}
-                    <div className="client-learning-actions">
-                        {idx > 0 && (
-                            <Button
-                                size="sm"
-                                onClick={() => select(lessons[idx - 1].id)}
+                )}
+                {playables.map(
+                    (row) =>
+                        row.playback && (
+                            <section
+                                key={row.index}
+                                className="client-lesson-media"
                             >
-                                <ArrowLeft size={15} />
-                                {t('Previous lesson')}
-                            </Button>
-                        )}
-                        {p.kind === 'lesson' && !p.completed && (
-                            <Button
-                                variant="primary"
-                                onClick={() =>
-                                    router.post(
-                                        base + '/lessons/' + p.id + '/complete',
-                                        { locale: course.locale },
-                                        { preserveScroll: true },
-                                    )
+                                <h3>{row.title}</h3>
+                                {row.playback.kind === 'video' ? (
+                                    <video
+                                        controls
+                                        playsInline
+                                        preload="metadata"
+                                        aria-label={row.title}
+                                        src={row.playback.url}
+                                    />
+                                ) : (
+                                    <audio
+                                        controls
+                                        preload="metadata"
+                                        aria-label={row.title}
+                                        src={row.playback.url}
+                                    />
+                                )}
+                                {row.caption && <p>{row.caption}</p>}
+                                {row.transcript && (
+                                    <details>
+                                        <summary>
+                                            <FileText size={15} />
+                                            {t('Transcript')}
+                                        </summary>
+                                        <p>{row.transcript}</p>
+                                    </details>
+                                )}
+                            </section>
+                        ),
+                )}
+                {!!p.assessments?.length && (
+                    <section className="client-lesson-practice">
+                        <h3>{t('Assessments')}</h3>
+                        {p.assessments.map((a) => (
+                            <Link
+                                className="client-lesson-action"
+                                key={a.id}
+                                href={
+                                    base +
+                                    '/assessments/' +
+                                    a.id +
+                                    '?locale=' +
+                                    encodeURIComponent(course.locale)
                                 }
                             >
-                                <CheckCircle2 size={16} />
-                                {t('Mark complete')}
-                            </Button>
-                        )}
-                        {idx >= 0 && idx < lessons.length - 1 && (
-                            <Button
-                                size="sm"
-                                onClick={() => select(lessons[idx + 1].id)}
-                            >
-                                {t('Next lesson')}
-                                <ArrowRight size={15} />
-                            </Button>
-                        )}
-                    </div>
-                </Panel>
-            </div>
-            <div
-                className="ew-tab-panel"
-                role="tabpanel"
-                id="client-resources-panel"
-                aria-labelledby="client-lesson-tabs-tab-resources"
-                hidden={tab !== 'resources'}
-            >
-                <Panel title={t('Resources')}>
-                    {p.resources.length === 0 &&
-                        p.nativeResources.length === 0 && (
-                            <p>{t('No resources attached.')}</p>
-                        )}
+                                <span className="v-icon-tile tone-info">
+                                    <ClipboardCheck size={18} />
+                                </span>
+                                <strong>{a.title}</strong>
+                                <span>
+                                    {t('Open assessment')}{' '}
+                                    <ArrowRight size={15} />
+                                </span>
+                            </Link>
+                        ))}
+                    </section>
+                )}
+                <div className="client-learning-actions client-lesson-footer">
+                    <span className="client-learning-spacer" />
+                    {p.kind === 'lesson' && !p.completed && (
+                        <Button
+                            variant="primary"
+                            onClick={() =>
+                                router.post(
+                                    base + '/lessons/' + p.id + '/complete',
+                                    { locale: course.locale },
+                                    { preserveScroll: true },
+                                )
+                            }
+                        >
+                            <CheckCircle2 size={16} />
+                            {t('Mark complete')}
+                        </Button>
+                    )}
+                </div>
+            </Panel>
+            <aside className="client-lesson-rail">
+                <Panel
+                    title={
+                        <span className="client-lesson-rail-title">
+                            <FolderOpen size={18} />
+                            {t('Lesson resources')}
+                        </span>
+                    }
+                >
+                    {!p.resources.length && !p.nativeResources.length && (
+                        <p>{t('No resources attached.')}</p>
+                    )}
                     {p.nativeResources.map((row) => (
                         <section
-                            className="client-learning-resource"
+                            className="client-lesson-resource-row"
                             key={row.index}
                         >
-                            <strong>{row.title}</strong>
-                            {row.caption && <p>{row.caption}</p>}
-                            {row.transcript && (
-                                <details>
-                                    <summary>{t('Transcript')}</summary>
-                                    <p>{row.transcript}</p>
-                                </details>
-                            )}
+                            <span className="v-icon-tile is-sm">
+                                {row.playback?.kind === 'video' ? (
+                                    <PlayCircle size={16} />
+                                ) : row.playback?.kind === 'audio' ? (
+                                    <Headphones size={16} />
+                                ) : (
+                                    <FileText size={16} />
+                                )}
+                            </span>
+                            <span>
+                                <strong>{row.title}</strong>
+                                {row.caption && <small>{row.caption}</small>}
+                                {row.transcript && !row.playback && (
+                                    <details>
+                                        <summary>{t('Transcript')}</summary>
+                                        <p>{row.transcript}</p>
+                                    </details>
+                                )}
+                            </span>
                             <a
-                                className="client-learning-link"
+                                className="v-button v-secondary v-size-sm"
                                 href={row.downloadUrl}
+                                aria-label={t('Download') + ': ' + row.title}
                             >
                                 <Download size={15} />
-                                {t('Download')}
                             </a>
                         </section>
                     ))}
                     {p.resources.map(
-                        (row, index) =>
+                        (row, i) =>
                             validLink(row.url) && (
                                 <section
-                                    className="client-learning-resource"
-                                    key={index}
+                                    className="client-lesson-resource-row"
+                                    key={i}
                                 >
-                                    <strong>{row.title}</strong>
+                                    <span className="v-icon-tile is-sm">
+                                        <ExternalLink size={16} />
+                                    </span>
+                                    <span>
+                                        <strong>{row.title}</strong>
+                                    </span>
                                     <a
-                                        className="client-learning-link"
+                                        className="v-button v-secondary v-size-sm"
                                         href={validLink(row.url)}
                                         target="_blank"
                                         rel="noopener noreferrer"
+                                        aria-label={
+                                            t('Open resource') +
+                                            ': ' +
+                                            row.title
+                                        }
                                     >
                                         <ExternalLink size={15} />
-                                        {t('Open resource')}
                                     </a>
                                 </section>
                             ),
                     )}
                 </Panel>
-            </div>
+            </aside>
         </div>
     );
 }
@@ -356,6 +372,8 @@ export default function LearningCourse({
 }: Props) {
     const { t } = useT(),
         base = '/portal/learning/' + course.id;
+    const lessons = course.tree.filter((node) => node.kind === 'lesson');
+    const idx = lessons.findIndex((node) => node.id === course.selected.id);
     const select = (id: number, locale = course.locale) =>
         router.get(base, { node: id, locale }, { preserveScroll: true });
     return (
@@ -365,7 +383,7 @@ export default function LearningCourse({
             commerceOrdersUrl={commerceOrdersUrl}
             learningUrl="/portal/learning"
         >
-            <div className="client-learning-workspace">
+            <div className="client-learning-workspace client-course-workspace">
                 <div className="client-learning-title">
                     <Link
                         href="/portal/learning"
@@ -380,8 +398,29 @@ export default function LearningCourse({
                             url={course.coverUrl}
                         />
                     )}
-                    <h1>{course.title}</h1>
+                    <h1>
+                        <Link
+                            href={
+                                base +
+                                '?locale=' +
+                                encodeURIComponent(course.locale)
+                            }
+                        >
+                            {course.title}
+                        </Link>
+                    </h1>
                     <span className="client-learning-spacer" />
+                    <div className="client-learning-facts client-lesson-top-progress">
+                        <strong>
+                            {course.completed} / {course.total}{' '}
+                            {t('Lessons completed')}
+                        </strong>
+                        <progress
+                            aria-label={t('Lessons completed')}
+                            max={Math.max(1, course.total)}
+                            value={course.completed}
+                        />
+                    </div>
                     <Combobox
                         label={t('Content language')}
                         value={course.locale}
@@ -393,6 +432,27 @@ export default function LearningCourse({
                             select(course.selected.id, locale)
                         }
                     />
+                    <Button
+                        size="sm"
+                        disabled={idx <= 0}
+                        onClick={() => idx > 0 && select(lessons[idx - 1].id)}
+                    >
+                        <ArrowLeft size={15} />
+                        {t('Previous lesson')}
+                    </Button>
+                    <Button
+                        size="sm"
+                        variant="primary"
+                        disabled={idx < 0 || idx >= lessons.length - 1}
+                        onClick={() =>
+                            idx >= 0 &&
+                            idx < lessons.length - 1 &&
+                            select(lessons[idx + 1].id)
+                        }
+                    >
+                        {t('Next lesson')}
+                        <ArrowRight size={15} />
+                    </Button>
                 </div>
                 {course.completion?.rule !== 'none' && course.completion && (
                     <details className="learning-evidence-summary">
@@ -414,7 +474,7 @@ export default function LearningCourse({
                 )}
                 <SplitPane
                     id={'client-learning-' + course.id}
-                    defaultSize={29}
+                    defaultSize={25}
                     collapsibleStart
                     startLabel={t('Learning path')}
                     endLabel={t('Lesson')}
@@ -423,7 +483,6 @@ export default function LearningCourse({
                         <Lesson
                             key={course.selected.id + ':' + course.locale}
                             course={course}
-                            select={select}
                         />
                     }
                 />

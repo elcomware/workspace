@@ -106,6 +106,7 @@ final class LearningMediaTest extends TestCase
         $this->actingAs($learner);
         $url = '/portal/learning/'.$grant->id.'/lessons/'.$node->id.'/resources/0?locale=en';
         $this->actingAs($learner)->get('/media/items/'.$item->id.'/download')->assertNotFound();
+        $this->get(str_replace('?locale=en', '/play?locale=en', $url))->assertNotFound();
         $response = $this->get($url)->assertOk()->assertDownload('practice.png');
         expect(strlen($response->streamedContent()))->toBeGreaterThan(0);
         $this->get('/portal/learning/'.$grant->id.'/lessons/'.$node->id.'/resources/1?locale=en')->assertNotFound();
@@ -141,5 +142,69 @@ final class LearningMediaTest extends TestCase
         $this->actingAs($owner)->postJson("/work/{$org->slug}/learning/media/prepare")->assertUnprocessable();
         $space = DB::table('media_libraries')->where('id', $spaceId)->first();
         expect($space->module)->toBe('core')->and($space->visibility)->toBe('public-capable');
+    }
+
+    public function test_private_native_playback_is_pinned_and_supports_single_byte_ranges(): void
+    {
+        $this->withoutVite();
+        Storage::fake('local');
+        Storage::fake('public');
+        $owner = User::factory()->create();
+        $org = app(BootstrapOrganization::class)->handle($owner, 'Synthetic playback', 'learning-playback');
+        $actor = Membership::query()->where('organization_id', $org->id)->where('user_id', $owner->id)->sole();
+        app(MediaSpaces::class)->syncOrganizationSpaces($org->id, $actor->id);
+        $space = DB::table('media_libraries')->where('organization_id', $org->id)->where('code', 'learning')->sole();
+        $folder = DB::table('media_folders')->where('library_id', $space->id)->first();
+        $this->actingAs($owner);
+        $resources = [];
+        foreach (['webm', 'mp3'] as $extension) {
+            $name = 'playback-test.'.$extension;
+            $file = new UploadedFile(__DIR__.'/../Fixtures/'.$name, $name, null, null, true);
+            $this->post('/media/'.$space->id.'/items', ['folder_id' => $folder->id, 'title' => 'Playback '.$extension, 'file' => $file])->assertRedirect()->assertSessionHasNoErrors();
+            $item = DB::table('media_items')->where('library_id', $space->id)->where('title', 'Playback '.$extension)->sole();
+            $resources[] = ['item_id' => $item->id, 'title' => 'Media '.$extension, 'transcript' => 'Synthetic transcript'];
+        }
+        $parent = null;
+        foreach (['course', 'module', 'unit', 'lesson'] as $kind) {
+            $node = app(CreateCurriculumNode::class)->handle($org, $actor, $parent, $kind, 'en');
+            $content = $kind === 'lesson' ? ['format' => 'plain', 'outcomes' => [], 'activities' => [], 'resources' => [], 'native_resources' => $resources] : null;
+            $row = app(SaveCurriculumTranslation::class)->handle($org, $actor, $node->id, 'en', 0, $kind, 'Notes', $content);
+            app(ReviewCurriculumTranslation::class)->handle($org, $actor, $node->id, 'en', $row->revision);
+            $parent = $node->id;
+            if ($kind === 'course') {
+                $root = $node->id;
+            }
+        }
+        $release = app(PublishCurriculumRelease::class)->handle($org, $actor, $root, ['en'], 0);
+        $offering = app(CreateLearningOffering::class)->handle($org, $actor, $release->id, $root, 'en', 'self_paced', null, null, null);
+        app(OpenLearningOffering::class)->handle($org, $actor, $offering->id);
+        $learner = User::factory()->create();
+        $registration = app(RequestLearningRegistration::class)->handle($learner, $offering->public_key);
+        $grant = app(DecideLearningRegistration::class)->handle($org, $actor, $registration->id, 'approve', null);
+        $base = '/portal/learning/'.$grant->id.'/lessons/'.$node->id.'/resources/';
+        $this->actingAs($learner)->get('/portal/learning/'.$grant->id.'?node='.$node->id)->assertOk()
+            ->assertInertia(fn ($p) => $p->where('course.selected.nativeResources.0.playback.kind', 'video')->where('course.selected.nativeResources.1.playback.kind', 'audio')->where('course.selected.nativeResources.0.playback.url', $base.'0/play?locale=en'));
+        $media = $base.'0/play?locale=en';
+        $video = file_get_contents(__DIR__.'/../Fixtures/playback-test.webm');
+        if ($video === false) {
+            throw new RuntimeException('Missing generated video fixture.');
+        }
+        $response = $this->get($media, ['Range' => 'bytes=0-7'])->assertStatus(206)->assertHeader('Content-Range', 'bytes 0-7/'.strlen($video))->assertHeader('Content-Type', 'video/webm')->assertHeader('Accept-Ranges', 'bytes');
+        expect($response->streamedContent())->toBe(substr($video, 0, 8));
+        $response = $this->get($media, ['Range' => 'bytes=-10'])->assertStatus(206);
+        expect($response->streamedContent())->toBe(substr($video, -10));
+        $this->get($media, ['Range' => 'bytes=0-1,3-4'])->assertStatus(416)->assertHeader('Content-Range', 'bytes */'.strlen($video));
+        $this->get($media, ['Range' => 'bytes=999999-'])->assertStatus(416);
+        $response = $this->get($media)->assertOk()->assertHeader('Content-Length', (string) strlen($video))->assertHeader('Content-Disposition', 'inline');
+        expect($response->streamedContent())->toBe($video);
+        $this->get($base.'1/play?locale=en')->assertOk()->assertHeader('Content-Type', 'audio/mpeg');
+        $this->get($media.'&x=1', ['Range' => 'bytes=0-7'])->assertStatus(206);
+        $this->get($base.'2/play?locale=en')->assertNotFound();
+        $this->get($base.'0/play?locale=fr')->assertNotFound();
+        $this->actingAs(User::factory()->create())->get($media, ['Range' => 'bytes=0-7'])->assertNotFound();
+        $pending = $this->actingAs($learner)->get($media, ['Range' => 'bytes=0-7'])->assertStatus(206);
+        app(ChangeLearningGrant::class)->handle($org, $actor, $grant->id, 'suspend', 'Pause');
+        expect($pending->streamedContent())->toBe('');
+        $this->get($media, ['Range' => 'bytes=0-7'])->assertNotFound();
     }
 }

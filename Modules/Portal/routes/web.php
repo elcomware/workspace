@@ -95,6 +95,7 @@ Route::middleware(['auth', 'verified'])->prefix('/portal/learning')->name('porta
     Route::post('/{grant}/assessments/{version}/attempts/{attempt}/submit', [ClientAssessmentController::class, 'submit'])->whereNumber(['grant', 'version', 'attempt'])->middleware('throttle:15,1')->name('assessment.submit');
 
     Route::post('/{grant}/lessons/{node}/complete', [ClientLearningController::class, 'complete'])->whereNumber(['grant', 'node'])->middleware('throttle:30,1')->name('complete');
+    Route::get('/{grant}/lessons/{node}/resources/{resource}/play', [ClientLearningController::class, 'playback'])->whereNumber(['grant', 'node', 'resource'])->middleware('throttle:120,1')->name('resource.play');
     Route::get('/{grant}/lessons/{node}/resources/{resource}', [ClientLearningController::class, 'download'])->whereNumber(['grant', 'node', 'resource'])->middleware('throttle:30,1')->name('resource');
 });
 
