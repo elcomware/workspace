@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use Modules\Sales\Http\Controllers\ClientShortCodeController;
 use Modules\Sales\Http\Controllers\ContactDuplicateAdvisoryController;
+use Modules\Sales\Http\Controllers\ContactWorkbenchController;
 use Modules\Sales\Http\Controllers\LeadController;
 use Modules\Sales\Http\Controllers\PublicEnquiryController;
 use Modules\Sales\Http\Controllers\SalesController;
@@ -18,6 +19,8 @@ Route::middleware(['auth', 'verified', 'org.member'])
     ->group(function (): void {
         Route::get('/', [SalesController::class, 'index'])->name('index');
 
+        Route::get('/directory/accounts', [ContactWorkbenchController::class, 'accounts'])->name('directory.accounts');
+        Route::get('/directory/profile/{record}', [ContactWorkbenchController::class, 'profile'])->where('record', '[aceo][0-9]+')->name('directory.profile');
         Route::get('/account-short-codes', [ClientShortCodeController::class, 'index'])->name('accounts.short-codes');
         Route::patch('/accounts/{account}/short-code', [ClientShortCodeController::class, 'update'])->whereNumber('account')->name('accounts.short-code.update');
         Route::post('/accounts', [SalesController::class, 'storeAccount'])->name('accounts.store');
