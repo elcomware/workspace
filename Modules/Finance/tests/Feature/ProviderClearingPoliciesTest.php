@@ -137,7 +137,8 @@ final class ProviderClearingPoliciesTest extends TestCase
             ->assertJsonPath('context.currency', 'XOF')->assertJsonMissing(['merchant' => 'synthetic-merchant-1234'])
             ->assertJsonPath('clearingAccounts.0.id', $clearing->id)->assertJsonPath('receivable.id', $receivable->id)
             ->assertJsonPath('reviewers.0.id', $reviewer->id)->json();
-        expect(json_encode($options))->not->toContain('synthetic-private-never-project')->not->toContain('synthetic-merchant-1234');
+        $this->assertStringNotContainsString('synthetic-private-never-project', json_encode($options, JSON_THROW_ON_ERROR));
+        $this->assertStringNotContainsString('synthetic-merchant-1234', json_encode($options, JSON_THROW_ON_ERROR));
         $input = ['entity' => $entity, 'clearing_account_id' => $clearing->id, 'receivable_account_id' => $receivable->id,
             'effective_from' => '2026-06-10', 'effective_to' => null, 'reviewer_id' => $reviewer->id,
             'expected_latest' => null, 'context_fingerprint' => $options['context']['fingerprint']];
@@ -154,7 +155,8 @@ final class ProviderClearingPoliciesTest extends TestCase
         $this->postJson($base.'/'.$id.'/decide', ['entity' => $entity, 'binding' => str_repeat('0', 64), 'decision' => 'approved'])->assertNotFound();
         $this->actingAs($reviewer->user);
         $review = $this->getJson($base.'/'.$id.'/review?entity='.$entity)->assertOk()->assertJsonPath('row.id', $id)->json();
-        expect(json_encode($review))->not->toContain('synthetic-merchant-1234')->not->toContain('synthetic-private-never-project');
+        $this->assertStringNotContainsString('synthetic-merchant-1234', json_encode($review, JSON_THROW_ON_ERROR));
+        $this->assertStringNotContainsString('synthetic-private-never-project', json_encode($review, JSON_THROW_ON_ERROR));
         $this->postJson($base.'/'.$id.'/decide', ['entity' => $entity, 'binding' => str_repeat('0', 64), 'decision' => 'approved'])->assertUnprocessable();
         $this->postJson($base.'/'.$id.'/decide', ['entity' => $entity, 'binding' => $review['binding'], 'decision' => 'approved'])->assertOk()->assertJsonPath('status', 'approved');
         expect($clearing->refresh()->role)->toBe('provider_clearing');
@@ -165,7 +167,8 @@ final class ProviderClearingPoliciesTest extends TestCase
         $this->getJson($base.'/options?entity='.$entity)->assertOk()->assertJsonPath('context', null)->assertJsonPath('clearingAccounts', []);
         $this->postJson($base, $input)->assertUnprocessable();
         $history = $this->getJson($base.'?entity='.$entity)->assertOk()->assertJsonPath('rows.0.status', 'revoked')->assertJsonPath('contextAvailable', false)->json();
-        expect(json_encode($history))->not->toContain('synthetic-merchant-1234')->not->toContain('binding');
+        $this->assertStringNotContainsString('synthetic-merchant-1234', json_encode($history, JSON_THROW_ON_ERROR));
+        $this->assertStringNotContainsString('binding', json_encode($history, JSON_THROW_ON_ERROR));
         expect(DB::table('journal_entries')->count())->toBe(0)->and(DB::table('payments')->count())->toBe(0)
             ->and(config('integrations-paydunya.enabled'))->toBeFalse();
     }
