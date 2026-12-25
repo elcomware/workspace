@@ -2,6 +2,7 @@
 
 namespace Modules\Media\Services\DigitalReleases;
 
+use ErrorException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use League\Flysystem\FilesystemException;
@@ -65,6 +66,40 @@ final class PrivateReleaseEligibility
     /** Full byte verification is preparation work, not a per-page render or authorization to download. */
     public function verifiesBytes(Asset $asset): bool
     {
+        return $this->readVerified($asset, $asset->bytes, null);
+    }
+
+    /** @return resource|null Verified same bytes, rewound and owned by the caller. */
+    public function prepareVerifiedBytes(Asset $asset, int $maxBytes)
+    {
+        if ($asset->bytes < 1 || $asset->bytes > $maxBytes) {
+            return null;
+        }
+        // A full temporary volume must deny preparation, not log a private filesystem path.
+        $spool = @tmpfile();
+        if ($spool === false) {
+            return null;
+        }
+        $prepared = false;
+        try {
+            $prepared = $this->readVerified($asset, $maxBytes, $spool) && rewind($spool);
+
+            return $prepared ? $spool : null;
+        } catch (ErrorException) {
+            return null;
+        } finally {
+            if (! $prepared) {
+                fclose($spool);
+            }
+        }
+    }
+
+    /** @param resource|null $spool */
+    private function readVerified(Asset $asset, int $maxBytes, $spool): bool
+    {
+        if ($asset->bytes < 1 || $asset->bytes > $maxBytes) {
+            return false;
+        }
         try {
             $stream = Storage::disk(MediaStorage::PRIVATE_DISK)->readStream($asset->object_key);
             if (! is_resource($stream)) {
@@ -72,13 +107,24 @@ final class PrivateReleaseEligibility
             }
             try {
                 $context = hash_init('sha256');
-                $bytes = hash_update_stream($context, $stream);
+                $bytes = 0;
+                while (! feof($stream)) {
+                    $chunk = fread($stream, 65536);
+                    if ($chunk === false || ($chunk === '' && ! feof($stream))) {
+                        return false;
+                    }
+                    $bytes += strlen($chunk);
+                    if ($bytes > $asset->bytes || $bytes > $maxBytes || ($spool !== null && fwrite($spool, $chunk) !== strlen($chunk))) {
+                        return false;
+                    }
+                    hash_update($context, $chunk);
+                }
 
                 return $bytes === $asset->bytes && hash_equals($asset->sha256, hash_final($context));
             } finally {
                 fclose($stream);
             }
-        } catch (FilesystemException) {
+        } catch (FilesystemException|ErrorException) {
             return false;
         }
     }

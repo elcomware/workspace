@@ -37,7 +37,7 @@ final class LedgerChart
         'longLoan' => ['Long-term loans', 'liability'],
         'capital' => ['Contributed capital', 'equity'],
         'drawings' => ['Distributions', 'liability'],
-        'sales' => ['Service revenue', 'income'],
+        'sales' => ['Operating revenue', 'income'],
         'direct' => ['Direct delivery costs', 'expense'],
         'payroll' => ['Staff costs', 'expense'],
         'overhead' => ['Operating expenses', 'expense'],

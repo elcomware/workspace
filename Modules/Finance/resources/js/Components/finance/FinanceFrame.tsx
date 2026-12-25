@@ -101,6 +101,13 @@ export function FinanceFrame({
                                                             base,
                                                             Number(next),
                                                             section,
+                                                            props.data
+                                                                ?.bankingView ===
+                                                                'provider-clearing'
+                                                                ? {
+                                                                      view: 'provider-clearing',
+                                                                  }
+                                                                : {},
                                                         ),
                                                     )
                                                 }

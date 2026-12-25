@@ -72,6 +72,8 @@ const defaults = {
     feature_key: '',
     duration_days: '',
     output_format: '',
+    access_window: '',
+    access_days: '',
 };
 
 type Terms = typeof defaults;
@@ -255,6 +257,8 @@ export default function PurchasePolicy({
                                         capability_version: '',
                                         duration_days: '',
                                         output_format: '',
+                                        access_window: '',
+                                        access_days: '',
                                         fulfilment:
                                             value === 'digital'
                                                 ? 'template'
@@ -310,6 +314,8 @@ export default function PurchasePolicy({
                                                         capability_version: '',
                                                         duration_days: '',
                                                         output_format: '',
+                                                        access_window: '',
+                                                        access_days: '',
                                                     })
                                                 }
                                             />
@@ -418,6 +424,65 @@ export default function PurchasePolicy({
                                                     )}
                                             </div>
                                         )}
+                                        <div className="offer-policy-field">
+                                            <span className="offer-panel-title">
+                                                {t('Access window')}
+                                                <HelpTip
+                                                    label={t('Access window')}
+                                                    ariaLabel={t(
+                                                        'Access window',
+                                                    )}
+                                                >
+                                                    {t(
+                                                        'Access starts after verified payment. File access may be explicitly non-expiring; other access requires a duration.',
+                                                    )}
+                                                </HelpTip>
+                                            </span>
+                                            <Combobox
+                                                label={t('Access window')}
+                                                value={terms.access_window}
+                                                options={[
+                                                    {
+                                                        value: 'finite',
+                                                        label: t(
+                                                            'Fixed duration',
+                                                        ),
+                                                    },
+                                                    ...(fileDelivery
+                                                        ? [
+                                                              {
+                                                                  value: 'non_expiring',
+                                                                  label: t(
+                                                                      'No expiry',
+                                                                  ),
+                                                              },
+                                                          ]
+                                                        : []),
+                                                ]}
+                                                placeholder={t(
+                                                    'Choose an explicit access window.',
+                                                )}
+                                                onChange={(value) =>
+                                                    form.setData('terms', {
+                                                        ...terms,
+                                                        access_window: value,
+                                                        access_days: '',
+                                                    })
+                                                }
+                                            />
+                                            {error('access_window') && (
+                                                <small role="alert">
+                                                    {error('access_window')}
+                                                </small>
+                                            )}
+                                        </div>
+                                        {terms.access_window === 'finite' &&
+                                            terms.fulfilment !== 'premium' &&
+                                            field(
+                                                'access_days',
+                                                'Access days',
+                                                'number',
+                                            )}
                                     </>
                                 )}
                                 <div className="offer-policy-field">
@@ -564,6 +629,15 @@ export default function PurchasePolicy({
                             )}
                         </p>
                     )}
+                    {approved?.mode === 'digital' &&
+                        approved.terms.access_window && (
+                            <p>
+                                {t('Access duration')}:{' '}
+                                {approved.terms.access_window === 'non_expiring'
+                                    ? t('No expiry')
+                                    : `${f.number(Number(approved.terms.fulfilment === 'premium' ? approved.terms.duration_days : approved.terms.access_days))} ${t('Days')}`}
+                            </p>
+                        )}
                     {(terms.mode === 'digital' ||
                         approved?.mode === 'digital') && (
                         <p>

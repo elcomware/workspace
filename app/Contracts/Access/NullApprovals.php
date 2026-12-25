@@ -24,7 +24,7 @@ final class NullApprovals implements Approvals
         throw new RuntimeException('Approvals are unavailable: the Access module is not enabled.');
     }
 
-    public function configurationReviewers(int $organizationId, int $requesterUserId, int $authorUserId): array
+    public function configurationReviewers(int $organizationId, int $requesterUserId, int $authorUserId, ?string $search = null, ?int $limit = null, ?int $onlyId = null): array
     {
         return [];
     }

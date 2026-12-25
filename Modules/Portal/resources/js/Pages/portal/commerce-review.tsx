@@ -37,6 +37,11 @@ type Product = {
     tax: string;
     total: string;
     durationDays: number | null;
+    accessWindow: {
+        durationDays: number | null;
+        nonExpiring: boolean;
+        startBasis: string;
+    };
     outputFormat: string | null;
     generationQuota: number | null;
     image: string | null;
@@ -164,15 +169,18 @@ export default function CommerceReview({
                                 <dt>{t('Seller')}</dt>
                                 <dd>{product.seller}</dd>
                             </div>
-                            {product.durationDays !== null && (
-                                <div>
-                                    <dt>{t('Access duration')}</dt>
-                                    <dd>
-                                        {f.number(product.durationDays)}{' '}
-                                        {t('Days')}
-                                    </dd>
-                                </div>
-                            )}
+                            <div>
+                                <dt>{t('Access duration')}</dt>
+                                <dd>
+                                    {product.accessWindow.nonExpiring
+                                        ? t('No expiry')
+                                        : `${f.number(product.accessWindow.durationDays)} ${t('Days')}`}
+                                </dd>
+                            </div>
+                            <div>
+                                <dt>{t('Access starts')}</dt>
+                                <dd>{t('After verified payment')}</dd>
+                            </div>
                             {product.outputFormat !== null && (
                                 <div>
                                     <dt>{t('Output format')}</dt>

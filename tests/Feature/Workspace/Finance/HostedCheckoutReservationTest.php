@@ -22,11 +22,13 @@ use Modules\Access\Actions\BootstrapOrganization;
 use Modules\Finance\Actions\LinkAcceptedOrderInvoice;
 use Modules\Finance\Actions\ReserveHostedCheckout;
 use Modules\Finance\Services\OrderReceiptReviews;
+use Tests\Support\Commerce\HostedCheckoutResolverFixture;
 use Tests\Support\Commerce\OrderBillingFixture;
 use Tests\TestCase;
 
 final class HostedCheckoutReservationTest extends TestCase
 {
+    use HostedCheckoutResolverFixture;
     use OrderBillingFixture;
     use RefreshDatabase;
 
@@ -44,7 +46,7 @@ final class HostedCheckoutReservationTest extends TestCase
         $actor = Membership::query()->where('organization_id', $org->id)->sole();
         $this->app->instance(OrderBilling::class, new NullOrderBilling);
         $this->mock(AcceptedOrders::class, fn ($mock) => $mock->shouldNotReceive('find'));
-        $this->mock(HostedCheckout::class, fn ($mock) => $mock->shouldNotReceive('contextForCurrency', 'create', 'confirm', 'notificationIdentity'));
+        $this->useHostedCheckout($this->mock(HostedCheckout::class, fn ($mock) => $mock->shouldNotReceive('contextForCurrency', 'create', 'confirm', 'notificationIdentity')));
         expect(fn () => app(ReserveHostedCheckout::class)->handle($org, $actor, 999999))->toThrow(CheckoutUnavailable::class);
         $this->assertDatabaseCount('hosted_checkout_reservations', 0);
         Http::assertNothingSent();
@@ -65,10 +67,10 @@ final class HostedCheckoutReservationTest extends TestCase
 
     private function fakeContext(?CheckoutContext $context): void
     {
-        $this->mock(HostedCheckout::class, function ($mock) use ($context): void {
+        $this->useHostedCheckout($this->mock(HostedCheckout::class, function ($mock) use ($context): void {
             $mock->shouldReceive('contextForCurrency')->with('XOF')->andReturn($context);
             $mock->shouldNotReceive('create', 'confirm', 'notificationIdentity');
-        });
+        }));
     }
 
     public function test_reservation_is_exact_idempotent_and_not_a_payment(): void
@@ -109,7 +111,7 @@ final class HostedCheckoutReservationTest extends TestCase
     public function test_disabled_provider_and_changed_context_never_replace_a_slot(): void
     {
         [$org, $actor, $order] = $this->boundFixture('checkout-context');
-        $this->app->instance(HostedCheckout::class, new NullHostedCheckout);
+        $this->useHostedCheckout(new NullHostedCheckout);
         expect(fn () => app(ReserveHostedCheckout::class)->handle($org, $actor, $order->orderId))->toThrow(CheckoutUnavailable::class);
         $this->assertDatabaseCount('hosted_checkout_reservations', 0);
         $this->fakeContext(new CheckoutContext('synthetic-provider', 'merchant-fixture', 'sandbox'));
@@ -127,7 +129,7 @@ final class HostedCheckoutReservationTest extends TestCase
         $worker = app(OrganizationProvisioning::class)->addMember($org, User::factory()->create(), 'Synthetic worker', 'member', $actor);
         $other = app(BootstrapOrganization::class)->handle(User::factory()->create(), 'Other tenant', 'checkout-foreign', 'XOF');
         $otherActor = Membership::query()->where('organization_id', $other->id)->sole();
-        $this->mock(HostedCheckout::class, fn ($mock) => $mock->shouldNotReceive('contextForCurrency', 'create', 'confirm', 'notificationIdentity'));
+        $this->useHostedCheckout($this->mock(HostedCheckout::class, fn ($mock) => $mock->shouldNotReceive('contextForCurrency', 'create', 'confirm', 'notificationIdentity')));
         expect(fn () => app(ReserveHostedCheckout::class)->handle($org, $worker, $order->orderId))->toThrow(AuthorizationException::class);
         expect(fn () => app(ReserveHostedCheckout::class)->handle($org, $otherActor, $order->orderId))->toThrow(AuthorizationException::class);
         expect(fn () => app(ReserveHostedCheckout::class)->handle($other, $otherActor, $order->orderId))->toThrow(CheckoutUnavailable::class);
@@ -151,7 +153,7 @@ final class HostedCheckoutReservationTest extends TestCase
                 $order->total, '0.0000', '1125.0000', 'collectible',
             ));
         });
-        $this->mock(HostedCheckout::class, fn ($mock) => $mock->shouldNotReceive('contextForCurrency', 'create', 'confirm', 'notificationIdentity'));
+        $this->useHostedCheckout($this->mock(HostedCheckout::class, fn ($mock) => $mock->shouldNotReceive('contextForCurrency', 'create', 'confirm', 'notificationIdentity')));
         expect(fn () => app(ReserveHostedCheckout::class)->handle($org, $actor, $order->orderId))->toThrow(CheckoutUnavailable::class);
         $this->assertDatabaseCount('hosted_checkout_reservations', 0);
         $this->app->forgetInstance(OrderBilling::class);
@@ -174,7 +176,7 @@ final class HostedCheckoutReservationTest extends TestCase
         [$bank, $transaction] = $this->matchedReceiptFixture($org, $actor, $order, '600.0000', 'SYNTHETIC-PARTIAL-RESERVATION');
         $receipts = app(OrderReceiptReviews::class);
         $claim = $receipts->submit($org, $actor, $order->orderId, $bank->id, $transaction->id, $reviewer->id, 'Synthetic payer', 'SYNTHETIC-REVIEWED-PARTIAL');
-        $this->mock(HostedCheckout::class, fn ($mock) => $mock->shouldNotReceive('contextForCurrency', 'create', 'confirm', 'notificationIdentity'));
+        $this->useHostedCheckout($this->mock(HostedCheckout::class, fn ($mock) => $mock->shouldNotReceive('contextForCurrency', 'create', 'confirm', 'notificationIdentity')));
         expect(fn () => app(ReserveHostedCheckout::class)->handle($org, $actor, $order->orderId))->toThrow(CheckoutUnavailable::class);
         $this->assertDatabaseCount('hosted_checkout_reservations', 0);
         $review = $receipts->review($org, $reviewer, $claim->id);

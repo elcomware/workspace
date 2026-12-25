@@ -9,6 +9,7 @@ import {
     ChartNoAxesCombined,
     CircleHelp,
     ClipboardCheck,
+    ShieldAlert,
     Contact,
     ContactRound,
     Compass,
@@ -375,6 +376,13 @@ function buildSections(
                                         label: t('Order receipt reviews'),
                                         href: work('finance/order-receipts'),
                                         icon: ClipboardCheck,
+                                    },
+                                    {
+                                        key: 'finance-order-disputes',
+                                        ownHeading: true,
+                                        label: t('Order disputes'),
+                                        href: work('finance/order-disputes'),
+                                        icon: ShieldAlert,
                                     },
                                 ]
                               : []),

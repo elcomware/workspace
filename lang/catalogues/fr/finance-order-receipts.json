@@ -24,6 +24,7 @@
     "No matching issued invoice is available. Review billing evidence in Invoices first.": "Aucune facture émise correspondante. Vérifiez d’abord la facturation dans Factures.",
     "No matching orders.": "Aucune commande correspondante.",
     "No receipt reviews yet.": "Aucun contrôle pour le moment.",
+    "Online checkout is unresolved. Keep the bank evidence pending for reconciliation.": "Paiement en ligne non résolu. Gardez le justificatif bancaire en attente de rapprochement.",
     "Only a designated independent reviewer can inspect and decide submitted payer evidence.": "Seul le contrôleur indépendant désigné peut consulter et statuer sur le justificatif.",
     "Order receipt reviews": "Contrôle des encaissements",
     "Pending evidence is not a verified payment. Only the assigned reviewer can open it.": "Un justificatif en attente n’est pas un paiement vérifié. Seul le contrôleur désigné peut l’ouvrir.",

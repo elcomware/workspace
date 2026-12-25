@@ -4,7 +4,9 @@ namespace Modules\Catalogue\Http\Controllers;
 
 use App\Contracts\Access\AccessControl;
 use App\Contracts\Access\LegalEntities;
+use App\Contracts\Catalogue\DigitalAccessWindow;
 use App\Contracts\Catalogue\FulfilmentKind;
+use App\Contracts\Catalogue\PurchaseMode;
 use App\Contracts\Commerce\DigitalCapabilities;
 use App\Contracts\Commerce\DigitalReleaseChoices;
 use App\Models\Membership;
@@ -39,7 +41,7 @@ final class PurchasePolicyController
             return $visibility[$releaseId] ??= $this->releases->canSelect($actor->user, $organization, $releaseId);
         };
         $visibleTerms = function (OfferPurchasePolicy $policy) use ($canSelect): array {
-            $terms = Arr::except($policy->terms, ['release', 'capability', 'asset_id', 'asset_version_id']);
+            $terms = Arr::except($policy->terms, ['release', 'capability', 'asset_id', 'asset_version_id', 'reviewed_access_window']);
             if (isset($terms['release_id']) && ! $canSelect((int) $terms['release_id'])) {
                 unset($terms['release_id']);
             }
@@ -56,7 +58,7 @@ final class PurchasePolicyController
             'organization' => ['slug' => $organization->slug, 'name' => $organization->name],
             'offer' => ['id' => $offer->id, 'name' => $offer->name, 'published' => $hash !== null],
             'latest' => $latest === null ? null : ['id' => $latest->id, 'status' => $latest->status, 'terms' => $visibleTerms($latest), 'current' => $latest->publication_hash === $hash],
-            'approved' => $approved === null ? null : ['id' => $approved->id, 'mode' => $approved->mode->value, 'terms' => $visibleTerms($approved), 'current' => $hash !== null && $approved->publication_hash === $hash],
+            'approved' => $approved === null ? null : ['id' => $approved->id, 'mode' => $approved->mode->value, 'terms' => $visibleTerms($approved), 'current' => $hash !== null && $approved->publication_hash === $hash && ($approved->mode !== PurchaseMode::Digital || DigitalAccessWindow::read($approved->terms['reviewed_access_window'] ?? null, $approved->fulfilment, isset($approved->terms['duration_days']) ? (int) $approved->terms['duration_days'] : null) !== null)],
             'selectedRelease' => $selectedRelease,
             'capabilities' => [
                 ...$this->capabilities->options($organization->id, FulfilmentKind::Premium),

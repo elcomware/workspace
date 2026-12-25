@@ -86,7 +86,7 @@ final class OrderReceiptReviews
         });
     }
 
-    /** @return array{payer:string,evidence:string,binding:string,amount:string,currency:string,orderId:int,invoiceId:int,accountId:int,bankTransactionId:int,sourceReference:string,bookedOn:string,sourceStillMatches:bool} */
+    /** @return array{payer:string,evidence:string,binding:string,amount:string,currency:string,orderId:int,invoiceId:int,accountId:int,bankTransactionId:int,sourceReference:string,bookedOn:string,sourceStillMatches:bool,allocationBlocked:bool} */
     public function review(Organization $org, Membership $actor, int $id): array
     {
         return DB::transaction(function () use ($org, $actor, $id): array {
@@ -102,7 +102,8 @@ final class OrderReceiptReviews
             return ['payer' => $review->payer, 'evidence' => $review->evidence, 'binding' => (string) $review->binding, 'amount' => $review->amount,
                 'currency' => $review->currency, 'orderId' => $review->order_id, 'invoiceId' => $review->invoice_id, 'accountId' => $review->account_id,
                 'bankTransactionId' => $review->bank_transaction_id, 'sourceReference' => $source->reference,
-                'bookedOn' => $source->booked_on->toDateString(), 'sourceStillMatches' => $this->authority->currentSource($review, $invoice)];
+                'bookedOn' => $source->booked_on->toDateString(), 'sourceStillMatches' => $this->authority->currentSource($review, $invoice),
+                'allocationBlocked' => $this->authority->blocksNewManualAllocation($invoice)];
         });
     }
 
@@ -119,6 +120,10 @@ final class OrderReceiptReviews
             }
             $billing = $this->billing->lockForReview($org->id, $review->order_id, $review->id);
             $invoice = Invoice::query()->where('organization_id', $org->id)->whereKey($review->invoice_id)->lockForUpdate()->firstOrFail();
+            if ($decision === 'approved' && $this->authority->blocksNewManualAllocation($invoice)) {
+                // Keep the review pending; its independently matched source remains intact.
+                throw ValidationException::withMessages(['receipt' => __('Online checkout is unresolved. Keep the bank evidence pending for reconciliation.')]);
+            }
             if ($decision === 'approved' && ($billing === null || $billing->state !== 'collectible'
                 || $billing->invoiceId !== $invoice->id || ! is_numeric($review->amount) || ! is_numeric($billing->remaining) || bccomp($review->amount, $billing->remaining, 4) > 0
                 || ! $this->authority->currentSource($review, $invoice))) {
