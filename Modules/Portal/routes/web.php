@@ -81,6 +81,8 @@ Route::middleware(['auth', 'verified'])->prefix('/portal/learning')->name('porta
     Route::get('/{grant}/assessments/{version}', [ClientAssessmentController::class, 'show'])->whereNumber(['grant', 'version'])->name('assessment');
     Route::post('/{grant}/assessments/{version}/start', [ClientAssessmentController::class, 'start'])->whereNumber(['grant', 'version'])->middleware('throttle:10,1')->name('assessment.start');
     Route::put('/{grant}/assessments/{version}/attempts/{attempt}/draft', [ClientAssessmentController::class, 'draft'])->whereNumber(['grant', 'version', 'attempt'])->middleware('throttle:30,1')->name('assessment.draft');
+    Route::post('/{grant}/assessments/{version}/attempts/{attempt}/evidence', [ClientAssessmentController::class, 'evidence'])->whereNumber(['grant', 'version', 'attempt'])->middleware('throttle:15,1')->name('assessment.evidence');
+    Route::get('/{grant}/assessments/{version}/attempts/{attempt}/evidence/{key}', [ClientAssessmentController::class, 'downloadEvidence'])->whereNumber(['grant', 'version', 'attempt'])->whereUlid('key')->name('assessment.evidence.download');
     Route::post('/{grant}/assessments/{version}/attempts/{attempt}/submit', [ClientAssessmentController::class, 'submit'])->whereNumber(['grant', 'version', 'attempt'])->middleware('throttle:15,1')->name('assessment.submit');
 
     Route::post('/{grant}/lessons/{node}/complete', [ClientLearningController::class, 'complete'])->whereNumber(['grant', 'node'])->middleware('throttle:30,1')->name('complete');

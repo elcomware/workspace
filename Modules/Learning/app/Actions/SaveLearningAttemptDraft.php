@@ -9,11 +9,12 @@ use Modules\Learning\Models\LearningAssessmentVersion;
 use Modules\Learning\Models\LearningAttempt;
 use Modules\Learning\Models\LearningGrant;
 use Modules\Learning\Services\AssessmentScoring;
+use Modules\Learning\Services\AttemptEvidence;
 use Modules\Learning\Services\LearnerAccess;
 
 final readonly class SaveLearningAttemptDraft
 {
-    public function __construct(private LearnerAccess $access, private AssessmentScoring $scoring) {}
+    public function __construct(private LearnerAccess $access, private AssessmentScoring $scoring, private AttemptEvidence $evidence) {}
 
     /** @param array<string,mixed> $answers */
     public function handle(User $user, int $grantId, int $versionId, int $attemptId, int $revision, array $answers): bool
@@ -32,7 +33,9 @@ final readonly class SaveLearningAttemptDraft
                 throw ValidationException::withMessages(['revision' => __('This attempt draft has changed or expired. Reload it before saving.')]);
             }
             $version = LearningAssessmentVersion::query()->where('organization_id', $grant->organization_id)->whereKey($attempt->version_id)->firstOrFail();
-            $attempt->update(['draft_answers' => $this->scoring->answers($version->definition, $answers, true), 'draft_revision' => $revision + 1]);
+            $answers = $this->scoring->answers($version->definition, $answers, true);
+            $this->evidence->verify($attempt, $version->definition, $answers);
+            $attempt->update(['draft_answers' => $answers, 'draft_revision' => $revision + 1]);
 
             return true;
         });

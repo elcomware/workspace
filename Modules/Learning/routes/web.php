@@ -12,6 +12,7 @@ Route::middleware(['auth', 'verified', 'org.member'])->prefix('/work/{organizati
     Route::post('/assessments', [AssessmentController::class, 'save'])->name('assessments.save');
     Route::post('/assessments/{assessment}/publish', [AssessmentController::class, 'publish'])->whereNumber('assessment')->name('assessments.publish');
     Route::get('/marking', [AssessmentController::class, 'marking'])->name('marking.index');
+    Route::get('/marking/{attempt}/evidence/{key}', [AssessmentController::class, 'downloadEvidence'])->whereNumber('attempt')->whereUlid('key')->name('marking.evidence');
     Route::post('/marking/{attempt}/mark', [AssessmentController::class, 'mark'])->whereNumber('attempt')->name('marking.mark');
     Route::post('/marking/{attempt}/correct', [AssessmentController::class, 'correct'])->whereNumber('attempt')->name('marking.correct');
     Route::post('/marking/{attempt}/release', [AssessmentController::class, 'release'])->whereNumber('attempt')->name('marking.release');

@@ -9,11 +9,12 @@ use Modules\Learning\Models\LearningAssessmentVersion;
 use Modules\Learning\Models\LearningAttempt;
 use Modules\Learning\Models\LearningGrant;
 use Modules\Learning\Services\AssessmentScoring;
+use Modules\Learning\Services\AttemptEvidence;
 use Modules\Learning\Services\LearnerAccess;
 
 final readonly class SubmitLearningAttempt
 {
-    public function __construct(private LearnerAccess $access, private AssessmentScoring $scoring) {}
+    public function __construct(private LearnerAccess $access, private AssessmentScoring $scoring, private AttemptEvidence $evidence) {}
 
     /** @param array<string,mixed> $answers */
     public function handle(User $learner, int $grantId, int $attemptId, array $answers): LearningAttempt
@@ -30,6 +31,7 @@ final readonly class SubmitLearningAttempt
             }
             $version = LearningAssessmentVersion::query()->where('organization_id', $grant->organization_id)->where('release_id', $grant->release_id)->whereKey($attempt->version_id)->firstOrFail();
             $answers = $this->scoring->answers($version->definition, $answers);
+            $this->evidence->verify($attempt, $version->definition, $answers);
             if ($attempt->state !== 'started') {
                 if ($attempt->answers === $answers && in_array($attempt->state, ['pending_marking', 'graded'], true)) {
                     return $attempt;

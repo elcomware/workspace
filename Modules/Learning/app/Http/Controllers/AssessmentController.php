@@ -17,6 +17,7 @@ use Modules\Learning\Actions\PublishLearningAssessment;
 use Modules\Learning\Actions\ReleaseLearningGrade;
 use Modules\Learning\Actions\SaveLearningAssessment;
 use Modules\Learning\Services\AssessmentWorkspace;
+use Modules\Learning\Services\AttemptEvidence;
 use Modules\Learning\Services\PublishedQuestionBank;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -102,6 +103,15 @@ final readonly class AssessmentController
         }
 
         return to_route('learning.marking.index', ['organization' => $organization->slug, 'attempt' => $attempt]);
+    }
+
+    public function downloadEvidence(Request $request, Organization $organization, string $attempt, string $key, AttemptEvidence $evidence): Response
+    {
+        $this->actor($request, $organization);
+        $response = $evidence->staffDownload($organization, (int) $attempt, $key);
+        abort_if($response === null, 404);
+
+        return $response;
     }
 
     private function errors(Request $request, ValidationException $e): Response
