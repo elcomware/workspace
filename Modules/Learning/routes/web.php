@@ -20,6 +20,7 @@ Route::middleware(['auth', 'verified', 'org.member'])->prefix('/work/{organizati
     Route::get('/offerings', [OfferingController::class, 'index'])->name('offerings.index');
     Route::get('/offerings/facilitator-candidates', [OfferingController::class, 'facilitatorCandidates'])->name('offerings.facilitator-candidates');
     Route::post('/offerings/{offering}/completion-policy', [OfferingController::class, 'completionPolicy'])->whereNumber('offering')->name('offerings.completion-policy');
+    Route::get('/completions/{grant}/transcript', [CompletionController::class, 'transcript'])->whereNumber('grant')->name('completions.transcript');
     Route::get('/completions/{grant}', [CompletionController::class, 'show'])->whereNumber('grant')->name('completions.show');
     Route::post('/completions/{grant}/certificate/reissue', [CompletionController::class, 'reissueCertificate'])->whereNumber('grant')->name('completions.certificate.reissue');
     Route::post('/completions/{grant}/certificate/withdraw', [CompletionController::class, 'withdrawCertificate'])->whereNumber('grant')->name('completions.certificate.withdraw');

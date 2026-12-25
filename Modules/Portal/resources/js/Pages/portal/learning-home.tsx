@@ -20,6 +20,7 @@ type LearningRow = {
     mode: 'self_paced' | 'cohort';
     state: string;
     grantId: number | null;
+    transcriptGrantId: number | null;
     registrationKey: string;
     lessonCount: number | null;
     completedLessons: number | null;
@@ -119,6 +120,18 @@ export default function LearningHome({
                                     </div>
                                 )}
                             <div className="client-learning-actions">
+                                {row.transcriptGrantId !== null && (
+                                    <Link
+                                        className="client-learning-link"
+                                        href={
+                                            '/portal/learning/' +
+                                            row.transcriptGrantId +
+                                            '/transcript'
+                                        }
+                                    >
+                                        {t('Learning transcript')}
+                                    </Link>
+                                )}
                                 {row.completionRecordId !== null && (
                                     <Link
                                         className="client-learning-link"
