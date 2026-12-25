@@ -34,14 +34,14 @@
 
 ### L1 · Staff curriculum catalogue and editor (screens 1, 3–5, 14)
 
-L1a builds actual delegated author routes, learner-free overview, shared catalogue grid/list, collapsible curriculum tree, plain text draft/review, multi-language release selection and paired translation preview. L1b/L2 extends authoring with real content blocks, teaching plans, media and richer catalogue data. Do not represent the initial author screen as the complete mockup or learner player.
+L1a (merged #498) builds actual delegated author routes, learner-free overview, shared catalogue grid/list, collapsible curriculum tree, plain text draft/review, multi-language release selection and paired translation preview. L1b (merged #499) adds rich notes, Bloom outcomes, teaching plan and external resources. L2 extends authoring with real content blocks, teaching plans, media and richer catalogue data. Do not represent the initial author screen as the complete mockup or learner player.
 
 - [ ] Extend working L0 routes/controllers and shared staff navigation only for real pages and allowed users. Overview metrics from actual data, server-paged catalogue list/grid, contextual details/tree, one stable selected node in URL, collapse & keyboard controls, compact connected tabs. Shared localized structure editor and source/target language dropdown(s), translation coverage/review states and explicit fallback, content block types as native data, learning objectives, teaching plan, resource reference, version/publish workflow.
 - [ ] Test actual browser create programme, course/module/unit/lesson, edit EN and FR without duplicate nodes, locale change, draft/review/publish and denied users. Verify 1440/1180/390 in both languages, light/dark, no broken tab edge or unused space. Add routes/sidebar only as corresponding functionality lands.
 
 ### L2 · Native teaching content and media
 
-- [ ] Add bounded rich notes, learning outcomes, instructional models (flexible competency-based, test–teach–test), Bloom levels, practice activities, worksheets and safe resource manifests (private Media assets via contracts and approved external links; no server fetch of arbitrary links). Media titles, actual language, captions/transcript support; object storage adapter reused. Author view retains teacher plan separate from learner notes; shared resource refs and translations with rights.
+- [x] Add bounded rich notes, learning outcomes, instructional models (flexible competency-based, test–teach–test), Bloom levels, practice activities, worksheets and safe resource manifests (private Media assets via contracts and approved external links; no server fetch of arbitrary links). Media titles, actual language, captions/transcript support; object storage adapter reused. Author view retains teacher plan separate from learner notes; shared resource refs and translations with rights.
 - [ ] Render exact reviewed release in authorized player; enforce prerequisite structure, no content/answers leaked before gate, accessibility and low-bandwidth alternatives. Test unauthorized media/body, fallback labels, stale revision, no XSS in authored content, private resource retrieval.
 
 ### L3 · Offerings, cohorts and registrations (7, 15, 16)
