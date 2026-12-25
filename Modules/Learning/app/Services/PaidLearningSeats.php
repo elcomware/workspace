@@ -8,21 +8,25 @@ use App\Contracts\Commerce\VerifiedEmailFingerprint;
 use App\Contracts\Finance\OrderAccessHolds;
 use App\Contracts\Finance\OrderSettlementAuthority;
 use App\Contracts\Finance\VerifiedOrderSettlementSnapshot;
+use App\Contracts\Learning\TrainingSeatReservations;
+use App\Contracts\Learning\VerifiedTrainingCheckoutConsents;
+use App\Contracts\Learning\VerifiedTrainingSeatHold;
 use App\Contracts\Sales\AcceptedOrders;
 use App\Contracts\Sales\AcceptedOrderSnapshot;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Modules\Learning\Models\LearningGrant;
 use Modules\Learning\Models\LearningOffering;
 use Modules\Learning\Models\LearningRegistration;
 
-final readonly class PaidLearningSeats
+final readonly class PaidLearningSeats implements TrainingSeatReservations
 {
-    public function __construct(private AcceptedOrders $orders, private BuyerOrderAccess $buyers, private OrderSettlementAuthority $settlements, private OrderAccessHolds $holds, private AuditTrail $audit, private CurriculumAuthority $authority) {}
+    public function __construct(private AcceptedOrders $orders, private BuyerOrderAccess $buyers, private OrderSettlementAuthority $settlements, private OrderAccessHolds $holds, private AuditTrail $audit, private CurriculumAuthority $authority, private VerifiedTrainingCheckoutConsents $consents) {}
 
     /** @return array{reference:string,token:?string,expiresAt:?string,state:string}|null */
     public function reserve(User $buyer, string $offeringKey, int $orderId, #[\SensitiveParameter] string $participantEmail): ?array
@@ -42,37 +46,85 @@ final readonly class PaidLearningSeats
             if ($order === null || $proof === null || $proof->buyerUserId !== $buyer->id || $proof->organizationId !== $org->id || $proof->orderId !== $orderId || $proof->lineId !== $order->lineId || $proof->accountId !== $order->accountId || $policy === null || ! $this->matches($order, $policy) || $offering->state !== 'open' || ($offering->ends_at !== null && $offering->ends_at <= now())) {
                 return null;
             }
-            $existing = DB::table('learning_paid_seats')->where('organization_id', $org->id)->where('order_id', $orderId)->lockForUpdate()->first();
-            $token = bin2hex(random_bytes(32));
-            $digest = hash('sha256', $token);
-            if ($existing !== null) {
-                if ($existing->offering_id !== $offering->id || $existing->buyer_user_id !== $buyer->id || ! hash_equals($existing->participant_fingerprint, $fingerprint)) {
-                    return null;
-                }
-                $state = $existing->state === 'held' && Carbon::parse($existing->expires_at) <= now() ? 'expired' : $existing->state;
-                if ($state !== 'held') {
-                    return ['reference' => $existing->reference, 'token' => null, 'expiresAt' => null, 'state' => $state];
-                }
-                DB::table('learning_paid_seats')->where('id', $existing->id)->update(['claim_digest' => $digest, 'updated_at' => now()]);
-
-                return ['reference' => $existing->reference, 'token' => $token, 'expiresAt' => Carbon::parse($existing->expires_at)->toIso8601String(), 'state' => 'held'];
-            }
-            // Do not create a fresh hold for an order already fully settled; a
-            // reviewed late purchase needs explicit allocation or refund.
-            if ($this->settlements->lock($org->id, $orderId) !== null) {
+            if ($order->origin === 'training' && (! $this->trainingMatches($org, $buyer, $order, $offering, $policy, $fingerprint)
+                || ! DB::table('learning_paid_seats')->where('organization_id', $org->id)->where('order_id', $orderId)->exists())) {
                 return null;
             }
-            $available = $this->space($offering);
-            $expires = $available ? now()->addMinutes((int) $policy->hold_minutes) : now();
-            if ($offering->ends_at !== null && $offering->ends_at < $expires) {
-                $expires = $offering->ends_at;
-            }
-            $reference = (string) Str::ulid();
-            $id = DB::table('learning_paid_seats')->insertGetId(['organization_id' => $org->id, 'offering_id' => $offering->id, 'policy_id' => $policy->id, 'order_id' => $orderId, 'line_id' => $order->lineId, 'account_id' => $order->accountId, 'buyer_user_id' => $buyer->id, 'participant_fingerprint' => $fingerprint, 'reference' => $reference, 'claim_digest' => $digest, 'state' => $available ? 'held' : 'waitlisted', 'expires_at' => $expires, 'created_at' => now(), 'updated_at' => now()]);
-            $this->audit->record($org, null, $available ? 'learning.paid_seat_held' : 'learning.paid_seat_waitlisted', 'learning_paid_seat', $id, ['offering_id' => $offering->id, 'order_id' => $orderId]);
 
-            return ['reference' => $reference, 'token' => $available ? $token : null, 'expiresAt' => $available ? $expires->toIso8601String() : null, 'state' => $available ? 'held' : 'waitlisted'];
+            return $this->hold($org, $buyer, $order, $offering, $policy, $fingerprint, $order->origin === 'fixed_request');
         });
+    }
+
+    public function reserveAccepted(Organization $organization, User $buyer, int $orderId, bool $initial = false): ?VerifiedTrainingSeatHold
+    {
+        if (DB::transactionLevel() < 1 || Auth::guard('web')->id() !== $buyer->id) {
+            return null;
+        }
+        $org = Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail();
+        $proof = $this->consents->consumed($org, $buyer, $orderId);
+        $order = $this->orders->find($org->id, $orderId);
+        if ($proof === null || $order === null || $order->origin !== 'training' || $order->organizationId !== $org->id) {
+            return null;
+        }
+        $offering = LearningOffering::query()->where('organization_id', $org->id)->whereKey($proof->offeringId)->lockForUpdate()->first();
+        $policy = $offering === null ? null : DB::table('learning_paid_policies')->where('organization_id', $org->id)->where('offering_id', $offering->id)->first();
+        if ($offering === null || $policy === null || (int) $policy->id !== $proof->paidPolicyId || ! $this->matches($order, $policy)) {
+            return null;
+        }
+        $prior = DB::table('learning_paid_seats')->where('organization_id', $org->id)->where('order_id', $orderId)->exists();
+        if (! $prior && (! $initial || $offering->state !== 'open' || ($offering->ends_at !== null && $offering->ends_at <= now())
+            || (hash_equals($proof->buyerFingerprint, $proof->participantFingerprint) && LearningRegistration::query()->where('organization_id', $org->id)->where('offering_id', $offering->id)->where('user_id', $buyer->id)->exists()))) {
+            return null;
+        }
+        $held = $this->hold($org, $buyer, $order, $offering, $policy, $proof->participantFingerprint, false);
+
+        return $held === null ? null : new VerifiedTrainingSeatHold($held['reference'], $held['state'], $held['token'], $held['expiresAt']);
+    }
+
+    private function trainingMatches(Organization $org, User $buyer, AcceptedOrderSnapshot $order, LearningOffering $offering, \stdClass $policy, string $participant): bool
+    {
+        $proof = $this->consents->consumed($org, $buyer, $order->orderId);
+
+        return $proof !== null && $proof->offeringId === $offering->id && $proof->paidPolicyId === (int) $policy->id && hash_equals($proof->participantFingerprint, $participant);
+    }
+
+    /** @return array{reference:string,token:?string,expiresAt:?string,state:string}|null */
+    private function hold(Organization $org, User $buyer, AcceptedOrderSnapshot $order, LearningOffering $offering, \stdClass $policy, string $fingerprint, bool $allowWaitlist): ?array
+    {
+        $existing = DB::table('learning_paid_seats')->where('organization_id', $org->id)->where('order_id', $order->orderId)->lockForUpdate()->first();
+        $token = bin2hex(random_bytes(32));
+        $digest = hash('sha256', $token);
+        if ($existing !== null) {
+            if ($existing->offering_id !== $offering->id || $existing->buyer_user_id !== $buyer->id || ! hash_equals($existing->participant_fingerprint, $fingerprint)) {
+                return null;
+            }
+            $state = $existing->state === 'held' && (Carbon::parse($existing->expires_at) <= now() || $offering->state !== 'open' || ($offering->ends_at !== null && $offering->ends_at <= now())) ? 'expired' : $existing->state;
+            if ($state !== 'held') {
+                return ['reference' => $existing->reference, 'token' => null, 'expiresAt' => null, 'state' => $state];
+            }
+            DB::table('learning_paid_seats')->where('id', $existing->id)->update(['claim_digest' => $digest, 'updated_at' => now()]);
+
+            return ['reference' => $existing->reference, 'token' => $token, 'expiresAt' => Carbon::parse($existing->expires_at)->toIso8601String(), 'state' => 'held'];
+        }
+        // Do not create a fresh hold for an order already fully settled; a
+        // reviewed late purchase needs explicit allocation or refund.
+        if ($this->settlements->lock($org->id, $order->orderId) !== null) {
+            return null;
+        }
+        $available = $this->space($offering);
+        if (! $allowWaitlist && (! $available || DB::table('learning_paid_seats')->where('organization_id', $org->id)->where('offering_id', $offering->id)->where('participant_fingerprint', $fingerprint)->where(fn ($q) => $q->where('state', 'claimed')->orWhere(fn ($held) => $held->where('state', 'held')->where('expires_at', '>', now())))->exists())) {
+            return null;
+        }
+        $expires = $available ? now()->addMinutes((int) $policy->hold_minutes) : now();
+        if ($offering->ends_at !== null && $offering->ends_at < $expires) {
+            $expires = $offering->ends_at;
+        }
+        $reference = (string) Str::ulid();
+        $id = DB::table('learning_paid_seats')->insertGetId(['organization_id' => $org->id, 'offering_id' => $offering->id, 'policy_id' => $policy->id, 'order_id' => $order->orderId, 'line_id' => $order->lineId, 'account_id' => $order->accountId, 'buyer_user_id' => $buyer->id, 'participant_fingerprint' => $fingerprint, 'reference' => $reference, 'claim_digest' => $digest, 'state' => $available ? 'held' : 'waitlisted', 'expires_at' => $expires, 'created_at' => now(), 'updated_at' => now()]);
+        $this->audit->record($org, null, $available ? 'learning.paid_seat_held' : 'learning.paid_seat_waitlisted', 'learning_paid_seat', $id, ['offering_id' => $offering->id, 'order_id' => $order->orderId]);
+
+        return ['reference' => $reference, 'token' => $available ? $token : null, 'expiresAt' => $available ? $expires->toIso8601String() : null, 'state' => $available ? 'held' : 'waitlisted'];
+
     }
 
     /** @return array{state:string,grantId:?int}|null */
@@ -106,6 +158,9 @@ final readonly class PaidLearningSeats
             $buyer = User::query()->whereKey($seat->buyer_user_id)->first();
             $proof = $buyer === null ? null : $this->buyers->lockForCheckout($buyer, $org->id, $seat->order_id);
             if ($policy === null || $order === null || ! $this->matches($order, $policy) || $order->lineId !== $seat->line_id || $order->accountId !== $seat->account_id || $proof === null || $proof->organizationId !== $org->id || $proof->orderId !== $seat->order_id || $proof->buyerUserId !== $seat->buyer_user_id || $proof->lineId !== $seat->line_id || $proof->accountId !== $seat->account_id) {
+                return null;
+            }
+            if ($order->origin === 'training' && ! $this->trainingMatches($org, $buyer, $order, $offering, $policy, $seat->participant_fingerprint)) {
                 return null;
             }
             $settlement = $this->settlements->lock($org->id, $order->orderId);
@@ -224,7 +279,7 @@ final readonly class PaidLearningSeats
 
     private function matches(AcceptedOrderSnapshot $order, \stdClass $policy): bool
     {
-        return $order->origin === 'fixed_request' && $order->fulfilment === 'service' && $order->organizationId === (int) $policy->organization_id && $order->purchasePolicyId === (int) $policy->purchase_policy_id && $order->offerId === (int) $policy->offer_id && hash_equals($policy->publication_hash, $order->publicationHash) && $order->sellerId === (int) $policy->seller_id && $order->currency === $policy->currency && $order->minorUnits === (int) $policy->minor_units && $this->equalAmount($order->total, (string) $policy->total);
+        return in_array($order->origin, ['fixed_request', 'training'], true) && $order->fulfilment === 'service' && $order->organizationId === (int) $policy->organization_id && $order->purchasePolicyId === (int) $policy->purchase_policy_id && $order->offerId === (int) $policy->offer_id && hash_equals($policy->publication_hash, $order->publicationHash) && $order->sellerId === (int) $policy->seller_id && $order->currency === $policy->currency && $order->minorUnits === (int) $policy->minor_units && $this->equalAmount($order->total, (string) $policy->total);
     }
 
     private function equalAmount(string $left, string $right): bool

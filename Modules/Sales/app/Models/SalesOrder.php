@@ -46,8 +46,8 @@ final class SalesOrder extends Model
     protected static function booted(): void
     {
         self::updating(function (self $order): void {
-            if ($order->getOriginal('origin') === 'digital' || $order->isDirty('origin')) {
-                throw new \LogicException('Verified digital order history is immutable.');
+            if (in_array($order->getOriginal('origin'), ['digital', 'training'], true) || $order->isDirty('origin')) {
+                throw new \LogicException('Verified buyer order history is immutable.');
             }
         });
         self::deleting(function (): never {

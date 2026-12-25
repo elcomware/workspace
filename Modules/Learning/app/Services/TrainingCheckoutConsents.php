@@ -8,8 +8,10 @@ use App\Contracts\Catalogue\PurchaseMode;
 use App\Contracts\Catalogue\TrainingPurchasePolicies;
 use App\Contracts\Commerce\CheckoutMinorUnits;
 use App\Contracts\Commerce\VerifiedEmailFingerprint;
+use App\Contracts\Learning\ConsumedTrainingCheckoutConsent;
 use App\Contracts\Learning\VerifiedTrainingCheckoutConsent;
 use App\Contracts\Learning\VerifiedTrainingCheckoutConsents;
+use App\Contracts\Sales\AcceptedTrainingOrders;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
@@ -23,7 +25,7 @@ use Modules\Learning\Models\LearningOffering;
 /** Verified training buyer consent only; no order, capacity reservation, checkout or grant. */
 final readonly class TrainingCheckoutConsents implements VerifiedTrainingCheckoutConsents
 {
-    public function __construct(private TrainingPurchasePolicies $policies, private AuditTrail $audit) {}
+    public function __construct(private TrainingPurchasePolicies $policies, private AuditTrail $audit, private AcceptedTrainingOrders $orders) {}
 
     public function begin(User $buyer, string $offeringKey, #[\SensitiveParameter] string $participantEmail): ?VerifiedTrainingCheckoutConsent
     {
@@ -115,11 +117,63 @@ final readonly class TrainingCheckoutConsents implements VerifiedTrainingCheckou
         }
         Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail(['id']);
         $current = $this->current($organization, $buyer, $intentId);
-        if ($current === null || $current['row']->accepted_at === null || Carbon::parse($current['row']->accepted_at)->isFuture()) {
+        if ($current === null || $current['row']->accepted_at === null || $current['row']->consumed_order_id !== null || Carbon::parse($current['row']->accepted_at)->isFuture()) {
             return null;
         }
 
         return $current['quote']->consent($current['row']);
+    }
+
+    public function markConsumed(Organization $organization, User $buyer, string $intentId, int $orderId, string $digest): bool
+    {
+        $consent = $this->lock($organization, $buyer, $intentId);
+        $accepted = $this->orders->find($organization->id, $orderId);
+        if ($consent === null || $accepted === null || $accepted->buyerUserId !== $buyer->id || $accepted->intentId !== $intentId
+            || ! hash_equals($consent->digest, $digest) || ! hash_equals($accepted->digest, $digest) || ! hash_equals($consent->buyerFingerprint, $accepted->buyerFingerprint)
+            || $consent->acceptedAt === null || ! Carbon::parse($consent->acceptedAt)->eq(Carbon::parse($accepted->order->acceptedAt))) {
+            return false;
+        }
+        $p = $consent->purchase;
+        $o = $accepted->order;
+        if ($o->organizationId !== $organization->id || $o->orderId !== $orderId || $o->origin !== 'training' || $o->fulfilment !== 'service'
+            || $o->purchasePolicyId !== $p->id || $o->offerId !== $p->offerId || $o->offerCode !== $p->offerCode || $o->publicationHash !== $p->publicationHash
+            || $o->sellerId !== $p->sellerId || $o->currency !== $p->currency || $o->minorUnits !== $p->minorUnits
+            || $o->net !== $p->net || $o->taxRate !== $p->taxRate || $o->tax !== $p->tax || $o->total !== $p->total || $o->taxPolicy !== $p->taxPolicy
+            || $o->titleEn !== $p->titleEn || $o->titleFr !== $p->titleFr || $o->scopeEn !== $p->scopeEn || $o->scopeFr !== $p->scopeFr
+            || $o->termsVersion !== $p->termsVersion || $o->termsEn !== $p->termsEn || $o->termsFr !== $p->termsFr) {
+            return false;
+        }
+        $now = now();
+        if (Carbon::parse($consent->expiresAt) <= $now) {
+            return false;
+        }
+
+        return DB::table('learning_checkout_intents')->where('organization_id', $organization->id)->where('id', $intentId)->whereNull('consumed_order_id')->update([
+            'consumed_order_id' => $orderId, 'consumed_at' => $now, 'release_id' => $consent->releaseId, 'course_node_id' => $consent->courseNodeId,
+        ]) === 1;
+    }
+
+    public function consumed(Organization $organization, User $buyer, int $orderId): ?ConsumedTrainingCheckoutConsent
+    {
+        if (DB::transactionLevel() < 1 || $orderId < 1) {
+            return null;
+        }
+        Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail(['id']);
+        $fingerprint = $this->buyerFingerprint($organization->id, $buyer);
+        $row = DB::table('learning_checkout_intents')->where('organization_id', $organization->id)->where('buyer_user_id', $buyer->id)->where('consumed_order_id', $orderId)->lockForUpdate()->first();
+        $accepted = $row === null ? null : $this->orders->find($organization->id, $orderId);
+        if ($fingerprint === null || $row === null || $accepted === null || $row->accepted_at === null || $row->consumed_at === null
+            || $row->release_id === null || $row->course_node_id === null || ! hash_equals($row->buyer_fingerprint, $fingerprint)
+            || $accepted->buyerUserId !== $buyer->id || $accepted->intentId !== $row->id || ! hash_equals($accepted->digest, $row->digest) || ! hash_equals($accepted->buyerFingerprint, $fingerprint)
+            || Carbon::parse($row->consumed_at)->lt(Carbon::parse($row->accepted_at)) || Carbon::parse($row->consumed_at)->gte(Carbon::parse($row->expires_at)) || Carbon::parse($row->consumed_at)->isFuture()) {
+            return null;
+        }
+        $offering = LearningOffering::query()->where('organization_id', $organization->id)->whereKey($row->offering_id)->first(['id', 'release_id', 'course_node_id']);
+        if ($offering === null || $offering->release_id !== (int) $row->release_id || $offering->course_node_id !== (int) $row->course_node_id) {
+            return null;
+        }
+
+        return new ConsumedTrainingCheckoutConsent($row->id, $organization->id, $buyer->id, $offering->id, $offering->release_id, $offering->course_node_id, (int) $row->paid_policy_id, $orderId, $row->digest, $fingerprint, $row->participant_fingerprint);
     }
 
     /** @return array{row:\stdClass,quote:TrainingCheckoutQuote}|null */
