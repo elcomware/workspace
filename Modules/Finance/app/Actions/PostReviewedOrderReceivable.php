@@ -66,7 +66,7 @@ final class PostReviewedOrderReceivable
             if ($activation === null || $invoice->issued_on->isAfter(now())) {
                 $this->invalid();
             }
-            $policy = $this->policies->lock($org, $seller, $policyId, (int) $activation, $invoice->issued_on->toDateString());
+            $policy = $this->policies->lock($org, $seller, $policyId, (int) $activation, $invoice->issued_on->toDateString(), $order);
             $lines = [
                 ['ledger_account_id' => $policy->receivable_account_id, 'debit' => $order->total, 'credit' => '0'],
                 ['ledger_account_id' => $policy->revenue_account_id, 'debit' => '0', 'credit' => $order->net],

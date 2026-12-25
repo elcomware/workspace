@@ -364,6 +364,7 @@
     "Opening includes available postings before the start date, using the cash accounts identified today. Earlier records may be incomplete.": "Le solde initial reprend les écritures disponibles avant le début, pour les comptes identifiés aujourd’hui. L’historique peut être incomplet.",
     "Opening plus net movements equals closing.": "Le solde initial et les mouvements nets concordent avec le solde final.",
     "Opening, movements and closing do not agree.": "Le solde initial, les mouvements et le solde final ne concordent pas.",
+    "Operating revenue": "Produits d’exploitation",
     "Optional": "Facultatif",
     "Other posted currencies": "Autres devises comptabilisées",
     "Owed by clients": "Créances clients",
