@@ -30,6 +30,11 @@ import {
     type ReleaseSummary,
 } from '../../Components/finance/OrderDisputeRelease';
 
+import {
+    OrderRefundReview,
+    type RefundSummary,
+} from '../../Components/finance/OrderRefundReview';
+
 type Status =
     | 'pending'
     | 'continued'
@@ -60,6 +65,7 @@ type Selected = Row & {
     currentState: BillingState;
     currentReceived: string | null;
     release: ReleaseSummary | null;
+    refund: RefundSummary | null;
 };
 type Props = {
     organization: { slug: string; name: string };
@@ -557,10 +563,19 @@ export default function OrderDisputes({
     const base = '/work/' + organization.slug + '/finance/order-disputes';
     const [opening, setOpening] = useState(false),
         [reviewing, setReviewing] = useState<number | null>(null);
-    const [releaseTabCase, setReleaseTabCase] = useState<number | null>(null);
-    const inspectorTab =
-        selected?.release && releaseTabCase === selected.id
-            ? 'release'
+    type CaseTab = 'facts' | 'release' | 'refund';
+    const [caseTab, setCaseTab] = useState<{ id: number; tab: CaseTab } | null>(
+        null,
+    );
+    const showRefund = Boolean(
+        selected?.refund &&
+        (selected.refund.enabled || selected.refund.history.length),
+    );
+    const inspectorTab: CaseTab =
+        selected &&
+        caseTab?.id === selected.id &&
+        (caseTab.tab !== 'refund' || showRefund)
+            ? caseTab.tab
             : 'facts';
     function open(row: Row) {
         const query = new URLSearchParams(url.split('?')[1] ?? '');
@@ -705,8 +720,15 @@ export default function OrderDisputes({
                                 sortable: false,
                                 align: 'right',
                                 phone: 'meta',
-                                render: (r) =>
-                                    f.money(r.total, r.currency, r.minorUnits),
+                                render: (r) => (
+                                    <span className="fr-dispute-money">
+                                        {f.money(
+                                            r.total,
+                                            r.currency,
+                                            r.minorUnits,
+                                        )}
+                                    </span>
+                                ),
                             },
                             {
                                 key: 'requested',
@@ -749,7 +771,7 @@ export default function OrderDisputes({
                                 </div>
                                 <HoldCount value={selected.activeHolds} />
                                 {selected.release && (
-                                    <TabList
+                                    <TabList<CaseTab>
                                         id="dispute-inspector"
                                         label={t('Dispute details')}
                                         attached
@@ -764,22 +786,46 @@ export default function OrderDisputes({
                                             {
                                                 id: 'release',
                                                 label: t('Hold release'),
-                                                icon: ShieldCheck,
                                                 panelId:
                                                     'dispute-inspector-panel-release',
                                             },
+                                            ...(showRefund
+                                                ? [
+                                                      {
+                                                          id: 'refund' as const,
+                                                          label: t(
+                                                              'Refund review',
+                                                          ),
+                                                          panelId:
+                                                              'dispute-inspector-panel-refund',
+                                                      },
+                                                  ]
+                                                : []),
                                         ]}
                                         onChange={(tab) =>
-                                            setReleaseTabCase(
-                                                tab === 'release'
-                                                    ? selected.id
-                                                    : null,
-                                            )
+                                            setCaseTab({ id: selected.id, tab })
                                         }
                                     />
                                 )}
-                                {selected.release &&
-                                inspectorTab === 'release' ? (
+                                {selected.refund &&
+                                showRefund &&
+                                inspectorTab === 'refund' ? (
+                                    <section
+                                        id="dispute-inspector-panel-refund"
+                                        role="tabpanel"
+                                        aria-labelledby="dispute-inspector-tab-refund"
+                                        className="fr-release-tabpanel"
+                                    >
+                                        <OrderRefundReview
+                                            key={selected.id}
+                                            base={base}
+                                            caseId={selected.id}
+                                            refund={selected.refund}
+                                            finished={() => finish()}
+                                        />
+                                    </section>
+                                ) : selected.release &&
+                                  inspectorTab === 'release' ? (
                                     <section
                                         id="dispute-inspector-panel-release"
                                         role="tabpanel"

@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 
 final class OrderDisputeRegister
 {
-    public function __construct(private readonly AcceptedOrderChoices $choices, private readonly AcceptedOrders $orders, private readonly OrderBilling $billing, private readonly OrderAccessHolds $holds, private readonly OrderDisputeReleaseRegister $releases) {}
+    public function __construct(private readonly AcceptedOrderChoices $choices, private readonly AcceptedOrders $orders, private readonly OrderBilling $billing, private readonly OrderAccessHolds $holds, private readonly OrderDisputeReleaseRegister $releases, private readonly OrderRefundReviewRegister $refunds) {}
 
     private function index(int $organizationId): Builder
     {
@@ -68,6 +68,7 @@ final class OrderDisputeRegister
             $billing = $this->billing->find($org->id, $selected['orderId']);
             $selected['currentState'] = $billing?->state;
             $selected['currentReceived'] = $billing?->verifiedReceived;
+            $selected['refund'] = in_array($selected['status'], ['continued', 'released'], true) ? $this->refunds->selected($org, $actor, $selected['id'], $selected['status'], $canReview) : null;
             $selected['release'] = in_array($selected['status'], ['continued', 'released'], true) ? $this->releases->selected($org, $actor, $selected['id'], $selected['status'], $canReview) : null;
         }
         $counts = DB::query()->fromSub($index, 'case_register')->selectRaw('status, count(*) as matches')->groupBy('status')->pluck('matches', 'status')->all();

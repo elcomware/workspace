@@ -14,9 +14,11 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use Modules\Finance\Models\OrderRefundReservation;
 use Modules\Finance\Services\OrderDisputeCases;
 use Modules\Finance\Services\OrderDisputeRegister;
 use Modules\Finance\Services\OrderDisputeReleaseRegister;
+use Modules\Finance\Services\OrderRefundReservations;
 use Symfony\Component\HttpFoundation\Response;
 
 final class OrderDisputeReviewController
@@ -25,7 +27,11 @@ final class OrderDisputeReviewController
 
     private const RELEASE_REVIEW_KEY = 'finance.dispute_release_review';
 
-    public function __construct(private readonly AccessControl $access, private readonly Approvals $approvals, private readonly OrderDisputeRegister $register, private readonly OrderDisputeCases $cases, private readonly OrderAccessHolds $holds, private readonly OrderDisputeReleaseRegister $releases) {}
+    private const REFUND_SOURCE_KEY = 'finance.refund_review_source';
+
+    private const REFUND_REVIEW_KEY = 'finance.refund_review_decision';
+
+    public function __construct(private readonly AccessControl $access, private readonly Approvals $approvals, private readonly OrderDisputeRegister $register, private readonly OrderDisputeCases $cases, private readonly OrderAccessHolds $holds, private readonly OrderDisputeReleaseRegister $releases, private readonly OrderRefundReservations $refunds) {}
 
     public function index(Request $request, Organization $organization): Response
     {
@@ -168,6 +174,117 @@ final class OrderDisputeReviewController
 
             return ['outcome' => $decision->outcome];
         });
+    }
+
+    public function refundOptions(Request $request, Organization $organization, int $case): JsonResponse
+    {
+        return $this->respond(function () use ($request, $organization, $case): array {
+            $actor = $this->manager($request, $organization);
+            abort_if(config('session.driver') === 'cookie', 503);
+            $options = $this->refunds->sourceOptions($organization, $actor, $case);
+            $sources = [];
+            $keys = [];
+            foreach ($options as $source) {
+                $key = Str::random(40);
+                $keys[$key] = $source['receiptId'];
+                unset($source['receiptId']);
+                $sources[] = ['key' => $key, ...$source];
+            }
+            $request->session()->put(self::REFUND_SOURCE_KEY, ['organization' => $organization->id, 'actor' => $actor->id, 'case' => $case, 'keys' => $keys, 'expires' => now()->getTimestamp() + 900]);
+
+            return ['sources' => $sources, 'reviewers' => $this->approvals->configurationReviewers($organization->id, $actor->user_id, $actor->user_id)];
+        });
+    }
+
+    public function refundQuote(Request $request, Organization $organization, int $case): JsonResponse
+    {
+        return $this->respond(function () use ($request, $organization, $case): array {
+            $actor = $this->manager($request, $organization);
+            abort_if(config('session.driver') === 'cookie', 503);
+            $data = $this->validate($request, ['source' => ['required', 'alpha_num:ascii', 'size:40'], 'receipt_id' => ['prohibited']]);
+            $witness = $this->refundSource($request, $organization, $actor, $case);
+            $receiptId = $witness['keys'][$data['source']] ?? null;
+            if (! is_int($receiptId)) {
+                $this->invalidRefund();
+            }
+            $quote = $this->refunds->quote($organization, $actor, $case, $receiptId);
+            $handle = Str::random(40);
+            $witness['quote'] = ['handle' => $handle, 'receipt' => $receiptId, 'unreserved' => $quote['unreservedAmount']];
+            $request->session()->put(self::REFUND_SOURCE_KEY, $witness);
+
+            return ['quoteHandle' => $handle, 'sourceAmount' => $quote['sourceAmount'], 'unreservedAmount' => $quote['unreservedAmount'],
+                'currency' => $quote['currency'], 'minorUnits' => $quote['minorUnits']];
+        });
+    }
+
+    public function refundStore(Request $request, Organization $organization, int $case): JsonResponse
+    {
+        return $this->respond(function () use ($request, $organization, $case): array {
+            $actor = $this->manager($request, $organization);
+            abort_if(config('session.driver') === 'cookie', 503);
+            $data = $this->validate($request, ['quote' => ['required', 'alpha_num:ascii', 'size:40'], 'amount' => ['required', 'string', 'regex:/^[0-9]{1,14}(?:\.[0-9]{1,4})?$/D'],
+                'reviewer_id' => ['required', 'integer', 'min:1'], 'request_id' => ['required', 'uuid:4'], 'receipt_id' => ['prohibited'], 'expected_unreserved' => ['prohibited'], 'outcome' => ['prohibited']]);
+            $witness = $this->refundSource($request, $organization, $actor, $case);
+            $quote = $witness['quote'] ?? null;
+            if (! is_array($quote) || ! is_string($quote['handle'] ?? null) || ! hash_equals($quote['handle'], $data['quote']) || ! is_int($quote['receipt'] ?? null) || ! is_string($quote['unreserved'] ?? null)) {
+                $this->invalidRefund();
+            }
+            $row = $this->refunds->submit($organization, $actor, $case, $quote['receipt'], $data['amount'], $quote['unreserved'], (int) $data['reviewer_id'], $data['request_id']);
+
+            return ['id' => $row->id];
+        }, 201);
+    }
+
+    public function refundReview(Request $request, Organization $organization, int $reservation): JsonResponse
+    {
+        return $this->respond(function () use ($request, $organization, $reservation): array {
+            $actor = $this->manager($request, $organization);
+            abort_if(config('session.driver') === 'cookie', 503);
+            $review = $this->refunds->review($organization, $actor, $reservation);
+            $record = OrderRefundReservation::query()->where('organization_id', $organization->id)->whereKey($reservation)->firstOrFail();
+            $handle = Str::random(40);
+            $request->session()->put(self::REFUND_REVIEW_KEY, ['organization' => $organization->id, 'reviewer' => $actor->id, 'reservation' => $reservation,
+                'handle' => $handle, 'binding' => $review['binding'], 'expires' => now()->getTimestamp() + 900]);
+
+            return ['reviewHandle' => $handle, 'amount' => $review['amount'], 'currency' => $review['currency'], 'minorUnits' => $record->minor_units,
+                'sourceAmount' => $record->source_amount, 'quotedUnreserved' => $record->quoted_unreserved,
+                'canApprove' => config('finance-refund-review.enabled') === true && $review['sourceStillMatches']];
+        });
+    }
+
+    public function refundDecide(Request $request, Organization $organization, int $reservation): JsonResponse
+    {
+        return $this->respond(function () use ($request, $organization, $reservation): array {
+            $actor = $this->manager($request, $organization);
+            abort_if(config('session.driver') === 'cookie', 503);
+            $data = $this->validate($request, ['review' => ['required', 'alpha_num:ascii', 'size:40'], 'outcome' => ['required', 'in:approved,declined'], 'amount' => ['prohibited']]);
+            $witness = $request->session()->get(self::REFUND_REVIEW_KEY);
+            if (! is_array($witness) || ($witness['organization'] ?? null) !== $organization->id || ($witness['reviewer'] ?? null) !== $actor->id
+                || ($witness['reservation'] ?? null) !== $reservation || ! is_string($witness['handle'] ?? null) || ! hash_equals($witness['handle'], $data['review'])
+                || ! is_string($witness['binding'] ?? null) || ! is_int($witness['expires'] ?? null) || $witness['expires'] <= now()->getTimestamp()) {
+                $this->invalidRefund();
+            }
+            $decision = $this->refunds->decide($organization, $actor, $reservation, $witness['binding'], $data['outcome']);
+
+            return ['outcome' => $decision->outcome];
+        });
+    }
+
+    /** @return array<string,mixed> */
+    private function refundSource(Request $request, Organization $organization, Membership $actor, int $case): array
+    {
+        $witness = $request->session()->get(self::REFUND_SOURCE_KEY);
+        if (! is_array($witness) || ($witness['organization'] ?? null) !== $organization->id || ($witness['actor'] ?? null) !== $actor->id
+            || ($witness['case'] ?? null) !== $case || ! is_array($witness['keys'] ?? null) || ! is_int($witness['expires'] ?? null) || $witness['expires'] <= now()->getTimestamp()) {
+            $this->invalidRefund();
+        }
+
+        return $witness;
+    }
+
+    private function invalidRefund(): never
+    {
+        throw ValidationException::withMessages(['refund' => __('Review the verified receipt and unreserved amount before reserving a refund review.')]);
     }
 
     private function manager(Request $request, Organization $organization): Membership
