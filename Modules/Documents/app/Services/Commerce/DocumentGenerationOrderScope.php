@@ -14,14 +14,14 @@ use Illuminate\Support\Facades\DB;
 use LogicException;
 
 /** Exact accepted scope for payload preparation, not settlement or generation dispatch. */
-final class SignatureOrderScope
+final class DocumentGenerationOrderScope
 {
-    public function __construct(private readonly AcceptedDigitalOrders $orders, private readonly VerifiedCommerceIntents $intents, private readonly EntitlementWindowAuthority $windows, private readonly SignatureTemplateRegistry $registry) {}
+    public function __construct(private readonly AcceptedDigitalOrders $orders, private readonly VerifiedCommerceIntents $intents, private readonly EntitlementWindowAuthority $windows, private readonly DocumentGenerationRegistry $registry) {}
 
     public function lock(Organization $organization, User $buyer, int $orderId): ?AcceptedDigitalOrderSnapshot
     {
         if (DB::transactionLevel() === 0) {
-            throw new LogicException('Signature payload scope requires caller transaction.');
+            throw new LogicException('Document generation payload scope requires caller transaction.');
         }
         if (Auth::guard('web')->id() !== $buyer->id || $orderId < 1 || Organization::query()->whereKey($organization->id)->lockForUpdate()->first() === null) {
             return null;
@@ -31,10 +31,10 @@ final class SignatureOrderScope
         if ($current === null || ! $current->hasVerifiedEmail() || $accepted === null || $accepted->buyerUserId !== $buyer->id
             || $accepted->order->organizationId !== $organization->id || $accepted->order->orderId !== $orderId || $accepted->order->origin !== 'digital'
             || $accepted->order->fulfilment !== FulfilmentKind::Generation->value || $accepted->generationQuota !== 1 || $accepted->release !== null
-            || $accepted->outputFormat !== SignatureRenderer::FORMAT || $accepted->capability === null || $accepted->accessWindow === null || ! $accepted->accessWindow->validFor(FulfilmentKind::Generation, $accepted->durationDays)) {
+            || $accepted->outputFormat !== 'html' || $accepted->capability === null || $accepted->accessWindow === null || ! $accepted->accessWindow->validFor(FulfilmentKind::Generation, $accepted->durationDays)) {
             return null;
         }
-        $capability = $this->registry->find($organization->id, FulfilmentKind::Generation, SignatureRenderer::KEY, SignatureRenderer::VERSION);
+        $capability = $this->registry->find($organization->id, FulfilmentKind::Generation, $accepted->capability->key, $accepted->capability->version);
         $window = $this->windows->find($organization->id, $orderId, $accepted->order->lineId);
         if ($capability === null || get_object_vars($accepted->capability) !== get_object_vars($capability)
             || $window === null || $window->organizationId !== $organization->id || $window->orderId !== $orderId

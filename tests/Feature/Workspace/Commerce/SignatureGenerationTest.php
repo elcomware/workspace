@@ -21,6 +21,8 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Modules\Catalogue\Actions\PublishPurchasePolicy;
 use Modules\Catalogue\Actions\SavePurchasePolicyDraft;
+use Modules\Documents\Services\Commerce\LetterheadRenderer;
+use Modules\Documents\Services\Commerce\SignatureFields;
 use Modules\Documents\Services\Commerce\SignatureRenderer;
 use Modules\Finance\Models\Invoice;
 use Modules\Portal\Jobs\GenerateReservedOutputJob;
@@ -30,40 +32,61 @@ use Modules\Portal\Services\Commerce\ReserveGeneration;
 use Modules\Portal\Services\CommerceIntents;
 use Tests\Support\Commerce\DigitalOrderFixture;
 
-it('registers only reviewed exact signature template version and reserves actual validated encrypted payload once for current buyer', function (string $scenario) {
+it('registers only reviewed exact template version and reserves actual validated encrypted payload once for current buyer', function (string $scenario, bool $letterhead) {
+    $key = $letterhead ? LetterheadRenderer::KEY : SignatureRenderer::KEY;
+    $version = $letterhead ? LetterheadRenderer::VERSION : SignatureRenderer::VERSION;
+    $fingerprint = $letterhead ? LetterheadRenderer::TEMPLATE_FINGERPRINT : SignatureRenderer::TEMPLATE_FINGERPRINT;
+    $configuration = $letterhead ? 'documents-commerce.reviewed_letterheads' : 'documents-commerce.reviewed_signatures';
+    $otherKey = $letterhead ? SignatureRenderer::KEY : LetterheadRenderer::KEY;
+    $otherVersion = $letterhead ? SignatureRenderer::VERSION : LetterheadRenderer::VERSION;
     [$org, $actor, $offer, $old, $buyer] = DigitalOrderFixture::create('signature-generation-'.$scenario);
     $capabilities = app(DigitalCapabilities::class);
     expect($capabilities->options($org->id, FulfilmentKind::Generation))->toBe([]);
-    config(['documents-commerce.reviewed_signatures' => [$org->id => ['version' => SignatureRenderer::VERSION, 'template_fingerprint' => SignatureRenderer::TEMPLATE_FINGERPRINT, 'review_reference' => 'synthetic-review-1', 'retention_minutes' => 30]]]);
-    $capability = $capabilities->find($org->id, FulfilmentKind::Generation, SignatureRenderer::KEY, SignatureRenderer::VERSION);
+    config([$configuration => [$org->id => ['version' => $version, 'template_fingerprint' => $fingerprint, 'review_reference' => 'synthetic-review-1', 'retention_minutes' => 30]]]);
+    $capability = $capabilities->find($org->id, FulfilmentKind::Generation, $key, $version);
     expect($capability?->formats)->toBe(['html'])
-        ->and($capabilities->find($org->id + 1, FulfilmentKind::Generation, SignatureRenderer::KEY, SignatureRenderer::VERSION))->toBeNull()
-        ->and($capabilities->find($org->id, FulfilmentKind::Premium, SignatureRenderer::KEY, SignatureRenderer::VERSION))->toBeNull();
+        ->and($capabilities->find($org->id + 1, FulfilmentKind::Generation, $key, $version))->toBeNull()
+        ->and($capabilities->find($org->id, FulfilmentKind::Premium, $key, $version))->toBeNull()
+        ->and($capabilities->find($org->id, FulfilmentKind::Generation, $otherKey, $otherVersion))->toBeNull()
+        ->and($capabilities->find($org->id, FulfilmentKind::Generation, $key, $otherVersion))->toBeNull();
     $draft = app(SavePurchasePolicyDraft::class)->handle($org, $actor, $offer, [
         'mode' => 'digital', 'fulfilment' => 'generation', 'access_window' => 'finite', 'access_days' => 30, 'seller_id' => $old->purchase->sellerId,
         'currency' => 'XOF', 'minor_units' => 0, 'net' => '1200', 'tax_rate' => '0', 'tax_policy' => 'Synthetic test', 'terms_version' => 'test-signature',
-        'scope_en' => 'One signature', 'scope_fr' => 'Une signature', 'terms_en' => 'Terms', 'terms_fr' => 'Conditions',
+        'scope_en' => $letterhead ? 'One printable letterhead' : 'One signature', 'scope_fr' => $letterhead ? 'Un papier à en-tête' : 'Une signature', 'terms_en' => 'Terms', 'terms_fr' => 'Conditions',
         'effective_from' => today()->subDay()->toDateString(), 'effective_to' => today()->addDay()->toDateString(),
-        'feature_key' => SignatureRenderer::KEY, 'capability_version' => SignatureRenderer::VERSION, 'output_format' => 'html',
+        'feature_key' => $key, 'capability_version' => $version, 'output_format' => 'html',
     ], $old->purchase->id);
     app(PublishPurchasePolicy::class)->handle($org, $actor, $offer, $draft->id);
     $prepared = app(PreparedDigitalOffers::class)->find($org->id, $old->purchase->offerCode, 'XOF', today()->toDateString());
-    expect($prepared?->capability?->key)->toBe(SignatureRenderer::KEY);
+    expect($prepared?->capability?->key)->toBe($key);
     $this->actingAs($buyer);
     $intent = (string) Str::uuid();
     app(CommerceIntents::class)->accept($org, $buyer, $intent, $prepared->purchase->offerCode, 'XOF', $prepared->intentFingerprint(), true);
     $accepted = app(DigitalOrderAcceptance::class)->accept($org, $buyer, $intent);
     expect($accepted)->not->toBeNull();
     $order = $accepted->order;
-    $input = ['name' => 'Synthetic <Person>', 'email' => 'synthetic@example.test', 'website' => 'https://example.test/work'];
+    $input = $letterhead
+        ? ['organization' => 'Synthetic <Studio>', 'tagline' => 'For how you work', 'address' => '1 Synthetic Street', 'email' => 'synthetic@example.test', 'website' => 'https://example.test/work']
+        : ['name' => 'Synthetic <Person>', 'email' => 'synthetic@example.test', 'website' => 'https://example.test/work'];
+    $differentField = $letterhead ? 'organization' : 'name';
     $payloads = app(GenerationInputPreparation::class);
     $payloadId = (string) Str::uuid();
     $payload = $payloads->prepare($org, $buyer, $order->orderId, $payloadId, $input);
     expect($payload?->payloadId)->toBe($payloadId)
         ->and($payloads->prepare($org, $buyer, $order->orderId, $payloadId, $input)?->digest)->toBe($payload?->digest)
-        ->and($payloads->prepare($org, $buyer, $order->orderId, $payloadId, [...$input, 'name' => 'Different']))->toBeNull()
+        ->and($payloads->prepare($org, $buyer, $order->orderId, $payloadId, [...$input, $differentField => 'Different']))->toBeNull()
         ->and(DB::table('document_signature_payloads')->where('payload_id', $payloadId)->value('private_fields'))->not->toContain('Synthetic', 'synthetic@example.test');
-    expect($payloads->prepare($org, $buyer, $order->orderId, (string) Str::uuid(), [...$input, 'website' => 'javascript:alert(1)']))->toBeNull();
+    expect($payloads->prepare($org, $buyer, $order->orderId, (string) Str::uuid(), [...$input, 'website' => 'javascript:alert(1)']))->toBeNull()
+        ->and($payloads->prepare($org, $buyer, $order->orderId, (string) Str::uuid(), [...$input, ($letterhead ? 'name' : 'tagline') => 'Cross-template']))->toBeNull();
+    if (! $letterhead) {
+        // Previously retained signature digest must remain byte-identical when the registry expands.
+        $appKey = config('app.key');
+        $appKey = str_starts_with($appKey, 'base64:') ? base64_decode(substr($appKey, 7), true) : $appKey;
+        $legacyKey = hash_hmac('sha256', 'elcomware-commerce-signature-payload-v1', $appKey, true);
+        $legacyDigest = hash_hmac('sha256', json_encode([$org->id, $buyer->id, $order->orderId, $order->lineId, $accepted->snapshotDigest,
+            $payloadId, SignatureRenderer::KEY, SignatureRenderer::VERSION, SignatureRenderer::FORMAT, SignatureRenderer::TEMPLATE_FINGERPRINT, 'synthetic-review-1', SignatureFields::parse($input)->facts()], JSON_THROW_ON_ERROR), $legacyKey);
+        expect($payload->digest)->toBe($legacyDigest);
+    }
     $other = User::factory()->create();
     $this->actingAs($other);
     expect($payloads->prepare($org, $buyer, $order->orderId, (string) Str::uuid(), $input))->toBeNull();
@@ -71,9 +94,9 @@ it('registers only reviewed exact signature template version and reserves actual
     $this->actingAs($buyer);
     expect(DB::transaction(fn () => app(GenerationPayloadAuthority::class)->lock($org->id, $buyer->id, $order->orderId, $order->lineId + 1, $payloadId)))->toBeNull()
         ->and(DB::table('document_signature_payloads')->count())->toBe(1);
-    config(['documents-commerce.reviewed_signatures' => []]);
+    config([$configuration => []]);
     expect(DB::transaction(fn () => app(GenerationPayloadAuthority::class)->lock($org->id, $buyer->id, $order->orderId, $order->lineId, $payloadId)))->toBeNull();
-    config(['documents-commerce.reviewed_signatures' => [$org->id => ['version' => SignatureRenderer::VERSION, 'template_fingerprint' => SignatureRenderer::TEMPLATE_FINGERPRINT, 'review_reference' => 'synthetic-review-1', 'retention_minutes' => 30]]]);
+    config([$configuration => [$org->id => ['version' => $version, 'template_fingerprint' => $fingerprint, 'review_reference' => 'synthetic-review-1', 'retention_minutes' => 30]]]);
     $encrypted = DB::table('document_signature_payloads')->where('payload_id', $payloadId)->value('private_fields');
     DB::table('document_signature_payloads')->where('payload_id', $payloadId)->update(['private_fields' => 'invalid-encrypted-fixture']);
     expect(DB::transaction(fn () => app(GenerationPayloadAuthority::class)->lock($org->id, $buyer->id, $order->orderId, $order->lineId, $payloadId)))->toBeNull();
@@ -129,7 +152,7 @@ it('registers only reviewed exact signature template version and reserves actual
         $output = DB::table('commerce_generation_outputs')->sole();
         $bytes = app(Encrypter::class)->decrypt($output->encrypted_bytes, false);
         expect($output->encrypted_bytes)->not->toContain('Synthetic', 'synthetic@example.test')
-            ->and($bytes)->toContain('Synthetic &lt;Person&gt;', 'mailto:synthetic@example.test')
+            ->and($bytes)->toContain(...($letterhead ? ['Synthetic &lt;Studio&gt;', 'synthetic@example.test', '@page{size:A4;margin:0}'] : ['Synthetic &lt;Person&gt;', 'mailto:synthetic@example.test']))
             ->and(hash('sha256', $bytes))->toBe($output->sha256)
             ->and(strlen($bytes))->toBe((int) $output->byte_count);
         $access = app(GeneratedOutputAccess::class);
@@ -192,4 +215,11 @@ it('registers only reviewed exact signature template version and reserves actual
         $this->artisan('commerce:purge-generated-outputs')->assertSuccessful();
         expect(DB::table('commerce_generation_outputs')->sole()->encrypted_bytes)->toBeNull();
     }
-})->with(['success', 'changed', 'stale']);
+})->with([
+    'signature success' => ['success', false],
+    'signature changed' => ['changed', false],
+    'signature stale' => ['stale', false],
+    'letterhead success' => ['success', true],
+    'letterhead changed' => ['changed', true],
+    'letterhead stale' => ['stale', true],
+]);

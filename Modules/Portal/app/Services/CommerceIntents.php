@@ -3,6 +3,7 @@
 namespace Modules\Portal\Services;
 
 use App\Contracts\Access\AuditTrail;
+use App\Contracts\Catalogue\FulfilmentKind;
 use App\Contracts\Catalogue\PreparedDigitalOffer;
 use App\Contracts\Catalogue\PreparedDigitalOffers;
 use App\Contracts\Catalogue\PurchaseMode;
@@ -127,8 +128,11 @@ final class CommerceIntents implements VerifiedCommerceIntents
         return [$row, $current];
     }
 
-    /** @return array{intents:list<VerifiedCommerceIntent>,hasMore:bool} */
-    public function consumedForBuyer(Organization $organization, User $buyer, int $page, bool $fileGrantsOnly = false): array
+    /**
+     * @param  list<FulfilmentKind>  $grantKinds
+     * @return array{intents:list<VerifiedCommerceIntent>,hasMore:bool}
+     */
+    public function consumedForBuyer(Organization $organization, User $buyer, int $page, array $grantKinds = []): array
     {
         $current = Auth::guard('web')->id() === $buyer->id ? $this->freshBuyer($organization, $buyer, false) : null;
         $fingerprint = $current === null ? null : VerifiedEmailFingerprint::for($current->email);
@@ -139,15 +143,16 @@ final class CommerceIntents implements VerifiedCommerceIntents
             ->where('email_fingerprint', $fingerprint)->where('email_verified_at', $current->email_verified_at)
             ->whereNotNull('consumed_order_id')->whereNotNull('consumed_at')->whereColumn('consumed_at', '>=', 'accepted_at')
             ->whereColumn('consumed_at', '<', 'expires_at')->where('consumed_at', '<=', now());
-        if ($fileGrantsOnly) {
-            $query->whereExists(function ($grants): void {
-                $grants->selectRaw('1')->from('commerce_entitlement_grants as file_grants')
-                    ->whereColumn('file_grants.organization_id', 'commerce_verified_intents.organization_id')
-                    ->whereColumn('file_grants.buyer_user_id', 'commerce_verified_intents.buyer_user_id')
-                    ->whereColumn('file_grants.order_id', 'commerce_verified_intents.consumed_order_id')
-                    ->whereColumn('file_grants.intent_id', 'commerce_verified_intents.intent_id')
-                    ->whereColumn('file_grants.snapshot_digest', 'commerce_verified_intents.snapshot_digest')
-                    ->where('file_grants.generation', 1)->whereIn('file_grants.fulfilment', ['software', 'template']);
+        if ($grantKinds !== []) {
+            $kinds = array_map(static fn (FulfilmentKind $kind): string => $kind->value, $grantKinds);
+            $query->whereExists(function ($grants) use ($kinds): void {
+                $grants->selectRaw('1')->from('commerce_entitlement_grants as selected_grants')
+                    ->whereColumn('selected_grants.organization_id', 'commerce_verified_intents.organization_id')
+                    ->whereColumn('selected_grants.buyer_user_id', 'commerce_verified_intents.buyer_user_id')
+                    ->whereColumn('selected_grants.order_id', 'commerce_verified_intents.consumed_order_id')
+                    ->whereColumn('selected_grants.intent_id', 'commerce_verified_intents.intent_id')
+                    ->whereColumn('selected_grants.snapshot_digest', 'commerce_verified_intents.snapshot_digest')
+                    ->where('selected_grants.generation', 1)->whereIn('selected_grants.fulfilment', $kinds);
             });
         }
         $rows = $query->orderByDesc('consumed_order_id')->offset(($page - 1) * 25)->limit(26)->get();

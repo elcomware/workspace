@@ -8,9 +8,9 @@ use Illuminate\Support\Facades\DB;
 use LogicException;
 
 /** Internal execution adapter: actual running reservation witness, no arbitrary caller fields/HTML. */
-final class SignatureOutputRenderer implements GenerationOutputRenderer
+final class DocumentGenerationOutputRenderer implements GenerationOutputRenderer
 {
-    public function __construct(private readonly SignaturePayloads $payloads) {}
+    public function __construct(private readonly DocumentGenerationPayloads $payloads) {}
 
     public function render(int $organizationId, int $reservationId, string $executionId): ?GeneratedOutputBytes
     {
@@ -20,7 +20,9 @@ final class SignatureOutputRenderer implements GenerationOutputRenderer
         }
 
         // The bounded payload witness transaction is closed before deterministic rendering.
-        return new GeneratedOutputBytes(SignatureRenderer::FORMAT, $prepared['witness']->payloadDigest, SignatureRenderer::render($prepared['fields']));
+        $bytes = $prepared['template']->render($prepared['fields']);
+
+        return $bytes === null ? null : new GeneratedOutputBytes('html', $prepared['witness']->payloadDigest, $bytes);
     }
 
     public function stillValid(int $organizationId, int $reservationId, string $executionId, string $payloadDigest): bool
