@@ -187,16 +187,28 @@ function Dialog({
         </NativeModalFrame>
     );
 }
-function TaxFacts({ activation }: { activation: Activation | null }) {
+function TaxFacts({
+    activation,
+    showActivation = true,
+}: {
+    activation: Activation | null;
+    showActivation?: boolean;
+}) {
     const { t } = useT(),
         f = useFormat();
     return activation ? (
         <dl className="receiving-review">
-            <dt>{t('Reviewed tax activation')}</dt>
-            <dd>
-                #{activation.id} · {t(treatmentText(activation.treatment))} ·{' '}
-                {f.decimal(activation.rate)}%
-            </dd>
+            {showActivation && (
+                <>
+                    {' '}
+                    <dt>{t('Reviewed tax activation')}</dt>
+                    <dd>
+                        #{activation.id} ·{' '}
+                        {t(treatmentText(activation.treatment))} ·{' '}
+                        {f.decimal(activation.rate)}%
+                    </dd>
+                </>
+            )}
             <dt>{t('Source reference')}</dt>
             <dd>
                 {activation.sourceReference}
@@ -741,7 +753,10 @@ function CreateMapping({
             close={requestClose}
             busy={busy}
         >
-            <form className="fw-form receiving-body" onSubmit={submit}>
+            <form
+                className="fw-form receiving-body income-mapping-form"
+                onSubmit={submit}
+            >
                 {discard ? (
                     <>
                         <p className="fw-notice">
@@ -826,7 +841,7 @@ function CreateMapping({
                                             options={options.activations.map(
                                                 (a) => ({
                                                     value: a.id,
-                                                    label: `#${a.id} · ${t(treatmentText(a.treatment))} ${f.decimal(a.rate)}% · ${f.date(a.startsOn)} – ${f.date(a.endsOn)}`,
+                                                    label: `#${a.id} · ${t(treatmentText(a.treatment))} ${f.decimal(a.rate)}%`,
                                                 }),
                                             )}
                                             onChange={changeActivation}
@@ -839,6 +854,7 @@ function CreateMapping({
                                             activation={
                                                 pinned.selectedActivation
                                             }
+                                            showActivation={false}
                                         />
                                         {pinned.blocked && (
                                             <p
@@ -861,148 +877,166 @@ function CreateMapping({
                                                 )}
                                             </p>
                                         )}
-                                        <label className="fw-field">
-                                            <span>
-                                                {t('Receivable account')}
-                                            </span>
-                                            <Combobox
-                                                required
-                                                label={t('Receivable account')}
-                                                value={receivable?.id ?? ''}
-                                                options={keep(
-                                                    options.receivableAccounts,
-                                                    receivable,
-                                                ).map((a) => ({
-                                                    value: a.id,
-                                                    label: accountText(a),
-                                                }))}
-                                                disabled={
-                                                    busy || pinned.blocked
-                                                }
-                                                onChange={(v) =>
-                                                    setReceivable(
-                                                        options.receivableAccounts.find(
-                                                            (a) =>
-                                                                a.id ===
-                                                                Number(v),
-                                                        ),
-                                                    )
-                                                }
-                                            />
-                                        </label>
-                                        <label className="fw-field">
-                                            <span>
-                                                {t('Operating income account')}
-                                            </span>
-                                            <Combobox
-                                                required
-                                                label={t(
-                                                    'Operating income account',
-                                                )}
-                                                value={revenue?.id ?? ''}
-                                                disabled={
-                                                    busy || pinned.blocked
-                                                }
-                                                options={revenues.map((a) => ({
-                                                    value: a.id,
-                                                    label: accountText(a),
-                                                }))}
-                                                onChange={(v) =>
-                                                    setRevenue(
-                                                        revenues.find(
-                                                            (a) =>
-                                                                a.id ===
-                                                                Number(v),
-                                                        ),
-                                                    )
-                                                }
-                                                remote={{
-                                                    onSearch: setAccountSearch,
-                                                    pending: loading,
-                                                    emptyText: t(
-                                                        'No eligible income accounts.',
-                                                    ),
-                                                }}
-                                            />
-                                        </label>
-                                        <label className="fw-field">
-                                            <span>
-                                                {t('Tax liability account')}
-                                            </span>
-                                            <Combobox
-                                                required={pinned.requiresTax}
-                                                label={t(
-                                                    'Tax liability account',
-                                                )}
-                                                value={tax?.id ?? ''}
-                                                disabled={
-                                                    busy || pinned.blocked
-                                                }
-                                                options={[
-                                                    ...(!pinned.requiresTax
-                                                        ? [
-                                                              {
-                                                                  value: '',
-                                                                  label: t(
-                                                                      'No tax account',
-                                                                  ),
-                                                              },
-                                                          ]
-                                                        : []),
-                                                    ...keep(
-                                                        options.taxAccounts,
-                                                        tax,
+                                        <div className="income-mapping-fields">
+                                            <label className="fw-field">
+                                                <span>
+                                                    {t('Receivable account')}
+                                                </span>
+                                                <Combobox
+                                                    required
+                                                    label={t(
+                                                        'Receivable account',
+                                                    )}
+                                                    value={receivable?.id ?? ''}
+                                                    options={keep(
+                                                        options.receivableAccounts,
+                                                        receivable,
                                                     ).map((a) => ({
-                                                        value: String(a.id),
+                                                        value: a.id,
                                                         label: accountText(a),
-                                                    })),
-                                                ]}
-                                                onChange={(v) =>
-                                                    setTax(
-                                                        options.taxAccounts.find(
-                                                            (a) =>
-                                                                a.id ===
-                                                                Number(v),
+                                                    }))}
+                                                    disabled={
+                                                        busy || pinned.blocked
+                                                    }
+                                                    onChange={(v) =>
+                                                        setReceivable(
+                                                            options.receivableAccounts.find(
+                                                                (a) =>
+                                                                    a.id ===
+                                                                    Number(v),
+                                                            ),
+                                                        )
+                                                    }
+                                                />
+                                            </label>
+                                            <label className="fw-field">
+                                                <span>
+                                                    {t(
+                                                        'Operating income account',
+                                                    )}
+                                                </span>
+                                                <Combobox
+                                                    required
+                                                    label={t(
+                                                        'Operating income account',
+                                                    )}
+                                                    value={revenue?.id ?? ''}
+                                                    disabled={
+                                                        busy || pinned.blocked
+                                                    }
+                                                    options={revenues.map(
+                                                        (a) => ({
+                                                            value: a.id,
+                                                            label: accountText(
+                                                                a,
+                                                            ),
+                                                        }),
+                                                    )}
+                                                    onChange={(v) =>
+                                                        setRevenue(
+                                                            revenues.find(
+                                                                (a) =>
+                                                                    a.id ===
+                                                                    Number(v),
+                                                            ),
+                                                        )
+                                                    }
+                                                    remote={{
+                                                        onSearch:
+                                                            setAccountSearch,
+                                                        pending: loading,
+                                                        emptyText: t(
+                                                            'No eligible income accounts.',
                                                         ),
-                                                    )
-                                                }
-                                            />
-                                        </label>
-                                        <label className="fw-field">
-                                            <span>
-                                                {t('Independent reviewer')}
-                                            </span>
-                                            <Combobox
-                                                required
-                                                label={t(
-                                                    'Independent reviewer',
-                                                )}
-                                                value={reviewer?.id ?? ''}
-                                                disabled={
-                                                    busy || pinned.blocked
-                                                }
-                                                options={reviewers.map((r) => ({
-                                                    value: r.id,
-                                                    label: r.name,
-                                                }))}
-                                                remote={{
-                                                    onSearch: setReviewerSearch,
-                                                    pending: loading,
-                                                    emptyText: t(
-                                                        'An independent access manager is required.',
-                                                    ),
-                                                }}
-                                                onChange={(v) =>
-                                                    setReviewer(
-                                                        reviewers.find(
-                                                            (r) =>
-                                                                r.id ===
-                                                                Number(v),
+                                                    }}
+                                                />
+                                            </label>
+                                            <label className="fw-field">
+                                                <span>
+                                                    {t('Tax liability account')}
+                                                </span>
+                                                <Combobox
+                                                    required={
+                                                        pinned.requiresTax
+                                                    }
+                                                    label={t(
+                                                        'Tax liability account',
+                                                    )}
+                                                    value={tax?.id ?? ''}
+                                                    disabled={
+                                                        busy || pinned.blocked
+                                                    }
+                                                    options={[
+                                                        ...(!pinned.requiresTax
+                                                            ? [
+                                                                  {
+                                                                      value: '',
+                                                                      label: t(
+                                                                          'No tax account',
+                                                                      ),
+                                                                  },
+                                                              ]
+                                                            : []),
+                                                        ...keep(
+                                                            options.taxAccounts,
+                                                            tax,
+                                                        ).map((a) => ({
+                                                            value: String(a.id),
+                                                            label: accountText(
+                                                                a,
+                                                            ),
+                                                        })),
+                                                    ]}
+                                                    onChange={(v) =>
+                                                        setTax(
+                                                            options.taxAccounts.find(
+                                                                (a) =>
+                                                                    a.id ===
+                                                                    Number(v),
+                                                            ),
+                                                        )
+                                                    }
+                                                />
+                                            </label>
+                                            <label className="fw-field">
+                                                <span>
+                                                    {t('Independent reviewer')}
+                                                </span>
+                                                <Combobox
+                                                    required
+                                                    label={t(
+                                                        'Independent reviewer',
+                                                    )}
+                                                    value={reviewer?.id ?? ''}
+                                                    disabled={
+                                                        busy || pinned.blocked
+                                                    }
+                                                    options={reviewers.map(
+                                                        (r) => ({
+                                                            value: r.id,
+                                                            label: r.name,
+                                                        }),
+                                                    )}
+                                                    remote={{
+                                                        onSearch:
+                                                            setReviewerSearch,
+                                                        pending: loading,
+                                                        emptyText: t(
+                                                            'An independent access manager is required.',
                                                         ),
-                                                    )
-                                                }
-                                            />
-                                        </label>
+                                                    }}
+                                                    onChange={(v) =>
+                                                        setReviewer(
+                                                            reviewers.find(
+                                                                (r) =>
+                                                                    r.id ===
+                                                                    Number(v),
+                                                            ),
+                                                        )
+                                                    }
+                                                />
+                                            </label>
+                                        </div>
                                     </>
                                 )}
                             </>
@@ -1106,7 +1140,7 @@ function ReviewMapping({
     }
     return (
         <Dialog title={t('Review income mapping')} close={close} busy={busy}>
-            <div className="fw-form receiving-body">
+            <div className="fw-form receiving-body income-mapping-form">
                 {review ? (
                     <>
                         <PolicyFacts row={review.row} source={review.source} />
@@ -1196,7 +1230,7 @@ function RevokeMapping({
     }
     return (
         <Dialog title={t('Revoke income mapping')} close={close} busy={busy}>
-            <div className="fw-form receiving-body">
+            <div className="fw-form receiving-body income-mapping-form">
                 <PolicyFacts row={row} />
                 <p className="fw-notice" data-tone="warn">
                     {t(
