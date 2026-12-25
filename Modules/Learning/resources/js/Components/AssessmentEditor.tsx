@@ -6,7 +6,7 @@ import { Combobox } from '@/components/design-system/Controls';
 import { TabList } from '@/components/design-system/TabList';
 import { NativeModalFrame } from '@/components/design-system/NativeModalFrame';
 import { useT, msg } from '@/lib/i18n';
-import { Plus, Trash2, CheckCircle2 } from 'lucide-react';
+import { Plus, Trash2, CheckCircle2, LibraryBig, Search } from 'lucide-react';
 
 type Localized = Record<string, string>;
 type Choice = { id: string; labels: Localized };
@@ -430,6 +430,189 @@ function QuestionEditor({
         </div>
     );
 }
+type BankSource = { id: number; title: string; kind: string; revision: number };
+type BankList = {
+    sources: BankSource[];
+    page: number;
+    lastPage: number;
+    total: number;
+};
+function QuestionBank({
+    base,
+    locale,
+    close,
+    choose,
+}: {
+    base: string;
+    locale: string;
+    close: () => void;
+    choose: (question: Question) => void;
+}) {
+    const { t } = useT();
+    const [term, setTerm] = useState(''),
+        [search, setSearch] = useState(''),
+        [page, setPage] = useState(1),
+        [source, setSource] = useState<BankSource | null>(null),
+        [list, setList] = useState<BankList | null>(null),
+        [questions, setQuestions] = useState<Question[]>([]),
+        [loading, setLoading] = useState(true),
+        [failed, setFailed] = useState(false);
+    useEffect(() => {
+        const controller = new AbortController();
+        setLoading(true);
+        setFailed(false);
+        const query =
+            source === null
+                ? new URLSearchParams({ search, page: String(page) })
+                : new URLSearchParams({ version: String(source.id) });
+        fetch(base + '/question-bank?' + query.toString(), {
+            headers: { Accept: 'application/json' },
+            signal: controller.signal,
+            credentials: 'same-origin',
+            cache: 'no-store',
+        })
+            .then(async (response) => {
+                if (!response.ok) throw new Error('Unable to load');
+                return response.json();
+            })
+            .then(
+                (
+                    data: BankList | { version: number; questions: Question[] },
+                ) => {
+                    if (controller.signal.aborted) return;
+                    if ('sources' in data) setList(data);
+                    else setQuestions(data.questions);
+                    setLoading(false);
+                },
+            )
+            .catch(() => {
+                if (!controller.signal.aborted) {
+                    setFailed(true);
+                    setLoading(false);
+                }
+            });
+        return () => controller.abort();
+    }, [base, search, page, source]);
+    return (
+        <NativeModalFrame
+            className="learning-modal"
+            aria-label={t('Question bank')}
+            onRequestClose={close}
+        >
+            <div className="learning-modal-head learning-toolbar">
+                <h2>{t('Question bank')}</h2>
+                <Button size="sm" onClick={close}>
+                    {t('Close')}
+                </Button>
+            </div>
+            <small>
+                {t(
+                    'Copy a reviewed question into this draft. The source stays unchanged.',
+                )}
+            </small>
+            {source === null ? (
+                <form
+                    className="learning-toolbar learning-inline"
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        setPage(1);
+                        setSearch(term);
+                    }}
+                >
+                    <input
+                        aria-label={t('Search assessments')}
+                        value={term}
+                        maxLength={120}
+                        onChange={(event) => setTerm(event.target.value)}
+                    />
+                    <Button size="sm" type="submit">
+                        <Search size={15} />
+                        {t('Search')}
+                    </Button>
+                </form>
+            ) : (
+                <div className="learning-toolbar">
+                    <Button
+                        size="sm"
+                        onClick={() => {
+                            setQuestions([]);
+                            setSource(null);
+                        }}
+                    >
+                        {t('Back')}
+                    </Button>
+                    <strong>{source.title}</strong>
+                </div>
+            )}
+            {loading ? (
+                <p>{t('Loading…')}</p>
+            ) : failed ? (
+                <p role="alert">{t('Unable to load the question bank.')}</p>
+            ) : source === null ? (
+                <>
+                    {list?.sources.length === 0 && (
+                        <p>{t('No published assessments found.')}</p>
+                    )}
+                    <div className="learning-form">
+                        {list?.sources.map((row) => (
+                            <Button key={row.id} onClick={() => setSource(row)}>
+                                <LibraryBig size={15} />
+                                {row.title} · {t('Version')} {row.revision}
+                            </Button>
+                        ))}
+                    </div>
+                    {list && (
+                        <div className="learning-actions">
+                            <Button
+                                size="sm"
+                                disabled={page <= 1}
+                                onClick={() => setPage(page - 1)}
+                            >
+                                {t('Previous')}
+                            </Button>
+                            <small>
+                                {list.page} / {list.lastPage}
+                            </small>
+                            <Button
+                                size="sm"
+                                disabled={page >= list.lastPage}
+                                onClick={() => setPage(page + 1)}
+                            >
+                                {t('Next')}
+                            </Button>
+                        </div>
+                    )}
+                </>
+            ) : (
+                <div className="learning-form">
+                    {questions.map((q) => (
+                        <section className="learning-question" key={q.id}>
+                            <small>
+                                {t(types[q.type])}
+                                {q.prompts[locale] === undefined &&
+                                    ' · ' +
+                                        t('Content language') +
+                                        ': ' +
+                                        Object.keys(
+                                            q.prompts,
+                                        )[0]?.toUpperCase()}
+                            </small>
+                            <p>
+                                {q.prompts[locale] ??
+                                    Object.values(q.prompts)[0]}
+                            </p>
+                            <div className="learning-actions">
+                                <Button size="sm" onClick={() => choose(q)}>
+                                    {t('Copy question')}
+                                </Button>
+                            </div>
+                        </section>
+                    ))}
+                </div>
+            )}
+        </NativeModalFrame>
+    );
+}
 export function AssessmentEditor({
     draft,
     creation,
@@ -447,7 +630,8 @@ export function AssessmentEditor({
         ),
         [publish, setPublish] = useState(false),
         [publishError, setPublishError] = useState(''),
-        [leave, setLeave] = useState<string | null>(null);
+        [leave, setLeave] = useState<string | null>(null),
+        [bankSection, setBankSection] = useState<number | null>(null);
     const allow = useRef(false);
     const form = useForm({
         release: draft?.releaseId ?? creation!.releaseId,
@@ -534,6 +718,48 @@ export function AssessmentEditor({
                         </Button>
                     </div>
                 </NativeModalFrame>
+            )}
+            {bankSection !== null && !readonly && (
+                <QuestionBank
+                    base={base}
+                    locale={locale}
+                    close={() => setBankSection(null)}
+                    choose={(question) => {
+                        const section = d.sections[bankSection];
+                        if (!section) return;
+                        const normalize = (values: Localized) =>
+                            Object.fromEntries(
+                                locales.map((lang) => [
+                                    lang,
+                                    values[lang] ?? '',
+                                ]),
+                            );
+                        const copied: Question = {
+                            ...question,
+                            id: newId(
+                                'q',
+                                d.sections.flatMap((item) =>
+                                    item.questions.map((q) => q.id),
+                                ),
+                            ),
+                            weight: 0,
+                            prompts: normalize(question.prompts),
+                            choices: question.choices.map((choice) => ({
+                                ...choice,
+                                labels: normalize(choice.labels),
+                            })),
+                            rubric: question.rubric.map((r) => ({
+                                ...r,
+                                labels: normalize(r.labels),
+                            })),
+                        };
+                        changeSection(bankSection, {
+                            ...section,
+                            questions: [...section.questions, copied],
+                        });
+                        setBankSection(null);
+                    }}
+                />
             )}
             {publish && draft && (
                 <NativeModalFrame
@@ -821,6 +1047,20 @@ export function AssessmentEditor({
                                     >
                                         <Plus size={15} />
                                         {t('Add question')}
+                                    </Button>
+                                    <Button
+                                        size="sm"
+                                        disabled={
+                                            d.sections.reduce(
+                                                (sum, s) =>
+                                                    sum + s.questions.length,
+                                                0,
+                                            ) >= 100
+                                        }
+                                        onClick={() => setBankSection(index)}
+                                    >
+                                        <LibraryBig size={15} />{' '}
+                                        {t('Question bank')}
                                     </Button>
                                 </div>
                             </div>

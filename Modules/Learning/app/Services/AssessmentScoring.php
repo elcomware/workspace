@@ -15,6 +15,9 @@ final class AssessmentScoring
      */
     public function validate(array $definition, array $locales, bool $draft = false): array
     {
+        if ($draft) {
+            $definition = $this->normalizeDraftText($definition);
+        }
         $this->keys($definition, ['sections', 'titles', 'instructions', 'kind', 'max_attempts', 'time_limit_minutes', 'pass_threshold', 'feedback']);
         if ($locales === [] || count($locales) > 12 || ! in_array($definition['kind'], ['diagnostic', 'formative', 'summative'], true) || ! in_array($definition['feedback'], ['immediate', 'reviewed'], true)) {
             $this->invalid();
@@ -192,6 +195,29 @@ final class AssessmentScoring
         sort($ids);
 
         return $ids;
+    }
+
+    /**
+     * Laravel converts empty form strings to null. A draft may contain
+     * untranslated text, but nullable numeric policies remain null.
+     *
+     * @param  array<string,mixed>  $node
+     * @return array<string,mixed>
+     */
+    private function normalizeDraftText(array $node): array
+    {
+        foreach ($node as $key => $value) {
+            if (! is_array($value)) {
+                continue;
+            }
+            if (in_array($key, ['titles', 'instructions', 'prompts', 'labels'], true)) {
+                $node[$key] = array_map(fn ($text) => $text ?? '', $value);
+            } elseif (in_array($key, ['sections', 'questions', 'choices', 'rubric'], true)) {
+                $node[$key] = array_map(fn ($item) => is_array($item) ? $this->normalizeDraftText($item) : $item, $value);
+            }
+        }
+
+        return $node;
     }
 
     /** @param list<string> $locales */
