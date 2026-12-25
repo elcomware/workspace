@@ -7,6 +7,7 @@ use App\Contracts\Access\LegalEntities;
 use App\Contracts\Access\LegalEntitySummary;
 use App\Contracts\Finance\EntityMonetaryEvidence;
 use App\Contracts\Numbering\ReferenceNumbers;
+use App\Contracts\Sales\AcceptedOrders;
 use App\Models\Membership;
 use App\Models\Organization;
 use Illuminate\Support\Carbon;
@@ -15,12 +16,17 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Modules\Finance\Models\FiscalPeriod;
+use Modules\Finance\Models\Invoice;
 use Modules\Finance\Models\JournalEntry;
 use Modules\Finance\Models\JournalLine;
 use Modules\Finance\Models\LedgerAccount;
+use Modules\Finance\Models\OrderInvoiceBinding;
+use Modules\Finance\Models\OrderReceivablePolicy;
 use Modules\Finance\Models\VerifiedReceipt;
+use Modules\Finance\Services\AutomaticCheckoutExecutionPermit;
 use Modules\Finance\Services\FiscalCalendar;
 use Modules\Finance\Services\Money;
+use Modules\Finance\Services\OrderInvoiceEvidence;
 
 /**
  * Posts a journal entry, or saves it as a draft (and posts a saved draft).
@@ -46,6 +52,8 @@ final class PostJournalEntry
         private readonly LegalEntities $entities,
         private readonly FiscalCalendar $calendar,
         private readonly EntityMonetaryEvidence $evidence,
+        private readonly AcceptedOrders $orders,
+        private readonly OrderInvoiceEvidence $invoiceEvidence,
     ) {}
 
     /**
@@ -65,7 +73,44 @@ final class PostJournalEntry
      */
     public function handle(Organization $organization, Membership $actor, array $data, ?JournalEntry $draft = null): JournalEntry
     {
+        return $this->post($organization, $actor, $data, $draft, null);
+    }
+
+    /** Exact system receivable, not a generic actor-optional journal endpoint. */
+    public function handleAutomaticReceivable(Organization $org, AutomaticCheckoutExecutionPermit $execution, int $invoiceId): JournalEntry
+    {
+        $execution->assertFor($org, $execution->order_id);
+        $order = $this->orders->find($org->id, $execution->order_id);
+        $income = OrderReceivablePolicy::query()->where('organization_id', $org->id)->where('legal_entity_id', $execution->seller_id)->whereKey($execution->incomePolicyId)->first();
+        $link = OrderInvoiceBinding::query()->where('organization_id', $org->id)->where('order_id', $execution->order_id)->where('invoice_id', $invoiceId)->where('automatic_execution_id', $execution->id)->first();
+        $invoice = Invoice::query()->ofEntity($org->id, $execution->seller_id)->whereKey($invoiceId)->lockForUpdate()->first();
+        if ($order === null || $income === null || $link === null || $invoice === null || $invoice->status !== 'issued' || $invoice->entry_id !== null
+            || $invoice->allocations()->exists() || ! $this->invoiceEvidence->matches($order, $invoice, $link->binding)) {
+            throw ValidationException::withMessages(['invoice' => __('The reviewed order receivable is not available for posting.')]);
+        }
+        $lines = [
+            ['ledger_account_id' => $income->receivable_account_id, 'debit' => $order->total, 'credit' => '0'],
+            ['ledger_account_id' => $income->revenue_account_id, 'debit' => '0', 'credit' => $order->net],
+        ];
+        if ($order->tax !== '0.0000') {
+            if ($income->tax_account_id === null) {
+                throw ValidationException::withMessages(['invoice' => __('The reviewed order receivable is not available for posting.')]);
+            }
+            $lines[] = ['ledger_account_id' => $income->tax_account_id, 'debit' => '0', 'credit' => $order->tax];
+        }
+
+        return $this->post($org, null, ['legal_entity_id' => $order->sellerId, 'journal' => 'VT', 'transaction_date' => $invoice->issued_on->toDateString(), 'currency' => $order->currency, 'description' => $invoice->reference, 'lines' => $lines], null, $execution);
+    }
+
+    /**
+     * @param  array{period_id?:int|null,legal_entity_id?:int|null,reference?:string|null,journal?:string|null,status?:string|null,transaction_date:string,description:string,currency:string,reversal_of_id?:int|null,kind?:string|null,lines:array<int,array{ledger_account_id:int,debit:string|float|int,credit:string|float|int,memo?:string|null,project_id?:int|null}>}  $data
+     */
+    private function post(Organization $organization, ?Membership $actor, array $data, ?JournalEntry $draft, ?AutomaticCheckoutExecutionPermit $execution): JournalEntry
+    {
         $asDraft = ($data['status'] ?? 'posted') === 'draft';
+        if (($actor === null) !== ($execution !== null) || ($execution !== null && ($asDraft || $draft !== null || ($data['reversal_of_id'] ?? null) !== null || ($data['journal'] ?? null) !== 'VT'))) {
+            throw ValidationException::withMessages(['entry' => __('The reviewed order receivable is not available for posting.')]);
+        }
         if ($draft instanceof JournalEntry && ($draft->organization_id !== $organization->id || $draft->status !== 'draft')) {
             throw ValidationException::withMessages(['entry' => 'Only a draft entry can be changed.']);
         }
@@ -93,7 +138,7 @@ final class PostJournalEntry
 
         $txDate = Carbon::parse($data['transaction_date'])->toDateString();
 
-        return DB::transaction(function () use ($organization, $actor, $data, $draft, $journal, $currency, $description, $lines, $txDate, $asDraft): JournalEntry {
+        return DB::transaction(function () use ($organization, $actor, $data, $draft, $journal, $currency, $description, $lines, $txDate, $asDraft, $execution): JournalEntry {
             if (($data['reversal_of_id'] ?? null) !== null) {
                 Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail();
                 $original = JournalEntry::query()->where('organization_id', $organization->id)->whereKey($data['reversal_of_id'])->lockForUpdate()->firstOrFail();
@@ -141,7 +186,7 @@ final class PostJournalEntry
                 $reference = isset($data['reference']) && trim($data['reference']) !== ''
                     ? Str::upper(trim($data['reference']))
                     : $this->numbers->next($organization->id, 'journal_entry', $txDate, $entity->id, $journal);
-                $attributes += ['status' => 'posted', 'reference' => $reference, 'posted_by' => $actor->id, 'posted_at' => now()];
+                $attributes += ['status' => 'posted', 'reference' => $reference, 'posted_by' => $actor?->id, 'automatic_execution_id' => $execution?->id, 'posted_at' => now()];
             }
 
             if ($draft instanceof JournalEntry) {

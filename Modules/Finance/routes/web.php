@@ -15,6 +15,7 @@ use Modules\Finance\Http\Controllers\ManagementProfitAndLossController;
 use Modules\Finance\Http\Controllers\OrderDisputeReviewController;
 use Modules\Finance\Http\Controllers\OrderIncomeConfigurationController;
 use Modules\Finance\Http\Controllers\OrderReceiptReviewController;
+use Modules\Finance\Http\Controllers\OrderRefundReturnReviewController;
 use Modules\Finance\Http\Controllers\PostedCashBridgeController;
 use Modules\Finance\Http\Controllers\PostedCashMovementsController;
 use Modules\Finance\Http\Controllers\ProviderClearingController;
@@ -54,6 +55,10 @@ Route::middleware(['auth', 'verified', 'org.member'])
         Route::post('/order-disputes/{case}/refund', [OrderDisputeReviewController::class, 'refundStore'])->whereNumber('case')->block(10, 10)->name('order-disputes.refund.store');
         Route::get('/order-disputes/refunds/{reservation}/review', [OrderDisputeReviewController::class, 'refundReview'])->whereNumber('reservation')->block(10, 10)->name('order-disputes.refund.review');
         Route::post('/order-disputes/refunds/{reservation}/decision', [OrderDisputeReviewController::class, 'refundDecide'])->whereNumber('reservation')->block(10, 10)->name('order-disputes.refund.decide');
+        Route::post('/order-disputes/refunds/{reservation}/returns/sources', [OrderRefundReturnReviewController::class, 'sources'])->whereNumber('reservation')->block(10, 10)->name('order-disputes.returns.sources');
+        Route::post('/order-disputes/refunds/{reservation}/returns', [OrderRefundReturnReviewController::class, 'store'])->whereNumber('reservation')->block(10, 10)->name('order-disputes.returns.store');
+        Route::get('/order-disputes/returns/{returnReview}/review', [OrderRefundReturnReviewController::class, 'review'])->whereNumber('returnReview')->block(10, 10)->name('order-disputes.returns.review');
+        Route::post('/order-disputes/returns/{returnReview}/decision', [OrderRefundReturnReviewController::class, 'decide'])->whereNumber('returnReview')->block(10, 10)->name('order-disputes.returns.decide');
         Route::prefix('provider-clearing')->middleware(EnsureFinanceRead::class)->name('provider-clearing.')->group(function (): void {
             Route::get('/', [ProviderClearingController::class, 'index'])->name('index');
             Route::get('/options', [ProviderClearingController::class, 'options'])->name('options');
