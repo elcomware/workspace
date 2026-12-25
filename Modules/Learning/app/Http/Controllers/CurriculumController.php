@@ -19,6 +19,7 @@ use Modules\Learning\Models\CurriculumNode;
 use Modules\Learning\Services\CourseCovers;
 use Modules\Learning\Services\CurriculumAuthority;
 use Modules\Learning\Services\CurriculumWorkspace;
+use Modules\Learning\Services\LearningCatalogue;
 use Modules\Learning\Services\LearningMediaSpace;
 use Modules\Learning\Services\LearningOverview;
 use Symfony\Component\HttpFoundation\Response;
@@ -48,10 +49,10 @@ final readonly class CurriculumController
         return $response;
     }
 
-    public function curriculum(Request $request, Organization $organization, CurriculumWorkspace $workspace, MediaSpaces $media): Response
+    public function curriculum(Request $request, Organization $organization, CurriculumWorkspace $workspace, MediaSpaces $media, LearningCatalogue $catalogue): Response
     {
         $actor = $this->actor($request, $organization);
-        $valid = $request->validate(['root' => ['nullable', 'integer', 'min:1'], 'node' => ['nullable', 'integer', 'min:1'], 'locale' => ['nullable', 'string', 'max:24'], 'search' => ['nullable', 'string', 'max:120'], 'page' => ['nullable', 'integer', 'min:1', 'max:100']]);
+        $valid = $request->validate(['root' => ['nullable', 'integer', 'min:1'], 'node' => ['nullable', 'integer', 'min:1'], 'locale' => ['nullable', 'string', 'max:24'], 'search' => ['nullable', 'string', 'max:120'], 'page' => ['nullable', 'integer', 'min:1', 'max:100'], 'kind' => ['nullable', 'in:all,programme,course'], 'delivery' => ['nullable', 'in:all,self_paced,cohort'], 'language' => ['nullable', 'string', 'max:24'], 'status' => ['nullable', 'in:all,published,draft'], 'perPage' => ['nullable', 'integer', 'in:6,12,24']]);
         $locale = $this->authority->locale($valid['locale'] ?? (app()->getLocale() === 'fr' ? 'fr' : 'en'));
         $root = isset($valid['root']) ? (int) $valid['root'] : null;
         $node = isset($valid['node']) ? (int) $valid['node'] : null;
@@ -59,7 +60,7 @@ final readonly class CurriculumController
         $space = $root === null ? null : $media->findForOrganization($organization->id, 'learning');
         $mediaLibrary = LearningMediaSpace::isPrivate($space) ? $space?->id : null;
 
-        return $this->page($request, 'learning/curriculum', ['organization' => $this->organization($organization), 'locale' => $locale, 'search' => $search, 'mediaLibrary' => $mediaLibrary, 'canPrepareMedia' => $this->access->hasPermission($actor->user, $organization, 'access.manage'), 'catalogue' => $root === null ? $workspace->catalogue($organization, $locale, $search, (int) ($valid['page'] ?? 1)) : ['rows' => [], 'total' => 0, 'page' => 1, 'lastPage' => 1]] + $workspace->selection($organization, $root, $node, $locale));
+        return $this->page($request, 'learning/curriculum', ['organization' => $this->organization($organization), 'locale' => $locale, 'search' => $search, 'mediaLibrary' => $mediaLibrary, 'canPrepareMedia' => $this->access->hasPermission($actor->user, $organization, 'access.manage'), 'catalogue' => $root === null ? $catalogue->load($organization, $locale, $search, $valid['kind'] ?? 'all', $valid['delivery'] ?? 'all', $valid['language'] ?? 'all', $valid['status'] ?? 'all', (int) ($valid['page'] ?? 1), (int) ($valid['perPage'] ?? 6)) : ['rows' => [], 'total' => 0, 'page' => 1, 'lastPage' => 1]] + $workspace->selection($organization, $root, $node, $locale));
     }
 
     public function prepareMedia(Request $request, Organization $organization, MediaSpaces $media): RedirectResponse
