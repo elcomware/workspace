@@ -265,3 +265,27 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+.ws-root .learning-author-inspector .v-panel-head h2 {
+    margin: 0;
+    line-height: 1.35;
+}
+.ws-root .learning-author-inspector .v-panel-head.v-card-heading {
+    padding: 0.35rem 0.45rem;
+    min-height: 0;
+}
+.learning-inspector-inline {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+.learning-outline-search {
+    padding: 0.4rem 0.5rem;
+    border: 1px solid var(--rule);
+    background: var(--surface);
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-well);
+}
+.learning-outline-search:focus-visible {
+    outline: 1px solid var(--accent);
+    outline-offset: -1px;
+}

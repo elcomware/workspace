@@ -5,6 +5,7 @@ import {
     BookOpen,
     BookOpenCheck,
     CheckCircle2,
+    LockKeyhole,
     ClipboardCheck,
     Download,
     ExternalLink,
@@ -49,6 +50,9 @@ type Node = {
     title: string;
     completed: boolean;
     durationMinutes?: number | null;
+    locked?: boolean;
+    required?: boolean;
+    prerequisites?: number[];
 };
 type Selected = {
     id: number;
@@ -136,15 +140,43 @@ function CourseOutline({
                     depth={depth}
                     name={
                         node.title +
-                        (node.completed ? ' · ' + t('Lesson complete') : '')
+                        (node.completed ? ' · ' + t('Lesson complete') : '') +
+                        (node.locked ? ' · ' + t('Locked lesson') : '') +
+                        (node.required === false
+                            ? ' · ' + t('Optional lesson')
+                            : '')
                     }
-                    label={<span title={node.title}>{node.title}</span>}
+                    label={
+                        <span
+                            title={
+                                node.locked
+                                    ? t(
+                                          'Complete earlier required lessons before this lesson unlocks.',
+                                      ) +
+                                      ' ' +
+                                      (node.prerequisites ?? [])
+                                          .map(
+                                              (id) =>
+                                                  course.tree.find(
+                                                      (row) => row.id === id,
+                                                  )?.title,
+                                          )
+                                          .filter(Boolean)
+                                          .join(', ')
+                                    : node.title
+                            }
+                        >
+                            {node.title}
+                        </span>
+                    }
                     icon={
                         <span className="v-icon-tile is-sm">
                             <Icon size={15} />
                         </span>
                     }
                     selected={node.id === course.selected.id}
+                    disabled={node.locked}
+                    muted={node.locked}
                     open={expandable ? tree.isOpen(String(node.id)) : undefined}
                     onToggle={(open) => tree.setOpen(String(node.id), open)}
                     onSelect={() => select(node.id)}
@@ -156,7 +188,12 @@ function CourseOutline({
                                         {node.durationMinutes} {t('min')}
                                     </small>
                                 ) : null}
-                                {node.completed ? (
+                                {node.required === false ? (
+                                    <small>{t('Optional')}</small>
+                                ) : null}
+                                {node.locked ? (
+                                    <LockKeyhole size={15} aria-hidden="true" />
+                                ) : node.completed ? (
                                     <CheckCircle2
                                         size={15}
                                         aria-hidden="true"
@@ -627,7 +664,7 @@ export default function LearningCourse({
                     />
                     <Button
                         size="sm"
-                        disabled={idx <= 0}
+                        disabled={idx <= 0 || !!lessons[idx - 1]?.locked}
                         onClick={() => idx > 0 && select(lessons[idx - 1].id)}
                     >
                         <ArrowLeft size={15} />
@@ -636,7 +673,18 @@ export default function LearningCourse({
                     <Button
                         size="sm"
                         variant="primary"
-                        disabled={idx < 0 || idx >= lessons.length - 1}
+                        disabled={
+                            idx < 0 ||
+                            idx >= lessons.length - 1 ||
+                            !!lessons[idx + 1]?.locked
+                        }
+                        title={
+                            lessons[idx + 1]?.locked
+                                ? t(
+                                      'Complete earlier required lessons before this lesson unlocks.',
+                                  )
+                                : undefined
+                        }
                         onClick={() =>
                             idx >= 0 &&
                             idx < lessons.length - 1 &&

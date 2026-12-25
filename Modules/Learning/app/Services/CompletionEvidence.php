@@ -27,7 +27,7 @@ final readonly class CompletionEvidence
         foreach ($release->snapshot as $node) {
             if ($node['parent_id'] !== null && isset($included[$node['parent_id']])) {
                 $included[$node['id']] = true;
-                if ($node['kind'] === 'lesson') {
+                if ($node['kind'] === 'lesson' && LessonAccessPolicy::required($node)) {
                     $lessons[] = $node['id'];
                 }
             }

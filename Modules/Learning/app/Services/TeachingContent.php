@@ -15,9 +15,12 @@ final class TeachingContent
         $validated = Validator::make(['content' => $content], [
             'content' => ['required', 'array:format,outcomes,activities,resources,native_resources,cover,settings'],
             'content.format' => ['required', 'in:plain,rich'],
-            'content.settings' => ['sometimes', 'array:framework,duration_minutes,competencies'],
+            'content.settings' => ['sometimes', 'array:framework,duration_minutes,competencies,required,prerequisites'],
             'content.settings.framework' => ['sometimes', 'nullable', 'in:test_teach_test,bloom,inquiry,direct,workshop,custom'],
             'content.settings.duration_minutes' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:480'],
+            'content.settings.required' => ['sometimes', 'boolean'],
+            'content.settings.prerequisites' => ['sometimes', 'array', 'list', 'max:20'],
+            'content.settings.prerequisites.*' => ['required', 'integer', 'min:1', 'distinct'],
             'content.settings.competencies' => ['sometimes', 'array', 'list', 'max:12'],
             'content.settings.competencies.*' => ['required', 'string', 'max:100', 'distinct:ignore_case'],
             'content.outcomes' => ['present', 'array', 'list', 'max:20'],
@@ -54,6 +57,12 @@ final class TeachingContent
         ])->validate()['content'];
         if (isset($validated['settings']['duration_minutes'])) {
             $validated['settings']['duration_minutes'] = (int) $validated['settings']['duration_minutes'];
+        }
+        if (isset($validated['settings']['required'])) {
+            $validated['settings']['required'] = (bool) $validated['settings']['required'];
+        }
+        if (isset($validated['settings']['prerequisites'])) {
+            $validated['settings']['prerequisites'] = array_map('intval', $validated['settings']['prerequisites']);
         }
         foreach ($validated['activities'] as &$activity) {
             $activity['minutes'] = (int) $activity['minutes'];

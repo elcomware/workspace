@@ -49,13 +49,16 @@ final readonly class CurriculumWorkspace
         $locales = CurriculumTranslation::query()->where('organization_id', $organization->id)->whereIn('node_id', $ids)->distinct()->orderBy('locale')->pluck('locale')->all();
         $byNode = CurriculumTranslation::query()->where('organization_id', $organization->id)->whereIn('node_id', $ids)->whereIn('locale', array_values(array_unique([$locale, ...$nodes->pluck('source_locale')->all()])))
             ->get(['node_id', 'locale', 'title', 'state'])->groupBy('node_id');
-        $tree = $nodes->map(function (CurriculumNode $node) use ($byNode, $locale): array {
+        $tree = array_values($nodes->map(function (CurriculumNode $node) use ($byNode, $locale): array {
             $translations = $byNode->get($node->id, collect());
             $current = $translations->firstWhere('locale', $locale);
             $source = $translations->firstWhere('locale', $node->source_locale);
 
-            return ['id' => $node->id, 'parentId' => $node->parent_id, 'kind' => $node->kind, 'title' => $current->title ?? $source?->title, 'state' => $current->state ?? 'missing'];
-        })->values()->all();
+            $title = $current->title ?? $source?->title;
+            $state = $current->state ?? 'missing';
+
+            return ['id' => $node->id, 'parentId' => $node->parent_id, 'kind' => $node->kind, 'title' => is_string($title) ? $title : null, 'state' => is_string($state) ? $state : 'missing'];
+        })->all());
         $selectedTranslations = CurriculumTranslation::query()->where('organization_id', $organization->id)->where('node_id', $selected->id);
         $translations = (clone $selectedTranslations)->whereIn('locale', [$locale, $selected->source_locale])->get();
         $show = static fn (?CurriculumTranslation $row): ?array => $row === null ? null : ['locale' => $row->locale, 'title' => $row->title, 'notes' => $row->notes, 'content' => $row->content, 'revision' => $row->revision, 'state' => $row->state];
@@ -74,9 +77,57 @@ final readonly class CurriculumWorkspace
                 'source' => $show($translations->firstWhere('locale', $selected->source_locale)),
                 'previewResources' => $this->previews->list($organization, $translations->firstWhere('locale', $locale)),
                 'sourcePreviewResources' => $locale === $selected->source_locale ? [] : $this->previews->list($organization, $translations->firstWhere('locale', $selected->source_locale)),
+                'prerequisiteChoices' => $selected->kind === 'lesson' ? $this->earlierLessons($organization, $tree, $selected->id) : [],
                 'statuses' => $selectedTranslations->get(['locale', 'state'])->map(fn ($row) => ['locale' => $row->locale, 'state' => $row->state])->values()->all(),
             ],
             'releaseRevision' => $release->revision ?? 0,
         ];
+    }
+
+    /**
+     * @param  list<array{id:int,parentId:?int,kind:string,title:?string,state:string}>  $tree
+     * @return list<array{id:int,title:string|null}>
+     */
+    private function earlierLessons(Organization $organization, array $tree, int $selected): array
+    {
+        $indexed = [];
+        $children = [];
+        foreach ($tree as $node) {
+            $indexed[$node['id']] = $node;
+            $children[$node['parentId'] ?? 0][] = $node;
+        }
+        $course = $indexed[$selected];
+        while ($course['kind'] !== 'course' && $course['parentId'] !== null) {
+            $course = $indexed[$course['parentId']];
+        }
+        if ($course['kind'] !== 'course') {
+            return [];
+        }
+        $earlier = [];
+        $walk = function (int $parent) use (&$walk, &$earlier, $children, $selected): bool {
+            foreach ($children[$parent] ?? [] as $node) {
+                if ($node['id'] === $selected) {
+                    return false;
+                }
+                if ($node['kind'] === 'lesson') {
+                    $earlier[] = ['id' => $node['id'], 'title' => $node['title']];
+                } elseif (! $walk($node['id'])) {
+                    return false;
+                }
+            }
+
+            return true;
+        };
+        $walk($course['id']);
+        $ids = array_column($earlier, 'id');
+        if ($ids === []) {
+            return [];
+        }
+        $flags = DB::table('learning_curriculum_translations as t')
+            ->join('learning_curriculum_nodes as n', fn ($join) => $join->on('t.organization_id', 'n.organization_id')->on('t.node_id', 'n.id')->on('t.locale', 'n.source_locale'))
+            ->where('t.organization_id', $organization->id)->whereIn('t.node_id', $ids)
+            ->get(['t.node_id', 't.content->settings->required as required'])->keyBy('node_id');
+
+        return array_values(array_filter($earlier, fn ($row) => ! in_array($flags->get($row['id'])->required ?? null, [false, 0, '0', 'false'], true)));
     }
 }

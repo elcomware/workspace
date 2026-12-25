@@ -12,6 +12,7 @@ import {
     Globe2,
     FileText,
     ClipboardCheck,
+    LockKeyhole,
 } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { stateLabels } from './labels';
@@ -41,6 +42,12 @@ export function AuthorInspector({
         elapsed = content.activities.reduce((n, a) => n + a.minutes, 0);
     const update = (patch: NonNullable<TeachingContent['settings']>) =>
         onChange({ ...content, settings: { ...settings, ...patch } });
+    const policy =
+        locale === selected.sourceLocale
+            ? settings
+            : (selected.source?.content?.settings ?? {});
+    const prerequisites = policy.prerequisites ?? [];
+    const sourceEditable = locale === selected.sourceLocale;
     const add = () => {
         const value = competency.trim();
         if (
@@ -123,6 +130,134 @@ export function AuthorInspector({
                             </small>
                         )}
                     </Panel>
+                    {selected.kind === 'lesson' && (
+                        <Panel
+                            title={
+                                <span className="learning-author-panel-title">
+                                    <LockKeyhole size={16} />
+                                    {t('Lesson access')}
+                                </span>
+                            }
+                            className="learning-inspector-card"
+                        >
+                            <label className="learning-inspector-label">
+                                <span>{t('Lesson type')}</span>
+                                <Combobox
+                                    label={t('Lesson type')}
+                                    value={
+                                        policy.required === false
+                                            ? 'optional'
+                                            : 'required'
+                                    }
+                                    options={[
+                                        {
+                                            value: 'required',
+                                            label: t('Required lesson'),
+                                        },
+                                        {
+                                            value: 'optional',
+                                            label: t('Optional lesson'),
+                                        },
+                                    ]}
+                                    disabled={!sourceEditable}
+                                    onChange={(value) =>
+                                        update({
+                                            required: value === 'required',
+                                        })
+                                    }
+                                />
+                            </label>
+                            <span className="learning-inspector-label learning-inspector-inline">
+                                {t('Prerequisites')}{' '}
+                                <HelpTip label={t('Prerequisites')}>
+                                    {t(
+                                        'Complete earlier required lessons before this lesson unlocks.',
+                                    )}
+                                </HelpTip>
+                            </span>
+                            {prerequisites.length === 0 ? (
+                                <small>{t('No prerequisites')}</small>
+                            ) : (
+                                <div className="learning-competency-tags">
+                                    {prerequisites.map((id) => (
+                                        <span key={id}>
+                                            {selected.prerequisiteChoices.find(
+                                                (row) => row.id === id,
+                                            )?.title ?? t('Lesson') + ' ' + id}
+                                            {sourceEditable && (
+                                                <button
+                                                    type="button"
+                                                    aria-label={t(
+                                                        'Remove prerequisite',
+                                                    )}
+                                                    onClick={() =>
+                                                        update({
+                                                            prerequisites:
+                                                                prerequisites.filter(
+                                                                    (value) =>
+                                                                        value !==
+                                                                        id,
+                                                                ),
+                                                        })
+                                                    }
+                                                >
+                                                    <X size={13} />
+                                                </button>
+                                            )}
+                                        </span>
+                                    ))}
+                                </div>
+                            )}
+                            {sourceEditable && (
+                                <Combobox
+                                    label={t('Add prerequisite')}
+                                    value=""
+                                    options={[
+                                        {
+                                            value: '',
+                                            label: t('Choose earlier lesson'),
+                                        },
+                                        ...selected.prerequisiteChoices
+                                            .filter(
+                                                (row) =>
+                                                    !prerequisites.includes(
+                                                        row.id,
+                                                    ),
+                                            )
+                                            .map((row) => ({
+                                                value: String(row.id),
+                                                label:
+                                                    row.title ??
+                                                    t('Lesson') + ' ' + row.id,
+                                            })),
+                                    ]}
+                                    disabled={
+                                        prerequisites.length >= 20 ||
+                                        selected.prerequisiteChoices.every(
+                                            (row) =>
+                                                prerequisites.includes(row.id),
+                                        )
+                                    }
+                                    onChange={(value) => {
+                                        if (value)
+                                            update({
+                                                prerequisites: [
+                                                    ...prerequisites,
+                                                    Number(value),
+                                                ],
+                                            });
+                                    }}
+                                />
+                            )}
+                            {!sourceEditable && (
+                                <small>
+                                    {t(
+                                        'Edit shared lesson access in the source language.',
+                                    )}
+                                </small>
+                            )}
+                        </Panel>
+                    )}
                     <Panel
                         title={
                             <span className="learning-author-panel-title">

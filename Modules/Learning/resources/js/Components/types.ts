@@ -6,6 +6,8 @@ export type TeachingContent = {
         framework?: string | null;
         duration_minutes?: number | null;
         competencies?: string[];
+        required?: boolean;
+        prerequisites?: number[];
     };
     outcomes: { level: string; text: string }[];
     activities: { stage: string; minutes: number; text: string }[];
@@ -56,6 +58,7 @@ export type Selected = {
     statuses: { locale: string; state: string }[];
     previewResources: AuthorPreview[];
     sourcePreviewResources: AuthorPreview[];
+    prerequisiteChoices: { id: number; title: string | null }[];
 };
 export type CatalogueRow = {
     id: number;
