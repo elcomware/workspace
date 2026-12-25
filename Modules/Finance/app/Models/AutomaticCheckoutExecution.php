@@ -17,6 +17,8 @@ use Illuminate\Support\Carbon;
  * @property int $account_id
  * @property int|null $buyer_user_id
  * @property string $policy_binding
+ * @property string $purpose
+ * @property string|null $training_seat_digest
  * @property string $snapshot_digest
  * @property string $binding
  * @property Carbon $issue_date
@@ -30,7 +32,7 @@ final class AutomaticCheckoutExecution extends Model
 
     protected $guarded = ['id'];
 
-    protected $hidden = ['policy_binding', 'snapshot_digest', 'binding', 'buyer_user_id'];
+    protected $hidden = ['policy_binding', 'snapshot_digest', 'training_seat_digest', 'binding', 'buyer_user_id'];
 
     protected function casts(): array
     {
