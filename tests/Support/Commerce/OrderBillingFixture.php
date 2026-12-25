@@ -33,7 +33,7 @@ use Modules\Sales\Models\Account;
 trait OrderBillingFixture
 {
     /** @return array{Organization,Membership,AcceptedOrderSnapshot,Membership} */
-    private function acceptedOrderFixture(string $slug): array
+    private function acceptedOrderFixture(string $slug, ?string $productCategory = null): array
     {
         $this->seed(JurisdictionPackSeeder::class);
         $this->travelTo(now()->setDate(2026, 6, 10)->startOfDay());
@@ -43,7 +43,7 @@ trait OrderBillingFixture
         $directory = app(OrganizationProvisioning::class);
         $reviewer = $directory->addMember($org, User::factory()->create(), 'Synthetic independent reviewer', 'executive_director', $actor);
         $account = Account::query()->create(['organization_id' => $org->id, 'name' => 'Synthetic client', 'kind' => 'client', 'status' => 'active']);
-        $offer = app(SaveOfferEntry::class)->handle($org, $actor, null, ['service' => 'technology', 'price' => 999, 'en' => ['title' => 'Synthetic package'], 'fr' => ['title' => 'Forfait test']], 'publish');
+        $offer = app(SaveOfferEntry::class)->handle($org, $actor, null, ['service' => 'technology', 'product_category' => $productCategory, 'price' => 999, 'en' => ['title' => 'Synthetic package'], 'fr' => ['title' => 'Forfait test']], 'publish');
         $seller = app(LegalEntities::class)->primary($org->id);
         expect($seller)->not->toBeNull();
         $draft = app(SavePurchasePolicyDraft::class)->handle($org, $actor, $offer, [

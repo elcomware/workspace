@@ -16,6 +16,10 @@ import { DateField } from '@/components/design-system/DateField';
 import { NativeModalFrame } from '@/components/design-system/NativeModalFrame';
 import { useT, msg } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
+import {
+    PaidOfferingPolicy,
+    type PaidPolicy,
+} from '../../Components/PaidOfferingPolicy';
 import type { Organization } from '../../Components/types';
 import '@Modules/Learning/resources/css/learning.css';
 
@@ -464,9 +468,13 @@ export default function Offerings({
     creation,
     facilitators,
     completionPolicy,
+    paidPolicy,
+    paidSeats,
 }: {
     organization: Organization;
     facilitators: Facilitator[];
+    paidPolicy: PaidPolicy | null;
+    paidSeats: Record<string, number>;
     completionPolicy: {
         rule: 'lessons' | 'summative';
         frozen: boolean;
@@ -682,6 +690,15 @@ export default function Offerings({
                                     </small>
                                 )}
                             </section>
+                            <PaidOfferingPolicy
+                                key={selected.id}
+                                base={base}
+                                offering={selected.id}
+                                draft={selected.state === 'draft'}
+                                mode={selected.mode}
+                                policy={paidPolicy}
+                                seats={paidSeats}
+                            />
                             <FacilitatorPanel
                                 rows={facilitators}
                                 base={base}

@@ -1,3 +1,7 @@
+import {
+    PaidLearningRegistration,
+    type PaidRegistration,
+} from '../../Components/PaidLearningRegistration';
 import { ClientShell } from '../../Components/ClientShell';
 import { useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
@@ -15,6 +19,7 @@ import '@Modules/Portal/resources/css/learning-registration.css';
 
 type Offering = {
     key: string;
+    paid: PaidRegistration | null;
     grantId?: number | null;
     title: string;
     locale: string;
@@ -106,6 +111,11 @@ export default function LearningRegistration({
                                 <p>
                                     {t('Your registration was not approved.')}
                                 </p>
+                            ) : offering.paid ? (
+                                <PaidLearningRegistration
+                                    offeringKey={offering.key}
+                                    paid={offering.paid}
+                                />
                             ) : (
                                 <>
                                     <p>

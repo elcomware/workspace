@@ -3,6 +3,7 @@
 namespace Modules\Learning\Http\Controllers;
 
 use App\Contracts\Access\AccessControl;
+use App\Contracts\Catalogue\TrainingPurchasePolicies;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
@@ -12,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Modules\Learning\Actions\ChangeLearningGrant;
+use Modules\Learning\Actions\ConfigurePaidLearningOffering;
 use Modules\Learning\Actions\CreateLearningOffering;
 use Modules\Learning\Actions\DecideLearningRegistration;
 use Modules\Learning\Actions\OpenLearningOffering;
@@ -92,6 +94,23 @@ final readonly class OfferingController
     {
         $valid = $request->validate(['membership' => ['required', 'integer', 'min:1'], 'active' => ['required', 'boolean']]);
         $set->handle($organization, $this->actor($request, $organization), (int) $offering, (int) $valid['membership'], (bool) $valid['active']);
+
+        return to_route('learning.offerings.index', ['organization' => $organization->slug, 'offering' => $offering]);
+    }
+
+    public function trainingPurchases(Request $request, Organization $organization, TrainingPurchasePolicies $purchases): Response
+    {
+        $this->actor($request, $organization);
+        $valid = $request->validate(['search' => ['nullable', 'string', 'max:120']]);
+        $rows = array_map(fn ($row) => ['code' => $row->offerCode, 'titleEn' => $row->titleEn, 'titleFr' => $row->titleFr, 'currency' => $row->currency, 'total' => $row->total, 'minorUnits' => $row->minorUnits], $purchases->options($organization->id, $valid['search'] ?? '', today()->toDateString()));
+
+        return response()->json(['rows' => $rows])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function paidPolicy(Request $request, Organization $organization, string $offering, ConfigurePaidLearningOffering $configure): RedirectResponse
+    {
+        $valid = $request->validate(['code' => ['required', 'string', 'max:180'], 'currency' => ['required', 'string', 'size:3'], 'holdMinutes' => ['required', 'integer', 'min:5', 'max:10080'], 'accessDays' => ['nullable', 'integer', 'min:1', 'max:3660']]);
+        $configure->handle($organization, $this->actor($request, $organization), (int) $offering, $valid['code'], $valid['currency'], (int) $valid['holdMinutes'], isset($valid['accessDays']) ? (int) $valid['accessDays'] : null);
 
         return to_route('learning.offerings.index', ['organization' => $organization->slug, 'offering' => $offering]);
     }

@@ -19,6 +19,10 @@ final class RequestLearningRegistration
                 throw ValidationException::withMessages(['offering' => __('This offering is not available.')]);
             }
 
+            if (DB::table('learning_paid_policies')->where('organization_id', $offering->organization_id)->where('offering_id', $offering->id)->exists()) {
+                throw ValidationException::withMessages(['offering' => __('This offering requires a verified training purchase.')]);
+            }
+
             return LearningRegistration::query()->firstOrCreate(['organization_id' => $offering->organization_id, 'offering_id' => $offering->id, 'user_id' => $verified->id], ['state' => 'requested']);
         });
     }
