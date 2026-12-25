@@ -33,3 +33,7 @@ Route::get('/portal', [WebsiteController::class, 'portal'])->name('portal.entry'
 Route::get('/concepts/{concept?}', fn (?string $concept = null) => redirect('/en/concepts'.($concept ? '/'.$concept : '')))->whereIn('concept', ['studio', 'work', 'institution']);
 Route::fallback(fn () => app(WebsiteController::class)->missing());
 Route::get('api/public', [WebsiteController::class, 'feed']);
+Route::get('api/public/privacy/{lang}', [WebsiteController::class, 'privacySummary'])
+    ->whereIn('lang', ['en', 'fr'])
+    ->middleware('throttle:60,1')
+    ->name('site.privacy-summary');

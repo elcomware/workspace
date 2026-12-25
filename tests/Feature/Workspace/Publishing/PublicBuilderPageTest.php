@@ -275,3 +275,35 @@ it('does not list a later published alias when an earlier matching route is stil
     config(['app.public_site_organization' => 'missing-tenant']);
     get('/sitemap.xml')->assertOk()->assertDontSee('other-sample')->assertDontSee('alias-sample');
 });
+
+it('uses only the published localized privacy policy and exposes only its summary on request', function () {
+    [$org, $actor] = publicBuilderStudio();
+    config(['app.url' => 'https://official.example.test', 'inertia.ssr.enabled' => false]);
+    $blocks = [['id' => 'intro', 'kind' => 'text', 'visible' => true, 'en' => ['text' => 'Published privacy text'], 'fr' => ['text' => 'Texte publié']]];
+    $page = app(CreateBuilderPage::class)->handle($org, $actor, 'Privacy policy', 'Politique de confidentialité', 'privacy', $blocks);
+
+    get('/en/privacy/')->assertOk()->assertInertia(fn ($view) => $view->component('site/interior'));
+    get('/api/public/privacy/en')->assertOk()->assertDontSee('Privacy policy');
+    get('/api/public/privacy/fr')->assertOk()->assertDontSee('Politique de confidentialité');
+
+    app(SavePageLayout::class)->handle($org, $actor, $page, null, $blocks, true, [
+        'en' => 'Published privacy summary', 'fr' => 'Résumé publié',
+    ]);
+    $blocks[0]['en']['text'] = 'PRIVATE UNPUBLISHED POLICY';
+    app(SavePageLayout::class)->handle($org, $actor, $page, null, $blocks, false, ['en' => 'PRIVATE UNPUBLISHED SUMMARY']);
+
+    get('/en/privacy/')->assertOk()->assertDontSee('PRIVATE UNPUBLISHED')
+        ->assertSee('<link rel="canonical" href="https://official.example.test/en/privacy/">', false)
+        ->assertInertia(fn ($view) => $view->component('site/studio-page')->where('article.title', 'Privacy policy')->where('article.description', 'Published privacy summary')->where('article.blocks.0.en.text', 'Published privacy text'));
+    get('/fr/privacy/')->assertOk()->assertInertia(fn ($view) => $view->component('site/studio-page')->where('article.title', 'Politique de confidentialité'));
+    get('/api/public/privacy/en')->assertOk()->assertHeader('X-Robots-Tag', 'noindex')
+        ->assertExactJson(['title' => 'Privacy policy', 'description' => 'Published privacy summary']);
+    get('/api/public/privacy/fr')->assertOk()->assertExactJson(['title' => 'Politique de confidentialité', 'description' => 'Résumé publié']);
+    get('/en/page?slug=privacy')->assertRedirect('/en/privacy/');
+    get('/en/page?slug=privacy&layout-preview=review')->assertOk()->assertInertia(fn ($view) => $view->component('site/studio-page'));
+    get('/sitemap.xml')->assertOk()->assertSee('https://official.example.test/en/privacy/')->assertDontSee('slug=privacy');
+
+    config(['app.public_site_organization' => 'another-studio']);
+    get('/api/public/privacy/en')->assertOk()->assertDontSee('Published privacy summary');
+    get('/en/privacy/')->assertOk()->assertInertia(fn ($view) => $view->component('site/interior'));
+});
