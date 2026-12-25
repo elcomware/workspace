@@ -10,5 +10,11 @@ use Illuminate\Container\Attributes\Bind;
 interface VerifiedTrainingCheckoutConsents
 {
     /** Caller-owned transaction; only the current authenticated buyer's accepted and still-current consent. */
+    /** Caller-owned transaction after the exact canonical accepted order exists. */
+    public function markConsumed(Organization $organization, User $buyer, string $intentId, int $orderId, string $digest): bool;
+
+    /** Current identity and immutable consumed order proof, no re-pricing or new consent. Caller owns transaction. */
+    public function consumed(Organization $organization, User $buyer, int $orderId): ?ConsumedTrainingCheckoutConsent;
+
     public function lock(Organization $organization, User $buyer, string $intentId): ?VerifiedTrainingCheckoutConsent;
 }

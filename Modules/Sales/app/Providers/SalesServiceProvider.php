@@ -6,6 +6,7 @@ use App\Contracts\Delivery\AcceptedScope;
 use App\Contracts\Sales\AcceptedDigitalOrders;
 use App\Contracts\Sales\AcceptedOrderChoices;
 use App\Contracts\Sales\AcceptedOrders;
+use App\Contracts\Sales\AcceptedTrainingOrders;
 use App\Contracts\Sales\BuyerOrderReads;
 use App\Contracts\Sales\CampaignAttribution;
 use App\Contracts\Sales\ClientAccounts;
@@ -18,8 +19,10 @@ use App\Contracts\Sales\PageEnquiryAttribution;
 use App\Contracts\Sales\PipelineSummary;
 use App\Contracts\Sales\QuotedWork;
 use App\Contracts\Sales\SalesFigures;
+use App\Contracts\Sales\TrainingOrderAcceptance;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Modules\Sales\Actions\AcceptVerifiedDigitalOrder;
+use Modules\Sales\Actions\AcceptVerifiedTrainingOrder;
 use Modules\Sales\Models\Contract;
 use Modules\Sales\Models\Opportunity;
 use Modules\Sales\Models\Proposal;
@@ -29,6 +32,7 @@ use Modules\Sales\Services\Contracts\ProposalQuotedWork;
 use Modules\Sales\Services\Contracts\SalesAcceptedDigitalOrders;
 use Modules\Sales\Services\Contracts\SalesAcceptedOrderChoices;
 use Modules\Sales\Services\Contracts\SalesAcceptedOrders;
+use Modules\Sales\Services\Contracts\SalesAcceptedTrainingOrders;
 use Modules\Sales\Services\Contracts\SalesBuyerOrderReads;
 use Modules\Sales\Services\Contracts\SalesClientAccounts;
 use Modules\Sales\Services\Contracts\SalesClientContacts;
@@ -52,6 +56,8 @@ class SalesServiceProvider extends ModuleServiceProvider
         AcceptedOrders::class => SalesAcceptedOrders::class,
         AcceptedOrderChoices::class => SalesAcceptedOrderChoices::class,
         AcceptedDigitalOrders::class => SalesAcceptedDigitalOrders::class,
+        AcceptedTrainingOrders::class => SalesAcceptedTrainingOrders::class,
+        TrainingOrderAcceptance::class => AcceptVerifiedTrainingOrder::class,
         BuyerOrderReads::class => SalesBuyerOrderReads::class,
         DigitalOrderAcceptance::class => AcceptVerifiedDigitalOrder::class,
         ClientAccounts::class => SalesClientAccounts::class,
