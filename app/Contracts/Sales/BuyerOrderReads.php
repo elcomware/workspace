@@ -18,4 +18,12 @@ interface BuyerOrderReads
      * @return list<BuyerOrderSummary>
      */
     public function forIntents(Organization $organization, User $buyer, array $intents): array;
+
+    /**
+     * Same bounded verification, keyed by internal order id for private grant metadata projection.
+     *
+     * @param  list<VerifiedCommerceIntent>  $intents
+     * @return array<int,BuyerOrderProjection>
+     */
+    public function indexedForIntents(Organization $organization, User $buyer, array $intents): array;
 }
