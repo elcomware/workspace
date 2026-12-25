@@ -8,6 +8,7 @@ use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -137,4 +138,33 @@ it('preserves populated immutable order records when a migration rollback is req
     expect(fn () => $migration->down())->toThrow(RuntimeException::class, 'Orders must be preserved');
     expect(SalesOrder::query()->find($order->id)?->total)->toBe('1125.0000')
         ->and(SalesOrderLine::query()->where('sales_order_id', $order->id)->count())->toBe(1);
+});
+
+it('preserves an original staff-requested order and distinguishes its canonical origin after the additive migration', function () {
+    [$org, $actor, $account, $offer, $policy, $code] = salesOrderFixture('sales-order-origin');
+    $order = app(RequestOrder::class)->handle($org, $actor, $account->id, $code, 'XOF', $policy, (string) Str::uuid());
+    expect($order->refresh()->origin)->toBe('fixed_request')
+        ->and($order->requested_by)->toBe($actor->id)
+        ->and($order->commerce_buyer_id)->toBeNull()
+        ->and($order->line?->origin)->toBe('fixed_request')
+        ->and($order->line?->digital_delivery)->toBeNull();
+    $confirmed = app(ReviewOrder::class)->confirm($org, $actor, $order, 1);
+    $accepted = app(ReviewOrder::class)->accept($org, $actor, $confirmed, 2, now()->toDateString(), 'REVIEW-1');
+    expect(app(AcceptedOrders::class)->find($org->id, $accepted->id)?->origin)->toBe('fixed_request');
+});
+
+it('allows an empty digital downgrade without destroying existing fixed orders on PostgreSQL', function () {
+    if (DB::getDriverName() !== 'pgsql') {
+        $this->markTestSkipped('PostgreSQL constraint downgrade is verified in the isolated PostgreSQL run.');
+    }
+    [$org, $actor, $account, $offer, $policy, $code] = salesOrderFixture('sales-origin-fixed-downgrade');
+    $order = app(RequestOrder::class)->handle($org, $actor, $account->id, $code, 'XOF', $policy, (string) Str::uuid());
+    expect(fn () => DB::transaction(fn () => DB::table('sales_orders')->where('id', $order->id)->update(['requested_by' => null])))
+        ->toThrow(QueryException::class);
+    $migration = require base_path('Modules/Sales/database/migrations/2026_12_25_050800_add_verified_digital_order_origin.php');
+    $migration->down();
+    expect(DB::table('sales_orders')->where('id', $order->id)->value('requested_by'))->toBe($actor->id)
+        ->and(DB::table('sales_order_lines')->where('sales_order_id', $order->id)->count())->toBe(1);
+    $migration->up();
+    expect(SalesOrder::query()->findOrFail($order->id)->origin)->toBe('fixed_request');
 });

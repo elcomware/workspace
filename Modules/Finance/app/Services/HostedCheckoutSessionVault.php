@@ -1,0 +1,194 @@
+<?php
+
+namespace Modules\Finance\Services;
+
+use App\Contracts\Access\AuditTrail;
+use App\Contracts\Commerce\CheckoutIdentity;
+use App\Contracts\Commerce\CheckoutSession;
+use App\Models\Organization;
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Contracts\Encryption\EncryptException;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Encryption\MissingAppKeyException;
+use Illuminate\Support\Facades\DB;
+use Modules\Finance\Models\HostedCheckoutReservation;
+use Modules\Finance\Models\HostedCheckoutSession;
+
+/** Internal-only protected session storage. No route, dispatch claim, provider I/O or payment authority. */
+final class HostedCheckoutSessionVault
+{
+    public function __construct(private readonly AuditTrail $audit) {}
+
+    public function attach(int $organizationId, int $reservationId, #[\SensitiveParameter] CheckoutSession $created): ?HostedCheckoutSessionLocator
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            return null;
+        }
+
+        return DB::transaction(function () use ($organizationId, $reservationId, $created): ?HostedCheckoutSessionLocator {
+            $org = Organization::query()->whereKey($organizationId)->lockForUpdate()->first();
+            $reservation = $org === null ? null : $this->lockedReservation($organizationId, $reservationId);
+            if ($org === null || $reservation === null || ! in_array($reservation->state, ['dispatching', 'session_ready'], true)) {
+                return null;
+            }
+            $key = CheckoutLookupKey::configured();
+            if ($key === null) {
+                $this->holdDispatch($org, $reservation);
+
+                return null;
+            }
+            $digest = $key->digest($created->identity);
+            if ($digest === null || ! self::pinned($reservation, $created->identity) || ! self::validUrl($created->url)) {
+                $this->hold($org, $reservation);
+
+                return null;
+            }
+            if (! $this->keyMatches($key, $reservation->state === 'dispatching')) {
+                // A config-only key change does not destroy prior valid sessions. New uncertain dispatches stay held.
+                $this->holdDispatch($org, $reservation);
+
+                return null;
+            }
+            $existing = HostedCheckoutSession::query()->where('organization_id', $organizationId)->where('reservation_id', $reservationId)->lockForUpdate()->first();
+            if ($reservation->state === 'session_ready') {
+                if ($existing !== null && $this->sameSession($existing, $digest, $created)) {
+                    return self::locator($existing);
+                }
+                $this->hold($org, $reservation);
+
+                return null;
+            }
+            if ($existing !== null || HostedCheckoutSession::query()->where('lookup_hmac', $digest)->exists()) {
+                $this->hold($org, $reservation);
+
+                return null;
+            }
+            try {
+                // Savepoint preserves the outer hold transaction if another tenant wins the global identity uniqueness race.
+                $saved = DB::transaction(fn () => HostedCheckoutSession::create([
+                    'organization_id' => $organizationId, 'reservation_id' => $reservationId, 'lookup_hmac' => $digest,
+                    'external_reference' => $created->identity->externalReference, 'hosted_url' => $created->url, 'recorded_at' => now(),
+                ]));
+            } catch (UniqueConstraintViolationException|EncryptException|MissingAppKeyException) {
+                $this->hold($org, $reservation);
+
+                return null;
+            }
+            $reservation->forceFill(['state' => 'session_ready'])->save();
+            $this->audit->record($org, null, 'finance.checkout.session_recorded', 'hosted_checkout_reservation', $reservationId, ['session_id' => $saved->id]);
+
+            return self::locator($saved);
+        });
+    }
+
+    /** The lookup is read-only: it never creates a key witness, a slot or a hold. */
+    public function locate(#[\SensitiveParameter] CheckoutIdentity $identity): ?HostedCheckoutSessionLocator
+    {
+        $key = CheckoutLookupKey::configured();
+        if (DB::getDriverName() !== 'pgsql' || $key === null || ! $this->keyMatches($key, false)) {
+            return null;
+        }
+        $digest = $key->digest($identity);
+        if ($digest === null) {
+            return null;
+        }
+        // Never read the hosted URL for routing a possible notification.
+        $session = HostedCheckoutSession::query()->where('lookup_hmac', $digest)->first(['id', 'organization_id', 'reservation_id', 'external_reference']);
+        if ($session === null) {
+            return null;
+        }
+        $reservation = HostedCheckoutReservation::query()->where('organization_id', $session->organization_id)->whereKey($session->reservation_id)->first();
+        if ($reservation === null || $reservation->state !== 'session_ready' || ! self::pinned($reservation, $identity)) {
+            return null;
+        }
+        try {
+            return hash_equals($session->external_reference, $identity->externalReference) ? self::locator($session) : null;
+        } catch (DecryptException|MissingAppKeyException) {
+            return null;
+        }
+    }
+
+    /** A dispatcher may later use this to hold a transport ambiguity; cannot claim a new dispatch. */
+    public function markUncertain(int $organizationId, int $reservationId): bool
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            return false;
+        }
+
+        return DB::transaction(function () use ($organizationId, $reservationId): bool {
+            $org = Organization::query()->whereKey($organizationId)->lockForUpdate()->first();
+            $reservation = $org === null ? null : $this->lockedReservation($organizationId, $reservationId);
+            if ($org === null || $reservation === null || ! in_array($reservation->state, ['dispatching', 'uncertain'], true)) {
+                return false;
+            }
+            $this->holdDispatch($org, $reservation);
+
+            return true;
+        });
+    }
+
+    private function lockedReservation(int $organizationId, int $reservationId): ?HostedCheckoutReservation
+    {
+        return HostedCheckoutReservation::query()->where('organization_id', $organizationId)->whereKey($reservationId)->lockForUpdate()->first();
+    }
+
+    private function keyMatches(CheckoutLookupKey $key, bool $initialize): bool
+    {
+        $fingerprint = DB::table('hosted_checkout_key_witness')->where('id', 1)->value('fingerprint');
+        if ($fingerprint === null && $initialize) {
+            // Lost witness with existing identity records is corruption, never implicit key rotation.
+            if (HostedCheckoutSession::query()->exists()) {
+                return false;
+            }
+            // Concurrent first attaches cannot establish different keys: the singleton PK serializes this insert.
+            DB::table('hosted_checkout_key_witness')->insertOrIgnore(['id' => 1, 'fingerprint' => $key->witness(), 'created_at' => now()]);
+            $fingerprint = DB::table('hosted_checkout_key_witness')->where('id', 1)->value('fingerprint');
+        }
+
+        return is_string($fingerprint) && hash_equals($fingerprint, $key->witness());
+    }
+
+    private static function pinned(HostedCheckoutReservation $reservation, #[\SensitiveParameter] CheckoutIdentity $identity): bool
+    {
+        return $reservation->provider === $identity->provider && $reservation->merchant === $identity->merchant && $reservation->mode === $identity->mode;
+    }
+
+    private static function validUrl(#[\SensitiveParameter] string $url): bool
+    {
+        if ($url === '' || strlen($url) > 4096 || str_contains($url, '\\') || preg_match('/[\x00-\x20\x7f]/', $url) === 1 || filter_var($url, FILTER_VALIDATE_URL) === false) {
+            return false;
+        }
+        $parts = parse_url($url);
+
+        return $parts !== false && ($parts['scheme'] ?? '') === 'https' && isset($parts['host']) && $parts['host'] !== ''
+            && ! array_key_exists('user', $parts) && ! array_key_exists('pass', $parts) && ! array_key_exists('fragment', $parts);
+    }
+
+    private function sameSession(HostedCheckoutSession $existing, string $digest, #[\SensitiveParameter] CheckoutSession $created): bool
+    {
+        try {
+            return hash_equals($existing->lookup_hmac, $digest) && hash_equals($existing->external_reference, $created->identity->externalReference)
+                && hash_equals($existing->hosted_url, $created->url);
+        } catch (DecryptException|MissingAppKeyException) {
+            return false;
+        }
+    }
+
+    private function holdDispatch(Organization $org, HostedCheckoutReservation $reservation): void
+    {
+        if ($reservation->state === 'dispatching') {
+            $this->hold($org, $reservation);
+        }
+    }
+
+    private function hold(Organization $org, HostedCheckoutReservation $reservation): void
+    {
+        $reservation->forceFill(['state' => 'uncertain'])->save();
+        $this->audit->record($org, null, 'finance.checkout.held', 'hosted_checkout_reservation', $reservation->id);
+    }
+
+    private static function locator(HostedCheckoutSession $session): HostedCheckoutSessionLocator
+    {
+        return new HostedCheckoutSessionLocator($session->organization_id, $session->reservation_id, $session->id);
+    }
+}
