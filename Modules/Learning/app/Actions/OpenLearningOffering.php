@@ -6,6 +6,7 @@ use App\Contracts\Access\AuditTrail;
 use App\Models\Membership;
 use App\Models\Organization;
 use Illuminate\Support\Facades\DB;
+use Modules\Learning\Models\LearningAssessment;
 use Modules\Learning\Models\LearningOffering;
 use Modules\Learning\Services\CurriculumAuthority;
 
@@ -22,6 +23,9 @@ final readonly class OpenLearningOffering
                 $this->authority->invalid('offering', 'This offering is not available.');
             }
             if ($offering->state === 'draft') {
+                if (LearningAssessment::query()->where('organization_id', $organization->id)->where('release_id', $offering->release_id)->where('state', 'draft')->exists()) {
+                    $this->authority->invalid('offering', 'Publish the assessment drafts before opening registration.');
+                }
                 $offering->update(['state' => 'open']);
                 $this->audit->record($organization, $actor, 'learning.offering_opened', 'learning_offering', $offering->id, []);
             }

@@ -107,6 +107,20 @@ export default function Curriculum({
                                 {t('Create offering')} <ArrowRight size={15} />
                             </Link>
                         )}
+                        {releaseRevision > 0 && selected?.kind === 'lesson' && (
+                            <Link
+                                className="learning-link"
+                                href={
+                                    base +
+                                    '/assessments?root=' +
+                                    root +
+                                    '&lesson=' +
+                                    selected.id
+                                }
+                            >
+                                {t('Assessments')} <ArrowRight size={15} />
+                            </Link>
+                        )}
                         <ReleaseDialog
                             key={root + ':' + releaseRevision + ':' + locale}
                             base={base}

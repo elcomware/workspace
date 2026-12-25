@@ -120,3 +120,59 @@
         padding-inline-start: calc(0.25rem + var(--kit-depth) * 0.8rem);
     }
 }
+.client-learning-assessment-form {
+    display: grid;
+    gap: 0.65rem;
+    min-width: 0;
+}
+.client-learning-question {
+    border: 0;
+    border-bottom: 1px solid var(--rule);
+    margin: 0;
+    padding: 0.65rem 0;
+    min-width: 0;
+    display: grid;
+    gap: 0.45rem;
+}
+.client-learning-question legend {
+    font-weight: 650;
+    padding: 0.4rem 0;
+}
+.client-learning-question textarea {
+    width: 100%;
+    min-width: 0;
+    font: inherit;
+    color: var(--ink);
+    background: var(--field);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-well);
+    padding: 0.6rem;
+}
+.client-learning-timer {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--accent);
+    font-weight: 650;
+}
+.client-learning-result {
+    background: var(--chip);
+    border-radius: var(--r-sm);
+    padding: 0.65rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    align-items: center;
+}
+.client-learning-result strong {
+    font-size: var(--fs-xl);
+}
+.client-learning-leave {
+    width: min(30rem, calc(100% - 2rem));
+    padding: 1rem;
+    border-radius: var(--r-md);
+    background: var(--canvas);
+    color: var(--ink);
+    box-shadow: var(--cut-frame);
+}

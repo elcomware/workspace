@@ -355,6 +355,20 @@ function buildSections(
                               icon: UsersRound,
                               ownHeading: true,
                           },
+                          {
+                              key: 'learning-assessments',
+                              label: t('Assessments'),
+                              href: work('learning/assessments'),
+                              icon: ClipboardCheck,
+                              ownHeading: true,
+                          },
+                          {
+                              key: 'learning-marking',
+                              label: t('Marking'),
+                              href: work('learning/marking'),
+                              icon: ListChecks,
+                              ownHeading: true,
+                          },
                       ],
                   },
               ]

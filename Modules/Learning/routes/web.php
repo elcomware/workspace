@@ -1,11 +1,20 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\Learning\Http\Controllers\AssessmentController;
 use Modules\Learning\Http\Controllers\CurriculumController;
 use Modules\Learning\Http\Controllers\OfferingController;
 
 Route::middleware(['auth', 'verified', 'org.member'])->prefix('/work/{organization:slug}/learning')->name('learning.')->group(function (): void {
     Route::get('/', [CurriculumController::class, 'index'])->name('index');
+    Route::get('/assessments', [AssessmentController::class, 'index'])->name('assessments.index');
+    Route::get('/assessments/question-bank', [AssessmentController::class, 'bank'])->name('assessments.bank');
+    Route::post('/assessments', [AssessmentController::class, 'save'])->name('assessments.save');
+    Route::post('/assessments/{assessment}/publish', [AssessmentController::class, 'publish'])->whereNumber('assessment')->name('assessments.publish');
+    Route::get('/marking', [AssessmentController::class, 'marking'])->name('marking.index');
+    Route::post('/marking/{attempt}/mark', [AssessmentController::class, 'mark'])->whereNumber('attempt')->name('marking.mark');
+    Route::post('/marking/{attempt}/correct', [AssessmentController::class, 'correct'])->whereNumber('attempt')->name('marking.correct');
+    Route::post('/marking/{attempt}/release', [AssessmentController::class, 'release'])->whereNumber('attempt')->name('marking.release');
     Route::get('/offerings', [OfferingController::class, 'index'])->name('offerings.index');
     Route::post('/offerings', [OfferingController::class, 'store'])->name('offerings.store');
     Route::post('/offerings/{offering}/open', [OfferingController::class, 'open'])->whereNumber('offering')->name('offerings.open');

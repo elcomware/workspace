@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\Portal\Http\Controllers\ClientAssessmentController;
 use Modules\Portal\Http\Controllers\ClientLearningController;
 use Modules\Portal\Http\Controllers\CommerceCheckoutController;
 use Modules\Portal\Http\Controllers\CommerceDownloadsController;
@@ -77,6 +78,11 @@ Route::middleware(['auth', 'verified'])->prefix('/portal/learning/register')->na
 Route::middleware(['auth', 'verified'])->prefix('/portal/learning')->name('portal.learning.')->group(function (): void {
     Route::get('/', [ClientLearningController::class, 'index'])->name('index');
     Route::get('/{grant}', [ClientLearningController::class, 'show'])->whereNumber('grant')->name('course');
+    Route::get('/{grant}/assessments/{version}', [ClientAssessmentController::class, 'show'])->whereNumber(['grant', 'version'])->name('assessment');
+    Route::post('/{grant}/assessments/{version}/start', [ClientAssessmentController::class, 'start'])->whereNumber(['grant', 'version'])->middleware('throttle:10,1')->name('assessment.start');
+    Route::put('/{grant}/assessments/{version}/attempts/{attempt}/draft', [ClientAssessmentController::class, 'draft'])->whereNumber(['grant', 'version', 'attempt'])->middleware('throttle:30,1')->name('assessment.draft');
+    Route::post('/{grant}/assessments/{version}/attempts/{attempt}/submit', [ClientAssessmentController::class, 'submit'])->whereNumber(['grant', 'version', 'attempt'])->middleware('throttle:15,1')->name('assessment.submit');
+
     Route::post('/{grant}/lessons/{node}/complete', [ClientLearningController::class, 'complete'])->whereNumber(['grant', 'node'])->middleware('throttle:30,1')->name('complete');
     Route::get('/{grant}/lessons/{node}/resources/{resource}', [ClientLearningController::class, 'download'])->whereNumber(['grant', 'node', 'resource'])->middleware('throttle:30,1')->name('resource');
 });
