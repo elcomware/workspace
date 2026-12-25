@@ -580,3 +580,101 @@
     background: #216e59;
     border-radius: var(--r-sm);
 }
+.client-course-path {
+    display: grid;
+    gap: 0.75rem;
+    min-width: 0;
+}
+.client-course-path-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(15rem, 0.85fr);
+    gap: 0.75rem;
+    align-items: center;
+}
+.client-course-path-intro {
+    display: grid;
+    grid-template-columns: minmax(7rem, 0.45fr) minmax(0, 1fr);
+    gap: 0.8rem;
+    align-items: center;
+    min-width: 0;
+}
+.client-course-path-intro .learning-artwork {
+    min-width: 0;
+    height: 8rem;
+}
+.client-course-path-intro h1 {
+    margin: 0 0 0.3rem;
+}
+.client-course-path-continue {
+    display: grid;
+    gap: 0.4rem;
+}
+.client-course-path-continue small {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    color: var(--quiet);
+}
+.client-course-path-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    gap: 0.75rem;
+    align-items: start;
+}
+.client-course-path-rail {
+    display: grid;
+    gap: 0.65rem;
+    min-width: 0;
+}
+.client-course-path-outcomes {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 0.4rem;
+}
+.client-course-path-outcomes li {
+    display: flex;
+    gap: 0.4rem;
+    align-items: start;
+}
+.client-course-path-outcomes svg {
+    color: var(--success);
+    flex: 0 0 auto;
+}
+@media (max-width: 850px) {
+    .client-course-path-hero,
+    .client-course-path-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (max-width: 480px) {
+    .client-course-path-intro {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+.client-course-path-continue {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+}
+.client-course-path-continue > .client-learning-facts {
+    grid-column: 1 / -1;
+}
+.client-course-path-continue > .v-button {
+    justify-self: start;
+}
+.client-course-path-continue > .vc-combobox {
+    min-width: 6rem;
+}
+.client-course-path [data-course-kind='module'] {
+    color: #fff;
+    background: #326f87;
+}
+.client-course-path [data-course-kind='unit'] {
+    color: #fff;
+    background: #7259a3;
+}
+.client-course-path [data-course-kind='lesson'] {
+    color: #fff;
+    background: #216e59;
+}

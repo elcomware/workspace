@@ -75,10 +75,12 @@ final class LearningSessionsTest extends TestCase
         $previousDay = Carbon::parse($day)->subDay()->toDateString();
         $this->get('/portal/learning/calendar?anchor='.$previousDay.'&view=day&timezone=Pacific%2FHonolulu')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('calendar.entries.0.date', $previousDay)->where('calendar.timezone', 'Pacific/Honolulu'));
         $this->get('/portal/learning/calendar?anchor='.$day.'&view=invalid')->assertStatus(422);
+        $this->get('/portal/learning/'.$grant->id.'?node='.$root.'&locale=fr')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('course.path.nextSession.id', $session->id)->where('course.path.nextSession.title', 'Atelier')->missing('course.path.nextSession.joinUrl'));
         $this->get('/portal/learning/'.$grant->id.'/sessions/'.$session->id)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->component('portal/learning-session')->where('session.joinUrl', 'https://example.test/synthetic-meeting'));
         $this->get('/portal/learning/'.$grant->id.'/sessions/'.$session->id.'/ics')->assertOk()->assertSee('BEGIN:VCALENDAR')->assertDontSee('synthetic-meeting');
         $this->actingAs($otherLearner)->get($calendarPath)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('calendar.entries', []));
         $this->get('/portal/learning/'.$grant->id.'/sessions/'.$session->id)->assertNotFound();
+        $this->get('/portal/learning/'.$otherGrant->id.'?node='.$root)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('course.path.nextSession', null));
         $window = new CalendarWindow($day, $day);
         $staffCalendar = app(WorkspaceCalendar::class)->read($owner, $organization, $window);
         expect(collect($staffCalendar->entries)->where('kind', CalendarKind::Learning)->first()?->id)->toBe($session->id);

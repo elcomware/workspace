@@ -624,5 +624,6 @@
     "Manage certificate": "Gérer le certificat",
     "Certificate record": "Fiche du certificat",
     "Certificate register": "Registre des certificats",
-    "No certificate records found": "Aucun certificat trouvé"
+    "No certificate records found": "Aucun certificat trouvé",
+    "No upcoming learning sessions": "Aucune séance à venir"
 }
