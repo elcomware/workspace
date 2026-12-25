@@ -1,4 +1,5 @@
-import { Link } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
+import { useEffect } from 'react';
 import { ArrowLeft, GraduationCap } from 'lucide-react';
 import { ClientShell } from '../../Components/ClientShell';
 import { Panel } from '@/components/design-system/Panel';
@@ -6,6 +7,10 @@ import {
     LearningCompletionEvidence,
     type CompletionView,
 } from '@/components/design-system/LearningCompletionEvidence';
+import {
+    LearningCredentialCards,
+    type Credential,
+} from '@/components/design-system/LearningCredentialCards';
 import { useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import '@Modules/Portal/resources/css/learning-player.css';
@@ -24,12 +29,22 @@ export default function LearningRecord({
         recordedAt: string;
         evidence: CompletionView;
         reviewNeeded: boolean;
+        credentials: Credential[];
     };
     projects: { url: string; name: string }[];
     commerceOrdersUrl: string | null;
 }) {
     const { t } = useT(),
         f = useFormat();
+    const pending = record.credentials.some((item) => item.state === 'pending');
+    useEffect(() => {
+        if (!pending) return;
+        const timer = window.setInterval(
+            () => router.reload({ only: ['record'] }),
+            3000,
+        );
+        return () => window.clearInterval(timer);
+    }, [pending]);
     return (
         <ClientShell
             title={t('Completion record')}
@@ -68,6 +83,12 @@ export default function LearningRecord({
                         )}
                     </div>
                 </Panel>
+                <LearningCredentialCards
+                    credentials={record.credentials}
+                    base={
+                        '/portal/learning/records/' + record.id + '/certificate'
+                    }
+                />
                 <LearningCompletionEvidence evidence={record.evidence} />
             </div>
         </ClientShell>

@@ -21,6 +21,8 @@ Route::middleware(['auth', 'verified', 'org.member'])->prefix('/work/{organizati
     Route::get('/offerings/facilitator-candidates', [OfferingController::class, 'facilitatorCandidates'])->name('offerings.facilitator-candidates');
     Route::post('/offerings/{offering}/completion-policy', [OfferingController::class, 'completionPolicy'])->whereNumber('offering')->name('offerings.completion-policy');
     Route::get('/completions/{grant}', [CompletionController::class, 'show'])->whereNumber('grant')->name('completions.show');
+    Route::post('/completions/{grant}/certificate', [CompletionController::class, 'certificate'])->whereNumber('grant')->name('completions.certificate');
+    Route::get('/completions/{grant}/certificate/{credential}', [CompletionController::class, 'downloadCertificate'])->whereNumber(['grant', 'credential'])->name('completions.certificate.download');
     Route::post('/completions/{grant}', [CompletionController::class, 'record'])->whereNumber('grant')->name('completions.record');
     Route::post('/offerings/{offering}/facilitator', [OfferingController::class, 'facilitator'])->whereNumber('offering')->name('offerings.facilitator');
     Route::post('/offerings', [OfferingController::class, 'store'])->name('offerings.store');

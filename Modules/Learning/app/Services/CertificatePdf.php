@@ -1,0 +1,193 @@
+<?php
+
+namespace Modules\Learning\Services;
+
+use Modules\Learning\Models\LearningCredential;
+
+final class CertificatePdf
+{
+    private const WIDTH = 3508;
+
+    private const HEIGHT = 2480;
+
+    public function render(LearningCredential $credential): string
+    {
+        $data = $credential->snapshot;
+        $fr = str_starts_with($data['locale'], 'fr');
+        $regular = dirname(__DIR__, 2).'/resources/fonts/Inter_400Regular.ttf';
+        $bold = dirname(__DIR__, 2).'/resources/fonts/Inter_700Bold.ttf';
+        $ranges = json_decode((string) file_get_contents(dirname($regular).'/inter-coverage.json'), true, 512, JSON_THROW_ON_ERROR);
+        if (! function_exists('imagettftext') || ! is_file($regular) || ! is_file($bold)) {
+            throw new \RuntimeException('Certificate renderer unavailable.');
+        }
+        $issuer = $this->validateText($data['issuer'], $ranges);
+        $learner = $this->validateText($data['learner'], $ranges);
+        $course = $this->validateText($data['course'], $ranges);
+        $image = imagecreatetruecolor(self::WIDTH, self::HEIGHT);
+        if ($image === false) {
+            throw new \RuntimeException('Certificate renderer unavailable.');
+        }
+        try {
+            $paper = $this->color($image, 248, 246, 240);
+            $ink = $this->color($image, 18, 22, 31);
+            $gold = $this->color($image, 212, 168, 83);
+            $bronze = $this->color($image, 158, 115, 40);
+            $steel = $this->color($image, 85, 94, 105);
+            imagefilledrectangle($image, 0, 0, self::WIDTH, self::HEIGHT, $paper);
+            imagefilledrectangle($image, 0, 0, 83, self::HEIGHT, $ink);
+            imagefilledrectangle($image, 83, 0, 113, self::HEIGHT, $gold);
+            imagerectangle($image, 205, 105, self::WIDTH - 105, self::HEIGHT - 105, $gold);
+            imagerectangle($image, 229, 129, self::WIDTH - 129, self::HEIGHT - 129, $steel);
+            if (is_array($data['brand'] ?? null)) {
+                $name = $this->validateText($data['brand']['name'], $ranges);
+                $tagline = $this->validateText($data['brand']['tagline'], $ranges);
+                $mark = imagecreatefrompng(dirname($regular, 1).'/../certificates/elcomware-mark.png');
+                if ($mark === false) {
+                    throw new \RuntimeException('Certificate brand mark unavailable.');
+                }
+                try {
+                    $brandWidth = 800;
+                    $brandLeft = (int) ((self::WIDTH - $brandWidth) / 2 + 45);
+                    imagecopyresampled($image, $mark, $brandLeft, 175, 0, 0, 200, 200, imagesx($mark), imagesy($mark));
+                    $nameWidth = $this->leftLine($image, $name, $bold, 63, $brandLeft + 240, 266, $ink, 750);
+                    $this->leftLine($image, $tagline, $regular, 30, $brandLeft + 240, 332, $steel, $nameWidth);
+                } finally {
+                    imagedestroy($mark);
+                }
+            } else {
+                $this->line($image, $issuer, $bold, 56, 310, $ink, 2750);
+            }
+            $this->line($image, $fr ? 'CERTIFICAT' : 'CERTIFICATE', $bold, 118, 645, $ink, 2800);
+            $this->line($image, $data['rule'] === 'summative' ? ($fr ? 'DE RÉUSSITE' : 'OF ACHIEVEMENT') : ($fr ? 'DE FIN DE FORMATION' : 'OF COMPLETION'), $regular, 58, 779, $bronze, 2800);
+            imagefilledrectangle($image, 1300, 850, 2208, 858, $gold);
+            $this->line($image, $fr ? 'Décerné à' : 'Awarded to', $regular, 42, 1000, $steel, 2800);
+            $this->line($image, $learner, $bold, 90, 1180, $ink, 2750);
+            $this->line($image, $fr ? 'pour avoir satisfait aux exigences de la formation' : 'for meeting the requirements of the learning programme', $regular, 40, 1330, $steel, 2800);
+            $this->line($image, $course, $bold, 68, 1510, $ink, 2750);
+            $this->line($image, $data['rule'] === 'summative' ? ($fr ? 'Leçons requises terminées et évaluations sommatives réussies.' : 'Required lessons completed and summative assessments passed.') : ($fr ? 'Toutes les leçons requises ont été terminées.' : 'All required lessons completed.'), $regular, 42, 1710, $steel, 2800);
+            imagefilledrectangle($image, 500, 1875, 3020, 1880, $gold);
+            $this->line($image, ($fr ? 'Délivré le ' : 'Issued on ').$credential->issued_at->format('d/m/Y'), $regular, 44, 2040, $ink, 2800);
+            $this->line($image, ($fr ? 'Référence : ' : 'Reference: ').$credential->reference, $regular, 35, 2160, $steel, 2800);
+            ob_start();
+            try {
+                if (! imagejpeg($image, null, 94)) {
+                    throw new \RuntimeException('Certificate image unavailable.');
+                }
+                $jpeg = ob_get_contents();
+            } finally {
+                ob_end_clean();
+            }
+            if (! is_string($jpeg) || $jpeg === '') {
+                throw new \RuntimeException('Certificate image unavailable.');
+            }
+
+            return $this->pdf($jpeg);
+        } finally {
+            imagedestroy($image);
+        }
+    }
+
+    /** @param array<int,array{0:int,1:int}> $ranges */
+    private function validateText(string $text, array $ranges): string
+    {
+        $text = \Normalizer::normalize(trim($text), \Normalizer::FORM_C);
+        if (! is_string($text) || $text === '' || preg_match('/[^\p{Latin}\p{N}\p{P}\p{Zs}\p{M}]/u', $text) === 1) {
+            throw new \RuntimeException('Certificate text requires an unsupported script.');
+        }
+        foreach (mb_str_split($text) as $char) {
+            $code = mb_ord($char);
+            $found = false;
+            foreach ($ranges as [$min, $max]) {
+                if ($code >= $min && $code <= $max) {
+                    $found = true;
+                    break;
+                }
+            }
+            if (! $found) {
+                throw new \RuntimeException('Certificate text requires an unsupported font glyph.');
+            }
+        }
+
+        return $text;
+    }
+
+    private function color(\GdImage $image, int $r, int $g, int $b): int
+    {
+        if ($r < 0 || $r > 255 || $g < 0 || $g > 255 || $b < 0 || $b > 255) {
+            throw new \RuntimeException('Invalid certificate color.');
+        }
+        $color = imagecolorallocate($image, $r, $g, $b);
+        if ($color === false) {
+            throw new \RuntimeException('Certificate color unavailable.');
+        }
+
+        return $color;
+    }
+
+    private function line(\GdImage $image, string $text, string $font, int $size, int $y, int $color, int $max): void
+    {
+        do {
+            $box = imagettfbbox($size, 0, $font, $text);
+            if ($box === false) {
+                throw new \RuntimeException('Certificate font unavailable.');
+            }
+            $width = max($box[0], $box[2], $box[4], $box[6]) - min($box[0], $box[2], $box[4], $box[6]);
+            if ($width <= $max) {
+                break;
+            }
+            $size -= 2;
+        } while ($size >= 26);
+        if ($width > $max) {
+            throw new \RuntimeException('Certificate text exceeds the available layout.');
+        }
+        $x = (int) ((self::WIDTH - $width) / 2 + 45 - min($box[0], $box[2], $box[4], $box[6]));
+        if (imagettftext($image, $size, 0, $x, $y, $color, $font, $text) === false) {
+            throw new \RuntimeException('Certificate text unavailable.');
+        }
+    }
+
+    private function leftLine(\GdImage $image, string $text, string $font, int $size, int $x, int $y, int $color, int $max): int
+    {
+        do {
+            $box = imagettfbbox($size, 0, $font, $text);
+            if ($box === false) {
+                throw new \RuntimeException('Certificate font unavailable.');
+            }
+            $width = max($box[0], $box[2], $box[4], $box[6]) - min($box[0], $box[2], $box[4], $box[6]);
+            if ($width <= $max) {
+                break;
+            }
+            $size -= 2;
+        } while ($size >= 20);
+        if ($width > $max || imagettftext($image, $size, 0, $x, $y, $color, $font, $text) === false) {
+            throw new \RuntimeException('Certificate brand text exceeds the available layout.');
+        }
+
+        return $width;
+    }
+
+    private function pdf(string $jpeg): string
+    {
+        $paint = 'q 842 0 0 595 0 0 cm /Certificate Do Q';
+        $objects = [
+            '<< /Type /Catalog /Pages 2 0 R >>',
+            '<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
+            '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /XObject << /Certificate 5 0 R >> >> /Contents 4 0 R >>',
+            '<< /Length '.strlen($paint)." >>\nstream\n{$paint}\nendstream",
+            '<< /Type /XObject /Subtype /Image /Width '.self::WIDTH.' /Height '.self::HEIGHT.' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '.strlen($jpeg)." >>\nstream\n".$jpeg."\nendstream",
+        ];
+        $pdf = "%PDF-1.4\n";
+        $offsets = [0];
+        foreach ($objects as $index => $object) {
+            $offsets[] = strlen($pdf);
+            $pdf .= ($index + 1)." 0 obj\n".$object."\nendobj\n";
+        }
+        $xref = strlen($pdf);
+        $pdf .= "xref\n0 6\n0000000000 65535 f \n";
+        foreach (array_slice($offsets, 1) as $offset) {
+            $pdf .= sprintf("%010d 00000 n \n", $offset);
+        }
+
+        return $pdf."trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{$xref}\n%%EOF\n";
+    }
+}

@@ -77,6 +77,7 @@ Route::middleware(['auth', 'verified'])->prefix('/portal/learning/register')->na
 
 Route::middleware(['auth', 'verified'])->prefix('/portal/learning')->name('portal.learning.')->group(function (): void {
     Route::get('/', [ClientLearningController::class, 'index'])->name('index');
+    Route::get('/records/{record}/certificate/{credential}', [ClientLearningController::class, 'certificate'])->whereNumber(['record', 'credential'])->name('record.certificate');
     Route::get('/records/{record}', [ClientLearningController::class, 'record'])->whereNumber('record')->name('record');
     Route::get('/{grant}', [ClientLearningController::class, 'show'])->whereNumber('grant')->name('course');
     Route::get('/{grant}/assessments/{version}', [ClientAssessmentController::class, 'show'])->whereNumber(['grant', 'version'])->name('assessment');
