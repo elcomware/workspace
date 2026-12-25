@@ -89,6 +89,12 @@ export function ContactWorkbench({ c }: { c: Ctx }) {
     function select(id: string, explicit = false) {
         setSelected(id);
         setExplicitSelection(explicit);
+        if (window.matchMedia('(max-width: 820px)').matches)
+            requestAnimationFrame(() =>
+                document
+                    .querySelector('.contact-inspector')
+                    ?.scrollIntoView({ block: 'start' }),
+            );
     }
     function openLead(id: string) {
         c.go('contacts', id);
@@ -130,7 +136,7 @@ export function ContactWorkbench({ c }: { c: Ctx }) {
             rows={records}
             serverState={contactPage.state}
             toolbarHost={toolbar}
-            exportCurrentPage
+            inlineFilters
             onQueryChange={(query) => {
                 setExplicitSelection(false);
                 tableVisit(url, query, [
@@ -156,7 +162,14 @@ export function ContactWorkbench({ c }: { c: Ctx }) {
                                 person={{ id: r.id, name: r.name }}
                                 size={32}
                             />
-                            <span>
+                            <span
+                                title={
+                                    r.name +
+                                    (r.organisation
+                                        ? ' · ' + r.organisation
+                                        : '')
+                                }
+                            >
                                 <strong>{r.name}</strong>
                                 <small>{r.organisation}</small>
                             </span>
@@ -168,6 +181,14 @@ export function ContactWorkbench({ c }: { c: Ctx }) {
                     key: 'about',
                     label: t('Address'),
                     value: (r) => r.contact,
+                    render: (r) => (
+                        <span
+                            className="contact-cell-address"
+                            title={r.contact}
+                        >
+                            {r.contact || '—'}
+                        </span>
+                    ),
                     phone: 'meta',
                 },
                 {
@@ -321,7 +342,7 @@ export function ContactWorkbench({ c }: { c: Ctx }) {
                 <p role="alert">{t('Could not load contact details.')}</p>
                 <Button onClick={refresh}>{t('Try again')}</Button>
             </Panel>
-        ) : profile ? (
+        ) : profile && (!accountView || profile.contact || profile.lead) ? (
             <ProfilePanel
                 profile={profile}
                 row={row}
@@ -420,18 +441,19 @@ export function ContactWorkbench({ c }: { c: Ctx }) {
                             )}
                         </div>
                     </div>
-                    <div className="contact-tools" ref={setToolbar} />
+                    <div className="contact-tools ew-table" ref={setToolbar} />
                 </Panel>
             )}
             {message && <p role="status">{message}</p>}
             <SplitPane
                 id="sales-contacts-profile"
                 className="contact-split"
+                stackBelow={980}
                 defaultSize={62}
                 min={48}
                 max={72}
                 startLabel={t('Contact directory')}
-                endLabel={t('Contact details')}
+                endLabel={t('Contact profile')}
                 start={
                     accountView ? (
                         profile?.account ? (

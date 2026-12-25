@@ -106,11 +106,11 @@ function Field({
 }) {
     const id = 'contact-field-' + name;
     return (
-        <label className="contact-field" htmlFor={id}>
-            <span>
+        <div className="contact-field">
+            <label htmlFor={id}>
                 {label}{' '}
                 {required && <span className="contact-required">*</span>}
-            </span>
+            </label>
             <input
                 id={id}
                 name={name}
@@ -133,7 +133,7 @@ function Field({
                     {error}
                 </small>
             )}
-        </label>
+        </div>
     );
 }
 function CreateFrame({

@@ -416,3 +416,213 @@
         width: 100%;
     }
 }
+
+/* The toolbar is portalled into the full-width register header. Keep the
+   canonical DataTable context without a second panel frame. */
+.contact-tools.ew-table.ew-table {
+    border-inline: 0;
+    border-bottom: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+}
+.contact-tools.ew-table .et-heading {
+    display: none;
+}
+.contact-tools.ew-table .et-tools {
+    display: flex;
+    padding: 0;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+}
+.contact-tools.ew-table .et-search {
+    width: min(21rem, 100%);
+}
+.contact-tools.ew-table .et-tools > .et-pop:first-of-type {
+    margin-inline-start: auto;
+}
+.contact-split .ew-table.ew-table table {
+    table-layout: fixed;
+}
+.contact-split .ew-table.ew-table table :is(th, td) {
+    padding-inline: 0.45rem;
+    padding-block: 0.45rem;
+    min-width: 0;
+    font-size: var(--fs-sm);
+}
+.contact-split .ew-table.ew-table table td:not(.et-check, .et-action) {
+    min-width: 0;
+}
+.contact-split .ew-table.ew-table table .et-check {
+    width: 2rem;
+}
+.contact-split .ew-table.ew-table table .et-action {
+    width: 3rem;
+}
+
+.contact-split .ew-table.ew-table table th[data-column='source'] {
+    width: 17%;
+}
+
+.contact-table-person {
+    width: 100%;
+}
+.contact-table-person .v-avatar {
+    flex: none;
+}
+.contact-table-person > span:last-child {
+    display: block;
+    overflow: hidden;
+}
+.contact-table-person strong,
+.contact-table-person small,
+.contact-cell-address {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.contact-split .sales-badge {
+    white-space: nowrap;
+}
+.contact-account-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.1rem 0.4rem;
+    border-radius: var(--r-sm);
+    background: var(--chip);
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+}
+.contact-account-status::before {
+    content: '';
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: var(--r-pill);
+    background: currentColor;
+}
+.contact-account-status[data-active='true'] {
+    color: var(--success);
+    background: color-mix(in srgb, var(--success) 12%, var(--surface));
+}
+html body .contact-inspector .contact-text-link.v-button {
+    color: var(--brand-accent-text);
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+}
+.contact-linked-row {
+    padding: 0.25rem 0.5rem;
+}
+.contact-linked-row .v-button {
+    white-space: normal;
+    text-align: start;
+    justify-content: flex-start;
+}
+.contact-modal .vc-check-field {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-weight: 500;
+}
+.contact-modal .vc-check-field > input[type='checkbox'] {
+    flex: none;
+}
+@container (min-width: 761px) {
+    .contact-inspector,
+    .contact-account,
+    .contact-split .ew-table {
+        min-height: min(44rem, calc(100dvh - 12rem));
+    }
+}
+@media (min-width: 521px) {
+    .contact-form-section > .contact-field {
+        grid-template-columns: 7.5rem minmax(0, 1fr);
+        align-items: center;
+    }
+    .contact-form-section > .contact-field > .contact-field-error {
+        grid-column: 2;
+    }
+}
+.contact-field > label {
+    font-weight: 600;
+    color: var(--ink);
+}
+.contact-inspector {
+    scroll-margin-top: 4rem;
+}
+.contact-split .ew-table.ew-table table th[data-column='stage'] {
+    width: 13%;
+}
+.contact-split .ew-table.ew-table table th[data-column='follow'] {
+    width: 10%;
+}
+.contact-split .ew-table.ew-table table th[data-column='name'] {
+    width: 26%;
+}
+.contact-split .ew-table.ew-table table th[data-column='about'] {
+    width: 26%;
+}
+html body .contact-field > label {
+    display: block;
+    color: var(--ink);
+    font-size: var(--fs-sm);
+}
+.contact-split
+    .ew-table.ew-table
+    table
+    th:is([data-column='stage'], [data-column='follow'])
+    button {
+    white-space: normal;
+    font-size: var(--fs-xs);
+}
+@container (min-width:761px) and (max-width:979px) {
+    .contact-split .ew-table,
+    .contact-inspector,
+    .contact-account {
+        min-height: 0;
+    }
+}
+/* Count is a compact numeric column. Its sort glyph sits at the leading
+   edge instead of reserving an invisible flex slot and breaking the word. */
+html
+    .ws-canvas
+    .contact-split
+    .ew-table.ew-table
+    table
+    th[data-column='follow']
+    button {
+    font-size: var(--fs-xs);
+    position: relative;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
+}
+html
+    .ws-canvas
+    .contact-split
+    .ew-table.ew-table
+    table
+    th[data-column='follow']
+    button
+    svg {
+    position: absolute;
+    inset-inline-start: 0;
+    width: 0.7rem;
+}
+.contact-split .ew-table.ew-table table th[data-column='source'] {
+    width: 14%;
+}
+.contact-split .ew-table.ew-table table th[data-column='stage'] {
+    width: 12%;
+}
+.contact-split .ew-table.ew-table table th[data-column='follow'] {
+    width: 12%;
+}
+.contact-split .ew-table.ew-table table th[data-column='name'] {
+    width: 26%;
+}
+.contact-split .ew-table.ew-table table th[data-column='about'] {
+    width: 25%;
+}

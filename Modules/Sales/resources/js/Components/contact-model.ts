@@ -49,10 +49,7 @@ export type ContactPage = {
     counts: Record<string, number>;
 };
 
-export const stageLabel = (stage: string) =>
-    ['Discovery', 'Won', 'Lost'].includes(stage)
-        ? 'Sales stage: ' + stage
-        : stage;
+export const stageLabel = (stage: string) => stage;
 export const kindLabel = (value: string) =>
     (
         {

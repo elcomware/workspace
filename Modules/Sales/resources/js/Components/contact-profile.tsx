@@ -141,7 +141,7 @@ export function ProfilePanel({
     const account = profile.account;
     const heading = contact?.name ?? row?.name ?? account?.name ?? t('Contact');
     return (
-        <Panel className="contact-inspector" aria-label={t('Contact details')}>
+        <Panel className="contact-inspector" aria-label={t('Contact profile')}>
             <div className="contact-profile-heading">
                 <PersonAvatar
                     person={{
@@ -197,7 +197,12 @@ export function ProfilePanel({
                         {t(kindLabel(account.kind))}
                     </Details>
                     <Details label={t('Status')} icon={<Activity />}>
-                        {t(statusLabel(account.status))}
+                        <span
+                            className="contact-account-status"
+                            data-active={account.status === 'active'}
+                        >
+                            {t(statusLabel(account.status))}
+                        </span>
                     </Details>
                     <Details label={t('Country')} icon={<Globe />}>
                         {account.country
@@ -215,12 +220,40 @@ export function ProfilePanel({
                     </Details>
                 </dl>
             )}
-            {contact && (
-                <Related
-                    rows={profile.contact_enquiries}
-                    count={profile.contact_enquiry_count}
-                    open={openLead}
-                />
+            {contact && accountView ? (
+                <div className="contact-related">
+                    <h3>
+                        <Layers3 />
+                        {t('Linked enquiries')} ({profile.contact_enquiry_count}
+                        )
+                    </h3>
+                    {profile.contact_enquiries.length ? (
+                        profile.contact_enquiries.map((item) => (
+                            <div className="contact-linked-row" key={item.id}>
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => openLead(item.id)}
+                                >
+                                    {item.title}
+                                    <ArrowUpRight />
+                                </Button>
+                            </div>
+                        ))
+                    ) : (
+                        <p className="contact-empty">
+                            {t('No linked enquiries')}
+                        </p>
+                    )}
+                </div>
+            ) : (
+                contact && (
+                    <Related
+                        rows={profile.contact_enquiries}
+                        count={profile.contact_enquiry_count}
+                        open={openLead}
+                    />
+                )
             )}
             {!contact && profile.lead && (
                 <div className="contact-related">
@@ -275,7 +308,12 @@ export function AccountProfile({
                     <h2>{account.name}</h2>
                     <p>
                         {t(kindLabel(account.kind))} ·{' '}
-                        {t(statusLabel(account.status))}
+                        <span
+                            className="contact-account-status"
+                            data-active={account.status === 'active'}
+                        >
+                            {t(statusLabel(account.status))}
+                        </span>
                     </p>
                 </div>
             </div>
