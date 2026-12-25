@@ -350,3 +350,42 @@
         padding: 0.55rem 0.65rem;
     }
 }
+
+.learning-paid-review-grid {
+    display: grid;
+    grid-template-columns: minmax(15rem, 2fr) minmax(0, 3fr);
+    align-items: start;
+    gap: 0.75rem;
+}
+.learning-paid-seat-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 0.4rem;
+    align-items: center;
+    padding: 0.55rem;
+    border-bottom: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    color: var(--ink);
+}
+.learning-paid-seat-row[data-selected='true'] {
+    background: var(--chip);
+    box-shadow: var(--cut-well);
+}
+.learning-paid-seat-row small,
+.learning-paid-seat-history small {
+    display: block;
+    color: var(--quiet);
+}
+.learning-paid-seat-history {
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--rule);
+}
+.learning-paid-seat-history p {
+    margin: 0.25rem 0;
+    overflow-wrap: anywhere;
+}
+@media (max-width: 768px) {
+    .learning-paid-review-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

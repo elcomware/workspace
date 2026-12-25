@@ -11,7 +11,7 @@ interface LearningRegistrationPortal
     /** @return array<string,mixed>|null */
     public function offering(User $user, string $key): ?array;
 
-    /** @return array{reference:string,token:string,expiresAt:string}|null */
+    /** @return array{reference:string,token:?string,expiresAt:?string,state:string}|null */
     public function reserve(User $user, string $key, string $orderReference, string $participantEmail): ?array;
 
     /** @return array{state:string,grantId:?int}|null */

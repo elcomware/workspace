@@ -11,6 +11,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Modules\Learning\Actions\ChangeLearningGrant;
 use Modules\Learning\Actions\ConfigurePaidLearningOffering;
@@ -20,6 +22,8 @@ use Modules\Learning\Actions\OpenLearningOffering;
 use Modules\Learning\Actions\SetLearningCompletionPolicy;
 use Modules\Learning\Actions\SetLearningFacilitator;
 use Modules\Learning\Services\OfferingWorkspace;
+use Modules\Learning\Services\PaidLearningSeats;
+use Modules\Learning\Services\PaidSeatReviewWorkspace;
 use Symfony\Component\HttpFoundation\Response;
 
 final readonly class OfferingController
@@ -105,6 +109,34 @@ final readonly class OfferingController
         $rows = array_map(fn ($row) => ['code' => $row->offerCode, 'titleEn' => $row->titleEn, 'titleFr' => $row->titleFr, 'currency' => $row->currency, 'total' => $row->total, 'minorUnits' => $row->minorUnits], $purchases->options($organization->id, $valid['search'] ?? '', today()->toDateString()));
 
         return response()->json(['rows' => $rows])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function paidSeats(Request $request, Organization $organization, string $offering, PaidSeatReviewWorkspace $workspace): Response
+    {
+        $this->actor($request, $organization);
+        $valid = $request->validate(['seat' => ['nullable', 'integer', 'min:1'], 'page' => ['nullable', 'integer', 'min:1', 'max:1000']]);
+        $data = $workspace->load($organization, (int) $offering, isset($valid['seat']) ? (int) $valid['seat'] : null, (int) ($valid['page'] ?? 1));
+        if ($request->expectsJson()) {
+            return response()->json($data)->header('Cache-Control', 'private, no-store');
+        }
+        $response = Inertia::render('learning/paid-seats', ['organization' => ['id' => $organization->id, 'slug' => $organization->slug, 'name' => $organization->name]] + $data)->toResponse($request);
+        $response->headers->set('Cache-Control', 'private, no-store');
+
+        return $response;
+    }
+
+    public function decidePaidSeat(Request $request, Organization $organization, string $offering, string $seat, PaidLearningSeats $seats): Response
+    {
+        $actor = $this->actor($request, $organization);
+        abort_unless(DB::table('learning_paid_seats')->where('organization_id', $organization->id)->where('offering_id', (int) $offering)->where('id', (int) $seat)->exists(), 404);
+        try {
+            $valid = Validator::make($request->only('revision', 'decision', 'reason'), ['revision' => ['required', 'integer', 'min:0'], 'decision' => ['required', 'in:promote,waitlist,refer_finance'], 'reason' => ['required', 'string', 'max:500']])->validate();
+            $seats->decide($organization, $actor, (int) $seat, (int) $valid['revision'], $valid['decision'], $valid['reason']);
+        } catch (ValidationException $e) {
+            return $request->expectsJson() ? response()->json(['errors' => $e->errors()], 422) : back()->withErrors($e->errors());
+        }
+
+        return to_route('learning.offerings.paid-seats', ['organization' => $organization->slug, 'offering' => $offering, 'seat' => $seat]);
     }
 
     public function paidPolicy(Request $request, Organization $organization, string $offering, ConfigurePaidLearningOffering $configure): RedirectResponse
