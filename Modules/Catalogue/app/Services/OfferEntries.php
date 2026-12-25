@@ -2,6 +2,7 @@
 
 namespace Modules\Catalogue\Services;
 
+use App\Contracts\Catalogue\PublicProductCategory;
 use Modules\Catalogue\Models\Offer;
 use Modules\Catalogue\Models\OfferPrice;
 use Modules\Catalogue\Models\OfferPublication;
@@ -90,6 +91,10 @@ final class OfferEntries
             'price' => max(0, (int) ($content['price'] ?? 0)),
             'icon' => is_string($content['icon'] ?? null) ? $content['icon'] : 'compass',
         ];
+        $category = PublicProductCategory::fromContent($content['product_category'] ?? null);
+        if ($category !== null) {
+            $result['product_category'] = $category->value;
+        }
         foreach (self::LANGS as $lang) {
             $copy = is_array($content[$lang] ?? null) ? $content[$lang] : [];
             $result[$lang] = [];

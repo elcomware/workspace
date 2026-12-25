@@ -34,15 +34,24 @@ final class PayDunyaHostedCheckout implements HostedCheckout
         }
     }
 
+    public function contextForCurrency(string $currency): ?CheckoutContext
+    {
+        return $currency === 'XOF' ? $this->context() : null;
+    }
+
     public function create(CheckoutRequest $request, CheckoutContext $context): CheckoutSession
     {
+        // This merchant adapter accepts only zero-decimal XOF.
+        if ($request->currency !== 'XOF') {
+            throw new CheckoutUnavailable('Hosted checkout is not available.');
+        }
         $config = PayDunyaConfiguration::load();
         if ($context->provider !== 'paydunya' || $context->merchant !== $config->merchant || $context->mode !== $config->mode) {
             throw new CheckoutUnavailable('Hosted checkout is not available.');
         }
         try {
             $response = $this->http($config)->post($config->api().'create', [
-                'invoice' => ['total_amount' => $request->amount],
+                'invoice' => ['total_amount' => $request->amountMinor],
                 'store' => ['name' => $config->storeName],
                 'custom_data' => ['order_reference' => $request->reference, 'currency' => $request->currency],
                 'actions' => ['return_url' => $config->returnUrl, 'cancel_url' => $config->cancelUrl, 'callback_url' => $config->callbackUrl],
@@ -61,6 +70,9 @@ final class PayDunyaHostedCheckout implements HostedCheckout
 
     public function confirm(CheckoutRequest $request, #[\SensitiveParameter] CheckoutIdentity $identity): CheckoutStatus
     {
+        if ($request->currency !== 'XOF') {
+            throw self::uncertain();
+        }
         $token = $identity->externalReference;
         if ($identity->provider !== 'paydunya' || ! self::validToken($token)) {
             throw self::uncertain();
@@ -84,7 +96,7 @@ final class PayDunyaHostedCheckout implements HostedCheckout
         if (! $config->acceptsHash($data['hash'] ?? null) || ($data['mode'] ?? null) !== $config->providerMode() || ! is_array($invoice) || ! is_array($custom)
             || ($invoice['token'] ?? null) !== $token || ($custom['order_reference'] ?? null) !== $request->reference || ($custom['currency'] ?? null) !== $request->currency
             || (array_key_exists('currency', $invoice) && $invoice['currency'] !== $request->currency) || (array_key_exists('currency', $data) && $data['currency'] !== $request->currency)
-            || ! self::sameAmount($invoice['total_amount'] ?? null, $request->amount)) {
+            || ! self::sameAmount($invoice['total_amount'] ?? null, $request->amountMinor)) {
             throw self::uncertain();
         }
 

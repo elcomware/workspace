@@ -8,4 +8,14 @@ final class NullPurchasableOffers implements PurchasableOffers
     {
         return null;
     }
+
+    public function lock(int $organizationId, string $publicCode, string $currency, string $on): ?PurchaseSnapshot
+    {
+        return null;
+    }
+
+    public function options(int $organizationId, string $search, string $on): array
+    {
+        return [];
+    }
 }

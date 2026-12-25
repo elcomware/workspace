@@ -6,10 +6,12 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Modules\Media\Models\MediaEvent;
 use Modules\Media\Models\MediaFolder;
 use Modules\Media\Models\MediaItem;
 use Modules\Media\Models\MediaLibrary;
+use Modules\Media\Services\DigitalReleases\PrivateReleaseEligibility;
 use Modules\Media\Services\ProjectPrivacy;
 use Modules\Media\Services\PublicCopies;
 
@@ -47,6 +49,9 @@ final class MoveMediaItems
                 $sourceId = $item->library_id;
                 $detached = [];
                 if ($item->library_id !== $targetLibrary->id) {
+                    if ($sourceLibrary->code === PrivateReleaseEligibility::SPACE || $targetLibrary->code === PrivateReleaseEligibility::SPACE) {
+                        throw ValidationException::withMessages(['item' => __('media-release.private_move')]);
+                    }
                     $targetLibrary->checkCapacity((int) DB::table('media_versions as v')->join('assets as a', 'a.id', '=', 'v.asset_id')->where('v.id', $item->current_version_id)->value('a.bytes'));
                     // Both composite keys are immediate. Detach just the locked
                     // references until the new parent key exists in this transaction.

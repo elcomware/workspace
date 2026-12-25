@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Modules\Media\Services\DigitalReleases\PrivateReleaseEligibility;
 
 /**
  * @property string|null $team_icon
@@ -45,7 +46,8 @@ final class MediaLibrary extends Model
      */
     public function allowsPublicCopies(): bool
     {
-        return $this->visibility === 'public-capable'
+        return $this->code !== PrivateReleaseEligibility::SPACE
+            && $this->visibility === 'public-capable'
             && $this->classification === 'publishable'
             && ! $this->restricted_root
             && $this->scope_type === null
