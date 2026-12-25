@@ -19,6 +19,8 @@ Route::middleware(['auth', 'verified', 'org.member'])->prefix('/work/{organizati
     Route::post('/marking/{attempt}/release', [AssessmentController::class, 'release'])->whereNumber('attempt')->name('marking.release');
     Route::get('/offerings', [OfferingController::class, 'index'])->name('offerings.index');
     Route::get('/offerings/training-purchases', [OfferingController::class, 'trainingPurchases'])->name('offerings.training-purchases');
+    Route::get('/offerings/{offering}/paid-seats', [OfferingController::class, 'paidSeats'])->whereNumber('offering')->name('offerings.paid-seats');
+    Route::post('/offerings/{offering}/paid-seats/{seat}/decision', [OfferingController::class, 'decidePaidSeat'])->whereNumber(['offering', 'seat'])->name('offerings.paid-seats.decision');
     Route::post('/offerings/{offering}/paid-policy', [OfferingController::class, 'paidPolicy'])->whereNumber('offering')->name('offerings.paid-policy');
     Route::get('/offerings/facilitator-candidates', [OfferingController::class, 'facilitatorCandidates'])->name('offerings.facilitator-candidates');
     Route::post('/offerings/{offering}/completion-policy', [OfferingController::class, 'completionPolicy'])->whereNumber('offering')->name('offerings.completion-policy');

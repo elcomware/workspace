@@ -14,7 +14,12 @@ export type PaidRegistration = {
     holdMinutes: number;
     accessDays: number | null;
 };
-type Seat = { reference: string; token: string; expiresAt: string };
+type Seat = {
+    reference: string;
+    token: string | null;
+    expiresAt: string | null;
+    state: string;
+};
 
 export function PaidLearningRegistration({
     offeringKey,
@@ -67,7 +72,7 @@ export function PaidLearningRegistration({
             if (action === 'reserve') {
                 setHold(data);
                 setRef(data.reference);
-                setToken(data.token);
+                setToken(data.token ?? '');
                 setCopied(false);
             } else {
                 setState(data.state);
@@ -84,6 +89,8 @@ export function PaidLearningRegistration({
         expired: t('Seat hold expired'),
         review_required: t('Payment requires allocation review'),
         claimed: t('Your registration is approved.'),
+        waitlisted: t('Waitlisted · do not pay until a seat is held.'),
+        finance_review: t('Referred to Finance'),
     };
     return (
         <div className="learning-paid-registration">
@@ -172,7 +179,9 @@ export function PaidLearningRegistration({
                         <Button type="submit" variant="primary" loading={busy}>
                             {t('Reserve seat')}
                         </Button>
-                        {hold && (
+                        {hold &&
+                        hold.state === 'held' &&
+                        hold.token !== null ? (
                             <section className="learning-paid-code">
                                 <strong>
                                     {t('Seat held until')}{' '}
@@ -215,7 +224,14 @@ export function PaidLearningRegistration({
                                     )}
                                 </Button>
                             </section>
-                        )}
+                        ) : hold ? (
+                            <p role="status">
+                                {hold.state === 'claimed'
+                                    ? t('Seat claimed')
+                                    : (labels[hold.state] ??
+                                      t('Review required'))}
+                            </p>
+                        ) : null}
                     </form>
                 ) : (
                     <form
