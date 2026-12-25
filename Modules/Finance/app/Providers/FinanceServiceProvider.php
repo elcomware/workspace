@@ -16,6 +16,7 @@ use App\Contracts\Finance\ProjectExpenses;
 use App\Contracts\Finance\ProviderClearingPolicies;
 use App\Contracts\Finance\Receivables;
 use App\Contracts\Finance\ReceivingInstructions;
+use App\Contracts\Finance\TrainingCheckoutAvailability;
 use App\Contracts\Finance\TrainingPaymentEvidence;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -35,6 +36,7 @@ use Modules\Finance\Services\Contracts\FinanceOrderAccessHolds;
 use Modules\Finance\Services\Contracts\FinanceOrderBilling;
 use Modules\Finance\Services\Contracts\FinanceOrderSettlementAuthority;
 use Modules\Finance\Services\Contracts\FinanceReceivables;
+use Modules\Finance\Services\Contracts\FinanceTrainingCheckoutAvailability;
 use Modules\Finance\Services\Contracts\FinanceTrainingPaymentEvidence;
 use Modules\Finance\Services\Contracts\FinanceVerifiedProviderCaptures;
 use Modules\Finance\Services\Contracts\IssuedClientInvoices;
@@ -59,6 +61,7 @@ class FinanceServiceProvider extends ModuleServiceProvider
         BuyerCheckout::class => FinanceBuyerCheckout::class,
         OrderSettlementAuthority::class => FinanceOrderSettlementAuthority::class,
         TrainingPaymentEvidence::class => FinanceTrainingPaymentEvidence::class,
+        TrainingCheckoutAvailability::class => FinanceTrainingCheckoutAvailability::class,
         ReceivingInstructions::class => ApprovedReceivingInstructions::class,
     ];
 

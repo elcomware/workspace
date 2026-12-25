@@ -20,6 +20,7 @@ import '@Modules/Portal/resources/css/learning-registration.css';
 type Offering = {
     key: string;
     paid: PaidRegistration | null;
+    instantCheckout: boolean;
     grantId?: number | null;
     title: string;
     locale: string;
@@ -32,10 +33,12 @@ export default function LearningRegistration({
     offering,
     projects,
     commerceOrdersUrl,
+    buyerEmail,
 }: {
     offering: Offering;
     projects: { url: string; name: string }[];
     commerceOrdersUrl: string | null;
+    buyerEmail: string;
 }) {
     const { t } = useT(),
         f = useFormat();
@@ -115,6 +118,8 @@ export default function LearningRegistration({
                                 <PaidLearningRegistration
                                     offeringKey={offering.key}
                                     paid={offering.paid}
+                                    instantCheckout={offering.instantCheckout}
+                                    buyerEmail={buyerEmail}
                                 />
                             ) : (
                                 <>

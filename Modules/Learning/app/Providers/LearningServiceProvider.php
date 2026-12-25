@@ -8,6 +8,7 @@ use App\Contracts\Learning\ClientLearning;
 use App\Contracts\Learning\FacilitatorNavigation;
 use App\Contracts\Learning\LearningRegistrationPortal;
 use App\Contracts\Learning\PublicCredentialVerification;
+use App\Contracts\Learning\TrainingCheckoutPortal;
 use App\Contracts\Learning\TrainingCheckoutSeatAuthority;
 use App\Contracts\Learning\TrainingPaymentAcceptance;
 use App\Contracts\Learning\TrainingSeatReservations;
@@ -26,6 +27,7 @@ use Modules\Learning\Services\LearningPlayer;
 use Modules\Learning\Services\LearningRegistrationDirectory;
 use Modules\Learning\Services\PaidLearningSeats;
 use Modules\Learning\Services\TrainingCheckoutConsents;
+use Modules\Learning\Services\TrainingCheckoutPortalDirectory;
 use Nwidart\Modules\Support\ModuleServiceProvider;
 
 class LearningServiceProvider extends ModuleServiceProvider
@@ -35,7 +37,7 @@ class LearningServiceProvider extends ModuleServiceProvider
     protected string $nameLower = 'learning';
 
     /** @var array<class-string, class-string> */
-    public array $bindings = [LearningRegistrationPortal::class => LearningRegistrationDirectory::class, ClientLearning::class => LearningPlayer::class, ClientAssessments::class => LearnerAssessmentDirectory::class, FacilitatorNavigation::class => FacilitatorAuthority::class, PublicCredentialVerification::class => CredentialDirectory::class, VerifiedTrainingCheckoutConsents::class => TrainingCheckoutConsents::class, TrainingSeatReservations::class => PaidLearningSeats::class, TrainingCheckoutSeatAuthority::class => CurrentTrainingCheckoutSeat::class, TrainingPaymentAcceptance::class => PaidLearningSeats::class];
+    public array $bindings = [LearningRegistrationPortal::class => LearningRegistrationDirectory::class, ClientLearning::class => LearningPlayer::class, ClientAssessments::class => LearnerAssessmentDirectory::class, FacilitatorNavigation::class => FacilitatorAuthority::class, PublicCredentialVerification::class => CredentialDirectory::class, VerifiedTrainingCheckoutConsents::class => TrainingCheckoutConsents::class, TrainingSeatReservations::class => PaidLearningSeats::class, TrainingCheckoutSeatAuthority::class => CurrentTrainingCheckoutSeat::class, TrainingPaymentAcceptance::class => PaidLearningSeats::class, TrainingCheckoutPortal::class => TrainingCheckoutPortalDirectory::class];
 
     /** @var string[] */
     protected array $providers = [RouteServiceProvider::class];

@@ -58,3 +58,19 @@ Provision values privately by the approved operator; never store them in source 
 - Provider: see [PayDunya configuration names](PAYDUNYA-HOSTED-CHECKOUT.md), sandbox only for the current reviewed engineering phase. No live credentials or payment request.
 
 Configuration names describe independently gated candidate capabilities of the complete commerce integration; do not set names for missing source or assume a flag alone proves readiness.
+
+### Native self-paced training checkout
+
+- `WORKSPACE_TRAINING_CHECKOUT_ENABLED` defaults off. It is separate from
+  generic digital-product review. The offering presents an online purchase
+  only when the current reviewed native course/price, public seller,
+  independent training-origin finance policy, sandbox browser-capable
+  provider and confirmation/finalization gates are all available.
+- A reviewed training policy is distinct from a fixed-request or digital
+  income mapping. A genuine accepted training order is required as the
+  current mapping exemplar; do not invent real buyers or accounting rates to
+  bootstrap it. Keep existing request-based training available until the
+  actual seller/provider review and exemplar workflow are approved.
+- A reserved order is not proof of payment. The exact participant claim or
+  explicit self-purchase entitlement depends on authoritative full settlement.
+  A late or unavailable seat requires independent allocation/refund review.

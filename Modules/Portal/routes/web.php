@@ -72,6 +72,8 @@ Route::middleware(['auth', 'verified'])->prefix('/portal/commerce')->name('porta
 // Learning registration uses the same verified external account.
 Route::middleware(['auth', 'verified'])->prefix('/portal/learning/register')->name('portal.learning.registration.')->group(function (): void {
     Route::get('/{key}', [LearningRegistrationController::class, 'show'])->where('key', '[0-9A-HJKMNP-TV-Z]{26}')->middleware('throttle:30,1')->name('show');
+    Route::post('/{key}/quote', [LearningRegistrationController::class, 'quote'])->whereUlid('key')->middleware('throttle:10,1,learning-training-quote:')->block(10, 10)->name('quote');
+    Route::post('/{key}/purchase', [LearningRegistrationController::class, 'purchase'])->whereUlid('key')->middleware('throttle:5,1,learning-training-purchase:')->block(10, 10)->name('purchase');
     Route::post('/{key}/reserve', [LearningRegistrationController::class, 'reserve'])->whereUlid('key')->middleware('throttle:5,1')->name('reserve');
     Route::post('/{key}/claim', [LearningRegistrationController::class, 'claim'])->whereUlid('key')->middleware('throttle:10,1')->name('claim');
     Route::post('/{key}', [LearningRegistrationController::class, 'store'])->where('key', '[0-9A-HJKMNP-TV-Z]{26}')->middleware('throttle:10,1')->name('store');
