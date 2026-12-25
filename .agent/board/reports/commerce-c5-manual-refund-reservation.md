@@ -1,0 +1,15 @@
+# C5 — Manual verified source refund review reservation
+
+## Scope
+
+An independently continued, exact existing dispute case supplies the hold. A separately protected maker/checker action reserves review capacity only against one currently verified manual bank receipt with actual posted reviewed receivable and matching receivable account. It freezes the source digest, amount, tenant/order/line/invoice/seller/account/currency precision and exact observed unreserved amount. All pending and approved review reservations for the same receipt, across cases, subtract from that capacity; decline releases only its reservation, never the dispute hold. Duplicate requests and decisions are idempotent only for identical scope. Pending/approved or inconsistent reservations block actual separately reviewed case release under the same organization lock. Immutable request/decision history and exact tenant-scoped foreign keys prevent scope substitution. No returned funds, negative Payment, compensating journal, invoice adjustment or entitlement write is implemented.
+
+## Verification
+
+- RED: actual verified synthetic partial receipt fixture had no refund review service. GREEN: actual PostgreSQL 17 **11 passed / 215 assertions** across manual refund reservation, continued hold/release and exact manual settlement; separate actual two-session test **1 passed / 17 assertions** (distinct backend PIDs, lock SQLSTATE `55P03`, stale quote and over-capacity deny after competing reservation commits, exact shared source exhausted at 400 + 200).
+- Synthetic verified source 600: pending reservation 400 leaves 200, declines restore review capacity, approved 500 leaves 100; cross-case duplicate capacity rejected. Same request replay, changed request, self-review, suspended reviewer, invalid receipt, tampered source, immutable history/down and exact release guards tested. Actual independent decline permits later separately approved case release, not an automatic hold dismissal. Existing payment/allocation/journals stay unchanged.
+- Final retest on the exact integrated base (`9cde1d2`, tree `20dd84ed`) found zero missing foreign-key indexes, zero scoped PHPStan errors and passing scoped Pint. Module boundary checks previously passed.
+
+## Limits
+
+`FINANCE_MANUAL_REFUND_REVIEW_ENABLED` defaults false and gates review reservation, never monetary execution. The displayed unreserved amount is source-specific review capacity, not confirmed funds legally refundable or returned. No independently confirmed refund adjustment authority is implemented yet; future execution must revalidate actual returned funds and subtract all verified prior adjustments/allocations with approved ledger mapping, not infer a refund from review. Existing manual verified fixed-service source only; digital/provider refund evidence follows its own authority. Approved reservations remain held until a future independently corroborated reconciliation/cancellation workflow exists. No real provider, money, deployment or activation.

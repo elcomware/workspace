@@ -2,14 +2,19 @@
 
 namespace Modules\Sales\Services;
 
+use App\Contracts\Finance\OrderAccessHolds;
+use App\Contracts\Finance\OrderBilling;
 use App\Models\Organization;
 use App\Support\TableQuery;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Modules\Sales\Models\SalesOrder;
 use Modules\Sales\Models\SalesOrderLine;
 
 final class OrderRegister
 {
+    public function __construct(private readonly OrderBilling $billing, private readonly OrderAccessHolds $holds) {}
+
     /** @return array<string,mixed> */
     public function forOrganization(Organization $organization, ?int $open): array
     {
@@ -20,7 +25,11 @@ final class OrderRegister
             ->where('o.organization_id', $org)
             ->selectRaw('o.id as id, o.reference as reference, a.name as account_name, l.title_en as offer_name, l.title_fr as offer_fr, o.status as status, o.origin as origin, o.currency as currency, o.created_at as created');
         $page = TableQuery::page($index, ['reference', 'account_name', 'offer_name', 'status', 'origin', 'currency', 'created'], ['status', 'origin', 'currency'], 'created desc, id desc', ['offer_fr'], batchFacets: true);
-        $orders = SalesOrder::query()->where('organization_id', $org)->with(['account', 'line'])->whereIn('id', $page['ids'])->get()->keyBy('id');
+        $ids = $page['ids'];
+        if ($open !== null) {
+            $ids[] = $open;
+        }
+        $orders = SalesOrder::query()->where('organization_id', $org)->with(['account', 'line'])->whereIn('id', array_unique($ids))->get()->keyBy('id');
         $rows = [];
         foreach ($page['ids'] as $id) {
             $order = $orders->get((int) $id);
@@ -28,8 +37,10 @@ final class OrderRegister
                 $rows[] = $this->row($order);
             }
         }
-        $selected = $open === null ? ($orders->get((int) ($page['ids'][0] ?? 0))) : SalesOrder::query()
-            ->where('organization_id', $org)->with(['account', 'line'])->findOrFail($open);
+        $selected = $orders->get($open ?? (int) ($page['ids'][0] ?? 0));
+        if ($open !== null && $selected === null) {
+            throw (new ModelNotFoundException)->setModel(SalesOrder::class, [$open]);
+        }
         $counts = SalesOrder::query()->where('organization_id', $org)->selectRaw('status, count(*) as matches')->groupBy('status')->pluck('matches', 'status')->all();
 
         return [
@@ -67,6 +78,37 @@ final class OrderRegister
             'confirmed_at' => $order->confirmed_at?->toIso8601String(), 'accepted_at' => $order->accepted_at?->toIso8601String(),
             'buyer_accepted_on' => $order->buyer_accepted_on?->toDateString(), 'acceptance_reference' => $order->origin === 'fixed_request' ? $order->acceptance_reference : null,
             'cancelled_at' => $order->cancelled_at?->toIso8601String(), 'cancellation_reason' => $order->cancellation_reason,
+            'collection' => $order->status === 'accepted' ? $this->collection($order, $line) : null,
         ];
+    }
+
+    /** Only selected accepted commercial records request these redacted, independent live authority facts.
+     *
+     * @return array{billing:array{state:string,verifiedReceived:string,remaining:string}|null,holds:array{activeCount:int,revision:int}|null}
+     */
+    private function collection(SalesOrder $order, SalesOrderLine $line): array
+    {
+        $billing = $this->billing->find($order->organization_id, $order->id);
+        $holds = $this->holds->active($order->organization_id, $order->id);
+        $projection = null;
+        if ($billing !== null && $billing->organizationId === $order->organization_id && $billing->orderId === $order->id
+            && $billing->accountId === $order->account_id && $billing->sellerId === $order->seller_id && $billing->invoiceId > 0
+            && $billing->currency === $order->currency && $billing->minorUnits === $order->minor_units && $billing->total === $order->total
+            && in_array($billing->state, ['collectible', 'settled'], true)
+            && is_numeric($billing->verifiedReceived) && is_numeric($billing->remaining)
+            && self::amount($billing->verifiedReceived) && self::amount($billing->remaining)
+            && bcadd($billing->verifiedReceived, $billing->remaining, 4) === $order->total
+            && ($billing->state === 'settled') === (bccomp($billing->remaining, '0', 4) === 0)) {
+            $projection = ['state' => $billing->state, 'verifiedReceived' => $billing->verifiedReceived, 'remaining' => $billing->remaining];
+        }
+
+        return ['billing' => $projection, 'holds' => $holds !== null && $holds->organizationId === $order->organization_id && $holds->orderId === $order->id
+            && $holds->lineId === $line->id && $holds->activeCount >= 0 && $holds->revision >= $holds->activeCount
+            ? ['activeCount' => $holds->activeCount, 'revision' => $holds->revision] : null];
+    }
+
+    private static function amount(string $value): bool
+    {
+        return preg_match('/\A[0-9]{1,16}\.[0-9]{4}\z/', $value) === 1;
     }
 }

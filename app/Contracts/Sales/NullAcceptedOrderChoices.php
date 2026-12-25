@@ -4,7 +4,7 @@ namespace App\Contracts\Sales;
 
 final class NullAcceptedOrderChoices implements AcceptedOrderChoices
 {
-    public function options(int $organizationId, string $search): array
+    public function options(int $organizationId, string $search, ?int $sellerId = null, ?string $currency = null): array
     {
         return [];
     }

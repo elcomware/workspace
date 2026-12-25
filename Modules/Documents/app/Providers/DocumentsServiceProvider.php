@@ -2,11 +2,17 @@
 
 namespace Modules\Documents\Providers;
 
+use App\Contracts\Commerce\DigitalCapabilities;
+use App\Contracts\Commerce\GenerationPayloadAuthority;
 use App\Contracts\Documents\DocumentLibrary;
 use App\Contracts\Documents\DocumentRevisions;
 use App\Contracts\Documents\LetterDrafts;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Modules\Documents\Console\PurgeSignaturePayloads;
 use Modules\Documents\Models\DocumentVersion;
+use Modules\Documents\Services\Commerce\SignaturePayloads;
+use Modules\Documents\Services\Commerce\SignatureTemplateRegistry;
 use Modules\Documents\Services\Contracts\DocumentRevisionDirectory;
 use Modules\Documents\Services\Contracts\StudioDocumentLibrary;
 use Modules\Documents\Services\Contracts\StudioLetterDrafts;
@@ -19,6 +25,9 @@ class DocumentsServiceProvider extends ModuleServiceProvider
     protected string $nameLower = 'documents';
 
     /** @var string[] */
+    protected array $commands = [PurgeSignaturePayloads::class];
+
+    /** @var string[] */
     protected array $providers = [
         RouteServiceProvider::class,
     ];
@@ -29,6 +38,8 @@ class DocumentsServiceProvider extends ModuleServiceProvider
      * @var array<class-string, class-string>
      */
     public array $bindings = [
+        DigitalCapabilities::class => SignatureTemplateRegistry::class,
+        GenerationPayloadAuthority::class => SignaturePayloads::class,
         DocumentLibrary::class => StudioDocumentLibrary::class,
         DocumentRevisions::class => DocumentRevisionDirectory::class,
         LetterDrafts::class => StudioLetterDrafts::class,
@@ -37,6 +48,9 @@ class DocumentsServiceProvider extends ModuleServiceProvider
     public function boot(): void
     {
         parent::boot();
+        $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
+            $schedule->command('commerce:purge-signature-payloads')->everyFifteenMinutes()->withoutOverlapping();
+        });
 
         // Polymorphic aliases for this module's records (media attachments point at them).
         Relation::morphMap([

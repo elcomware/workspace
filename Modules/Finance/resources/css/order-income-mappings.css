@@ -1,0 +1,51 @@
+.income-mapping-list > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(
+            0,
+            1.15fr
+        ) auto;
+    align-items: start;
+    gap: 0.65rem;
+}
+.income-mapping-list > li > div {
+    align-content: start;
+    overflow-wrap: anywhere;
+}
+.income-mapping-list > li > .fw-actions {
+    justify-items: end;
+}
+@media (max-width: 850px) {
+    .income-mapping-list > li {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (max-width: 520px) {
+    .income-mapping-list > li {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.45rem;
+    }
+    .income-mapping-list > li > .fw-actions {
+        justify-items: start;
+    }
+}
+
+.income-mapping-form {
+    gap: 0.45rem;
+}
+.income-mapping-form .receiving-review {
+    gap: 0.3rem 0.45rem;
+}
+.income-mapping-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+}
+@media (max-width: 520px) {
+    .income-mapping-fields {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.4rem;
+    }
+    .income-mapping-form.receiving-body {
+        padding: 0.65rem;
+    }
+}

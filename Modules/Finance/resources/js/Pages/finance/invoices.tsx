@@ -11,6 +11,7 @@ import {
     reviewTarget,
 } from '@/lib/configuration-review-target';
 import { InvoicesSection } from '../../Components/finance/InvoicesSection';
+import { OrderIncomeMappings } from '../../Components/finance/OrderIncomeMappings';
 
 export default function FinanceInvoices(props: FinancePageProps) {
     const base = financeBase(props);
@@ -20,6 +21,13 @@ export default function FinanceInvoices(props: FinancePageProps) {
     const { entity } = props;
     return (
         <FinanceFrame props={props}>
+            {props.data?.invoiceView === 'order-income-policies' && (
+                <OrderIncomeMappings
+                    key={entity.id}
+                    base={base}
+                    entity={entity.id}
+                />
+            )}
             {ctx && <InvoicesSection ctx={ctx} entity={entity} />}
             {ctx?.canManage && linkedReview?.entityId === entity.id && (
                 <FinancialConfigurationReview

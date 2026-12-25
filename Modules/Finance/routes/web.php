@@ -13,6 +13,7 @@ use Modules\Finance\Http\Controllers\InvoiceTaxConfigurationReviewController;
 use Modules\Finance\Http\Controllers\ManagementBalanceSheetController;
 use Modules\Finance\Http\Controllers\ManagementProfitAndLossController;
 use Modules\Finance\Http\Controllers\OrderDisputeReviewController;
+use Modules\Finance\Http\Controllers\OrderIncomeConfigurationController;
 use Modules\Finance\Http\Controllers\OrderReceiptReviewController;
 use Modules\Finance\Http\Controllers\PostedCashBridgeController;
 use Modules\Finance\Http\Controllers\PostedCashMovementsController;
@@ -29,6 +30,15 @@ Route::middleware(['auth', 'verified', 'org.member'])
     ->name('finance.')
     ->group(function (): void {
         Route::get('/', [FinanceController::class, 'index'])->middleware(EnsureFinanceRead::class)->name('index');
+        Route::prefix('order-income-policies')->middleware(EnsureFinanceRead::class)->name('order-income-policies.')->group(function (): void {
+            Route::get('/', [OrderIncomeConfigurationController::class, 'index'])->name('index');
+            Route::get('/orders', [OrderIncomeConfigurationController::class, 'orders'])->name('orders');
+            Route::get('/orders/{order}/options', [OrderIncomeConfigurationController::class, 'options'])->whereNumber('order')->name('options');
+            Route::post('/', [OrderIncomeConfigurationController::class, 'store'])->name('store');
+            Route::get('/{policy}/review', [OrderIncomeConfigurationController::class, 'review'])->whereNumber('policy')->name('review');
+            Route::post('/{policy}/decide', [OrderIncomeConfigurationController::class, 'decide'])->whereNumber('policy')->name('decide');
+            Route::post('/{policy}/revoke', [OrderIncomeConfigurationController::class, 'revoke'])->whereNumber('policy')->name('revoke');
+        });
         Route::get('/order-disputes', [OrderDisputeReviewController::class, 'index'])->name('order-disputes.index');
         Route::get('/order-disputes/orders', [OrderDisputeReviewController::class, 'orders'])->name('order-disputes.orders');
         Route::get('/order-disputes/orders/{order}/options', [OrderDisputeReviewController::class, 'options'])->whereNumber('order')->name('order-disputes.options');

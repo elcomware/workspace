@@ -9,9 +9,9 @@ use Modules\Sales\Models\SalesOrder;
 
 final class SalesAcceptedOrderChoices implements AcceptedOrderChoices
 {
-    public function options(int $organizationId, string $search): array
+    public function options(int $organizationId, string $search, ?int $sellerId = null, ?string $currency = null): array
     {
-        $query = $this->base($organizationId);
+        $query = $this->base($organizationId)->when($sellerId !== null, fn ($q) => $q->where('seller_id', $sellerId))->when($currency !== null, fn ($q) => $q->where('currency', $currency));
         if (trim($search) !== '') {
             $needle = '%'.strtr(mb_strtolower(trim($search)), ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
             $query->where(fn ($q) => $q->whereRaw("lower(reference) like ? escape '!'", [$needle])

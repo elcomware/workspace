@@ -3,6 +3,7 @@
 namespace Modules\Sales\Services\Contracts;
 
 use App\Contracts\Commerce\VerifiedEmailFingerprint;
+use App\Contracts\Sales\BuyerOrderProjection;
 use App\Contracts\Sales\BuyerOrderReads;
 use App\Contracts\Sales\BuyerOrderSummary;
 use App\Models\Organization;
@@ -17,6 +18,11 @@ use Modules\Sales\Services\DigitalOrderPin;
 final class SalesBuyerOrderReads implements BuyerOrderReads
 {
     public function forIntents(Organization $organization, User $buyer, array $intents): array
+    {
+        return array_values(array_map(static fn (BuyerOrderProjection $record): BuyerOrderSummary => $record->summary, $this->indexedForIntents($organization, $buyer, $intents)));
+    }
+
+    public function indexedForIntents(Organization $organization, User $buyer, array $intents): array
     {
         $fingerprint = VerifiedEmailFingerprint::for($buyer->email);
         if (Auth::guard('web')->id() !== $buyer->id || ! $buyer->hasVerifiedEmail() || $fingerprint === null || $intents === [] || count($intents) > 25) {
@@ -54,8 +60,8 @@ final class SalesBuyerOrderReads implements BuyerOrderReads
                 || $snapshot->minorUnits !== $intent->minorUnits || $snapshot->total !== $intent->total) {
                 continue;
             }
-            $result[] = new BuyerOrderSummary($snapshot->reference, $snapshot->titleEn, $snapshot->titleFr,
-                $snapshot->fulfilment, $snapshot->buyerAcceptedOn, $snapshot->currency, $snapshot->minorUnits, $snapshot->total);
+            $result[$id] = new BuyerOrderProjection($snapshot->lineId, new BuyerOrderSummary($snapshot->reference, $snapshot->titleEn, $snapshot->titleFr,
+                $snapshot->fulfilment, $snapshot->buyerAcceptedOn, $snapshot->currency, $snapshot->minorUnits, $snapshot->total));
         }
 
         return $result;
