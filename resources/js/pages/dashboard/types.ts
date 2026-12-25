@@ -117,6 +117,9 @@ export type PersonalItem = {
 };
 export type PersonalPage = {
     items: PersonalItem[];
+    agenda?: PersonalItem[];
+    agenda_month?: string;
+    month_counts?: { date: string; count: number }[];
     total: number;
     page: number;
     last_page: number;

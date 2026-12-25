@@ -51,7 +51,7 @@ type Receipt = {
 type Batch = { generation: number | null; items: Receipt[] };
 type Action = 'connect' | 'create' | 'disconnect';
 const states = {
-    disabled: 'Off',
+    disabled: 'Calendar sharing off',
     not_configured: 'Setup unavailable',
     disconnected: 'Not connected',
     connecting: 'Consent pending',
@@ -256,7 +256,20 @@ export function PersonalCalendarSharing({ calendar }: { calendar: Calendar }) {
         setConfirmation(null);
         setError(false);
     }, [calendar.base, calendar.available]);
-    if (!calendar.available) return null;
+    if (!calendar.available)
+        return (
+            <Panel
+                className="pw-calendar-connection"
+                title={t('Google Calendar')}
+            >
+                <strong className="pw-calendar-state">
+                    {t('Calendar unavailable')}
+                </strong>
+                <p className="pw-row-meta">
+                    {t('Calendar sharing needs setup by your administrator.')}
+                </p>
+            </Panel>
+        );
     const canConnect =
         connection !== null &&
         connection.calendar !== 'review_needed' &&
@@ -352,12 +365,10 @@ export function PersonalCalendarSharing({ calendar }: { calendar: Calendar }) {
             <Panel
                 className="pw-calendar-connection"
                 title={
-                    <span className="pw-small-row">
-                        <CalendarDays
-                            className="pw-calendar-icon"
-                            size={17}
-                            aria-hidden="true"
-                        />
+                    <>
+                        <span className="v-icon-tile is-sm" aria-hidden="true">
+                            <CalendarDays size={18} />
+                        </span>
                         {t('Google Calendar')}
                         <HelpTip
                             label={t('Google Calendar')}
@@ -367,7 +378,7 @@ export function PersonalCalendarSharing({ calendar }: { calendar: Calendar }) {
                                 'Calendar sharing is optional. Each occurrence must be confirmed separately.',
                             )}
                         </HelpTip>
-                    </span>
+                    </>
                 }
                 actions={
                     <Button
@@ -416,7 +427,7 @@ export function PersonalCalendarSharing({ calendar }: { calendar: Calendar }) {
                             {canConnect && (
                                 <Button
                                     size="sm"
-                                    variant="primary"
+                                    variant="secondary"
                                     onClick={() => chooseAction('connect')}
                                 >
                                     {t(label('connect'))}
@@ -425,7 +436,7 @@ export function PersonalCalendarSharing({ calendar }: { calendar: Calendar }) {
                             {canCreate && (
                                 <Button
                                     size="sm"
-                                    variant="primary"
+                                    variant="secondary"
                                     onClick={() => chooseAction('create')}
                                 >
                                     {t(label('create'))}
@@ -442,6 +453,36 @@ export function PersonalCalendarSharing({ calendar }: { calendar: Calendar }) {
                         </div>
                     )}
                 </div>
+                {connection?.state === 'disabled' && (
+                    <p className="pw-row-meta">
+                        {t(
+                            'Calendar sharing is off. Ask your administrator to enable it.',
+                        )}
+                    </p>
+                )}
+                {connection?.state === 'not_configured' && (
+                    <p className="pw-row-meta">
+                        {t(
+                            'Calendar sharing needs setup by your administrator.',
+                        )}
+                    </p>
+                )}
+                {connection?.state === 'disconnected' &&
+                    connection.calendar !== 'review_needed' && (
+                        <p className="pw-row-meta">
+                            {t(
+                                'Connect Google Calendar to share individual tasks after confirmation.',
+                            )}
+                        </p>
+                    )}
+                {connection?.state === 'connected' &&
+                    connection.calendar === 'not_created' && (
+                        <p className="pw-row-meta">
+                            {t(
+                                'Create a private task calendar before sharing.',
+                            )}
+                        </p>
+                    )}
                 {connection?.calendar === 'review_needed' && (
                     <p className="pw-row-meta">
                         {t(

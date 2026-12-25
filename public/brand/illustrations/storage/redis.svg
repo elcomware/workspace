@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="front" x2="1" y2="1">
+      <stop stop-color="#db6052"/><stop offset="1" stop-color="#a2242c"/>
+    </linearGradient>
+    <linearGradient id="face" x2="1" y2="1">
+      <stop stop-color="#ffb09b"/><stop offset=".6" stop-color="#ec735b"/><stop offset="1" stop-color="#ba3535"/>
+    </linearGradient>
+    <g id="layer">
+      <path d="m7 0 25-10L57 0v10L32 22 7 10Z" fill="url(#front)" stroke="#88303a" stroke-width="1.15" stroke-linejoin="round"/>
+      <path d="m32 11 25-11v10L32 22Z" fill="#902732"/>
+      <path d="M7 0 32-10 57 0 32 11Z" fill="url(#face)" stroke="#963641" stroke-width="1"/>
+      <path d="m11 0 21 9 20-9" fill="none" stroke="#ffd4c0" stroke-opacity=".8"/>
+      <circle cx="14" cy="9" r="1.4" fill="#ffe4ab"/>
+      <path d="m19 10 9 4" stroke="#f7b0a1" stroke-width="1.4" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <ellipse cx="32" cy="57" rx="24" ry="4" fill="#562f35" opacity=".18"/>
+  <use href="#layer" y="37"/><use href="#layer" y="25"/><use href="#layer" y="13"/>
+  <path d="M31 5 22 15h8l-3 9 14-13h-9l3-6Z" fill="#fff0c5" stroke="#aa4535" stroke-width=".7" stroke-linejoin="round"/>
+</svg>
