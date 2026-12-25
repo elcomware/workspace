@@ -12,7 +12,7 @@
 
 | Check                                        | Command                                                                              | Real final output                                             |
 | -------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
-| Focused                                      | Catalogue PurchasePolicyTest, Sales SalesOrderTest, Media DigitalReleaseTest         | 21 passed, 189 assertions                                     |
+| Focused                                      | Catalogue PurchasePolicyTest, Sales SalesOrderTest, Media DigitalReleaseTest         | 22 passed, 205 assertions                                     |
 | Whole static                                 | vendor/bin/phpstan analyse --memory-limit=2G                                         | passed, errors 0                                              |
 | Whole PHP format                             | vendor/bin/pint --test                                                               | passed                                                        |
 | Whole frontend                               | npm run check                                                                        | 1308 files formatted; no warnings or lint errors in 551 files |
@@ -36,7 +36,7 @@ No forward schema changes or real data mutations. The rollback guard prevents de
 
 ## Speed
 
-The release picker is bounded to 25 reviewed metadata choices, server search and fixed debounce. It does not read bytes. Only selected release is revalidated. No public checkout or payment call; no added index or cache.
+The release picker is bounded to 25 reviewed metadata choices, server search and fixed debounce. It does not read bytes. Only selected release is revalidated; visibility is checked once per distinct release per policy page. No public checkout or payment call; no added index or cache.
 
 ## Questions and gaps
 

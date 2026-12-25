@@ -15,6 +15,7 @@ use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
+use Inertia\Testing\AssertableInertia;
 use Modules\Access\Actions\BootstrapOrganization;
 use Modules\Catalogue\Actions\PublishPurchasePolicy;
 use Modules\Catalogue\Actions\SaveOfferEntry;
@@ -219,4 +220,22 @@ it('rejects a hidden or changed release before approval when current scope or ex
     expect(fn () => $publish->handle($org, $actor, $offer, $draft->id))->toThrow(ValidationException::class);
     expect(fn () => $publish->handle($org, $actor, $offer, $draft->id))->toThrow(ValidationException::class);
     expect(OfferPurchasePolicy::query()->where('organization_id', $org->id)->where('status', 'approved')->count())->toBe(0);
+});
+
+it('checks visibility once per release on a policy page and hides restricted release metadata', function () {
+    [$org, $actor, $offer, $terms] = commercePolicyFixture('commerce-scope-view');
+    $release = new DigitalRelease(72, $org->id, 18, 22, 2, str_repeat('a', 64), 2048, 'application/pdf', 'Restricted label');
+    $directory = Mockery::mock(EligibleDigitalReleases::class);
+    $directory->shouldReceive('find')->with($org->id, 72)->twice()->andReturn($release);
+    app()->instance(EligibleDigitalReleases::class, $directory);
+    $choices = Mockery::mock(DigitalReleaseChoices::class);
+    $choices->shouldReceive('canSelect')->withArgs(fn ($user, $organization, $id) => $user->id === $actor->user_id && $organization->id === $org->id && $id === 72)->times(3)->andReturn(true, true, false);
+    app()->instance(DigitalReleaseChoices::class, $choices);
+    $draft = app(SavePurchasePolicyDraft::class)->handle($org, $actor, $offer, [...$terms, 'mode' => 'digital', 'fulfilment' => 'template', 'release_id' => 72], null);
+    app(PublishPurchasePolicy::class)->handle($org, $actor, $offer, $draft->id);
+    $this->withoutVite()->actingAs($actor->user)->get("/work/{$org->slug}/catalogue/offers/{$offer->id}/purchase-policy")->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('catalogue/purchase-policy')->where('selectedRelease', null)
+            ->missing('latest.terms.release')->missing('latest.terms.release_id')
+            ->missing('approved.terms.release')->missing('approved.terms.release_id'));
 });

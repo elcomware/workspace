@@ -33,9 +33,14 @@ final class PurchasePolicyController
         $approved = (clone $query)->where('status', 'approved')->latest('id')->first();
         $hash = PurchasePolicyTerms::publicationHash($offer);
 
-        $visibleTerms = function (OfferPurchasePolicy $policy) use ($organization, $actor): array {
+        // A single current visibility check per release, even when draft and approval share it.
+        $visibility = [];
+        $canSelect = function (int $releaseId) use ($organization, $actor, &$visibility): bool {
+            return $visibility[$releaseId] ??= $this->releases->canSelect($actor->user, $organization, $releaseId);
+        };
+        $visibleTerms = function (OfferPurchasePolicy $policy) use ($canSelect): array {
             $terms = Arr::except($policy->terms, ['release', 'capability', 'asset_id', 'asset_version_id']);
-            if (isset($terms['release_id']) && ! $this->releases->canSelect($actor->user, $organization, (int) $terms['release_id'])) {
+            if (isset($terms['release_id']) && ! $canSelect((int) $terms['release_id'])) {
                 unset($terms['release_id']);
             }
 
@@ -43,7 +48,7 @@ final class PurchasePolicyController
         };
         $selectedRelease = null;
         if ($latest !== null && isset($latest->terms['release_id'], $latest->terms['release'])
-            && $this->releases->canSelect($actor->user, $organization, (int) $latest->terms['release_id'])) {
+            && $canSelect((int) $latest->terms['release_id'])) {
             $selectedRelease = ['id' => (int) $latest->terms['release_id'], 'label' => (string) $latest->terms['release']['label'], 'revision' => (int) $latest->terms['release']['revision']];
         }
 
