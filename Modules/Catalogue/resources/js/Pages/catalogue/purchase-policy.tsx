@@ -13,6 +13,10 @@ import {
 import { HelpTip } from '@/components/design-system/HelpTip';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
+import {
+    PurchaseReleasePicker,
+    type ReleaseChoice,
+} from '@Modules/Catalogue/resources/js/Components/PurchaseReleasePicker';
 import '@Modules/Catalogue/resources/css/offers-premium.css';
 
 type Policy = {
@@ -23,11 +27,22 @@ type Policy = {
     terms: Record<string, string | number | null>;
 };
 
+type Capability = {
+    kind: 'premium' | 'generation';
+    key: string;
+    version: string;
+    label: string;
+    maxDurationDays: number | null;
+    formats: string[];
+};
+
 type Props = {
     organization: { slug: string; name: string };
     offer: { id: number; name: string; published: boolean };
     latest: Policy | null;
     approved: Policy | null;
+    selectedRelease: ReleaseChoice | null;
+    capabilities: Capability[];
     entities: {
         id: number;
         name: string;
@@ -52,8 +67,8 @@ const defaults = {
     scope_fr: '',
     effective_from: '',
     effective_to: '',
-    asset_id: '',
-    asset_version_id: '',
+    release_id: '',
+    capability_version: '',
     feature_key: '',
     duration_days: '',
     output_format: '',
@@ -67,6 +82,8 @@ export default function PurchasePolicy({
     latest,
     approved,
     entities,
+    selectedRelease,
+    capabilities,
 }: Props) {
     const { t, locale } = useT();
     const f = useFormat();
@@ -78,12 +95,28 @@ export default function PurchasePolicy({
     const values = Object.fromEntries(
         Object.entries(defaults).map(([key, fallback]) => [
             key,
-            String(latest?.terms[key] ?? fallback),
+            key === 'net' || key === 'tax_rate'
+                ? String(latest?.terms[key] ?? fallback)
+                      .replace(/(\.\d*?)0+$/, '$1')
+                      .replace(/\.$/, '')
+                : String(latest?.terms[key] ?? fallback),
         ]),
     ) as Terms;
     const form = useForm({ revision: latest?.id ?? null, terms: values });
     const approval = useForm({ revision: latest?.id ?? null });
     const terms = form.data.terms;
+    const capabilityChoices = capabilities.filter(
+        (item) => item.kind === terms.fulfilment,
+    );
+    const capability = capabilityChoices.find(
+        (item) =>
+            item.key === terms.feature_key &&
+            item.version === terms.capability_version,
+    );
+    const choiceKey = (item: Capability) =>
+        JSON.stringify([item.key, item.version]);
+    const fileDelivery =
+        terms.fulfilment === 'software' || terms.fulfilment === 'template';
     const set = (key: keyof Terms, value: string) =>
         form.setData('terms', { ...terms, [key]: value });
     const error = (key: keyof Terms) =>
@@ -217,6 +250,11 @@ export default function PurchasePolicy({
                                     form.setData('terms', {
                                         ...terms,
                                         mode: value,
+                                        release_id: '',
+                                        feature_key: '',
+                                        capability_version: '',
+                                        duration_days: '',
+                                        output_format: '',
                                         fulfilment:
                                             value === 'digital'
                                                 ? 'template'
@@ -233,6 +271,7 @@ export default function PurchasePolicy({
                                 {terms.mode === 'digital' && (
                                     <>
                                         <div className="offer-policy-field">
+                                            <span>{t('Digital delivery')}</span>
                                             <Combobox
                                                 label={t('Digital delivery')}
                                                 value={terms.fulfilment}
@@ -263,26 +302,122 @@ export default function PurchasePolicy({
                                                     },
                                                 ]}
                                                 onChange={(value) =>
-                                                    set('fulfilment', value)
+                                                    form.setData('terms', {
+                                                        ...terms,
+                                                        fulfilment: value,
+                                                        release_id: '',
+                                                        feature_key: '',
+                                                        capability_version: '',
+                                                        duration_days: '',
+                                                        output_format: '',
+                                                    })
                                                 }
                                             />
-                                            <small>
-                                                {t(
-                                                    'Digital purchases need verified fulfilment and payment setup.',
-                                                )}
-                                            </small>
                                         </div>
-                                        {terms.fulfilment === 'premium' &&
-                                            field(
-                                                'duration_days',
-                                                'Access days',
-                                                'number',
-                                            )}
-                                        {terms.fulfilment === 'generation' &&
-                                            field(
-                                                'output_format',
-                                                'Output format',
-                                            )}
+                                        {fileDelivery ? (
+                                            <PurchaseReleasePicker
+                                                target={target}
+                                                value={terms.release_id}
+                                                initial={selectedRelease}
+                                                onChange={(value) =>
+                                                    set('release_id', value)
+                                                }
+                                            />
+                                        ) : (
+                                            <div className="offer-policy-field">
+                                                <span className="offer-panel-title">
+                                                    {t('Digital capability')}
+                                                    <HelpTip
+                                                        label={t(
+                                                            'Digital capability',
+                                                        )}
+                                                        ariaLabel={t(
+                                                            'Digital capability',
+                                                        )}
+                                                    >
+                                                        {t(
+                                                            'Only registered, supported versions can be approved.',
+                                                        )}
+                                                    </HelpTip>
+                                                </span>
+                                                <Combobox
+                                                    label={t(
+                                                        'Digital capability',
+                                                    )}
+                                                    value={
+                                                        capability
+                                                            ? choiceKey(
+                                                                  capability,
+                                                              )
+                                                            : ''
+                                                    }
+                                                    options={capabilityChoices.map(
+                                                        (item) => ({
+                                                            value: choiceKey(
+                                                                item,
+                                                            ),
+                                                            label: `${item.label} · ${item.version}`,
+                                                        }),
+                                                    )}
+                                                    disabled={
+                                                        capabilityChoices.length ===
+                                                        0
+                                                    }
+                                                    placeholder={t(
+                                                        'No supported capability',
+                                                    )}
+                                                    onChange={(value) => {
+                                                        const selected =
+                                                            capabilityChoices.find(
+                                                                (item) =>
+                                                                    choiceKey(
+                                                                        item,
+                                                                    ) === value,
+                                                            );
+                                                        form.setData('terms', {
+                                                            ...terms,
+                                                            feature_key:
+                                                                selected?.key ??
+                                                                '',
+                                                            capability_version:
+                                                                selected?.version ??
+                                                                '',
+                                                            duration_days: '',
+                                                            output_format: '',
+                                                        });
+                                                    }}
+                                                />
+                                                {terms.fulfilment ===
+                                                    'premium' &&
+                                                    capability &&
+                                                    field(
+                                                        'duration_days',
+                                                        'Access days',
+                                                        'number',
+                                                    )}
+                                                {terms.fulfilment ===
+                                                    'generation' &&
+                                                    capability && (
+                                                        <Combobox
+                                                            label={t(
+                                                                'Output format',
+                                                            )}
+                                                            value={
+                                                                terms.output_format
+                                                            }
+                                                            options={
+                                                                capability.formats
+                                                            }
+                                                            onChange={(value) =>
+                                                                set(
+                                                                    'output_format',
+                                                                    value,
+                                                                )
+                                                            }
+                                                        />
+                                                    )}
+                                            </div>
+                                        )}
                                     </>
                                 )}
                                 <div className="offer-policy-field">
@@ -410,19 +545,30 @@ export default function PurchasePolicy({
                         </div>
                     </form>
                 </Panel>
-                <Panel className="offer-panel" title={t('Review and approve')}>
+                <Panel
+                    className="offer-panel offer-policy-review"
+                    title={t('Review and approve')}
+                >
                     <p>
                         {approved
                             ? `${modeLabel(approved.mode ?? 'enquiry')} · ${approved.current ? t('Approved') : t('Review required')}`
                             : modeLabel('enquiry')}
                     </p>
-                    {approved?.mode === 'fixed_request' && (
+                    {approved && approved.mode !== 'enquiry' && (
                         <p>
                             {t('Approved total')}:{' '}
                             {f.money(
                                 String(approved.terms.total),
                                 String(approved.terms.currency),
                                 Number(approved.terms.minor_units),
+                            )}
+                        </p>
+                    )}
+                    {(terms.mode === 'digital' ||
+                        approved?.mode === 'digital') && (
+                        <p>
+                            {t(
+                                'Commercial terms only. Online sales are not enabled.',
                             )}
                         </p>
                     )}
@@ -445,7 +591,10 @@ export default function PurchasePolicy({
                             disabled={
                                 form.isDirty ||
                                 latest?.status !== 'draft' ||
-                                terms.mode === 'digital' ||
+                                (terms.mode === 'digital' &&
+                                    (fileDelivery
+                                        ? !terms.release_id
+                                        : !capability)) ||
                                 (terms.mode !== 'enquiry' &&
                                     (!latest.current || !offer.published))
                             }
