@@ -12,4 +12,9 @@ return [
     // Explicit launch gate for signed-in digital order review and acceptance; no payment processing.
     'commerce_order_review' => env('WORKSPACE_COMMERCE_ORDER_REVIEW', false),
     'web_organization_creation' => in_array(env('APP_ENV', 'production'), ['local', 'testing'], true),
+    // Commerce mailbox proof is separate from public signup; no public route is wired in this foundation.
+    'commerce_guest_verification' => env('WORKSPACE_COMMERCE_GUEST_VERIFICATION', false),
+    'commerce_guest_registration' => env('WORKSPACE_COMMERCE_GUEST_REGISTRATION', false),
+    'commerce_guest_account_consent_version' => env('WORKSPACE_COMMERCE_GUEST_ACCOUNT_CONSENT_VERSION'),
+    'commerce_guest_sensitive_retention_minutes' => env('WORKSPACE_COMMERCE_GUEST_SENSITIVE_RETENTION_MINUTES', 0),
 ];
