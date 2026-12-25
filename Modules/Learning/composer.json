@@ -3,7 +3,8 @@
     "type": "laravel-module",
     "autoload": {
         "psr-4": {
-            "Modules\\Learning\\": "app/"
+            "Modules\\Learning\\": "app/",
+            "Modules\\Learning\\Database\\Seeders\\": "database/seeders/"
         }
     }
 }
