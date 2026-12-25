@@ -520,7 +520,13 @@ function Access({ projects }: { projects: Shared[] }) {
     );
 }
 
-export default function Home({ projects }: { projects: Shared[] }) {
+export default function Home({
+    projects,
+    commerceOrdersUrl,
+}: {
+    projects: Shared[];
+    commerceOrdersUrl?: string | null;
+}) {
     const { t, tc, locale } = useT();
     const formatter = useFormat();
     const user = usePage().props.auth.user;
@@ -586,6 +592,7 @@ export default function Home({ projects }: { projects: Shared[] }) {
     return (
         <ClientShell
             title={t('Client dashboard')}
+            commerceOrdersUrl={commerceOrdersUrl}
             projects={projects}
             project={target?.url}
             counts={{ files: target?.pending, support: target?.openTickets }}

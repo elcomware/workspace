@@ -170,7 +170,8 @@ function LegacyReports({
                 ).flatMap(([head, items]) => [
                     '## ' + head,
                     ...items.map(
-                        ([label, n]) => label + ' · ' + lineMoney(formatter, n),
+                        ([label, n]) =>
+                            t(label) + ' · ' + lineMoney(formatter, n),
                     ),
                 ]),
                 '## Project returns',

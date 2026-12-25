@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\Portal\Http\Controllers\CommerceCheckoutController;
 use Modules\Portal\Http\Controllers\PortalController;
 use Modules\Portal\Http\Controllers\PortalInvitationController;
 
@@ -29,6 +30,13 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('/portal/invitation', [PortalInvitationController::class, 'show'])->name('portal.invitation.show');
     Route::post('/portal/invitation', [PortalInvitationController::class, 'accept'])
         ->middleware('throttle:20,1')->name('portal.invitation.accept');
+});
+
+// Verified signed-in commerce buyers are distinct from project grants and staff.
+Route::middleware(['auth', 'verified'])->prefix('/portal/commerce')->name('portal.commerce.')->group(function (): void {
+    Route::get('/review/{offer}', [CommerceCheckoutController::class, 'show'])->where('offer', '[a-zA-Z0-9-]{1,48}')->name('review');
+    Route::post('/review', [CommerceCheckoutController::class, 'accept'])->middleware('throttle:10,1')->block(10, 10)->name('accept');
+    Route::get('/orders', [CommerceCheckoutController::class, 'orders'])->name('orders');
 });
 
 // External client portal (requires active PortalAccess grant, NOT org membership)

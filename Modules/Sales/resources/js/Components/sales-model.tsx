@@ -31,6 +31,11 @@ export type Lead = {
     stage: Stage;
     activities: Activity[];
     requestedOffers: { id: string; label: string; price: number }[];
+    fixedRequestOrder?: {
+        state: 'ready' | 'stale' | 'closed' | 'linked';
+        order_id: number | null;
+        reference: string | null;
+    };
     fixedRequest?: {
         offer_code: string;
         title_en: string;
@@ -111,7 +116,12 @@ export type SalesProps = {
     leads: Lead[];
     quotes: Quote[];
     contacts: ContactRow[];
-    accounts: { id: number; name: string; contacts_count: number }[];
+    accounts: {
+        id: number;
+        name: string;
+        contacts_count: number;
+        status?: string;
+    }[];
     offers: OfferOption[];
     members: Member[];
     documentContact: {

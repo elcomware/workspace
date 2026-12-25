@@ -9,5 +9,9 @@ return [
     // Server-side admission stays closed outside local development and testing.
     // Fortify's named routes remain registered for cache/build/Wayfinder parity.
     'public_registration' => in_array(env('APP_ENV', 'production'), ['local', 'testing'], true),
+    // Explicit launch gate for signed-in digital order review and acceptance; no payment processing.
+    'commerce_order_review' => env('WORKSPACE_COMMERCE_ORDER_REVIEW', false),
     'web_organization_creation' => in_array(env('APP_ENV', 'production'), ['local', 'testing'], true),
+    // Commerce mailbox proof is separate from public signup; no public route is wired in this foundation.
+    'commerce_guest_verification' => env('WORKSPACE_COMMERCE_GUEST_VERIFICATION', false),
 ];
