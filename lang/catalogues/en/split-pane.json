@@ -1,0 +1,7 @@
+{
+    ":pane :size percent": ":pane :size percent",
+    ":pane hidden": ":pane hidden",
+    "Hide :pane": "Hide :pane",
+    "Resize :start and :end": "Resize :start and :end",
+    "Show :pane": "Show :pane"
+}

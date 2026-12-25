@@ -1,6 +1,7 @@
 import { useT } from '@/lib/i18n';
 import { Link, router, usePage } from '@inertiajs/react';
 import {
+    ArrowLeft,
     Bell,
     ChevronDown,
     Globe,
@@ -15,13 +16,24 @@ import {
     Sun,
     X,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+    Fragment,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+    type ReactNode,
+} from 'react';
 import { setQuickAppearance, useAppearance } from '@/hooks/use-appearance';
 import { Button } from '@/components/design-system/Button';
 import { update as updateLanguage } from '@/routes/language';
 import { logout } from '@/routes';
 import type { BreadcrumbItem } from '@/types';
 import type { WorkspaceNavigation } from './navigation';
+import {
+    buildWorkspaceTrail,
+    locateWorkspaceHref as locate,
+} from './navigation-context';
 import { slotUrl } from '@/lib/media-slots';
 
 type Props = {
@@ -38,35 +50,6 @@ function initials(name: string): string {
         .map((part) => part[0] ?? '')
         .join('')
         .toUpperCase();
-}
-
-/** Split an href or page url into its path and its navigation selection. */
-function locate(href: string): { path: string; view: string } {
-    const [path, query = ''] = href.split('#')[0].split('?');
-    const params = new URLSearchParams(query);
-    // Calendar is a view of My work, not another sidebar destination.
-    if (/^\/work\/[^/]+\/my-work\/calendar$/.test(path)) {
-        return { path: '/dashboard', view: 'mine' };
-    }
-    // Match AccessIndex: only the legacy units view overrides Settings tabs.
-    // Other workspaces may use tab as a local view, not a canonical peer.
-    if (/^\/work\/[^/]+\/access$/.test(path)) {
-        const tab = params.get('tab');
-        return {
-            path,
-            view:
-                params.get('view') === 'units'
-                    ? 'units'
-                    : tab === 'access' || tab === 'permissions'
-                      ? tab
-                      : '',
-        };
-    }
-    // Finance sections are sidebar peers; report view is a local subview.
-    if (/^\/work\/[^/]+\/finance$/.test(path)) {
-        return { path, view: params.get('section') ?? '' };
-    }
-    return { path, view: params.get('view') ?? params.get('section') ?? '' };
 }
 
 export function WorkspaceShell({
@@ -99,7 +82,10 @@ export function WorkspaceShell({
     const flatItems = useMemo(
         () =>
             sections.flatMap((section) =>
-                section.links.map((item) => ({
+                [
+                    ...(section.landing ? [section.landing] : []),
+                    ...section.links,
+                ].map((item) => ({
                     ...item,
                     group: section.name,
                 })),
@@ -223,8 +209,43 @@ export function WorkspaceShell({
 
     const title =
         current?.label ??
-        breadcrumbs[breadcrumbs.length - 1]?.title ??
+        (breadcrumbs[breadcrumbs.length - 1]?.title
+            ? t(breadcrumbs[breadcrumbs.length - 1].title)
+            : undefined) ??
         (here.path.startsWith('/settings/') ? t('My account') : model.label);
+
+    const landing = sections.find(
+        (section) => section.name === current?.group,
+    )?.landing;
+    const parent =
+        landing && landing.key !== current?.key
+            ? { title: landing.label, href: landing.href }
+            : undefined;
+    const supplied =
+        model.contextTrail ??
+        breadcrumbs.map((item) => ({
+            title: t(item.title),
+            href:
+                typeof item.href === 'string'
+                    ? item.href
+                    : item.href.method === 'get'
+                      ? item.href.url
+                      : undefined,
+        }));
+    const trail = buildWorkspaceTrail(
+        { title: model.label, href: model.home },
+        title,
+        parent,
+        supplied,
+        model.organizationSlug,
+    );
+    const immediateParent =
+        trail.length > 2 ? trail[trail.length - 2] : undefined;
+    const mobileReturn =
+        immediateParent?.href &&
+        (current?.key === 'my-tasks' ||
+            current?.key === 'my-objectives' ||
+            (!model.contextTrail && supplied.length > 1));
 
     const userName = auth.user?.name ?? t('User');
     const userRole = model.role;
@@ -308,15 +329,63 @@ export function WorkspaceShell({
                         })}
                     >
                         {sections.map(
-                            ({ name, links, icon: GroupIcon, tone }, index) => {
+                            (
+                                { name, links, landing, icon: GroupIcon, tone },
+                                index,
+                            ) => {
                                 const visible = expanded === name || !name;
                                 return (
                                     <div
-                                        key={name || 'home'}
+                                        key={name || 'home-' + index}
                                         className="ws-group"
                                         data-grouped={Boolean(name)}
+                                        data-landing={Boolean(landing)}
                                     >
-                                        {name && (
+                                        {landing ? (
+                                            <div className="ws-group-landing">
+                                                <Link
+                                                    href={landing.href}
+                                                    aria-label={landing.label}
+                                                    aria-current={
+                                                        current?.key ===
+                                                        landing.key
+                                                            ? 'page'
+                                                            : undefined
+                                                    }
+                                                    data-tip={
+                                                        compact
+                                                            ? landing.label
+                                                            : undefined
+                                                    }
+                                                    onClick={() => {
+                                                        setExpanded(name);
+                                                        setOpen(false);
+                                                    }}
+                                                >
+                                                    <landing.icon size={17} />
+                                                    <span>{landing.label}</span>
+                                                </Link>
+                                                <button
+                                                    type="button"
+                                                    className="ws-group-toggle ws-group-disclosure"
+                                                    aria-label={`${t(visible ? 'Collapse navigation' : 'Expand navigation')}: ${name}`}
+                                                    aria-controls={
+                                                        'ws-group-' + index
+                                                    }
+                                                    aria-expanded={visible}
+                                                    onClick={() =>
+                                                        setExpanded(
+                                                            visible ? '' : name,
+                                                        )
+                                                    }
+                                                >
+                                                    <ChevronDown
+                                                        size={15}
+                                                        aria-hidden="true"
+                                                    />
+                                                </button>
+                                            </div>
+                                        ) : name ? (
                                             <button
                                                 type="button"
                                                 className="ws-group-toggle"
@@ -356,7 +425,7 @@ export function WorkspaceShell({
                                                     aria-hidden="true"
                                                 />
                                             </button>
-                                        )}
+                                        ) : null}
                                         <div
                                             id={'ws-group-' + index}
                                             className={
@@ -435,11 +504,42 @@ export function WorkspaceShell({
                         >
                             <Menu />
                         </button>
-                        <div className="ws-crumb">
-                            <Link href={model.home}>{model.label}</Link>
-                            <span>/</span>
-                            <strong>{title}</strong>
-                        </div>
+                        <nav
+                            className="ws-crumb"
+                            aria-label={t('Breadcrumbs')}
+                            data-nested={trail.length > 2}
+                        >
+                            {trail.map((crumb, index) => (
+                                <Fragment key={index}>
+                                    {index > 0 && (
+                                        <span
+                                            aria-hidden="true"
+                                            data-parent={
+                                                index === trail.length - 1 ||
+                                                undefined
+                                            }
+                                        >
+                                            /
+                                        </span>
+                                    )}
+                                    {crumb.href ? (
+                                        <Link
+                                            href={crumb.href}
+                                            data-parent={
+                                                index === trail.length - 2 ||
+                                                undefined
+                                            }
+                                        >
+                                            {crumb.title}
+                                        </Link>
+                                    ) : (
+                                        <strong aria-current="page">
+                                            {crumb.title}
+                                        </strong>
+                                    )}
+                                </Fragment>
+                            ))}
+                        </nav>
                         <div
                             className="ws-search"
                             onBlur={(event) => {
@@ -754,11 +854,28 @@ export function WorkspaceShell({
                         </div>
                     </header>
                     <main className="ws-canvas" tabIndex={-1}>
-                        {current && !current.ownHeading && (
-                            <div className="ws-heading">
-                                <h1>{current.heading ?? current.label}</h1>
-                            </div>
+                        {mobileReturn && immediateParent?.href && (
+                            <nav
+                                className="ws-mobile-return"
+                                aria-label={t('Breadcrumbs')}
+                            >
+                                <Link href={immediateParent.href}>
+                                    <ArrowLeft size={15} aria-hidden="true" />
+                                    {immediateParent.title}
+                                </Link>
+                                <span aria-hidden="true">/</span>
+                                <strong aria-current="page">
+                                    {trail.at(-1)?.title}
+                                </strong>
+                            </nav>
                         )}
+                        {current &&
+                            !current.ownHeading &&
+                            !model.contextTrail && (
+                                <div className="ws-heading">
+                                    <h1>{current.heading ?? current.label}</h1>
+                                </div>
+                            )}
                         {children}
                     </main>
                 </div>

@@ -34,6 +34,7 @@
 @import './design-system/finish.css';
 @import './design-system/shell-refine.css';
 @import './design-system/primitives.css';
+@import './design-system/dialog-standard.css';
 
 @source '../views';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';

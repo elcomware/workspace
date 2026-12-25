@@ -160,6 +160,21 @@ it('serves a private calendar view with civil windows and no private notes', fun
             ->where('entries.0.occurrenceVersion', 1)
             ->where('googleCalendarAvailable', true)
             ->missing('entries.0.notes')->etc());
+    $other = User::factory()->create();
+    $otherMember = Membership::create(['organization_id' => $org->id, 'user_id' => $other->id, 'status' => 'active']);
+    app(PersonalTodos::class)->create($org, $otherMember, 'Other member task', null, new RecurrenceRule('2027-02-05', 'once'), 'UTC');
+    app(PersonalTodos::class)->create($org, $owner, 'Tomorrow', null, new RecurrenceRule('2027-02-06', 'once'), 'UTC');
+    $day = $this->get($url.'?anchor=2027-02-05&view=day')->assertOk()->inertiaProps();
+    expect($day['first'])->toBe('2027-02-05')
+        ->and($day['last'])->toBe('2027-02-05')
+        ->and($day['previous'])->toBe('2027-02-04')
+        ->and($day['next'])->toBe('2027-02-06')
+        ->and(array_column($day['entries'], 'title'))->toBe(['Prepare workshop'])
+        ->and($day['entries'][0]['timezone'])->toBe('Asia/Kathmandu')
+        ->and($day['entries'][0]['startUtc'])->toBe('2027-02-04T18:30:00+00:00')
+        ->and($day['entries'][0]['endUtc'])->toBe('2027-02-04T19:30:00+00:00');
+    $this->get($url.'?view=day&anchor=1900-01-01')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('previous', null)->where('first', '1900-01-01')->where('last', '1900-01-01')->etc());
+    $this->get($url.'?view=day&anchor=2100-12-31')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('next', null)->where('first', '2100-12-31')->where('last', '2100-12-31')->etc());
     $this->get($url.'?anchor=2027-02-30')->assertUnprocessable();
     $this->get($url.'?anchor[]=2027-02-01')->assertUnprocessable();
     $this->get($url.'?view=bad')->assertUnprocessable();
@@ -189,6 +204,7 @@ it('rejects cross-view, cross-member, tampered and expired opaque calendar token
     expect($next['entries'])->toHaveCount(2)->and($next['nextPageToken'])->toBeNull()
         ->and(array_intersect(array_column($head['entries'], 'key'), array_column($next['entries'], 'key')))->toBe([]);
     $this->get(str_replace('view=month', 'view=week', $url).'&cursor='.$token)->assertUnprocessable();
+    $this->get(str_replace('view=month', 'view=day', $url).'&cursor='.$token)->assertUnprocessable();
     $this->get(str_replace('2027-02-01', '2027-02-02', $url).'&cursor='.$token)->assertUnprocessable();
     $this->get($url.'&cursor='.$token.'x')->assertUnprocessable();
     $this->actingAs($other)->get($url.'&cursor='.$token)->assertUnprocessable();

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/design-system/Button';
+import { NativeModalFrame } from '@/components/design-system/NativeModalFrame';
 import { DateField } from '@/components/design-system/DateField';
 import { HelpTip } from '@/components/design-system/HelpTip';
 import { Panel } from '@/components/design-system/Panel';
@@ -584,78 +585,70 @@ export function ReviewsSection({
             />
 
             {modalOpen && (
-                <div className="dir-modal-wrap">
-                    <button
-                        type="button"
-                        className="dir-backdrop"
-                        aria-label={t('Close')}
-                        onClick={() => setModalOpen(false)}
-                    />
-                    <div
-                        className="dir-dialog"
-                        role="dialog"
-                        aria-modal="true"
-                        aria-label={t('Schedule strategy review')}
-                    >
-                        <header className="dir-dialog-head">
-                            <h2>{t('Schedule strategy review')}</h2>
-                            <Button
-                                variant="icon"
-                                size="sm"
-                                aria-label={t('Close')}
-                                onClick={() => setModalOpen(false)}
-                            >
-                                <X size={15} />
-                            </Button>
-                        </header>
-                        <form className="dir-form" onSubmit={createReview}>
+                <NativeModalFrame
+                    className="dir-dialog"
+                    aria-label={t('Schedule strategy review')}
+                    onRequestClose={() => setModalOpen(false)}
+                >
+                    <header className="dir-dialog-head">
+                        <h2 className="ew-modal-title">
+                            <CalendarCheck2 size={18} aria-hidden />
+                            {t('Schedule strategy review')}
+                        </h2>
+                        <Button
+                            variant="icon"
+                            size="sm"
+                            aria-label={t('Close')}
+                            onClick={() => setModalOpen(false)}
+                        >
+                            <X size={15} />
+                        </Button>
+                    </header>
+                    <form className="dir-form" onSubmit={createReview}>
+                        <label className="dir-field">
+                            {t('Title')}
+                            <input
+                                className="dir-input"
+                                required
+                                value={title}
+                                onChange={(e) => setTitle(e.target.value)}
+                            />
+                        </label>
+                        <div className="dir-form-row">
                             <label className="dir-field">
-                                {t('Title')}
+                                {t('Quarter')}
                                 <input
                                     className="dir-input"
                                     required
-                                    value={title}
-                                    onChange={(e) => setTitle(e.target.value)}
+                                    value={quarter}
+                                    onChange={(e) => setQuarter(e.target.value)}
                                 />
                             </label>
-                            <div className="dir-form-row">
-                                <label className="dir-field">
-                                    {t('Quarter')}
-                                    <input
-                                        className="dir-input"
-                                        required
-                                        value={quarter}
-                                        onChange={(e) =>
-                                            setQuarter(e.target.value)
-                                        }
-                                    />
-                                </label>
-                                <label className="dir-field">
-                                    {t('Scheduled date')}
-                                    <DateField
-                                        value={scheduledOn}
-                                        onChange={setScheduledOn}
-                                        required
-                                    />
-                                </label>
-                            </div>
-                            <p className="dir-muted">
-                                {t(
-                                    ':count current at-risk objectives and indicators will be added to the agenda automatically.',
-                                    { count: data.suggestedAgenda.length },
-                                )}
-                            </p>
-                            <footer className="dir-dialog-foot">
-                                <Button onClick={() => setModalOpen(false)}>
-                                    {t('Cancel')}
-                                </Button>
-                                <Button type="submit" variant="primary">
-                                    {t('Create review')}
-                                </Button>
-                            </footer>
-                        </form>
-                    </div>
-                </div>
+                            <label className="dir-field">
+                                {t('Scheduled date')}
+                                <DateField
+                                    value={scheduledOn}
+                                    onChange={setScheduledOn}
+                                    required
+                                />
+                            </label>
+                        </div>
+                        <p className="dir-muted">
+                            {t(
+                                ':count current at-risk objectives and indicators will be added to the agenda automatically.',
+                                { count: data.suggestedAgenda.length },
+                            )}
+                        </p>
+                        <footer className="dir-dialog-foot">
+                            <Button onClick={() => setModalOpen(false)}>
+                                {t('Cancel')}
+                            </Button>
+                            <Button type="submit" variant="primary">
+                                {t('Create review')}
+                            </Button>
+                        </footer>
+                    </form>
+                </NativeModalFrame>
             )}
         </div>
     );

@@ -4,7 +4,9 @@ namespace App\Http\Middleware;
 
 use App\Contracts\Access\AccessControl;
 use App\Contracts\Access\MembershipRoles;
+use App\Contracts\Access\ReviewScopeDirectory;
 use App\Contracts\Communications\InboxSummary;
+use App\Contracts\People\ReviewStaffDirectory;
 use App\Contracts\Support\ServiceDesk;
 use App\Models\Organization;
 use App\Support\PeopleDirectory;
@@ -59,6 +61,8 @@ class HandleInertiaRequests extends Middleware
         $organizations = [];
         $currentOrganization = null;
         $permissions = [];
+        $navigationMembership = null;
+        $canManageStrategyInNavigation = false;
         $canManagePeopleInNavigation = false;
         $canAssignTasksInNavigation = false;
         $canManageControlsInNavigation = false;
@@ -87,10 +91,16 @@ class HandleInertiaRequests extends Middleware
                 ->all();
 
             $routeOrg = $request->route('organization');
+            // My Work is scoped by an authorised query organisation, unlike
+            // the unscoped dashboard overview. Match the controller's selection.
+            if (! $routeOrg instanceof Organization && $request->routeIs('dashboard') && $request->query('view') === 'mine' && is_string($selected = $request->query('organization'))) {
+                $routeOrg = $authorizedOrganizations->firstWhere('slug', $selected);
+            }
             if ($routeOrg instanceof Organization) {
                 $access = app(AccessControl::class);
                 $membership = $access->activeMembership($user, $routeOrg);
                 if ($membership) {
+                    $navigationMembership = $membership;
                     $currentOrganization = [
                         'id' => $routeOrg->id,
                         'name' => $routeOrg->name,
@@ -113,9 +123,11 @@ class HandleInertiaRequests extends Middleware
             if ($currentOrganization === null && ($default = $authorizedOrganizations->first()) instanceof Organization) {
                 $access = app(AccessControl::class);
                 $defaultMembership = $access->activeMembership($user, $default);
+                $navigationMembership = $defaultMembership;
                 $navigationPermissions = $defaultMembership ? $access->effectivePermissionCodes($defaultMembership) : [];
             }
             $canManageControlsInNavigation = in_array('access.manage', $navigationPermissions, true);
+            $canManageStrategyInNavigation = $canManageControlsInNavigation || in_array('strategy.manage', $navigationPermissions, true);
             $canManageEntitiesInNavigation = $canManageControlsInNavigation || in_array('entities.manage', $navigationPermissions, true);
             $canManageClientSpacesInNavigation = $canManageControlsInNavigation || in_array('portal.manage', $navigationPermissions, true);
             $canReadFinanceInNavigation = $canManageControlsInNavigation || in_array('finance.manage', $navigationPermissions, true);
@@ -165,6 +177,13 @@ class HandleInertiaRequests extends Middleware
                     'canManageClientSpaces' => $canManageClientSpacesInNavigation,
                     'canReadFinance' => $canReadFinanceInNavigation,
                     'canViewProcessHealth' => $canViewProcessHealthInNavigation,
+                    // Deferred presentation-only visibility. Scope-based leads
+                    // use existing bounded neutral contracts, never a full roster.
+                    'canOverseeContributions' => fn (): bool => $canManageStrategyInNavigation || ($navigationMembership !== null && (
+                        app(ReviewScopeDirectory::class)->ledIds($navigationMembership->organization_id, $navigationMembership->id, 'unit') !== []
+                        || app(ReviewScopeDirectory::class)->ledIds($navigationMembership->organization_id, $navigationMembership->id, 'team') !== []
+                        || app(ReviewStaffDirectory::class)->managedEmployeeIds($navigationMembership->organization_id, $navigationMembership->id, now()->toDateString()) !== []
+                    )),
                 ],
                 'role' => $role,
                 'unread' => $unread,

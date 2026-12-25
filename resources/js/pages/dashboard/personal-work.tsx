@@ -25,6 +25,7 @@ import { toast } from 'sonner';
 import { MyWork } from './my-work';
 import { Assignments } from './role-desk';
 import { PersonalForm, personalRequest } from './personal-work-form';
+import { calendarOrigin, calendarUrl } from './calendar-logic';
 import {
     PersonalCalendarSharing,
     CalendarTaskAction,
@@ -168,7 +169,11 @@ function PersonalAgenda({
                     <Link
                         className="v-button v-secondary v-size-sm"
                         href={
-                            calendarHref + '?view=month&anchor=' + month + '-01'
+                            calendarHref +
+                            (calendarHref.includes('?') ? '&' : '?') +
+                            'view=month&anchor=' +
+                            month +
+                            '-01'
                         }
                     >
                         <ChevronRight size={14} aria-hidden="true" />
@@ -245,7 +250,10 @@ function PersonalAgenda({
                                 }
                                 aria-label={label}
                                 href={
-                                    calendarHref + '?view=agenda&anchor=' + day
+                                    calendarHref +
+                                    (calendarHref.includes('?') ? '&' : '?') +
+                                    'view=agenda&anchor=' +
+                                    day
                                 }
                             >
                                 {contents}
@@ -297,8 +305,10 @@ export function PersonalWork({
     };
     const base =
         '/work/' + panel.organization.slug + '/delivery/personal-todos';
-    const calendarHref =
-        '/work/' + panel.organization.slug + '/my-work/calendar';
+    const calendarHref = calendarUrl(
+        '/work/' + panel.organization.slug + '/my-work/calendar',
+        calendarOrigin(params),
+    );
     const openItems = page.items.filter(
         (row) => row.status !== 'done' && row.status !== 'skipped',
     );
@@ -462,26 +472,6 @@ export function PersonalWork({
     return (
         <div className="pw-work" data-workspace="delivery">
             <div className="pw-toolbar pw-page-actions">
-                <Link
-                    className="v-button v-secondary v-size-md"
-                    href={calendarHref}
-                >
-                    <CalendarDays size={16} />
-                    {t('Calendar')}
-                </Link>
-                {tab === 'personal' && (
-                    <Link
-                        href={
-                            '/work/' +
-                            panel.organization.slug +
-                            '/strategy/contributions?view=mine'
-                        }
-                        className="v-button v-secondary v-size-md"
-                    >
-                        <Target size={16} />
-                        {t('My objectives')}
-                    </Link>
-                )}
                 {tab === 'personal' && (
                     <Button variant="primary" onClick={() => setForm('new')}>
                         <Plus size={16} />

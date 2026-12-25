@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
     BookOpenText,
     ChevronLeft,
@@ -69,30 +69,127 @@ const localeLabels = {
     missing: 'Translation pending',
 } as const;
 
+type RegisterContext = {
+    query: string;
+    kind: string;
+    visibility: string;
+    language: string;
+    gallery: boolean;
+    page: number;
+    pageSize: number;
+    selectedId: string | null;
+    previewLang: Lang;
+};
+function readRegisterContext(key: string, primary: Lang): RegisterContext {
+    const defaults: RegisterContext = {
+        query: '',
+        kind: 'all',
+        visibility: 'all',
+        language: 'all',
+        gallery: false,
+        page: 1,
+        pageSize: 12,
+        selectedId: null,
+        previewLang: primary,
+    };
+    try {
+        const value = JSON.parse(sessionStorage.getItem(key) || 'null');
+        if (!value || typeof value !== 'object') return defaults;
+        return {
+            query:
+                typeof value.query === 'string'
+                    ? value.query.slice(0, 500)
+                    : '',
+            kind: ['all', ...typeChoices].includes(value.kind)
+                ? value.kind
+                : 'all',
+            visibility: ['all', 'live', 'draft'].includes(value.visibility)
+                ? value.visibility
+                : 'all',
+            language: ['all', ...CMS_LANGUAGES].includes(value.language)
+                ? value.language
+                : 'all',
+            gallery: value.gallery === true,
+            page:
+                Number.isInteger(value.page) && value.page > 0 ? value.page : 1,
+            pageSize: [12, 24, 48].includes(value.pageSize)
+                ? value.pageSize
+                : 12,
+            selectedId:
+                typeof value.selectedId === 'string' ? value.selectedId : null,
+            previewLang: CMS_LANGUAGES.includes(value.previewLang)
+                ? value.previewLang
+                : primary,
+        };
+    } catch {
+        return defaults;
+    }
+}
+
 export function CmsRegister({
     entries,
     member,
+    scope,
     go,
     liveUrl,
     homeUrl,
     canManage,
 }: Pick<CmsProps, 'entries' | 'member' | 'go' | 'liveUrl' | 'homeUrl'> & {
     canManage: boolean;
+    scope: string;
 }) {
     const { t, locale } = useT();
     const format = useFormat();
     const primary: Lang = locale === 'fr' ? 'fr' : 'en';
-    const [query, setQuery] = useState('');
-    const [kind, setKind] = useState('all');
-    const [visibility, setVisibility] = useState('all');
-    const [language, setLanguage] = useState('all');
-    const [gallery, setGallery] = useState(false);
-    const [page, setPage] = useState(1);
-    const [pageSize, setPageSize] = useState(12);
-    const [selectedId, setSelectedId] = useState<string | null>(null);
-    const [previewLang, setPreviewLang] = useState<Lang>(primary);
+    const contextKey = 'cms-register-v1-' + scope + '-' + member;
+    const [initial] = useState(() => readRegisterContext(contextKey, primary));
+    const [query, setQuery] = useState(initial.query);
+    const [kind, setKind] = useState(initial.kind);
+    const [visibility, setVisibility] = useState(initial.visibility);
+    const [language, setLanguage] = useState(initial.language);
+    const [gallery, setGallery] = useState(initial.gallery);
+    const [page, setPage] = useState(initial.page);
+    const [pageSize, setPageSize] = useState(initial.pageSize);
+    const [selectedId, setSelectedId] = useState<string | null>(
+        initial.selectedId,
+    );
+    const [previewLang, setPreviewLang] = useState<Lang>(initial.previewLang);
+    const saveContext = (selection = selectedId) => {
+        try {
+            sessionStorage.setItem(
+                contextKey,
+                JSON.stringify({
+                    query,
+                    kind,
+                    visibility,
+                    language,
+                    gallery,
+                    page,
+                    pageSize,
+                    selectedId: selection,
+                    previewLang,
+                }),
+            );
+        } catch {
+            // Browsing still works with storage unavailable.
+        }
+    };
+    useEffect(() => {
+        saveContext();
+    });
+    const openRecord = (id: string) => {
+        saveContext(id);
+        go('cms', id);
+    };
     const inspector = useRef<HTMLElement>(null);
     const all = entries.filter((entry) => entry.kind !== 'offer');
+    // Publication revisions and public availability are not the same: a
+    // disabled locale or an ambiguous public route has no live destination.
+    const isPublic = (entry: Entry) =>
+        CMS_LANGUAGES.some((lang) => {
+            const href = liveUrl(entry, lang);
+            return Boolean(href && href !== '#');
+        });
     const filtered = all.filter((entry) => {
         const text = [
             t(names[entry.kind]),
@@ -108,7 +205,7 @@ export function CmsRegister({
             matchesType(entry.kind, kind) &&
             (visibility === 'all' ||
                 (visibility === 'live'
-                    ? Boolean(entry.published)
+                    ? isPublic(entry)
                     : status(entry) !== 'Published')) &&
             (language === 'all' ||
                 CMS_LANGUAGES.some(
@@ -130,14 +227,11 @@ export function CmsRegister({
         visible.find((entry) => entry.id === selectedId) ?? visible[0];
     const displayedLanguage =
         CMS_LANGUAGES.find((lang) => lang === language) ?? primary;
-    const preview =
-        selected?.published && cmsCopyPresent(selected.published[previewLang])
-            ? selected.published
-            : selected?.draft;
+    const previewUrl = selected ? liveUrl(selected, previewLang) : '';
     const isLive = Boolean(
-        selected?.published && cmsCopyPresent(selected.published[previewLang]),
+        selected?.published && previewUrl && previewUrl !== '#',
     );
-    const previewUrl = selected && isLive ? liveUrl(selected, previewLang) : '';
+    const preview = isLive ? selected?.published : selected?.draft;
     function select(entry: Entry) {
         setSelectedId(entry.id);
         if (window.matchMedia('(max-width: 760px)').matches) {
@@ -194,11 +288,7 @@ export function CmsRegister({
                         label={t('Content language')}
                     />
                     <span className="cms-wb-status" data-status="published">
-                        <b>
-                            {format.number(
-                                all.filter((entry) => entry.published).length,
-                            )}
-                        </b>{' '}
+                        <b>{format.number(all.filter(isPublic).length)}</b>{' '}
                         {t('Live on site')}
                     </span>
                     <span className="cms-wb-status" data-status="draft">
@@ -218,7 +308,7 @@ export function CmsRegister({
                     </HelpTip>
                 </div>
                 <div className="cms-wb-register-tools">
-                    {homeUrl(primary) !== 'about:blank' && (
+                    {Boolean(homeUrl(primary)) && (
                         <a
                             className="v-button v-secondary v-size-sm"
                             href={homeUrl(primary)}
@@ -454,7 +544,7 @@ export function CmsRegister({
                                                 t('Open editor') + ' · ' + title
                                             }
                                             title={t('Open editor')}
-                                            onClick={() => go('cms', entry.id)}
+                                            onClick={() => openRecord(entry.id)}
                                         >
                                             <PencilLine size={16} />
                                         </Button>
@@ -590,7 +680,7 @@ export function CmsRegister({
                                             size="sm"
                                             variant="primary"
                                             onClick={() =>
-                                                go('cms', selected.id)
+                                                openRecord(selected.id)
                                             }
                                         >
                                             <PencilLine size={15} />

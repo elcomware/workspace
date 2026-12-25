@@ -239,3 +239,29 @@
 .pbx-photo:has(img + img) img:first-child:nth-last-child(odd) {
     grid-column: 1 / -1;
 }
+
+/* Published library documents keep their actual preview aspect ratio in both views. */
+.pbx-photo[data-document] img {
+    aspect-ratio: auto;
+    max-height: 34rem;
+    object-fit: contain;
+}
+
+.ew-edit-canvas
+    .pbx-section[data-editor-selected='true'][data-editor-label]::after {
+    content: attr(data-editor-label);
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    color: var(--ink);
+    background: var(--gold);
+    font-size: var(--fs-xs);
+    font-weight: 620;
+    padding: 0.15rem 0.45rem;
+    border-radius: 0 0 var(--r-sm) 0;
+    max-inline-size: 80%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: none;
+}

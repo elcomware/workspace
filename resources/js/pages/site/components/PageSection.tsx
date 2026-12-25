@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePage } from '@inertiajs/react';
 import { Glyph } from './Glyph';
 import { icons } from '../lib/icons';
@@ -10,7 +10,14 @@ import {
     type Layout,
     type PageBlock,
 } from '../lib/page-blocks';
-import { localDownload } from '../lib/resources';
+import { localDownload, downloads, downloadPath } from '../lib/resources';
+import {
+    matchesPreviewSender,
+    parseCanvasView,
+    parseCanvasSelection,
+    parsePreviewLayout,
+    type CanvasView,
+} from '../lib/canvas-bridge';
 import '@styles/site/pageBlocks.css';
 
 export type Article = {
@@ -23,10 +30,12 @@ export function Section({
     block,
     lang,
     allowCatalogueOffer = false,
+    canvas,
 }: {
     block: PageBlock;
     lang: Lang;
     allowCatalogueOffer?: boolean;
+    canvas?: CanvasView;
 }) {
     // Live CTA links resolve only against the current published tenant feed.
     const live = usePage<{ entries?: PublicEntry[] }>().props.entries;
@@ -51,7 +60,17 @@ export function Section({
             : undefined;
     const action =
         copy.action || en.action || (offer ? catalogueOfferAction(lang) : '');
-    const image = block.media?.[0]?.url || imageURL(block.image);
+    const documentId =
+        /^\/media\/slot\/site\.download\.([a-z-]+)\.(en|fr|ar)$/.exec(
+            block.href,
+        )?.[1];
+    const document =
+        kind === 'download' && documentId
+            ? downloads.find((item) => item.id === documentId)
+            : undefined;
+    const documentPreview = document ? downloadPath(document, lang, true) : '';
+    const image =
+        block.media?.[0]?.url || imageURL(block.image) || documentPreview;
     const service = offer?.service;
     const link = offerCode
         ? offer
@@ -82,6 +101,12 @@ export function Section({
             id={block.anchor || undefined}
             data-align={block.align}
             data-spacing={block.spacing}
+            data-editor-block={canvas ? block.id : undefined}
+            data-editor-selected={canvas?.selected === block.id || undefined}
+            data-editor-label={
+                canvas ? title || marker || undefined : undefined
+            }
+            tabIndex={canvas ? 0 : undefined}
             data-pbx="section"
             data-kind={kind}
             data-tone={tone}
@@ -141,7 +166,14 @@ export function Section({
                     )}
                 </div>
                 {image && (
-                    <figure className="pbx-photo">
+                    <figure
+                        className="pbx-photo"
+                        data-document={
+                            documentPreview && image === documentPreview
+                                ? true
+                                : undefined
+                        }
+                    >
                         {(block.media?.length
                             ? block.media
                             : [{ id: 0, url: image }]
@@ -161,43 +193,143 @@ export function Section({
 }
 
 // Only the builder's same-origin frame receives unsaved edits, never a public endpoint.
-export function usePreview(home = false) {
-    const [layout, setLayout] = useState<Layout>();
+export function useBuilderPreview(home = false) {
+    const [state, setState] = useState<{
+        layout?: Layout;
+        canvas?: CanvasView;
+    }>({});
+    const current = useRef<{ layout?: Layout; canvas?: CanvasView }>({});
     useEffect(() => {
         if (window.parent === window) return;
         const params = new URLSearchParams(location.search);
         const token = params.get('layout-preview');
         const slug = home ? '/' : params.get('slug');
-        if (!token || !slug) return;
+        if (!token || token.length > 128 || !slug) return;
         function receive(event: MessageEvent) {
             if (
-                event.origin !== location.origin ||
-                event.source !== window.parent ||
-                event.data?.layoutToken !== token
+                !matchesPreviewSender(
+                    event,
+                    window.parent,
+                    location.origin,
+                    token!,
+                )
             )
                 return;
-            const draft: Layout | undefined = event.data.layout;
-            if (draft && draft.slug === (home ? '/' : '/' + slug))
-                setLayout(draft);
+            const layout = parsePreviewLayout(
+                event.data.layout,
+                home ? '/' : '/' + slug,
+            );
+            if (!layout) return;
+            const canvas =
+                event.data.canvas === undefined
+                    ? undefined
+                    : parseCanvasView(
+                          event.data.canvas,
+                          layout.blocks.map((block) => block.id),
+                      );
+            if (canvas === null) return;
+            const next = { layout, canvas };
+            current.current = next;
+            setState(next);
         }
-        function preventNavigation(event: Event) {
+        function select(event: Event) {
+            const canvas = current.current.canvas;
+            if (canvas) {
+                if (
+                    event instanceof KeyboardEvent &&
+                    !['Enter', ' '].includes(event.key)
+                )
+                    return;
+                const closest =
+                    event.target instanceof Element
+                        ? event.target.closest<HTMLElement>(
+                              '[data-editor-block]',
+                          )
+                        : null;
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                const id = parseCanvasSelection(
+                    { canvasSelect: closest?.dataset.editorBlock },
+                    current.current.layout?.blocks.map((block) => block.id) ??
+                        [],
+                );
+                if (id)
+                    window.parent.postMessage(
+                        { layoutToken: token, canvasSelect: id },
+                        location.origin,
+                    );
+                return;
+            }
+            // Full preview retains the existing link/form navigation guard.
             if (
                 event.type === 'submit' ||
-                (event.target instanceof Element && event.target.closest('a'))
+                (event.type === 'click' &&
+                    event.target instanceof Element &&
+                    event.target.closest('a'))
             ) {
                 event.preventDefault();
                 event.stopImmediatePropagation();
             }
         }
         window.addEventListener('message', receive);
-        document.addEventListener('click', preventNavigation, true);
-        document.addEventListener('submit', preventNavigation, true);
+        document.addEventListener('click', select, true);
+        document.addEventListener('submit', select, true);
+        document.addEventListener('keydown', select, true);
         window.parent.postMessage({ layoutReady: token }, location.origin);
         return () => {
             window.removeEventListener('message', receive);
-            document.removeEventListener('click', preventNavigation, true);
-            document.removeEventListener('submit', preventNavigation, true);
+            document.removeEventListener('click', select, true);
+            document.removeEventListener('submit', select, true);
+            document.removeEventListener('keydown', select, true);
         };
     }, [home]);
-    return layout;
+    const selected = state.canvas?.selected;
+    const focused = state.canvas?.focus;
+    const editing = Boolean(state.canvas);
+    // The page is a selectable design surface, never an operable public form.
+    // Keep the real markup/style, but remove interactive descendants from the
+    // keyboard order. The section itself remains keyboard-selectable.
+    useEffect(() => {
+        if (!editing) return;
+        const controls = Array.from(
+            document.querySelectorAll<HTMLElement>(
+                '[data-editor-block] :is(a,button,form,input,select,textarea,[contenteditable])',
+            ),
+        ).filter((element) => !element.inert);
+        controls.forEach((element) => {
+            element.inert = true;
+        });
+        return () =>
+            controls.forEach((element) => {
+                element.inert = false;
+            });
+    }, [editing, state.layout, focused]);
+
+    useEffect(() => {
+        if (!editing) return;
+        const token = new URLSearchParams(location.search).get(
+            'layout-preview',
+        );
+        const frame = requestAnimationFrame(() => {
+            const element = selected
+                ? Array.from(
+                      document.querySelectorAll<HTMLElement>(
+                          '[data-editor-block]',
+                      ),
+                  ).find((node) => node.dataset.editorBlock === selected)
+                : undefined;
+            element?.scrollIntoView({ block: 'nearest' });
+            if (token && window.parent !== window)
+                window.parent.postMessage(
+                    { layoutToken: token, canvasRendered: true },
+                    location.origin,
+                );
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [selected, focused, editing]);
+    return state;
+}
+
+export function usePreview(home = false) {
+    return useBuilderPreview(home).layout;
 }

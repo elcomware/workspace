@@ -1596,9 +1596,9 @@ html
     .ml-inspector-frame
     > .ml-inspector-tabs
     > .ew-tab[role='tab'] {
-    min-block-size: var(--control-h-sm);
+    --tab-height: var(--control-h-sm);
     gap: 0.25rem;
-    padding: 0.24rem 0.4rem;
+    padding-inline: 0.4rem;
     font-size: var(--fs-2xs);
 }
 html
