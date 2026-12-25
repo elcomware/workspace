@@ -32,6 +32,7 @@ Route::middleware(['auth', 'verified', 'org.member'])->prefix('/work/{organizati
     Route::post('/offerings/{offering}/completion-policy', [OfferingController::class, 'completionPolicy'])->whereNumber('offering')->name('offerings.completion-policy');
     Route::get('/reports', [LearningReportController::class, 'index'])->name('reports.index');
     Route::get('/records', [CompletionController::class, 'index'])->name('records.index');
+    Route::get('/certificates', [CompletionController::class, 'certificates'])->name('certificates.index');
     Route::get('/completions/{grant}/transcript', [CompletionController::class, 'transcript'])->whereNumber('grant')->name('completions.transcript');
     Route::get('/completions/{grant}', [CompletionController::class, 'show'])->whereNumber('grant')->name('completions.show');
     Route::post('/completions/{grant}/certificate/reissue', [CompletionController::class, 'reissueCertificate'])->whereNumber('grant')->name('completions.certificate.reissue');
