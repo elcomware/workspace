@@ -11,6 +11,7 @@ import {
     MessageSquare,
     LifeBuoy,
     ReceiptText,
+    ShoppingBag,
     Check,
 } from 'lucide-react';
 import { WorkspaceShell } from '@/components/workspace/workspace-shell';
@@ -74,6 +75,7 @@ export function ClientShell({
     project,
     counts = {},
     preview,
+    commerceOrdersUrl,
 }: {
     title: string;
     children: ReactNode;
@@ -81,6 +83,7 @@ export function ClientShell({
     project?: string;
     counts?: Record<string, number>;
     preview?: StaffPreview;
+    commerceOrdersUrl?: string | null;
 }) {
     const { t } = useT();
     const current = projects.find((p) => p.url === project) ?? projects[0];
@@ -122,6 +125,19 @@ export function ClientShell({
                   href: p.url,
               })),
     };
+    if (!preview && commerceOrdersUrl)
+        navigation.sections.push({
+            name: t('Purchases'),
+            links: [
+                {
+                    key: 'commerce-orders',
+                    label: t('Orders'),
+                    icon: ShoppingBag,
+                    href: commerceOrdersUrl,
+                    ownHeading: true,
+                },
+            ],
+        });
     if (current) {
         function destination(view: string, filter?: string) {
             const target = new URLSearchParams();

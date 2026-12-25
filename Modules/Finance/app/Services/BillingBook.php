@@ -4,6 +4,7 @@ namespace Modules\Finance\Services;
 
 use App\Contracts\Access\MemberDirectory;
 use App\Contracts\Payroll\PayrollLedger;
+use Illuminate\Support\Facades\DB;
 use Modules\Finance\Models\Allocation;
 use Modules\Finance\Models\Invoice;
 use Modules\Finance\Models\JournalEntry;
@@ -70,6 +71,12 @@ final class BillingBook
         $payments = Payment::query()->where('organization_id', $organizationId)->whereIn('id', $paymentIds)->get()->keyBy('id');
         $displayAmounts = $this->readAmounts->forBillingList($organizationId, $invoices, $payments, $canReadFrozen);
 
+        // For accepted orders, the immutable issued tax snapshot is the document's
+        // amount. The legacy line rate is intentionally zero; never recompute it.
+        $orderAmounts = DB::table('order_invoice_bindings as b')
+            ->join('issued_invoice_tax_snapshots as f', fn ($j) => $j->on('f.organization_id', '=', 'b.organization_id')->on('f.invoice_id', '=', 'b.invoice_id'))
+            ->where('b.organization_id', $organizationId)->where('f.legal_entity_id', $entityId)
+            ->get(['f.invoice_id', 'f.net', 'f.tax', 'f.gross'])->keyBy('invoice_id');
         $rows = [];
         foreach ($invoices as $invoice) {
             $receipts = [];
@@ -101,8 +108,8 @@ final class BillingBook
                 'title' => $first !== null ? $first->description : $invoice->reference,
                 'projectId' => $invoice->project_id !== null ? (string) $invoice->project_id : '',
                 'accountId' => $invoice->account_id,
-                'amount' => self::total($invoice),
-                'tax' => self::tax($invoice),
+                'amount' => $orderAmounts->has($invoice->id) ? (float) $orderAmounts[$invoice->id]->gross : self::total($invoice),
+                'tax' => $orderAmounts->has($invoice->id) ? (float) $orderAmounts[$invoice->id]->tax : self::tax($invoice),
                 'received' => round(array_sum(array_column($receipts, 'amount')), 2),
                 'due' => $invoice->due_on->toDateString(),
                 'issuedOn' => $invoice->status === 'draft' ? null : $invoice->issued_on->toDateString(),
@@ -149,14 +156,21 @@ final class BillingBook
             }
         };
 
+        $orderJournal = DB::table('order_invoice_bindings as b')
+            ->join('issued_invoice_tax_snapshots as f', fn ($j) => $j->on('f.organization_id', '=', 'b.organization_id')->on('f.invoice_id', '=', 'b.invoice_id'))
+            ->join('invoices as i', fn ($j) => $j->on('i.organization_id', '=', 'b.organization_id')->on('i.id', '=', 'b.invoice_id'))
+            ->leftJoin('order_receivable_postings as p', fn ($j) => $j->on('p.organization_id', '=', 'b.organization_id')->on('p.invoice_id', '=', 'b.invoice_id')->on('p.journal_entry_id', '=', 'i.entry_id'))
+            ->where('b.organization_id', $organizationId)->where('i.legal_entity_id', $entityId)
+            ->get(['b.invoice_id', 'p.journal_entry_id', 'f.net', 'f.tax'])->keyBy('invoice_id');
         foreach ($invoices as $i) {
             if ($i['status'] === 'Draft' || $i['status'] === 'Void') {
                 continue;
             }
             $date = $i['issuedOn'] ?? $i['due'];
-            $post(['id' => 'invoice-'.$i['id'], 'date' => $date, 'kind' => 'Invoice', 'reference' => $i['reference'], 'memo' => $i['title'], 'project' => $i['projectId'], 'by' => 'Billing', 'debit' => 'receivable', 'credit' => 'sales', 'amount' => round($i['amount'] - $i['tax'], 2), 'flow' => '', 'estimated' => false, 'invoiceId' => $i['id']]);
+            $journal = $orderJournal->get((int) $i['id']);
+            $post(['id' => 'invoice-'.$i['id'], 'date' => $date, 'kind' => 'Invoice', 'reference' => $i['reference'], 'memo' => $i['title'], 'project' => $i['projectId'], 'by' => 'Billing', 'debit' => 'receivable', 'credit' => 'sales', 'amount' => $journal !== null ? (float) $journal->net : round($i['amount'] - $i['tax'], 2), 'flow' => '', 'estimated' => false, 'invoiceId' => $i['id'], 'entryId' => $journal?->journal_entry_id !== null ? (int) $journal->journal_entry_id : null]);
             // Tax on the invoice is owed to the state, not earned by the company.
-            $post(['id' => 'invoice-tax-'.$i['id'], 'date' => $date, 'kind' => 'Invoice tax', 'reference' => $i['reference'], 'memo' => $i['title'], 'project' => $i['projectId'], 'by' => 'Billing', 'debit' => 'receivable', 'credit' => 'vat_collected', 'amount' => $i['tax'], 'flow' => '', 'estimated' => false, 'invoiceId' => $i['id']]);
+            $post(['id' => 'invoice-tax-'.$i['id'], 'date' => $date, 'kind' => 'Invoice tax', 'reference' => $i['reference'], 'memo' => $i['title'], 'project' => $i['projectId'], 'by' => 'Billing', 'debit' => 'receivable', 'credit' => 'vat_collected', 'amount' => $journal !== null ? (float) $journal->tax : $i['tax'], 'flow' => '', 'estimated' => false, 'invoiceId' => $i['id'], 'entryId' => $journal?->journal_entry_id !== null ? (int) $journal->journal_entry_id : null]);
             foreach ($i['payments'] as $p) {
                 $post(['id' => 'receipt-'.$i['id'].'-'.$p['id'], 'date' => $p['date'], 'kind' => $p['author'] === 'Imported' ? 'Imported receipt' : 'Receipt', 'reference' => $p['reference'], 'memo' => $i['title'], 'project' => $i['projectId'], 'by' => $p['author'], 'debit' => 'cash', 'credit' => 'receivable', 'amount' => $p['amount'], 'flow' => 'Operations', 'estimated' => false, 'invoiceId' => $i['id']]);
             }

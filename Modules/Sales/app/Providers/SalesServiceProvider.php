@@ -6,6 +6,7 @@ use App\Contracts\Delivery\AcceptedScope;
 use App\Contracts\Sales\AcceptedDigitalOrders;
 use App\Contracts\Sales\AcceptedOrderChoices;
 use App\Contracts\Sales\AcceptedOrders;
+use App\Contracts\Sales\BuyerOrderReads;
 use App\Contracts\Sales\CampaignAttribution;
 use App\Contracts\Sales\ClientAccounts;
 use App\Contracts\Sales\ClientContacts;
@@ -28,6 +29,7 @@ use Modules\Sales\Services\Contracts\ProposalQuotedWork;
 use Modules\Sales\Services\Contracts\SalesAcceptedDigitalOrders;
 use Modules\Sales\Services\Contracts\SalesAcceptedOrderChoices;
 use Modules\Sales\Services\Contracts\SalesAcceptedOrders;
+use Modules\Sales\Services\Contracts\SalesBuyerOrderReads;
 use Modules\Sales\Services\Contracts\SalesClientAccounts;
 use Modules\Sales\Services\Contracts\SalesClientContacts;
 use Modules\Sales\Services\Contracts\SalesClientCorrespondence;
@@ -50,6 +52,7 @@ class SalesServiceProvider extends ModuleServiceProvider
         AcceptedOrders::class => SalesAcceptedOrders::class,
         AcceptedOrderChoices::class => SalesAcceptedOrderChoices::class,
         AcceptedDigitalOrders::class => SalesAcceptedDigitalOrders::class,
+        BuyerOrderReads::class => SalesBuyerOrderReads::class,
         DigitalOrderAcceptance::class => AcceptVerifiedDigitalOrder::class,
         ClientAccounts::class => SalesClientAccounts::class,
         ClientContacts::class => SalesClientContacts::class,

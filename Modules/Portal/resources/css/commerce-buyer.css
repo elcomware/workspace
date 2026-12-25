@@ -1,0 +1,311 @@
+.buyer-checkout {
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100dvh;
+}
+.buyer-checkout-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.7rem max(1rem, calc((100% - 1120px) / 2));
+    border-bottom: 1px solid var(--rule);
+    background: var(--surface);
+}
+.buyer-checkout-header .ew-wordmark {
+    width: 10.5rem;
+    height: auto;
+}
+.buyer-checkout-header .on-dark {
+    display: none;
+}
+[data-theme='dark'] .buyer-checkout-header .on-dark {
+    display: block;
+}
+[data-theme='dark'] .buyer-checkout-header .on-light {
+    display: none;
+}
+.buyer-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-weight: 600;
+    color: var(--ink);
+    text-decoration: none;
+}
+.buyer-link:hover {
+    text-decoration: underline;
+}
+.buyer-checkout-content {
+    max-width: 1120px;
+    margin: auto;
+    padding: 1.5rem;
+    display: grid;
+    gap: 1rem;
+}
+.buyer-checkout-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 1.5rem;
+}
+.buyer-product {
+    min-width: 0;
+    display: grid;
+    gap: 0.8rem;
+}
+.buyer-kicker {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+    font-weight: 650;
+}
+.buyer-product h1 {
+    margin: 0;
+    font-size: clamp(2rem, 4vw, 3.2rem);
+    line-height: 1.12;
+    font-weight: 680;
+    letter-spacing: -0.03em;
+    overflow-wrap: anywhere;
+}
+.buyer-product-scope {
+    color: var(--quiet);
+    white-space: pre-wrap;
+    font-size: var(--fs-md);
+    line-height: 1.6;
+}
+.buyer-product-cover {
+    background: var(--surface);
+    box-shadow: var(--cut-frame);
+    border-radius: var(--r-md);
+    overflow: hidden;
+}
+.buyer-product-cover .pc-cover {
+    aspect-ratio: 3 / 2;
+    background: var(--chip);
+    color: var(--ink);
+}
+.buyer-product-cover .pc-cover img {
+    object-fit: cover;
+}
+.buyer-detail-list {
+    margin: 0;
+}
+.buyer-detail-list > div,
+.buyer-summary-line,
+.buyer-summary-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.7rem;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--rule);
+}
+.buyer-detail-list dt,
+.buyer-summary-line {
+    color: var(--quiet);
+}
+.buyer-detail-list dd {
+    margin: 0;
+    text-align: end;
+    font-weight: 580;
+    overflow-wrap: anywhere;
+}
+.buyer-summary {
+    padding: 1.2rem;
+    gap: 0.55rem;
+}
+.buyer-summary .v-panel-head h2,
+.buyer-orders .v-panel-head h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+.buyer-summary-total {
+    margin-bottom: 0.35rem;
+    font-size: var(--fs-lg);
+}
+.buyer-summary-total strong {
+    font-size: var(--fs-xl);
+    font-variant-numeric: tabular-nums;
+}
+.buyer-identity {
+    display: flex;
+    gap: 0.65rem;
+    align-items: center;
+    background: var(--chip);
+    border-radius: var(--r-sm);
+    padding: 0.8rem;
+    box-shadow: var(--cut-pressed);
+}
+.buyer-identity > svg {
+    color: var(--success);
+    flex: none;
+}
+.buyer-identity div {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+}
+.buyer-identity div span {
+    color: var(--quiet);
+    overflow-wrap: anywhere;
+}
+.buyer-terms {
+    min-width: 0;
+    margin-block: 0.6rem;
+}
+.buyer-terms-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+.buyer-terms-heading h2 {
+    font-size: var(--fs-md);
+    margin: 0;
+    font-weight: 650;
+}
+.buyer-terms p {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 13rem;
+    overflow-y: auto;
+    padding: 0.6rem;
+    margin: 0.45rem 0 0;
+    box-shadow: var(--cut-pressed);
+    border-radius: var(--r-sm);
+    line-height: 1.6;
+}
+.buyer-payment-notice {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+    padding: 0.4rem 0;
+}
+.buyer-payment-notice svg {
+    flex: none;
+}
+.buyer-error {
+    color: var(--danger);
+}
+.buyer-summary > .v-button {
+    width: 100%;
+    justify-content: center;
+}
+.buyer-orders {
+    display: grid;
+    gap: 0.75rem;
+    min-width: 0;
+}
+.buyer-order-confirmation {
+    display: flex;
+    gap: 0.7rem;
+    align-items: center;
+}
+.buyer-order-confirmation > svg {
+    color: var(--success);
+    flex: none;
+}
+.buyer-order-confirmation h2,
+.buyer-order-confirmation p {
+    margin: 0;
+}
+.buyer-order-confirmation p {
+    color: var(--quiet);
+}
+.buyer-order-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.buyer-order-list li {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 0.7fr) minmax(
+            0,
+            0.75fr
+        ) minmax(0, 1.05fr);
+    align-items: center;
+    gap: 0.8rem;
+    padding: 0.85rem 0;
+    border-bottom: 1px solid var(--rule);
+}
+.buyer-order-product {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+}
+.buyer-order-product > div,
+.buyer-order-list li > div:not(.buyer-order-product) {
+    display: grid;
+    gap: 0.2rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.buyer-order-product small {
+    display: block;
+}
+.buyer-order-state > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--success);
+    font-weight: 600;
+}
+.buyer-empty {
+    padding: 2rem 1rem;
+    text-align: center;
+    color: var(--quiet);
+    display: grid;
+    justify-items: center;
+    gap: 0.5rem;
+}
+.buyer-empty h3,
+.buyer-empty p {
+    margin: 0;
+}
+.buyer-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.75rem;
+}
+.buyer-pagination a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+@media (max-width: 780px) {
+    .buyer-checkout-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1rem;
+    }
+    .buyer-checkout-content {
+        padding: 1rem;
+    }
+    .buyer-order-list li {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .buyer-order-product {
+        grid-column: 1 / -1;
+    }
+    .buyer-order-state {
+        grid-column: 1 / -1;
+    }
+}
+@media (max-width: 420px) {
+    .buyer-checkout-header .ew-wordmark {
+        width: 8.5rem;
+    }
+    .buyer-summary {
+        padding: 0.75rem;
+    }
+    .buyer-identity {
+        flex-wrap: wrap;
+    }
+}

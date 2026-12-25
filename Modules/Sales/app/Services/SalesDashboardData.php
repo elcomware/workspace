@@ -17,7 +17,6 @@ use App\Contracts\Publishing\SiteSummary;
 use App\Models\Membership;
 use App\Models\Organization;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Modules\Sales\Actions\EnsureDefaultPipeline;
 use Modules\Sales\Models\Account;
 use Modules\Sales\Models\Activity;
@@ -49,6 +48,7 @@ final class SalesDashboardData
         private readonly CampaignDirectory $campaignDirectory,
         private readonly SiteContent $siteContent,
         private readonly OrganizationContactDetails $contactDetails,
+        private readonly FixedRequestOrderSource $fixedOrders,
     ) {}
 
     /** Lane of an opportunity stage, matched on its name. */
@@ -311,15 +311,11 @@ final class SalesDashboardData
             if ($lead['id'] !== $selectedLead || ! is_int($lead['enquiryId'])) {
                 continue;
             }
-            $fixed = DB::table('enquiry_fixed_requests')->where('organization_id', $orgId)
-                ->where('enquiry_id', $lead['enquiryId'])->value('snapshot');
-            if (is_string($fixed)) {
-                $snapshot = json_decode($fixed, true, flags: JSON_THROW_ON_ERROR);
-                if (is_array($snapshot)) {
-                    $leads[$index]['fixedRequest'] = array_intersect_key($snapshot, array_flip([
-                        'offer_code', 'title_en', 'title_fr', 'scope_en', 'scope_fr', 'terms_en', 'terms_fr',
-                        'terms_version', 'currency', 'minor_units', 'net', 'tax', 'total',
-                    ]));
+            $fixed = $this->fixedOrders->selected($organization, $lead['enquiryId'], $canManage, $lead['stage']);
+            if ($fixed !== null) {
+                $leads[$index]['fixedRequest'] = $fixed['snapshot'];
+                if ($fixed['order'] !== null) {
+                    $leads[$index]['fixedRequestOrder'] = $fixed['order'];
                 }
             }
             break;

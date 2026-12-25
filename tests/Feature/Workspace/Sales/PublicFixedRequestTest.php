@@ -9,6 +9,8 @@ use Modules\Access\Actions\BootstrapOrganization;
 use Modules\Catalogue\Actions\PublishPurchasePolicy;
 use Modules\Catalogue\Actions\SaveOfferEntry;
 use Modules\Catalogue\Actions\SavePurchasePolicyDraft;
+use Modules\Sales\Models\Account;
+use Modules\Sales\Models\Contact;
 use Modules\Sales\Models\Enquiry;
 use Modules\Sales\Models\SalesOrder;
 
@@ -128,4 +130,92 @@ it('does not elevate a general project enquiry into a reviewed request using ext
     expect(Enquiry::query()->where('organization_id', $org->id)->count())->toBe(1)
         ->and(DB::table('enquiry_fixed_requests')->where('organization_id', $org->id)->count())->toBe(0)
         ->and(SalesOrder::query()->where('organization_id', $org->id)->count())->toBe(0);
+});
+
+it('converts only a current reviewed fixed request to one requested order with explicit CRM account and bidirectional source', function () {
+    $this->travelTo(now()->setDate(2026, 6, 1));
+    $this->withoutVite();
+    [$org, $actor, $offer, $code] = publicFixedFixture();
+    $path = '/en/offers/'.$code.'/request';
+    $version = data_get($this->get($path.'/')->assertOk()->viewData('page'), 'props.fixedRequest.version');
+    $this->postJson($path, ['id' => (string) Str::uuid(), 'version' => $version, 'name' => 'Guest for order', 'contact' => 'order@example.test', 'reviewed' => true])->assertCreated();
+    $enquiry = Enquiry::query()->where('organization_id', $org->id)->sole();
+    $account = Account::query()->create(['organization_id' => $org->id, 'name' => 'Explicit CRM client', 'kind' => 'client', 'status' => 'active']);
+    $different = Account::query()->create(['organization_id' => $org->id, 'name' => 'Another CRM client', 'kind' => 'client', 'status' => 'active']);
+    $sales = '/work/'.$org->slug.'/sales';
+    $create = $sales.'/orders/from-fixed-request/'.$enquiry->id;
+    $this->postJson($create, ['account_id' => $account->id])->assertUnauthorized();
+    $this->actingAs($actor->user)->get($sales.'?open=e'.$enquiry->id)->assertOk()->assertInertia(fn ($p) => $p
+        ->where('leads.0.fixedRequestOrder.state', 'ready')->where('leads.0.fixedRequestOrder.order_id', null));
+    $this->post($create, ['account_id' => $account->id, 'total' => '1', 'buyer_accepted_on' => '2026-06-01'])->assertRedirect()->assertSessionHasNoErrors();
+    $order = SalesOrder::query()->where('organization_id', $org->id)->sole();
+    expect($order->status)->toBe('requested')->and($order->total)->toBe('1125.0000')
+        ->and($order->account_id)->toBe($account->id)->and($order->accepted_at)->toBeNull()
+        ->and($order->buyer_accepted_on)->toBeNull()->and($order->line?->terms_version)->toBe('tested-v1')
+        ->and(DB::table('sales_order_enquiry_sources')->where('organization_id', $org->id)->where('enquiry_id', $enquiry->id)->value('sales_order_id'))->toBe($order->id)
+        ->and(DB::table('invoices')->where('organization_id', $org->id)->count())->toBe(0)
+        ->and(DB::table('commerce_buyer_claims')->where('organization_id', $org->id)->count())->toBe(0);
+    $this->get($sales.'?open=e'.$enquiry->id)->assertOk()->assertInertia(fn ($p) => $p
+        ->where('leads.0.fixedRequestOrder.state', 'linked')->where('leads.0.fixedRequestOrder.order_id', $order->id));
+    $this->get($sales.'/orders?open='.$order->id)->assertOk()->assertInertia(fn ($p) => $p
+        ->where('selected.source_request.lead_key', 'e'.$enquiry->id)->where('selected.status', 'requested'));
+    $accountCount = Account::query()->where('organization_id', $org->id)->count();
+    $this->post($sales.'/enquiries/'.$enquiry->id.'/convert', ['account_id' => $different->id])->assertSessionHasErrors('account_id');
+    $account->forceFill(['status' => 'inactive'])->save();
+    $this->post($sales.'/leads/e'.$enquiry->id.'/stage', ['stage' => 'Discovery'])->assertSessionHasErrors('account_id');
+    $account->forceFill(['status' => 'active'])->save();
+    $this->post($sales.'/leads/e'.$enquiry->id.'/stage', ['stage' => 'Discovery'])->assertRedirect()->assertSessionHasNoErrors();
+    $opportunity = $enquiry->opportunity()->sole();
+    expect($opportunity->account_id)->toBe($account->id)
+        ->and(Account::query()->where('organization_id', $org->id)->count())->toBe($accountCount);
+    $this->get($sales.'/orders?open='.$order->id)->assertOk()->assertInertia(fn ($p) => $p
+        ->where('selected.source_request.lead_key', 'o'.$opportunity->id));
+    $this->get($sales.'?open=o'.$opportunity->id)->assertOk()->assertInertia(fn ($p) => $p
+        ->where('leads.0.fixedRequestOrder.order_id', $order->id));
+    app(SaveOfferEntry::class)->handle($org, $actor, $offer, $offer->published_content ?? [], 'publish');
+    $this->post($create, ['account_id' => $account->id])->assertRedirect($sales.'/orders?open='.$order->id)->assertSessionHasNoErrors();
+    $this->post($create, ['account_id' => $different->id])->assertSessionHasErrors('account_id');
+    $this->patch($sales.'/orders/'.$order->id.'/cancel', ['revision' => 1, 'reason' => 'Synthetic cancellation'])->assertRedirect()->assertSessionHasNoErrors();
+    $this->post($create, ['account_id' => $account->id])->assertRedirect($sales.'/orders?open='.$order->id)->assertSessionHasNoErrors();
+    expect(SalesOrder::query()->where('organization_id', $org->id)->count())->toBe(1)
+        ->and(DB::table('sales_order_enquiry_sources')->where('organization_id', $org->id)->count())->toBe(1)
+        ->and($order->refresh()->status)->toBe('cancelled');
+});
+
+it('refuses stale review, wrong existing CRM association, inactive or foreign accounts and ordinary enquiries', function () {
+    $this->travelTo(now()->setDate(2026, 6, 1));
+    $this->withoutVite();
+    [$org, $actor, $offer, $code] = publicFixedFixture();
+    $path = '/en/offers/'.$code.'/request';
+    $version = data_get($this->get($path.'/')->assertOk()->viewData('page'), 'props.fixedRequest.version');
+    $this->postJson($path, ['id' => (string) Str::uuid(), 'version' => $version, 'name' => 'Guest for order', 'contact' => 'order@example.test', 'reviewed' => true])->assertCreated();
+    $enquiry = Enquiry::query()->where('organization_id', $org->id)->sole();
+    $account = Account::query()->create(['organization_id' => $org->id, 'name' => 'Existing CRM client', 'kind' => 'client', 'status' => 'active']);
+    $different = Account::query()->create(['organization_id' => $org->id, 'name' => 'Another CRM client', 'kind' => 'client', 'status' => 'active']);
+    $inactive = Account::query()->create(['organization_id' => $org->id, 'name' => 'Inactive CRM client', 'kind' => 'client', 'status' => 'inactive']);
+    $foreignUser = User::factory()->create();
+    $foreignOrg = app(BootstrapOrganization::class)->handle($foreignUser, 'Foreign organisation', 'foreign-fixed-order', 'XOF');
+    $foreign = Account::query()->create(['organization_id' => $foreignOrg->id, 'name' => 'Foreign account', 'kind' => 'client', 'status' => 'active']);
+    $sales = '/work/'.$org->slug.'/sales';
+    $create = $sales.'/orders/from-fixed-request/'.$enquiry->id;
+    $this->actingAs($foreignUser)->post($create, ['account_id' => $foreign->id])->assertNotFound();
+    $this->actingAs($actor->user)->post($create, ['account_id' => $foreign->id])->assertNotFound();
+    $this->post($create, ['account_id' => $inactive->id])->assertSessionHasErrors('account_id');
+    $linked = Contact::query()->create(['organization_id' => $org->id, 'account_id' => $account->id, 'name' => 'Existing CRM contact']);
+    $enquiry->forceFill(['contact_id' => $linked->id])->save();
+    $this->post($create, ['account_id' => $different->id])->assertSessionHasErrors('account_id');
+    $enquiry->forceFill(['status' => 'lost'])->save();
+    $this->get($sales.'?open=e'.$enquiry->id)->assertOk()->assertInertia(fn ($p) => $p
+        ->where('leads.0.fixedRequestOrder.state', 'closed'));
+    $this->post($create, ['account_id' => $account->id])->assertSessionHasErrors('offer_code');
+    $enquiry->forceFill(['status' => 'new'])->save();
+    app(SaveOfferEntry::class)->handle($org, $actor, $offer, $offer->published_content ?? [], 'publish');
+    $this->get($sales.'?open=e'.$enquiry->id)->assertOk()->assertInertia(fn ($p) => $p
+        ->where('leads.0.fixedRequestOrder.state', 'stale'));
+    $this->post($create, ['account_id' => $account->id])->assertSessionHasErrors('offer_code');
+    $this->postJson('/en/contact', ['id' => (string) Str::uuid(), 'name' => 'Normal guest', 'contact' => 'normal@example.test', 'objective' => 'Normal brief'])->assertCreated();
+    $ordinary = Enquiry::query()->where('email', 'normal@example.test')->sole();
+    $this->post($sales.'/orders/from-fixed-request/'.$ordinary->id, ['account_id' => $account->id])->assertNotFound();
+    expect(SalesOrder::query()->where('organization_id', $org->id)->count())->toBe(0)
+        ->and(DB::table('sales_order_enquiry_sources')->where('organization_id', $org->id)->count())->toBe(0);
 });
