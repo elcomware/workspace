@@ -94,6 +94,18 @@ final class VerifiedSettlementIntegrityTest extends TestCase
         $this->assertSame(1, Payment::query()->count());
         $this->assertSame(1, JournalEntry::query()->count());
         $this->assertSame($match->id, BankTransactionMatch::query()->sole()->id);
+        $otherInvoice = Invoice::create(['organization_id' => $org->id, 'legal_entity_id' => $invoice->legal_entity_id, 'account_id' => $invoice->account_id, 'reference' => 'OTHER-SYNTH', 'issued_on' => '2026-02-01', 'due_on' => '2026-03-01', 'currency' => 'XOF', 'status' => 'issued']);
+        InvoiceLine::create(['organization_id' => $org->id, 'invoice_id' => $otherInvoice->id, 'description' => 'Other synthetic line', 'quantity' => '1', 'unit_price' => '100', 'tax_rate' => '0']);
+        $this->refused(fn () => $action->handle($org, $owner, $otherInvoice->id, $bank->id, $transaction->id, $data));
+        $this->assertSame('issued', $otherInvoice->refresh()->status);
+        [$secondTransaction, $secondEntry] = $this->matched($org, $owner, $actor, $bank, '60.0000', 'SYNTH-RECEIPT-2');
+        $second = $action->handle($org, $owner, $invoice->id, $bank->id, $secondTransaction->id, array_replace($data, ['amount' => '60.0000']));
+        $this->assertSame($secondEntry->id, $second->entry_id);
+        $this->assertSame('paid', $invoice->refresh()->status);
+        $this->assertSame(2, Payment::query()->count());
+        $this->assertSame(2, Allocation::query()->count());
+        $this->assertSame(2, VerifiedReceipt::query()->count());
+        $this->assertSame(2, JournalEntry::query()->count());
     }
 
     public function test_rejects_invalid_precision_and_wrong_payer_without_recording_any_payment(): void
@@ -162,6 +174,29 @@ final class VerifiedSettlementIntegrityTest extends TestCase
         $this->assertSame('issued', $smallInvoice->refresh()->status);
     }
 
+    public function test_postgres_upgrade_refuses_ambiguous_historical_receipts_without_editing_them(): void
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Transactional migration rehearsal requires PostgreSQL.');
+        }
+        [$org, , , $invoice] = $this->fixture('upgrade', '100.0000');
+        // Within this scratch test's transaction, simulate the old schema.
+        $migration = require __DIR__.'/../../database/migrations/2026_12_25_040000_add_verified_receipts.php';
+        $migration->down();
+        foreach (['OLD-One' => 'AbC-123', 'OLD-Two' => ' abc-123 '] as $number => $reference) {
+            Payment::create(['organization_id' => $org->id, 'account_id' => $invoice->account_id, 'reference' => $number, 'external_reference' => $reference, 'currency' => 'XOF', 'amount' => '10', 'method' => 'bank', 'paid_on' => '2026-02-10']);
+        }
+        $before = Payment::query()->where('organization_id', $org->id)->orderBy('id')->pluck('external_reference')->all();
+        try {
+            $migration->up();
+            $this->fail('Ambiguous history must block the migration');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('Duplicate historical payment references', $e->getMessage());
+        }
+        $this->assertSame($before, Payment::query()->where('organization_id', $org->id)->orderBy('id')->pluck('external_reference')->all());
+        $this->assertSame(2, Payment::query()->where('organization_id', $org->id)->count());
+    }
+
     private function refused(Closure $action): void
     {
         try {
@@ -192,14 +227,14 @@ final class VerifiedSettlementIntegrityTest extends TestCase
     }
 
     /** @return array{BankTransaction, JournalEntry} */
-    private function matched(Organization $org, User $owner, Membership $actor, BankAccount $bank, string $amount): array
+    private function matched(Organization $org, User $owner, Membership $actor, BankAccount $bank, string $amount, string $reference = 'SYNTH-RECEIPT'): array
     {
         $receivable = LedgerAccount::query()->ofEntity($org->id, $bank->legal_entity_id)->where('role', 'receivable')->sole();
         $entry = app(PostJournalEntry::class)->handle($org, $actor, ['legal_entity_id' => $bank->legal_entity_id, 'transaction_date' => '2026-02-10', 'journal' => 'BQ', 'description' => 'Synthetic customer receipt', 'currency' => 'XOF', 'lines' => [
             ['ledger_account_id' => $bank->ledger_account_id, 'debit' => $amount, 'credit' => '0'],
             ['ledger_account_id' => $receivable->id, 'debit' => '0', 'credit' => $amount],
         ]]);
-        $transaction = BankTransaction::create(['organization_id' => $org->id, 'bank_id' => $bank->id, 'booked_on' => '2026-02-10', 'reference' => 'SYNTH-RECEIPT', 'amount' => $amount]);
+        $transaction = BankTransaction::create(['organization_id' => $org->id, 'bank_id' => $bank->id, 'booked_on' => '2026-02-10', 'reference' => $reference, 'amount' => $amount]);
         $line = $entry->lines()->where('ledger_account_id', $bank->ledger_account_id)->sole();
         app(SetBankTransactionMatch::class)->match($org, $owner, $bank->legal_entity_id, $bank->id, $transaction->id, $line->id);
 
