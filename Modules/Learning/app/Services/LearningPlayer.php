@@ -73,7 +73,7 @@ final readonly class LearningPlayer implements ClientLearning
             $record = LearningCompletionRecord::query()->where('user_id', $user->id)->whereKey($result['completed']['completionRecordId'])->first();
             if ($record !== null) {
                 $certificate = collect($this->credentials->forRecord($record))->firstWhere('status', 'valid');
-                if ($certificate !== null && ($this->credentials->verify($certificate['reference'])['status'] ?? null) === 'valid') {
+                if ($certificate !== null) {
                     $result['completed']['certificateUrl'] = '/portal/learning/records/'.$record->id.'/certificate/'.$certificate['id'];
                     $result['completed']['certificateBytes'] = $certificate['bytes'];
                 }

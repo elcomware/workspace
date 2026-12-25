@@ -4,14 +4,13 @@ namespace Modules\Learning\Services;
 
 use App\Contracts\Learning\PublicCredentialVerification;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Modules\Learning\Models\LearningCompletionRecord;
 use Modules\Learning\Models\LearningCredential;
 use Symfony\Component\HttpFoundation\Response;
 
 final readonly class CredentialDirectory implements PublicCredentialVerification
 {
-    public function __construct(private CompletionEvidence $evidence, private CredentialStatus $status) {}
+    public function __construct(private CompletionEvidence $evidence, private CredentialStatus $status, private PrivateLearningArtifacts $artifacts) {}
 
     /** @return list<array<string,mixed>> */
     public function forRecord(LearningCompletionRecord $record): array
@@ -27,7 +26,11 @@ final readonly class CredentialDirectory implements PublicCredentialVerification
             $kinds = $events->get($row->id)?->pluck('kind')->all() ?? [];
             $changed = $this->evidence->changed($row->snapshot['evidence'], $revisions);
             $status = in_array('withdrawn', $kinds, true) ? 'withdrawn' : (in_array('superseded', $kinds, true) ? 'superseded' : ($row->state === 'ready' ? ($changed ? 'review_required' : 'valid') : $row->state));
-            $rows[] = ['id' => $row->id, 'reference' => $row->reference, 'state' => $row->state, 'status' => $status, 'reviewNeeded' => $status === 'review_required', 'issuedAt' => $row->issued_at->toIso8601String(), 'checksum' => $row->checksum, 'bytes' => $row->bytes, 'verificationPath' => '/'.(str_starts_with($row->snapshot['locale'], 'fr') ? 'fr' : 'en').'/verify/certificate/'.$row->reference];
+            $artifactAvailable = $row->state === 'ready' && $this->artifacts->credential($row)['status'] === 'valid';
+            if ($status === 'valid' && ! $artifactAvailable) {
+                $status = 'unavailable';
+            }
+            $rows[] = ['id' => $row->id, 'reference' => $row->reference, 'state' => $row->state, 'status' => $status, 'artifactAvailable' => $artifactAvailable, 'reviewNeeded' => $status === 'review_required', 'issuedAt' => $row->issued_at->toIso8601String(), 'checksum' => $row->checksum, 'bytes' => $row->bytes, 'verificationPath' => '/'.(str_starts_with($row->snapshot['locale'], 'fr') ? 'fr' : 'en').'/verify/certificate/'.$row->reference];
         }
 
         return $rows;
@@ -41,7 +44,7 @@ final readonly class CredentialDirectory implements PublicCredentialVerification
         }
 
         $status = $this->status->current($credential);
-        if ($status === 'valid' && ($credential->storage_key === null || ! Storage::disk('local')->exists($credential->storage_key))) {
+        if ($status === 'valid' && $this->artifacts->credential($credential)['status'] !== 'valid') {
             $status = 'unavailable';
         }
 
@@ -51,11 +54,11 @@ final readonly class CredentialDirectory implements PublicCredentialVerification
     public function download(LearningCompletionRecord $record, int $credentialId): ?Response
     {
         $credential = LearningCredential::query()->where('organization_id', $record->organization_id)->where('completion_record_id', $record->id)->where('state', 'ready')->whereKey($credentialId)->first();
-        if ($credential === null || $credential->storage_key === null || ! Storage::disk('local')->exists($credential->storage_key)) {
+        if ($credential === null) {
             return null;
         }
-        $pdf = Storage::disk('local')->get($credential->storage_key);
-        if ($pdf === null || $credential->checksum === null || ! hash_equals($credential->checksum, hash('sha256', $pdf))) {
+        $pdf = $this->artifacts->credential($credential, true)['bytes'];
+        if ($pdf === null) {
             return null;
         }
 
