@@ -4,7 +4,13 @@ import { NativeModalFrame } from '@/components/design-system/NativeModalFrame';
 import { Panel } from '@/components/design-system/Panel';
 import { RichEditor } from '@/components/design-system/RichEditor';
 import { Link, router, useForm } from '@inertiajs/react';
-import { ArrowLeft, ClipboardCheck, Clock3 } from 'lucide-react';
+import {
+    ArrowLeft,
+    ClipboardCheck,
+    Clock3,
+    Upload,
+    Download,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useT, msg } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
@@ -12,7 +18,7 @@ import '@Modules/Portal/resources/css/learning-player.css';
 
 type Question = {
     id: string;
-    type: 'single' | 'multiple' | 'short' | 'rich';
+    type: 'single' | 'multiple' | 'short' | 'rich' | 'file';
     weight: number;
     prompt: string;
     choices: { id: string; label: string }[];
@@ -24,6 +30,7 @@ type Section = {
     weight: number;
     questions: Question[];
 };
+type Evidence = { key: string; question: string; name: string; bytes: number };
 type Attempt = {
     id: number;
     number: number;
@@ -36,6 +43,7 @@ type Attempt = {
     draftAnswers?: Record<string, string | string[]>;
     draftRevision?: number;
     gradeRevision?: number;
+    evidenceFiles?: Evidence[];
 };
 type Assessment = {
     grantId: number;
@@ -57,6 +65,45 @@ const kinds = {
     formative: msg('Formative assessment'),
     summative: msg('Summative assessment'),
 };
+function EvidencePicker({
+    disabled,
+    busy,
+    onFile,
+}: {
+    disabled: boolean;
+    busy: boolean;
+    onFile: (file: File) => void;
+}) {
+    const { t } = useT();
+    const input = useRef<HTMLInputElement>(null);
+    return (
+        <div className="client-learning-title">
+            <input
+                ref={input}
+                hidden
+                type="file"
+                accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+                aria-label={t('Upload evidence')}
+                disabled={disabled}
+                onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file) onFile(file);
+                    event.target.value = '';
+                }}
+            />
+            <Button
+                size="sm"
+                disabled={disabled}
+                loading={busy}
+                onClick={() => input.current?.click()}
+            >
+                <Upload size={15} />
+                {t('Upload evidence')}
+            </Button>
+            <small>{t('PDF, PNG or JPEG · up to 8 MB')}</small>
+        </div>
+    );
+}
 function AttemptForm({
     assessment,
     base,
@@ -79,7 +126,13 @@ function AttemptForm({
     });
     const [saving, setSaving] = useState(false),
         [draftMessage, setDraftMessage] = useState(''),
-        [leave, setLeave] = useState<string | null>(null);
+        [leave, setLeave] = useState<string | null>(null),
+        [evidence, setEvidence] = useState<Evidence[]>(
+            assessment.attempt?.evidenceFiles ?? [],
+        ),
+        [uploading, setUploading] = useState<string | null>(null),
+        [uploadError, setUploadError] = useState('');
+
     const allow = useRef(false);
     useEffect(() => {
         if (!form.isDirty) return;
@@ -118,7 +171,60 @@ function AttemptForm({
             ? null
             : Math.max(0, Math.ceil((deadline - now) / 1000));
     const change = (id: string, value: string | string[]) =>
-        form.setData('answers', { ...form.data.answers, [id]: value });
+        form.setData((data) => ({
+            ...data,
+            answers: { ...data.answers, [id]: value },
+        }));
+    const evidenceUrl =
+        base + '/attempts/' + assessment.attempt?.id + '/evidence';
+    const upload = async (question: string, file: File) => {
+        setUploading(question);
+        setUploadError('');
+        const body = new FormData();
+        body.set('question', question);
+        body.set('file', file);
+        const csrf = decodeURIComponent(
+            document.cookie
+                .split('; ')
+                .find((item) => item.startsWith('XSRF-TOKEN='))
+                ?.slice('XSRF-TOKEN='.length) ?? '',
+        );
+        try {
+            const response = await fetch(evidenceUrl, {
+                method: 'POST',
+                body,
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json', 'X-XSRF-TOKEN': csrf },
+            });
+            if (!response.ok) {
+                if (response.status === 422) {
+                    const problem = await response.json();
+                    const message =
+                        problem.errors?.evidence?.[0] ??
+                        problem.errors?.file?.[0];
+                    if (typeof message === 'string') {
+                        setUploadError(message);
+                        return;
+                    }
+                }
+                throw new Error('Upload failed');
+            }
+            const row: Evidence = await response.json();
+            setEvidence((rows) => [
+                row,
+                ...rows.filter((old) => old.key !== row.key),
+            ]);
+            change(question, row.key);
+        } catch {
+            setUploadError(
+                t(
+                    'Choose a PDF, PNG or JPEG up to 8 MB for this active attempt.',
+                ),
+            );
+        } finally {
+            setUploading(null);
+        }
+    };
     const saveDraft = () => {
         const snapshot = structuredClone(form.data.answers);
         setSaving(true);
@@ -152,7 +258,7 @@ function AttemptForm({
             className="client-learning-assessment-form"
             onSubmit={(e) => {
                 e.preventDefault();
-                if (seconds !== 0)
+                if (seconds !== 0 && uploading === null)
                     form.post(
                         base +
                             '/attempts/' +
@@ -273,6 +379,64 @@ function AttemptForm({
                                     onChange={(value) => change(q.id, value)}
                                 />
                             )}
+                            {q.type === 'file' && (
+                                <div className="client-learning-resource">
+                                    <EvidencePicker
+                                        disabled={
+                                            uploading !== null || seconds === 0
+                                        }
+                                        busy={uploading === q.id}
+                                        onFile={(file) =>
+                                            void upload(q.id, file)
+                                        }
+                                    />
+                                    {uploading === q.id && (
+                                        <p role="status">{t('Uploading…')}</p>
+                                    )}
+                                    {uploadError && (
+                                        <p role="alert">{uploadError}</p>
+                                    )}
+                                    {evidence
+                                        .filter((row) => row.question === q.id)
+                                        .map((row) => (
+                                            <div
+                                                className="client-learning-title"
+                                                key={row.key}
+                                            >
+                                                <label className="vc-check-field">
+                                                    <input
+                                                        type="radio"
+                                                        name={q.id}
+                                                        checked={
+                                                            form.data.answers[
+                                                                q.id
+                                                            ] === row.key
+                                                        }
+                                                        onChange={() =>
+                                                            change(
+                                                                q.id,
+                                                                row.key,
+                                                            )
+                                                        }
+                                                    />
+                                                    {row.name}
+                                                </label>
+                                                <span className="client-learning-spacer" />
+                                                <a
+                                                    className="client-learning-link"
+                                                    href={
+                                                        evidenceUrl +
+                                                        '/' +
+                                                        row.key
+                                                    }
+                                                >
+                                                    <Download size={15} />{' '}
+                                                    {t('Download')}
+                                                </a>
+                                            </div>
+                                        ))}
+                                </div>
+                            )}
                             {q.rubric.length > 0 && (
                                 <details>
                                     <summary>{t('Marking criteria')}</summary>
@@ -298,7 +462,12 @@ function AttemptForm({
                 {draftMessage && <span role="status">{draftMessage}</span>}
                 <Button
                     onClick={saveDraft}
-                    disabled={seconds === 0 || saving || !form.isDirty}
+                    disabled={
+                        seconds === 0 ||
+                        saving ||
+                        uploading !== null ||
+                        !form.isDirty
+                    }
                     loading={saving}
                 >
                     {t('Save draft')}
@@ -306,7 +475,7 @@ function AttemptForm({
                 <Button
                     variant="primary"
                     type="submit"
-                    disabled={seconds === 0 || saving}
+                    disabled={seconds === 0 || saving || uploading !== null}
                     loading={form.processing}
                 >
                     {t('Submit assessment')}

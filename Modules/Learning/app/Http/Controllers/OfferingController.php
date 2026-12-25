@@ -9,11 +9,13 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Modules\Learning\Actions\ChangeLearningGrant;
 use Modules\Learning\Actions\CreateLearningOffering;
 use Modules\Learning\Actions\DecideLearningRegistration;
 use Modules\Learning\Actions\OpenLearningOffering;
+use Modules\Learning\Actions\SetLearningFacilitator;
 use Modules\Learning\Services\OfferingWorkspace;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -71,6 +73,26 @@ final readonly class OfferingController
         $change->handle($organization, $this->actor($request, $organization), (int) $grant, $valid['decision'], $valid['reason']);
 
         return back();
+    }
+
+    public function facilitatorCandidates(Request $request, Organization $organization): Response
+    {
+        $this->actor($request, $organization);
+        $valid = $request->validate(['search' => ['nullable', 'string', 'max:120']]);
+        $query = DB::table('memberships as m')->join('users as u', 'm.user_id', 'u.id')->where('m.organization_id', $organization->id)->where('m.status', 'active');
+        if (($valid['search'] ?? '') !== '') {
+            $query->whereRaw('LOWER(u.name) LIKE ?', ['%'.mb_strtolower($valid['search']).'%']);
+        }
+
+        return response()->json(['rows' => $query->orderBy('u.name')->orderBy('m.id')->limit(20)->get(['m.id', 'u.name'])])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function facilitator(Request $request, Organization $organization, string $offering, SetLearningFacilitator $set): RedirectResponse
+    {
+        $valid = $request->validate(['membership' => ['required', 'integer', 'min:1'], 'active' => ['required', 'boolean']]);
+        $set->handle($organization, $this->actor($request, $organization), (int) $offering, (int) $valid['membership'], (bool) $valid['active']);
+
+        return to_route('learning.offerings.index', ['organization' => $organization->slug, 'offering' => $offering]);
     }
 
     private function actor(Request $request, Organization $organization): Membership

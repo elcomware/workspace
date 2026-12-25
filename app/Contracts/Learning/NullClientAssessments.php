@@ -3,6 +3,8 @@
 namespace App\Contracts\Learning;
 
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Symfony\Component\HttpFoundation\Response;
 
 final class NullClientAssessments implements ClientAssessments
 {
@@ -21,6 +23,17 @@ final class NullClientAssessments implements ClientAssessments
         return false;
     }
 
+    public function uploadEvidence(User $user, int $grant, int $version, int $attempt, string $question, UploadedFile $file): ?array
+    {
+        return null;
+    }
+
+    public function downloadEvidence(User $user, int $grant, int $version, int $attempt, string $key): ?Response
+    {
+        return null;
+    }
+
+    /** @param array<string,mixed> $answers */
     public function submit(User $user, int $grant, int $version, int $attempt, array $answers): bool
     {
         return false;

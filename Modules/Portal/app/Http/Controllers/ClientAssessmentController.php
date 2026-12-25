@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Support\PublicCommerce;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -61,6 +62,30 @@ final readonly class ClientAssessmentController
         }
 
         return to_route('portal.learning.assessment', ['grant' => $grant, 'version' => $version]);
+    }
+
+    public function evidence(Request $request, string $grant, string $version, string $attempt, ClientAssessments $assessments): Response
+    {
+        $user = $this->user($request);
+        try {
+            $valid = Validator::make($request->all(), ['question' => ['required', 'string', 'max:48'], 'file' => ['required', 'file', 'max:8192']])->validate();
+            $file = $request->file('file');
+            abort_unless($file instanceof UploadedFile, 422);
+            $row = $assessments->uploadEvidence($user, (int) $grant, (int) $version, (int) $attempt, $valid['question'], $file);
+            abort_if($row === null, 404);
+
+            return response()->json($row, 201)->header('Cache-Control', 'private, no-store');
+        } catch (ValidationException $e) {
+            return response()->json(['errors' => $e->errors()], 422);
+        }
+    }
+
+    public function downloadEvidence(Request $request, string $grant, string $version, string $attempt, string $key, ClientAssessments $assessments): Response
+    {
+        $response = $assessments->downloadEvidence($this->user($request), (int) $grant, (int) $version, (int) $attempt, $key);
+        abort_if($response === null, 404);
+
+        return $response;
     }
 
     private function user(Request $request): User

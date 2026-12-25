@@ -38,6 +38,7 @@ final class AssessmentScoring
         $sectionIds = [];
         $questionIds = [];
         $sectionWeight = 0;
+        $fileQuestions = 0;
         foreach ($definition['sections'] as $section) {
             $this->keys($section, ['id', 'weight', 'titles', 'questions']);
             $this->uniqueId($section['id'], $sectionIds);
@@ -66,7 +67,10 @@ final class AssessmentScoring
                     if ($question['correct'] !== []) {
                         $this->choiceSet($question['correct'], $choiceIds, $question['type'] === 'single');
                     }
-                } elseif (in_array($question['type'], ['short', 'rich'], true)) {
+                } elseif (in_array($question['type'], ['short', 'rich', 'file'], true)) {
+                    if ($question['type'] === 'file' && ++$fileQuestions > 10) {
+                        $this->invalid();
+                    }
                     $this->list($question['choices'], 0, 0);
                     $this->list($question['correct'], 0, 0);
                     $this->list($question['rubric'], 1, 10);
@@ -116,6 +120,11 @@ final class AssessmentScoring
                 if (in_array($q['type'], ['single', 'multiple'], true)) {
                     $ids = array_fill_keys(array_column($q['choices'], 'id'), true);
                     $result[$id] = $partial && $value === [] ? [] : $this->choiceSet($value, $ids, $q['type'] === 'single', 'answers');
+                } elseif ($q['type'] === 'file') {
+                    if (! is_string($value) || (! ($partial && $value === '') && preg_match('/^[0-9A-HJKMNP-TV-Z]{26}$/D', $value) !== 1)) {
+                        $this->invalid('answers');
+                    }
+                    $result[$id] = $value;
                 } else {
                     $this->text($value, $q['type'] === 'short' ? 2000 : 64000, ! $partial, 'answers');
                     if (! $partial && $q['type'] === 'rich' && preg_match('/[^\s\p{Z}]/u', html_entity_decode(strip_tags($value), ENT_QUOTES | ENT_HTML5, 'UTF-8')) !== 1) {

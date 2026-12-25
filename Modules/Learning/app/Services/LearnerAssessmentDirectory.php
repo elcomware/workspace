@@ -4,6 +4,7 @@ namespace Modules\Learning\Services;
 
 use App\Contracts\Learning\ClientAssessments;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 use Modules\Learning\Actions\SaveLearningAttemptDraft;
 use Modules\Learning\Actions\StartLearningAttempt;
 use Modules\Learning\Actions\SubmitLearningAttempt;
@@ -11,10 +12,11 @@ use Modules\Learning\Models\LearningAssessmentVersion;
 use Modules\Learning\Models\LearningAttempt;
 use Modules\Learning\Models\LearningGradeCorrection;
 use Modules\Learning\Models\LearningOffering;
+use Symfony\Component\HttpFoundation\Response;
 
 final readonly class LearnerAssessmentDirectory implements ClientAssessments
 {
-    public function __construct(private LearnerAccess $access, private LearningPlayer $player, private StartLearningAttempt $startAttempt, private SubmitLearningAttempt $submitAttempt, private SaveLearningAttemptDraft $draftAttempt) {}
+    public function __construct(private LearnerAccess $access, private LearningPlayer $player, private StartLearningAttempt $startAttempt, private SubmitLearningAttempt $submitAttempt, private SaveLearningAttemptDraft $draftAttempt, private AttemptEvidence $evidence) {}
 
     public function view(User $user, int $grant, int $version, ?string $locale): ?array
     {
@@ -48,6 +50,7 @@ final readonly class LearnerAssessmentDirectory implements ClientAssessments
         }
         if ($state === 'started') {
             $result['attempt']['draftAnswers'] = $attempt->draft_answers ?? [];
+            $result['attempt']['evidenceFiles'] = $this->evidence->files($attempt);
             $result['attempt']['draftRevision'] = $attempt->draft_revision;
             $sections = [];
             foreach ($definition['sections'] as $section) {
@@ -80,6 +83,17 @@ final readonly class LearnerAssessmentDirectory implements ClientAssessments
         return $this->draftAttempt->handle($user, $grant, $version, $attempt, $revision, $answers);
     }
 
+    public function uploadEvidence(User $user, int $grant, int $version, int $attempt, string $question, UploadedFile $file): ?array
+    {
+        return $this->evidence->upload($user, $grant, $version, $attempt, $question, $file);
+    }
+
+    public function downloadEvidence(User $user, int $grant, int $version, int $attempt, string $key): ?Response
+    {
+        return $this->evidence->learnerDownload($user, $grant, $version, $attempt, $key);
+    }
+
+    /** @param array<string,mixed> $answers */
     public function submit(User $user, int $grant, int $version, int $attempt, array $answers): bool
     {
         if (! LearningAttempt::query()->where('user_id', $user->id)->where('grant_id', $grant)->where('version_id', $version)->whereKey($attempt)->exists()) {

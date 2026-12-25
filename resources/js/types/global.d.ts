@@ -14,6 +14,7 @@ export type WorkspaceContext = {
     navigation?: {
         canManagePeople: boolean;
         canManageLearning?: boolean;
+        canFacilitateLearning?: boolean;
         canAssignTasks: boolean;
         canManageControls?: boolean;
         canManageEntities?: boolean;

@@ -10,16 +10,17 @@ use Modules\Learning\Models\LearningAssessmentVersion;
 use Modules\Learning\Models\LearningAttempt;
 use Modules\Learning\Services\AssessmentScoring;
 use Modules\Learning\Services\CurriculumAuthority;
+use Modules\Learning\Services\FacilitatorAuthority;
 
 final readonly class MarkLearningAttempt
 {
-    public function __construct(private CurriculumAuthority $authority, private AssessmentScoring $scoring, private AuditTrail $audit) {}
+    public function __construct(private CurriculumAuthority $authority, private AssessmentScoring $scoring, private AuditTrail $audit, private FacilitatorAuthority $facilitator) {}
 
     /** @param array<string,mixed> $marks */
     public function handle(Organization $organization, Membership $actor, int $attemptId, array $marks, string $feedback): LearningAttempt
     {
         return DB::transaction(function () use ($organization, $actor, $attemptId, $marks, $feedback): LearningAttempt {
-            $actor = $this->authority->lock($organization, $actor);
+            $actor = $this->facilitator->lockForMarking($organization, $actor, $attemptId);
             $attempt = LearningAttempt::query()->where('organization_id', $organization->id)->whereKey($attemptId)->lockForUpdate()->first();
             if ($attempt === null || $attempt->state !== 'pending_marking' || $attempt->user_id === $actor->user_id || $attempt->answers === null || strlen($feedback) > 16000) {
                 $this->authority->invalid('assessment', 'This assessment cannot be marked.');

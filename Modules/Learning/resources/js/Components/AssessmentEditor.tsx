@@ -13,7 +13,7 @@ type Choice = { id: string; labels: Localized };
 type Criterion = { id: string; weight: number; labels: Localized };
 type Question = {
     id: string;
-    type: 'single' | 'multiple' | 'short' | 'rich';
+    type: 'single' | 'multiple' | 'short' | 'rich' | 'file';
     weight: number;
     prompts: Localized;
     choices: Choice[];
@@ -57,6 +57,7 @@ const types = {
     multiple: msg('Multiple choice'),
     short: msg('Short answer'),
     rich: msg('Rich text answer'),
+    file: msg('File response'),
 };
 const kinds = {
     diagnostic: msg('Diagnostic assessment'),

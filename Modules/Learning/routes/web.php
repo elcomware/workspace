@@ -12,10 +12,13 @@ Route::middleware(['auth', 'verified', 'org.member'])->prefix('/work/{organizati
     Route::post('/assessments', [AssessmentController::class, 'save'])->name('assessments.save');
     Route::post('/assessments/{assessment}/publish', [AssessmentController::class, 'publish'])->whereNumber('assessment')->name('assessments.publish');
     Route::get('/marking', [AssessmentController::class, 'marking'])->name('marking.index');
+    Route::get('/marking/{attempt}/evidence/{key}', [AssessmentController::class, 'downloadEvidence'])->whereNumber('attempt')->whereUlid('key')->name('marking.evidence');
     Route::post('/marking/{attempt}/mark', [AssessmentController::class, 'mark'])->whereNumber('attempt')->name('marking.mark');
     Route::post('/marking/{attempt}/correct', [AssessmentController::class, 'correct'])->whereNumber('attempt')->name('marking.correct');
     Route::post('/marking/{attempt}/release', [AssessmentController::class, 'release'])->whereNumber('attempt')->name('marking.release');
     Route::get('/offerings', [OfferingController::class, 'index'])->name('offerings.index');
+    Route::get('/offerings/facilitator-candidates', [OfferingController::class, 'facilitatorCandidates'])->name('offerings.facilitator-candidates');
+    Route::post('/offerings/{offering}/facilitator', [OfferingController::class, 'facilitator'])->whereNumber('offering')->name('offerings.facilitator');
     Route::post('/offerings', [OfferingController::class, 'store'])->name('offerings.store');
     Route::post('/offerings/{offering}/open', [OfferingController::class, 'open'])->whereNumber('offering')->name('offerings.open');
     Route::post('/offerings/{offering}/close', [OfferingController::class, 'close'])->whereNumber('offering')->name('offerings.close');
