@@ -95,6 +95,7 @@ final class PostJournalEntry
 
         return DB::transaction(function () use ($organization, $actor, $data, $draft, $journal, $currency, $description, $lines, $txDate, $asDraft): JournalEntry {
             if (($data['reversal_of_id'] ?? null) !== null) {
+                Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail();
                 $original = JournalEntry::query()->where('organization_id', $organization->id)->whereKey($data['reversal_of_id'])->lockForUpdate()->firstOrFail();
                 if ($original->legal_entity_id !== ($data['legal_entity_id'] ?? $original->legal_entity_id)
                     || VerifiedReceipt::query()->where('organization_id', $organization->id)->where('journal_entry_id', $original->id)->exists()) {
@@ -102,6 +103,9 @@ final class PostJournalEntry
                 }
                 if ($original->provider_capture_posting_id !== null) {
                     throw ValidationException::withMessages(['entry' => __('Review the verified provider capture before reversing this entry.')]);
+                }
+                if (DB::table('order_refund_adjustments')->where('organization_id', $organization->id)->where('journal_entry_id', $original->id)->exists()) {
+                    throw ValidationException::withMessages(['entry' => __('Review the verified returned funds before reversing this entry.')]);
                 }
                 if (DB::table('order_receivable_postings')->where('organization_id', $organization->id)->where('journal_entry_id', $original->id)->exists()) {
                     throw ValidationException::withMessages(['entry' => __('Review the posted order receivable before reversing this entry.')]);

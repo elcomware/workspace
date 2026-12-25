@@ -22,6 +22,10 @@ Keep a consistent PostgreSQL restore point and the corresponding private and pub
 
 Rehearse restoration to a new isolated target with mail, integrations and worker delivery disabled; check identity, schema/migration history, tenant authorization, one private and one public media original by expected hash, and a finance report/export using synthetic or separately approved data. Record elapsed recovery and any reconciliation required. A production restore is a separate authorised incident response, never a test.
 
+### Optional commerce process
+
+Do not activate commerce or start its dedicated database worker during an ordinary release. Review [Commerce readiness](COMMERCE-READINESS.md) separately for the named opt-in worker, one scheduler, operational health, sandbox and actual activation gates. No external replay or provider setting changes are part of this runbook.
+
 ## 4. Return to the previous release
 
 If application health fails, pause new writes and external job delivery, identify the previous immutable release and check the migration compatibility matrix. If the previous code is compatible with the persisted state, restore that release through the approved host procedure without rolling back data. If not compatible, stop and use the reviewed forward-fix or recovery procedure; do not assume reverting application files reverts database changes. Reconcile writes and pending external actions after the chosen restore point. No blind queue replay. For a public-site-only rollback the prior approved static release remains available, distinct from application and database recovery.

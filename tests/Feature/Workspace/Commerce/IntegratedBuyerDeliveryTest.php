@@ -22,6 +22,7 @@ use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Catalogue\Actions\PublishPurchasePolicy;
 use Modules\Catalogue\Actions\SavePurchasePolicyDraft;
+use Modules\Documents\Services\Commerce\LetterheadRenderer;
 use Modules\Documents\Services\Commerce\SignatureRenderer;
 use Modules\Finance\Actions\CreateReviewedOrderInvoice;
 use Modules\Finance\Actions\DispatchHostedCheckout;
@@ -108,6 +109,16 @@ final class IntegratedBuyerDeliveryTest extends TestCase
 
     public function test_actual_provider_capture_then_one_use_generation_queue_and_private_result(): void
     {
+        $this->verifyGenerationPurchase(false);
+    }
+
+    public function test_actual_provider_capture_then_one_use_letterhead_and_private_a4_html(): void
+    {
+        $this->verifyGenerationPurchase(true);
+    }
+
+    private function verifyGenerationPurchase(bool $letterhead): void
+    {
         if (DB::getDriverName() !== 'pgsql') {
             $this->markTestSkipped('Actual provider capture requires PostgreSQL authority.');
         }
@@ -115,15 +126,17 @@ final class IntegratedBuyerDeliveryTest extends TestCase
         Http::preventStrayRequests();
         $this->seed(JurisdictionPackSeeder::class);
         $this->travelTo(now()->setDate(2026, 6, 10)->startOfDay());
-        [$org, $actor, $offer, $old, $buyer] = DigitalOrderFixture::create('integrated-generation', true, '12.5');
+        [$org, $actor, $offer, $old, $buyer] = DigitalOrderFixture::create($letterhead ? 'integrated-letterhead' : 'integrated-generation', true, '12.5');
+        $renderer = $letterhead ? LetterheadRenderer::class : SignatureRenderer::class;
+        $kind = $letterhead ? 'letterhead' : 'signature';
         config(['app.public_site_organization' => $org->slug,
-            'documents-commerce.reviewed_signatures' => [$org->id => ['version' => SignatureRenderer::VERSION, 'template_fingerprint' => SignatureRenderer::TEMPLATE_FINGERPRINT, 'review_reference' => 'synthetic-integrated-review', 'retention_minutes' => 30]]]);
+            ($letterhead ? 'documents-commerce.reviewed_letterheads' : 'documents-commerce.reviewed_signatures') => [$org->id => ['version' => $renderer::VERSION, 'template_fingerprint' => $renderer::TEMPLATE_FINGERPRINT, 'review_reference' => 'synthetic-integrated-review', 'retention_minutes' => 30]]]);
         $draft = app(SavePurchasePolicyDraft::class)->handle($org, $actor, $offer, [
             'mode' => 'digital', 'fulfilment' => 'generation', 'access_window' => 'finite', 'access_days' => 30,
             'seller_id' => $old->purchase->sellerId, 'currency' => 'XOF', 'minor_units' => 0, 'net' => '1200', 'tax_rate' => '12.5',
-            'tax_policy' => 'Synthetic test only', 'terms_version' => 'signature-integrated', 'scope_en' => 'One signature', 'scope_fr' => 'Une signature',
+            'tax_policy' => 'Synthetic test only', 'terms_version' => $kind.'-integrated', 'scope_en' => $letterhead ? 'One letterhead' : 'One signature', 'scope_fr' => $letterhead ? 'Un papier à en-tête' : 'Une signature',
             'terms_en' => 'Terms', 'terms_fr' => 'Conditions', 'effective_from' => today()->subDay()->toDateString(), 'effective_to' => today()->addDay()->toDateString(),
-            'feature_key' => SignatureRenderer::KEY, 'capability_version' => SignatureRenderer::VERSION, 'output_format' => 'html',
+            'feature_key' => $renderer::KEY, 'capability_version' => $renderer::VERSION, 'output_format' => 'html',
         ], $old->purchase->id);
         app(PublishPurchasePolicy::class)->handle($org, $actor, $offer, $draft->id);
         $prepared = app(PreparedDigitalOffers::class)->find($org->id, $old->purchase->offerCode, 'XOF', today()->toDateString());
@@ -149,18 +162,24 @@ final class IntegratedBuyerDeliveryTest extends TestCase
         $grant = app(DigitalEntitlementIssuance::class)->issue($org, $order->orderId);
         $this->assertNotNull($grant);
         Queue::fake();
-        $this->actingAs($buyer)->get($url.'?grant='.$grant->id)->assertOk()->assertInertia(fn (Assert $page) => $page->where('selected.submitUrl', $url.'/'.$grant->id));
+        $this->actingAs($buyer)->get($url.'?grant='.$grant->id)->assertOk()->assertInertia(fn (Assert $page) => $page->where('selected.submitUrl', $url.'/'.$grant->id)->where('selected.formKind', $kind));
         $handle = session()->get('commerce.generation.review')['handle'];
-        $this->postJson($url.'/'.$grant->id, ['review' => $handle, 'fields' => ['name' => 'Integrated Synthetic', 'email' => 'integrated@example.test']])->assertOk();
+        $fields = $letterhead
+            ? ['organization' => 'Integrated Synthetic', 'tagline' => 'Purposeful work', 'address' => 'Synthetic office', 'email' => 'integrated@example.test']
+            : ['name' => 'Integrated Synthetic', 'email' => 'integrated@example.test'];
+        $this->postJson($url.'/'.$grant->id, ['review' => $handle, 'fields' => $fields])->assertOk();
         Queue::assertPushed(GenerateReservedOutputJob::class, 1);
         $this->get($url.'?grant='.$grant->id)->assertOk()->assertInertia(fn (Assert $page) => $page->where('selected.phase', 'reserved')->where('selected.resultUrl', null));
         $generation = (int) DB::table('commerce_generation_reservations')->value('id');
         auth()->guard('web')->logout();
         (new GenerateReservedOutputJob($org->id, $generation))->handle(app(GenerateReservedOutput::class));
         $this->assertDatabaseCount('commerce_generation_outputs', 1);
-        $this->actingAs($buyer)->get($url.'?grant='.$grant->id)->assertOk()->assertInertia(fn (Assert $page) => $page->where('selected.phase', 'completed')->where('selected.resultUrl', $url.'/'.$grant->id.'/result'));
-        $response = $this->post($url.'/'.$grant->id.'/result')->assertOk()->assertHeader('Content-Disposition', 'attachment; filename="signature.html"');
+        $this->actingAs($buyer)->get($url.'?grant='.$grant->id)->assertOk()->assertInertia(fn (Assert $page) => $page->where('selected.phase', 'completed')->where('selected.resultKind', $kind)->where('selected.resultUrl', $url.'/'.$grant->id.'/result'));
+        $response = $this->post($url.'/'.$grant->id.'/result')->assertOk()->assertHeader('Content-Disposition', 'attachment; filename="'.$kind.'.html"');
         expect($response->getContent())->toContain('Integrated Synthetic');
+        if ($letterhead) {
+            expect($response->getContent())->toContain('@page{size:A4', 'Purposeful work', 'Synthetic office')->not->toContain('<script');
+        }
         expect(hash('sha256', $response->getContent()))->toBe(DB::table('commerce_generation_outputs')->value('sha256'));
         Http::assertNothingSent();
     }

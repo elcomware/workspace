@@ -131,11 +131,22 @@ export default function CommerceOrders({
                                             <CheckCircle2 size={16} />
                                             {t('Accepted')}
                                         </span>
-                                        <small>
-                                            {t(
-                                                'Payment and delivery status unavailable',
-                                            )}
-                                        </small>
+                                        <Link
+                                            className="buyer-link"
+                                            href={
+                                                '/portal/commerce/orders/' +
+                                                encodeURIComponent(
+                                                    order.reference,
+                                                ) +
+                                                '/payment' +
+                                                (page > 1
+                                                    ? '?page=' + page
+                                                    : '')
+                                            }
+                                        >
+                                            {t('View payment status')}{' '}
+                                            <ArrowRight size={14} />
+                                        </Link>
                                     </div>
                                 </li>
                             ))}

@@ -59,7 +59,8 @@ final class HostedCheckoutSessionVault
                 return null;
             }
             $digest = $key->digest($created->identity);
-            if ($digest === null || ! self::pinned($reservation, $created->identity) || ! self::validUrl($created->url)) {
+            $urlBinding = $key->urlBinding($created->identity, $created->url);
+            if ($digest === null || $urlBinding === null || ! self::pinned($reservation, $created->identity) || ! self::validUrl($created->url)) {
                 $this->hold($org, $reservation);
 
                 return null;
@@ -72,7 +73,7 @@ final class HostedCheckoutSessionVault
             }
             $existing = HostedCheckoutSession::query()->where('organization_id', $organizationId)->where('reservation_id', $reservationId)->lockForUpdate()->first();
             if ($reservation->state === 'session_ready') {
-                if ($existing !== null && $this->sameSession($existing, $digest, $created)) {
+                if ($existing !== null && $this->sameSession($existing, $digest, $urlBinding, $created)) {
                     return self::locator($existing);
                 }
                 $this->hold($org, $reservation);
@@ -88,7 +89,7 @@ final class HostedCheckoutSessionVault
                 // Savepoint preserves the outer hold transaction if another tenant wins the global identity uniqueness race.
                 $saved = DB::transaction(fn () => HostedCheckoutSession::create([
                     'organization_id' => $organizationId, 'reservation_id' => $reservationId, 'lookup_hmac' => $digest,
-                    'external_reference' => $created->identity->externalReference, 'hosted_url' => $created->url, 'recorded_at' => now(),
+                    'external_reference' => $created->identity->externalReference, 'hosted_url' => $created->url, 'hosted_url_binding' => $urlBinding, 'recorded_at' => now(),
                 ]));
             } catch (UniqueConstraintViolationException|EncryptException|MissingAppKeyException) {
                 $this->hold($org, $reservation);
@@ -225,10 +226,10 @@ final class HostedCheckoutSessionVault
             && ! array_key_exists('user', $parts) && ! array_key_exists('pass', $parts) && ! array_key_exists('fragment', $parts);
     }
 
-    private function sameSession(HostedCheckoutSession $existing, string $digest, #[\SensitiveParameter] CheckoutSession $created): bool
+    private function sameSession(HostedCheckoutSession $existing, string $digest, string $urlBinding, #[\SensitiveParameter] CheckoutSession $created): bool
     {
         try {
-            return hash_equals($existing->lookup_hmac, $digest) && hash_equals($existing->external_reference, $created->identity->externalReference)
+            return ($existing->hosted_url_binding === null || hash_equals($existing->hosted_url_binding, $urlBinding)) && hash_equals($existing->lookup_hmac, $digest) && hash_equals($existing->external_reference, $created->identity->externalReference)
                 && hash_equals($existing->hosted_url, $created->url);
         } catch (DecryptException|MissingAppKeyException) {
             return false;

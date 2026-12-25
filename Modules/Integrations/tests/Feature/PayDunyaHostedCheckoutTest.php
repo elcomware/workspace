@@ -7,6 +7,7 @@ use App\Contracts\Commerce\CheckoutIdentity;
 use App\Contracts\Commerce\CheckoutRequest;
 use App\Contracts\Commerce\CheckoutStatus;
 use App\Contracts\Commerce\CheckoutUnavailable;
+use App\Contracts\Commerce\HostedCheckoutBrowserDestination;
 use App\Contracts\Commerce\HostedCheckoutResolver;
 use App\Contracts\Commerce\NullHostedCheckoutResolver;
 use Illuminate\Http\Client\Request;
@@ -48,6 +49,20 @@ final class PayDunyaHostedCheckoutTest extends TestCase
                 self::assertSame('Hosted checkout is not available.', $exception->getMessage());
             }
         }
+        Http::assertNothingSent();
+    }
+
+    public function test_browser_destination_is_exact_sandbox_identity_without_transport(): void
+    {
+        Http::fake();
+        $this->configure();
+        $adapter = app(HostedCheckoutResolver::class)->forProvider('paydunya');
+        self::assertInstanceOf(HostedCheckoutBrowserDestination::class, $adapter);
+        self::assertTrue($adapter->supportsBrowserDestination($this->context()));
+        self::assertSame('https://app.paydunya.com/sandbox-checkout/invoice/'.self::TOKEN, $adapter->browserDestination($this->identity()));
+        self::assertNull($adapter->browserDestination(new CheckoutIdentity('paydunya', 'wrong-merchant', 'sandbox', self::TOKEN)));
+        self::assertNull($adapter->browserDestination(new CheckoutIdentity('paydunya', $this->identity()->merchant, 'live', self::TOKEN)));
+        self::assertNull($adapter->browserDestination(new CheckoutIdentity('paydunya', $this->identity()->merchant, 'sandbox', 'malformed/url')));
         Http::assertNothingSent();
     }
 

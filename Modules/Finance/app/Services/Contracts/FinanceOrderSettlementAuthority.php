@@ -15,11 +15,12 @@ use Modules\Finance\Models\OrderInvoiceBinding;
 use Modules\Finance\Services\HostedCheckoutInFlight;
 use Modules\Finance\Services\OrderReceiptAuthority;
 use Modules\Finance\Services\OrderReceivableEvidence;
+use Modules\Finance\Services\OrderRefundAdjustmentEvidence;
 use Modules\Finance\Services\ProviderCaptureSettlementEvidence;
 use Modules\Finance\Services\VerifiedManualReceiptEvidence;
 use Modules\Finance\Services\VerifiedProviderReceiptEvidence;
 
-/** Exact current manual full-set evidence. Provider settlement has no authority until its own implementation. */
+/** Exact current manual and provider full-set evidence; verified returns block legacy full-set authority. */
 final class FinanceOrderSettlementAuthority implements OrderSettlementAuthority
 {
     public function __construct(
@@ -30,6 +31,7 @@ final class FinanceOrderSettlementAuthority implements OrderSettlementAuthority
         private readonly OrderAccessHolds $holds,
         private readonly HostedCheckoutInFlight $checkout,
         private readonly ProviderCaptureSettlementEvidence $provider,
+        private readonly OrderRefundAdjustmentEvidence $refunds,
     ) {}
 
     public function find(int $organizationId, int $orderId): ?VerifiedOrderSettlementSnapshot
@@ -65,6 +67,9 @@ final class FinanceOrderSettlementAuthority implements OrderSettlementAuthority
         $invoice = Invoice::query()->ofEntity($organizationId, $seller->id)->whereKey($binding->invoice_id)->lockForUpdate()->first();
         if ($invoice === null || $invoice->status !== 'paid') {
             // Status is only a consistency gate, never the evidence of payment.
+            return null;
+        }
+        if ($this->refunds->blocksCollectible($organizationId, $orderId, $invoice->id)) {
             return null;
         }
         $entry = $this->receivable->verified($order, $invoice, $binding);
