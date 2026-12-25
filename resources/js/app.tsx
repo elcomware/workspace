@@ -30,7 +30,8 @@ function shell(name: string) {
         name === 'portal/project' ||
         name === 'portal/commerce-review' ||
         name === 'portal/commerce-guest' ||
-        name === 'portal/commerce-orders'
+        name === 'portal/commerce-orders' ||
+        name === 'portal/commerce-downloads'
     )
         return 'none';
     if (name.startsWith('auth/')) return 'auth';

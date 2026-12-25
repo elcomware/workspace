@@ -153,3 +153,58 @@
 .sales-order-workspace .ew-table.ew-table table [data-column='total'] {
     min-width: 115px;
 }
+
+.sales-order-tabpanel {
+    display: grid;
+    gap: 0.65rem;
+    min-width: 0;
+    padding: 0.65rem;
+    box-shadow: var(--cut-frame);
+    border-radius: 0 0 var(--r-sm) var(--r-sm);
+}
+.sales-order-collection {
+    display: grid;
+    gap: 0.6rem;
+    min-width: 0;
+}
+.sales-order-collection-card {
+    display: grid;
+    gap: 0.65rem;
+    padding: 0.65rem;
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-frame);
+    background: var(--surface);
+    min-width: 0;
+}
+.sales-order-collection-card header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+}
+.sales-order-fact-chip {
+    background: var(--chip);
+    color: var(--quiet);
+    border-radius: var(--r-xs);
+    padding: 0.2rem 0.4rem;
+    font-size: var(--fs-sm);
+    font-weight: 600;
+}
+.sales-order-fact-chip[data-tone='good'] {
+    color: var(--success);
+}
+.sales-order-fact-chip[data-tone='warning'] {
+    color: var(--warning);
+}
+.sales-order-collection-card p,
+.sales-order-collection-help {
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+    margin: 0;
+}
+.sales-order-collection-help {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}

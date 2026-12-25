@@ -10,7 +10,6 @@ use App\Contracts\Commerce\CheckoutRequest;
 use App\Contracts\Commerce\HostedCheckoutResolver;
 use App\Contracts\Finance\OrderAccessHolds;
 use App\Contracts\Finance\OrderBilling;
-use App\Contracts\Finance\OrderBillingSnapshot;
 use App\Contracts\Sales\AcceptedOrders;
 use App\Contracts\Sales\AcceptedOrderSnapshot;
 use App\Models\Organization;
@@ -23,6 +22,7 @@ use Modules\Finance\Models\HostedCheckoutReservation;
 use Modules\Finance\Services\CheckoutDigitalPreflight;
 use Modules\Finance\Services\CheckoutDispatchPermit;
 use Modules\Finance\Services\CheckoutFinancePreflight;
+use Modules\Finance\Services\CheckoutReservationFacts;
 use Modules\Finance\Services\HostedCheckoutSessionVault;
 
 /** Internal pre-dispatch claim only. A future worker must claim at top level and perform I/O only after commit. */
@@ -73,7 +73,7 @@ final class ClaimHostedCheckout
                 return null;
             }
             $reservation = HostedCheckoutReservation::query()->where('organization_id', $org->id)->where('order_id', $orderId)->whereKey($slot->id)->lockForUpdate()->first();
-            if ($reservation === null || $reservation->state !== 'reserved' || ! self::stillMatches($reservation, $billing, $order)
+            if ($reservation === null || $reservation->state !== 'reserved' || ! CheckoutReservationFacts::matches($reservation, $billing, $order)
                 || HostedCheckoutDispatchClaim::query()->where('organization_id', $org->id)->where('reservation_id', $reservation->id)->exists()) {
                 return null;
             }
@@ -95,7 +95,7 @@ final class ClaimHostedCheckout
                 || $context->merchant !== $reservation->merchant || $context->mode !== $reservation->mode) {
                 return null;
             }
-            $digital = $this->digital->resolve($order, $witness);
+            $digital = $this->digital->resolve($order, $witness, $reservation);
             $preflight = $digital === null ? null : $this->preflight->resolve($order, $billing, $context);
             if ($digital === null || $preflight === null || ! $this->vault->prepareLookupWitness()) {
                 return null;
@@ -127,17 +127,5 @@ final class ClaimHostedCheckout
             'digital' => $buyer->proofKind === 'digital_intent' && preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/', $buyer->proofReference) === 1,
             default => false,
         };
-    }
-
-    private static function stillMatches(HostedCheckoutReservation $reservation, OrderBillingSnapshot $billing, AcceptedOrderSnapshot $order): bool
-    {
-        return $billing->organizationId === $reservation->organization_id && $order->organizationId === $reservation->organization_id
-            && $billing->orderId === $reservation->order_id && $order->orderId === $reservation->order_id && $order->lineId === $reservation->order_line_id
-            && $billing->invoiceId === $reservation->invoice_id && $billing->accountId === $reservation->account_id && $order->accountId === $reservation->account_id
-            && $billing->sellerId === $reservation->seller_id && $order->sellerId === $reservation->seller_id
-            && $order->purchasePolicyId === $reservation->purchase_policy_id && $order->publicationHash === $reservation->publication_hash && $order->reference === $reservation->order_reference
-            && $billing->currency === $reservation->currency && $order->currency === $reservation->currency && $billing->minorUnits === $reservation->minor_units && $order->minorUnits === $reservation->minor_units
-            && $billing->total === $reservation->order_total && $order->total === $reservation->order_total
-            && $billing->verifiedReceived === $reservation->verified_received && $billing->remaining === $reservation->amount;
     }
 }
