@@ -13,6 +13,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\Finance\Models\Invoice;
 use Modules\Finance\Models\JournalEntry;
 use Modules\Finance\Models\OrderInvoiceBinding;
+use Modules\Finance\Services\AutomaticCheckoutExecutionPermit;
 use Modules\Finance\Services\OrderInvoiceEvidence;
 use Modules\Finance\Services\OrderReceivableEvidence;
 use Modules\Finance\Services\OrderReceivablePolicies;
@@ -33,16 +34,32 @@ final class PostReviewedOrderReceivable
 
     public function handle(Organization $org, Membership $actor, int $orderId, int $policyId): JournalEntry
     {
-        return DB::transaction(function () use ($org, $actor, $orderId, $policyId): JournalEntry {
+        return $this->post($org, $actor, $orderId, $policyId, null);
+    }
+
+    public function handleAutomatic(Organization $org, AutomaticCheckoutExecutionPermit $execution): JournalEntry
+    {
+        $execution->assertFor($org, $execution->order_id);
+
+        return $this->post($org, null, $execution->order_id, $execution->incomePolicyId, $execution);
+    }
+
+    private function post(Organization $org, ?Membership $actor, int $orderId, int $policyId, ?AutomaticCheckoutExecutionPermit $execution): JournalEntry
+    {
+        return DB::transaction(function () use ($org, $actor, $orderId, $policyId, $execution): JournalEntry {
             Organization::query()->whereKey($org->id)->lockForUpdate()->firstOrFail();
             $order = $this->orders->find($org->id, $orderId);
             $seller = $order === null ? null : $this->entities->lock($org->id, $order->sellerId);
-            $actor = $this->access->lockGlobalPermission($org, $actor, 'finance.manage');
+            if ($actor !== null) {
+                $actor = $this->access->lockGlobalPermission($org, $actor, 'finance.manage');
+            } elseif ($execution === null) {
+                $this->invalid();
+            }
             if (DB::getDriverName() !== 'pgsql' || config('finance-receivable.enabled') !== true || $order === null || $seller === null || $seller->status !== 'active' || $seller->currency !== $order->currency) {
                 $this->invalid();
             }
             $link = OrderInvoiceBinding::query()->where('organization_id', $org->id)->where('order_id', $orderId)->lockForUpdate()->first();
-            if ($link === null || $link->order_line_id !== $order->lineId) {
+            if ($link === null || $link->order_line_id !== $order->lineId || $link->automatic_execution_id !== $execution?->id) {
                 $this->invalid();
             }
             $invoice = Invoice::query()->ofEntity($org->id, $seller->id)->whereKey($link->invoice_id)->lockForUpdate()->firstOrFail();
@@ -51,7 +68,7 @@ final class PostReviewedOrderReceivable
             }
             if ($invoice->entry_id !== null) {
                 $entry = $this->evidence->verified($order, $invoice, $link);
-                if ($entry === null || ! DB::table('order_receivable_postings')->where('organization_id', $org->id)->where('invoice_id', $invoice->id)->where('policy_id', $policyId)->exists()) {
+                if ($entry === null || ! DB::table('order_receivable_postings')->where('organization_id', $org->id)->where('invoice_id', $invoice->id)->where('policy_id', $policyId)->where('automatic_execution_id', $execution?->id)->exists()) {
                     $this->invalid();
                 }
 
@@ -77,9 +94,13 @@ final class PostReviewedOrderReceivable
                 }
                 $lines[] = ['ledger_account_id' => $policy->tax_account_id, 'debit' => '0', 'credit' => $order->tax];
             }
-            $entry = $this->journal->handle($org, $actor, ['legal_entity_id' => $seller->id, 'journal' => 'VT', 'transaction_date' => $invoice->issued_on->toDateString(), 'currency' => $invoice->currency, 'description' => $invoice->reference, 'lines' => $lines]);
+            if ($execution !== null) {
+                $entry = $this->journal->handleAutomaticReceivable($org, $execution, $invoice->id);
+            } else {
+                $entry = $this->journal->handle($org, $actor, ['legal_entity_id' => $seller->id, 'journal' => 'VT', 'transaction_date' => $invoice->issued_on->toDateString(), 'currency' => $invoice->currency, 'description' => $invoice->reference, 'lines' => $lines]);
+            }
             DB::table('order_receivable_postings')->insert(['organization_id' => $org->id, 'order_id' => $orderId, 'invoice_id' => $invoice->id, 'policy_id' => $policy->id,
-                'journal_entry_id' => $entry->id, 'posted_by' => $actor->id, 'binding' => OrderReceivableEvidence::binding($link, $policy, $entry->id, $order->net, $order->tax, $order->total), 'currency' => $order->currency,
+                'journal_entry_id' => $entry->id, 'posted_by' => $actor?->id, 'automatic_execution_id' => $execution?->id, 'binding' => OrderReceivableEvidence::binding($link, $policy, $entry->id, $order->net, $order->tax, $order->total), 'currency' => $order->currency,
                 'net' => $order->net, 'tax' => $order->tax, 'gross' => $order->total, 'posted_at' => now()]);
             $invoice->forceFill(['entry_id' => $entry->id])->save();
             $this->audit->record($org, $actor, 'finance.order_receivable.posted', 'invoice', $invoice->id, ['order_id' => $orderId, 'entry_id' => $entry->id, 'policy_id' => $policy->id]);

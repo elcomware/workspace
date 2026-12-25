@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Finance\Models\Invoice;
 use Modules\Finance\Models\InvoiceLine;
+use Modules\Finance\Services\AutomaticCheckoutExecutionPermit;
 use Modules\Finance\Services\ReviewedInvoiceApplicationPolicy;
 use Modules\Finance\Services\ReviewedInvoiceDraftTax;
 use stdClass;
@@ -36,7 +37,7 @@ final class IssueInvoices
     /** @param  list<int>  $ids */
     public function handle(Organization $organization, Membership $actor, array $ids): int
     {
-        return $this->issue($organization, $actor, $ids, null, null);
+        return $this->issue($organization, $actor, $ids, null, null, null);
     }
 
     /** Exact order-only freeze and binding. Generic issuance never bypasses this path. */
@@ -52,17 +53,30 @@ final class IssueInvoices
             if ($order === null || DB::getDriverName() !== 'pgsql' || config('finance-estimates.reviewed_order_invoice_issuance') !== true) {
                 $this->reviewedRequired();
             }
-            $this->issue($org, $actor, [$invoiceId], $order, $applicationId);
+            $this->issue($org, $actor, [$invoiceId], $order, $applicationId, null);
             $this->link->handle($org, $actor, $orderId, $invoiceId);
 
             return Invoice::query()->where('organization_id', $org->id)->whereKey($invoiceId)->firstOrFail();
         });
     }
 
-    /** @param list<int> $ids */
-    private function issue(Organization $organization, Membership $actor, array $ids, ?AcceptedOrderSnapshot $order, ?int $applicationId): int
+    public function handleAutomaticOrder(Organization $org, AutomaticCheckoutExecutionPermit $execution, int $invoiceId, int $applicationId): Invoice
     {
-        return DB::transaction(function () use ($organization, $actor, $ids, $order, $applicationId): int {
+        $execution->assertFor($org, $execution->order_id);
+        $order = $this->orders->find($org->id, $execution->order_id);
+        if ($order === null) {
+            $this->reviewedRequired();
+        }
+        $this->issue($org, null, [$invoiceId], $order, $applicationId, $execution);
+        $this->link->handleAutomatic($org, $execution, $invoiceId);
+
+        return Invoice::query()->where('organization_id', $org->id)->whereKey($invoiceId)->firstOrFail();
+    }
+
+    /** @param list<int> $ids */
+    private function issue(Organization $organization, ?Membership $actor, array $ids, ?AcceptedOrderSnapshot $order, ?int $applicationId, ?AutomaticCheckoutExecutionPermit $execution): int
+    {
+        return DB::transaction(function () use ($organization, $actor, $ids, $order, $applicationId, $execution): int {
             // Same entity-before-draft lock order as SaveInvoiceDraft. Lock
             // several entities in a consistent order for batch issuance.
             $entityIds = Invoice::query()->where('organization_id', $organization->id)->whereIn('id', $ids)
@@ -99,7 +113,7 @@ final class IssueInvoices
             if ($order !== null) {
                 $invoice = $drafts->sole();
                 $reviewed = $applications->where('legal_entity_id', $order->sellerId)->where('invoice_id', $invoice->id)->latest('id')->first();
-                if ($reviewed === null || (int) $reviewed->id !== $applicationId || ! $this->exactOrderApplication($organization, $order, $invoice, $reviewed, $today)) {
+                if ($reviewed === null || ($reviewed->automatic_execution_id === null ? null : (int) $reviewed->automatic_execution_id) !== $execution?->id || (int) $reviewed->id !== $applicationId || ! $this->exactOrderApplication($organization, $order, $invoice, $reviewed, $today)) {
                     $this->reviewedRequired();
                 }
             }

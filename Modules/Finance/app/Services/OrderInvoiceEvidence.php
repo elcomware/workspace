@@ -5,13 +5,15 @@ namespace Modules\Finance\Services;
 use App\Contracts\Access\Approvals;
 use App\Contracts\Sales\AcceptedOrderSnapshot;
 use Illuminate\Support\Facades\DB;
+use Modules\Finance\Models\AutomaticCheckoutPolicy;
 use Modules\Finance\Models\Invoice;
 use Modules\Finance\Models\InvoiceLine;
+use Modules\Finance\Models\OrderInvoiceBinding;
 
 /** Freeze exact reviewed order/invoice evidence, never regenerate the order prices from generic rates. */
 final class OrderInvoiceEvidence
 {
-    public function __construct(private readonly Approvals $approvals) {}
+    public function __construct(private readonly Approvals $approvals, private readonly AutomaticCheckoutExecutionEvidence $automatic) {}
 
     public function binding(AcceptedOrderSnapshot $order, Invoice $invoice): ?string
     {
@@ -66,6 +68,16 @@ final class OrderInvoiceEvidence
             || $application->unit_price !== $line->unit_price) {
             return null;
         }
+        $executionId = $application->automatic_execution_id === null ? null : (int) $application->automatic_execution_id;
+        $execution = $executionId === null ? null : $this->automatic->find($order, $executionId);
+        $automaticPolicy = $execution === null ? null : AutomaticCheckoutPolicy::query()->where('organization_id', $order->organizationId)->whereKey($execution->policy_id)->first();
+        $link = OrderInvoiceBinding::query()->where('organization_id', $order->organizationId)->where('invoice_id', $invoice->id)->first(['automatic_execution_id']);
+        if (($link !== null && $link->automatic_execution_id !== $executionId)
+            || ($executionId === null && $application->applied_by === null)
+            || ($executionId !== null && ($execution === null || $automaticPolicy === null || $automaticPolicy->activation_id !== (int) $application->activation_id || $application->applied_by !== null || $invoice->issued_on->toDateString() !== $execution->issue_date->toDateString()
+                || $invoice->due_on->toDateString() !== $execution->due_date->toDateString()))) {
+            return null;
+        }
         $fingerprint = hash('sha256', json_encode([
             $invoice->id, $invoice->account_id, $invoice->project_id, $invoice->currency, $invoice->due_on->toDateString(),
             $line->id, $line->description, $line->offer_id, $line->quantity, $line->unit_price, $line->tax_rate,
@@ -114,6 +126,10 @@ final class OrderInvoiceEvidence
                 // without rewriting its stored hash (other receipt evidence may bind it).
                 hash('sha256', json_encode([$commercial + ['origin' => 'fixed_request'], ...$financial], JSON_THROW_ON_ERROR)),
             ];
+        }
+
+        if ($execution !== null) {
+            return [hash('sha256', json_encode([['version' => 'order_invoice_automatic_v1', 'execution' => $execution->id, 'execution_binding' => $execution->binding, 'commercial' => $commercial], ...$financial], JSON_THROW_ON_ERROR))];
         }
 
         // A digital origin must never be interchangeable with the legacy staff-recorded order.

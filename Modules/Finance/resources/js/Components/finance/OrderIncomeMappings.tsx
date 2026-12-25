@@ -15,6 +15,7 @@ import { Panel } from '@/components/design-system/Panel';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { financeUrl } from './books';
+import { AutomaticCheckoutPolicyPanel } from './AutomaticCheckoutPolicyPanel';
 import '@Modules/Finance/resources/css/receiving-instructions.css';
 import '@Modules/Finance/resources/css/order-income-mappings.css';
 
@@ -285,6 +286,7 @@ export function OrderIncomeMappings({
     const [visited, setVisited] = useState([0]);
     const [refresh, setRefresh] = useState(0);
     const [problem, setProblem] = useState(false);
+    const [checkoutMapping, setCheckoutMapping] = useState<number | null>(null);
     const [dialog, setDialog] = useState<
         'create' | { review: Row } | { revoke: Row }
     >();
@@ -490,6 +492,22 @@ export function OrderIncomeMappings({
                                                         {t('Review')}
                                                     </Button>
                                                 )}
+                                                {row.status === 'approved' &&
+                                                    row.origin === 'digital' &&
+                                                    !row.legacy && (
+                                                        <Button
+                                                            size="sm"
+                                                            onClick={() =>
+                                                                setCheckoutMapping(
+                                                                    row.id,
+                                                                )
+                                                            }
+                                                        >
+                                                            {t(
+                                                                'Configure automatic checkout',
+                                                            )}
+                                                        </Button>
+                                                    )}
                                                 {row.canRevoke && (
                                                     <Button
                                                         size="sm"
@@ -572,6 +590,12 @@ export function OrderIncomeMappings({
                     />
                 )}
             </Panel>
+            <AutomaticCheckoutPolicyPanel
+                base={base}
+                entity={entity}
+                mapping={checkoutMapping}
+                clearMapping={() => setCheckoutMapping(null)}
+            />
         </>
     );
 }

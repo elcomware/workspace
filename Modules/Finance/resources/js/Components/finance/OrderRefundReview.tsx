@@ -9,6 +9,13 @@ import {
     OrderReviewModal as Modal,
 } from './OrderReviewShared';
 
+import {
+    ReservationReturns,
+    ReturnNetFacts,
+    type NetReturn,
+    type ReturnRecord,
+} from './OrderRefundReturnReview';
+
 type RefundState = 'pending' | 'approved' | 'declined';
 type RecordData = {
     id: number;
@@ -21,8 +28,13 @@ type RecordData = {
     requester: string;
     reviewer: string;
     canReview: boolean;
+    returnReviews: ReturnRecord[];
+    returnHasMore: boolean;
+    canRequestReturn: boolean;
 };
 export type RefundSummary = {
+    returnEnabled: boolean;
+    net: NetReturn | null;
     enabled: boolean;
     canRequest: boolean;
     history: RecordData[];
@@ -54,7 +66,8 @@ const labels: Record<RefundState, string> = {
     approved: 'Reservation approved',
     declined: 'Reservation declined',
 };
-const help = 'This review reserves capacity only. No funds are returned.';
+const help =
+    'Reservation approval reserves capacity only; it does not return funds.';
 
 function RequestReview({
     url,
@@ -435,6 +448,10 @@ export function OrderRefundReview({
                 <strong>{t('Refund review')}</strong>
             </div>
             <p className="fr-review-help">{t(help)}</p>
+            {(refund.returnEnabled ||
+                refund.history.some(
+                    (record) => record.returnReviews.length,
+                )) && <ReturnNetFacts net={refund.net} />}
             {refund.canRequest && (
                 <div className="fr-review-actions">
                     <Button
@@ -494,6 +511,11 @@ export function OrderRefundReview({
                             </div>
                         )}
                     </dl>
+                    <ReservationReturns
+                        base={base}
+                        reservation={record}
+                        finished={finished}
+                    />
                     {record.canReview && (
                         <div className="fr-review-actions">
                             <Button
