@@ -4,6 +4,7 @@ namespace Modules\Publishing\Queries;
 
 use App\Models\Membership;
 use App\Models\Organization;
+use App\Support\PublicSiteSeo;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
@@ -11,17 +12,21 @@ use Modules\Publishing\Models\Page;
 use Modules\Publishing\Models\PageRoute;
 use Modules\Publishing\Models\PageVersion;
 use Modules\Publishing\Models\Site;
+use Modules\Publishing\Models\SiteLocale;
 use Modules\Publishing\Services\CmsEntries;
+use Modules\Publishing\Services\Contracts\LiveWebsite;
 
 /** Inertia props for the website CMS screen (prototype office/CMS.tsx, view "cms"). */
 final class CmsScreenData
 {
+    public function __construct(private readonly LiveWebsite $website) {}
+
     /** @return array<string, mixed> */
     public function forOrganization(Organization $organization, Membership $membership): array
     {
         $site = Site::query()->where('organization_id', $organization->id)->orderBy('id')->first();
         if ($site === null) {
-            return ['entries' => [], 'urls' => (object) [], 'home' => ['en' => null, 'fr' => null]];
+            return ['entries' => [], 'urls' => (object) [], 'home' => ['en' => null, 'fr' => null], 'proofHome' => []];
         }
 
         // Count only archived publications, not abandoned drafts, in revision order.
@@ -57,6 +62,55 @@ final class CmsScreenData
             ->orderBy('id')
             ->get();
 
+        // Match the same first-site, direct enabled/published identities as
+        // the public locale switcher. A fallback or another tenant is not a
+        // valid live link for the locale currently being edited.
+        $native = $organization->slug === config('app.public_site_organization', 'elcomware-studio');
+        $homeLocales = collect($this->website->homeLocales($organization->id, $organization->slug))->keyBy('tag');
+        $enabled = SiteLocale::query()->where('organization_id', $organization->id)
+            ->where('site_id', $site->id)->where('enabled', true)->pluck('locale_id')->all();
+        $genericCounts = $native ? collect() : PageRoute::query()->where('organization_id', $organization->id)
+            ->whereIn('locale_id', $enabled)
+            ->whereExists(function ($query): void {
+                $query->selectRaw('1')->from('site_locales')
+                    ->whereColumn('site_locales.organization_id', 'page_routes.organization_id')
+                    ->whereColumn('site_locales.site_id', 'page_routes.site_id')
+                    ->whereColumn('site_locales.locale_id', 'page_routes.locale_id')
+                    ->where('site_locales.enabled', true);
+            })
+            ->selectRaw('locale_id, path, count(*) as matches')
+            ->groupBy('locale_id', 'path')->get()
+            ->mapWithKeys(fn (PageRoute $route): array => [$route->locale_id.':'.$route->path => (int) $route->getAttribute('matches')]);
+        $nativeHomes = [];
+        $publicIds = [];
+        foreach ($pages as $page) {
+            $kind = CmsEntries::kindOf($page);
+            $routes = CmsEntries::routesByLang($page);
+            if ($kind !== null) {
+                $source = $routes['en'] ?? $routes['fr'] ?? null;
+                if ($source) {
+                    $id = in_array($kind, ['home', 'story'], true) ? $kind : basename($source->path);
+                    $publicIds[$id] = ($publicIds[$id] ?? 0) + 1;
+                }
+            }
+            if ($native && in_array($page->template, ['front', 'home', 'landing'], true)) {
+                foreach ($page->routes as $route) {
+                    $lang = CmsEntries::langOf($route->locale->tag);
+                    if ($lang !== null && $route->path === '/' && (! isset($nativeHomes[$lang]) || $route->id < $nativeHomes[$lang]->id)) {
+                        $nativeHomes[$lang] = $route;
+                    }
+                }
+            }
+        }
+        // Even a draft-only native page can be proofed privately. The URL is
+        // public content only; the editor sends its unsaved data in memory.
+        $proofHome = [];
+        foreach ($nativeHomes as $lang => $route) {
+            if (in_array($route->locale_id, $enabled, true)) {
+                $proofHome[$lang] = PublicSiteSeo::path($lang, '');
+            }
+        }
+
         $entries = [];
         $urls = [];
         $home = ['en' => null, 'fr' => null];
@@ -73,10 +127,38 @@ final class CmsScreenData
                 continue;
             }
             $links = [];
-            foreach (CmsEntries::routesByLang($page) as $lang => $route) {
-                $links[$lang] = $this->publicUrl($organization, $route);
+            $routes = CmsEntries::routesByLang($page);
+            $source = $routes['en'] ?? $routes['fr'] ?? null;
+            $kind = $entry['kind'];
+            $publicId = in_array($kind, ['home', 'story'], true) ? $kind : ($source ? basename($source->path) : '');
+            foreach ($routes as $lang => $route) {
+                if (! in_array($route->locale_id, $enabled, true) || ! $route->versions->contains('status', 'published')) {
+                    continue;
+                }
+                if ($kind === 'home') {
+                    $published = $homeLocales->get($route->locale->tag);
+                    if ($published !== null && $route->path === '/') {
+                        $links[$lang] = str_starts_with($published->href, '/site/')
+                            ? $this->publicUrl($organization, $route)
+                            : $published->href;
+                    }
+                } elseif ($native && isset($proofHome[$lang])) {
+                    // The editorial detail routes are curated pages, not
+                    // necessarily the editable CMS record. The public home
+                    // renderer's item dialog reads the exact published copy.
+                    if (($publicIds[$publicId] ?? 0) !== 1) {
+                        continue;
+                    }
+                    if ($kind === 'story') {
+                        $links[$lang] = PublicSiteSeo::path($lang, 'about');
+                    } elseif (preg_match('/^[a-zA-Z0-9_-]{1,120}$/D', $publicId)) {
+                        $links[$lang] = $proofHome[$lang].'#item-'.$publicId;
+                    }
+                } elseif (! $native && ($genericCounts->get($route->locale_id.':'.$route->path) ?? 0) === 1) {
+                    $links[$lang] = $this->publicUrl($organization, $route);
+                }
             }
-            if ($entry['kind'] === 'home') {
+            if ($kind === 'home') {
                 $home = [...$home, ...$links];
             }
             $entries[] = $entry;
@@ -90,6 +172,7 @@ final class CmsScreenData
             'entries' => $entries,
             'urls' => (object) $urls,
             'home' => $home,
+            'proofHome' => $proofHome,
         ];
     }
 

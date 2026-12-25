@@ -31,7 +31,7 @@ final class MyWorkCalendarController
         $view = $request->query->all()['view'] ?? 'month';
         $token = $request->query->all()['cursor'] ?? null;
         try {
-            if (! is_string($anchor) || ! is_string($view) || ! in_array($view, ['month', 'week', 'agenda'], true)
+            if (! is_string($anchor) || ! is_string($view) || ! in_array($view, ['month', 'week', 'agenda', 'day'], true)
                 || ($token !== null && (! is_string($token) || strlen($token) > 2048))) {
                 throw new InvalidArgumentException;
             }
@@ -49,6 +49,7 @@ final class MyWorkCalendarController
             $days = match ($view) {
                 'month' => 42,
                 'week' => 7,
+                'day' => 1,
                 default => 14,
             };
             $window = new CalendarWindow($start->format('Y-m-d'), $start->modify('+'.($days - 1).' days')->format('Y-m-d'));

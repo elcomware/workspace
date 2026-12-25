@@ -23,6 +23,82 @@ import {
     type EntryKind,
 } from './cmsModel';
 
+export function CmsPublicationPanel({
+    item,
+    content,
+    kind,
+}: {
+    item?: Entry;
+    content: Content;
+    kind: EntryKind;
+}) {
+    const { t } = useT();
+    const format = useFormat();
+    const ready = CMS_LANGUAGES.filter((lang) =>
+        cmsCopyComplete(content[lang], kind),
+    ).length;
+    const localeLabels = {
+        published: 'Published',
+        draft: 'Draft',
+        missing: 'Translation pending',
+    } as const;
+    return (
+        <Panel
+            className="cms-wb-publication"
+            title={
+                <span className="cms-wb-panel-title">
+                    <Layers size={18} />
+                    {t('Publication')}
+                </span>
+            }
+            actions={
+                <span
+                    className="cms-wb-status"
+                    data-status={item?.published ? 'published' : 'draft'}
+                >
+                    {t(item?.published ? 'Published' : 'Draft')}
+                </span>
+            }
+        >
+            {CMS_LANGUAGES.map((lang) => {
+                const state =
+                    cmsLocaleStatus(content, item?.published, lang) ??
+                    'missing';
+                return (
+                    <div className="cms-wb-meta-row" key={lang}>
+                        <Globe2 size={15} />
+                        <span>
+                            {t(CMS_LANGUAGE_NAMES[lang])} ({lang.toUpperCase()})
+                        </span>
+                        <span className="cms-wb-status" data-status={state}>
+                            {t(localeLabels[state])}
+                        </span>
+                    </div>
+                );
+            })}
+            <div className="cms-wb-meta-row">
+                <BookOpenText size={15} />
+                <span>{t('Translations ready')}</span>
+                <b>
+                    {format.number(ready)} /{' '}
+                    {format.number(CMS_LANGUAGES.length)}
+                </b>
+            </div>
+            {item && (
+                <div className="cms-wb-meta-row">
+                    <span>{t('Last saved')}</span>
+                    <time dateTime={item.updated}>
+                        {format.dateTime(item.updated)}
+                    </time>
+                </div>
+            )}
+            <p className="cms-wb-publication-note">
+                {t('Drafts stay private until published.')}
+            </p>
+        </Panel>
+    );
+}
+
 export function CmsContentInspector({
     item,
     content,
@@ -37,74 +113,12 @@ export function CmsContentInspector({
     changeTab: (index: number) => void;
 }) {
     const { t } = useT();
-    const format = useFormat();
-    const ready = CMS_LANGUAGES.filter((lang) =>
-        cmsCopyComplete(content[lang], kind),
-    ).length;
-    const localeLabels = {
-        published: 'Published',
-        draft: 'Draft',
-        missing: 'Translation pending',
-    } as const;
     return (
         <aside
             className="cms-wb-editor-inspector"
             aria-label={t('Publication')}
         >
-            <Panel
-                className="cms-wb-publication"
-                title={
-                    <span className="cms-wb-panel-title">
-                        <Layers size={18} />
-                        {t('Publication')}
-                    </span>
-                }
-                actions={
-                    <span
-                        className="cms-wb-status"
-                        data-status={item?.published ? 'published' : 'draft'}
-                    >
-                        {t(item?.published ? 'Published' : 'Draft')}
-                    </span>
-                }
-            >
-                {CMS_LANGUAGES.map((lang) => {
-                    const state =
-                        cmsLocaleStatus(content, item?.published, lang) ??
-                        'missing';
-                    return (
-                        <div className="cms-wb-meta-row" key={lang}>
-                            <Globe2 size={15} />
-                            <span>
-                                {t(CMS_LANGUAGE_NAMES[lang])} (
-                                {lang.toUpperCase()})
-                            </span>
-                            <span className="cms-wb-status" data-status={state}>
-                                {t(localeLabels[state])}
-                            </span>
-                        </div>
-                    );
-                })}
-                <div className="cms-wb-meta-row">
-                    <BookOpenText size={15} />
-                    <span>{t('Translations ready')}</span>
-                    <b>
-                        {format.number(ready)} /{' '}
-                        {format.number(CMS_LANGUAGES.length)}
-                    </b>
-                </div>
-                {item && (
-                    <div className="cms-wb-meta-row">
-                        <span>{t('Last saved')}</span>
-                        <time dateTime={item.updated}>
-                            {format.dateTime(item.updated)}
-                        </time>
-                    </div>
-                )}
-                <p className="cms-wb-publication-note">
-                    {t('Drafts stay private until published.')}
-                </p>
-            </Panel>
+            <CmsPublicationPanel item={item} content={content} kind={kind} />
             <Panel
                 className="cms-wb-design-assets"
                 title={

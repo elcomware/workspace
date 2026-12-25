@@ -1,4 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
+import type { WorkspaceCrumb } from './navigation-context';
 
 export type NavigationLink = { label: string; href: string; icon: LucideIcon };
 export type NavEntry = NavigationLink & {
@@ -23,6 +24,7 @@ export type WorkspaceTone =
 export type NavSection = {
     name: string;
     links: NavEntry[];
+    landing?: NavEntry;
     icon?: LucideIcon;
     tone?: WorkspaceTone;
 };
@@ -35,6 +37,8 @@ export type WorkspaceNavigation = {
     role: string;
     search: string;
     sections: NavSection[];
+    organizationSlug?: string;
+    contextTrail?: WorkspaceCrumb[];
     searchItems?: { key: string; label: string; href: string; group: string }[];
     expanded?: string;
     preferenceKey: string;

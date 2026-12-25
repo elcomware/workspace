@@ -1,0 +1,468 @@
+/*
+ * Shared modal surface. Native top-layer dialogs and the Radix adapters have
+ * the same visual treatment without changing their focus, close or submit
+ * semantics. The small DataTable row action menu is deliberately excluded:
+ * it is a menu, not a form dialog. Site privacy has its own approved layout
+ * and dark scrim, and full page preview retains its deliberate viewport size.
+ */
+:root {
+    --dialog-scrim: color-mix(
+        in srgb,
+        var(--elcomware-obsidian-ink, #12161f) 65%,
+        transparent
+    );
+    --dialog-surface: color-mix(in srgb, var(--canvas) 80%, var(--chip));
+    --dialog-chrome: var(--chip);
+    --dialog-control: color-mix(in srgb, var(--field) 55%, var(--canvas));
+    --dialog-shadow:
+        var(--cut-frame),
+        0 18px 48px
+            color-mix(in srgb, var(--elcomware-obsidian-ink) 42%, transparent);
+}
+
+/* Light dialogs visibly use the existing warm paper palette; dark mode
+   retains its matched surface and inset field tokens. */
+html[data-theme='dark'],
+.dark {
+    --dialog-surface: var(--surface);
+    --dialog-chrome: color-mix(in srgb, var(--surface) 70%, var(--canvas));
+    --dialog-control: var(--field);
+}
+
+/* Native ::backdrop does not inherit custom properties from its dialog.
+   Resolve the brand color on the pseudo element itself. The important rule
+   replaces older module-specific scrims which may load after the app CSS. */
+html dialog:modal:not(.ew-menu)::backdrop,
+html .pf-full:popover-open::backdrop {
+    background: color-mix(
+        in srgb,
+        var(--elcomware-obsidian-ink, #12161f) 65%,
+        transparent
+    ) !important;
+    backdrop-filter: none;
+}
+html [data-slot='dialog-overlay'],
+html [data-slot='sheet-overlay'],
+html .dir-backdrop,
+html .le-backdrop,
+html .ws-scrim,
+html .ml-drawer-backdrop {
+    background: var(--dialog-scrim) !important;
+}
+
+/* Shared material; explicit public website and action-menu geometry remains
+   owned by those components. Native forms keep their specialized widths. */
+html dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog),
+html [data-slot='dialog-content'],
+html [data-slot='sheet-content'] {
+    background-color: var(--dialog-surface) !important;
+    color: var(--ink) !important;
+    border-color: var(--rule) !important;
+    box-shadow: var(--dialog-shadow) !important;
+    overscroll-behavior: contain;
+}
+html dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog),
+html [data-slot='dialog-content'] {
+    border-radius: var(--r-lg) !important;
+}
+html dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog, .pg-full),
+html [data-slot='dialog-content'] {
+    max-block-size: calc(100dvh - 1.5rem);
+    overflow: auto;
+}
+html dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog, .pg-full) {
+    max-inline-size: calc(100vw - 1.5rem);
+}
+html [data-slot='sheet-content'] {
+    max-block-size: 100dvh;
+    overflow-y: auto;
+}
+html[data-theme='light'] dialog:modal:not(.site-privacy-dialog, .fr-dialog),
+html[data-theme='light'] [data-slot='dialog-content'],
+html[data-theme='light'] [data-slot='sheet-content'] {
+    color-scheme: light;
+}
+html[data-theme='dark'] dialog:modal:not(.site-privacy-dialog, .fr-dialog),
+html[data-theme='dark'] [data-slot='dialog-content'],
+html[data-theme='dark'] [data-slot='sheet-content'] {
+    color-scheme: dark;
+}
+
+/* Only the direct frame header/footer get this treatment, never headers
+   within a record list, preview or editor document. Preserve custom content
+   and button ordering. Both cut lines use the shared edge tokens. */
+html
+    dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog, .pg-full)
+    > header:first-child,
+html
+    dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog, .pg-full)
+    > form
+    > header:first-child,
+html
+    dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog, .pg-full)
+    > div
+    > header:first-child,
+html
+    dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog, .pg-full)
+    > .pg-modal-title,
+html
+    dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog, .pg-full)
+    > .inv-tax-head,
+html [data-slot='dialog-header'],
+html [data-slot='sheet-header'] {
+    min-inline-size: 0;
+    padding-block-end: 0.65rem;
+    background-color: var(--dialog-chrome);
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-bottom);
+}
+html
+    dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog, .pg-full)
+    > footer:last-child,
+html
+    dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog, .pg-full)
+    > form
+    > footer:last-child,
+html
+    dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog, .pg-full)
+    > div
+    > footer:last-child,
+html
+    dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog, .pg-full)
+    > form
+    > .dl-footer:last-child,
+html [data-slot='dialog-footer'],
+html [data-slot='sheet-footer'] {
+    min-inline-size: 0;
+    padding-block-start: 0.65rem;
+    background-color: var(--dialog-chrome);
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-top);
+}
+html
+    dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog, .pg-full)
+    > header:first-child
+    :is(h2, h3),
+html
+    dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog, .pg-full)
+    > form
+    > header:first-child
+    :is(h2, h3),
+html
+    dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog, .pg-full)
+    > div
+    > header:first-child
+    :is(h2, h3),
+html [data-slot='dialog-title'],
+html [data-slot='sheet-title'] {
+    font-size: var(--fs-xl);
+    line-height: 1.25;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+html [data-slot='dialog-header'],
+html [data-slot='sheet-header'] {
+    text-align: start;
+}
+html [data-slot='dialog-description'],
+html [data-slot='sheet-description'] {
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+}
+
+@media (max-width: 600px) {
+    html dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog, .pg-full),
+    html [data-slot='dialog-content'] {
+        max-block-size: calc(100dvh - 1rem);
+    }
+    html
+        dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog, .pg-full) {
+        max-inline-size: calc(100vw - 1rem);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    html [data-slot='dialog-overlay'],
+    html [data-slot='sheet-overlay'],
+    html [data-slot='dialog-content'],
+    html [data-slot='sheet-content'] {
+        animation-duration: 0.01ms;
+        transition-duration: 0.01ms;
+    }
+}
+
+/* Feature-owned native forms replace the legacy fixed-position div wrapper. */
+html .ew-native-dialog:not([open]) {
+    display: none;
+}
+html .ew-native-dialog:modal {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(36rem, calc(100vw - 1.5rem));
+    border: 0;
+}
+
+/* Meaningful feature icons share the heading's compact baseline. */
+.ew-native-dialog .ew-modal-title {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+.ew-native-dialog .ew-modal-title > svg {
+    flex: none;
+    color: var(--brand-accent-text);
+}
+
+/* Preserve the feature's widths and control/focus geometry. A warm inset
+   paper surface distinguishes editable controls from the frame itself. */
+html
+    dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog, .pg-full)
+    :is(
+        input:not(
+            [type='checkbox'],
+            [type='radio'],
+            [type='file'],
+            [type='hidden'],
+            [type='color'],
+            [type='range'],
+            [type='button'],
+            [type='submit'],
+            [type='reset']
+        ),
+        textarea,
+        select,
+        [role='combobox'],
+        button:is(.vc-field, .vc-member):not(
+                :disabled,
+                :hover,
+                [aria-expanded='true']
+            )
+    ),
+html
+    [data-slot='dialog-content']
+    :is(
+        input:not(
+            [type='checkbox'],
+            [type='radio'],
+            [type='file'],
+            [type='hidden'],
+            [type='color'],
+            [type='range'],
+            [type='button'],
+            [type='submit'],
+            [type='reset']
+        ),
+        textarea,
+        select,
+        [role='combobox'],
+        button:is(.vc-field, .vc-member):not(
+                :disabled,
+                :hover,
+                [aria-expanded='true']
+            )
+    ),
+html
+    [data-slot='sheet-content']
+    :is(
+        input:not(
+            [type='checkbox'],
+            [type='radio'],
+            [type='file'],
+            [type='hidden'],
+            [type='color'],
+            [type='range'],
+            [type='button'],
+            [type='submit'],
+            [type='reset']
+        ),
+        textarea,
+        select,
+        [role='combobox'],
+        button:is(.vc-field, .vc-member):not(
+                :disabled,
+                :hover,
+                [aria-expanded='true']
+            )
+    ) {
+    background-color: var(--dialog-control);
+}
+html .ew-native-dialog:modal > header,
+html .ew-native-dialog:modal > footer,
+html .ew-native-dialog:modal > form > footer {
+    padding-inline: 0.45rem;
+    padding-block: 0.4rem;
+}
+
+/* Secondary modal actions use a quiet warm control with the same chiseled
+   frame. Keyboard focus is a single high-contrast neutral contour, rather
+   than a gold outline separated from the button by a second visible ring.
+   The approved primary, danger and icon actions are not affected. */
+html
+    dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog)
+    button:is(.v-secondary, .bg-secondary, .border-input):not(
+        .v-primary,
+        .v-danger,
+        .bg-primary,
+        .bg-destructive
+    ),
+html
+    [data-slot='dialog-content']
+    button:is(.v-secondary, .bg-secondary, .border-input):not(
+        .v-primary,
+        .v-danger,
+        .bg-primary,
+        .bg-destructive
+    ),
+html
+    [data-slot='sheet-content']
+    button:is(.v-secondary, .bg-secondary, .border-input):not(
+        .v-primary,
+        .v-danger,
+        .bg-primary,
+        .bg-destructive
+    ) {
+    background-color: var(--dialog-control);
+    color: var(--ink);
+    border-color: var(--rule);
+    box-shadow: var(--cut-frame);
+}
+html
+    dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog)
+    button:is(.v-secondary, .bg-secondary, .border-input):not(
+        .v-primary,
+        .v-danger,
+        .bg-primary,
+        .bg-destructive
+    ):focus-visible,
+html
+    [data-slot='dialog-content']
+    button:is(.v-secondary, .bg-secondary, .border-input):not(
+        .v-primary,
+        .v-danger,
+        .bg-primary,
+        .bg-destructive
+    ):focus-visible,
+html
+    [data-slot='sheet-content']
+    button:is(.v-secondary, .bg-secondary, .border-input):not(
+        .v-primary,
+        .v-danger,
+        .bg-primary,
+        .bg-destructive
+    ):focus-visible {
+    outline: 2px solid var(--quiet);
+    outline-offset: -2px;
+    box-shadow: var(--cut-frame);
+}
+
+/* Focus is part of the control edge, not a second floating frame. Keep
+   a full 2px high-contrast keyboard cue without increasing visual size.
+   Only true modal fields and buttons participate; small checkboxes and
+   radio controls retain their existing accessible cues. */
+html
+    :is(
+        dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog, .pg-full),
+        [data-slot='dialog-content'],
+        [data-slot='sheet-content']
+    )
+    :is(
+        input:not(
+            [type='checkbox'],
+            [type='radio'],
+            [type='hidden'],
+            [type='range'],
+            [type='color'],
+            [type='file'],
+            [type='button'],
+            [type='submit'],
+            [type='reset']
+        ),
+        textarea,
+        select,
+        [role='combobox'],
+        button:is(.vc-field, .vc-member),
+        .vc-date > button:first-child
+    ):focus-visible {
+    outline: 2px solid var(--quiet);
+    outline-offset: -2px;
+    border-color: var(--rule);
+    box-shadow: var(--cut-well);
+}
+html
+    :is(
+        dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog, .pg-full),
+        [data-slot='dialog-content'],
+        [data-slot='sheet-content']
+    )
+    :is(
+        input,
+        textarea,
+        select,
+        [role='combobox'],
+        button:is(.vc-field, .vc-member)
+    )[aria-invalid='true']:focus-visible {
+    outline-color: var(--danger);
+    border-color: var(--danger);
+}
+html
+    :is(
+        dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog, .pg-full),
+        [data-slot='dialog-content'],
+        [data-slot='sheet-content']
+    )
+    button:is(.v-primary, .bg-primary):focus-visible {
+    outline: 2px solid var(--brand-action-ink);
+    outline-offset: -2px;
+    box-shadow: var(--cut-frame);
+}
+html
+    :is(
+        dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog, .pg-full),
+        [data-slot='dialog-content'],
+        [data-slot='sheet-content']
+    )
+    button:is(
+        .v-icon,
+        .v-ghost,
+        [data-slot='dialog-close'],
+        [data-slot='sheet-close']
+    ):focus-visible {
+    outline: 2px solid var(--quiet);
+    outline-offset: -2px;
+}
+html
+    :is(
+        dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog, .pg-full),
+        [data-slot='dialog-content'],
+        [data-slot='sheet-content']
+    )
+    button:is(.v-danger, .bg-destructive):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+    box-shadow: var(--cut-frame);
+}
+
+@media (forced-colors: active) {
+    html
+        :is(
+            dialog:modal:not(
+                    .ew-menu,
+                    .site-privacy-dialog,
+                    .fr-dialog,
+                    .pg-full
+                ),
+            [data-slot='dialog-content'],
+            [data-slot='sheet-content']
+        )
+        :is(
+            input:not([type='checkbox'], [type='radio']),
+            textarea,
+            select,
+            [role='combobox'],
+            button
+        ):focus-visible {
+        outline: 2px solid Highlight !important;
+        outline-offset: -2px;
+        box-shadow: none;
+    }
+}

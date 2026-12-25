@@ -1,3 +1,4 @@
+import type { CanvasView } from '../lib/canvas-bridge';
 import { useT } from '@/lib/i18n';
 import { Section } from './PageSection';
 import type { PageBlock } from '../lib/page-blocks';
@@ -78,6 +79,7 @@ type FrontProps = {
     blocks?: PageBlock[];
     lang: Lang;
     view?: 'home' | 'pricing';
+    canvas?: CanvasView;
 };
 const serviceIcons = ['compass', 'layers', 'rocket'];
 function catalogue(content: PublicEntry[]) {
@@ -89,7 +91,7 @@ function catalogue(content: PublicEntry[]) {
     return { services, offers: group('offer') };
 }
 
-export function Front({ blocks, lang, view = 'home' }: FrontProps) {
+export function Front({ blocks, lang, view = 'home', canvas }: FrontProps) {
     const content = useEntries();
     const { t } = useT();
     const offline = false;
@@ -124,6 +126,8 @@ export function Front({ blocks, lang, view = 'home' }: FrontProps) {
             setProof({ id: draft.id, published: draft.content });
         };
         window.addEventListener('message', receive);
+        // The CMS sender can begin only after the native proof listener exists.
+        window.parent.postMessage({ layoutReady: token }, location.origin);
         return () => window.removeEventListener('message', receive);
     }, [lang, view]);
     useEffect(() => {
@@ -147,6 +151,7 @@ export function Front({ blocks, lang, view = 'home' }: FrontProps) {
             ) : (
                 <Home
                     blocks={blocks}
+                    canvas={canvas}
                     lang={lang}
                     content={
                         proof
@@ -178,7 +183,8 @@ function Home({
     lang,
     content,
     blocks,
-}: PageProps & Pick<FrontProps, 'blocks'>) {
+    canvas,
+}: PageProps & Pick<FrontProps, 'blocks' | 'canvas'>) {
     const { t } = useT();
     const root = '/' + lang + '/';
     const [scene, setScene] = useState('home');
@@ -427,6 +433,10 @@ function Home({
             id: block?.anchor || section || undefined,
             'data-spacing': block?.spacing,
             'data-align': block?.align,
+            'data-editor-block': canvas ? block?.id : undefined,
+            'data-editor-selected':
+                (canvas && block?.id === canvas.selected) || undefined,
+            tabIndex: canvas ? 0 : undefined,
         };
         const marker = block?.[lang].marker || block?.en.marker;
         const title = block?.[lang].title || block?.en.title;
@@ -1094,7 +1104,10 @@ function Home({
                 );
         }
     }
-    const visible = blocks?.filter((block) => block.visible);
+    const visible = blocks?.filter(
+        (block) =>
+            block.visible && (!canvas?.focus || block.id === canvas.selected),
+    );
     return (
         <>
             {visible
@@ -1104,7 +1117,12 @@ function Home({
                               {renderSection(block.section, block)}
                           </React.Fragment>
                       ) : (
-                          <Section key={block.id} block={block} lang={lang} />
+                          <Section
+                              key={block.id}
+                              block={block}
+                              lang={lang}
+                              canvas={canvas}
+                          />
                       ),
                   )
                 : defaults.map((section) => (

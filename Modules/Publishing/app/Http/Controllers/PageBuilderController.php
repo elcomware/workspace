@@ -134,6 +134,9 @@ final class PageBuilderController
             'site' => ['name' => $site->name, 'hostname' => $site->hostname, 'contacts' => $site->contacts],
             'locale' => ['tag' => $locale->tag, 'direction' => $locale->direction],
             'usedFallback' => false,
+            // This page-only variant remains the authorized saved preview; it
+            // accepts no unsaved layout data from a public request.
+            'previewCanvas' => $request->query('view') === 'canvas',
             'page' => [
                 'title' => $version->title,
                 'description' => $version->description,

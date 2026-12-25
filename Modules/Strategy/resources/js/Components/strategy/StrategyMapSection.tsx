@@ -27,6 +27,7 @@ import {
     type FormEvent,
 } from 'react';
 import { Button } from '@/components/design-system/Button';
+import { NativeModalFrame } from '@/components/design-system/NativeModalFrame';
 import { Combobox } from '@/components/design-system/Controls';
 import { HelpTip } from '@/components/design-system/HelpTip';
 import { Panel } from '@/components/design-system/Panel';
@@ -802,125 +803,117 @@ export function StrategyMapSection({
             )}
 
             {linkOpen && (
-                <div className="dir-modal-wrap">
-                    <button
-                        type="button"
-                        className="dir-backdrop"
-                        aria-label={t('Close links dialog')}
-                        onClick={() => setLinkOpen(false)}
-                    />
-                    <div
-                        className="dir-dialog"
-                        role="dialog"
-                        aria-modal="true"
-                        aria-label={t('Manage cause and effect links')}
-                    >
-                        <header className="dir-dialog-head">
-                            <h2>{t('Cause and effect links')}</h2>
-                            <Button
-                                variant="icon"
-                                size="sm"
-                                aria-label={t('Close')}
-                                onClick={() => setLinkOpen(false)}
-                            >
-                                <X size={15} />
-                            </Button>
-                        </header>
-                        <form className="dir-form" onSubmit={addLink}>
-                            <div className="dir-field">
-                                <span>{t('Driver (contributes from)')}</span>
-                                <Combobox
-                                    label={t('Driver objective')}
-                                    value={fromId}
-                                    options={[
-                                        {
-                                            value: '',
-                                            label: t('Choose objective'),
-                                        },
-                                        ...data.objectives.map((o) => ({
-                                            value: String(o.id),
-                                            label: `${o.title} (${perspectiveLabel(data.perspectives.find((p) => p.id === o.perspectiveId)?.code ?? '', o.perspectiveName, t)})`,
-                                        })),
-                                    ]}
-                                    onChange={setFromId}
-                                />
-                            </div>
-                            <div className="dir-field">
-                                <span>{t('Outcome (contributes to)')}</span>
-                                <Combobox
-                                    label={t('Outcome objective')}
-                                    value={toId}
-                                    options={[
-                                        {
-                                            value: '',
-                                            label: t('Choose objective'),
-                                        },
-                                        ...data.objectives.map((o) => ({
-                                            value: String(o.id),
-                                            label: `${o.title} (${perspectiveLabel(data.perspectives.find((p) => p.id === o.perspectiveId)?.code ?? '', o.perspectiveName, t)})`,
-                                        })),
-                                    ]}
-                                    onChange={setToId}
-                                />
-                            </div>
-                            <label className="dir-field">
-                                {t('How does it contribute?')}
-                                <input
-                                    className="dir-input"
-                                    value={linkLabel}
-                                    onChange={(e) =>
-                                        setLinkLabel(e.target.value)
-                                    }
-                                    placeholder={t(
-                                        'e.g. Faster releases raise partner renewals',
-                                    )}
-                                />
-                            </label>
-                            <Button
-                                type="submit"
-                                variant="primary"
-                                disabled={!fromId || !toId}
-                            >
-                                <Plus size={14} /> {t('Add link')}
-                            </Button>
-                        </form>
-                        <div className="dir-divider" role="presentation" />
-                        <div className="dir-feed">
-                            {data.objectiveLinks.map((lnk) => {
-                                return (
-                                    <div key={lnk.id} className="dir-feed-row">
-                                        <div className="dir-feed-main">
-                                            <strong>
-                                                {t(
-                                                    ':driver contributes to :outcome',
-                                                    {
-                                                        driver: objectiveName(
-                                                            lnk.fromId,
-                                                        ),
-                                                        outcome: objectiveName(
-                                                            lnk.toId,
-                                                        ),
-                                                    },
-                                                )}
-                                            </strong>
-                                            {lnk.label && (
-                                                <small>{lnk.label}</small>
-                                            )}
-                                        </div>
-                                        <Button
-                                            variant="danger"
-                                            size="sm"
-                                            aria-label={t('Remove link')}
-                                            onClick={() => removeLink(lnk.id)}
-                                        >
-                                            <Trash2 size={13} />
-                                        </Button>
-                                    </div>
-                                );
-                            })}
+                <NativeModalFrame
+                    className="dir-dialog"
+                    aria-label={t('Manage cause and effect links')}
+                    onRequestClose={() => setLinkOpen(false)}
+                >
+                    <header className="dir-dialog-head">
+                        <h2 className="ew-modal-title">
+                            <Link2 size={18} aria-hidden />
+                            {t('Cause and effect links')}
+                        </h2>
+                        <Button
+                            variant="icon"
+                            size="sm"
+                            aria-label={t('Close')}
+                            onClick={() => setLinkOpen(false)}
+                        >
+                            <X size={15} />
+                        </Button>
+                    </header>
+                    <form className="dir-form" onSubmit={addLink}>
+                        <div className="dir-field">
+                            <span>{t('Driver (contributes from)')}</span>
+                            <Combobox
+                                label={t('Driver objective')}
+                                value={fromId}
+                                options={[
+                                    {
+                                        value: '',
+                                        label: t('Choose objective'),
+                                    },
+                                    ...data.objectives.map((o) => ({
+                                        value: String(o.id),
+                                        label: `${o.title} (${perspectiveLabel(data.perspectives.find((p) => p.id === o.perspectiveId)?.code ?? '', o.perspectiveName, t)})`,
+                                    })),
+                                ]}
+                                onChange={setFromId}
+                            />
                         </div>
+                        <div className="dir-field">
+                            <span>{t('Outcome (contributes to)')}</span>
+                            <Combobox
+                                label={t('Outcome objective')}
+                                value={toId}
+                                options={[
+                                    {
+                                        value: '',
+                                        label: t('Choose objective'),
+                                    },
+                                    ...data.objectives.map((o) => ({
+                                        value: String(o.id),
+                                        label: `${o.title} (${perspectiveLabel(data.perspectives.find((p) => p.id === o.perspectiveId)?.code ?? '', o.perspectiveName, t)})`,
+                                    })),
+                                ]}
+                                onChange={setToId}
+                            />
+                        </div>
+                        <label className="dir-field">
+                            {t('How does it contribute?')}
+                            <input
+                                className="dir-input"
+                                value={linkLabel}
+                                onChange={(e) => setLinkLabel(e.target.value)}
+                                placeholder={t(
+                                    'e.g. Faster releases raise partner renewals',
+                                )}
+                            />
+                        </label>
+                        <Button
+                            type="submit"
+                            variant="primary"
+                            disabled={!fromId || !toId}
+                        >
+                            <Plus size={14} /> {t('Add link')}
+                        </Button>
+                    </form>
+                    <div className="dir-divider" role="presentation" />
+                    <div className="dir-feed">
+                        {data.objectiveLinks.map((lnk) => {
+                            return (
+                                <div key={lnk.id} className="dir-feed-row">
+                                    <div className="dir-feed-main">
+                                        <strong>
+                                            {t(
+                                                ':driver contributes to :outcome',
+                                                {
+                                                    driver: objectiveName(
+                                                        lnk.fromId,
+                                                    ),
+                                                    outcome: objectiveName(
+                                                        lnk.toId,
+                                                    ),
+                                                },
+                                            )}
+                                        </strong>
+                                        {lnk.label && (
+                                            <small>{lnk.label}</small>
+                                        )}
+                                    </div>
+                                    <Button
+                                        variant="danger"
+                                        size="sm"
+                                        aria-label={t('Remove link')}
+                                        onClick={() => removeLink(lnk.id)}
+                                    >
+                                        <Trash2 size={13} />
+                                    </Button>
+                                </div>
+                            );
+                        })}
                     </div>
-                </div>
+                </NativeModalFrame>
             )}
         </div>
     );

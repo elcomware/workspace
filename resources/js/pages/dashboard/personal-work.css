@@ -446,3 +446,47 @@ html body .pw-agenda-list .pw-agenda-item {
 .pw-month-grid > :is(a, span)[data-today='true'] .pw-month-count {
     color: inherit;
 }
+
+/* Personal task content geometry; shared dialog rules own the modal and backdrop. */
+.pw-task-dialog:modal {
+    width: min(730px, calc(100vw - 24px));
+}
+.pw-task-heading {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+}
+.pw-task-heading .v-icon-tile {
+    flex-shrink: 0;
+    color: var(--ws-direction);
+}
+.pw-task-header,
+.pw-task-footer {
+    padding-block: 7px;
+    border-bottom: 1px solid var(--rule);
+}
+.pw-task-footer {
+    justify-content: flex-end;
+    border-bottom: 0;
+    border-top: 1px solid var(--rule);
+}
+.pw-repeat-weekly {
+    grid-template-columns: minmax(100px, 23%) minmax(0, 1fr);
+}
+.pw-repeat-weekly .pw-week {
+    min-width: 0;
+    align-content: start;
+    border: 0;
+    border-inline-start: 1px solid var(--rule);
+    border-radius: 0;
+}
+@media (max-width: 700px) {
+    .pw-repeat-weekly {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .pw-repeat-weekly .pw-week {
+        border-inline-start: 0;
+        padding-inline: 0;
+    }
+}

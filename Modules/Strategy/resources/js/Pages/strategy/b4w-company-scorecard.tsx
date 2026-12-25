@@ -2,7 +2,7 @@ import { Button } from '@/components/design-system/Button';
 import { Combobox } from '@/components/design-system/Controls';
 import { HelpTip } from '@/components/design-system/HelpTip';
 import { Panel } from '@/components/design-system/Panel';
-import { Segmented } from '@/components/design-system/charts';
+import { TabList } from '@/components/design-system/TabList';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { Head, Link, router } from '@inertiajs/react';
@@ -11,16 +11,21 @@ import {
     CircleAlert,
     Gauge,
     GitBranch,
+    Layers,
+    ListTree,
+    Network,
+    ShieldCheck,
     Target,
     UsersRound,
 } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { B4wAttainmentEditor } from '../../Components/strategy/B4wAttainmentEditor';
 import {
     B4wPublicationMovement,
     type Movement,
 } from '../../Components/strategy/B4wPublicationMovement';
 import '@Modules/Strategy/resources/css/strategy.css';
+import '@Modules/Strategy/resources/css/b4w-premium.css';
 
 const pillars = ['people', 'process', 'purpose'] as const;
 type Pillar = (typeof pillars)[number];
@@ -255,10 +260,6 @@ function B4wCompanyScorecardScreen({
               );
     const count = (known: number, configured: number) =>
         t(':known of :total recorded', { known, total: configured });
-    const tableTitle =
-        lens === 'domains'
-            ? t('Domain attribution')
-            : t('Function attribution');
     const french = fmt.locale.toLowerCase().startsWith('fr');
     const displayLabel = (labels: Element['label']) =>
         french ? labels.fr : labels.en;
@@ -289,7 +290,7 @@ function B4wCompanyScorecardScreen({
                     href={base + '?plan=' + plan.id + '&year=' + year}
                 >
                     <ChevronLeft size={15} aria-hidden />
-                    {t('Direction')}
+                    {t('Strategy')}
                 </Link>
                 <Combobox
                     label={t('Reporting year')}
@@ -305,6 +306,7 @@ function B4wCompanyScorecardScreen({
                 />
             </div>
             <Panel
+                className="b4w-context"
                 title={t('B4W company scorecard')}
                 description={plan.name + ' · ' + year}
                 actions={
@@ -344,15 +346,27 @@ function B4wCompanyScorecardScreen({
                     </div>
                 }
             >
-                <p className="dir-muted">
-                    {publication
-                        ? t('Publication :number', {
-                              number: publication.revision,
-                          })
-                        : t('Company draft for selected annual plans')}
-                </p>
+                <div className="b4w-context-line">
+                    <p className="dir-muted">
+                        {publication
+                            ? t('Publication :number', {
+                                  number: publication.revision,
+                              })
+                            : t('Company draft for selected annual plans')}
+                    </p>
+                    {assessment && (
+                        <p className="dir-muted">
+                            {fmt.date(assessment.period.start)} –{' '}
+                            {fmt.date(assessment.period.end)} ·{' '}
+                            {t('Evidence as of :date', {
+                                date: fmt.date(assessment.period.asOf),
+                            })}
+                        </p>
+                    )}
+                </div>
                 {review && (
-                    <p role="status">
+                    <p role="status" className="b4w-review-ready">
+                        <ShieldCheck size={17} aria-hidden />
                         {t(
                             'Review snapshot ready. Check the refreshed results below before confirming publication.',
                         )}
@@ -382,97 +396,622 @@ function B4wCompanyScorecardScreen({
                         {reviewError}
                     </p>
                 )}
-                {assessment && (
-                    <p className="dir-muted">
-                        {fmt.date(assessment.period.start)} –{' '}
-                        {fmt.date(assessment.period.end)} ·{' '}
-                        {t('Evidence as of :date', {
-                            date: fmt.date(assessment.period.asOf),
-                        })}
-                    </p>
-                )}
             </Panel>
-            {currentRule !== null && !review && (
-                <B4wAttainmentEditor
-                    key={currentRule.id}
-                    url={view}
-                    year={year}
-                    version={currentRule.id}
-                    thresholds={five?.thresholds ?? null}
-                />
-            )}
-            {assessment === null ? (
-                <Panel title={t('No B4W rules for this year')}>
-                    <p>{t('Choose a year with recorded scorecard rules.')}</p>
-                </Panel>
-            ) : (
-                <>
-                    <div className="b4w-top">
-                        <section
-                            className="b4w-metrics"
-                            aria-label={t('Score summary')}
-                        >
-                            <div
-                                className="dir-well b4w-metric"
-                                data-pillar="b4w"
+            <div className="b4w-desk">
+                <div className="b4w-main-column">
+                    {assessment === null ? (
+                        <Panel title={t('No B4W rules for this year')}>
+                            <p>
+                                {t(
+                                    'Choose a year with recorded scorecard rules.',
+                                )}
+                            </p>
+                        </Panel>
+                    ) : (
+                        <>
+                            <section
+                                className="b4w-metrics"
+                                aria-label={t('Score summary')}
                             >
-                                <span className="b4w-metric-title">
-                                    <Gauge size={17} aria-hidden />
-                                    {t('B4W score')}
-                                </span>
-                                <strong>
-                                    {scaled(
-                                        five ? five.score : assessment.score,
-                                        five ? 5 : 100,
-                                    )}
-                                </strong>
-                                <HelpTip
-                                    label={t('How the B4W score is calculated')}
+                                <div
+                                    className="dir-well b4w-metric"
+                                    data-pillar="b4w"
                                 >
-                                    {t(
-                                        'Cube root of People × Process × Purpose. All three scores are required.',
-                                    )}
-                                </HelpTip>
-                            </div>
-                            {pillars.map((pillar) => {
-                                const { label, icon: Icon } =
-                                    pillarMeta[pillar];
-                                return (
-                                    <div
-                                        key={pillar}
-                                        className="dir-well b4w-metric"
-                                        data-pillar={pillar}
-                                    >
-                                        <span className="b4w-metric-title">
-                                            <Icon size={17} aria-hidden />
-                                            {t(label)}
-                                        </span>
-                                        <strong>
-                                            {scaled(
-                                                five
-                                                    ? five.pillars[pillar].score
-                                                    : assessment.pillars[pillar]
-                                                          .score,
-                                                five ? 5 : 100,
-                                            )}
-                                        </strong>
-                                        {five?.pillars[pillar].level !=
-                                            null && (
-                                            <small>
-                                                {t(
-                                                    'Attainment level :level of 5',
-                                                    {
-                                                        level: five.pillars[
-                                                            pillar
-                                                        ].level,
-                                                    },
-                                                )}
-                                            </small>
+                                    <span className="b4w-metric-title">
+                                        <Gauge size={17} aria-hidden />
+                                        {t('B4W score')}
+                                    </span>
+                                    <strong>
+                                        {scaled(
+                                            five
+                                                ? five.score
+                                                : assessment.score,
+                                            five ? 5 : 100,
                                         )}
+                                    </strong>
+                                    <ScoreMeter value={assessment.score} />
+                                    <HelpTip
+                                        label={t(
+                                            'How the B4W score is calculated',
+                                        )}
+                                    >
+                                        {t(
+                                            'Cube root of People × Process × Purpose. All three scores are required.',
+                                        )}
+                                    </HelpTip>
+                                </div>
+                                {pillars.map((pillar) => {
+                                    const { label, icon: Icon } =
+                                        pillarMeta[pillar];
+                                    return (
+                                        <div
+                                            key={pillar}
+                                            className="dir-well b4w-metric"
+                                            data-pillar={pillar}
+                                        >
+                                            <span className="b4w-metric-title">
+                                                <Icon size={17} aria-hidden />
+                                                {t(label)}
+                                            </span>
+                                            <strong>
+                                                {scaled(
+                                                    five
+                                                        ? five.pillars[pillar]
+                                                              .score
+                                                        : assessment.pillars[
+                                                              pillar
+                                                          ].score,
+                                                    five ? 5 : 100,
+                                                )}
+                                            </strong>
+                                            <ScoreMeter
+                                                value={
+                                                    assessment.pillars[pillar]
+                                                        .score
+                                                }
+                                            />
+                                            {five?.pillars[pillar].level !=
+                                                null && (
+                                                <small>
+                                                    {t(
+                                                        'Attainment level :level of 5',
+                                                        {
+                                                            level: five.pillars[
+                                                                pillar
+                                                            ].level,
+                                                        },
+                                                    )}
+                                                </small>
+                                            )}
+                                        </div>
+                                    );
+                                })}
+                            </section>
+                            {mode === 'published' && !review && movement && (
+                                <B4wPublicationMovement movement={movement} />
+                            )}
+                            {publication &&
+                                !review &&
+                                (priorYears.length > 0 || annualComparison) && (
+                                    <Panel title={t('Compare published years')}>
+                                        <div className="dir-row-actions">
+                                            <Combobox
+                                                label={t('Earlier publication')}
+                                                options={[
+                                                    {
+                                                        value: '',
+                                                        label: t(
+                                                            'Choose a published year',
+                                                        ),
+                                                    },
+                                                    ...(annualComparison &&
+                                                    !priorYears.some(
+                                                        (choice) =>
+                                                            choice.id ===
+                                                            annualComparison
+                                                                .prior.id,
+                                                    )
+                                                        ? [
+                                                              annualComparison.prior,
+                                                              ...priorYears,
+                                                          ]
+                                                        : priorYears
+                                                    ).map((choice) => ({
+                                                        value: String(
+                                                            choice.id,
+                                                        ),
+                                                        label:
+                                                            choice.year +
+                                                            ' · ' +
+                                                            t(
+                                                                'Revision :revision',
+                                                                {
+                                                                    revision:
+                                                                        choice.revision,
+                                                                },
+                                                            ),
+                                                    })),
+                                                ]}
+                                                value={
+                                                    annualComparison
+                                                        ? String(
+                                                              annualComparison
+                                                                  .prior.id,
+                                                          )
+                                                        : ''
+                                                }
+                                                onChange={(value) =>
+                                                    router.get(
+                                                        url({
+                                                            publication: String(
+                                                                publication.id,
+                                                            ),
+                                                            ...(value
+                                                                ? {
+                                                                      compare_publication:
+                                                                          value,
+                                                                  }
+                                                                : {}),
+                                                        }),
+                                                        {},
+                                                        {
+                                                            preserveScroll: true,
+                                                        },
+                                                    )
+                                                }
+                                            />
+                                            <HelpTip
+                                                label={t(
+                                                    'Compare published years',
+                                                )}
+                                                ariaLabel={t(
+                                                    'Help with comparing published years',
+                                                )}
+                                            >
+                                                {t(
+                                                    'The figures are separate published results, not a measure of change.',
+                                                )}
+                                            </HelpTip>
+                                        </div>
+                                        {annualComparison && (
+                                            <>
+                                                <p className="dir-muted">
+                                                    {t(
+                                                        'Comparability not verified',
+                                                    )}
+                                                </p>
+                                                <table className="b4w-year-table">
+                                                    <caption className="sr-only">
+                                                        {t(
+                                                            'Compare published years',
+                                                        )}
+                                                    </caption>
+                                                    <thead>
+                                                        <tr>
+                                                            <th scope="col">
+                                                                {t('Measure')}
+                                                            </th>
+                                                            {[
+                                                                annualComparison.prior,
+                                                                annualComparison.current,
+                                                            ].map((column) => (
+                                                                <th
+                                                                    key={
+                                                                        column.id
+                                                                    }
+                                                                    scope="col"
+                                                                >
+                                                                    {
+                                                                        column.year
+                                                                    }
+                                                                    <small>
+                                                                        {t(
+                                                                            'Revision :revision',
+                                                                            {
+                                                                                revision:
+                                                                                    column.revision,
+                                                                            },
+                                                                        )}
+                                                                    </small>
+                                                                </th>
+                                                            ))}
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        <tr>
+                                                            <th scope="row">
+                                                                {t('B4W score')}
+                                                            </th>
+                                                            {[
+                                                                annualComparison.prior,
+                                                                annualComparison.current,
+                                                            ].map((column) => (
+                                                                <td
+                                                                    className="dir-num"
+                                                                    key={
+                                                                        column.id
+                                                                    }
+                                                                >
+                                                                    {scaled(
+                                                                        column.score,
+                                                                        column.scale,
+                                                                    )}
+                                                                </td>
+                                                            ))}
+                                                        </tr>
+                                                        {pillars.map(
+                                                            (pillar) => (
+                                                                <tr
+                                                                    key={pillar}
+                                                                >
+                                                                    <th scope="row">
+                                                                        {t(
+                                                                            pillarMeta[
+                                                                                pillar
+                                                                            ]
+                                                                                .label,
+                                                                        )}
+                                                                    </th>
+                                                                    {[
+                                                                        annualComparison.prior,
+                                                                        annualComparison.current,
+                                                                    ].map(
+                                                                        (
+                                                                            column,
+                                                                        ) => (
+                                                                            <td
+                                                                                className="dir-num"
+                                                                                key={
+                                                                                    column.id
+                                                                                }
+                                                                            >
+                                                                                {scaled(
+                                                                                    column
+                                                                                        .pillars[
+                                                                                        pillar
+                                                                                    ],
+                                                                                    100,
+                                                                                )}
+                                                                            </td>
+                                                                        ),
+                                                                    )}
+                                                                </tr>
+                                                            ),
+                                                        )}
+                                                        <tr>
+                                                            <th scope="row">
+                                                                {t(
+                                                                    'Evidence coverage',
+                                                                )}
+                                                            </th>
+                                                            {[
+                                                                annualComparison.prior,
+                                                                annualComparison.current,
+                                                            ].map((column) => (
+                                                                <td
+                                                                    key={
+                                                                        column.id
+                                                                    }
+                                                                >
+                                                                    {column.known ===
+                                                                        null ||
+                                                                    column.configured ===
+                                                                        null
+                                                                        ? t(
+                                                                              'Unknown',
+                                                                          )
+                                                                        : column.known +
+                                                                          ' / ' +
+                                                                          column.configured}
+                                                                </td>
+                                                            ))}
+                                                        </tr>
+                                                    </tbody>
+                                                </table>
+                                            </>
+                                        )}
+                                    </Panel>
+                                )}
+                            <Panel
+                                title={t('Pillar breakdown')}
+                                actions={<ListTree size={17} aria-hidden />}
+                            >
+                                <div className="b4w-table-scroll">
+                                    <table className="b4w-breakdown-table">
+                                        <caption className="sr-only">
+                                            {t('Pillar breakdown')}
+                                        </caption>
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">
+                                                    {t('Measure')}
+                                                </th>
+                                                <th scope="col">
+                                                    {t('Score')} / 100
+                                                </th>
+                                                <th scope="col">
+                                                    {t('Weight')}
+                                                </th>
+                                                <th scope="col">
+                                                    {t('Evidence coverage')}
+                                                </th>
+                                            </tr>
+                                        </thead>
+                                        {pillars.map((pillar) => {
+                                            const result =
+                                                assessment.pillars[pillar];
+                                            const { label, icon: Icon } =
+                                                pillarMeta[pillar];
+                                            return (
+                                                <tbody
+                                                    key={pillar}
+                                                    data-pillar={pillar}
+                                                >
+                                                    <tr className="b4w-pillar-row">
+                                                        <th scope="row">
+                                                            <span className="b4w-pillar-label">
+                                                                <Icon
+                                                                    size={17}
+                                                                    aria-hidden
+                                                                />
+                                                                {t(label)}
+                                                            </span>
+                                                        </th>
+                                                        <td className="dir-num">
+                                                            {scaled(
+                                                                result.score,
+                                                                100,
+                                                            )}
+                                                        </td>
+                                                        <td colSpan={2}>
+                                                            {result.elements
+                                                                .length === 0
+                                                                ? t(
+                                                                      'No configured indicators',
+                                                                  )
+                                                                : null}
+                                                        </td>
+                                                    </tr>
+                                                    {result.elements.map(
+                                                        (element, index) => (
+                                                            <ElementRows
+                                                                key={index}
+                                                                element={
+                                                                    element
+                                                                }
+                                                                displayLabel={
+                                                                    displayLabel
+                                                                }
+                                                                scaled={scaled}
+                                                                weight={weight}
+                                                                count={count}
+                                                                t={t}
+                                                            />
+                                                        ),
+                                                    )}
+                                                </tbody>
+                                            );
+                                        })}
+                                    </table>
+                                </div>
+                            </Panel>
+                            <section className="b4w-attribution">
+                                <TabList
+                                    id="b4w-attribution"
+                                    attached
+                                    label={t('Attribution view')}
+                                    value={lens}
+                                    items={[
+                                        {
+                                            id: 'domains',
+                                            label: t('Domain attribution'),
+                                            icon: Layers,
+                                            panelId: 'b4w-attribution-panel',
+                                        },
+                                        {
+                                            id: 'functions',
+                                            label: t('Function attribution'),
+                                            icon: Network,
+                                            panelId: 'b4w-attribution-panel',
+                                        },
+                                    ]}
+                                    onChange={setLens}
+                                />
+                                <div
+                                    className="b4w-attribution-body"
+                                    role="tabpanel"
+                                    id="b4w-attribution-panel"
+                                    aria-labelledby={
+                                        'b4w-attribution-tab-' + lens
+                                    }
+                                >
+                                    <p className="dir-muted">
+                                        {t(
+                                            'Both views attribute the same points. Do not add them together.',
+                                        )}
+                                    </p>
+                                    <div className="b4w-table-scroll">
+                                        <table className="b4w-attribution-table">
+                                            <caption className="sr-only">
+                                                {t(
+                                                    lens === 'domains'
+                                                        ? 'Domain attribution'
+                                                        : 'Function attribution',
+                                                )}
+                                            </caption>
+                                            <thead>
+                                                <tr>
+                                                    <th scope="col">
+                                                        {t(
+                                                            lens === 'domains'
+                                                                ? 'Domain'
+                                                                : 'Responsibility',
+                                                        )}
+                                                    </th>
+                                                    {pillars.map((pillar) => (
+                                                        <th
+                                                            key={pillar}
+                                                            scope="col"
+                                                        >
+                                                            {t(
+                                                                pillarMeta[
+                                                                    pillar
+                                                                ].label,
+                                                            )}
+                                                        </th>
+                                                    ))}
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {Object.entries(
+                                                    assessment.lenses[lens],
+                                                ).map(([group, rows]) => (
+                                                    <tr key={group}>
+                                                        <th scope="row">
+                                                            {t(
+                                                                groups[
+                                                                    group as keyof typeof groups
+                                                                ],
+                                                            )}
+                                                            {!pillars.some(
+                                                                (pillar) =>
+                                                                    Number(
+                                                                        rows[
+                                                                            pillar
+                                                                        ]
+                                                                            .configured,
+                                                                    ) > 0,
+                                                            ) && (
+                                                                <small>
+                                                                    {t(
+                                                                        'Not configured',
+                                                                    )}
+                                                                </small>
+                                                            )}
+                                                        </th>
+                                                        {pillars.map(
+                                                            (pillar) => {
+                                                                const row =
+                                                                    rows[
+                                                                        pillar
+                                                                    ];
+                                                                return (
+                                                                    <td
+                                                                        key={
+                                                                            pillar
+                                                                        }
+                                                                        data-pillar={
+                                                                            pillar
+                                                                        }
+                                                                    >
+                                                                        {Number(
+                                                                            row.configured,
+                                                                        ) ===
+                                                                        0 ? (
+                                                                            <span
+                                                                                className="dir-muted"
+                                                                                title={t(
+                                                                                    'No configured indicators',
+                                                                                )}
+                                                                            >
+                                                                                —
+                                                                            </span>
+                                                                        ) : (
+                                                                            <>
+                                                                                <strong>
+                                                                                    {number(
+                                                                                        row.points,
+                                                                                    )}
+                                                                                </strong>
+                                                                                {row.points ===
+                                                                                    null && (
+                                                                                    <small>
+                                                                                        {t(
+                                                                                            'Unknown',
+                                                                                        )}
+                                                                                    </small>
+                                                                                )}
+                                                                                {row.points ===
+                                                                                null ? (
+                                                                                    <div className="b4w-known-detail">
+                                                                                        <small>
+                                                                                            {t(
+                                                                                                'Known points',
+                                                                                            )}
+                                                                                            :{' '}
+                                                                                            {Number(
+                                                                                                row.known,
+                                                                                            ) ===
+                                                                                            0
+                                                                                                ? '—'
+                                                                                                : number(
+                                                                                                      row.knownPoints,
+                                                                                                  )}
+                                                                                        </small>
+                                                                                        <small>
+                                                                                            {t(
+                                                                                                'Known weight :known / :configured',
+                                                                                                {
+                                                                                                    known: weight(
+                                                                                                        row.known,
+                                                                                                    ),
+                                                                                                    configured:
+                                                                                                        weight(
+                                                                                                            row.configured,
+                                                                                                        ),
+                                                                                                },
+                                                                                            )}
+                                                                                        </small>
+                                                                                    </div>
+                                                                                ) : (
+                                                                                    <HelpTip
+                                                                                        label={t(
+                                                                                            'Evidence coverage',
+                                                                                        )}
+                                                                                    >
+                                                                                        {t(
+                                                                                            'Known points',
+                                                                                        )}
+                                                                                        :{' '}
+                                                                                        {number(
+                                                                                            row.knownPoints,
+                                                                                        )}{' '}
+                                                                                        ·{' '}
+                                                                                        {t(
+                                                                                            'Known weight :known / :configured',
+                                                                                            {
+                                                                                                known: weight(
+                                                                                                    row.known,
+                                                                                                ),
+                                                                                                configured:
+                                                                                                    weight(
+                                                                                                        row.configured,
+                                                                                                    ),
+                                                                                            },
+                                                                                        )}
+                                                                                    </HelpTip>
+                                                                                )}
+                                                                            </>
+                                                                        )}
+                                                                    </td>
+                                                                );
+                                                            },
+                                                        )}
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
                                     </div>
-                                );
-                            })}
-                        </section>
+                                </div>
+                            </section>
+                        </>
+                    )}
+                </div>
+                <aside
+                    className="b4w-side-column"
+                    aria-label={t('Evidence coverage')}
+                >
+                    {assessment && (
                         <Panel
                             title={t('Coverage and lowest measured results')}
                             actions={<CircleAlert size={17} aria-hidden />}
@@ -595,468 +1134,190 @@ function B4wCompanyScorecardScreen({
                                 </ul>
                             )}
                         </Panel>
-                    </div>
-                    {mode === 'published' && movement && (
-                        <B4wPublicationMovement movement={movement} />
                     )}
-                    {publication &&
-                        (priorYears.length > 0 || annualComparison) && (
-                            <Panel title={t('Compare published years')}>
-                                <div className="dir-row-actions">
-                                    <Combobox
-                                        label={t('Earlier publication')}
-                                        options={[
-                                            {
-                                                value: '',
-                                                label: t(
-                                                    'Choose a published year',
-                                                ),
-                                            },
-                                            ...(annualComparison &&
-                                            !priorYears.some(
-                                                (choice) =>
-                                                    choice.id ===
-                                                    annualComparison.prior.id,
-                                            )
-                                                ? [
-                                                      annualComparison.prior,
-                                                      ...priorYears,
-                                                  ]
-                                                : priorYears
-                                            ).map((choice) => ({
-                                                value: String(choice.id),
-                                                label:
-                                                    choice.year +
-                                                    ' · ' +
-                                                    t('Revision :revision', {
-                                                        revision:
-                                                            choice.revision,
-                                                    }),
-                                            })),
-                                        ]}
-                                        value={
-                                            annualComparison
-                                                ? String(
-                                                      annualComparison.prior.id,
-                                                  )
-                                                : ''
-                                        }
-                                        onChange={(value) =>
-                                            router.get(
-                                                url({
-                                                    publication: String(
-                                                        publication.id,
-                                                    ),
-                                                    ...(value
-                                                        ? {
-                                                              compare_publication:
-                                                                  value,
-                                                          }
-                                                        : {}),
-                                                }),
-                                                {},
-                                                { preserveScroll: true },
-                                            )
+                    {review && (
+                        <Panel
+                            title={
+                                review.previousRevision === null
+                                    ? t('Issue scorecard')
+                                    : t('Issue correction')
+                            }
+                        >
+                            {review.previousRevision !== null && (
+                                <div className="b4w-review-notice">
+                                    <ShieldCheck size={16} aria-hidden />
+                                    <span>
+                                        {t('Publication :number', {
+                                            number: review.previousRevision,
+                                        })}
+                                    </span>
+                                </div>
+                            )}
+                            <form className="dir-form" onSubmit={requestReview}>
+                                <label className="dir-field">
+                                    {t('Reason for issue')}
+                                    <textarea
+                                        className="dir-textarea"
+                                        rows={2}
+                                        required
+                                        maxLength={500}
+                                        value={reason}
+                                        onChange={(e) =>
+                                            setReason(e.target.value)
                                         }
                                     />
-                                    <HelpTip
-                                        label={t('Compare published years')}
-                                        ariaLabel={t(
-                                            'Help with comparing published years',
-                                        )}
+                                </label>
+                                <div className="b4w-review-actions">
+                                    <Button
+                                        variant="primary"
+                                        type="submit"
+                                        loading={busy}
+                                        disabled={reason.trim() === ''}
                                     >
-                                        {t(
-                                            'The figures are separate published results, not a measure of change.',
-                                        )}
-                                    </HelpTip>
+                                        {review.previousRevision === null
+                                            ? t('Issue scorecard')
+                                            : t('Issue correction')}
+                                    </Button>
+                                    <Button
+                                        disabled={busy}
+                                        onClick={() => {
+                                            setReview(null);
+                                            setReason('');
+                                            setReviewError('');
+                                        }}
+                                    >
+                                        {t('Cancel review')}
+                                    </Button>
                                 </div>
-                                {annualComparison && (
-                                    <>
-                                        <p className="dir-muted">
-                                            {t('Comparability not verified')}
-                                        </p>
-                                        <table className="b4w-year-table">
-                                            <caption className="sr-only">
-                                                {t('Compare published years')}
-                                            </caption>
-                                            <thead>
-                                                <tr>
-                                                    <th scope="col">
-                                                        {t('Measure')}
-                                                    </th>
-                                                    {[
-                                                        annualComparison.prior,
-                                                        annualComparison.current,
-                                                    ].map((column) => (
-                                                        <th
-                                                            key={column.id}
-                                                            scope="col"
-                                                        >
-                                                            {column.year}
-                                                            <small>
-                                                                {t(
-                                                                    'Revision :revision',
-                                                                    {
-                                                                        revision:
-                                                                            column.revision,
-                                                                    },
-                                                                )}
-                                                            </small>
-                                                        </th>
-                                                    ))}
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                <tr>
-                                                    <th scope="row">
-                                                        {t('B4W score')}
-                                                    </th>
-                                                    {[
-                                                        annualComparison.prior,
-                                                        annualComparison.current,
-                                                    ].map((column) => (
-                                                        <td
-                                                            className="dir-num"
-                                                            key={column.id}
-                                                        >
-                                                            {scaled(
-                                                                column.score,
-                                                                column.scale,
-                                                            )}
-                                                        </td>
-                                                    ))}
-                                                </tr>
-                                                {pillars.map((pillar) => (
-                                                    <tr key={pillar}>
-                                                        <th scope="row">
-                                                            {t(
-                                                                pillarMeta[
-                                                                    pillar
-                                                                ].label,
-                                                            )}
-                                                        </th>
-                                                        {[
-                                                            annualComparison.prior,
-                                                            annualComparison.current,
-                                                        ].map((column) => (
-                                                            <td
-                                                                className="dir-num"
-                                                                key={column.id}
-                                                            >
-                                                                {scaled(
-                                                                    column
-                                                                        .pillars[
-                                                                        pillar
-                                                                    ],
-                                                                    100,
-                                                                )}
-                                                            </td>
-                                                        ))}
-                                                    </tr>
-                                                ))}
-                                                <tr>
-                                                    <th scope="row">
-                                                        {t('Evidence coverage')}
-                                                    </th>
-                                                    {[
-                                                        annualComparison.prior,
-                                                        annualComparison.current,
-                                                    ].map((column) => (
-                                                        <td key={column.id}>
-                                                            {column.known ===
-                                                                null ||
-                                                            column.configured ===
-                                                                null
-                                                                ? t('Unknown')
-                                                                : column.known +
-                                                                  ' / ' +
-                                                                  column.configured}
-                                                        </td>
-                                                    ))}
-                                                </tr>
-                                            </tbody>
-                                        </table>
-                                    </>
-                                )}
-                            </Panel>
-                        )}
-                    <Panel title={t('Pillar breakdown')}>
-                        <div className="b4w-breakdown">
-                            {pillars.map((pillar) => (
-                                <section
-                                    key={pillar}
-                                    className="dir-well dir-stack"
-                                >
-                                    <h3>{t(pillarMeta[pillar].label)}</h3>
-                                    <ul>
-                                        {assessment.pillars[
-                                            pillar
-                                        ].elements.map((element, index) => (
-                                            <li
-                                                key={index}
-                                                className="b4w-line"
-                                            >
-                                                <strong>
-                                                    {displayLabel(
-                                                        element.label,
-                                                    )}
-                                                </strong>
-                                                <span className="dir-num">
-                                                    {scaled(element.score, 100)}
-                                                </span>
-                                                <small>
-                                                    {count(
-                                                        element.known,
-                                                        element.configured,
-                                                    )}
-                                                    {element.weight &&
-                                                        ' · ' +
-                                                            t('Weight') +
-                                                            ' ' +
-                                                            weight(
-                                                                element.weight,
-                                                            ) +
-                                                            '%'}
-                                                </small>
-                                                <details className="b4w-detail">
-                                                    <summary>
-                                                        {t('Indicator details')}
-                                                    </summary>
-                                                    {element.metrics.map(
-                                                        (metric, i) => (
-                                                            <div
-                                                                className="b4w-metric-row"
-                                                                key={i}
-                                                            >
-                                                                <strong>
-                                                                    {metric.label ??
-                                                                        t(
-                                                                            'Indicator',
-                                                                        ) +
-                                                                            ' ' +
-                                                                            String(
-                                                                                i +
-                                                                                    1,
-                                                                            )}
-                                                                </strong>
-                                                                <span>
-                                                                    {scaled(
-                                                                        metric.score,
-                                                                        100,
-                                                                    )}
-                                                                </span>
-                                                                <small>
-                                                                    {t(
-                                                                        'Actual',
-                                                                    )}
-                                                                    :{' '}
-                                                                    {number(
-                                                                        metric.actual,
-                                                                    )}{' '}
-                                                                    {metric.unit ??
-                                                                        ''}{' '}
-                                                                    ·{' '}
-                                                                    {t(
-                                                                        'Target',
-                                                                    )}
-                                                                    :{' '}
-                                                                    {number(
-                                                                        metric.target,
-                                                                    )}{' '}
-                                                                    {metric.unit ??
-                                                                        ''}
-                                                                </small>
-                                                                {metric.weight && (
-                                                                    <small>
-                                                                        {t(
-                                                                            'Weight',
-                                                                        )}
-                                                                        :{' '}
-                                                                        {weight(
-                                                                            metric.weight,
-                                                                        )}
-                                                                        %
-                                                                    </small>
-                                                                )}
-                                                            </div>
-                                                        ),
-                                                    )}
-                                                </details>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </section>
-                            ))}
-                        </div>
-                    </Panel>
-                    <Panel
-                        title={tableTitle}
-                        actions={
-                            <Segmented
-                                label={t('Attribution view')}
-                                value={lens}
-                                items={[
-                                    { id: 'domains', label: t('Domains') },
-                                    { id: 'functions', label: t('Functions') },
-                                ]}
-                                onChange={(v) => setLens(v as Lens)}
-                            />
-                        }
-                    >
-                        <p className="dir-muted">
-                            {t(
-                                'Both views attribute the same points. Do not add them together.',
-                            )}
-                        </p>
-                        <div className="b4w-breakdown">
-                            {Object.entries(assessment.lenses[lens]).map(
-                                ([group, rows]) => (
-                                    <section
-                                        key={group}
-                                        className="dir-well dir-stack"
-                                    >
-                                        <h3>
-                                            {t(
-                                                groups[
-                                                    group as keyof typeof groups
-                                                ],
-                                            )}
-                                        </h3>
-                                        {!pillars.some(
-                                            (pillar) =>
-                                                Number(
-                                                    rows[pillar].configured,
-                                                ) > 0,
-                                        ) && (
-                                            <p className="dir-muted">
-                                                {t('No configured indicators')}
-                                            </p>
-                                        )}
-                                        {pillars
-                                            .filter(
-                                                (pillar) =>
-                                                    Number(
-                                                        rows[pillar].configured,
-                                                    ) > 0,
-                                            )
-                                            .map((pillar) => {
-                                                const row = rows[pillar];
-                                                return (
-                                                    <div
-                                                        className="b4w-line"
-                                                        key={pillar}
-                                                    >
-                                                        <strong>
-                                                            {t(
-                                                                pillarMeta[
-                                                                    pillar
-                                                                ].label,
-                                                            )}
-                                                        </strong>
-                                                        <span>
-                                                            {t('Points')}:{' '}
-                                                            {number(row.points)}
-                                                        </span>
-                                                        <small>
-                                                            {t('Known points')}:{' '}
-                                                            {Number(
-                                                                row.known,
-                                                            ) === 0
-                                                                ? '—'
-                                                                : number(
-                                                                      row.knownPoints,
-                                                                  )}{' '}
-                                                            ·{' '}
-                                                            {t(
-                                                                'Known weight :known / :configured',
-                                                                {
-                                                                    known: number(
-                                                                        row.known,
-                                                                    ),
-                                                                    configured:
-                                                                        number(
-                                                                            row.configured,
-                                                                        ),
-                                                                },
-                                                            )}
-                                                        </small>
-                                                    </div>
-                                                );
+                            </form>
+                        </Panel>
+                    )}
+                    {currentRule !== null && !review && (
+                        <B4wAttainmentEditor
+                            key={currentRule.id}
+                            url={view}
+                            year={year}
+                            version={currentRule.id}
+                            thresholds={five?.thresholds ?? null}
+                        />
+                    )}
+                    {history.length > 0 && (
+                        <Panel title={t('Publication history')}>
+                            <ul className="b4w-history">
+                                {history.map((item) => (
+                                    <li key={item.id}>
+                                        <Link
+                                            href={url({
+                                                publication: String(item.id),
                                             })}
-                                    </section>
-                                ),
-                            )}
-                        </div>
-                    </Panel>
-                </>
-            )}
-            {review && (
-                <Panel
-                    title={
-                        review.previousRevision === null
-                            ? t('Issue scorecard')
-                            : t('Issue correction')
-                    }
-                >
-                    <form className="dir-form" onSubmit={requestReview}>
-                        <label className="dir-field">
-                            {t('Reason for issue')}
-                            <textarea
-                                className="dir-textarea"
-                                rows={2}
-                                required
-                                maxLength={500}
-                                value={reason}
-                                onChange={(e) => setReason(e.target.value)}
-                            />
-                        </label>
-                        <div className="dir-row-actions">
-                            <Button
-                                variant="primary"
-                                type="submit"
-                                loading={busy}
-                                disabled={reason.trim() === ''}
-                            >
-                                {review.previousRevision === null
-                                    ? t('Issue scorecard')
-                                    : t('Issue correction')}
-                            </Button>
-                            <Button
-                                disabled={busy}
-                                onClick={() => {
-                                    setReview(null);
-                                    setReason('');
-                                    setReviewError('');
-                                }}
-                            >
-                                {t('Cancel review')}
-                            </Button>
-                        </div>
-                    </form>
-                </Panel>
-            )}
-            {history.length > 0 && (
-                <Panel title={t('Publication history')}>
-                    <ul className="dir-row-actions">
-                        {history.map((item) => (
-                            <li key={item.id}>
-                                <Link
-                                    href={url({ publication: String(item.id) })}
-                                    aria-current={
-                                        publication?.id === item.id
-                                            ? 'page'
-                                            : undefined
-                                    }
-                                >
-                                    {t('Publication :number', {
-                                        number: item.revision,
-                                    })}
-                                </Link>
-                            </li>
-                        ))}
-                    </ul>
-                </Panel>
-            )}
+                                            aria-current={
+                                                publication?.id === item.id
+                                                    ? 'page'
+                                                    : undefined
+                                            }
+                                        >
+                                            {t('Publication :number', {
+                                                number: item.revision,
+                                            })}
+                                        </Link>
+                                    </li>
+                                ))}
+                            </ul>
+                        </Panel>
+                    )}
+                </aside>
+            </div>
         </div>
+    );
+}
+
+function ElementRows({
+    element,
+    displayLabel,
+    scaled,
+    weight,
+    count,
+    t,
+}: {
+    element: Element;
+    displayLabel: (label: Element['label']) => string;
+    scaled: (value: string | null, max: number) => string;
+    weight: (value: string | null) => string;
+    count: (known: number, configured: number) => string;
+    t: ReturnType<typeof useT>['t'];
+}) {
+    const [expanded, setExpanded] = useState(false);
+    const detailsId = useId();
+    return (
+        <>
+            <tr className="b4w-element-row">
+                <th scope="row">
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        className="b4w-element-toggle"
+                        aria-expanded={expanded}
+                        aria-controls={detailsId}
+                        onClick={() => setExpanded(!expanded)}
+                    >
+                        <ChevronLeft
+                            size={15}
+                            aria-hidden
+                            data-expanded={expanded}
+                        />
+                        {displayLabel(element.label)}
+                    </Button>
+                </th>
+                <td className="dir-num">{scaled(element.score, 100)}</td>
+                <td>
+                    {element.weight === null
+                        ? '—'
+                        : weight(element.weight) + '%'}
+                </td>
+                <td>{count(element.known, element.configured)}</td>
+            </tr>
+            <tr id={detailsId} hidden={!expanded} className="b4w-expanded-row">
+                <td colSpan={4}>
+                    <div className="b4w-indicator-grid">
+                        <span>{t('Indicator')}</span>
+                        <span>{t('Actual')}</span>
+                        <span>{t('Target')}</span>
+                        <span>{t('Weight')}</span>
+                        <span>{t('Score')} / 100</span>
+                        {element.metrics.map((metric, i) => (
+                            <div className="b4w-indicator-row" key={i}>
+                                <strong>
+                                    {metric.label ??
+                                        t('Indicator') + ' ' + String(i + 1)}
+                                </strong>
+                                <span>
+                                    {weight(metric.actual)} {metric.unit ?? ''}
+                                </span>
+                                <span>
+                                    {weight(metric.target)} {metric.unit ?? ''}
+                                </span>
+                                <span>
+                                    {metric.weight === null
+                                        ? '—'
+                                        : weight(metric.weight) + '%'}
+                                </span>
+                                <strong>{scaled(metric.score, 100)}</strong>
+                            </div>
+                        ))}
+                    </div>
+                </td>
+            </tr>
+        </>
+    );
+}
+
+function ScoreMeter({ value }: { value: string | null }) {
+    if (value === null) return null;
+    const score = Number(value);
+    if (!Number.isFinite(score) || score < 0 || score > 100) return null;
+    return (
+        <span className="b4w-score-meter" aria-hidden>
+            <span style={{ inlineSize: score + '%' }} />
+        </span>
     );
 }

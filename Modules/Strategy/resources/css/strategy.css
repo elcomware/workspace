@@ -1202,9 +1202,6 @@ button.dir-feed-row:hover {
 .contribution-workspace .contribution-metrics small {
     color: var(--quiet);
 }
-.contribution-create {
-    max-width: 66rem;
-}
 @media (max-width: 640px) {
     .contribution-workspace .v-panel-head {
         align-items: flex-start;
@@ -1924,4 +1921,201 @@ button.dir-feed-row:hover {
 }
 .dir-overview .dir-persp-row {
     padding-block: 0.2rem;
+}
+
+/* Contribution register and detail share the current view and selected record. */
+.contribution-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-2, 0.5rem);
+}
+.contribution-toolbar h1 {
+    font-size: var(--fs-lg);
+    font-weight: 650;
+    margin: 0;
+}
+.contribution-register .dt-link[aria-current='true'] {
+    font-weight: 700;
+    text-decoration: none;
+}
+.contribution-split .kit-split-pane {
+    min-width: 0;
+}
+.contribution-split.is-stacked .kit-split-start {
+    order: 2;
+}
+.contribution-split.is-stacked .kit-split-end {
+    order: 1;
+}
+.contribution-workspace .contribution-metrics {
+    grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+}
+
+.contribution-row-meta {
+    display: block;
+    color: var(--quiet);
+    font-weight: 400;
+    font-size: var(--fs-xs);
+    line-height: 1.5;
+    text-align: start;
+}
+.contribution-lineage {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
+    gap: var(--space-2, 0.5rem);
+    padding-block-end: var(--space-3, 0.75rem);
+    margin-block: 0 var(--space-2, 0.5rem);
+    border-block-end: 1px solid var(--rule);
+}
+.contribution-lineage dt {
+    font-size: var(--fs-xs);
+    color: var(--quiet);
+}
+.contribution-lineage dd {
+    font-weight: 550;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.contribution-create {
+    max-width: none;
+}
+.contribution-create-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 0.75fr);
+    gap: var(--space-3, 0.75rem);
+    align-items: start;
+}
+.contribution-create-group {
+    display: grid;
+    gap: var(--space-2, 0.5rem);
+    min-width: 0;
+}
+.contribution-create-group .v-panel-head h2 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2, 0.5rem);
+}
+.contribution-create-group .dir-form-row {
+    grid-template-columns: repeat(auto-fit, minmax(min(6rem, 100%), 1fr));
+}
+.contribution-create-group .dir-textarea {
+    min-height: 5rem;
+}
+.contribution-next ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.contribution-next li {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2, 0.5rem);
+    padding-block: var(--space-3, 0.75rem);
+    border-block-end: 1px solid var(--rule);
+}
+.contribution-next li > svg {
+    flex-shrink: 0;
+    color: var(--ws);
+}
+.contribution-next li small {
+    display: block;
+    color: var(--quiet);
+}
+.contribution-form-actions {
+    justify-content: flex-end;
+    border-block-start: 1px solid var(--rule);
+    padding-block-start: var(--space-2, 0.5rem);
+}
+.contribution-register .dt-link.contribution-record-link {
+    display: flex;
+    text-align: start;
+    align-items: flex-start;
+    gap: var(--space-2, 0.5rem);
+    white-space: normal;
+}
+.contribution-record-link > span:last-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.contribution-record-icon {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 1.85rem;
+    aspect-ratio: 1;
+    background: color-mix(in srgb, var(--ws-direction) 12%, var(--surface));
+    color: var(--ws-direction);
+    border-radius: var(--r-sm);
+}
+.contribution-record-link[data-state='validated'] .contribution-record-icon {
+    background: color-mix(in srgb, var(--ws-finance) 13%, var(--surface));
+    color: var(--ws-finance);
+}
+.contribution-record-link[data-state='submitted'] .contribution-record-icon {
+    background: color-mix(in srgb, var(--ws-gold) 16%, var(--surface));
+    color: var(--ink);
+}
+.contribution-register tr:has(.dt-link[aria-current='true']) > td {
+    background: color-mix(in srgb, var(--ws-direction) 7%, var(--surface));
+}
+.contribution-summary-title {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2, 0.5rem);
+}
+.contribution-summary-title > svg {
+    color: var(--ws-direction);
+    flex-shrink: 0;
+}
+.contribution-summary-title small {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2, 0.5rem);
+    margin-block-start: 0.15rem;
+}
+.contribution-inspector .objective-entry p,
+.contribution-inspector .contribution-summary p {
+    margin: 0;
+}
+.contribution-inspector .objective-entry {
+    padding-block: var(--space-2, 0.5rem);
+}
+@media (max-width: 1120px) {
+    .contribution-create-columns {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .contribution-next {
+        grid-column: 1 / -1;
+    }
+}
+@media (max-width: 700px) {
+    .contribution-create-columns {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.contribution-next > .dir-badge {
+    justify-self: start;
+}
+.contribution-create-group:nth-child(1) > .v-panel-head,
+.contribution-summary > .v-panel-head {
+    background: color-mix(in srgb, var(--ws-delivery) 9%, var(--surface));
+}
+.contribution-create-group:nth-child(2) > .v-panel-head {
+    background: color-mix(in srgb, var(--ws-gold) 12%, var(--surface));
+}
+.contribution-create-group:nth-child(3) > .v-panel-head {
+    background: color-mix(in srgb, var(--ws-direction) 9%, var(--surface));
+}
+.contribution-inspector .v-panel-head h2 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2, 0.5rem);
+}
+
+/* Contribution reads are deliberately fixed at 25 records per server page. */
+.contribution-register label:has(> .et-per) {
+    display: none;
 }

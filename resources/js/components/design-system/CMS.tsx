@@ -6,6 +6,8 @@ import { EditorTabs } from './EditorTabs';
 import { TabList } from './TabList';
 import { CmsLocalePicker } from './CmsLocalePicker';
 import { CmsContentInspector } from './CmsContentInspector';
+import { CmsDesignPanel } from './CmsDesignPanel';
+import { CmsNativePreview } from './CmsNativePreview';
 import {
     CMS_LANGUAGES,
     CMS_LANGUAGE_NAMES,
@@ -79,6 +81,8 @@ export type CmsProps = {
     liveUrl: (entry: Entry, lang: Lang) => string;
     /** Public address of the homepage, for the homepage and story preview. */
     homeUrl: (lang: Lang) => string;
+    /** Same-origin native homepage for an in-memory content proof; distinct from published links. */
+    proofHomeUrl?: (lang: Lang) => string;
     offersUrl?: string;
     canPublish?: boolean;
     /** Optional catalogue layout; persistence and validation remain here. */
@@ -698,10 +702,12 @@ function Editor({
     member,
     go,
     id,
+    entries,
     view,
     onSave,
     liveUrl,
     homeUrl,
+    proofHomeUrl,
     canPublish = true,
     offerEditor: OfferEditor,
 }: PanelProps & { id: string; item?: Entry; kind: EntryKind }) {
@@ -934,7 +940,14 @@ function Editor({
             />
         );
     }
-    const selected = compare && live ? live : draft;
+    const nativeKind = kind === 'home' || kind === 'story';
+    const proofDestination =
+        nativeKind && premium ? proofHomeUrl?.(shownLang) || '' : '';
+    const liveDestination = item && live ? liveUrl(item, shownLang) : '';
+    const liveAvailable = Boolean(liveDestination && liveDestination !== '#');
+    const draftAvailable = !nativeKind || !!proofDestination;
+    const showingLive = liveAvailable && (compare || !draftAvailable);
+    const selected = showingLive && live ? live : draft;
     const text = selected[shownLang];
     const localeOptions = languages.map((locale) => ({
         code: locale,
@@ -992,29 +1005,30 @@ function Editor({
             </button>
         </div>
     );
-    const previewSource = live &&
-        (!premium || (kind !== 'home' && kind !== 'story')) && (
-            <div
-                className="cms-versions"
-                role="group"
-                aria-label={t('Preview source')}
+    const previewSource = (
+        <div
+            className="cms-versions"
+            role="group"
+            aria-label={t('Preview source')}
+        >
+            <button
+                type="button"
+                aria-pressed={!showingLive && draftAvailable}
+                disabled={!draftAvailable}
+                onClick={() => setCompare(false)}
             >
-                <button
-                    type="button"
-                    aria-pressed={!compare}
-                    onClick={() => setCompare(false)}
-                >
-                    {t('Draft')}
-                </button>
-                <button
-                    type="button"
-                    aria-pressed={compare}
-                    onClick={() => setCompare(true)}
-                >
-                    {t('Live')}
-                </button>
-            </div>
-        );
+                {t('Draft')}
+            </button>
+            <button
+                type="button"
+                aria-pressed={showingLive}
+                disabled={!liveAvailable}
+                onClick={() => setCompare(true)}
+            >
+                {t('Live')}
+            </button>
+        </div>
+    );
     const previewControls = tabbed && tab === 2 && (
         <div className="cms-proof-controls">
             <div
@@ -1041,12 +1055,20 @@ function Editor({
                     <span>{t('Phone')}</span>
                 </button>
             </div>
-            {premium && (kind === 'home' || kind === 'story') ? (
-                <span className="cms-note">{t('Live on site')}</span>
-            ) : (
-                previewSource
-            )}
-            {kind !== 'article' && (
+            {previewSource}
+            <span className="cms-note">
+                {t(
+                    showingLive
+                        ? nativeKind
+                            ? 'Published website'
+                            : 'Published copy'
+                        : draftAvailable
+                          ? 'Draft · private preview'
+                          : 'Preview unavailable',
+                )}
+            </span>
+            {(kind === 'home' ||
+                (kind === 'story' && !showingLive && !!proofDestination)) && (
                 <div
                     className="cms-jumps"
                     role="group"
@@ -1184,21 +1206,32 @@ function Editor({
                     </div>
                 )}
                 <div className="cms-actions">
-                    {live && item && (
-                        <a
-                            href={liveUrl(
-                                item,
-                                premium && tab === 2 ? shownLang : lang,
-                            )}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="cms-button"
-                            aria-label={t('View live')}
-                        >
-                            <ExternalLink size={16} />
-                            <span className="cms-long">{t('View live')}</span>
-                        </a>
-                    )}
+                    {live &&
+                        item &&
+                        liveUrl(
+                            item,
+                            premium && tab === 2 ? shownLang : lang,
+                        ) &&
+                        liveUrl(
+                            item,
+                            premium && tab === 2 ? shownLang : lang,
+                        ) !== '#' && (
+                            <a
+                                href={liveUrl(
+                                    item,
+                                    premium && tab === 2 ? shownLang : lang,
+                                )}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="cms-button"
+                                aria-label={t('View live')}
+                            >
+                                <ExternalLink size={16} />
+                                <span className="cms-long">
+                                    {t('View live')}
+                                </span>
+                            </a>
+                        )}
                     {premium && publishActions}
                     {!tabbed && (
                         <button
@@ -1251,7 +1284,14 @@ function Editor({
                             onChange={(next) => setTab(Number(next))}
                         />
                         <div className="cms-wb-editor-locale">
-                            {tab === 2 ? previewLocalePicker : languageTabs}
+                            {tab === 2 ? (
+                                <span className="cms-preview-language">
+                                    <span>{t('Preview language')}</span>
+                                    {previewLocalePicker}
+                                </span>
+                            ) : (
+                                languageTabs
+                            )}
                         </div>
                     </>
                 )}
@@ -1336,335 +1376,390 @@ function Editor({
                                     />
                                 </label>
                             )}
-                            {kind === 'home' && (
-                                <div className="cms-actions">
-                                    <button
-                                        type="button"
-                                        className="cms-link"
-                                        onClick={() => go('cms', 'story')}
-                                    >
-                                        <FilePenLine size={16} />
-                                        {t('Edit the story and photograph')}
-                                    </button>
-                                    <HelpTip label={t('Where is the caption?')}>
-                                        {t(
-                                            'The title and summary open the homepage. The caption sits underneath the photograph in Our story. Edit the story itself in its own record.',
-                                        )}
-                                    </HelpTip>
-                                </div>
-                            )}
-                        </fieldset>
-                        <section {...tabPanel(1)} className="cms-design">
-                            <fieldset
-                                disabled={saving}
-                                className="cms-panel cms-section"
-                            >
-                                {kind === 'home' && (
-                                    <fieldset className="ew-hero-options">
-                                        <legend>{t('Homepage hero')}</legend>
-                                        <div className="cms-hero-controls">
-                                            <label>
-                                                {t('Presentation')}
-                                                <select
-                                                    value={
-                                                        draft.heroStyle ??
-                                                        'film'
-                                                    }
-                                                    onChange={(e) =>
-                                                        change({
-                                                            ...draft,
-                                                            heroStyle: e.target
-                                                                .value as Content['heroStyle'],
-                                                        })
-                                                    }
-                                                >
-                                                    <option value="film">
-                                                        {t(
-                                                            'Studio film · full width',
-                                                        )}
-                                                    </option>
-                                                    <option value="gallery">
-                                                        {t(
-                                                            'Slideshow · full width',
-                                                        )}
-                                                    </option>
-                                                    <option value="cover">
-                                                        {t(
-                                                            'Still image · full width',
-                                                        )}
-                                                    </option>
-                                                    <option value="split">
-                                                        {t(
-                                                            'Editorial slideshow · split in light mode',
-                                                        )}
-                                                    </option>
-                                                </select>
-                                            </label>
-                                            {draft.heroStyle !== 'split' && (
-                                                <label>
-                                                    {t('Text backdrop')} ·{' '}
-                                                    {draft.heroShade ?? 64}%
-                                                    <input
-                                                        type="range"
-                                                        min="30"
-                                                        max="85"
-                                                        value={
-                                                            draft.heroShade ??
-                                                            64
-                                                        }
-                                                        onChange={(e) =>
-                                                            change({
-                                                                ...draft,
-                                                                heroShade:
-                                                                    +e.target
-                                                                        .value,
-                                                            })
-                                                        }
-                                                    />
-                                                </label>
-                                            )}
-                                            <HelpTip
-                                                label={t('Choosing a hero')}
-                                            >
-                                                {t(
-                                                    'The film loops silently and respects reduced motion. For the other layouts, select an opening photograph below. The slideshow also includes published services.',
-                                                )}
-                                            </HelpTip>
-                                        </div>
-                                    </fieldset>
-                                )}
-
-                                {kind === 'offer' && (
-                                    <fieldset
-                                        className="cms-scope-fields"
-                                        aria-label={t('Client experience')}
-                                    >
-                                        <legend>
-                                            {t('Client experience')}{' '}
-                                            <HelpTip label={t('Offer details')}>
-                                                {t(
-                                                    'Describe this offer on its own. Leave a field blank to omit that section in the selected language.',
-                                                )}
-                                            </HelpTip>
-                                        </legend>
-                                        {scopeFields.map((field) => (
-                                            <label key={field.key} lang={lang}>
-                                                <span>
-                                                    <Glyph
-                                                        name={field.icon}
-                                                        size={17}
-                                                    />
-                                                    {t(field.en)}
-                                                </span>
-                                                <textarea
-                                                    name={field.key}
-                                                    rows={3}
-                                                    maxLength={500}
-                                                    placeholder={t(
-                                                        field.hint.en,
-                                                    )}
-                                                    value={
-                                                        copy[field.key] ?? ''
-                                                    }
-                                                    onChange={(ev) =>
-                                                        edit(
-                                                            field.key,
-                                                            ev.target.value,
-                                                        )
-                                                    }
-                                                />
-                                            </label>
-                                        ))}
-                                    </fieldset>
-                                )}
-                                {['work', 'service'].includes(kind) && (
+                            {kind === 'home' &&
+                                entries.some(
+                                    (entry) => entry.kind === 'story',
+                                ) && (
                                     <div className="cms-actions">
-                                        <span>{t('Body formatting')}</span>
+                                        <button
+                                            type="button"
+                                            className="cms-link"
+                                            onClick={() =>
+                                                go(
+                                                    'cms',
+                                                    entries.find(
+                                                        (entry) =>
+                                                            entry.kind ===
+                                                            'story',
+                                                    )?.id,
+                                                )
+                                            }
+                                        >
+                                            <FilePenLine size={16} />
+                                            {t('Edit the story and photograph')}
+                                        </button>
                                         <HelpTip
-                                            label={t('Body formatting help')}
+                                            label={t('Where is the caption?')}
                                         >
                                             {t(
-                                                'Separate paragraphs with a blank line. Start each deliverable with a hyphen and a space.',
+                                                'The title and summary open the homepage. The caption sits underneath the photograph in Our story. Edit the story itself in its own record.',
                                             )}
                                         </HelpTip>
                                     </div>
                                 )}
-                                {kind === 'work' && (
-                                    <label>
-                                        {t('Portfolio category')}
-                                        <span className="cms-select">
-                                            <select
-                                                aria-label={t(
-                                                    'Portfolio category',
+                        </fieldset>
+                        <section {...tabPanel(1)} className="cms-design">
+                            {premium && tabbed ? (
+                                <CmsDesignPanel
+                                    item={item}
+                                    kind={kind}
+                                    lang={lang}
+                                    content={draft}
+                                    fallback={photo(draft.image)}
+                                    disabled={saving}
+                                    change={change}
+                                />
+                            ) : (
+                                <fieldset
+                                    disabled={saving}
+                                    className="cms-panel cms-section"
+                                >
+                                    {kind === 'home' && (
+                                        <fieldset className="ew-hero-options">
+                                            <legend>
+                                                {t('Homepage hero')}
+                                            </legend>
+                                            <div className="cms-hero-controls">
+                                                <label>
+                                                    {t('Presentation')}
+                                                    <select
+                                                        value={
+                                                            draft.heroStyle ??
+                                                            'film'
+                                                        }
+                                                        onChange={(e) =>
+                                                            change({
+                                                                ...draft,
+                                                                heroStyle: e
+                                                                    .target
+                                                                    .value as Content['heroStyle'],
+                                                            })
+                                                        }
+                                                    >
+                                                        <option value="film">
+                                                            {t(
+                                                                'Studio film · full width',
+                                                            )}
+                                                        </option>
+                                                        <option value="gallery">
+                                                            {t(
+                                                                'Slideshow · full width',
+                                                            )}
+                                                        </option>
+                                                        <option value="cover">
+                                                            {t(
+                                                                'Still image · full width',
+                                                            )}
+                                                        </option>
+                                                        <option value="split">
+                                                            {t(
+                                                                'Editorial slideshow · split in light mode',
+                                                            )}
+                                                        </option>
+                                                    </select>
+                                                </label>
+                                                {draft.heroStyle !==
+                                                    'split' && (
+                                                    <label>
+                                                        {t('Text backdrop')} ·{' '}
+                                                        {draft.heroShade ?? 64}%
+                                                        <input
+                                                            type="range"
+                                                            min="30"
+                                                            max="85"
+                                                            value={
+                                                                draft.heroShade ??
+                                                                64
+                                                            }
+                                                            onChange={(e) =>
+                                                                change({
+                                                                    ...draft,
+                                                                    heroShade:
+                                                                        +e
+                                                                            .target
+                                                                            .value,
+                                                                })
+                                                            }
+                                                        />
+                                                    </label>
                                                 )}
-                                                value={
-                                                    draft.category ?? 'identity'
-                                                }
-                                                onChange={(e) =>
-                                                    change({
-                                                        ...draft,
-                                                        category: e.target
-                                                            .value as Content['category'],
-                                                    })
-                                                }
+                                                <HelpTip
+                                                    label={t('Choosing a hero')}
+                                                >
+                                                    {t(
+                                                        'The film loops silently and respects reduced motion. For the other layouts, select an opening photograph below. The slideshow also includes published services.',
+                                                    )}
+                                                </HelpTip>
+                                            </div>
+                                        </fieldset>
+                                    )}
+
+                                    {kind === 'offer' && (
+                                        <fieldset
+                                            className="cms-scope-fields"
+                                            aria-label={t('Client experience')}
+                                        >
+                                            <legend>
+                                                {t('Client experience')}{' '}
+                                                <HelpTip
+                                                    label={t('Offer details')}
+                                                >
+                                                    {t(
+                                                        'Describe this offer on its own. Leave a field blank to omit that section in the selected language.',
+                                                    )}
+                                                </HelpTip>
+                                            </legend>
+                                            {scopeFields.map((field) => (
+                                                <label
+                                                    key={field.key}
+                                                    lang={lang}
+                                                >
+                                                    <span>
+                                                        <Glyph
+                                                            name={field.icon}
+                                                            size={17}
+                                                        />
+                                                        {t(field.en)}
+                                                    </span>
+                                                    <textarea
+                                                        name={field.key}
+                                                        rows={3}
+                                                        maxLength={500}
+                                                        placeholder={t(
+                                                            field.hint.en,
+                                                        )}
+                                                        value={
+                                                            copy[field.key] ??
+                                                            ''
+                                                        }
+                                                        onChange={(ev) =>
+                                                            edit(
+                                                                field.key,
+                                                                ev.target.value,
+                                                            )
+                                                        }
+                                                    />
+                                                </label>
+                                            ))}
+                                        </fieldset>
+                                    )}
+                                    {['work', 'service'].includes(kind) && (
+                                        <div className="cms-actions">
+                                            <span>{t('Body formatting')}</span>
+                                            <HelpTip
+                                                label={t(
+                                                    'Body formatting help',
+                                                )}
                                             >
-                                                <option value="identity">
-                                                    {t('Brand identity')}
-                                                </option>
-                                                <option value="website">
-                                                    {t('Websites')}
-                                                </option>
-                                                <option value="technology">
-                                                    {t('Software')}
-                                                </option>
-                                                <option value="environment">
-                                                    {t('Workspaces')}
-                                                </option>
-                                            </select>
-                                            <ChevronDown size={16} />
-                                        </span>
-                                    </label>
-                                )}
-                                {kind === 'offer' && (
-                                    <label>
-                                        {t('Starting fee in FCFA')}
-                                        <input
-                                            type="number"
-                                            name="price"
-                                            min={1}
-                                            step={1}
-                                            inputMode="numeric"
-                                            value={draft.price || ''}
-                                            onChange={(ev) =>
-                                                change({
-                                                    ...draft,
-                                                    price: Number(
-                                                        ev.target.value,
-                                                    ),
-                                                })
-                                            }
-                                        />
-                                        <small>
-                                            {t(
-                                                'Starting fee applies to all languages.',
-                                            )}
-                                        </small>
-                                    </label>
-                                )}
-                                {linked && (
-                                    <label>
-                                        {t('Related service')}
-                                        <span className="cms-select">
-                                            <select
-                                                aria-label={t(
-                                                    'Related service',
+                                                {t(
+                                                    'Separate paragraphs with a blank line. Start each deliverable with a hyphen and a space.',
                                                 )}
-                                                value={draft.service}
+                                            </HelpTip>
+                                        </div>
+                                    )}
+                                    {kind === 'work' && (
+                                        <label>
+                                            {t('Portfolio category')}
+                                            <span className="cms-select">
+                                                <select
+                                                    aria-label={t(
+                                                        'Portfolio category',
+                                                    )}
+                                                    value={
+                                                        draft.category ??
+                                                        'identity'
+                                                    }
+                                                    onChange={(e) =>
+                                                        change({
+                                                            ...draft,
+                                                            category: e.target
+                                                                .value as Content['category'],
+                                                        })
+                                                    }
+                                                >
+                                                    <option value="identity">
+                                                        {t('Brand identity')}
+                                                    </option>
+                                                    <option value="website">
+                                                        {t('Websites')}
+                                                    </option>
+                                                    <option value="technology">
+                                                        {t('Software')}
+                                                    </option>
+                                                    <option value="environment">
+                                                        {t('Workspaces')}
+                                                    </option>
+                                                </select>
+                                                <ChevronDown size={16} />
+                                            </span>
+                                        </label>
+                                    )}
+                                    {kind === 'offer' && (
+                                        <label>
+                                            {t('Starting fee in FCFA')}
+                                            <input
+                                                type="number"
+                                                name="price"
+                                                min={1}
+                                                step={1}
+                                                inputMode="numeric"
+                                                value={draft.price || ''}
                                                 onChange={(ev) =>
                                                     change({
                                                         ...draft,
-                                                        service: ev.target
-                                                            .value as Service,
+                                                        price: Number(
+                                                            ev.target.value,
+                                                        ),
                                                     })
                                                 }
-                                            >
-                                                {Object.entries(serviceNames)
-                                                    .filter(
-                                                        ([id]) =>
-                                                            kind !== 'offer' ||
-                                                            id !== 'unsure',
-                                                    )
-                                                    .map(([value, name]) => (
-                                                        <option
-                                                            value={value}
-                                                            key={value}
-                                                        >
-                                                            {t(name)}
-                                                        </option>
-                                                    ))}
-                                            </select>
-                                            <ChevronDown size={16} />
-                                        </span>
-                                    </label>
-                                )}
-                                {kind === 'work' && (
-                                    <p className="cms-note">
-                                        {t(
-                                            'Use a fictional design study. Leave out client names and identifying details.',
-                                        )}
-                                    </p>
-                                )}
-                                <details className="cms-symbols">
-                                    <summary>
-                                        <Glyph name={draft.icon} size={22} />
-                                        {t('Content icon')}{' '}
-                                        <strong>
-                                            {draft.icon ?? 'layers'}
-                                        </strong>
-                                        <ChevronDown size={16} />
-                                    </summary>
-                                    <div
-                                        role="group"
-                                        aria-label={t('Select an icon')}
-                                    >
-                                        {Object.keys(icons).map((name) => (
-                                            <button
-                                                key={name}
-                                                type="button"
-                                                aria-label={t(
-                                                    'Use icon :name',
-                                                    {
-                                                        name,
-                                                    },
-                                                )}
-                                                title={name}
-                                                aria-pressed={
-                                                    draft.icon === name
-                                                }
-                                                onClick={() =>
-                                                    change({
-                                                        ...draft,
-                                                        icon: name,
-                                                    })
-                                                }
-                                            >
-                                                <Glyph name={name} size={20} />
-                                            </button>
-                                        ))}
-                                    </div>
-                                </details>
-                                <div className="cms-cover-label">
-                                    <Images size={17} /> {t('Cover image')}
-                                    {kind === 'home' &&
-                                        (draft.heroStyle ?? 'film') ===
-                                            'film' && (
-                                            <HelpTip
-                                                label={t('Film cover image')}
-                                            >
+                                            />
+                                            <small>
                                                 {t(
-                                                    'The film uses its first frame as the poster. Your photograph is kept for the slideshow and still layouts.',
+                                                    'Starting fee applies to all languages.',
                                                 )}
-                                            </HelpTip>
-                                        )}
-                                </div>
-                                <MediaField
-                                    label={t('Choose cover image')}
-                                    value={draft.cover ? [draft.cover] : []}
-                                    onChange={([cover]) =>
-                                        change({
-                                            ...draft,
-                                            cover: cover ?? null,
-                                        })
-                                    }
-                                />
-                                <MediaField
-                                    label={t('Choose SEO / OG image')}
-                                    value={draft.og ? [draft.og] : []}
-                                    onChange={([og]) =>
-                                        change({ ...draft, og: og ?? null })
-                                    }
-                                />
-                            </fieldset>
+                                            </small>
+                                        </label>
+                                    )}
+                                    {linked && (
+                                        <label>
+                                            {t('Related service')}
+                                            <span className="cms-select">
+                                                <select
+                                                    aria-label={t(
+                                                        'Related service',
+                                                    )}
+                                                    value={draft.service}
+                                                    onChange={(ev) =>
+                                                        change({
+                                                            ...draft,
+                                                            service: ev.target
+                                                                .value as Service,
+                                                        })
+                                                    }
+                                                >
+                                                    {Object.entries(
+                                                        serviceNames,
+                                                    )
+                                                        .filter(
+                                                            ([id]) =>
+                                                                kind !==
+                                                                    'offer' ||
+                                                                id !== 'unsure',
+                                                        )
+                                                        .map(
+                                                            ([value, name]) => (
+                                                                <option
+                                                                    value={
+                                                                        value
+                                                                    }
+                                                                    key={value}
+                                                                >
+                                                                    {t(name)}
+                                                                </option>
+                                                            ),
+                                                        )}
+                                                </select>
+                                                <ChevronDown size={16} />
+                                            </span>
+                                        </label>
+                                    )}
+                                    {kind === 'work' && (
+                                        <p className="cms-note">
+                                            {t(
+                                                'Use a fictional design study. Leave out client names and identifying details.',
+                                            )}
+                                        </p>
+                                    )}
+                                    <details className="cms-symbols">
+                                        <summary>
+                                            <Glyph
+                                                name={draft.icon}
+                                                size={22}
+                                            />
+                                            {t('Content icon')}{' '}
+                                            <strong>
+                                                {draft.icon ?? 'layers'}
+                                            </strong>
+                                            <ChevronDown size={16} />
+                                        </summary>
+                                        <div
+                                            role="group"
+                                            aria-label={t('Select an icon')}
+                                        >
+                                            {Object.keys(icons).map((name) => (
+                                                <button
+                                                    key={name}
+                                                    type="button"
+                                                    aria-label={t(
+                                                        'Use icon :name',
+                                                        {
+                                                            name,
+                                                        },
+                                                    )}
+                                                    title={name}
+                                                    aria-pressed={
+                                                        draft.icon === name
+                                                    }
+                                                    onClick={() =>
+                                                        change({
+                                                            ...draft,
+                                                            icon: name,
+                                                        })
+                                                    }
+                                                >
+                                                    <Glyph
+                                                        name={name}
+                                                        size={20}
+                                                    />
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </details>
+                                    <div className="cms-cover-label">
+                                        <Images size={17} /> {t('Cover image')}
+                                        {kind === 'home' &&
+                                            (draft.heroStyle ?? 'film') ===
+                                                'film' && (
+                                                <HelpTip
+                                                    label={t(
+                                                        'Film cover image',
+                                                    )}
+                                                >
+                                                    {t(
+                                                        'The film uses its first frame as the poster. Your photograph is kept for the slideshow and still layouts.',
+                                                    )}
+                                                </HelpTip>
+                                            )}
+                                    </div>
+                                    <MediaField
+                                        label={t('Choose cover image')}
+                                        value={draft.cover ? [draft.cover] : []}
+                                        onChange={([cover]) =>
+                                            change({
+                                                ...draft,
+                                                cover: cover ?? null,
+                                            })
+                                        }
+                                    />
+                                    <MediaField
+                                        label={t('Choose SEO / OG image')}
+                                        value={draft.og ? [draft.og] : []}
+                                        onChange={([og]) =>
+                                            change({ ...draft, og: og ?? null })
+                                        }
+                                    />
+                                </fieldset>
+                            )}
                             {!!item?.history.length && (
                                 <details className="cms-panel cms-history">
                                     <summary>
@@ -1845,6 +1940,28 @@ function Editor({
                                         <ArticleProof
                                             content={selected}
                                             lang={shownLang}
+                                        />
+                                    ) : premium ? (
+                                        <CmsNativePreview
+                                            key={shownLang + '-' + showingLive}
+                                            url={
+                                                showingLive
+                                                    ? liveDestination
+                                                    : proofDestination
+                                            }
+                                            kind={
+                                                kind === 'story'
+                                                    ? 'story'
+                                                    : 'home'
+                                            }
+                                            narrow={narrow}
+                                            draft={
+                                                showingLive
+                                                    ? undefined
+                                                    : draftAvailable
+                                                      ? draft
+                                                      : undefined
+                                            }
                                         />
                                     ) : (
                                         <HomepageProof

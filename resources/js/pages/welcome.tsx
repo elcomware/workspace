@@ -1,4 +1,4 @@
-import { usePreview, type Article } from './site/components/PageSection';
+import { useBuilderPreview, type Article } from './site/components/PageSection';
 import { Front } from './site/components/Front';
 import { ownLayout, SiteLayout } from './site/components/SiteLayout';
 import type { SitePageProps } from './site/components/SiteLayout';
@@ -11,7 +11,7 @@ export default function Welcome({
     contact,
     homepage,
 }: Partial<SitePageProps> & { homepage?: Article | null }) {
-    const preview = usePreview(true);
+    const { layout: preview, canvas } = useBuilderPreview(true);
     const { title, description } = usePageMeta(lang, '');
 
     return (
@@ -21,12 +21,14 @@ export default function Welcome({
             title={title}
             description={homepage?.description || description}
             contact={contact}
+            canvas={Boolean(canvas)}
         >
             <div id="front" data-source={lang} data-view="home">
                 <Front
                     lang={lang}
                     view="home"
                     blocks={preview?.blocks ?? homepage?.blocks}
+                    canvas={canvas}
                 />
             </div>
         </SiteLayout>

@@ -6,7 +6,12 @@ import { test } from 'node:test';
 
 const routes = {
     '@/lib/i18n': 'export {}',
-    '@/routes': 'export const dashboard = {url: () => "/dashboard"}',
+    '@/routes':
+        'export const dashboard = {url: (options) => "/dashboard" + (options?.query ? "?" + new URLSearchParams(options.query) : "")}',
+    '@/routes/delivery/my-work':
+        'export const calendar = {url: (org) => `/work/${org}/my-work/calendar`}',
+    '@/routes/strategy/contributions':
+        'export const index = {url: (org, options) => `/work/${org}/strategy/contributions` + (options?.query ? "?" + new URLSearchParams(options.query) : "")}',
     '@/routes/media': 'export const index = {url: () => "/media"}',
 };
 const hook = registerHooks({
@@ -22,6 +27,11 @@ const hook = registerHooks({
                 shortCircuit: true,
             };
         }
+        if (
+            context.parentURL?.endsWith('/staff-navigation.ts') &&
+            specifier === './navigation-context'
+        )
+            return nextResolve('./navigation-context.ts', context);
         return nextResolve(specifier, context);
     },
 });
@@ -118,4 +128,42 @@ await test('only exposes protected entity and country destinations to their own 
     });
     assert.ok(!none.includes('legal-entities'));
     assert.ok(!none.includes('country-rules'));
+});
+
+await test('My Work personal destinations are separate from oversight and preserve the selected organisation', () => {
+    const model = make(context);
+    const group = model.sections.find(
+        (section) => section.landing?.key === 'mine',
+    );
+    assert.equal(group.landing.href, '/dashboard?view=mine&organization=qa');
+    assert.deepEqual(
+        group.links.map(({ key, href }) => ({ key, href })),
+        [
+            {
+                key: 'my-tasks',
+                href: '/dashboard?view=mine&organization=qa&work_tab=personal',
+            },
+            { key: 'my-calendar', href: '/work/qa/my-work/calendar' },
+            {
+                key: 'my-objectives',
+                href: '/work/qa/strategy/contributions?view=mine&source=my-work',
+            },
+        ],
+    );
+    assert.equal(
+        model.sections
+            .flatMap((section) => section.links)
+            .some((item) => item.key === 'contributions'),
+        false,
+    );
+    const overseer = make({
+        ...context,
+        navigation: { ...context.navigation, canOverseeContributions: true },
+    });
+    assert.equal(
+        overseer.sections
+            .flatMap((section) => section.links)
+            .find((item) => item.key === 'contributions')?.href,
+        '/work/qa/strategy/contributions?view=all',
+    );
 });

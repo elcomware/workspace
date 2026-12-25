@@ -19,6 +19,7 @@ export type WorkspaceContext = {
         canManageClientSpaces?: boolean;
         canReadFinance?: boolean;
         canViewProcessHealth?: boolean;
+        canOverseeContributions?: boolean;
     };
     role: string | null;
     unread: number;

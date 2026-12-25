@@ -1,14 +1,46 @@
-.mc-wrap {
+.mc-wrap,
+.mc-main,
+.mc-aside {
     display: grid;
-    gap: 12px;
+    gap: var(--ws-gap);
+    align-content: start;
     min-width: 0;
 }
+.mc-toolbar,
 .mc-nav,
-.mc-heading {
+.mc-heading,
+.mc-period,
+.mc-detail-actions {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 6px;
+    min-width: 0;
+}
+.mc-toolbar {
+    justify-content: space-between;
+}
+.mc-period {
+    flex: 1;
+    font-size: var(--fs-md);
+}
+.mc-period > svg,
+.mc-heading > svg {
+    color: var(--ws-direction);
+    flex-shrink: 0;
+}
+.mc-panel {
+    display: grid;
+    gap: var(--ws-gap);
+}
+.mc-workbench {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(230px, 25%);
+    align-items: start;
+    gap: var(--ws-gap);
+}
+.mc-main > *,
+.mc-aside > * {
     min-width: 0;
 }
 .mc-days {
@@ -24,43 +56,49 @@
 .mc-weekday {
     min-width: 0;
     background: var(--surface);
-    padding: 8px;
+    padding: 5px;
+}
+.mc-weekday {
+    text-align: center;
+    font-weight: 600;
 }
 .mc-weekday,
 .mc-quiet {
     color: var(--quiet);
     font-size: var(--fs-xs);
 }
+.mc-quiet {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
 .mc-day {
     align-content: start;
     display: grid;
-    gap: 5px;
-    min-height: 94px;
+    gap: 4px;
+    min-height: 91px;
 }
-.mc-day h3 {
-    margin: 0;
-    font-size: var(--fs-sm);
-    font-weight: 600;
-}
-.mc-day[data-outside] > h3 {
+.mc-day[data-outside] .mc-date-button {
     color: var(--quiet);
 }
-.mc-day[data-today] {
-    background: color-mix(in srgb, var(--surface), var(--ws-direction) 5%);
+.mc-day[data-selected],
+.mc-schedule-head > [data-selected] {
+    background: color-mix(in srgb, var(--surface), var(--ws-gold) 18%);
+    box-shadow: inset 0 0 0 1px var(--accent);
 }
-.mc-day[data-today] > h3 {
+.mc-date-button.v-button {
+    justify-content: flex-start;
+    min-width: 0;
+    height: auto;
+    padding: 2px 4px;
+    font-size: var(--fs-sm);
+    font-weight: 650;
+    white-space: normal;
+    text-align: start;
+}
+.mc-date-button[aria-current='date'] {
     color: var(--ws-direction);
     text-decoration: underline;
     text-underline-offset: 3px;
-}
-.mc-event {
-    display: grid;
-    gap: 3px;
-    padding: 6px;
-    border: 1px solid var(--rule);
-    border-radius: var(--r-sm);
-    overflow-wrap: anywhere;
-    font-size: var(--fs-xs);
 }
 .mc-personal {
     --mc-tone: var(--ws-direction);
@@ -74,61 +112,405 @@
 .mc-marketing {
     --mc-tone: var(--ws-marketing);
 }
-.mc-event {
-    background: color-mix(in srgb, var(--surface), var(--mc-tone) 8%);
-    border-color: color-mix(in srgb, var(--rule), var(--mc-tone) 24%);
+.mc-event.v-button {
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 5px;
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    padding: 6px;
+    border: 1px solid color-mix(in srgb, var(--rule), var(--mc-tone) 24%);
+    border-radius: var(--r-sm);
+    background: color-mix(in srgb, var(--surface), var(--mc-tone) 9%);
+    box-shadow: var(--cut-frame);
+    color: var(--ink);
+    white-space: normal;
+    text-align: start;
 }
-.mc-event-meta svg {
+.mc-event.v-button svg,
+.mc-kind-row svg {
+    flex-shrink: 0;
     color: var(--mc-tone);
 }
-.mc-event-meta {
-    display: flex;
-    gap: 4px;
+.mc-event.v-button[aria-pressed='true'] {
+    border-color: var(--accent);
+    box-shadow: var(--cut-well);
+}
+.mc-event-copy {
+    min-width: 0;
+    display: grid;
+    gap: 2px;
+    overflow-wrap: anywhere;
+    line-height: 1.3;
+    font-size: var(--fs-sm);
+}
+.mc-event-copy small {
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+}
+.mc-event-compact.v-button {
+    padding: 4px;
+    gap: 3px;
+}
+.mc-event-compact .mc-event-copy {
+    font-size: var(--fs-xs);
+}
+.mc-detail-card {
+    display: grid;
+    gap: 7px;
+}
+.mc-detail-card .mc-selected-title {
+    overflow-wrap: anywhere;
+}
+.mc-kind-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
+    gap: 8px;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--rule);
+    font-size: var(--fs-sm);
+}
+.mc-kind-row:last-child {
+    border-bottom: 0;
+}
+.mc-facts {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 6px;
+    margin: 0;
+    font-size: var(--fs-sm);
+}
+.mc-facts dt {
+    color: var(--quiet);
+}
+.mc-facts dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+.mc-agenda {
+    display: grid;
+    align-content: start;
+    min-width: 0;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    padding: 6px 10px;
+}
+.mc-agenda-row {
+    display: grid;
+    grid-template-columns: minmax(105px, 17%) minmax(0, 1fr);
+    gap: 10px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--rule);
+}
+.mc-agenda-row:last-child {
+    border-bottom: 0;
+}
+.mc-agenda-date {
+    display: grid;
+    align-content: start;
+    gap: 3px;
+    padding: 5px;
+    border-inline-end: 1px solid var(--rule);
+    font-size: var(--fs-xs);
+    color: var(--quiet);
+}
+.mc-agenda-row[data-selected] .mc-agenda-date {
+    color: var(--ws-direction);
+}
+.mc-agenda-events {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+}
+.mc-agenda .mc-event-copy {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     flex-wrap: wrap;
-    color: var(--quiet);
+    gap: 6px;
 }
-.mc-event small {
-    color: var(--quiet);
+.mc-schedule {
+    --mc-clock: 52px;
+    display: grid;
+    gap: 6px;
+    min-width: 0;
 }
-.mc-event a {
-    font-weight: 600;
-    color: var(--ink);
-    text-decoration: underline;
+.mc-schedule-head,
+.mc-dated-columns,
+.mc-time-grid {
+    display: grid;
+    min-width: 0;
+}
+.mc-schedule-head {
+    border: 1px solid var(--rule);
+    background: var(--surface);
+    border-radius: var(--r-sm);
+}
+.mc-schedule-head > div {
+    border-inline-start: 1px solid var(--rule);
+    display: grid;
+    justify-items: center;
+    padding: 5px;
+    min-width: 0;
+}
+.mc-dated-panel,
+.mc-timed-panel {
+    padding: 6px;
+    min-width: 0;
+}
+.mc-dated-columns {
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    overflow: hidden;
+}
+.mc-dated-day {
+    border-inline-start: 1px solid var(--rule);
+    min-height: 52px;
+    min-width: 0;
+    display: grid;
+    align-content: start;
+    gap: 3px;
+    padding: 3px;
+}
+.mc-clock-label {
+    display: grid;
+    align-content: start;
+    padding: 5px;
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+}
+.mc-time-grid {
+    position: relative;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    margin-block: 10px;
+    max-height: 520px;
+    overflow: auto;
+}
+.mc-clock-hours {
+    position: relative;
+    min-width: 0;
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+    background: var(--surface);
+}
+.mc-clock-hours > span {
+    position: absolute;
+    inset-inline-start: 3px;
+    transform: translateY(-50%);
+}
+.mc-clock-hours > span:first-child {
+    transform: none;
+}
+.mc-clock-hours > span:last-child {
+    transform: translateY(-100%);
+}
+.mc-time-column {
+    position: relative;
+    min-width: 0;
+    border-inline-start: 1px solid var(--rule);
+    background: var(--surface);
+}
+.mc-time-line {
+    position: absolute;
+    inset-inline: 0;
+    border-top: 1px dashed var(--rule);
+    pointer-events: none;
+}
+.mc-time-slot {
+    position: absolute;
+    padding-inline: 2px;
+    min-width: 0;
+}
+.mc-time-slot > .mc-event.v-button {
+    height: 100%;
+    padding: 2px;
+    min-height: 0;
+    overflow: hidden;
+}
+.mc-time-slot .mc-event-copy {
+    overflow: hidden;
+}
+.mc-time-slot .mc-event-copy > strong,
+.mc-time-slot .mc-event-copy > small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.mc-special,
+.mc-time-details {
+    display: grid;
+    gap: 4px;
+    margin-block: 5px;
+}
+.mc-time-details summary {
+    cursor: pointer;
+    color: var(--quiet);
+    font-size: var(--fs-xs);
 }
 .mc-day-stack,
-.mc-view-agenda .mc-day-desktop {
+.mc-mobile-schedule {
     display: none;
 }
-.mc-view-agenda {
-    grid-template-columns: minmax(0, 1fr);
-}
-.mc-view-agenda .mc-day {
-    min-height: auto;
-}
-.mc-view-agenda .mc-day-stack {
-    display: inline;
-}
-
 .mc-pagination {
-    margin-top: 12px;
     justify-content: flex-end;
 }
+@media (max-width: 1280px) {
+    .mc-workbench {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .mc-aside {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
 @media (max-width: 760px) {
+    .mc-toolbar {
+        align-items: flex-start;
+    }
+    .mc-period {
+        flex-basis: 100%;
+        order: -1;
+    }
+    .mc-aside,
     .mc-days {
         grid-template-columns: minmax(0, 1fr);
     }
     .mc-weekday,
-    .mc-day-desktop {
+    .mc-day-desktop,
+    .mc-schedule {
         display: none;
     }
-    .mc-day-stack {
+    .mc-day-stack,
+    .mc-mobile-schedule {
         display: inline;
     }
     .mc-day {
         min-height: auto;
+        border-bottom: 1px solid var(--rule);
     }
-    .mc-day[data-empty]:not([data-today]) {
+    .mc-day[data-empty]:not([data-today]):not([data-selected]) {
         display: none;
     }
+    .mc-agenda-row {
+        grid-template-columns: minmax(70px, 25%) minmax(0, 1fr);
+        gap: 6px;
+    }
+    .mc-agenda .mc-event-copy {
+        display: grid;
+    }
+}
+
+/* Dense month cards do not enlarge an entire week for one busy day. The
+   selected-day inspector exposes every entry in that page. */
+.mc-month .mc-day {
+    min-height: 80px;
+}
+html .ws-root .ws-main .mc-event.v-button {
+    background: color-mix(in srgb, var(--surface), var(--mc-tone) 12%);
+    font-weight: 400;
+}
+html .ws-root .ws-main .mc-event.v-button[aria-pressed='true'] {
+    background: color-mix(in srgb, var(--surface), var(--ws-gold) 20%);
+    box-shadow: var(--cut-well);
+}
+.mc-event-copy strong {
+    font-weight: 600;
+}
+html .ws-root .ws-main .mc-month-event.v-button {
+    padding: 3px;
+    min-height: 0;
+}
+.mc-month-event .mc-event-copy strong {
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+.mc-month-event .mc-event-copy small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+html .ws-root .ws-main .mc-more.v-button {
+    justify-content: flex-start;
+    min-height: 0;
+    height: auto;
+    padding: 2px 3px;
+    font-size: var(--fs-xs);
+    white-space: normal;
+    color: var(--ws-direction);
+}
+.mc-inspector-anchor {
+    min-width: 0;
+    scroll-margin-top: 60px;
+}
+.mc-aside .mc-detail-card,
+.mc-main .mc-timed-panel,
+.mc-main .mc-dated-panel {
+    padding: 8px;
+}
+html .ws-root .ws-main .mc-detail-card .v-panel-head,
+html .ws-root .ws-main :is(.mc-dated-panel, .mc-timed-panel) .v-panel-head {
+    min-height: 0;
+    padding: 5px;
+    gap: 4px;
+    margin: 0 0 3px;
+}
+html .ws-root .ws-main .mc-detail-card .v-panel-head h2,
+html .ws-root .ws-main :is(.mc-dated-panel, .mc-timed-panel) .v-panel-head h2 {
+    font-size: var(--fs-md);
+    font-weight: 600;
+}
+.mc-outside-hours {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.mc-outside-hours > strong {
+    grid-column: 1 / -1;
+}
+@media (max-width: 760px) {
+    .mc-month .mc-day {
+        min-height: 0;
+    }
+    .mc-outside-hours {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.mc-mini-month {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 2px;
+    text-align: center;
+}
+.mc-mini-month small {
+    font-size: var(--fs-xs);
+    color: var(--quiet);
+}
+html .ws-root .ws-main .mc-mini-month .v-button {
+    padding: 3px;
+    min-width: 0;
+    min-height: 26px;
+    height: auto;
+    font-size: var(--fs-sm);
+}
+.mc-mini-month [data-outside] {
+    color: var(--quiet);
+}
+.mc-mini-month [aria-current='date'] {
+    text-decoration: underline;
+}
+
+/* Short time intervals keep exact proportional geometry, a single readable
+   title and a complete accessible name, rather than clipping a second line. */
+.mc-time-slot[data-short] .mc-event-copy small {
+    display: none;
+}
+.mc-time-slot[data-short] .mc-event.v-button {
+    align-items: center;
 }

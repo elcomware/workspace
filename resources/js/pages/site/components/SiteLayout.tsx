@@ -33,6 +33,7 @@ export interface SiteLayoutProps {
     description?: string;
     contact?: PublicContact | null;
     children: ReactNode;
+    canvas?: boolean;
 }
 
 /** Props every public site page receives from WebsiteController. */
@@ -160,6 +161,7 @@ export function SiteLayout({
     description,
     contact,
     children,
+    canvas = false,
 }: SiteLayoutProps) {
     const { t } = useT();
     const home = pairedPath('', lang);
@@ -199,7 +201,8 @@ export function SiteLayout({
 
     // Close menus on outside clicks, focus moves and Escape, like the prototype.
     useEffect(() => {
-        const header = mast.current!;
+        const header = mast.current;
+        if (!header || canvas) return;
         const dismiss = (except?: Element | null) => {
             for (const d of header.querySelectorAll<HTMLDetailsElement>(
                 'details[open]',
@@ -278,7 +281,7 @@ export function SiteLayout({
             document.removeEventListener('keydown', onKey);
             media.removeEventListener('change', onMedia);
         };
-    }, []);
+    }, [canvas]);
 
     // A long custom label should trigger the compact menu instead of overlapping the logo.
     useEffect(() => {
@@ -302,7 +305,7 @@ export function SiteLayout({
         void document.fonts.ready.then(measure);
 
         return () => window.removeEventListener('resize', measure);
-    }, []);
+    }, [canvas]);
 
     const switchTheme = () => {
         const next = theme === 'dark' ? 'light' : 'dark';
@@ -352,36 +355,123 @@ export function SiteLayout({
                     <meta name="description" content={description} />
                 ) : null}
             </Head>
-            <>
-                <a href="#main" className="skip">
-                    {t('Skip to content')}
-                </a>
-                <header ref={mast} data-path={path} className={mastClass}>
-                    <div className="mast-utility">
-                        <div className="wrap">
-                            <div className="utility-links">
-                                <a href={pairedPath('contact', lang)}>
-                                    <Glyph name="mail" size={15} />
-                                    {t('Contact')}
-                                </a>
-                                <a href={pairedPath('careers', lang)}>
-                                    <Glyph name="briefcase" size={15} />
-                                    {t('Careers')}
-                                </a>
+            {canvas ? (
+                <main id="main" className="ew-edit-canvas" tabIndex={-1}>
+                    {children}
+                </main>
+            ) : (
+                <>
+                    <a href="#main" className="skip">
+                        {t('Skip to content')}
+                    </a>
+                    <header ref={mast} data-path={path} className={mastClass}>
+                        <div className="mast-utility">
+                            <div className="wrap">
+                                <div className="utility-links">
+                                    <a href={pairedPath('contact', lang)}>
+                                        <Glyph name="mail" size={15} />
+                                        {t('Contact')}
+                                    </a>
+                                    <a href={pairedPath('careers', lang)}>
+                                        <Glyph name="briefcase" size={15} />
+                                        {t('Careers')}
+                                    </a>
+                                </div>
+                                <div className="actions">
+                                    <LocalePicker lang={lang} path={path} />
+                                    <button
+                                        id="theme"
+                                        type="button"
+                                        aria-label={t('Dark theme')}
+                                        aria-pressed={theme === 'dark'}
+                                        onClick={switchTheme}
+                                    >
+                                        <svg
+                                            className="icon icon-sun"
+                                            width={19}
+                                            height={19}
+                                            viewBox="0 0 24 24"
+                                            aria-hidden="true"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="1.6"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                        >
+                                            <path d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4" />
+                                        </svg>
+                                        <svg
+                                            className="icon icon-moon"
+                                            width={19}
+                                            height={19}
+                                            viewBox="0 0 24 24"
+                                            aria-hidden="true"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="1.6"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                        >
+                                            <path d="M21 14A9.3 9.3 0 0 1 10 3a9.3 9.3 0 1 0 11 11Z" />
+                                        </svg>
+                                    </button>
+                                </div>
                             </div>
+                        </div>
+                        <div ref={row} className="wrap mast-row">
+                            <a
+                                className="logo"
+                                href={home}
+                                aria-label={t('Elcomware home')}
+                            >
+                                <ElcomwareLogo adaptive />
+                            </a>
+                            <nav
+                                ref={primary}
+                                className="primary"
+                                data-directory="primary"
+                                aria-label={t('Main menu')}
+                            >
+                                <Directory
+                                    slot="primary"
+                                    lang={lang}
+                                    path={path}
+                                    config={config}
+                                />
+                            </nav>
                             <div className="actions">
-                                <LocalePicker lang={lang} path={path} />
+                                <div
+                                    className="access"
+                                    data-directory="workspace"
+                                >
+                                    <Directory
+                                        slot="workspace"
+                                        lang={lang}
+                                        path={path}
+                                        config={config}
+                                    />
+                                </div>
                                 <button
-                                    id="theme"
+                                    ref={toggle}
+                                    id="menu-toggle"
                                     type="button"
-                                    aria-label={t('Dark theme')}
-                                    aria-pressed={theme === 'dark'}
-                                    onClick={switchTheme}
+                                    aria-label={t('Menu')}
+                                    aria-expanded={menuOpen}
+                                    aria-controls="mobile-nav"
+                                    onClick={() => {
+                                        for (const d of mast.current!.querySelectorAll<HTMLDetailsElement>(
+                                            'details[open]',
+                                        )) {
+                                            d.open = false;
+                                        }
+
+                                        setMenuOpen((open) => !open);
+                                    }}
                                 >
                                     <svg
-                                        className="icon icon-sun"
-                                        width={19}
-                                        height={19}
+                                        className="icon icon-menu"
+                                        width={23}
+                                        height={23}
                                         viewBox="0 0 24 24"
                                         aria-hidden="true"
                                         fill="none"
@@ -390,12 +480,12 @@ export function SiteLayout({
                                         strokeLinecap="round"
                                         strokeLinejoin="round"
                                     >
-                                        <path d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4" />
+                                        <path d="M2 7h20M2 16h20" />
                                     </svg>
                                     <svg
-                                        className="icon icon-moon"
-                                        width={19}
-                                        height={19}
+                                        className="icon icon-close"
+                                        width={23}
+                                        height={23}
                                         viewBox="0 0 24 24"
                                         aria-hidden="true"
                                         fill="none"
@@ -404,142 +494,67 @@ export function SiteLayout({
                                         strokeLinecap="round"
                                         strokeLinejoin="round"
                                     >
-                                        <path d="M21 14A9.3 9.3 0 0 1 10 3a9.3 9.3 0 1 0 11 11Z" />
+                                        <path d="M4 4l16 16M4 20 20 4" />
                                     </svg>
                                 </button>
                             </div>
                         </div>
-                    </div>
-                    <div ref={row} className="wrap mast-row">
-                        <a
-                            className="logo"
-                            href={home}
-                            aria-label={t('Elcomware home')}
-                        >
-                            <ElcomwareLogo adaptive />
-                        </a>
                         <nav
-                            ref={primary}
-                            className="primary"
-                            data-directory="primary"
-                            aria-label={t('Main menu')}
+                            id="mobile-nav"
+                            className={menuOpen ? 'open' : undefined}
+                            aria-label={t('Mobile navigation')}
                         >
-                            <Directory
-                                slot="primary"
-                                lang={lang}
-                                path={path}
-                                config={config}
-                            />
-                        </nav>
-                        <div className="actions">
-                            <div className="access" data-directory="workspace">
+                            <div className="wrap" data-directory="mobile">
                                 <Directory
-                                    slot="workspace"
+                                    slot="mobile"
                                     lang={lang}
                                     path={path}
                                     config={config}
                                 />
                             </div>
-                            <button
-                                ref={toggle}
-                                id="menu-toggle"
-                                type="button"
-                                aria-label={t('Menu')}
-                                aria-expanded={menuOpen}
-                                aria-controls="mobile-nav"
-                                onClick={() => {
-                                    for (const d of mast.current!.querySelectorAll<HTMLDetailsElement>(
-                                        'details[open]',
-                                    )) {
-                                        d.open = false;
-                                    }
-
-                                    setMenuOpen((open) => !open);
-                                }}
-                            >
-                                <svg
-                                    className="icon icon-menu"
-                                    width={23}
-                                    height={23}
-                                    viewBox="0 0 24 24"
-                                    aria-hidden="true"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="1.6"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                >
-                                    <path d="M2 7h20M2 16h20" />
-                                </svg>
-                                <svg
-                                    className="icon icon-close"
-                                    width={23}
-                                    height={23}
-                                    viewBox="0 0 24 24"
-                                    aria-hidden="true"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="1.6"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                >
-                                    <path d="M4 4l16 16M4 20 20 4" />
-                                </svg>
-                            </button>
-                        </div>
-                    </div>
+                        </nav>
+                    </header>
                     <nav
-                        id="mobile-nav"
-                        className={menuOpen ? 'open' : undefined}
-                        aria-label={t('Mobile navigation')}
+                        className="ew-rail"
+                        aria-label={t('Quick links')}
+                        data-directory="rail"
                     >
-                        <div className="wrap" data-directory="mobile">
-                            <Directory
-                                slot="mobile"
-                                lang={lang}
-                                path={path}
-                                config={config}
-                            />
-                        </div>
+                        <Directory
+                            slot="rail"
+                            lang={lang}
+                            path={path}
+                            config={config}
+                        />
                     </nav>
-                </header>
-                <nav
-                    className="ew-rail"
-                    aria-label={t('Quick links')}
-                    data-directory="rail"
-                >
-                    <Directory
-                        slot="rail"
+                    <main id="main" tabIndex={-1}>
+                        {children}
+                    </main>
+                    <div
+                        className="foot ew-invitation"
+                        data-directory="invitation"
+                    >
+                        <Directory
+                            slot="invitation"
+                            lang={lang}
+                            path={path}
+                            config={config}
+                        />
+                    </div>
+                    <footer className="foot" data-directory="footer">
+                        <Directory
+                            slot="footer"
+                            lang={lang}
+                            path={path}
+                            config={config}
+                        />
+                    </footer>
+                    <PrivacyControl
                         lang={lang}
-                        path={path}
-                        config={config}
+                        theme={theme}
+                        onPreferenceChange={setPrivacyChoice}
                     />
-                </nav>
-                <main id="main" tabIndex={-1}>
-                    {children}
-                </main>
-                <div className="foot ew-invitation" data-directory="invitation">
-                    <Directory
-                        slot="invitation"
-                        lang={lang}
-                        path={path}
-                        config={config}
-                    />
-                </div>
-                <footer className="foot" data-directory="footer">
-                    <Directory
-                        slot="footer"
-                        lang={lang}
-                        path={path}
-                        config={config}
-                    />
-                </footer>
-                <PrivacyControl
-                    lang={lang}
-                    theme={theme}
-                    onPreferenceChange={setPrivacyChoice}
-                />
-            </>
+                </>
+            )}
         </>
     );
 }

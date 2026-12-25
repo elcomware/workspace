@@ -6,6 +6,7 @@ use Inertia\Testing\AssertableInertia;
 use Modules\Access\Actions\BootstrapOrganization;
 use Modules\Access\Actions\GrantRoleAssignment;
 use Modules\Access\Models\Role;
+use Modules\Access\Models\Unit;
 
 it('shares navigation permissions only for the organisation represented by the staff shell', function () {
     $bootstrap = app(BootstrapOrganization::class);
@@ -40,6 +41,24 @@ it('shares navigation permissions only for the organisation represented by the s
         ->where('workspace.navigation.canManagePeople', false)
         ->where('workspace.navigation.canAssignTasks', false)
         ->where('canManage', false));
+    $this->actingAs($owner)->get("/dashboard?view=mine&organization={$bravo->slug}")->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+        ->component('dashboard/personal-desk')
+        ->where('overview.organization.slug', $bravo->slug)
+        ->where('workspace.currentOrganization.slug', $bravo->slug)
+        ->where('workspace.navigation.canManagePeople', false)
+        ->where('workspace.navigation.canOverseeContributions', false));
+    $this->actingAs($owner)->get("/dashboard?view=mine&organization={$alpha->slug}")->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('workspace.currentOrganization.slug', $alpha->slug)
+        ->where('workspace.navigation.canManagePeople', true)
+        ->where('workspace.navigation.canOverseeContributions', true));
+    Unit::create(['organization_id' => $bravo->id, 'code' => 'QA', 'name' => 'QA Lead', 'lead_id' => $volunteer->id]);
+    $this->actingAs($owner)->get("/dashboard?view=mine&organization={$bravo->slug}")->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('workspace.navigation.canManagePeople', false)
+        ->where('workspace.navigation.canOverseeContributions', true));
+    $this->actingAs($staffOnly)->get("/dashboard?view=mine&organization={$alpha->slug}")->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('overview', null)
+        ->where('workspace.currentOrganization', null)
+        ->where('workspace.navigation.canOverseeContributions', false));
     $this->actingAs($staffOnly)->get('/dashboard')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
         ->where('workspace.currentOrganization', null)
         ->where('workspace.organizations.0.slug', $bravo->slug)
