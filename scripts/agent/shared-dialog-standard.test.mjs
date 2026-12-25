@@ -25,6 +25,10 @@ await test('the same obsidian scrim covers native and Radix modal surfaces in bo
     assert.match(css, /\[data-slot='dialog-overlay'\]/);
     assert.match(css, /\[data-slot='sheet-overlay'\]/);
     assert.match(css, /prefers-reduced-motion: reduce/);
+    assert.match(css, /--dialog-surface: color-mix\(/);
+    assert.match(css, /--dialog-chrome: var\(--chip\)/);
+    assert.match(css, /background-color: var\(--dialog-control\)/);
+    assert.match(css, /button:is\(\.vc-field, \.vc-member\)/);
     assert.match(css, /\.ew-native-dialog:not\(\[open\]\)/);
     assert.match(
         read('resources/css/app.css'),

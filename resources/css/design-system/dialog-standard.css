@@ -11,10 +11,22 @@
         var(--elcomware-obsidian-ink, #12161f) 65%,
         transparent
     );
+    --dialog-surface: color-mix(in srgb, var(--canvas) 80%, var(--chip));
+    --dialog-chrome: var(--chip);
+    --dialog-control: color-mix(in srgb, var(--field) 55%, var(--canvas));
     --dialog-shadow:
         var(--cut-frame),
         0 18px 48px
             color-mix(in srgb, var(--elcomware-obsidian-ink) 42%, transparent);
+}
+
+/* Light dialogs visibly use the existing warm paper palette; dark mode
+   retains its matched surface and inset field tokens. */
+html[data-theme='dark'],
+.dark {
+    --dialog-surface: var(--surface);
+    --dialog-chrome: color-mix(in srgb, var(--surface) 70%, var(--canvas));
+    --dialog-control: var(--field);
 }
 
 /* Native ::backdrop does not inherit custom properties from its dialog.
@@ -43,7 +55,7 @@ html .ml-drawer-backdrop {
 html dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog),
 html [data-slot='dialog-content'],
 html [data-slot='sheet-content'] {
-    background-color: var(--surface) !important;
+    background-color: var(--dialog-surface) !important;
     color: var(--ink) !important;
     border-color: var(--rule) !important;
     box-shadow: var(--dialog-shadow) !important;
@@ -100,6 +112,8 @@ html [data-slot='dialog-header'],
 html [data-slot='sheet-header'] {
     min-inline-size: 0;
     padding-block-end: 0.65rem;
+    background-color: var(--dialog-chrome);
+    border-radius: var(--r-sm);
     box-shadow: var(--cut-bottom);
 }
 html
@@ -121,6 +135,8 @@ html [data-slot='dialog-footer'],
 html [data-slot='sheet-footer'] {
     min-inline-size: 0;
     padding-block-start: 0.65rem;
+    background-color: var(--dialog-chrome);
+    border-radius: var(--r-sm);
     box-shadow: var(--cut-top);
 }
 html
@@ -195,4 +211,84 @@ html .ew-native-dialog:modal {
 .ew-native-dialog .ew-modal-title > svg {
     flex: none;
     color: var(--brand-accent-text);
+}
+
+/* Preserve the feature's widths and control/focus geometry. A warm inset
+   paper surface distinguishes editable controls from the frame itself. */
+html
+    dialog:modal:not(.ew-menu, .site-privacy-dialog, .fr-dialog, .pg-full)
+    :is(
+        input:not(
+            [type='checkbox'],
+            [type='radio'],
+            [type='file'],
+            [type='hidden'],
+            [type='color'],
+            [type='range'],
+            [type='button'],
+            [type='submit'],
+            [type='reset']
+        ),
+        textarea,
+        select,
+        [role='combobox'],
+        button:is(.vc-field, .vc-member):not(
+                :disabled,
+                :hover,
+                [aria-expanded='true']
+            )
+    ),
+html
+    [data-slot='dialog-content']
+    :is(
+        input:not(
+            [type='checkbox'],
+            [type='radio'],
+            [type='file'],
+            [type='hidden'],
+            [type='color'],
+            [type='range'],
+            [type='button'],
+            [type='submit'],
+            [type='reset']
+        ),
+        textarea,
+        select,
+        [role='combobox'],
+        button:is(.vc-field, .vc-member):not(
+                :disabled,
+                :hover,
+                [aria-expanded='true']
+            )
+    ),
+html
+    [data-slot='sheet-content']
+    :is(
+        input:not(
+            [type='checkbox'],
+            [type='radio'],
+            [type='file'],
+            [type='hidden'],
+            [type='color'],
+            [type='range'],
+            [type='button'],
+            [type='submit'],
+            [type='reset']
+        ),
+        textarea,
+        select,
+        [role='combobox'],
+        button:is(.vc-field, .vc-member):not(
+                :disabled,
+                :hover,
+                [aria-expanded='true']
+            )
+    ) {
+    background-color: var(--dialog-control);
+}
+html .ew-native-dialog:modal > header,
+html .ew-native-dialog:modal > footer,
+html .ew-native-dialog:modal > form > footer {
+    padding-inline: 0.45rem;
+    padding-block: 0.4rem;
 }
