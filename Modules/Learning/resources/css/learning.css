@@ -389,3 +389,202 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+.learning-session-layout {
+    grid-template-columns: minmax(0, 3fr) minmax(15rem, 2fr);
+}
+.learning-session-summary,
+.learning-session-summary span {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem;
+}
+.learning-session-summary {
+    gap: 1rem;
+}
+.learning-session-times {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+}
+.learning-session-panel {
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 0 0 var(--r-sm) var(--r-sm);
+    padding: 0.7rem;
+    box-shadow: var(--cut-frame);
+}
+@media (max-width: 768px) {
+    .learning-session-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.learning-cohort-workspace {
+    display: grid;
+    gap: 0.65rem;
+    min-width: 0;
+}
+.learning-cohort-metrics {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.35rem;
+}
+.learning-cohort-metrics > div {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: 0.45rem;
+    background: var(--chip);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-frame);
+    padding: 0.5rem;
+}
+.learning-cohort-metrics small,
+.learning-cohort-person small,
+.learning-cohort-seat-grid small {
+    display: block;
+    color: var(--quiet);
+}
+.learning-cohort-metrics strong,
+.learning-cohort-seat-grid strong {
+    display: block;
+}
+.learning-cohort-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(15rem, 1.3fr);
+    gap: 0.65rem;
+    align-items: start;
+}
+.learning-cohort-columns > section {
+    min-width: 0;
+}
+.learning-cohort-person,
+.learning-cohort-progress {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+}
+.learning-cohort-person > span:last-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.learning-cohort-progress progress {
+    width: 4rem;
+    max-width: 100%;
+    accent-color: var(--chart-2);
+}
+.learning-cohort-badge {
+    display: inline-flex;
+    background: var(--chip);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    padding: 0.15rem 0.4rem;
+    font-size: 0.85em;
+}
+.learning-cohort-badge[data-good='true'] {
+    color: var(--chart-2);
+}
+.learning-cohort-seat-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.3rem;
+    margin-bottom: 0.45rem;
+}
+.learning-cohort-seat-grid > div {
+    padding: 0.4rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-well);
+}
+@media (max-width: 1080px) {
+    .learning-cohort-columns {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (max-width: 768px) {
+    .learning-cohort-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.learning-cohort-columns .ew-table.ew-table table :is(th, td) {
+    padding: 6px 8px;
+    line-height: 1.3;
+    overflow-wrap: normal;
+}
+.learning-cohort-columns
+    .ew-table.ew-table
+    table
+    td:not(.et-check, .et-action) {
+    min-width: 0;
+}
+.learning-cohort-columns .ew-table.ew-table table [data-column='name'] {
+    min-width: 9rem;
+    max-width: 15rem;
+}
+.learning-cohort-columns .ew-table.ew-table table [data-column='attendance'] {
+    white-space: nowrap;
+}
+.learning-cohort-person strong,
+.learning-cohort-person small {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.learning-cohort-progress {
+    white-space: nowrap;
+}
+.learning-cohort-progress progress::-webkit-progress-bar {
+    background: var(--field);
+    border-radius: var(--r-sm);
+}
+.learning-cohort-progress progress::-webkit-progress-value {
+    background: var(--chart-2);
+    border-radius: var(--r-sm);
+}
+.learning-cohort-columns .ew-table .et-search {
+    order: -1;
+    margin-inline-start: 0;
+}
+.learning-cohort-columns .ew-table .et-heading > span[aria-live] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+.learning-cohort-columns .learning-session-panel:has(.ew-table) {
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+}
+
+.learning-cohort-workspace > .v-panel,
+.learning-cohort-columns > aside > .v-panel {
+    padding: 0.55rem;
+}
+.learning-cohort-workspace > .v-panel > .v-panel-head,
+.learning-cohort-columns > aside > .v-panel > .v-panel-head {
+    padding: 0.35rem 0.5rem;
+    min-height: 0;
+    margin-bottom: 0.35rem;
+}
+.learning-cohort-workspace > .v-panel > .v-panel-head {
+    background: var(--surface);
+}
+.learning-cohort-metrics > div {
+    padding: 0.35rem 0.45rem;
+}
+.learning-cohort-columns .learning-seat-meter::-webkit-progress-bar {
+    background: var(--field);
+    border-radius: var(--r-sm);
+}
+.learning-cohort-columns .learning-seat-meter::-webkit-progress-value {
+    background: var(--chart-2);
+    border-radius: var(--r-sm);
+}

@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\Learning\Http\Controllers\AssessmentController;
 use Modules\Learning\Http\Controllers\CompletionController;
 use Modules\Learning\Http\Controllers\CurriculumController;
+use Modules\Learning\Http\Controllers\LearningSessionController;
 use Modules\Learning\Http\Controllers\OfferingController;
 
 Route::middleware(['auth', 'verified', 'org.member'])->prefix('/work/{organization:slug}/learning')->name('learning.')->group(function (): void {
@@ -17,6 +18,10 @@ Route::middleware(['auth', 'verified', 'org.member'])->prefix('/work/{organizati
     Route::post('/marking/{attempt}/mark', [AssessmentController::class, 'mark'])->whereNumber('attempt')->name('marking.mark');
     Route::post('/marking/{attempt}/correct', [AssessmentController::class, 'correct'])->whereNumber('attempt')->name('marking.correct');
     Route::post('/marking/{attempt}/release', [AssessmentController::class, 'release'])->whereNumber('attempt')->name('marking.release');
+    Route::get('/sessions', [LearningSessionController::class, 'index'])->name('sessions.index');
+    Route::post('/sessions', [LearningSessionController::class, 'save'])->name('sessions.save');
+    Route::post('/sessions/{session}/cancel', [LearningSessionController::class, 'cancel'])->whereNumber('session')->name('sessions.cancel');
+    Route::post('/sessions/{session}/attendance', [LearningSessionController::class, 'attendance'])->whereNumber('session')->name('sessions.attendance');
     Route::get('/offerings', [OfferingController::class, 'index'])->name('offerings.index');
     Route::get('/offerings/training-purchases', [OfferingController::class, 'trainingPurchases'])->name('offerings.training-purchases');
     Route::get('/offerings/{offering}/paid-seats', [OfferingController::class, 'paidSeats'])->whereNumber('offering')->name('offerings.paid-seats');

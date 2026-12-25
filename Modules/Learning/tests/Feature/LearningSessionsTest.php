@@ -1,0 +1,91 @@
+<?php
+
+use App\Models\Membership;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Inertia\Testing\AssertableInertia;
+use Modules\Access\Actions\BootstrapOrganization;
+use Modules\Learning\Actions\CreateCurriculumNode;
+use Modules\Learning\Actions\CreateLearningOffering;
+use Modules\Learning\Actions\DecideLearningRegistration;
+use Modules\Learning\Actions\OpenLearningOffering;
+use Modules\Learning\Actions\PublishCurriculumRelease;
+use Modules\Learning\Actions\RecordLearningAttendance;
+use Modules\Learning\Actions\RequestLearningRegistration;
+use Modules\Learning\Actions\ReviewCurriculumTranslation;
+use Modules\Learning\Actions\SaveCurriculumTranslation;
+use Modules\Learning\Actions\ScheduleLearningSession;
+use Modules\Learning\Actions\SetLearningFacilitator;
+use Modules\Learning\Services\LearningSessionTiming;
+use Tests\TestCase;
+
+final class LearningSessionsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_timezone_validation_rejects_missing_or_ambiguous_local_time(): void
+    {
+        expect(LearningSessionTiming::resolve('2027-02-05', '09:00', '11:00', 'Africa/Lome')['start'])->toBe('2027-02-05T09:00:00+00:00');
+        expect(fn () => LearningSessionTiming::resolve('2027-03-14', '02:30', '04:00', 'America/New_York'))->toThrow(InvalidArgumentException::class);
+        expect(fn () => LearningSessionTiming::resolve('2027-11-07', '01:30', '03:00', 'America/New_York'))->toThrow(InvalidArgumentException::class);
+    }
+
+    public function test_session_schedule_and_attendance_are_exact_offering_scoped(): void
+    {
+        $owner = User::factory()->create();
+        $organization = app(BootstrapOrganization::class)->handle($owner, 'Synthetic sessions', 'learning-sessions');
+        $actor = Membership::query()->where('organization_id', $organization->id)->where('user_id', $owner->id)->sole();
+        $parent = null;
+        foreach (['course', 'module', 'unit', 'lesson'] as $kind) {
+            $node = app(CreateCurriculumNode::class)->handle($organization, $actor, $parent, $kind, 'en');
+            foreach (['en', 'fr'] as $locale) {
+                $translation = app(SaveCurriculumTranslation::class)->handle($organization, $actor, $node->id, $locale, 0, $kind, 'Notes');
+                app(ReviewCurriculumTranslation::class)->handle($organization, $actor, $node->id, $locale, $translation->revision);
+            }
+            $parent = $node->id;
+            if ($kind === 'course') {
+                $root = $node->id;
+            }
+        }
+        $release = app(PublishCurriculumRelease::class)->handle($organization, $actor, $root, ['en', 'fr'], 0);
+        $offering = app(CreateLearningOffering::class)->handle($organization, $actor, $release->id, $root, 'en', 'cohort', 10, now()->subDay(), now()->addDays(10));
+        $other = app(CreateLearningOffering::class)->handle($organization, $actor, $release->id, $root, 'en', 'cohort', 10, now()->subDay(), now()->addDays(10));
+        app(OpenLearningOffering::class)->handle($organization, $actor, $offering->id);
+        app(OpenLearningOffering::class)->handle($organization, $actor, $other->id);
+        $learner = User::factory()->create();
+        $registration = app(RequestLearningRegistration::class)->handle($learner, $offering->public_key);
+        $grant = app(DecideLearningRegistration::class)->handle($organization, $actor, $registration->id, 'approve', null);
+        $otherLearner = User::factory()->create();
+        $otherRegistration = app(RequestLearningRegistration::class)->handle($otherLearner, $other->public_key);
+        $otherGrant = app(DecideLearningRegistration::class)->handle($organization, $actor, $otherRegistration->id, 'approve', null);
+        $schedule = app(ScheduleLearningSession::class);
+        $day = now()->addDay()->toDateString();
+        $session = $schedule->save($organization, $actor, $offering->id, null, 0, ['en' => 'Workshop', 'fr' => 'Atelier'], $day, '09:00', '11:00', 'Africa/Lome', 'online', null, 'https://example.test/synthetic-meeting');
+        expect($session->revision)->toBe(1);
+        $path = "/work/{$organization->slug}/learning/sessions";
+        $this->withoutVite()->actingAs($owner)->get($path.'?offering='.$offering->id.'&session='.$session->id)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->component('learning/sessions')->where('selected.id', $session->id)->where('selected.joinUrl', 'https://example.test/synthetic-meeting')->missing('sessions.rows.0.joinUrl')->where('roster.total', 1));
+        $this->actingAs($learner)->get($path.'?session='.$session->id)->assertNotFound();
+        expect(fn () => $schedule->save($organization, $actor, $offering->id, $session->id, 0, ['en' => 'Stale'], $day, '09:00', '11:00', 'Africa/Lome', 'online', null, 'https://example.test/meeting'))->toThrow(ValidationException::class);
+        $session = $schedule->save($organization, $actor, $offering->id, $session->id, 1, ['en' => 'Workshop', 'fr' => 'Atelier'], $day, '10:00', '12:00', 'Africa/Lome', 'online', null, 'https://example.test/synthetic-meeting');
+        $facilitator = Membership::query()->create(['organization_id' => $organization->id, 'user_id' => User::factory()->create()->id, 'status' => 'active']);
+        app(SetLearningFacilitator::class)->handle($organization, $actor, $offering->id, $facilitator->id, true);
+        $session = $schedule->save($organization, $actor, $offering->id, $session->id, 2, ['en' => 'Workshop', 'fr' => 'Atelier'], $day, '10:00', '12:00', 'Africa/Lome', 'online', null, 'https://example.test/synthetic-meeting', $facilitator->id);
+        expect($session->instructor_id)->toBe($facilitator->id);
+        expect(fn () => $schedule->save($organization, $actor, $other->id, null, 0, ['en' => 'Other'], $day, '10:00', '12:00', 'Africa/Lome', 'online', null, 'https://example.test/other', $facilitator->id))->toThrow(ValidationException::class);
+        $this->actingAs($facilitator->user)->get($path.'?offering='.$offering->id.'&session='.$session->id)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('canManage', false)->where('selected.canEdit', false));
+        $this->get($path.'?offering='.$other->id)->assertNotFound();
+        $attendance = app(RecordLearningAttendance::class);
+        expect(fn () => $attendance->record($organization, $facilitator, $session->id, $grant->id, 0, 'attended', null))->toThrow(ValidationException::class);
+        $this->travelTo(now()->addDay()->setTime(11, 0));
+        expect(fn () => $attendance->record($organization, $facilitator, $session->id, $otherGrant->id, 0, 'attended', null))->toThrow(ValidationException::class);
+        $attendance->record($organization, $facilitator, $session->id, $grant->id, 0, 'attended', null);
+        expect(fn () => $attendance->record($organization, $facilitator, $session->id, $grant->id, 0, 'absent', 'Stale'))->toThrow(ValidationException::class);
+        $attendance->record($organization, $actor, $session->id, $grant->id, 1, 'excused', 'Corrected attendance.');
+        expect(DB::table('learning_session_attendance')->where('session_id', $session->id)->orderBy('revision')->pluck('status')->all())->toBe(['attended', 'excused']);
+        app(SetLearningFacilitator::class)->handle($organization, $actor, $offering->id, $facilitator->id, false);
+        expect(fn () => $attendance->record($organization, $facilitator, $session->id, $grant->id, 2, 'attended', 'Denied'))->toThrow(ValidationException::class);
+        expect(DB::table('learning_completion_records')->count())->toBe(0);
+    }
+}
