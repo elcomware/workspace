@@ -5,6 +5,7 @@ use App\Contracts\Catalogue\PurchasableOffers;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Modules\Access\Actions\BootstrapOrganization;
@@ -14,7 +15,6 @@ use Modules\Catalogue\Actions\SavePurchasePolicyDraft;
 use Modules\Catalogue\Actions\ToggleOfferStatus;
 use Modules\Catalogue\Models\Offer;
 use Modules\Catalogue\Models\OfferPurchasePolicy;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /** @return array{Organization,Membership,Offer,array<string,mixed>} */
 function commercePolicyFixture(string $slug): array
@@ -76,7 +76,7 @@ it('rejects digital approval until private pinned entitlement and settlement exi
     [$foreign, $foreignActor] = commercePolicyFixture('commerce-digital-other');
     $save = app(SavePurchasePolicyDraft::class);
     $publish = app(PublishPurchasePolicy::class);
-    expect(fn () => $save->handle($org, $foreignActor, $offer, $terms, null))->toThrow(HttpException::class);
+    expect(fn () => $save->handle($org, $foreignActor, $offer, $terms, null))->toThrow(AuthorizationException::class);
     expect(fn () => $save->handle($org, $actor, $offer, [...$terms, 'seller_id' => app(LegalEntities::class)->primary($foreign->id)?->id], null))->toThrow(ValidationException::class);
     expect(fn () => $save->handle($org, $actor, $offer, [...$terms, 'mode' => 'digital', 'fulfilment' => 'template', 'asset_id' => 999999, 'asset_version_id' => 999999], null))->toThrow(ValidationException::class);
     $draft = $save->handle($org, $actor, $offer, [...$terms, 'mode' => 'digital', 'fulfilment' => 'premium', 'feature_key' => 'test.feature', 'duration_days' => 30], null);
@@ -94,4 +94,19 @@ it('revokes eligibility when an approved offer is hidden even if reactivated', f
     expect(app(PurchasableOffers::class)->find($org->id, $code, 'XOF', '2026-06-01'))->toBeNull();
     $toggle->handle($org, $actor, $offer);
     expect(app(PurchasableOffers::class)->find($org->id, $code, 'XOF', '2026-06-01'))->toBeNull();
+});
+
+it('exposes policy editing only to authorized tenant staff and keeps public website as enquiry', function () {
+    [$org, $actor, $offer, $terms] = commercePolicyFixture('commerce-route');
+    [$foreign, $foreignActor] = commercePolicyFixture('commerce-route-other');
+    $path = "/work/{$org->slug}/catalogue/offers/{$offer->id}/purchase-policy";
+    $this->actingAs($foreignActor->user)->getJson($path)->assertNotFound();
+    $this->withoutVite();
+    $this->actingAs($actor->user)->get($path)->assertOk();
+    $this->actingAs($actor->user)->post($path, ['terms' => $terms])->assertRedirect();
+    $draft = OfferPurchasePolicy::query()->where('organization_id', $org->id)->where('status', 'draft')->sole();
+    $this->actingAs($actor->user)->post($path.'/approve', ['revision' => $draft->id])->assertRedirect();
+    expect(OfferPurchasePolicy::query()->where('status', 'approved')->count())->toBe(1);
+    config(['app.public_site_organization' => $org->slug]);
+    $this->getJson('/api/public')->assertOk()->assertJsonMissingPath('entries.0.terms');
 });

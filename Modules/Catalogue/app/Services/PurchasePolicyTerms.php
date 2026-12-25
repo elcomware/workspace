@@ -77,12 +77,19 @@ final class PurchasePolicyTerms
         $scale = (int) $terms['minor_units'];
         $net = (string) $terms['net'];
         $rate = (string) $terms['tax_rate'];
-        if (bccomp($net, bcadd($net, '0', $scale), 4) !== 0 || bccomp($rate, '100', 4) > 0
+        if (! is_numeric($net) || ! is_numeric($rate) || bccomp($net, bcadd($net, '0', $scale), 4) !== 0 || bccomp($rate, '100', 4) > 0
             || ($terms['currency'] === 'XOF' && $scale !== 0)) {
             throw ValidationException::withMessages(['net' => __('Check the amount, tax rate and currency precision.')]);
         }
         // Explicit scale; half-up rounding of non-negative tax. No floats or hidden tax defaults.
-        $tax = bcadd(bcdiv(bcmul($net, $rate, 8), '100', 10), '0.'.str_repeat('0', $scale).'5', $scale);
+        $half = match ($scale) {
+            0 => '0.5',
+            1 => '0.05',
+            2 => '0.005',
+            3 => '0.0005',
+            default => '0.00005',
+        };
+        $tax = bcadd(bcdiv(bcmul($net, $rate, 8), '100', 10), $half, $scale);
         $total = bcadd($net, $tax, $scale);
         if (bccomp($total, '9999999999999999.9999', 4) > 0) {
             throw ValidationException::withMessages(['net' => __('Check the amount, tax rate and currency precision.')]);
