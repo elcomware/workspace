@@ -209,6 +209,10 @@ final class OrderDisputeCases
                 return $prior;
             }
             $this->assertCurrentRelease($case, $release);
+            if ($outcome === 'approved' && ! app(OrderRefundHoldRestrictions::class)->canRelease($org->id, $case->id)) {
+                // A pending or approved refund review reserves the traced source and keeps this case held.
+                throw self::invalid();
+            }
             if ($this->approvals->decideConfiguration($org, $reviewer, $release->approval_id, $binding, $outcome) !== $outcome) {
                 throw self::invalid();
             }
