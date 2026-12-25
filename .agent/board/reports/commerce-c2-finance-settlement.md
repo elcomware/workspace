@@ -12,22 +12,22 @@ Replaced tolerance-based invoice allocation with checked positive NUMERIC(20,4) 
 
 ## Checks
 
-| Check | Command | Real final output |
-| --- | --- | --- |
-| Whole Pest (source candidate 0ccdcf4, before six-test expansion) | `php vendor/bin/pest --parallel --processes=3` with scratch-only PHP 8.4 memory limit | `{"tool":"pest","result":"passed","tests":857,"passed":832,"assertions":19540,"duration_ms":88277,"skipped":25}` |
-| Final targeted SQLite | `php vendor/bin/pest Modules/Finance/tests/Feature/VerifiedSettlementIntegrityTest.php` | `{"tool":"pest","result":"passed","tests":6,"passed":4,"assertions":34,"duration_ms":2486,"skipped":2}` |
-| Final targeted PostgreSQL 17.12 | Same command on fresh `c2_settlement_test4` scratch DB | `{"tool":"pest","result":"passed","tests":6,"passed":6,"assertions":67,"duration_ms":5088}` |
-| Types | `npm run types:check` | `tsc --noEmit`, exit 0 |
-| PHPStan | `php vendor/bin/phpstan analyse --memory-limit=2G` | `{"tool":"phpstan","result":"passed","errors":0}` |
-| Pint | `php vendor/bin/pint --test` | `{"tool":"pint","result":"passed"}`; latest test also formatted |
-| Frontend | `npm run build:ssr` and `npm run check` | `✓ built in 3.00s`; All 1268 files are correctly formatted; Found no warnings or lint errors in 534 files |
-| xmod | `php scripts/agent/xmod.php` | `0 refs` |
-| Tokens | `python3 scripts/agent/tokenize.py` | `TOTAL {} dry run` |
-| Translations | `php scripts/agent/build-translation-catalogues.php --check` | `en: 5784 translation keys`; `fr: 5784 translation keys`; Translation catalogues are consistent. |
-| Fresh scratch PG | `php artisan migrate --seed --force` in confirmed new scratch `c2_settlement_freshcheck`, then `php artisan migrate --force` | seed command exit 0 (existing Reporting no-seeder warning); `Nothing to migrate.` |
-| Media | `php artisan media:doctor` on scratch PG | `Media storage is healthy.` |
-| Index audit | `php artisan db:index-audit` on scratch PG | `Missing foreign-key indexes: 0` |
-| Existing owner DB | Do not run migrations on `elcomware` | Not tried; no permission to access owner database, no production changes. |
+| Check                                                            | Command                                                                                                                      | Real final output                                                                                                |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Whole Pest (source candidate 0ccdcf4, before six-test expansion) | `php vendor/bin/pest --parallel --processes=3` with scratch-only PHP 8.4 memory limit                                        | `{"tool":"pest","result":"passed","tests":857,"passed":832,"assertions":19540,"duration_ms":88277,"skipped":25}` |
+| Final targeted SQLite                                            | `php vendor/bin/pest Modules/Finance/tests/Feature/VerifiedSettlementIntegrityTest.php`                                      | `{"tool":"pest","result":"passed","tests":6,"passed":4,"assertions":34,"duration_ms":2486,"skipped":2}`          |
+| Final targeted PostgreSQL 17.12                                  | Same command on fresh `c2_settlement_test4` scratch DB                                                                       | `{"tool":"pest","result":"passed","tests":6,"passed":6,"assertions":67,"duration_ms":5088}`                      |
+| Types                                                            | `npm run types:check`                                                                                                        | `tsc --noEmit`, exit 0                                                                                           |
+| PHPStan                                                          | `php vendor/bin/phpstan analyse --memory-limit=2G`                                                                           | `{"tool":"phpstan","result":"passed","errors":0}`                                                                |
+| Pint                                                             | `php vendor/bin/pint --test`                                                                                                 | `{"tool":"pint","result":"passed"}`; latest test also formatted                                                  |
+| Frontend                                                         | `npm run build:ssr` and `npm run check`                                                                                      | `✓ built in 3.00s`; All 1268 files are correctly formatted; Found no warnings or lint errors in 534 files        |
+| xmod                                                             | `php scripts/agent/xmod.php`                                                                                                 | `0 refs`                                                                                                         |
+| Tokens                                                           | `python3 scripts/agent/tokenize.py`                                                                                          | `TOTAL {} dry run`                                                                                               |
+| Translations                                                     | `php scripts/agent/build-translation-catalogues.php --check`                                                                 | `en: 5784 translation keys`; `fr: 5784 translation keys`; Translation catalogues are consistent.                 |
+| Fresh scratch PG                                                 | `php artisan migrate --seed --force` in confirmed new scratch `c2_settlement_freshcheck`, then `php artisan migrate --force` | seed command exit 0 (existing Reporting no-seeder warning); `Nothing to migrate.`                                |
+| Media                                                            | `php artisan media:doctor` on scratch PG                                                                                     | `Media storage is healthy.`                                                                                      |
+| Index audit                                                      | `php artisan db:index-audit` on scratch PG                                                                                   | `Missing foreign-key indexes: 0`                                                                                 |
+| Existing owner DB                                                | Do not run migrations on `elcomware`                                                                                         | Not tried; no permission to access owner database, no production changes.                                        |
 
 The first local wide-suite attempt ran into the default 128 MB PHP worker memory cap, not an application assertion. A scratch-only higher limit and three workers completed successfully; hosted CI remains the independent exact-head gate. The first PostgreSQL migration rehearsal caught a GROUP BY error; corrected by selecting literal 1, confirmed on fresh PostgreSQL and seeded reinstall. No workflow or lock-file modification.
 
