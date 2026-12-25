@@ -191,9 +191,8 @@ export function visibleHours(
     fullDay: boolean,
 ): [number, number] {
     if (fullDay) return [0, 24];
-    const slots = layoutTimed(source);
-    return [
-        Math.min(8, ...slots.map((slot) => Math.floor(slot.start / 60))),
-        Math.max(12, ...slots.map((slot) => Math.ceil(slot.end / 60))),
-    ];
+    const slots = layoutTimed(source).filter(
+        (slot) => slot.start >= 8 * 60 && slot.end <= 18 * 60,
+    );
+    return [8, Math.max(12, ...slots.map((slot) => Math.ceil(slot.end / 60)))];
 }

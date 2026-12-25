@@ -405,3 +405,112 @@
         display: grid;
     }
 }
+
+/* Dense month cards do not enlarge an entire week for one busy day. The
+   selected-day inspector exposes every entry in that page. */
+.mc-month .mc-day {
+    min-height: 80px;
+}
+html .ws-root .ws-main .mc-event.v-button {
+    background: color-mix(in srgb, var(--surface), var(--mc-tone) 12%);
+    font-weight: 400;
+}
+html .ws-root .ws-main .mc-event.v-button[aria-pressed='true'] {
+    background: color-mix(in srgb, var(--surface), var(--ws-gold) 20%);
+    box-shadow: var(--cut-well);
+}
+.mc-event-copy strong {
+    font-weight: 600;
+}
+html .ws-root .ws-main .mc-month-event.v-button {
+    padding: 3px;
+    min-height: 0;
+}
+.mc-month-event .mc-event-copy strong {
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+.mc-month-event .mc-event-copy small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+html .ws-root .ws-main .mc-more.v-button {
+    justify-content: flex-start;
+    min-height: 0;
+    height: auto;
+    padding: 2px 3px;
+    font-size: var(--fs-xs);
+    white-space: normal;
+    color: var(--ws-direction);
+}
+.mc-inspector-anchor {
+    min-width: 0;
+    scroll-margin-top: 60px;
+}
+.mc-aside .mc-detail-card,
+.mc-main .mc-timed-panel,
+.mc-main .mc-dated-panel {
+    padding: 8px;
+}
+html .ws-root .ws-main .mc-detail-card .v-panel-head,
+html .ws-root .ws-main :is(.mc-dated-panel, .mc-timed-panel) .v-panel-head {
+    min-height: 0;
+    padding: 5px;
+    gap: 4px;
+    margin: 0 0 3px;
+}
+html .ws-root .ws-main .mc-detail-card .v-panel-head h2,
+html .ws-root .ws-main :is(.mc-dated-panel, .mc-timed-panel) .v-panel-head h2 {
+    font-size: var(--fs-md);
+    font-weight: 600;
+}
+.mc-outside-hours {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.mc-outside-hours > strong {
+    grid-column: 1 / -1;
+}
+@media (max-width: 760px) {
+    .mc-month .mc-day {
+        min-height: 0;
+    }
+    .mc-outside-hours {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.mc-mini-month {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 2px;
+    text-align: center;
+}
+.mc-mini-month small {
+    font-size: var(--fs-xs);
+    color: var(--quiet);
+}
+html .ws-root .ws-main .mc-mini-month .v-button {
+    padding: 3px;
+    min-width: 0;
+    min-height: 26px;
+    height: auto;
+    font-size: var(--fs-sm);
+}
+.mc-mini-month [data-outside] {
+    color: var(--quiet);
+}
+.mc-mini-month [aria-current='date'] {
+    text-decoration: underline;
+}
+
+/* Short time intervals keep exact proportional geometry, a single readable
+   title and a complete accessible name, rather than clipping a second line. */
+.mc-time-slot[data-short] .mc-event-copy small {
+    display: none;
+}
+.mc-time-slot[data-short] .mc-event.v-button {
+    align-items: center;
+}

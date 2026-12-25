@@ -1,4 +1,5 @@
 {
+    ":count more tasks": ":count autres tâches",
     "Back to My work": "Retour à Mon travail",
     "Dated tasks and deadlines": "Tâches et échéances",
     "Focus hours": "Heures utiles",
@@ -7,6 +8,7 @@
     "Legend": "Légende",
     "Open record": "Ouvrir la fiche",
     "Other timed tasks": "Autres tâches planifiées",
+    "Outside focus hours": "Hors heures utiles",
     "Recorded entries": "Éléments enregistrés",
     "These time intervals cannot be shown accurately on the clock grid.": "Ces horaires ne peuvent pas être affichés précisément sur la grille.",
     "Timed personal tasks": "Tâches personnelles planifiées",

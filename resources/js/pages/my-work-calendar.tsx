@@ -18,7 +18,7 @@ import {
     Megaphone,
     Target,
 } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import {
     PersonalCalendarSharing,
     CalendarTaskAction,
@@ -85,6 +85,16 @@ export default function MyWorkCalendar(props: Props) {
     );
     const base = '/work/' + props.organization.slug + '/my-work/calendar';
     const tabId = useId();
+    const dateInspector = useRef<HTMLElement>(null);
+    const taskInspector = useRef<HTMLElement>(null);
+    const revealInspector = (task = false) => {
+        if (window.matchMedia('(max-width: 760px)').matches)
+            requestAnimationFrame(() =>
+                (task ? taskInspector : dateInspector).current?.scrollIntoView({
+                    block: 'start',
+                }),
+            );
+    };
     const [selection, setSelection] = useState<{
         period: string;
         date: string;
@@ -131,6 +141,15 @@ export default function MyWorkCalendar(props: Props) {
         items.push(entry);
         rows.set(entry.date, items);
     }
+    for (const items of rows.values()) {
+        items.sort((a, b) => {
+            const at = classifyTiming(a),
+                bt = classifyTiming(b);
+            const order = (v: ReturnType<typeof classifyTiming>) =>
+                v.type === 'dated' ? -1 : v.type === 'grid' ? v.start : 1441;
+            return order(at) - order(bt) || a.key.localeCompare(b.key);
+        });
+    }
     const df = (date: string, options: Intl.DateTimeFormatOptions) =>
         new Intl.DateTimeFormat(fmt.locale, {
             ...options,
@@ -163,7 +182,7 @@ export default function MyWorkCalendar(props: Props) {
                   : 'Due date',
         );
     }
-    function entryButton(entry: CalendarEntry, compact = false) {
+    function entryButton(entry: CalendarEntry, compact = false, month = false) {
         const Icon = kinds[entry.kind].icon;
         return (
             <Button
@@ -172,7 +191,8 @@ export default function MyWorkCalendar(props: Props) {
                 className={
                     'mc-event mc-' +
                     entry.kind +
-                    (compact ? ' mc-event-compact' : '')
+                    (compact ? ' mc-event-compact' : '') +
+                    (month ? ' mc-month-event' : '')
                 }
                 aria-pressed={selected?.key === entry.key}
                 aria-label={
@@ -183,17 +203,24 @@ export default function MyWorkCalendar(props: Props) {
                     entryMeta(entry)
                 }
                 title={entry.title + ' · ' + entryMeta(entry)}
-                onClick={() => selectEntry(entry)}
+                onClick={() => {
+                    selectEntry(entry);
+                    revealInspector(true);
+                }}
             >
                 <Icon size={15} aria-hidden="true" />
                 <span className="mc-event-copy">
                     <strong>{entry.title}</strong>
-                    <small>{entryMeta(entry)}</small>
+                    <small>
+                        {month && timing(entry)
+                            ? timing(entry)
+                            : entryMeta(entry)}
+                    </small>
                 </span>
             </Button>
         );
     }
-    function dayTitle(day: string, full = false) {
+    function dayTitle(day: string, full = false, agenda = false) {
         return (
             <Button
                 variant="ghost"
@@ -208,16 +235,25 @@ export default function MyWorkCalendar(props: Props) {
                         day,
                         full
                             ? {
-                                  weekday: 'short',
+                                  ...(agenda
+                                      ? {}
+                                      : { weekday: 'short' as const }),
                                   day: 'numeric',
                                   month: 'short',
                               }
-                            : { day: 'numeric' },
+                            : {
+                                  day: 'numeric',
+                                  ...(day.slice(0, 7) !==
+                                      props.anchor.slice(0, 7) ||
+                                  day.slice(-2) === '01'
+                                      ? { month: 'short' as const }
+                                      : {}),
+                              },
                     )}
                 </span>
                 <span className="mc-day-stack">
                     {df(day, {
-                        weekday: 'short',
+                        ...(agenda ? {} : { weekday: 'short' as const }),
                         day: 'numeric',
                         month: 'short',
                     })}
@@ -242,9 +278,41 @@ export default function MyWorkCalendar(props: Props) {
                 }
             >
                 {dayTitle(day)}
-                {items.map((entry) => entryButton(entry, compact))}
+                {(compact ? items.slice(0, 2) : items).map((entry) =>
+                    entryButton(entry, compact, compact),
+                )}
+                {compact && items.length > 2 && (
+                    <Button
+                        size="sm"
+                        variant="ghost"
+                        className="mc-more"
+                        onClick={() => {
+                            selectDate(day);
+                            revealInspector();
+                        }}
+                    >
+                        {t(':count more tasks', { count: items.length - 2 })}
+                    </Button>
+                )}
             </section>
         );
+    }
+    const miniFirst = civil(props.anchor.slice(0, 7) + '-01');
+    miniFirst.setUTCDate(
+        miniFirst.getUTCDate() - ((miniFirst.getUTCDay() + 6) % 7),
+    );
+    const miniLast = civil(miniFirst.toISOString().slice(0, 10));
+    miniLast.setUTCDate(miniLast.getUTCDate() + 41);
+    const miniDays = windowDays(
+        miniFirst.toISOString().slice(0, 10),
+        miniLast.toISOString().slice(0, 10),
+    );
+    function moveMiniMonth(delta: number) {
+        const day = civil(props.anchor.slice(0, 7) + '-01');
+        day.setUTCMonth(day.getUTCMonth() + delta);
+        const value = day.toISOString().slice(0, 10);
+        if (value >= '1900-01-01' && value <= '2100-12-31')
+            visit('agenda', value);
     }
     const [firstHour, lastHour] = visibleHours(props.entries, fullDay);
     const hours = Array.from(
@@ -252,6 +320,12 @@ export default function MyWorkCalendar(props: Props) {
         (_, index) => index + firstHour,
     );
     const slots = layoutTimed(props.entries);
+    const visibleSlots = slots.filter(
+        (slot) => slot.start >= firstHour * 60 && slot.end <= lastHour * 60,
+    );
+    const outsideSlots = slots.filter(
+        (slot) => slot.start < firstHour * 60 || slot.end > lastHour * 60,
+    );
     const special = props.entries.filter(
         (entry) => classifyTiming(entry).type === 'special',
     );
@@ -412,7 +486,7 @@ export default function MyWorkCalendar(props: Props) {
                                                 }
                                             >
                                                 <div className="mc-agenda-date">
-                                                    {dayTitle(day, true)}
+                                                    {dayTitle(day, true, true)}
                                                     <strong>
                                                         {df(day, {
                                                             weekday: 'long',
@@ -594,7 +668,7 @@ export default function MyWorkCalendar(props: Props) {
                                                                 }}
                                                             />
                                                         ))}
-                                                        {slots
+                                                        {visibleSlots
                                                             .filter(
                                                                 (slot) =>
                                                                     slot.entry
@@ -609,6 +683,12 @@ export default function MyWorkCalendar(props: Props) {
                                                                             .key
                                                                     }
                                                                     className="mc-time-slot"
+                                                                    data-short={
+                                                                        slot.end -
+                                                                            slot.start <
+                                                                            45 ||
+                                                                        undefined
+                                                                    }
                                                                     style={{
                                                                         top:
                                                                             ((slot.start -
@@ -647,6 +727,18 @@ export default function MyWorkCalendar(props: Props) {
                                                     </div>
                                                 ))}
                                             </div>
+                                            {!!outsideSlots.length && (
+                                                <div className="mc-special mc-outside-hours">
+                                                    <strong>
+                                                        {t(
+                                                            'Outside focus hours',
+                                                        )}
+                                                    </strong>
+                                                    {outsideSlots.map((slot) =>
+                                                        entryButton(slot.entry),
+                                                    )}
+                                                </div>
+                                            )}
                                             {!!special.length && (
                                                 <div className="mc-special">
                                                     <strong>
@@ -710,117 +802,255 @@ export default function MyWorkCalendar(props: Props) {
                             )}
                         </div>
                         <aside className="mc-aside">
-                            <Panel
-                                title={
-                                    <span className="mc-heading">
-                                        <CalendarDays size={17} />
-                                        {df(selectedDate, {
-                                            dateStyle: 'full',
-                                        })}
-                                    </span>
-                                }
-                                className="mc-detail-card"
-                                actions={
-                                    props.view !== 'day' &&
-                                    selectedDate >= '1900-01-01' &&
-                                    selectedDate <= '2100-12-31' ? (
-                                        <Button
-                                            size="sm"
-                                            onClick={() =>
-                                                visit('day', selectedDate)
-                                            }
-                                        >
-                                            {t('Day')}
-                                        </Button>
-                                    ) : undefined
-                                }
-                            >
-                                {selectedItems.length ? (
-                                    selectedItems.map((entry) =>
-                                        entryButton(entry),
-                                    )
-                                ) : (
-                                    <p className="mc-quiet">
-                                        {t(
-                                            'No scheduled entries in this period.',
-                                        )}
-                                    </p>
-                                )}
-                            </Panel>
                             {selected && (
-                                <Panel
-                                    title={
-                                        <span
-                                            className={
-                                                'mc-heading mc-' + selected.kind
-                                            }
-                                        >
-                                            <SelectedIcon size={17} />
-                                            {t('Task details')}
-                                        </span>
-                                    }
-                                    className="mc-detail-card"
+                                <section
+                                    ref={taskInspector}
+                                    className="mc-inspector-anchor"
                                 >
-                                    <strong className="mc-selected-title">
-                                        {selected.title}
-                                    </strong>
-                                    <dl className="mc-facts">
-                                        <dt>{t('Type')}</dt>
-                                        <dd>{t(kinds[selected.kind].label)}</dd>
-                                        <dt>{t('Date')}</dt>
-                                        <dd>
-                                            {df(selected.date, {
-                                                dateStyle: 'medium',
-                                            })}
-                                        </dd>
-                                        {timing(selected) && (
-                                            <>
-                                                <dt>{t('Time')}</dt>
-                                                <dd>{timing(selected)}</dd>
-                                                <dt>{t('Time zone')}</dt>
-                                                <dd>{selected.timezone}</dd>
-                                            </>
-                                        )}
-                                    </dl>
-                                    <div className="mc-detail-actions">
-                                        {selected.href ? (
-                                            <Link
-                                                className="v-button v-secondary v-size-sm"
-                                                href={selected.href}
+                                    <Panel
+                                        title={
+                                            <span
+                                                className={
+                                                    'mc-heading mc-' +
+                                                    selected.kind
+                                                }
                                             >
-                                                {t('Open record')}
-                                                <ArrowUpRight size={14} />
-                                            </Link>
-                                        ) : (
-                                            <Link
-                                                className="v-button v-secondary v-size-sm"
-                                                href={back}
-                                            >
-                                                {t('My work')}
-                                                <ArrowUpRight size={14} />
-                                            </Link>
-                                        )}
-                                        {selected.kind === 'personal' &&
-                                            selected.occurrenceId &&
-                                            selected.occurrenceVersion && (
-                                                <CalendarTaskAction
-                                                    calendar={calendar}
-                                                    target={{
-                                                        id: selected.occurrenceId,
-                                                        version:
-                                                            selected.occurrenceVersion,
-                                                        title: selected.title,
-                                                        date: selected.date,
-                                                        timezone:
-                                                            selected.timezone,
-                                                        startUtc:
-                                                            selected.startUtc,
-                                                        endUtc: selected.endUtc,
-                                                    }}
-                                                />
+                                                <SelectedIcon size={17} />
+                                                {t('Task details')}
+                                            </span>
+                                        }
+                                        className="mc-detail-card"
+                                    >
+                                        <strong className="mc-selected-title">
+                                            {selected.title}
+                                        </strong>
+                                        <dl className="mc-facts">
+                                            <dt>{t('Type')}</dt>
+                                            <dd>
+                                                {t(kinds[selected.kind].label)}
+                                            </dd>
+                                            <dt>{t('Date')}</dt>
+                                            <dd>
+                                                {df(selected.date, {
+                                                    dateStyle: 'medium',
+                                                })}
+                                            </dd>
+                                            {timing(selected) && (
+                                                <>
+                                                    <dt>{t('Start time')}</dt>
+                                                    <dd>
+                                                        {
+                                                            timing(
+                                                                selected,
+                                                            )?.split(' – ')[0]
+                                                        }
+                                                    </dd>
+                                                    <dt>{t('End time')}</dt>
+                                                    <dd>
+                                                        {
+                                                            timing(
+                                                                selected,
+                                                            )?.split(' – ')[1]
+                                                        }
+                                                    </dd>
+                                                    <dt>{t('Time zone')}</dt>
+                                                    <dd>{selected.timezone}</dd>
+                                                </>
                                             )}
+                                            <dt>{t('Source')}</dt>
+                                            <dd>
+                                                {t(
+                                                    selected.kind === 'personal'
+                                                        ? 'My work'
+                                                        : selected.kind ===
+                                                            'delivery'
+                                                          ? 'Delivery'
+                                                          : selected.kind ===
+                                                              'goal'
+                                                            ? 'Strategy'
+                                                            : 'Marketing',
+                                                )}
+                                            </dd>
+                                        </dl>
+                                        <div className="mc-detail-actions">
+                                            {selected.href ? (
+                                                <Link
+                                                    className="v-button v-secondary v-size-sm"
+                                                    href={selected.href}
+                                                >
+                                                    {t(
+                                                        selected.kind ===
+                                                            'delivery'
+                                                            ? 'Open record'
+                                                            : selected.kind ===
+                                                                'goal'
+                                                              ? 'Objectives'
+                                                              : 'Marketing',
+                                                    )}
+                                                    <ArrowUpRight size={14} />
+                                                </Link>
+                                            ) : (
+                                                <Link
+                                                    className="v-button v-secondary v-size-sm"
+                                                    href={back}
+                                                >
+                                                    {t('My work')}
+                                                    <ArrowUpRight size={14} />
+                                                </Link>
+                                            )}
+                                            {selected.kind === 'personal' &&
+                                                selected.occurrenceId &&
+                                                selected.occurrenceVersion && (
+                                                    <CalendarTaskAction
+                                                        calendar={calendar}
+                                                        target={{
+                                                            id: selected.occurrenceId,
+                                                            version:
+                                                                selected.occurrenceVersion,
+                                                            title: selected.title,
+                                                            date: selected.date,
+                                                            timezone:
+                                                                selected.timezone,
+                                                            startUtc:
+                                                                selected.startUtc,
+                                                            endUtc: selected.endUtc,
+                                                        }}
+                                                    />
+                                                )}
+                                        </div>
+                                    </Panel>
+                                </section>
+                            )}
+                            {props.view === 'agenda' ? (
+                                <Panel
+                                    title={df(props.anchor, {
+                                        month: 'long',
+                                        year: 'numeric',
+                                    })}
+                                    className="mc-detail-card"
+                                    actions={
+                                        <div className="mc-nav">
+                                            <Button
+                                                size="sm"
+                                                aria-label={t(
+                                                    'Previous period',
+                                                )}
+                                                disabled={
+                                                    props.anchor.slice(0, 7) ===
+                                                    '1900-01'
+                                                }
+                                                onClick={() =>
+                                                    moveMiniMonth(-1)
+                                                }
+                                            >
+                                                <ChevronLeft size={14} />
+                                            </Button>
+                                            <Button
+                                                size="sm"
+                                                aria-label={t('Next period')}
+                                                disabled={
+                                                    props.anchor.slice(0, 7) ===
+                                                    '2100-12'
+                                                }
+                                                onClick={() => moveMiniMonth(1)}
+                                            >
+                                                <ChevronRight size={14} />
+                                            </Button>
+                                        </div>
+                                    }
+                                >
+                                    <div className="mc-mini-month">
+                                        {miniDays.slice(0, 7).map((day) => (
+                                            <small key={day}>
+                                                {df(day, { weekday: 'short' })}
+                                            </small>
+                                        ))}
+                                        {miniDays.map((day) => (
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                key={day}
+                                                aria-current={
+                                                    day === props.today
+                                                        ? 'date'
+                                                        : undefined
+                                                }
+                                                aria-pressed={
+                                                    day === selectedDate
+                                                }
+                                                aria-label={df(day, {
+                                                    dateStyle: 'full',
+                                                })}
+                                                data-outside={
+                                                    day.slice(0, 7) !==
+                                                        props.anchor.slice(
+                                                            0,
+                                                            7,
+                                                        ) || undefined
+                                                }
+                                                disabled={
+                                                    day < '1900-01-01' ||
+                                                    day > '2100-12-31'
+                                                }
+                                                onClick={() =>
+                                                    visit('agenda', day)
+                                                }
+                                            >
+                                                {df(day, { day: 'numeric' })}
+                                            </Button>
+                                        ))}
                                     </div>
                                 </Panel>
+                            ) : (
+                                (props.view !== 'day' || !selected) && (
+                                    <section
+                                        ref={dateInspector}
+                                        className="mc-inspector-anchor"
+                                    >
+                                        <Panel
+                                            title={
+                                                <span className="mc-heading">
+                                                    <CalendarDays size={17} />
+                                                    {df(selectedDate, {
+                                                        weekday: 'short',
+                                                        day: 'numeric',
+                                                        month: 'short',
+                                                    })}
+                                                </span>
+                                            }
+                                            className="mc-detail-card"
+                                            actions={
+                                                props.view !== 'day' &&
+                                                selectedDate >= '1900-01-01' &&
+                                                selectedDate <= '2100-12-31' ? (
+                                                    <Button
+                                                        size="sm"
+                                                        onClick={() =>
+                                                            visit(
+                                                                'day',
+                                                                selectedDate,
+                                                            )
+                                                        }
+                                                    >
+                                                        {t('Day')}
+                                                    </Button>
+                                                ) : undefined
+                                            }
+                                        >
+                                            {selectedItems.length ? (
+                                                selectedItems.map((entry) =>
+                                                    entryButton(entry),
+                                                )
+                                            ) : (
+                                                <p className="mc-quiet">
+                                                    {t(
+                                                        'No scheduled entries in this period.',
+                                                    )}
+                                                </p>
+                                            )}
+                                        </Panel>
+                                    </section>
+                                )
                             )}
                             {props.view === 'week' && (
                                 <Panel
@@ -861,23 +1091,29 @@ export default function MyWorkCalendar(props: Props) {
                                     })}
                                 </Panel>
                             )}
-                            <Panel
-                                title={t('Legend')}
-                                className="mc-detail-card"
-                            >
-                                {kindKeys.map((kind) => {
-                                    const Icon = kinds[kind].icon;
-                                    return (
-                                        <div
-                                            className={'mc-kind-row mc-' + kind}
-                                            key={kind}
-                                        >
-                                            <Icon size={16} />
-                                            <span>{t(kinds[kind].label)}</span>
-                                        </div>
-                                    );
-                                })}
-                            </Panel>
+                            {props.view !== 'week' && (
+                                <Panel
+                                    title={t('Legend')}
+                                    className="mc-detail-card"
+                                >
+                                    {kindKeys.map((kind) => {
+                                        const Icon = kinds[kind].icon;
+                                        return (
+                                            <div
+                                                className={
+                                                    'mc-kind-row mc-' + kind
+                                                }
+                                                key={kind}
+                                            >
+                                                <Icon size={16} />
+                                                <span>
+                                                    {t(kinds[kind].label)}
+                                                </span>
+                                            </div>
+                                        );
+                                    })}
+                                </Panel>
+                            )}
                             <PersonalCalendarSharing calendar={calendar} />
                         </aside>
                     </div>

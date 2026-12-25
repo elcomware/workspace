@@ -1,4 +1,5 @@
 {
+    ":count more tasks": ":count more tasks",
     "Back to My work": "Back to My work",
     "Dated tasks and deadlines": "Dated tasks and deadlines",
     "Focus hours": "Focus hours",
@@ -7,6 +8,7 @@
     "Legend": "Legend",
     "Open record": "Open record",
     "Other timed tasks": "Other timed tasks",
+    "Outside focus hours": "Outside focus hours",
     "Recorded entries": "Recorded entries",
     "These time intervals cannot be shown accurately on the clock grid.": "These time intervals cannot be shown accurately on the clock grid.",
     "Timed personal tasks": "Timed personal tasks",

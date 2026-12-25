@@ -104,7 +104,7 @@ void test('DST wall-clock discontinuity and local overnight are listed with exac
         'dated',
     );
 });
-void test('overlapping timed events get separate lanes and late/early items extend visible hours', () => {
+void test('overlapping slots use separate lanes and focus hours retain early and late entries', () => {
     const source = [
         entry(
             'a',
@@ -148,6 +148,13 @@ void test('overlapping timed events get separate lanes and late/early items exte
             ['c', 0, 1],
         ],
     );
-    assert.deepEqual(visibleHours(source, false), [0, 24]);
+    assert.deepEqual(visibleHours(source, false), [8, 12]);
+    assert.deepEqual(
+        laid
+            .filter((slot) => slot.start < 480 || slot.end > 720)
+            .map((slot) => slot.entry.key),
+        ['d', 'e'],
+    );
+    assert.deepEqual(visibleHours(source, true), [0, 24]);
     assert.deepEqual(visibleHours([], true), [0, 24]);
 });
