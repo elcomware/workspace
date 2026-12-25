@@ -79,10 +79,12 @@ export default function CommercePayment({
     order,
     payment,
     ordersUrl,
+    projects,
 }: {
     order: Order;
     payment: Payment;
     ordersUrl: string;
+    projects: { url: string; name: string }[];
 }) {
     const { t, locale } = useT();
     const f = useFormat();
@@ -102,7 +104,7 @@ export default function CommercePayment({
     return (
         <ClientShell
             title={t('Payment status')}
-            projects={[]}
+            projects={projects}
             commerceOrdersUrl="/portal/commerce/orders"
         >
             <div className="buyer-orders buyer-payment-detail">

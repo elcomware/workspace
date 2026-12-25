@@ -4,6 +4,7 @@ namespace Modules\Portal\Http\Controllers;
 
 use App\Contracts\Access\LegalEntities;
 use App\Contracts\Catalogue\PreparedDigitalOffers;
+use App\Contracts\Portal\ClientLanding;
 use App\Contracts\Publishing\PublishedOffers;
 use App\Contracts\Sales\DigitalOrderAcceptance;
 use App\Models\Membership;
@@ -78,7 +79,7 @@ final class CommerceCheckoutController
         return response()->json(['next' => route('portal.commerce.orders', ['accepted' => $order->order->reference], false)], 200, ['Cache-Control' => 'private, no-store']);
     }
 
-    public function orders(Request $request): Response
+    public function orders(Request $request, ClientLanding $landing): Response
     {
         [$seller, $buyer] = $this->buyer($request);
         $page = max(1, min(1000, $request->integer('page', 1)));
@@ -97,6 +98,7 @@ final class CommerceCheckoutController
         $response = Inertia::render('portal/commerce-orders', [
             'orders' => $result['orders'], 'page' => $page, 'hasMore' => $result['hasMore'], 'acceptedReference' => $confirmed,
             'catalogueUrl' => '/'.$language.'/products/',
+            'projects' => $landing->projects($buyer->id),
         ])->toResponse($request);
 
         return self::private($response);

@@ -16,14 +16,17 @@ use App\Contracts\Commerce\HostedCheckoutResolver;
 use App\Contracts\Finance\OrderBilling;
 use App\Contracts\Finance\OrderSettlementAuthority;
 use App\Contracts\Learning\VerifiedTrainingCheckoutConsent;
+use App\Contracts\Sales\DigitalOrderAcceptance;
 use App\Contracts\Sales\TrainingOrderAcceptance;
 use App\Contracts\Sales\TrainingOrderReservation;
+use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia;
@@ -56,6 +59,9 @@ use Modules\Learning\Models\LearningOffering;
 use Modules\Learning\Services\LearnerAccess;
 use Modules\Learning\Services\PaidLearningSeats;
 use Modules\Learning\Services\TrainingCheckoutConsents;
+use Modules\Portal\Services\CommerceBuyerOrders;
+use Modules\Portal\Services\CommerceIntents;
+use Tests\Support\Commerce\DigitalOrderFixture;
 use Tests\Support\Commerce\HostedCheckoutClaimFixture;
 use Tests\TestCase;
 
@@ -339,7 +345,7 @@ final class IntegratedTrainingCheckoutPreparationTest extends TestCase
 
     public function test_native_offering_quote_and_explicit_consent_create_one_real_order(): void
     {
-        [$org, , , , $context, $offering] = $this->trainingSetup(false);
+        [$org, , , , $context, $offering, , $actor] = $this->trainingSetup(false);
         $fake = Mockery::mock(HostedCheckout::class, HostedCheckoutBrowserDestination::class);
         $fake->shouldReceive('contextForCurrency')->with('XOF')->andReturn($context);
         $fake->shouldReceive('supportsBrowserDestination')->with($context)->andReturn(true);
@@ -368,9 +374,49 @@ final class IntegratedTrainingCheckoutPreparationTest extends TestCase
         $this->postJson($path.'/purchase', ['review' => $quote['review'], 'accepted' => true])->assertCreated()->assertJsonPath('next', $response['next']);
         $this->assertDatabaseCount('sales_orders', 3);
         $this->get($response['next'])->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('order.total', $quote['total'])->where('payment.state', 'awaiting_payment'));
+        $this->get('/portal/commerce/orders')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->has('orders', 1)->where('orders.0.total', $quote['total'])->where('orders.0.fulfilment', 'service'));
+        $this->actingAs($participant)->get('/portal/commerce/orders')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->has('orders', 0));
+        Storage::fake('local');
+        Storage::fake('public');
+        [, $prepared] = DigitalOrderFixture::inOrganization($org, $actor);
+        $this->actingAs($buyer);
+        $intent = (string) Str::uuid();
+        app(CommerceIntents::class)->accept($org, $buyer, $intent, $prepared->purchase->offerCode, 'XOF', $prepared->intentFingerprint(), true);
+        $digital = app(DigitalOrderAcceptance::class)->accept($org, $buyer, $intent);
+        if ($digital === null) {
+            throw new RuntimeException('No accepted digital comparison order.');
+        }
+        $this->get('/portal/commerce/orders')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->has('orders', 2)
+            ->where('orders.0.reference', $digital->order->reference)->where('orders.0.fulfilment', 'template')->where('orders.1.fulfilment', 'service'));
+        $this->get('/portal/commerce/orders/'.$digital->order->reference.'/payment')->assertOk();
+        $this->get($response['next'])->assertOk();
+        $directory = app(CommerceBuyerOrders::class);
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $small = $directory->page($org, $buyer, 1);
+        $smallQueries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+        expect($small['orders'])->toHaveCount(2);
+        for ($i = 0; $i < 24; $i++) {
+            $intent = (string) Str::uuid();
+            app(CommerceIntents::class)->accept($org, $buyer, $intent, $prepared->purchase->offerCode, 'XOF', $prepared->intentFingerprint(), true);
+            expect(app(DigitalOrderAcceptance::class)->accept($org, $buyer, $intent))->not->toBeNull();
+        }
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $large = $directory->page($org, $buyer, 1);
+        $largeQueries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+        expect($large['orders'])->toHaveCount(25)
+            ->and($large['hasMore'])->toBeTrue()
+            ->and($largeQueries)->toBeLessThanOrEqual($smallQueries + 2);
+        $secondPage = $directory->page($org, $buyer, 2);
+        expect($secondPage['orders'])->toHaveCount(1)
+            ->and($secondPage['orders'][0]->fulfilment)->toBe('service')
+            ->and($secondPage['hasMore'])->toBeFalse();
     }
 
-    /** @return array{Organization,User,User,TrainingOrderReservation,CheckoutContext,LearningOffering,VerifiedTrainingCheckoutConsent} */
+    /** @return array{Organization,User,User,TrainingOrderReservation,CheckoutContext,LearningOffering,VerifiedTrainingCheckoutConsent,Membership} */
     private function trainingSetup(bool $self): array
     {
         if (DB::getDriverName() !== 'pgsql') {
@@ -435,6 +481,6 @@ final class IntegratedTrainingCheckoutPreparationTest extends TestCase
             ->toThrow(ValidationException::class);
         expect(DB::table('invoices')->count())->toBe(0);
 
-        return [$org, $buyer, $participant, $seat, $context, $offering, $quote];
+        return [$org, $buyer, $participant, $seat, $context, $offering, $quote, $actor];
     }
 }

@@ -16,5 +16,11 @@ interface VerifiedTrainingCheckoutConsents
     /** Current identity and immutable consumed order proof, no re-pricing or new consent. Caller owns transaction. */
     public function consumed(Organization $organization, User $buyer, int $orderId): ?ConsumedTrainingCheckoutConsent;
 
+    /** Bounded private consumed-intent witnesses for Sales to cross-check against canonical orders.
+     * @param  list<int>  $orderIds
+     * @return list<ConsumedTrainingCheckoutConsent>
+     */
+    public function consumedForOrders(Organization $organization, User $buyer, array $orderIds): array;
+
     public function lock(Organization $organization, User $buyer, string $intentId): ?VerifiedTrainingCheckoutConsent;
 }
