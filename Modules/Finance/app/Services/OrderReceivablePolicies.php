@@ -56,7 +56,7 @@ final class OrderReceivablePolicies
             $scope = $order === null ? ['scope_key' => OrderIncomeScope::LEGACY] : OrderIncomeScope::fields($order);
             $actor = $this->access->lockGlobalPermission($org, $actor, 'finance.manage');
             $reviewer = Membership::query()->where('organization_id', $org->id)->whereKey($reviewerId)->first();
-            if ($reviewer === null || $reviewer->user_id === $actor->user_id || ! in_array($reviewerId, array_column($this->approvals->configurationReviewers($org->id, $actor->user_id, $actor->user_id), 'id'), true)) {
+            if ($reviewer === null || $reviewer->user_id === $actor->user_id || ! in_array($reviewerId, array_column($this->approvals->configurationReviewers($org->id, $actor->user_id, $actor->user_id, onlyId: $reviewerId), 'id'), true)) {
                 $this->invalid();
             }
             $this->access->lockGlobalPermission($org, $reviewer, 'finance.manage');
@@ -75,6 +75,29 @@ final class OrderReceivablePolicies
             $this->record($org, $actor, $policy, 'submitted');
 
             return $policy;
+        });
+    }
+
+    /** The named reviewer may inspect an explicit pending mapping even when current evidence is stale, so it can still be rejected.
+     * @return array{policy:OrderReceivablePolicy,canApprove:bool}
+     */
+    public function review(Organization $org, Membership $actor, int $sellerId, int $id): array
+    {
+        return DB::transaction(function () use ($org, $actor, $sellerId, $id): array {
+            Organization::query()->whereKey($org->id)->lockForUpdate()->firstOrFail();
+            $seller = $this->seller($org, $sellerId);
+            $actor = $this->access->lockGlobalPermission($org, $actor, 'access.manage');
+            $policy = $this->policy($org, $sellerId, $id);
+            abort_unless($policy->scope_key !== OrderIncomeScope::LEGACY && $policy->reviewer_id === $actor->id && $policy->status === 'pending', 404);
+            $this->assertApproval($policy, 'pending');
+            try {
+                $canApprove = hash_equals((string) $policy->binding, $this->mapping($org, $seller, $policy, now()->toDateString()));
+            } catch (ValidationException) {
+                $canApprove = false;
+            }
+            $this->record($org, $actor, $policy, 'opened');
+
+            return ['policy' => $policy, 'canApprove' => $canApprove];
         });
     }
 
@@ -139,7 +162,8 @@ final class OrderReceivablePolicies
         $legacy = $policy->scope_key === OrderIncomeScope::LEGACY;
         if (! $legacy) {
             $source = $policy->scope_source_order_id === null ? null : $this->orders->find($org->id, $policy->scope_source_order_id);
-            if ($source === null || ! OrderIncomeScope::matches($policy, $source)) {
+            if ($source === null || ! OrderIncomeScope::matches($policy, $source)
+                || $authority['rate'] !== $source->taxRate || $authority['sourceReference'] !== $source->taxPolicy) {
                 $this->invalid();
             }
         }

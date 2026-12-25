@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Modules\Portal\Http\Controllers\CommerceCheckoutController;
+use Modules\Portal\Http\Controllers\CommerceDownloadsController;
 use Modules\Portal\Http\Controllers\CommerceGuestCheckoutController;
 use Modules\Portal\Http\Controllers\PortalController;
 use Modules\Portal\Http\Controllers\PortalInvitationController;
@@ -46,6 +47,9 @@ Route::middleware(['auth', 'verified'])->prefix('/portal/commerce')->name('porta
     Route::get('/review/{offer}', [CommerceCheckoutController::class, 'show'])->where('offer', '[a-zA-Z0-9-]{1,48}')->name('review');
     Route::post('/review', [CommerceCheckoutController::class, 'accept'])->middleware('throttle:10,1')->block(10, 10)->name('accept');
     Route::get('/orders', [CommerceCheckoutController::class, 'orders'])->name('orders');
+    Route::get('/downloads', [CommerceDownloadsController::class, 'index'])->name('downloads');
+    Route::post('/downloads/{grantId}', [CommerceDownloadsController::class, 'download'])->whereNumber('grantId')
+        ->middleware('throttle:4,1,commerce-download:')->name('downloads.download');
 });
 
 // External client portal (requires active PortalAccess grant, NOT org membership)

@@ -117,7 +117,7 @@ it('uses authorized routes and server pricing with bounded register and order de
     $this->from($path.'?open='.$order->id)->patch($path.'/'.$order->id.'/accept', ['revision' => 2, 'buyer_accepted_on' => now()->toDateString(), 'acceptance_reference' => 'TEST-PAPER'])->assertRedirect();
     expect(app(AcceptedOrders::class)->find($org->id, $order->id)?->orderId)->toBe($order->id);
     DB::enableQueryLog();
-    app(OrderRegister::class)->forOrganization($org, null);
+    app(OrderRegister::class)->forOrganization($org, $order->id);
     $small = count(DB::getQueryLog());
     DB::disableQueryLog();
     for ($i = 0; $i < 25; $i++) {
@@ -125,7 +125,7 @@ it('uses authorized routes and server pricing with bounded register and order de
     }
     DB::flushQueryLog();
     DB::enableQueryLog();
-    $register = app(OrderRegister::class)->forOrganization($org, null);
+    $register = app(OrderRegister::class)->forOrganization($org, $order->id);
     $large = count(DB::getQueryLog());
     DB::disableQueryLog();
     expect($large)->toBe($small)->toBeLessThan(30)->and($register['table']['rows'])->toHaveCount(10);

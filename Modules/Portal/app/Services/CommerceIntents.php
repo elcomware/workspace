@@ -128,18 +128,29 @@ final class CommerceIntents implements VerifiedCommerceIntents
     }
 
     /** @return array{intents:list<VerifiedCommerceIntent>,hasMore:bool} */
-    public function consumedForBuyer(Organization $organization, User $buyer, int $page): array
+    public function consumedForBuyer(Organization $organization, User $buyer, int $page, bool $fileGrantsOnly = false): array
     {
         $current = Auth::guard('web')->id() === $buyer->id ? $this->freshBuyer($organization, $buyer, false) : null;
         $fingerprint = $current === null ? null : VerifiedEmailFingerprint::for($current->email);
         if ($current === null || $fingerprint === null || $current->email_verified_at === null || $page < 1 || $page > 1000) {
             return ['intents' => [], 'hasMore' => false];
         }
-        $rows = CommerceVerifiedIntent::query()->where('organization_id', $organization->id)->where('buyer_user_id', $current->id)
+        $query = CommerceVerifiedIntent::query()->where('organization_id', $organization->id)->where('buyer_user_id', $current->id)
             ->where('email_fingerprint', $fingerprint)->where('email_verified_at', $current->email_verified_at)
             ->whereNotNull('consumed_order_id')->whereNotNull('consumed_at')->whereColumn('consumed_at', '>=', 'accepted_at')
-            ->whereColumn('consumed_at', '<', 'expires_at')->where('consumed_at', '<=', now())
-            ->orderByDesc('consumed_order_id')->offset(($page - 1) * 25)->limit(26)->get();
+            ->whereColumn('consumed_at', '<', 'expires_at')->where('consumed_at', '<=', now());
+        if ($fileGrantsOnly) {
+            $query->whereExists(function ($grants): void {
+                $grants->selectRaw('1')->from('commerce_entitlement_grants as file_grants')
+                    ->whereColumn('file_grants.organization_id', 'commerce_verified_intents.organization_id')
+                    ->whereColumn('file_grants.buyer_user_id', 'commerce_verified_intents.buyer_user_id')
+                    ->whereColumn('file_grants.order_id', 'commerce_verified_intents.consumed_order_id')
+                    ->whereColumn('file_grants.intent_id', 'commerce_verified_intents.intent_id')
+                    ->whereColumn('file_grants.snapshot_digest', 'commerce_verified_intents.snapshot_digest')
+                    ->where('file_grants.generation', 1)->whereIn('file_grants.fulfilment', ['software', 'template']);
+            });
+        }
+        $rows = $query->orderByDesc('consumed_order_id')->offset(($page - 1) * 25)->limit(26)->get();
         $intents = [];
         foreach ($rows->take(25) as $row) {
             if ($this->matchesBuyer($row, $current)) {

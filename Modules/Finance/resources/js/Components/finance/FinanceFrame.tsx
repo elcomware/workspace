@@ -107,7 +107,13 @@ export function FinanceFrame({
                                                                 ? {
                                                                       view: 'provider-clearing',
                                                                   }
-                                                                : {},
+                                                                : props.data
+                                                                        ?.invoiceView ===
+                                                                    'order-income-policies'
+                                                                  ? {
+                                                                        view: 'order-income-policies',
+                                                                    }
+                                                                  : {},
                                                         ),
                                                     )
                                                 }
