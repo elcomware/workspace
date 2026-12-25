@@ -3,6 +3,7 @@
 namespace Modules\Catalogue\Http\Controllers;
 
 use App\Contracts\Access\AccessControl;
+use App\Contracts\Catalogue\PublicProductCategory;
 use App\Models\Membership;
 use App\Models\Organization;
 use Illuminate\Http\RedirectResponse;
@@ -52,6 +53,7 @@ final class OfferEntryController
             'content' => ['required', 'array'],
             'content.image' => ['required', Rule::in(OfferEntries::IMAGES)],
             'content.service' => ['required', Rule::in(OfferEntries::SERVICES)],
+            'content.product_category' => ['nullable', Rule::in(PublicProductCategory::values())],
             'content.icon' => ['nullable', 'string', 'max:40'],
             'content.price' => ['nullable', 'integer', 'min:0', 'max:999999999999'],
         ];

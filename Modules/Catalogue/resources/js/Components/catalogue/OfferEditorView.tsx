@@ -37,6 +37,7 @@ import {
 import type { CmsOfferEditorViewProps } from '@/components/design-system/CmsOfferEditor';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
+import { productCategories, productCategory } from '@/lib/product-categories';
 import { Glyph } from '@/pages/site/components/Glyph';
 import { icons } from '@/pages/site/lib/icons';
 import { OfferCover, OfferGlyph } from './OfferCatalogue';
@@ -91,6 +92,14 @@ function OfferPreview({
                 <OfferGlyph content={content} />
                 <div>
                     <h3>{copy.title || t('Untitled')}</h3>
+                    {content.product_category && (
+                        <small>
+                            {t(
+                                productCategories[content.product_category]
+                                    .label,
+                            )}
+                        </small>
+                    )}
                     <p>{copy.summary}</p>
                 </div>
             </div>
@@ -367,6 +376,40 @@ export function OfferEditorView({
                                         }}
                                         disabled={disabled}
                                     />
+                                </label>
+                                <label>
+                                    {t('Product category')}
+                                    <Combobox
+                                        label={t('Product category')}
+                                        value={
+                                            draft.product_category ?? 'service'
+                                        }
+                                        options={[
+                                            {
+                                                value: 'service',
+                                                label: t('Service offer'),
+                                            },
+                                            ...Object.entries(
+                                                productCategories,
+                                            ).map(([value, item]) => ({
+                                                value,
+                                                label: t(item.label),
+                                            })),
+                                        ]}
+                                        onChange={(value) =>
+                                            change({
+                                                ...draft,
+                                                product_category:
+                                                    productCategory(value),
+                                            })
+                                        }
+                                        disabled={disabled}
+                                    />
+                                    <small>
+                                        {t(
+                                            'Category is shown only after publishing; it does not enable checkout or downloads.',
+                                        )}
+                                    </small>
                                 </label>
                                 <label>
                                     {t('Starting fee in FCFA')} *

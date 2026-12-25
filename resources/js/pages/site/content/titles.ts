@@ -89,7 +89,7 @@ export function pageMeta(lang: Lang, path: string, t: Translate) {
             'Learn how the Elcomware studio in Lomé brings design, software engineering and ergonomics together.',
         ),
         products: t(
-            'Explore the website and book design tools currently in development at the Elcomware studio.',
+            'Browse published Elcomware products, service offers and development concepts.',
         ),
         sectors: t(
             'See how working environments, institutional needs and daily processes shape our design approach.',

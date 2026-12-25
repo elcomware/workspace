@@ -13,13 +13,14 @@ final class PublicSiteRoutes
     ];
 
     /** Paths rendered by the editorial interior page. */
-    public const INTERIOR = ['services', 'work', 'insights', 'about', 'products', 'sectors', 'privacy'];
+    public const INTERIOR = ['services', 'work', 'insights', 'about', 'sectors', 'privacy'];
 
     /** Paths that render a dedicated tool page. */
     public const TOOLS = [
         'concepts' => 'site/concepts', 'concepts/studio' => 'site/concepts', 'concepts/work' => 'site/concepts', 'concepts/institution' => 'site/concepts',
         'work/workspace-editor' => 'site/workspace-case',
         'pricing' => 'site/pricing',
+        'products' => 'site/products',
         'resources' => 'site/resources',
         'discover' => 'site/discover',
         'develop' => 'site/stage',
