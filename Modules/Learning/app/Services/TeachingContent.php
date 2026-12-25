@@ -35,13 +35,17 @@ final class TeachingContent
             'content.cover.asset_id' => ['sometimes', 'integer', 'min:1'],
             'content.cover.title' => ['required_with:content.cover', 'string', 'max:180'],
             'content.native_resources' => ['sometimes', 'array', 'list', 'max:20'],
-            'content.native_resources.*' => ['required', 'array:item_id,version_id,asset_id,title,caption,transcript'],
+            'content.native_resources.*' => ['required', 'array:item_id,version_id,asset_id,title,caption,transcript,captions'],
             'content.native_resources.*.item_id' => ['required', 'integer', 'min:1'],
             'content.native_resources.*.version_id' => ['sometimes', 'integer', 'min:1'],
             'content.native_resources.*.asset_id' => ['sometimes', 'integer', 'min:1'],
             'content.native_resources.*.title' => ['required', 'string', 'max:180'],
             'content.native_resources.*.caption' => ['sometimes', 'nullable', 'string', 'max:500'],
             'content.native_resources.*.transcript' => ['sometimes', 'nullable', 'string', 'max:16000'],
+            'content.native_resources.*.captions' => ['sometimes', 'array', 'list', 'max:8'],
+            'content.native_resources.*.captions.*' => ['required', 'array:locale,vtt'],
+            'content.native_resources.*.captions.*.locale' => ['required', 'string', 'max:24'],
+            'content.native_resources.*.captions.*.vtt' => ['required', 'string', 'max:16000'],
         ])->validate()['content'];
         foreach ($validated['activities'] as &$activity) {
             $activity['minutes'] = (int) $activity['minutes'];

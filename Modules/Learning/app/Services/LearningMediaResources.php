@@ -5,12 +5,13 @@ namespace Modules\Learning\Services;
 use App\Contracts\Media\MediaAssets;
 use App\Contracts\Media\MediaSelections;
 use App\Contracts\Media\MediaSpaces;
+use App\Contracts\Media\PlayableMedia;
 use App\Models\Membership;
 use Illuminate\Validation\ValidationException;
 
 final readonly class LearningMediaResources
 {
-    public function __construct(private MediaSelections $media, private MediaAssets $assets, private MediaSpaces $spaces) {}
+    public function __construct(private MediaSelections $media, private MediaAssets $assets, private MediaSpaces $spaces, private LearningCaptionTracks $captions) {}
 
     /** @param list<array<string,mixed>> $rows
      * @param  list<array<string,mixed>>  $previous
@@ -57,6 +58,9 @@ final readonly class LearningMediaResources
                     $resource[$field] = $row[$field];
                 }
             }
+            if (isset($row['captions'])) {
+                $resource['captions'] = $this->captions->validate($row['captions']);
+            }
             $result[] = $resource;
         }
         $this->checkAssets($actor->organization_id, $result);
@@ -87,6 +91,9 @@ final readonly class LearningMediaResources
             $asset = $assets[$row['asset_id']] ?? null;
             if ($asset === null || $asset->scanStatus !== 'clean' || $asset->publicUrl !== null) {
                 $this->invalid();
+            }
+            if (! empty($row['captions']) && PlayableMedia::kind($asset->mediaType) !== 'video') {
+                throw ValidationException::withMessages(['content.native_resources' => __('Timed captions require a private video.')]);
             }
         }
     }

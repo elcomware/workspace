@@ -71,6 +71,7 @@ type Selected = {
         index: number;
         downloadUrl: string;
         bytes: number | null;
+        tracks: { locale: string; url: string }[];
         playback: { kind: 'video' | 'audio'; url: string; mime: string } | null;
     }[];
 };
@@ -386,7 +387,17 @@ function Lesson({ course }: { course: Course }) {
                                         preload="metadata"
                                         aria-label={row.title}
                                         src={row.playback.url}
-                                    />
+                                    >
+                                        {row.tracks.map((track) => (
+                                            <track
+                                                key={track.locale}
+                                                kind="captions"
+                                                src={track.url}
+                                                srcLang={track.locale}
+                                                label={track.locale.toUpperCase()}
+                                            />
+                                        ))}
+                                    </video>
                                 ) : (
                                     <audio
                                         controls

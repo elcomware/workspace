@@ -277,6 +277,7 @@ export function CourseCover({
 
 export function LessonResources({
     content,
+    locales,
     onChange,
     mediaLibrary,
     canPrepareMedia,
@@ -284,6 +285,7 @@ export function LessonResources({
     dirty,
 }: {
     content: TeachingContent;
+    locales: string[];
     onChange: (content: TeachingContent) => void;
     mediaLibrary: number | null;
     canPrepareMedia: boolean;
@@ -421,6 +423,134 @@ export function LessonResources({
                             }
                         />
                     </label>
+                    <details className="learning-caption-editor">
+                        <summary>
+                            {t('Timed captions')} ·{' '}
+                            {(row.captions ?? []).length}
+                        </summary>
+                        <p className="learning-hint">
+                            {t(
+                                'For native videos, paste a plain WebVTT track for each caption language.',
+                            )}
+                        </p>
+                        {(row.captions ?? []).map((track, trackIndex) => (
+                            <div
+                                className="learning-caption-track"
+                                key={trackIndex}
+                            >
+                                <div className="learning-toolbar">
+                                    <Combobox
+                                        label={t('Caption language')}
+                                        value={track.locale}
+                                        options={[
+                                            ...new Set([
+                                                ...locales,
+                                                track.locale,
+                                            ]),
+                                        ]
+                                            .filter(
+                                                (code) =>
+                                                    code === track.locale ||
+                                                    !(row.captions ?? []).some(
+                                                        (c) =>
+                                                            c.locale === code,
+                                                    ),
+                                            )
+                                            .map((code) => ({
+                                                value: code,
+                                                label: code.toUpperCase(),
+                                            }))}
+                                        onChange={(value) =>
+                                            updateNative(index, {
+                                                captions: (
+                                                    row.captions ?? []
+                                                ).map((c, i) =>
+                                                    i === trackIndex
+                                                        ? {
+                                                              ...c,
+                                                              locale: value,
+                                                          }
+                                                        : c,
+                                                ),
+                                            })
+                                        }
+                                    />
+                                    <Button
+                                        variant="icon"
+                                        aria-label={t('Remove caption track')}
+                                        onClick={() =>
+                                            updateNative(index, {
+                                                captions: (
+                                                    row.captions ?? []
+                                                ).filter(
+                                                    (_, i) => i !== trackIndex,
+                                                ),
+                                            })
+                                        }
+                                    >
+                                        <Trash2 size={15} />
+                                    </Button>
+                                </div>
+                                <label>
+                                    {t('WebVTT captions')}
+                                    <textarea
+                                        rows={5}
+                                        maxLength={16000}
+                                        value={track.vtt}
+                                        onChange={(e) =>
+                                            updateNative(index, {
+                                                captions: (
+                                                    row.captions ?? []
+                                                ).map((c, i) =>
+                                                    i === trackIndex
+                                                        ? {
+                                                              ...c,
+                                                              vtt: e.target
+                                                                  .value,
+                                                          }
+                                                        : c,
+                                                ),
+                                            })
+                                        }
+                                        placeholder={
+                                            'WEBVTT\n\n00:00:00.000 --> 00:00:03.000\n' +
+                                            t('Caption text')
+                                        }
+                                    />
+                                </label>
+                            </div>
+                        ))}
+                        <Button
+                            size="sm"
+                            disabled={
+                                (row.captions ?? []).length >= 8 ||
+                                !locales.some(
+                                    (code) =>
+                                        !(row.captions ?? []).some(
+                                            (c) => c.locale === code,
+                                        ),
+                                )
+                            }
+                            onClick={() => {
+                                const language = locales.find(
+                                    (code) =>
+                                        !(row.captions ?? []).some(
+                                            (c) => c.locale === code,
+                                        ),
+                                );
+                                if (language)
+                                    updateNative(index, {
+                                        captions: [
+                                            ...(row.captions ?? []),
+                                            { locale: language, vtt: '' },
+                                        ],
+                                    });
+                            }}
+                        >
+                            <Plus size={15} />
+                            {t('Add caption track')}
+                        </Button>
+                    </details>
                 </div>
             ))}
             <h3>{t('External resources')}</h3>

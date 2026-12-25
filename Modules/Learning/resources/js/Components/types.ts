@@ -18,6 +18,7 @@ export type TeachingContent = {
         title: string;
         caption?: string;
         transcript?: string;
+        captions?: { locale: string; vtt: string }[];
     }[];
 };
 export type Translation = {
