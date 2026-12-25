@@ -1773,7 +1773,8 @@ html .ws-root .pg-studio .pg-add button.pg-add-choice {
 }
 .pg-section-panel {
     min-width: 0;
-    box-shadow: var(--cut-frame);
+    background: var(--surface);
+    box-shadow: var(--cut-inline), var(--cut-bottom);
     border-radius: 0 var(--r-md) var(--r-md) var(--r-md);
     padding: 0.25rem;
 }

@@ -1,9 +1,11 @@
-/* Canonical tabs: a raised tab strip with the active tab joined to its panel.
-   Navigation links and local tabs share the same keyboard and visual grammar. */
+/* Canonical browser-style tabs: the shoulders are decorative layers, not the
+   focus/hit target. The selected paper joins the panel without a coloured bar. */
 html .ws-root .ws-main .ew-tabs {
+    --tab-shoulder: var(--r-sm);
     display: flex;
+    flex-wrap: nowrap;
     align-items: stretch;
-    gap: 0.2rem;
+    gap: 0.1rem;
     min-inline-size: 0;
     max-inline-size: 100%;
     overflow-x: auto;
@@ -16,39 +18,107 @@ html .ws-root .ws-main .ew-tabs {
     box-shadow: inset 0 -1px var(--rule);
 }
 html .ws-root .ws-main .ew-tabs > .ew-tab[role='tab'] {
+    position: relative;
+    isolation: isolate;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex: 0 0 auto;
     min-block-size: var(--control-h);
     gap: 0.4rem;
-    padding: 0.4rem 0.7rem;
+    padding: 0.4rem calc(var(--tab-shoulder) + 0.45rem);
     font: inherit;
     font-weight: 550;
     white-space: nowrap;
     color: var(--quiet);
     background: transparent;
-    border: 1px solid transparent;
-    border-block-end: 0;
-    border-radius: var(--r-sm) var(--r-sm) 0 0;
+    border: 0;
+    border-radius: 0;
     box-shadow: none;
     text-decoration: none;
 }
-html .ws-root .ws-main .ew-tabs > .ew-tab[role='tab']:hover {
+html .ws-root .ws-main .ew-tabs > .ew-tab[role='tab']::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
+    background: var(--rule);
+    clip-path: polygon(
+        0 100%,
+        var(--tab-shoulder) 0,
+        calc(100% - var(--tab-shoulder)) 0,
+        100% 100%
+    );
+    opacity: 0;
+}
+html .ws-root .ws-main .ew-tabs > .ew-tab[role='tab']::after {
+    content: '';
+    position: absolute;
+    inset: 1px 1px 0;
+    z-index: -1;
+    pointer-events: none;
     background: var(--chip);
+    clip-path: polygon(
+        0 100%,
+        var(--tab-shoulder) 0,
+        calc(100% - var(--tab-shoulder)) 0,
+        100% 100%
+    );
+    opacity: 0;
+}
+html
+    .ws-root
+    .ws-main
+    .ew-tabs
+    > .ew-tab[role='tab']:hover:not([aria-disabled='true']) {
+    background: transparent;
     color: var(--ink);
 }
 html .ws-root .ws-main .ew-tabs > .ew-tab[role='tab'][aria-selected='true'] {
-    background: var(--surface);
+    background: transparent;
     color: var(--ws, var(--accent));
-    border-color: var(--rule);
-    border-block-end: 0;
+    border: 0;
+    border-radius: 0;
     box-shadow: none;
     font-weight: 650;
+}
+html
+    .ws-root
+    .ws-main
+    .ew-tabs
+    > .ew-tab[role='tab']:hover:not([aria-disabled='true'])::before,
+html
+    .ws-root
+    .ws-main
+    .ew-tabs
+    > .ew-tab[role='tab']:hover:not([aria-disabled='true'])::after,
+html
+    .ws-root
+    .ws-main
+    .ew-tabs
+    > .ew-tab[role='tab'][aria-selected='true']::before,
+html
+    .ws-root
+    .ws-main
+    .ew-tabs
+    > .ew-tab[role='tab'][aria-selected='true']::after {
+    opacity: 1;
+}
+html
+    .ws-root
+    .ws-main
+    .ew-tabs
+    > .ew-tab[role='tab'][aria-selected='true']::after {
+    background: var(--surface);
 }
 html .ws-root .ws-main .ew-tabs > .ew-tab[role='tab']:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: -3px;
+}
+html .ws-root .ws-main .ew-tabs > .ew-tab[role='tab'][aria-disabled='true'] {
+    opacity: 0.55;
+    cursor: not-allowed;
 }
 .ew-tab > svg {
     flex: none;
@@ -77,6 +147,16 @@ html .ws-root .ws-main .ew-tab-frame > .ew-tabs[data-attached='true'] {
 @media (pointer: coarse) {
     html .ws-root .ws-main .ew-tabs > .ew-tab[role='tab'] {
         min-block-size: 40px;
+    }
+}
+@media (forced-colors: active) {
+    html
+        .ws-root
+        .ws-main
+        .ew-tabs
+        > .ew-tab[role='tab'][aria-selected='true'] {
+        border: 1px solid CurrentColor;
+        border-block-end: 0;
     }
 }
 @media print {
