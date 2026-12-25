@@ -188,5 +188,13 @@
     "Won enquiries": "Won enquiries",
     "Your proposal holds the agreed items. Revise it there to keep scope and pricing together.": "Your proposal holds the agreed items. Revise it there to keep scope and pricing together.",
     "organisations on this page": "organisations on this page",
-    "Reviewed service request": "Reviewed service request"
+    "Reviewed service request": "Reviewed service request",
+    "Choose the client account already associated with this enquiry.": "Choose the client account already associated with this enquiry.",
+    "Choose the existing client account for this reviewed request. No buyer acceptance or payment is recorded.": "Choose the existing client account for this reviewed request. No buyer acceptance or payment is recorded.",
+    "Open order": "Open order",
+    "Review current offer": "Review current offer",
+    "The reviewed offer is no longer current. Obtain a new request.": "The reviewed offer is no longer current. Obtain a new request.",
+    "This enquiry is closed. Reopen it before requesting an order.": "This enquiry is closed. Reopen it before requesting an order.",
+    "This request already belongs to another order account.": "This request already belongs to another order account.",
+    "View source request": "View source request"
 }

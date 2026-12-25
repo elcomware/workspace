@@ -63,6 +63,7 @@ final class OrderRegister
             'net' => $line->net, 'tax' => $line->tax, 'tax_rate' => $line->tax_rate, 'tax_policy' => $line->tax_policy,
             'terms_version' => $line->terms_version, 'terms_en' => $line->terms_en, 'terms_fr' => $line->terms_fr,
             'scope_en' => $line->scope_en, 'scope_fr' => $line->scope_fr,
+            'source_request' => FixedRequestOrderSource::backlink($order),
             'confirmed_at' => $order->confirmed_at?->toIso8601String(), 'accepted_at' => $order->accepted_at?->toIso8601String(),
             'buyer_accepted_on' => $order->buyer_accepted_on?->toDateString(), 'acceptance_reference' => $order->acceptance_reference,
             'cancelled_at' => $order->cancelled_at?->toIso8601String(), 'cancellation_reason' => $order->cancellation_reason,

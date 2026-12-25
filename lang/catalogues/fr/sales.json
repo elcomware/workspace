@@ -188,5 +188,13 @@
     "Won enquiries": "Demandes gagnées",
     "Your proposal holds the agreed items. Revise it there to keep scope and pricing together.": "Modifiez les éléments convenus dans la proposition pour garder le périmètre et les prix ensemble.",
     "organisations on this page": "organisations sur cette page",
-    "Reviewed service request": "Demande de service vérifiée"
+    "Reviewed service request": "Demande de service vérifiée",
+    "Choose the client account already associated with this enquiry.": "Choisissez le compte client déjà associé à cette demande.",
+    "Choose the existing client account for this reviewed request. No buyer acceptance or payment is recorded.": "Choisissez le compte client existant. Aucun accord client ni paiement n’est enregistré.",
+    "Open order": "Ouvrir la commande",
+    "Review current offer": "Consulter l’offre actuelle",
+    "The reviewed offer is no longer current. Obtain a new request.": "L’offre validée a changé. Obtenez une nouvelle demande.",
+    "This enquiry is closed. Reopen it before requesting an order.": "Cette demande est clôturée. Rouvrez-la avant de créer une commande.",
+    "This request already belongs to another order account.": "Cette demande est déjà liée à un autre compte client.",
+    "View source request": "Voir la demande d’origine"
 }
