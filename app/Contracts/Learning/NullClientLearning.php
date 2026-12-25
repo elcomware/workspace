@@ -22,6 +22,16 @@ final class NullClientLearning implements ClientLearning
         return null;
     }
 
+    public function record(User $user, int $recordId): ?array
+    {
+        return null;
+    }
+
+    public function certificate(User $user, int $recordId, int $credentialId): ?Response
+    {
+        return null;
+    }
+
     public function complete(User $user, int $grantId, int $nodeId, ?string $locale): bool
     {
         return false;

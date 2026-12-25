@@ -17,6 +17,11 @@ interface ClientLearning
     /** @return array<string,mixed>|null */
     public function course(User $user, int $grantId, ?int $nodeId, ?string $locale): ?array;
 
+    /** @return array<string,mixed>|null */
+    public function record(User $user, int $recordId): ?array;
+
+    public function certificate(User $user, int $recordId, int $credentialId): ?Response;
+
     public function complete(User $user, int $grantId, int $nodeId, ?string $locale): bool;
 
     public function download(User $user, int $grantId, int $nodeId, string $locale, int $resource): ?Response;

@@ -34,6 +34,24 @@ final readonly class ClientLearningController
         return $this->render($request, $user, $landing, 'portal/learning-course', ['course' => $course]);
     }
 
+    public function record(Request $request, string $record, ClientLearning $learning, ClientLanding $landing): Response
+    {
+        $user = $this->user($request);
+        $row = $learning->record($user, (int) $record);
+        abort_if($row === null, 404);
+
+        return $this->render($request, $user, $landing, 'portal/learning-record', ['record' => $row]);
+    }
+
+    public function certificate(Request $request, string $record, string $credential, ClientLearning $learning): Response
+    {
+        $response = $learning->certificate($this->user($request), (int) $record, (int) $credential);
+        abort_if($response === null, 404);
+        $response->headers->add(self::HEADERS);
+
+        return $response;
+    }
+
     public function complete(Request $request, string $grant, string $node, ClientLearning $learning): RedirectResponse
     {
         $user = $this->user($request);

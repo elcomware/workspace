@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Modules\Learning\Models\CurriculumRelease;
 use Modules\Learning\Models\LearningAssessmentVersion;
+use Modules\Learning\Models\LearningCompletionRecord;
 use Modules\Learning\Models\LearningGrant;
 use Modules\Learning\Models\LearningOffering;
 use Modules\Learning\Models\LearningRegistration;
@@ -16,7 +17,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final readonly class LearningPlayer implements ClientLearning
 {
-    public function __construct(private LearnerAccess $access, private MediaAssets $media) {}
+    public function __construct(private LearnerAccess $access, private MediaAssets $media, private CompletionEvidence $completion, private CredentialDirectory $credentials) {}
 
     public function available(User $user): bool
     {
@@ -30,14 +31,15 @@ final readonly class LearningPlayer implements ClientLearning
         }
         $list = DB::table('learning_registrations as r')->join('learning_offerings as o', fn ($join) => $join->on('r.organization_id', 'o.organization_id')->on('r.offering_id', 'o.id'))
             ->leftJoin('learning_grants as g', fn ($join) => $join->on('r.organization_id', 'g.organization_id')->on('r.id', 'g.registration_id')->on('r.user_id', 'g.user_id'))
-            ->where('r.user_id', $user->id)->select(['r.id', 'r.state as registration_state', 'o.title', 'o.locale', 'o.mode', 'o.public_key', 'o.lesson_count', 'g.id as grant_id', 'g.state as grant_state', 'g.starts_at', 'g.ends_at'])
+            ->leftJoin('learning_completion_records as cr', fn ($join) => $join->on('g.organization_id', 'cr.organization_id')->on('g.id', 'cr.grant_id')->on('g.user_id', 'cr.user_id'))
+            ->where('r.user_id', $user->id)->select(['r.id', 'r.state as registration_state', 'o.title', 'o.locale', 'o.mode', 'o.public_key', 'o.lesson_count', 'g.id as grant_id', 'g.state as grant_state', 'g.starts_at', 'g.ends_at', 'cr.id as completion_record_id'])
             ->selectSub(DB::table('learning_progress as p')->selectRaw('COUNT(*)')->whereColumn('p.organization_id', 'g.organization_id')->whereColumn('p.grant_id', 'g.id'), 'completed_count')
             ->orderByDesc('r.id')->paginate(12, ['*'], 'page', $page);
         $now = now();
         $rows = [];
         foreach ($list->items() as $row) {
             $state = $row->grant_state === null ? $row->registration_state : ($row->grant_state !== 'active' ? $row->grant_state : ($row->ends_at !== null && $now->greaterThanOrEqualTo($row->ends_at) ? 'expired' : ($now->lessThan($row->starts_at) ? 'not_started' : 'active')));
-            $rows[] = ['id' => (int) $row->id, 'title' => $row->title, 'locale' => $row->locale, 'mode' => $row->mode, 'registrationState' => $row->registration_state, 'state' => $state, 'grantId' => $state === 'active' ? (int) $row->grant_id : null, 'registrationKey' => $row->public_key, 'lessonCount' => $row->lesson_count === null ? null : (int) $row->lesson_count, 'completedLessons' => $row->grant_id === null ? null : (int) $row->completed_count, 'startsAt' => $row->starts_at, 'endsAt' => $row->ends_at];
+            $rows[] = ['id' => (int) $row->id, 'title' => $row->title, 'locale' => $row->locale, 'mode' => $row->mode, 'registrationState' => $row->registration_state, 'state' => $state, 'grantId' => $state === 'active' ? (int) $row->grant_id : null, 'registrationKey' => $row->public_key, 'lessonCount' => $row->lesson_count === null ? null : (int) $row->lesson_count, 'completedLessons' => $row->grant_id === null ? null : (int) $row->completed_count, 'startsAt' => $row->starts_at, 'endsAt' => $row->ends_at, 'completionRecordId' => $row->completion_record_id === null ? null : (int) $row->completion_record_id];
         }
 
         return ['rows' => $rows, 'total' => $list->total(), 'page' => $list->currentPage(), 'lastPage' => $list->lastPage()];
@@ -120,8 +122,28 @@ final readonly class LearningPlayer implements ClientLearning
             $tree[] = ['id' => $node['id'], 'parentId' => $node['id'] === $offering->course_node_id ? null : $node['parent_id'], 'kind' => $node['kind'], 'title' => $node['translations'][$locale]['title'], 'completed' => in_array($node['id'], $completed, true)];
         }
 
-        return ['id' => $grantId, 'title' => $nodes[0]['translations'][$locale]['title'], 'locale' => $locale, 'locales' => $release->locales, 'tree' => $tree, 'completed' => count(array_filter($lessons, fn ($lesson) => in_array($lesson['id'], $completed, true))), 'total' => count($lessons),
+        return ['id' => $grantId, 'title' => $nodes[0]['translations'][$locale]['title'], 'locale' => $locale, 'locales' => $release->locales, 'tree' => $tree, 'completed' => count(array_filter($lessons, fn ($lesson) => in_array($lesson['id'], $completed, true))), 'total' => count($lessons), 'completion' => $this->completion->evaluate($grant, array_values($completed)),
             'selected' => ['id' => $nodeId, 'kind' => $selected['kind'], 'title' => $version['title'], 'notes' => $version['notes'], 'format' => $content['format'] ?? 'plain', 'outcomes' => $content['outcomes'] ?? [], 'assessments' => $assessments, 'resources' => $content['resources'] ?? [], 'nativeResources' => $resources, 'completed' => in_array($nodeId, $completed, true)]];
+    }
+
+    public function record(User $user, int $recordId): ?array
+    {
+        if (! $user->hasVerifiedEmail()) {
+            return null;
+        }
+        $record = LearningCompletionRecord::query()->where('user_id', $user->id)->whereKey($recordId)->first();
+
+        return $record === null ? null : ['id' => $record->id, 'reference' => $record->reference, 'issuer' => $record->issuer_name, 'learner' => $record->learner_name, 'course' => $record->course_title, 'locale' => $record->locale, 'recordedAt' => $record->recorded_at->toIso8601String(), 'evidence' => $record->evidence, 'reviewNeeded' => $this->completion->reviewNeeded($record), 'credentials' => $this->credentials->forRecord($record)];
+    }
+
+    public function certificate(User $user, int $recordId, int $credentialId): ?Response
+    {
+        if (! $user->hasVerifiedEmail()) {
+            return null;
+        }
+        $record = LearningCompletionRecord::query()->where('user_id', $user->id)->whereKey($recordId)->first();
+
+        return $record === null ? null : $this->credentials->download($record, $credentialId);
     }
 
     public function complete(User $user, int $grantId, int $nodeId, ?string $locale): bool
