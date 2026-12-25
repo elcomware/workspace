@@ -51,15 +51,17 @@ final class CommerceGenerationsController
                 continue;
             }
             $review = null;
+            $form = null;
             if ($record['phase'] === 'not_submitted' && $this->formEnabled()) {
                 $witness = $this->grants->current($seller, $buyer, $selected);
-                if ($witness !== null && BuyerGenerationCapability::signatureWitness($witness)) {
-                    $review = $this->review($request, $witness);
+                if ($witness !== null) {
+                    $form = BuyerGenerationCapability::formForWitness($witness);
+                    $review = $form === null ? null : $this->review($request, $witness, $form);
                 }
             }
-            $resultUrl = $record['resultRetained'] && $record['resultSupported'] && config('commerce-generation-results.enabled') === true
+            $resultUrl = $record['resultRetained'] && $record['resultKind'] !== null && config('commerce-generation-results.enabled') === true
                 ? route('portal.commerce.generations.result', ['grantId' => $selected], false) : null;
-            $detail = [...$record, 'reviewHandle' => $review,
+            $detail = [...$record, 'reviewHandle' => $review, 'formKind' => $form,
                 'submitUrl' => $review === null ? null : route('portal.commerce.generations.submit', ['grantId' => $selected], false),
                 'resultUrl' => $resultUrl, 'csrf' => $resultUrl === null ? null : $request->session()->token()];
             break;
@@ -91,14 +93,15 @@ final class CommerceGenerationsController
         try {
             $reservation = DB::transaction(function () use ($seller, $buyer, $grantId, $review, $fields, &$invalidInput) {
                 $witness = $this->grants->current($seller, $buyer, $grantId);
-                if ($witness === null || ! BuyerGenerationCapability::signatureWitness($witness) || ($review['order'] ?? null) !== $witness->orderId
+                if ($witness === null || BuyerGenerationCapability::formForWitness($witness) === null
+                    || BuyerGenerationCapability::formForWitness($witness) !== ($review['form'] ?? null) || ($review['order'] ?? null) !== $witness->orderId
                     || $this->generations->hasReservation($seller, $grantId)) {
                     throw ValidationException::withMessages(['generation' => __('Generation access is unavailable.')]);
                 }
                 $payload = $this->inputs->prepare($seller, $buyer, $witness->orderId, $review['payload'], $fields);
                 if ($payload === null) {
                     $invalidInput = true;
-                    throw ValidationException::withMessages(['generation' => __('Check the signature details and try again.')]);
+                    throw ValidationException::withMessages(['generation' => __('Check the document details and try again.')]);
                 }
                 $result = $this->reservations->reserve($seller, $buyer, $witness->orderId, $review['request'], $review['payload']);
                 if ($result === null || $result->grantId !== $grantId) {
@@ -109,7 +112,7 @@ final class CommerceGenerationsController
             });
         } catch (ValidationException) {
             // Never redirect with old input, payload values or a private witness.
-            return response()->json(['message' => $invalidInput ? __('Check the signature details and try again.') : __('Generation access is unavailable.')], 422, self::PRIVATE_HEADERS);
+            return response()->json(['message' => $invalidInput ? __('Check the document details and try again.') : __('Generation access is unavailable.')], 422, self::PRIVATE_HEADERS);
         }
         // The durable reservation already exists; queue admission has its own fresh authority.
         // A false request leaves the honest reserved state, not a completed result.
@@ -134,9 +137,9 @@ final class CommerceGenerationsController
             return response('', 404, self::PRIVATE_HEADERS);
         }
         [$seller, $buyer] = $scope;
-        $outputId = $this->generations->resultId($seller, $buyer, $grantId);
-        $output = $outputId === null ? null : $this->outputs->current($seller, $buyer, $outputId);
-        if ($output === null || $output->grantId !== $grantId || $output->format !== 'html' || $output->byteCount < 1 || $output->byteCount > 8192
+        $result = $this->generations->result($seller, $buyer, $grantId);
+        $output = $result === null ? null : $this->outputs->current($seller, $buyer, $result['id']);
+        if ($result === null || $output === null || $output->grantId !== $grantId || $output->format !== 'html' || $output->byteCount < 1 || $output->byteCount > 8192
             || strlen($output->bytes) !== $output->byteCount || ! hash_equals($output->sha256, hash('sha256', $output->bytes))) {
             return response('', 404, self::PRIVATE_HEADERS);
         }
@@ -144,7 +147,7 @@ final class CommerceGenerationsController
 
         // A bounded already verified HTML file is returned as an attachment only, never rendered inline.
         return response($output->bytes, 200, [...self::PRIVATE_HEADERS, 'Content-Type' => 'application/octet-stream',
-            'Content-Disposition' => 'attachment; filename="signature.html"', 'Content-Length' => (string) $output->byteCount]);
+            'Content-Disposition' => 'attachment; filename="'.$result['filename'].'"', 'Content-Length' => (string) $output->byteCount]);
     }
 
     private function formEnabled(): bool
@@ -152,17 +155,17 @@ final class CommerceGenerationsController
         return config('session.driver') !== 'cookie' && $this->dispatch->available();
     }
 
-    private function review(Request $request, GenerationGrantWitness $witness): string
+    private function review(Request $request, GenerationGrantWitness $witness, string $form): string
     {
         $current = $request->session()->get(self::REVIEW);
         if (is_array($current) && ($current['seller'] ?? null) === $witness->organizationId && ($current['buyer'] ?? null) === $witness->buyerUserId
-            && ($current['grant'] ?? null) === $witness->grantId && is_int($current['expires'] ?? null) && $current['expires'] > now()->timestamp
+            && ($current['grant'] ?? null) === $witness->grantId && ($current['form'] ?? null) === $form && is_int($current['expires'] ?? null) && $current['expires'] > now()->timestamp
             && is_string($current['handle'] ?? null)) {
             return $current['handle'];
         }
         $handle = Str::random(48);
         $request->session()->put(self::REVIEW, ['handle' => $handle, 'seller' => $witness->organizationId, 'buyer' => $witness->buyerUserId,
-            'grant' => $witness->grantId, 'order' => $witness->orderId, 'request' => (string) Str::uuid(), 'payload' => (string) Str::uuid(),
+            'grant' => $witness->grantId, 'order' => $witness->orderId, 'form' => $form, 'request' => (string) Str::uuid(), 'payload' => (string) Str::uuid(),
             'expires' => now()->addMinutes(15)->timestamp]);
 
         return $handle;
