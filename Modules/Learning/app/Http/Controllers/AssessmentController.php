@@ -17,6 +17,7 @@ use Modules\Learning\Actions\PublishLearningAssessment;
 use Modules\Learning\Actions\ReleaseLearningGrade;
 use Modules\Learning\Actions\SaveLearningAssessment;
 use Modules\Learning\Services\AssessmentWorkspace;
+use Modules\Learning\Services\PublishedQuestionBank;
 use Symfony\Component\HttpFoundation\Response;
 
 final readonly class AssessmentController
@@ -30,6 +31,14 @@ final readonly class AssessmentController
         $props = $workspace->author($organization, isset($valid['root']) ? (int) $valid['root'] : null, isset($valid['lesson']) ? (int) $valid['lesson'] : null, isset($valid['assessment']) ? (int) $valid['assessment'] : null, (int) ($valid['page'] ?? 1));
 
         return $this->page($request, $organization, 'learning/assessments', $props);
+    }
+
+    public function bank(Request $request, Organization $organization, PublishedQuestionBank $bank): Response
+    {
+        $this->actor($request, $organization);
+        $valid = $request->validate(['version' => ['nullable', 'integer', 'min:1'], 'search' => ['nullable', 'string', 'max:120'], 'page' => ['nullable', 'integer', 'min:1', 'max:100']]);
+
+        return response()->json($bank->browse($organization, isset($valid['version']) ? (int) $valid['version'] : null, $valid['search'] ?? '', (int) ($valid['page'] ?? 1)))->header('Cache-Control', 'private, no-store');
     }
 
     public function marking(Request $request, Organization $organization, AssessmentWorkspace $workspace): Response

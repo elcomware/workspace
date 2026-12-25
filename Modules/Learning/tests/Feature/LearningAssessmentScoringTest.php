@@ -65,3 +65,13 @@ it('allows an unfinished bilingual draft but refuses to publish incomplete weigh
     expect($scoring->validate($draft, ['en', 'fr'], true))->toBe($draft);
     expect(fn () => $scoring->validate($draft, ['en', 'fr']))->toThrow(ValidationException::class);
 });
+
+it('preserves incomplete localized text in a draft after request normalization', function () {
+    $definition = learningAssessmentFixture();
+    $definition['titles']['fr'] = null;
+    $definition['sections'][0]['questions'][0]['prompts']['fr'] = null;
+    $scoring = new AssessmentScoring;
+    $draft = $scoring->validate($definition, ['en', 'fr'], true);
+    expect($draft['titles']['fr'])->toBe('')->and($draft['sections'][0]['questions'][0]['prompts']['fr'])->toBe('');
+    expect(fn () => $scoring->validate($draft, ['en', 'fr']))->toThrow(ValidationException::class);
+});

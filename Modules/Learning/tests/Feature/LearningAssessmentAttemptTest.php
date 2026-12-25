@@ -62,15 +62,25 @@ final class LearningAssessmentAttemptTest extends TestCase
         $this->get($staffPath.'?assessment='.$assessment->id)->assertOk()->assertInertia(fn (Assert $page) => $page->where('selected.id', $assessment->id)->where('selected.state', 'draft'));
         $offering = app(CreateLearningOffering::class)->handle($org, $actor, $release->id, $root->id, 'en', 'self_paced', null, null, null);
         expect(fn () => app(OpenLearningOffering::class)->handle($org, $actor, $offering->id))->toThrow(ValidationException::class);
+        $this->getJson($staffPath.'/question-bank')->assertOk()->assertJsonPath('total', 0);
         $version = app(PublishLearningAssessment::class)->handle($org, $actor, $assessment->id, $assessment->revision);
         expect($version->definition)->toBe($definition);
+        $bankPath = $staffPath.'/question-bank';
+        $this->getJson($bankPath)->assertOk()->assertJsonPath('sources.0.id', $version->id)->assertJsonMissingPath('sources.0.definition');
+        $this->getJson($bankPath.'?version='.$version->id)->assertOk()->assertJsonPath('questions.0.prompts.fr', 'Choisir la bonne réponse')->assertJsonPath('questions.0.correct.0', 'a');
+        $foreignOwner = User::factory()->create();
+        $foreign = app(BootstrapOrganization::class)->handle($foreignOwner, 'Other synthetic org', 'different-learning-bank');
+        $this->actingAs($foreignOwner)->getJson("/work/{$foreign->slug}/learning/assessments/question-bank?version=".$version->id)->assertNotFound();
+        $this->actingAs($owner);
+
         app(OpenLearningOffering::class)->handle($org, $actor, $offering->id);
         expect(fn () => $save->handle($org, $actor, $release->id, $node->id, null, 0, $definition))->toThrow(ValidationException::class);
         $learner = User::factory()->create();
         $registration = app(RequestLearningRegistration::class)->handle($learner, $offering->public_key);
         $grant = app(DecideLearningRegistration::class)->handle($org, $actor, $registration->id, 'approve', null);
         $path = '/portal/learning/'.$grant->id.'/assessments/'.$version->id;
-        $this->actingAs($learner)->get($path.'?locale=fr')->assertOk()->assertInertia(fn (Assert $page) => $page->component('portal/learning-assessment')->where('assessment.locale', 'fr')->where('assessment.attempt', null)->missing('assessment.questions'));
+        $this->actingAs($learner)->getJson($bankPath.'?version='.$version->id)->assertNotFound();
+        $this->get($path.'?locale=fr')->assertOk()->assertInertia(fn (Assert $page) => $page->component('portal/learning-assessment')->where('assessment.locale', 'fr')->where('assessment.attempt', null)->missing('assessment.questions'));
         $start = app(StartLearningAttempt::class);
         $attempt = $start->handle($learner, $grant->id, $version->id, 'fr');
         expect($attempt->locale)->toBe('fr')->and($attempt->version_id)->toBe($version->id)
@@ -97,6 +107,8 @@ final class LearningAssessmentAttemptTest extends TestCase
         $correction = app(CorrectLearningGrade::class);
         $corrected = $correction->handle($org, $actor, $attempt->id, 0, ['essay' => ['reason' => 6000]], 'Revised feedback', 'Rubric moderation');
         expect($corrected->score)->toBe(8000)->and($corrected->revision)->toBe(1);
+        expect(fn () => $corrected->update(['score' => 5000]))->toThrow(LogicException::class);
+        expect(fn () => $corrected->delete())->toThrow(LogicException::class);
         expect($attempt->fresh()->score)->toBe(9000)->and($attempt->fresh()->feedback)->toBe('Good evidence');
         $this->get($path)->assertOk()->assertInertia(fn (Assert $page) => $page->where('assessment.attempt.score', 8000)->where('assessment.attempt.feedback', 'Revised feedback')->where('assessment.attempt.gradeRevision', 1)->missing('assessment.attempt.correctionReason'));
         expect(fn () => $correction->handle($org, $actor, $attempt->id, 0, ['essay' => ['reason' => 10000]], 'Stale', 'Stale correction'))->toThrow(ValidationException::class);

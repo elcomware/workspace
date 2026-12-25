@@ -8,6 +8,7 @@ use Modules\Learning\Http\Controllers\OfferingController;
 Route::middleware(['auth', 'verified', 'org.member'])->prefix('/work/{organization:slug}/learning')->name('learning.')->group(function (): void {
     Route::get('/', [CurriculumController::class, 'index'])->name('index');
     Route::get('/assessments', [AssessmentController::class, 'index'])->name('assessments.index');
+    Route::get('/assessments/question-bank', [AssessmentController::class, 'bank'])->name('assessments.bank');
     Route::post('/assessments', [AssessmentController::class, 'save'])->name('assessments.save');
     Route::post('/assessments/{assessment}/publish', [AssessmentController::class, 'publish'])->whereNumber('assessment')->name('assessments.publish');
     Route::get('/marking', [AssessmentController::class, 'marking'])->name('marking.index');

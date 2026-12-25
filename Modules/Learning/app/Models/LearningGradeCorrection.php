@@ -22,6 +22,12 @@ final class LearningGradeCorrection extends Model
 {
     protected $fillable = ['organization_id', 'attempt_id', 'revision', 'corrected_by', 'marks', 'score', 'passed', 'feedback', 'reason'];
 
+    protected static function booted(): void
+    {
+        self::updating(fn () => throw new \LogicException('Grade corrections are immutable.'));
+        self::deleting(fn () => throw new \LogicException('Grade corrections are retained.'));
+    }
+
     protected function casts(): array
     {
         return ['revision' => 'integer', 'marks' => 'array', 'score' => 'integer', 'passed' => 'boolean'];
