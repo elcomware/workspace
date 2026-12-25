@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { useId, useState } from 'react';
+import { useId, useState, useEffect } from 'react';
 import {
     ArrowLeft,
     ArrowRight,
@@ -7,6 +7,7 @@ import {
     GraduationCap,
     ExternalLink,
     Users,
+    UserPlus,
 } from 'lucide-react';
 import { Button } from '@/components/design-system/Button';
 import { Panel } from '@/components/design-system/Panel';
@@ -272,14 +273,199 @@ function DecisionDialog({
         </NativeModalFrame>
     );
 }
+type Facilitator = { id: number; name: string; status: string };
+function FacilitatorPanel({
+    rows,
+    base,
+    offering,
+}: {
+    rows: Facilitator[];
+    base: string;
+    offering: number;
+}) {
+    const { t } = useT();
+    const [open, setOpen] = useState(false),
+        [term, setTerm] = useState(''),
+        [members, setMembers] = useState<{ id: number; name: string }[]>([]),
+        [loading, setLoading] = useState(false),
+        [error, setError] = useState(false),
+        [remove, setRemove] = useState<Facilitator | null>(null);
+    useEffect(() => {
+        if (!open) return;
+        const controller = new AbortController();
+        setLoading(true);
+        setError(false);
+        const timer = window.setTimeout(() => {
+            fetch(
+                base +
+                    '/facilitator-candidates?' +
+                    new URLSearchParams({ search: term }),
+                {
+                    credentials: 'same-origin',
+                    signal: controller.signal,
+                    headers: { Accept: 'application/json' },
+                    cache: 'no-store',
+                },
+            )
+                .then((response) => {
+                    if (!response.ok) throw new Error('Unable to load');
+                    return response.json();
+                })
+                .then((data: { rows: { id: number; name: string }[] }) => {
+                    if (!controller.signal.aborted) {
+                        setMembers(data.rows);
+                        setLoading(false);
+                    }
+                })
+                .catch(() => {
+                    if (!controller.signal.aborted) {
+                        setError(true);
+                        setLoading(false);
+                    }
+                });
+        }, 200);
+        return () => {
+            window.clearTimeout(timer);
+            controller.abort();
+        };
+    }, [open, term, base]);
+    const change = (membership: number, active: boolean) =>
+        router.post(
+            base + '/' + offering + '/facilitator',
+            { membership, active },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setOpen(false);
+                    setRemove(null);
+                },
+            },
+        );
+    return (
+        <section className="learning-question">
+            <div className="learning-toolbar">
+                <strong>{t('Facilitators')}</strong>
+                <span className="learning-spacer" />
+                <Button size="sm" onClick={() => setOpen(true)}>
+                    <UserPlus size={15} />
+                    {t('Assign facilitator')}
+                </Button>
+            </div>
+            {rows.length === 0 && (
+                <small>{t('No facilitators assigned.')}</small>
+            )}
+            {rows.map((row) => (
+                <div className="learning-toolbar" key={row.id}>
+                    <span>{row.name}</span>
+                    {row.status !== 'active' && <small>{t('Inactive')}</small>}
+                    <span className="learning-spacer" />
+                    <Button size="sm" onClick={() => setRemove(row)}>
+                        {t('Remove')}
+                    </Button>
+                </div>
+            ))}
+            {open && (
+                <NativeModalFrame
+                    className="learning-modal"
+                    aria-label={t('Assign facilitator')}
+                    onRequestClose={() => setOpen(false)}
+                >
+                    <h2>{t('Assign facilitator')}</h2>
+                    <p>
+                        {t(
+                            'Facilitators can mark this offering only. Managers retain publishing and reviewed result release.',
+                        )}
+                    </p>
+                    <div className="learning-form">
+                        <label>
+                            {t('Search team members')}
+                            <input
+                                aria-label={t('Search team members')}
+                                value={term}
+                                maxLength={120}
+                                onChange={(event) =>
+                                    setTerm(event.target.value)
+                                }
+                            />
+                        </label>
+                        {loading ? (
+                            <p>{t('Loading…')}</p>
+                        ) : error ? (
+                            <p role="alert">
+                                {t('Unable to load team members.')}
+                            </p>
+                        ) : (
+                            members
+                                .filter(
+                                    (member) =>
+                                        !rows.some(
+                                            (row) => row.id === member.id,
+                                        ),
+                                )
+                                .map((member) => (
+                                    <Button
+                                        key={member.id}
+                                        onClick={() => change(member.id, true)}
+                                    >
+                                        {member.name}
+                                    </Button>
+                                ))
+                        )}
+                        {!loading &&
+                            !error &&
+                            members.filter(
+                                (member) =>
+                                    !rows.some((row) => row.id === member.id),
+                            ).length === 0 && (
+                                <p>{t('No matching team members.')}</p>
+                            )}
+                        <div className="learning-actions">
+                            <Button onClick={() => setOpen(false)}>
+                                {t('Cancel')}
+                            </Button>
+                        </div>
+                    </div>
+                </NativeModalFrame>
+            )}
+            {remove && (
+                <NativeModalFrame
+                    className="learning-modal"
+                    aria-label={t('Remove facilitator')}
+                    onRequestClose={() => setRemove(null)}
+                >
+                    <h2>{t('Remove facilitator')}</h2>
+                    <p>
+                        {remove.name} ·{' '}
+                        {t(
+                            'Marking access ends immediately. Previous grades remain.',
+                        )}
+                    </p>
+                    <div className="learning-actions">
+                        <Button onClick={() => setRemove(null)}>
+                            {t('Cancel')}
+                        </Button>
+                        <Button
+                            variant="danger"
+                            onClick={() => change(remove.id, false)}
+                        >
+                            {t('Remove')}
+                        </Button>
+                    </div>
+                </NativeModalFrame>
+            )}
+        </section>
+    );
+}
 export default function Offerings({
     organization,
     offerings,
     selected,
     registrations,
     creation,
+    facilitators,
 }: {
     organization: Organization;
+    facilitators: Facilitator[];
     offerings: Page<Offering>;
     selected: Offering | null;
     registrations: Page<Registration>;
@@ -429,6 +615,11 @@ export default function Offerings({
                         }
                     >
                         <div className="learning-form">
+                            <FacilitatorPanel
+                                rows={facilitators}
+                                base={base}
+                                offering={selected.id}
+                            />
                             <div className="learning-inline">
                                 <Users size={17} />
                                 <strong>

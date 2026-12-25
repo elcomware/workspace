@@ -18,6 +18,7 @@ use Modules\Learning\Actions\ReleaseLearningGrade;
 use Modules\Learning\Actions\SaveLearningAssessment;
 use Modules\Learning\Services\AssessmentWorkspace;
 use Modules\Learning\Services\AttemptEvidence;
+use Modules\Learning\Services\FacilitatorAuthority;
 use Modules\Learning\Services\PublishedQuestionBank;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -42,12 +43,13 @@ final readonly class AssessmentController
         return response()->json($bank->browse($organization, isset($valid['version']) ? (int) $valid['version'] : null, $valid['search'] ?? '', (int) ($valid['page'] ?? 1)))->header('Cache-Control', 'private, no-store');
     }
 
-    public function marking(Request $request, Organization $organization, AssessmentWorkspace $workspace): Response
+    public function marking(Request $request, Organization $organization, AssessmentWorkspace $workspace, FacilitatorAuthority $facilitator): Response
     {
-        $this->actor($request, $organization);
+        $actor = $this->markingActor($request, $organization, $facilitator);
+        $manager = $facilitator->manages($organization, $actor);
         $valid = $request->validate(['attempt' => ['nullable', 'integer', 'min:1'], 'page' => ['nullable', 'integer', 'min:1', 'max:100']]);
 
-        return $this->page($request, $organization, 'learning/marking', $workspace->marking($organization, isset($valid['attempt']) ? (int) $valid['attempt'] : null, (int) ($valid['page'] ?? 1)));
+        return $this->page($request, $organization, 'learning/marking', $workspace->marking($organization, isset($valid['attempt']) ? (int) $valid['attempt'] : null, (int) ($valid['page'] ?? 1), $manager ? null : $actor) + ['canRelease' => $manager]);
     }
 
     public function save(Request $request, Organization $organization, SaveLearningAssessment $save): Response
@@ -72,9 +74,10 @@ final readonly class AssessmentController
         return to_route('learning.assessments.index', ['organization' => $organization->slug, 'assessment' => $assessment]);
     }
 
-    public function mark(Request $request, Organization $organization, string $attempt, MarkLearningAttempt $mark): Response
+    public function mark(Request $request, Organization $organization, string $attempt, MarkLearningAttempt $mark, FacilitatorAuthority $facilitator): Response
     {
-        $actor = $this->actor($request, $organization);
+        $actor = $this->markingActor($request, $organization, $facilitator);
+        abort_unless($facilitator->canMark($organization, $actor, (int) $attempt), 404);
         try {
             $valid = Validator::make($request->only('marks', 'feedback'), ['marks' => ['required', 'array', 'max:100'], 'feedback' => ['nullable', 'string', 'max:16000']])->validate();
             $mark->handle($organization, $actor, (int) $attempt, $valid['marks'], $valid['feedback'] ?? '');
@@ -105,9 +108,10 @@ final readonly class AssessmentController
         return to_route('learning.marking.index', ['organization' => $organization->slug, 'attempt' => $attempt]);
     }
 
-    public function downloadEvidence(Request $request, Organization $organization, string $attempt, string $key, AttemptEvidence $evidence): Response
+    public function downloadEvidence(Request $request, Organization $organization, string $attempt, string $key, AttemptEvidence $evidence, FacilitatorAuthority $facilitator): Response
     {
-        $this->actor($request, $organization);
+        $actor = $this->markingActor($request, $organization, $facilitator);
+        abort_unless($facilitator->canMark($organization, $actor, (int) $attempt), 404);
         $response = $evidence->staffDownload($organization, (int) $attempt, $key);
         abort_if($response === null, 404);
 
@@ -126,6 +130,16 @@ final readonly class AssessmentController
         $response->headers->set('Cache-Control', 'private, no-store');
 
         return $response;
+    }
+
+    private function markingActor(Request $request, Organization $organization, FacilitatorAuthority $facilitator): Membership
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+        $actor = $this->access->activeMembership($user, $organization);
+        abort_if($actor === null || (! $facilitator->manages($organization, $actor) && ! $facilitator->assigned($actor)), 403);
+
+        return $actor;
     }
 
     private function actor(Request $request, Organization $organization): Membership

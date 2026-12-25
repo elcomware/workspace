@@ -74,6 +74,7 @@ function buildSections(
     canOverseeContributions: boolean,
     canManageSales: boolean,
     canManageLearning: boolean,
+    canFacilitateLearning: boolean,
     url: string,
 ): NavSection[] {
     const work = (module: string, view?: string) =>
@@ -325,43 +326,47 @@ function buildSections(
                 },
             ],
         },
-        ...(org && canManageLearning
+        ...(org && (canManageLearning || canFacilitateLearning)
             ? [
                   {
                       name: t('Learning'),
                       icon: GraduationCap,
                       tone: 'delivery' as const,
                       links: [
-                          {
-                              key: 'learning-overview',
-                              heading: t('Learning'),
-                              ownHeading: true,
-                              label: t('Overview'),
-                              href: work('learning'),
-                              icon: GraduationCap,
-                              exactOnly: true,
-                          },
-                          {
-                              key: 'learning-curriculum',
-                              label: t('Programmes & courses'),
-                              href: work('learning/curriculum'),
-                              icon: BookOpen,
-                              ownHeading: true,
-                          },
-                          {
-                              key: 'learning-offerings',
-                              label: t('Offerings & cohorts'),
-                              href: work('learning/offerings'),
-                              icon: UsersRound,
-                              ownHeading: true,
-                          },
-                          {
-                              key: 'learning-assessments',
-                              label: t('Assessments'),
-                              href: work('learning/assessments'),
-                              icon: ClipboardCheck,
-                              ownHeading: true,
-                          },
+                          ...(canManageLearning
+                              ? [
+                                    {
+                                        key: 'learning-overview',
+                                        heading: t('Learning'),
+                                        ownHeading: true,
+                                        label: t('Overview'),
+                                        href: work('learning'),
+                                        icon: GraduationCap,
+                                        exactOnly: true,
+                                    },
+                                    {
+                                        key: 'learning-curriculum',
+                                        label: t('Programmes & courses'),
+                                        href: work('learning/curriculum'),
+                                        icon: BookOpen,
+                                        ownHeading: true,
+                                    },
+                                    {
+                                        key: 'learning-offerings',
+                                        label: t('Offerings & cohorts'),
+                                        href: work('learning/offerings'),
+                                        icon: UsersRound,
+                                        ownHeading: true,
+                                    },
+                                    {
+                                        key: 'learning-assessments',
+                                        label: t('Assessments'),
+                                        href: work('learning/assessments'),
+                                        icon: ClipboardCheck,
+                                        ownHeading: true,
+                                    },
+                                ]
+                              : []),
                           {
                               key: 'learning-marking',
                               label: t('Marking'),
@@ -715,6 +720,7 @@ export function staffNavigation(
         workspace.permissions.includes('sales.manage') ||
             workspace.permissions.includes('access.manage'),
         workspace.navigation?.canManageLearning ?? false,
+        workspace.navigation?.canFacilitateLearning ?? false,
         url,
     ).filter((section) => section.links.length > 0);
     if (!org)

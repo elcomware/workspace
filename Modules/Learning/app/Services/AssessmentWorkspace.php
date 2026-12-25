@@ -2,6 +2,7 @@
 
 namespace Modules\Learning\Services;
 
+use App\Models\Membership;
 use App\Models\Organization;
 use Illuminate\Support\Facades\DB;
 use Modules\Learning\Models\CurriculumRelease;
@@ -36,14 +37,20 @@ final readonly class AssessmentWorkspace
     }
 
     /** @return array<string,mixed> */
-    public function marking(Organization $org, ?int $attemptId, int $page): array
+    public function marking(Organization $org, ?int $attemptId, int $page, ?Membership $scope = null): array
     {
         $list = DB::table('learning_attempts as a')->join('learning_assessment_versions as v', fn ($j) => $j->on('a.organization_id', 'v.organization_id')->on('a.version_id', 'v.id'))
             ->join('learning_assessments as d', fn ($j) => $j->on('v.organization_id', 'd.organization_id')->on('v.assessment_id', 'd.id'))
-            ->join('users as u', 'a.user_id', '=', 'u.id')->where('a.organization_id', $org->id)->whereIn('a.state', ['pending_marking', 'graded'])
-            ->orderByRaw("CASE WHEN a.state='pending_marking' THEN 0 WHEN a.released_at IS NULL THEN 1 ELSE 2 END")->orderByDesc('a.id')->paginate(20, ['a.id', 'a.state', 'a.locale', 'a.released_at', 'a.submitted_at', 'd.title', 'u.name'], 'page', $page);
+            ->join('users as u', 'a.user_id', '=', 'u.id')->where('a.organization_id', $org->id)->whereIn('a.state', ['pending_marking', 'graded']);
+        if ($scope !== null) {
+            $list->whereExists(fn ($q) => $q->selectRaw('1')->from('learning_grants as g')->join('learning_facilitators as f', fn ($join) => $join->on('g.organization_id', 'f.organization_id')->on('g.offering_id', 'f.offering_id'))->whereColumn('g.organization_id', 'a.organization_id')->whereColumn('g.id', 'a.grant_id')->where('f.membership_id', $scope->id)->where('f.active', true));
+        }
+        $list = $list->orderByRaw("CASE WHEN a.state='pending_marking' THEN 0 WHEN a.released_at IS NULL THEN 1 ELSE 2 END")->orderByDesc('a.id')->paginate(20, ['a.id', 'a.state', 'a.locale', 'a.released_at', 'a.submitted_at', 'd.title', 'u.name'], 'page', $page);
         $selected = null;
         if ($attemptId !== null) {
+            if ($scope !== null) {
+                abort_unless(app(FacilitatorAuthority::class)->canMark($org, $scope, $attemptId), 404);
+            }
             $attempt = LearningAttempt::query()->where('organization_id', $org->id)->whereIn('state', ['pending_marking', 'graded'])->whereKey($attemptId)->firstOrFail();
             $version = LearningAssessmentVersion::query()->where('organization_id', $org->id)->whereKey($attempt->version_id)->firstOrFail();
             $definition = $version->definition;
@@ -67,7 +74,7 @@ final readonly class AssessmentWorkspace
             }
             $corrections = LearningGradeCorrection::query()->where('organization_id', $org->id)->where('attempt_id', $attempt->id)->orderByDesc('revision')->limit(100)->get();
             $latest = $corrections->first();
-            $selected = ['id' => $attempt->id, 'title' => $definition['titles'][$locale], 'state' => $attempt->state, 'locale' => $locale, 'name' => DB::table('users')->where('id', $attempt->user_id)->value('name'), 'questions' => $questions, 'marks' => $latest === null ? $attempt->marks : $latest->marks, 'feedback' => $latest === null ? $attempt->feedback : $latest->feedback, 'score' => $latest === null ? $attempt->score : $latest->score, 'passed' => $latest === null ? $attempt->passed : $latest->passed, 'gradeRevision' => $latest === null ? 0 : $latest->revision, 'originalScore' => $attempt->score, 'corrections' => $corrections->map(fn (LearningGradeCorrection $row) => ['revision' => $row->revision, 'score' => $row->score, 'reason' => $row->reason, 'createdAt' => $row->created_at->toIso8601String()])->all(), 'released' => $attempt->released_at !== null];
+            $selected = ['id' => $attempt->id, 'title' => $definition['titles'][$locale], 'state' => $attempt->state, 'locale' => $locale, 'name' => DB::table('users')->where('id', $attempt->user_id)->value('name'), 'questions' => $questions, 'marks' => $latest === null ? $attempt->marks : $latest->marks, 'feedback' => $latest === null ? $attempt->feedback : $latest->feedback, 'score' => $latest === null ? $attempt->score : $latest->score, 'passed' => $latest === null ? $attempt->passed : $latest->passed, 'gradeRevision' => $latest === null ? 0 : $latest->revision, 'originalScore' => $scope === null ? $attempt->score : null, 'corrections' => $scope !== null ? [] : $corrections->map(fn (LearningGradeCorrection $row) => ['revision' => $row->revision, 'score' => $row->score, 'reason' => $row->reason, 'createdAt' => $row->created_at->toIso8601String()])->all(), 'released' => $attempt->released_at !== null];
         }
 
         return ['queue' => ['rows' => $list->items(), 'total' => $list->total(), 'page' => $list->currentPage(), 'lastPage' => $list->lastPage()], 'selected' => $selected];
