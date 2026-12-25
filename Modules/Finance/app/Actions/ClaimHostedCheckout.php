@@ -19,6 +19,7 @@ use InvalidArgumentException;
 use Modules\Finance\Models\HostedCheckoutDispatchClaim;
 use Modules\Finance\Models\HostedCheckoutDispatchPreflight;
 use Modules\Finance\Models\HostedCheckoutReservation;
+use Modules\Finance\Services\AutomaticCheckoutExecutionAuthority;
 use Modules\Finance\Services\CheckoutDigitalPreflight;
 use Modules\Finance\Services\CheckoutDispatchPermit;
 use Modules\Finance\Services\CheckoutFinancePreflight;
@@ -38,6 +39,7 @@ final class ClaimHostedCheckout
         private readonly CheckoutFinancePreflight $preflight,
         private readonly CheckoutDigitalPreflight $digital,
         private readonly AuditTrail $audit,
+        private readonly AutomaticCheckoutExecutionAuthority $automatic,
     ) {}
 
     public function handle(Organization $organization, User $buyer, int $orderId): ?CheckoutDispatchPermit
@@ -75,6 +77,9 @@ final class ClaimHostedCheckout
             $reservation = HostedCheckoutReservation::query()->where('organization_id', $org->id)->where('order_id', $orderId)->whereKey($slot->id)->lockForUpdate()->first();
             if ($reservation === null || $reservation->state !== 'reserved' || ! CheckoutReservationFacts::matches($reservation, $billing, $order)
                 || HostedCheckoutDispatchClaim::query()->where('organization_id', $org->id)->where('reservation_id', $reservation->id)->exists()) {
+                return null;
+            }
+            if (! $this->automatic->reservationCurrent($org, $reservation)) {
                 return null;
             }
             try {
