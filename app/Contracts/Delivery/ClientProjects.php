@@ -30,6 +30,9 @@ interface ClientProjects
      */
     public function sharedVersions(int $organizationId, int $projectId): array;
 
+    /** @return list<array{id:int,title:string,created:string,status:string,native:bool}> Two latest shared version summaries; no comments or private files. */
+    public function recentSharedVersions(int $organizationId, int $projectId): array;
+
     /**
      * Records client feedback on a shared version, optionally with a decision.
      * Returns false when the version is not shared with the client of that project.

@@ -9,6 +9,7 @@ use App\Contracts\People\OpenVacancies;
 use App\Contracts\People\PublicVacancy;
 use App\Contracts\People\VacancyApplicant;
 use App\Contracts\Portal\ClientLanding;
+use App\Contracts\Portal\ClientPortalHighlights;
 use App\Contracts\Publishing\PublishedEntry;
 use App\Contracts\Publishing\PublishedMenuIcons;
 use App\Contracts\Publishing\PublishedOffers;
@@ -48,7 +49,7 @@ final class WebsiteController
 {
     public function __construct(private readonly OrganizationContactDetails $contacts) {}
 
-    public function portal(Request $request, ClientLanding $landing, ClientLearning $learning): HttpResponse|Response
+    public function portal(Request $request, ClientLanding $landing, ClientLearning $learning, ClientPortalHighlights $highlights): HttpResponse|Response
     {
         if (! $request->user()) {
             $request->session()->put('url.intended', url('/portal'));
@@ -59,11 +60,19 @@ final class WebsiteController
             return redirect()->guest(route('verification.notice'));
         }
 
-        return Inertia::render('portal/home', [
-            'projects' => $landing->projects((int) $request->user()->getAuthIdentifier()),
-            'commerceOrdersUrl' => PublicCommerce::ordersUrl($request->user()),
-            'learning' => array_slice($learning->page($request->user(), 1)['rows'], 0, 3),
-        ]);
+        $user = $request->user();
+        $projects = $landing->projects((int) $user->getAuthIdentifier());
+        $ordersUrl = PublicCommerce::ordersUrl($user);
+        $rows = $learning->page($user, 1)['rows'];
+        $response = Inertia::render('portal/home', [
+            'projects' => $projects,
+            'commerceOrdersUrl' => $ordersUrl,
+            'learning' => array_slice($rows, 0, 3),
+            'highlights' => $highlights->forUser($user, $projects, $rows, $ordersUrl),
+        ])->toResponse($request);
+        $response->headers->add(['Cache-Control' => 'private, no-store', 'X-Robots-Tag' => 'noindex']);
+
+        return $response;
     }
 
     public static function login(Request $request, bool $client = false): Response

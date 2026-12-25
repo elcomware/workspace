@@ -61,7 +61,7 @@ final class SalesBuyerOrderReads implements BuyerOrderReads
                 continue;
             }
             $result[$id] = new BuyerOrderProjection($snapshot->lineId, new BuyerOrderSummary($snapshot->reference, $snapshot->titleEn, $snapshot->titleFr,
-                $snapshot->fulfilment, $snapshot->buyerAcceptedOn, $snapshot->currency, $snapshot->minorUnits, $snapshot->total));
+                $snapshot->fulfilment, $snapshot->buyerAcceptedOn, $snapshot->currency, $snapshot->minorUnits, $snapshot->total, str_replace('_', '-', $snapshot->offerCode)));
         }
 
         return $result;

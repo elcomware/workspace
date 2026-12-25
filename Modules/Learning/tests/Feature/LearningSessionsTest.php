@@ -69,6 +69,7 @@ final class LearningSessionsTest extends TestCase
         $session = $schedule->save($organization, $actor, $offering->id, null, 0, ['en' => 'Workshop', 'fr' => 'Atelier'], $day, '09:00', '11:00', 'Africa/Lome', 'online', null, 'https://example.test/synthetic-meeting');
         expect($session->revision)->toBe(1);
         $calendarPath = '/portal/learning/calendar?anchor='.$day.'&view=month&timezone=Africa%2FLome';
+        $this->withoutVite()->actingAs($learner)->get('/portal')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('highlights.nextSession.title', 'Workshop')->where('highlights.latestOrder', null));
         $this->withoutVite()->actingAs($learner)->get($calendarPath)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->component('portal/learning-calendar')->where('calendar.entries.0.title', 'Workshop')->missing('calendar.entries.0.joinUrl')->where('calendar.entries.0.kind', 'learning'));
         $previousDay = Carbon::parse($day)->subDay()->toDateString();
         $this->get('/portal/learning/calendar?anchor='.$previousDay.'&view=day&timezone=Pacific%2FHonolulu')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('calendar.entries.0.date', $previousDay)->where('calendar.timezone', 'Pacific/Honolulu'));

@@ -11,6 +11,7 @@ use App\Contracts\Commerce\GenerationGrantAccess;
 use App\Contracts\Commerce\PrivateDigitalDeliveryAuthority;
 use App\Contracts\Commerce\VerifiedCommerceIntents;
 use App\Contracts\Portal\ClientLanding;
+use App\Contracts\Portal\ClientPortalHighlights;
 use App\Contracts\Portal\PortalGrants;
 use Illuminate\Console\Scheduling\Schedule;
 use Modules\Portal\Console\ClearExpiredGuestProof;
@@ -26,6 +27,7 @@ use Modules\Portal\Services\CommerceIntents;
 use Modules\Portal\Services\Contracts\ActiveLanding;
 use Modules\Portal\Services\Contracts\CommerceBuyerDirectory;
 use Modules\Portal\Services\Contracts\PortalAccessGrants;
+use Modules\Portal\Services\Contracts\PortalHighlights;
 use Nwidart\Modules\Support\ModuleServiceProvider;
 
 class PortalServiceProvider extends ModuleServiceProvider
@@ -53,6 +55,7 @@ class PortalServiceProvider extends ModuleServiceProvider
         PrivateDigitalDeliveryAuthority::class => CurrentPrivateDigitalDelivery::class,
         VerifiedCommerceIntents::class => CommerceIntents::class,
         ClientLanding::class => ActiveLanding::class,
+        ClientPortalHighlights::class => PortalHighlights::class,
         PortalGrants::class => PortalAccessGrants::class,
     ];
 

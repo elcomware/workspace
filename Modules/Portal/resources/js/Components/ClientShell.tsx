@@ -107,6 +107,7 @@ export function ClientShell({
     const ordersUrl = commerceOrdersUrl ?? portalProps.portalCommerceOrdersUrl;
     const current =
         projectLinks.find((p) => p.url === project) ?? projectLinks[0];
+    const myLearning = learningUrl ?? sharedLearning;
     const navigation: WorkspaceNavigation = {
         home: preview?.back ?? '/portal',
         label: t(preview ? 'Staff preview' : 'Client portal'),
@@ -114,7 +115,15 @@ export function ClientShell({
         role: t('Client'),
         search: t('Search portal'),
         preferenceKey: 'ew-client-sidebar',
-        expanded: current?.name ?? t('Project'),
+        expanded: preview
+            ? current?.name
+            : myLearning && portalUrl.split('?')[0] === '/portal'
+              ? t('Learning')
+              : current
+                ? t('Projects')
+                : ordersUrl
+                  ? t('Purchases')
+                  : t('Learning'),
         sections: [
             {
                 name: '',
@@ -145,10 +154,10 @@ export function ClientShell({
                   href: p.url,
               })),
     };
-    const myLearning = learningUrl ?? sharedLearning;
     if (!preview && myLearning)
         navigation.sections.push({
             name: t('Learning'),
+            icon: GraduationCap,
             links: [
                 {
                     key: 'client-learning',
@@ -169,8 +178,9 @@ export function ClientShell({
             ],
         });
     if (!preview && ordersUrl)
-        navigation.sections.push({
+        navigation.sections.splice(1, 0, {
             name: t('Purchases'),
+            icon: ShoppingBag,
             links: [
                 {
                     key: 'commerce-orders',
@@ -184,13 +194,6 @@ export function ClientShell({
                     label: t('Downloads'),
                     icon: Download,
                     href: '/portal/commerce/downloads',
-                    ownHeading: true,
-                },
-                {
-                    key: 'commerce-generations',
-                    label: t('Documents'),
-                    icon: FilePenLine,
-                    href: '/portal/commerce/generations',
                     ownHeading: true,
                 },
             ],
@@ -214,31 +217,37 @@ export function ClientShell({
             badge: counts[key],
             ownHeading: true,
         });
-        navigation.sections.push(
-            {
-                name: current.name,
-                links: sections
-                    .filter(([key]) => !accountViews.includes(key))
-                    .map(link),
-            },
-            {
+        navigation.sections.splice(1, 0, {
+            name: preview ? current.name : t('Projects'),
+            icon: FolderKanban,
+            links: sections
+                .filter(([key]) => !accountViews.includes(key))
+                .map(link),
+        });
+        if (preview)
+            navigation.sections.push({
                 name: t('Help & billing'),
                 links: sections
                     .filter(([key]) => accountViews.includes(key))
                     .map(link),
-            },
-        );
-        if (!preview && projectLinks.length > 1)
-            navigation.sections.push({
-                name: t('Your projects'),
-                links: projectLinks.map((p) => ({
-                    key: 'project-' + p.url,
-                    label: p.name,
-                    href: p.url,
-                    icon: FolderKanban,
-                    exactOnly: true,
-                })),
             });
+        else
+            navigation.sections.push(
+                {
+                    name: t('Documents'),
+                    icon: FilePenLine,
+                    links: sections
+                        .filter(([key]) => key === 'invoices')
+                        .map(link),
+                },
+                {
+                    name: t('Support'),
+                    icon: LifeBuoy,
+                    links: sections
+                        .filter(([key]) => key === 'support')
+                        .map(link),
+                },
+            );
         navigation.alert = {
             href: destination('files', 'pending'),
             label: t('Pending reviews'),
@@ -255,6 +264,25 @@ export function ClientShell({
                     href: p.url,
                 })),
             };
+    }
+    if (!preview && ordersUrl) {
+        const generated = {
+            key: 'commerce-generations',
+            label: t('Generated documents'),
+            icon: FilePenLine,
+            href: '/portal/commerce/generations',
+            ownHeading: true,
+        };
+        const documents = navigation.sections.find(
+            (section) => section.name === t('Documents'),
+        );
+        if (documents) documents.links.push(generated);
+        else
+            navigation.sections.push({
+                name: t('Documents'),
+                icon: FilePenLine,
+                links: [generated],
+            });
     }
     return (
         <WorkspaceShell navigation={navigation}>
