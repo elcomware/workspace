@@ -37,16 +37,16 @@
     padding: 0.65rem;
 }
 .b4w-company .b4w-metric[data-pillar='b4w'] {
-    --b4w-tone: var(--ws-direction);
+    --b4w-tone: var(--brand-accent-text);
 }
 .b4w-company .b4w-metric[data-pillar='people'] {
-    --b4w-tone: var(--ws-people);
+    --b4w-tone: var(--ws-finance);
 }
 .b4w-company .b4w-metric[data-pillar='process'] {
-    --b4w-tone: var(--ws-delivery);
+    --b4w-tone: var(--ws-publishing);
 }
 .b4w-company .b4w-metric[data-pillar='purpose'] {
-    --b4w-tone: var(--ws-gold);
+    --b4w-tone: var(--ws-operations);
 }
 .b4w-company .b4w-metric-title {
     color: var(--ink);
@@ -82,14 +82,14 @@
     display: flex;
     align-items: flex-start;
     gap: 0.45rem;
-    background: color-mix(in srgb, var(--surface), var(--ws-people) 10%);
+    background: color-mix(in srgb, var(--surface), var(--ws-finance) 10%);
     border-radius: var(--r-sm);
     box-shadow: var(--cut-frame);
     padding: 0.5rem 0.65rem;
 }
 .b4w-company :is(.b4w-review-ready, .b4w-review-notice) svg {
     flex: none;
-    color: var(--ws-people);
+    color: var(--ws-finance);
 }
 .b4w-company .b4w-review-notice strong {
     display: block;
@@ -146,13 +146,13 @@
     font-weight: 650;
 }
 .b4w-company [data-pillar='people'] {
-    --b4w-tone: var(--ws-people);
+    --b4w-tone: var(--ws-finance);
 }
 .b4w-company [data-pillar='process'] {
-    --b4w-tone: var(--ws-delivery);
+    --b4w-tone: var(--ws-publishing);
 }
 .b4w-company [data-pillar='purpose'] {
-    --b4w-tone: var(--ws-gold);
+    --b4w-tone: var(--ws-operations);
 }
 .b4w-company .b4w-pillar-label {
     display: inline-flex;
@@ -249,10 +249,10 @@
         grid-row: 2;
     }
     .b4w-company .b4w-breakdown-table {
-        min-width: 30rem;
+        min-width: 0;
     }
     .b4w-company .b4w-attribution-table {
-        min-width: 27rem;
+        min-width: 0;
     }
 }
 @media (max-width: 480px) {
@@ -295,4 +295,64 @@
         width: 100%;
         min-width: 0;
     }
+}
+
+.b4w-company .b4w-context-line {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.35rem 0.75rem;
+}
+.b4w-company .b4w-attribution-table td {
+    position: relative;
+}
+.b4w-rules .b4w-rule-element > .dir-row-actions,
+.b4w-rules .b4w-rule-leaf > .dir-row-actions {
+    justify-content: space-between;
+    align-items: flex-start;
+}
+.b4w-rules .b4w-rule-panel > .v-button,
+.b4w-rules .b4w-rule-leaf > .v-button {
+    justify-self: start;
+    max-width: 100%;
+}
+@container b4w (max-width: 32rem) {
+    .b4w-company :is(.b4w-breakdown-table, .b4w-attribution-table) :is(th, td) {
+        padding: 0.35rem 0.25rem;
+        font-size: var(--fs-xs);
+    }
+    .b4w-company .b4w-breakdown-table th:first-child {
+        width: 34%;
+    }
+    .b4w-company .b4w-attribution-table th:first-child {
+        width: 28%;
+    }
+    .b4w-company .b4w-element-toggle.v-button {
+        font-size: var(--fs-xs);
+    }
+    .b4w-company .b4w-indicator-grid {
+        grid-template-columns: minmax(0, 1.2fr) repeat(4, minmax(0, 1fr));
+        font-size: var(--fs-xs);
+        gap: 0.2rem;
+        overflow-wrap: anywhere;
+    }
+}
+
+.b4w-company .b4w-attribution-table th small {
+    display: block;
+    font-weight: 400;
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+}
+.b4w-company .b4w-movement-grid [data-pillar='b4w'] {
+    --b4w-tone: var(--brand-accent-text);
+}
+.b4w-company .b4w-movement-grid [data-pillar='people'] {
+    --b4w-tone: var(--ws-finance);
+}
+.b4w-company .b4w-movement-grid [data-pillar='process'] {
+    --b4w-tone: var(--ws-publishing);
+}
+.b4w-company .b4w-movement-grid [data-pillar='purpose'] {
+    --b4w-tone: var(--ws-operations);
 }

@@ -290,7 +290,7 @@ function B4wCompanyScorecardScreen({
                     href={base + '?plan=' + plan.id + '&year=' + year}
                 >
                     <ChevronLeft size={15} aria-hidden />
-                    {t('Direction')}
+                    {t('Strategy')}
                 </Link>
                 <Combobox
                     label={t('Reporting year')}
@@ -346,13 +346,24 @@ function B4wCompanyScorecardScreen({
                     </div>
                 }
             >
-                <p className="dir-muted">
-                    {publication
-                        ? t('Publication :number', {
-                              number: publication.revision,
-                          })
-                        : t('Company draft for selected annual plans')}
-                </p>
+                <div className="b4w-context-line">
+                    <p className="dir-muted">
+                        {publication
+                            ? t('Publication :number', {
+                                  number: publication.revision,
+                              })
+                            : t('Company draft for selected annual plans')}
+                    </p>
+                    {assessment && (
+                        <p className="dir-muted">
+                            {fmt.date(assessment.period.start)} –{' '}
+                            {fmt.date(assessment.period.end)} ·{' '}
+                            {t('Evidence as of :date', {
+                                date: fmt.date(assessment.period.asOf),
+                            })}
+                        </p>
+                    )}
+                </div>
                 {review && (
                     <p role="status" className="b4w-review-ready">
                         <ShieldCheck size={17} aria-hidden />
@@ -383,15 +394,6 @@ function B4wCompanyScorecardScreen({
                 {reviewError && (
                     <p role="alert" tabIndex={-1} ref={errorRef}>
                         {reviewError}
-                    </p>
-                )}
-                {assessment && (
-                    <p className="dir-muted">
-                        {fmt.date(assessment.period.start)} –{' '}
-                        {fmt.date(assessment.period.end)} ·{' '}
-                        {t('Evidence as of :date', {
-                            date: fmt.date(assessment.period.asOf),
-                        })}
                     </p>
                 )}
             </Panel>
@@ -725,7 +727,7 @@ function B4wCompanyScorecardScreen({
                                                     {t('Measure')}
                                                 </th>
                                                 <th scope="col">
-                                                    {t('B4W score')} / 100
+                                                    {t('Score')} / 100
                                                 </th>
                                                 <th scope="col">
                                                     {t('Weight')}
@@ -782,7 +784,6 @@ function B4wCompanyScorecardScreen({
                                                                 }
                                                                 scaled={scaled}
                                                                 weight={weight}
-                                                                number={number}
                                                                 count={count}
                                                                 t={t}
                                                             />
@@ -872,6 +873,21 @@ function B4wCompanyScorecardScreen({
                                                                     group as keyof typeof groups
                                                                 ],
                                                             )}
+                                                            {!pillars.some(
+                                                                (pillar) =>
+                                                                    Number(
+                                                                        rows[
+                                                                            pillar
+                                                                        ]
+                                                                            .configured,
+                                                                    ) > 0,
+                                                            ) && (
+                                                                <small>
+                                                                    {t(
+                                                                        'Not configured',
+                                                                    )}
+                                                                </small>
+                                                            )}
                                                         </th>
                                                         {pillars.map(
                                                             (pillar) => {
@@ -907,34 +923,74 @@ function B4wCompanyScorecardScreen({
                                                                                         row.points,
                                                                                     )}
                                                                                 </strong>
-                                                                                <small>
-                                                                                    {t(
-                                                                                        'Known points',
-                                                                                    )}
-                                                                                    :{' '}
-                                                                                    {Number(
-                                                                                        row.known,
-                                                                                    ) ===
-                                                                                    0
-                                                                                        ? '—'
-                                                                                        : number(
-                                                                                              row.knownPoints,
-                                                                                          )}
-                                                                                </small>
-                                                                                <small>
-                                                                                    {t(
-                                                                                        'Known weight :known / :configured',
-                                                                                        {
-                                                                                            known: number(
+                                                                                {row.points ===
+                                                                                    null && (
+                                                                                    <small>
+                                                                                        {t(
+                                                                                            'Unknown',
+                                                                                        )}
+                                                                                    </small>
+                                                                                )}
+                                                                                {row.points ===
+                                                                                null ? (
+                                                                                    <div className="b4w-known-detail">
+                                                                                        <small>
+                                                                                            {t(
+                                                                                                'Known points',
+                                                                                            )}
+                                                                                            :{' '}
+                                                                                            {Number(
                                                                                                 row.known,
-                                                                                            ),
-                                                                                            configured:
-                                                                                                number(
-                                                                                                    row.configured,
+                                                                                            ) ===
+                                                                                            0
+                                                                                                ? '—'
+                                                                                                : number(
+                                                                                                      row.knownPoints,
+                                                                                                  )}
+                                                                                        </small>
+                                                                                        <small>
+                                                                                            {t(
+                                                                                                'Known weight :known / :configured',
+                                                                                                {
+                                                                                                    known: weight(
+                                                                                                        row.known,
+                                                                                                    ),
+                                                                                                    configured:
+                                                                                                        weight(
+                                                                                                            row.configured,
+                                                                                                        ),
+                                                                                                },
+                                                                                            )}
+                                                                                        </small>
+                                                                                    </div>
+                                                                                ) : (
+                                                                                    <HelpTip
+                                                                                        label={t(
+                                                                                            'Evidence coverage',
+                                                                                        )}
+                                                                                    >
+                                                                                        {t(
+                                                                                            'Known points',
+                                                                                        )}
+                                                                                        :{' '}
+                                                                                        {number(
+                                                                                            row.knownPoints,
+                                                                                        )}{' '}
+                                                                                        ·{' '}
+                                                                                        {t(
+                                                                                            'Known weight :known / :configured',
+                                                                                            {
+                                                                                                known: weight(
+                                                                                                    row.known,
                                                                                                 ),
-                                                                                        },
-                                                                                    )}
-                                                                                </small>
+                                                                                                configured:
+                                                                                                    weight(
+                                                                                                        row.configured,
+                                                                                                    ),
+                                                                                            },
+                                                                                        )}
+                                                                                    </HelpTip>
+                                                                                )}
                                                                             </>
                                                                         )}
                                                                     </td>
@@ -1180,7 +1236,6 @@ function ElementRows({
     displayLabel,
     scaled,
     weight,
-    number,
     count,
     t,
 }: {
@@ -1188,7 +1243,6 @@ function ElementRows({
     displayLabel: (label: Element['label']) => string;
     scaled: (value: string | null, max: number) => string;
     weight: (value: string | null) => string;
-    number: (value: string | null) => string;
     count: (known: number, configured: number) => string;
     t: ReturnType<typeof useT>['t'];
 }) {
@@ -1229,7 +1283,7 @@ function ElementRows({
                         <span>{t('Actual')}</span>
                         <span>{t('Target')}</span>
                         <span>{t('Weight')}</span>
-                        <span>{t('B4W score')} / 100</span>
+                        <span>{t('Score')} / 100</span>
                         {element.metrics.map((metric, i) => (
                             <div className="b4w-indicator-row" key={i}>
                                 <strong>
@@ -1237,10 +1291,10 @@ function ElementRows({
                                         t('Indicator') + ' ' + String(i + 1)}
                                 </strong>
                                 <span>
-                                    {number(metric.actual)} {metric.unit ?? ''}
+                                    {weight(metric.actual)} {metric.unit ?? ''}
                                 </span>
                                 <span>
-                                    {number(metric.target)} {metric.unit ?? ''}
+                                    {weight(metric.target)} {metric.unit ?? ''}
                                 </span>
                                 <span>
                                     {metric.weight === null
