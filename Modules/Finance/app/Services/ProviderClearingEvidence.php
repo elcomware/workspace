@@ -58,6 +58,54 @@ final class ProviderClearingEvidence
         return $clearing;
     }
 
+    /** Select existing detailed accounts only, without one evidence query per account. The write still rechecks under lock.
+     * @return array{receivable: array{id:int, code:string, name:string}|null, clearingAccounts:list<array{id:int, code:string, name:string}>}
+     */
+    public function choices(int $orgId, LegalEntitySummary $seller, string $search = ''): array
+    {
+        $empty = ['receivable' => null, 'clearingAccounts' => []];
+        if ($seller->status !== 'active') {
+            return $empty;
+        }
+        $receivables = LedgerAccount::query()->ofEntity($orgId, $seller->id)->where('role', 'receivable')->limit(2)->get();
+        $receivable = $receivables->first();
+        if ($receivables->count() !== 1 || $receivable === null || ! self::asset($receivable)) {
+            return $empty;
+        }
+        $pack = $this->packs->accounts($seller->packCode);
+        $result = ['receivable' => self::option($receivable), 'clearingAccounts' => []];
+        if ($pack === []) {
+            return $result;
+        }
+        $assigned = LedgerAccount::query()->ofEntity($orgId, $seller->id)->where('role', self::ROLE)->limit(2)->get();
+        if ($assigned->isNotEmpty()) {
+            $account = $assigned->first();
+            if ($assigned->count() === 1 && $this->clearing($orgId, $seller, $account->id, $receivable->id, true) !== null
+                && ($search === '' || str_contains(mb_strtolower($account->code.' '.($account->display_name ?? $account->name)), mb_strtolower($search)))) {
+                $result['clearingAccounts'][] = self::option($account);
+            }
+
+            return $result;
+        }
+        $accounts = LedgerAccount::query()->ofEntity($orgId, $seller->id)->whereKeyNot($receivable->id)->whereNull('role')
+            ->where('active', true)->where('postable', true)->where('category', 'asset')->where('class', 4)->where('normal_side', 'debit')
+            ->whereNotNull('parent_id')->whereNotIn('code', array_column($pack, 'code'))
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('bank_accounts as bank')->whereColumn('bank.organization_id', 'ledger_accounts.organization_id')->whereColumn('bank.legal_entity_id', 'ledger_accounts.legal_entity_id')->whereColumn('bank.ledger_account_id', 'ledger_accounts.id'))
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('ledger_accounts as child')->whereColumn('child.organization_id', 'ledger_accounts.organization_id')->whereColumn('child.legal_entity_id', 'ledger_accounts.legal_entity_id')->whereColumn('child.parent_id', 'ledger_accounts.id'))
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('journal_lines as line')->whereColumn('line.organization_id', 'ledger_accounts.organization_id')->whereColumn('line.ledger_account_id', 'ledger_accounts.id'))
+            ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q->where('code', 'like', '%'.$search.'%')->orWhereRaw('LOWER(COALESCE(display_name, name)) LIKE ?', ['%'.mb_strtolower($search).'%'])))
+            ->orderBy('code')->orderBy('id')->limit(40)->get();
+        $result['clearingAccounts'] = array_values($accounts->map(self::option(...))->all());
+
+        return $result;
+    }
+
+    /** @return array{id:int, code:string, name:string} */
+    private static function option(LedgerAccount $account): array
+    {
+        return ['id' => $account->id, 'code' => $account->code, 'name' => $account->display_name ?? $account->name];
+    }
+
     private function priorClassification(int $orgId, int $sellerId, int $clearingId): bool
     {
         $first = ProviderClearingPolicyVersion::query()->where('organization_id', $orgId)->where('legal_entity_id', $sellerId)

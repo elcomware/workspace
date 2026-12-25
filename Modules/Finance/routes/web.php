@@ -15,6 +15,7 @@ use Modules\Finance\Http\Controllers\ManagementProfitAndLossController;
 use Modules\Finance\Http\Controllers\OrderReceiptReviewController;
 use Modules\Finance\Http\Controllers\PostedCashBridgeController;
 use Modules\Finance\Http\Controllers\PostedCashMovementsController;
+use Modules\Finance\Http\Controllers\ProviderClearingController;
 use Modules\Finance\Http\Controllers\ReceivablesDueController;
 use Modules\Finance\Http\Controllers\ReceivingInstructionsController;
 use Modules\Finance\Http\Controllers\RecordedBankReconciliationEvidenceController;
@@ -27,6 +28,14 @@ Route::middleware(['auth', 'verified', 'org.member'])
     ->name('finance.')
     ->group(function (): void {
         Route::get('/', [FinanceController::class, 'index'])->middleware(EnsureFinanceRead::class)->name('index');
+        Route::prefix('provider-clearing')->middleware(EnsureFinanceRead::class)->name('provider-clearing.')->group(function (): void {
+            Route::get('/', [ProviderClearingController::class, 'index'])->name('index');
+            Route::get('/options', [ProviderClearingController::class, 'options'])->name('options');
+            Route::post('/', [ProviderClearingController::class, 'store'])->name('store');
+            Route::get('/{version}/review', [ProviderClearingController::class, 'review'])->whereNumber('version')->name('review');
+            Route::post('/{version}/decide', [ProviderClearingController::class, 'decide'])->whereNumber('version')->name('decide');
+            Route::post('/{version}/revoke', [ProviderClearingController::class, 'revoke'])->whereNumber('version')->name('revoke');
+        });
         Route::get('/order-receipts', [OrderReceiptReviewController::class, 'index'])->name('order-receipts.index');
         Route::get('/order-receipts/orders', [OrderReceiptReviewController::class, 'orders'])->name('order-receipts.orders');
         Route::get('/order-receipts/orders/{order}/options', [OrderReceiptReviewController::class, 'options'])->whereNumber('order')->name('order-receipts.options');
