@@ -30,9 +30,9 @@ import {
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useBoardCards } from '@/components/design-system/BoardCards';
 import { DataTable } from '@/components/design-system/DataTable';
+import { DateField } from '@/components/design-system/DateField';
 import { Button } from '@/components/design-system/Button';
 import { HelpTip } from '@/components/design-system/HelpTip';
-import { Panel } from '@/components/design-system/Panel';
 import {
     Avatar,
     Badge,
@@ -412,10 +412,11 @@ export function ImportProspects({
                     </label>
                     <label>
                         {t('First follow-up')}
-                        <input
-                            type="date"
+                        <DateField
+                            label={t('First follow-up')}
                             value={followUp}
-                            onChange={(e) => setFollowUp(e.target.value)}
+                            onChange={setFollowUp}
+                            required
                         />
                     </label>
                 </div>
@@ -744,7 +745,7 @@ export function EnquiryForm({
                         {t('Project brief')}
                         <textarea
                             name="objective"
-                            rows={3}
+                            rows={2}
                             defaultValue={initial?.objective}
                             required
                             maxLength={2500}
@@ -887,7 +888,7 @@ export function EnquiryForm({
 
 type Row = Lead & { contactOnly?: boolean };
 
-function salesStageLabel(value: string): string {
+export function salesStageLabel(value: string): string {
     switch (value) {
         case 'Discovery':
             return 'Sales stage: Discovery';
@@ -930,6 +931,7 @@ function PipelineTable({
     }
     return (
         <DataTable
+            id={contacts ? 'sales-contacts' : 'sales-pipeline'}
             title={t(contacts ? 'Contact directory' : 'Opportunity register')}
             empty={t('No matching enquiries')}
             rows={records}
@@ -1268,6 +1270,10 @@ export function Directory({ c }: { c: Ctx }) {
         'sales',
         String(c.currentMemberId),
         records.filter((l) => l.stage !== 'Lost'),
+        lanes.flatMap((lane) => {
+            const first = c.leads.find((lead) => lead.stage === lane);
+            return first ? [first.id] : [];
+        }),
     );
     const active = c.leads.filter(isOpen);
     const pipelineTotals = new Map<string, number>();
@@ -1351,11 +1357,6 @@ export function Directory({ c }: { c: Ctx }) {
                             data-workspace="sales"
                         >
                             <h1 className="sr-only">{t('Sales pipeline')}</h1>
-                            <HelpTip label={t('Sales stages')}>
-                                {t(
-                                    'Open an enquiry to edit its stage. When the client accepts a shared proposal, the enquiry moves to Won and its contract is signed.',
-                                )}
-                            </HelpTip>
                         </div>
                     )}
                 </div>
@@ -1364,6 +1365,13 @@ export function Directory({ c }: { c: Ctx }) {
                         <button className="sales-link" onClick={reset}>
                             {t('Clear board filters')}
                         </button>
+                    )}
+                    {!contacts && (
+                        <HelpTip label={t('Sales stages')}>
+                            {t(
+                                'Open an enquiry to edit its stage. When the client accepts a shared proposal, the enquiry moves to Won and its contract is signed.',
+                            )}
+                        </HelpTip>
                     )}
                     {!contacts && (
                         <div
@@ -1443,10 +1451,12 @@ export function Directory({ c }: { c: Ctx }) {
                                 label: t('Open enquiries'),
                                 icon: Inbox,
                                 values: [formatter.number(active.length)],
+                                tone: 'tone-info',
                             },
                             {
                                 label: t('Value in proposals'),
                                 icon: BadgeDollarSign,
+                                tone: 'tone-warning',
                                 values: pipelineTotals.size
                                     ? Array.from(
                                           pipelineTotals,
@@ -1478,48 +1488,42 @@ export function Directory({ c }: { c: Ctx }) {
                         ))}
                     </div>
                     {dueInView.length > 0 && !list && (
-                        <Panel
-                            className="sales-followups"
-                            title={
-                                <>
-                                    <span className="v-icon-tile is-sm tone-warning">
-                                        <CalendarDays
-                                            size={16}
-                                            aria-hidden="true"
-                                        />
-                                    </span>
-                                    {t('Follow up next')}
-                                </>
-                            }
+                        <section
+                            className="sales-followups sales-followups-compact"
+                            aria-label={t('Follow up next')}
                         >
-                            <ul>
-                                {dueInView.slice(0, 3).map((lead) => (
-                                    <li key={lead.id}>
-                                        <button
-                                            type="button"
-                                            className="sales-followup"
-                                            onClick={() => c.go('crm', lead.id)}
-                                        >
-                                            <span>
-                                                <strong>{title(lead)}</strong>
-                                                {lead.nextAction && (
-                                                    <small>
-                                                        {lead.nextAction}
-                                                    </small>
-                                                )}
-                                            </span>
-                                            <time dateTime={lead.followUp}>
-                                                {formatter.date(lead.followUp)}
-                                            </time>
-                                            <ArrowUpRight
-                                                size={15}
-                                                aria-hidden="true"
-                                            />
-                                        </button>
-                                    </li>
-                                ))}
-                            </ul>
-                        </Panel>
+                            <div className="sales-followup-heading">
+                                <span className="v-icon-tile is-sm tone-warning">
+                                    <CalendarDays
+                                        size={16}
+                                        aria-hidden="true"
+                                    />
+                                </span>
+                                <h3>{t('Follow up next')}</h3>
+                            </div>
+                            {dueInView.slice(0, 1).map((lead) => (
+                                <button
+                                    key={lead.id}
+                                    type="button"
+                                    className="sales-followup"
+                                    onClick={() => c.go('crm', lead.id)}
+                                >
+                                    <span>
+                                        <strong>{title(lead)}</strong>
+                                        {lead.nextAction && (
+                                            <small>{lead.nextAction}</small>
+                                        )}
+                                    </span>
+                                    <time dateTime={lead.followUp}>
+                                        {formatter.date(lead.followUp)}
+                                    </time>
+                                    <ArrowUpRight
+                                        size={15}
+                                        aria-hidden="true"
+                                    />
+                                </button>
+                            ))}
+                        </section>
                     )}
                 </div>
             )}
@@ -1630,7 +1634,7 @@ export function Directory({ c }: { c: Ctx }) {
                 />
             ) : (
                 <>
-                    <div className="sales-board">
+                    <div className="sales-board" data-workspace="sales">
                         {lanes.map((lane, i) => {
                             const group = records.filter(
                                 (l) => l.stage === lane,
@@ -1699,7 +1703,12 @@ export function Directory({ c }: { c: Ctx }) {
                                                 }}
                                                 onDragEnd={() => setOver('')}
                                             >
-                                                <div className="bc-heading sales-card-heading">
+                                                <div
+                                                    className="sales-card-heading"
+                                                    data-draggable={
+                                                        isOpen(l) && c.canManage
+                                                    }
+                                                >
                                                     {isOpen(l) &&
                                                         c.canManage && (
                                                             <GripVertical

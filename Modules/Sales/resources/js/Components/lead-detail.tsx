@@ -15,7 +15,8 @@ import {
     Plus,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { EnquiryForm } from './directory';
+import { EnquiryForm, salesStageLabel } from './directory';
+import { DateField } from '@/components/design-system/DateField';
 import {
     Avatar,
     Badge,
@@ -89,7 +90,7 @@ function AccountProgress({ c, l }: { c: Ctx; l: Lead }) {
                 : 'Needs review';
     const index = signed ? 3 : quote ? 2 : l.stage === 'New' ? 0 : 1;
     return (
-        <section className="sales-panel sales-progress">
+        <section className="sales-panel sales-progress" data-workspace="sales">
             <div className="sales-between">
                 <h3>
                     <BadgeCheck aria-hidden="true" /> {t(status)}
@@ -230,7 +231,7 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                     <div>
                         <h2>{title(l)}</h2>
                         <p className="sales-help">
-                            {l.source} · {t('Received')}{' '}
+                            {l.source} · {t('Enquiry received')}{' '}
                             {stamp(formatter, l.created)}
                         </p>
                     </div>
@@ -295,7 +296,10 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                 </div>
             </div>
             <AccountProgress c={c} l={l} />
-            <div className="sales-split sales-lead-detail">
+            <div
+                className="sales-split sales-lead-detail"
+                data-workspace="sales"
+            >
                 <div>
                     <section className="sales-panel">
                         <div className="sales-between">
@@ -305,7 +309,10 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                                 </span>
                                 {t('Project brief')}
                             </h3>
-                            <Badge value={l.stage} label={t(l.stage)} />
+                            <Badge
+                                value={l.stage}
+                                label={t(salesStageLabel(l.stage))}
+                            />
                         </div>
                         <p className="sales-prose">{l.objective}</p>
                         {!!l.requestedOffers.length && (
@@ -526,9 +533,9 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                                 </label>
                                 <label>
                                     {t('Follow-up date')}
-                                    <input
+                                    <DateField
                                         name="followUp"
-                                        type="date"
+                                        label={t('Follow-up date')}
                                         defaultValue={l.followUp}
                                     />
                                 </label>
@@ -587,8 +594,15 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                     >
                         <p>
                             <strong>{title(l)}</strong> ·{' '}
-                            <Badge value={l.stage} label={t(l.stage)} /> →{' '}
-                            <Badge value="Lost" label={t('Lost')} />
+                            <Badge
+                                value={l.stage}
+                                label={t(salesStageLabel(l.stage))}
+                            />{' '}
+                            →{' '}
+                            <Badge
+                                value="Lost"
+                                label={t(salesStageLabel('Lost'))}
+                            />
                         </p>
                         <p className="sales-help">
                             {t(

@@ -1422,16 +1422,16 @@
     color: var(--stage-accent);
 }
 .sales-root .sales-lane h3[data-lane='New'] {
-    --stage-accent: var(--info, #526ba8);
+    --stage-accent: var(--ws-direction);
 }
 .sales-root .sales-lane h3[data-lane='Discovery'] {
-    --stage-accent: var(--ws, #8261b2);
+    --stage-accent: var(--info);
 }
 .sales-root .sales-lane h3[data-lane='Proposal'] {
-    --stage-accent: var(--sales-accent);
+    --stage-accent: var(--warning);
 }
 .sales-root .sales-lane h3[data-lane='Won'] {
-    --stage-accent: var(--success, #397259);
+    --stage-accent: var(--success);
 }
 .sales-root .sales-card {
     background: var(--surface);
@@ -1526,11 +1526,11 @@
     text-align: center;
 }
 .sales-root .sales-close-action {
-    color: var(--danger, #b54747);
+    color: var(--danger);
 }
 .sales-root .sales-close-form .sales-close-action {
     box-shadow: var(--cut-frame);
-    background: color-mix(in srgb, var(--surface) 78%, var(--danger, #b54747));
+    background: color-mix(in srgb, var(--surface) 78%, var(--danger));
 }
 .sales-root .sales-close-form .sales-end {
     margin-top: 4px;
@@ -1706,4 +1706,131 @@
     margin-top: 10px;
     padding-top: 10px;
     border-top: 1px solid var(--rule);
+}
+
+.sales-root .sales-card-heading {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+}
+.sales-root .sales-card-heading[data-draggable='true'] {
+    grid-template-columns: 11px auto minmax(0, 1fr) auto;
+}
+.sales-root .sales-card-heading .bc-fold {
+    align-self: start;
+}
+.sales-root .sales-card-title > button {
+    display: block;
+    text-align: start;
+    overflow-wrap: anywhere;
+    color: var(--ink);
+    line-height: 1.28;
+}
+.sales-overview-metric strong {
+    overflow-wrap: normal;
+    font-size: var(--fs-lg);
+}
+.sales-overview-metric {
+    padding: 11px 8px;
+}
+.sales-root .sales-followups .v-panel-head h2 {
+    font-size: var(--fs-lg);
+}
+.sales-root .sales-followups .v-panel-head {
+    padding-block: 5px;
+}
+.sales-root .sales-pipeline-head:has(.sales-overview-heading) .sales-actions {
+    align-items: center;
+}
+.sales-root .sales-overview-heading {
+    display: contents;
+}
+.sales-root .sales-overview-heading h1.sr-only {
+    position: absolute;
+}
+.sales-root .sales-dialog.ew-native-dialog:modal {
+    width: min(700px, calc(100vw - 1.5rem));
+    max-height: calc(100dvh - 1.5rem);
+    padding: 14px;
+}
+.sales-root .sales-dialog.ew-native-dialog:modal:has(.sales-close-form) {
+    width: min(540px, calc(100vw - 1.5rem));
+}
+.sales-root .sales-dialog .sales-enquiry-form .sales-grid {
+    gap: 6px 10px;
+}
+@media (pointer: fine) {
+    .sales-root .sales-dialog .sales-enquiry-form :is(input, select) {
+        min-height: 32px;
+        padding-block: 4px;
+    }
+    .sales-root .sales-dialog .sales-enquiry-form label {
+        gap: 4px;
+    }
+}
+.sales-root .ew-table td[data-column='name'] > div {
+    display: grid;
+    justify-items: start;
+    gap: 3px;
+}
+.sales-root .ew-table td[data-column='name'] .sales-link {
+    text-align: start;
+    justify-content: start;
+}
+.sales-root .sales-progress {
+    padding: 14px;
+}
+.sales-root .sales-lead-detail .sales-stack {
+    gap: 10px;
+}
+
+.sales-root .sales-service-icon[data-service='identity'] {
+    --ws: var(--ws-marketing);
+}
+.sales-root .sales-service-icon[data-service='technology'] {
+    --ws: var(--info);
+}
+.sales-root .sales-service-icon[data-service='environment'] {
+    --ws: var(--ws-delivery);
+}
+.sales-root .sales-service-icon[data-service='unsure'] {
+    --ws: var(--ws-direction);
+}
+.sales-root .sales-card-link {
+    display: flex;
+    width: 100%;
+    justify-content: center;
+}
+
+.sales-root .sales-followups-compact {
+    background: var(--surface);
+    border-radius: var(--r-md);
+    box-shadow: var(--cut-frame);
+    padding: 7px 9px;
+    display: grid;
+    gap: 3px;
+}
+.sales-root .sales-followup-heading {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+.sales-root .sales-followup-heading h3 {
+    font-size: var(--fs-md);
+}
+.sales-root .sales-followup-heading .v-icon-tile {
+    width: 20px;
+    height: 20px;
+}
+.sales-root .sales-followups-compact .sales-followup {
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+    line-height: 1.25;
+}
+.sales-root .sales-followups-compact .sales-followup:hover {
+    color: var(--accent);
+}
+.sales-root .sales-followups-compact .sales-followup small {
+    margin-top: 1px;
 }

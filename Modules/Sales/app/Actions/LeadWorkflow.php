@@ -304,6 +304,9 @@ final class LeadWorkflow
     public function saveProposal(Organization $organization, Membership $actor, Enquiry|Opportunity $lead, array $data): Proposal
     {
         return DB::transaction(function () use ($organization, $actor, $lead, $data): Proposal {
+            if ($lead instanceof Enquiry ? $lead->status === 'lost' : $this->isLost($organization, $lead)) {
+                throw ValidationException::withMessages(['proposal' => 'Reopen the enquiry before preparing a proposal.']);
+            }
             if ($lead instanceof Enquiry) {
                 $lead = $this->moveTo($organization, $actor, $lead, 'Proposal');
             }
@@ -351,8 +354,11 @@ final class LeadWorkflow
             throw ValidationException::withMessages(['proposal' => 'Only a draft proposal can be shared.']);
         }
         DB::transaction(function () use ($organization, $actor, $proposal): void {
+            $opportunity = Opportunity::query()->where('organization_id', $organization->id)->whereKey($proposal->opportunity_id)->lockForUpdate()->firstOrFail();
+            if ($this->isLost($organization, $opportunity)) {
+                throw ValidationException::withMessages(['proposal' => 'Reopen the enquiry before sharing a proposal.']);
+            }
             $proposal->forceFill(['status' => 'sent'])->save();
-            $opportunity = Opportunity::query()->where('organization_id', $organization->id)->whereKey($proposal->opportunity_id)->firstOrFail();
             $this->moveIfEarlier($organization, $actor, $opportunity, 'Proposal');
             $this->scheduleFollowUp($organization, $opportunity, $opportunity->owner_id, 'Follow up on proposal '.$proposal->reference, now()->addDays(3)->toDateString());
             $this->log($organization, $actor, $opportunity, 'Proposal', 'Proposal shared for review · '.$proposal->reference.' r'.$proposal->revision);
@@ -367,12 +373,19 @@ final class LeadWorkflow
         }
         DB::transaction(function () use ($organization, $actor, $proposal, $reason): void {
             $proposal->forceFill(['status' => 'rejected'])->save();
-            $opportunity = Opportunity::query()->where('organization_id', $organization->id)->whereKey($proposal->opportunity_id)->firstOrFail();
-            $this->moveStage->handle($organization, $actor, $opportunity, $this->stageFor($organization, 'Discovery')->id);
-            $this->scheduleFollowUp($organization, $opportunity, $opportunity->owner_id, 'Review feedback and adjust the scope', now()->addDay()->toDateString());
+            $opportunity = Opportunity::query()->where('organization_id', $organization->id)->whereKey($proposal->opportunity_id)->lockForUpdate()->firstOrFail();
+            if (! $this->isLost($organization, $opportunity)) {
+                $this->moveStage->handle($organization, $actor, $opportunity, $this->stageFor($organization, 'Discovery')->id);
+                $this->scheduleFollowUp($organization, $opportunity, $opportunity->owner_id, 'Review feedback and adjust the scope', now()->addDay()->toDateString());
+            }
             $this->log($organization, $actor, $opportunity, 'Proposal', 'Proposal declined · '.$proposal->reference.' r'.$proposal->revision.($reason !== null && trim($reason) !== '' ? "\n".trim($reason) : ''));
             $this->audit->record($organization, $actor, 'sales.proposal.declined', 'proposal', $proposal->id);
         });
+    }
+
+    private function isLost(Organization $organization, Opportunity $opportunity): bool
+    {
+        return PipelineStage::query()->where('organization_id', $organization->id)->whereKey($opportunity->stage_id)->whereRaw('LOWER(name) = ?', ['lost'])->exists();
     }
 
     private function moveIfEarlier(Organization $organization, Membership $actor, Opportunity $opportunity, string $lane): void

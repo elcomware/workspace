@@ -86,4 +86,23 @@ it('closes an opportunity after discovery without changing any shared proposal a
         ->and($proposal->refresh()->status)->toBe('sent')
         ->and(FollowUp::query()->where('opportunity_id', $opp->id)->whereNull('completed_at')->count())->toBe(0);
     expect(Activity::query()->where('opportunity_id', $opp->id)->where('kind', 'Closure')->sole()->body)->toContain('No longer required');
+    post($url.'/proposals/'.$proposal->id.'/decline', ['reason' => 'Later response'])->assertSessionHasNoErrors();
+    expect($opp->refresh()->stage->name)->toBe('Lost')
+        ->and($proposal->refresh()->status)->toBe('rejected')
+        ->and(FollowUp::query()->where('opportunity_id', $opp->id)->whereNull('completed_at')->count())->toBe(0);
+
+});
+
+it('refuses closure across organisation boundaries', function () {
+    $user = User::factory()->create();
+    $foreign = User::factory()->create();
+    $org = app(OrganizationProvisioning::class)->bootstrap($user, 'Private Studio', 'private-studio');
+    app(OrganizationProvisioning::class)->bootstrap($foreign, 'Foreign Studio', 'foreign-studio');
+    $owner = Membership::query()->where('organization_id', $org->id)->sole();
+    actingAs($user);
+    post('/work/private-studio/sales/leads', ['name' => 'Lou', 'organisation' => 'Academy', 'preferred' => 'email', 'contact' => 'lou@example.com', 'objective' => 'New identity', 'service' => 'identity', 'goal' => 'launch', 'timeframe' => 'soon', 'source' => 'Direct', 'owner_id' => $owner->id])->assertSessionHasNoErrors();
+    $enquiry = Enquiry::query()->sole();
+    actingAs($foreign);
+    post('/work/foreign-studio/sales/leads/e'.$enquiry->id.'/close', ['reason' => 'not_fit'])->assertNotFound();
+    expect($enquiry->refresh()->status)->toBe('new');
 });

@@ -1,0 +1,51 @@
+## What I did
+
+- Updated the actual Sales board and register from the approved raster designs: four compact semantic lanes, first-card expanded opt-in (saved user preferences take precedence), global summary band aligned with the next due enquiry, direct record actions, genuine service and stage icons, and on-demand Lost filtering in List only. Preserved the existing search, bulk actions, CSV, owners, proposal totals, view preferences and source report.
+- Reworked real enquiry detail, including brief, proposal history, contact, decision actions, timeline, next-step fields and Won contract reference. All current actions retain their original routes and authorization.
+- Used the shared native modal and localized date field for new/edit/repeat enquiries and prospect import; retained actual single-text budget/source semantics, duplicate checks, quote scope lock, review and submit behaviour. No fabricated data or integrations.
+- Added explicit reasoned closure to `LeadWorkflow`, `LeadController` and Sales routes. Open enquiries may close without passing through Proposal, store a human-readable reason/note in the activity history and structured reason in the existing audit event, and retire open follow-up. Won cannot close. Reopening is explicit through the existing stage transition; later proposal decline does not silently reopen a closed enquiry, and new proposal preparation/sharing requires reopening. No accepted contract is changed by closure. Existing note and actor data stay scoped to the organization.
+- Changed canonical English/French Sales translations, regenerated dictionaries, added tests for closure and Lost list visibility. The shared BoardCards initial expansion option is opt-in; Delivery default is unchanged.
+
+## Checks
+
+| Check                                     | Command                                                                                                                               | Real final output                                                                                                       |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Whole suite, SQLite synthetic             | `PHPRC=<isolated PHP ini> APP_ENV=testing DB_CONNECTION=sqlite DB_DATABASE=:memory: php -d memory_limit=1G vendor/bin/pest --compact` | `"result":"passed","tests":855,"passed":831,"assertions":19540,"skipped":24`                                            |
+| Focused closure                           | `php vendor/bin/pest Modules/Sales/tests/Feature/SalesPipelineTest.php --compact`                                                     | `"result":"passed","tests":4,"passed":4,"assertions":55`                                                                |
+| TypeScript                                | `npm run types:check`                                                                                                                 | `tsc --noEmit`, exit 0                                                                                                  |
+| PHPStan                                   | `php vendor/bin/phpstan analyse --memory-limit=2G --no-progress`                                                                      | `{"tool":"phpstan","result":"passed","errors":0}`                                                                       |
+| Pint                                      | `php vendor/bin/pint --test`                                                                                                          | `{"tool":"pint","result":"passed"}`                                                                                     |
+| Frontend                                  | `npm run check`                                                                                                                       | `pass: All 1271 files are correctly formatted`; `pass: Found no warnings or lint errors in 536 files`                   |
+| Real frontend build                       | `npm run build`                                                                                                                       | `✓ built in 3.69s`                                                                                                      |
+| Module isolation                          | `php scripts/agent/xmod.php`                                                                                                          | `0 refs`                                                                                                                |
+| Design tokens                             | `python3 scripts/agent/tokenize.py Modules/Sales/resources/css/sales.css`                                                             | `TOTAL {} dry run`                                                                                                      |
+| Translation dictionaries                  | `php scripts/agent/build-translation-catalogues.php --check`                                                                          | `en: 5811 translation keys`; `fr: 5811 translation keys`; `Translation catalogues are consistent.`                      |
+| Board regression                          | `node --test scripts/agent/sales-pipeline-premium.test.mjs`                                                                           | `tests 2, pass 2, fail 0`                                                                                               |
+| Media doctor                              | `php artisan media:doctor`                                                                                                            | `Media storage is healthy.`                                                                                             |
+| Hosted PostgreSQL CI checkpoint           | [Run 51722030067](https://github.com/elcomware/workspace/actions/runs/51722030067)                                                    | Success for checkpoint `58536a206f09641cdb10e90eda72e1243b99f44c`                                                       |
+| Fresh install                             | `php artisan migrate --seed --force`                                                                                                  | Completed on a new isolated SQLite file. No existing database was reset. Hosted PostgreSQL gate required on final head. |
+| PostgreSQL index audit / owner's database | Not run locally                                                                                                                       | No new indexes or migrations; no access to or changes on the owner's database. Hosted exact PostgreSQL gate required.   |
+
+The initial full SQLite run failed only the unrelated deployment subprocess test because the extracted PHP config was not inherited into child processes. Re-running the exact failing file with its CLI ini inherited passed 5 tests, 105 assertions; corrected full run passed as shown.
+
+## Screenshots
+
+Real Laravel frontend screenshots from official PHP 8.4.29 and Chromium 156. Original matrix captured all 100 actual views: Board, List, Lost, open/Won detail, new/edit/repeat/import and close dialog; English/French, light/dark, 1440/1180/390 (dialogs at 1440/390). Zero page errors and viewport overflow. A subsequent final DateField/localized label refinement captured all 50 English views; French repeat runs hit Chromium renderer crashes under shared runtime resource pressure, so the earlier complete matrix is retained, not represented as a complete final rerun. Final targeted French mobile detail verified `27 déc. 2026`, overflow 0. Final compact desktop board: metrics 67.89 px, follow-up 70.5 px, four lanes, overflow 0 and no page errors. Direct synthetic browser close, Lost List visibility and reopen succeeded; Delivery regression confirmed nine cards and zero default expanded.
+
+Gallery: local ignored `storage/agent-review/sales/index.html`; Library evidence supplied to reviewer separately. Final board, actual closed register and final French mobile captures are separate proof files.
+
+## Self-review against the guide
+
+All existing real interactions retained, current theme palette used for stage and service glyphs, only compact summary, no redundant Lost board or title. Consistent dark modal backdrop and native focus trapping from shared component. Existing native service/owner selects remain (current canonical field semantics), data date fields use the locale-aware DateField. Authored synthetic brief text and historical activity strings are not translated as UI. No sample raster identity or value copied into production.
+
+## Data
+
+No migration or seeder changes. Closure stores an activity and uses existing audited stage transitions; structured reason code and previous stage in the audit event, optional internal note in the authorized activity. Retires active opportunity follow-up with closure outcome (no record deletion), clears unconverted enquiry due/action, no changes to accepted proposals/contracts. Synthetic new SQLite file and isolated storage only. No changes to `elcomware` or live data, and no deployment.
+
+## Speed
+
+No added dependencies, indexes, external calls or queues. Board and list use existing authorized projection and filters, global counts use the same loaded data. Explicit closure uses one transaction and scoped update of active follow-up. Existing proposal/role queries retained; no new query per rendered card. No standalone load benchmark added; full suite projection checks retained.
+
+## Questions and gaps
+
+No business questions outstanding. Final exact hosted CI may still be running when this report is committed; reviewer must inspect exact current head and CI, not older passing checkpoint. Shared resource pressure prevented complete final French repeat matrix after last small localized date/label refinement, but targeted final French mobile proof passed, prior full matrix passed, actual final close/reopen and Delivery unchanged demonstrated. No production or main commit/merge.
