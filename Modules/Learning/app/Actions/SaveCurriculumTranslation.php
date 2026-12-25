@@ -45,9 +45,10 @@ final readonly class SaveCurriculumTranslation
                 'locale' => $locale,
             ]);
             $previous = $current?->content;
+            $sourceContent = $locale === $node->source_locale ? null : $source?->content;
             $validated = $content === null ? $previous : $this->teaching->validate($content);
             if ($validated !== null && array_key_exists('native_resources', $validated)) {
-                $validated['native_resources'] = $this->media->resolve($actor, $validated['native_resources'], $previous['native_resources'] ?? []);
+                $validated['native_resources'] = $this->media->resolve($actor, $validated['native_resources'], array_values(array_merge($sourceContent['native_resources'] ?? [], $previous['native_resources'] ?? [])));
             } elseif (isset($previous['native_resources'])) {
                 $validated['native_resources'] = $previous['native_resources'];
             }
@@ -56,7 +57,7 @@ final readonly class SaveCurriculumTranslation
                     $this->authority->invalid('content.cover', 'Choose a cover for a programme or course.');
                 }
                 if ($validated['cover'] !== null) {
-                    $validated['cover'] = $this->media->resolveCover($actor, $validated['cover'], $previous['cover'] ?? null);
+                    $validated['cover'] = $this->media->resolveCover($actor, $validated['cover'], $previous['cover'] ?? null, $sourceContent['cover'] ?? null);
                 }
             } elseif (isset($previous['cover'])) {
                 $validated['cover'] = $previous['cover'];

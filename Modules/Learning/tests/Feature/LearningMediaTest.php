@@ -64,6 +64,9 @@ final class LearningMediaTest extends TestCase
         expect(fn () => $save->handle($org, $actor, $node->id, 'en', 1, 'Lesson', 'Notes', $cover))->toThrow(ValidationException::class);
         $saved = $save->handle($org, $actor, $node->id, 'en', 1, 'Lesson', 'Notes', $content);
         $resource = $saved->content['native_resources'][0];
+        $french = $save->handle($org, $actor, $node->id, 'fr', 0, 'Leçon traduite', 'Notes', $saved->content);
+        expect($french->content['native_resources'][0]['asset_id'])->toBe($resource['asset_id'])->and($french->content['native_resources'][0]['version_id'])->toBe($resource['version_id']);
+
         expect($resource['version_id'])->toBe((int) $version->id)->and($resource['asset_id'])->toBe((int) $version->asset_id);
         $review->handle($org, $actor, $node->id, 'en', 2);
         $release = app(PublishCurriculumRelease::class)->handle($org, $actor, $root->id, ['en'], 0);
@@ -188,6 +191,10 @@ final class LearningMediaTest extends TestCase
                 $root = $node->id;
             }
         }
+        $previewPath = '/work/'.$org->slug.'/learning/nodes/'.$node->id.'/resources/0/preview?locale=en&revision=1';
+        $this->get('/work/'.$org->slug.'/learning/curriculum?root='.$root.'&node='.$node->id)->assertOk()->assertInertia(fn ($p) => $p->where('selected.previewResources.0.url', $previewPath)->where('selected.previewResources.0.kind', 'video'));
+        $this->get($previewPath, ['Range' => 'bytes=0-7'])->assertStatus(206)->assertHeader('Content-Type', 'video/webm');
+        $this->get(str_replace('revision=1', 'revision=2', $previewPath))->assertNotFound();
         $release = app(PublishCurriculumRelease::class)->handle($org, $actor, $root, ['en'], 0);
         $offering = app(CreateLearningOffering::class)->handle($org, $actor, $release->id, $root, 'en', 'self_paced', null, null, null);
         app(OpenLearningOffering::class)->handle($org, $actor, $offering->id);
@@ -195,6 +202,7 @@ final class LearningMediaTest extends TestCase
         $registration = app(RequestLearningRegistration::class)->handle($learner, $offering->public_key);
         $grant = app(DecideLearningRegistration::class)->handle($org, $actor, $registration->id, 'approve', null);
         $base = '/portal/learning/'.$grant->id.'/lessons/'.$node->id.'/resources/';
+        $this->actingAs($learner)->get($previewPath)->assertNotFound();
         $this->actingAs($learner)->get('/portal/learning/'.$grant->id.'?node='.$node->id)->assertOk()
             ->assertInertia(fn ($p) => $p->where('course.selected.nativeResources.0.playback.kind', 'video')->where('course.selected.nativeResources.1.playback.kind', 'audio')->where('course.selected.nativeResources.0.playback.url', $base.'0/play?locale=en'));
         $captions = $base.'0/captions/1?locale=en';

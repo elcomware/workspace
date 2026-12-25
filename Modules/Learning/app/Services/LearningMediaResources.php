@@ -24,7 +24,7 @@ final readonly class LearningMediaResources
         }
         $old = [];
         foreach ($previous as $row) {
-            $old[$row['item_id']] = $row;
+            $old[$row['item_id'].':'.$row['version_id']] = $row;
         }
         $result = [];
         $seen = [];
@@ -39,7 +39,7 @@ final readonly class LearningMediaResources
                 $this->invalid();
             }
             if (isset($row['version_id'])) {
-                $pin = $old[$item] ?? null;
+                $pin = $old[$item.':'.(int) $row['version_id']] ?? null;
                 if ($pin === null || $pin['version_id'] !== (int) $row['version_id'] || (isset($row['asset_id']) && $pin['asset_id'] !== (int) $row['asset_id'])) {
                     $this->invalid();
                 }
@@ -70,11 +70,12 @@ final readonly class LearningMediaResources
 
     /** @param array<string,mixed> $row
      * @param  array<string,mixed>|null  $previous
+     * @param  array<string,mixed>|null  $source
      * @return array<string,mixed>
      */
-    public function resolveCover(Membership $actor, array $row, ?array $previous): array
+    public function resolveCover(Membership $actor, array $row, ?array $previous, ?array $source = null): array
     {
-        $resolved = $this->resolve($actor, [$row], $previous === null ? [] : [$previous])[0];
+        $resolved = $this->resolve($actor, [$row], array_values(array_filter([$source, $previous])))[0];
         $asset = $this->assets->find($actor->organization_id, [$resolved['asset_id']])[$resolved['asset_id']] ?? null;
         if (! CourseCovers::valid($asset)) {
             $this->invalid();

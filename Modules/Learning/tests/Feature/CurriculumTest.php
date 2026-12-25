@@ -14,6 +14,7 @@ use Modules\Learning\Actions\CreateCurriculumNode;
 use Modules\Learning\Actions\PublishCurriculumRelease;
 use Modules\Learning\Actions\ReviewCurriculumTranslation;
 use Modules\Learning\Actions\SaveCurriculumTranslation;
+use Modules\Learning\Services\CurriculumWorkspace;
 use Tests\TestCase;
 
 uses(TestCase::class, RefreshDatabase::class);
@@ -63,6 +64,37 @@ it('shares a stable curriculum node across authored locales and freezes reviewed
         ->and(DB::table('learning_curriculum_translations')->where('node_id', $lesson->id)->where('locale', 'fr')->value('state'))->toBe('needs_review');
     expect(fn () => $publish->handle($org, $actor, $programme->id, ['en', 'fr'], 1))->toThrow(ValidationException::class);
     expect(fn () => $save->handle($org, $actor, $lesson->id, 'en', 1, 'Stale', 'Notes'))->toThrow(ValidationException::class);
+});
+
+it('freezes authored framework, duration and competency tags with the reviewed lesson', function (): void {
+    [$org, $actor] = learningFixture('learning-metadata');
+    $create = app(CreateCurriculumNode::class);
+    $save = app(SaveCurriculumTranslation::class);
+    $review = app(ReviewCurriculumTranslation::class);
+    $parent = null;
+    foreach (['course', 'module', 'unit', 'lesson'] as $kind) {
+        $node = $create->handle($org, $actor, $parent, $kind, 'en');
+        $content = ['format' => 'plain', 'outcomes' => [], 'activities' => [], 'resources' => []];
+        if ($kind === 'lesson') {
+            $content['settings'] = ['framework' => 'test_teach_test', 'duration_minutes' => 25, 'competencies' => ['Information literacy', 'Source evaluation']];
+        }
+        $row = $save->handle($org, $actor, $node->id, 'en', 0, $kind, 'Notes', $content);
+        $review->handle($org, $actor, $node->id, 'en', $row->revision);
+        $parent = $node->id;
+        if ($kind === 'course') {
+            $root = $node->id;
+        }
+    }
+    $release = app(PublishCurriculumRelease::class)->handle($org, $actor, $root, ['en'], 0);
+    expect($release->snapshot[3]['translations']['en']['content']['settings'])->toBe($content['settings']);
+    $bad = $content;
+    $bad['settings']['framework'] = 'unrecognized';
+    expect(fn () => $save->handle($org, $actor, $node->id, 'en', 1, 'Lesson', 'Notes', $bad))->toThrow(ValidationException::class);
+    $bad = $content;
+    $bad['settings']['duration_minutes'] = 1000;
+    expect(fn () => $save->handle($org, $actor, $node->id, 'en', 1, 'Lesson', 'Notes', $bad))->toThrow(ValidationException::class);
+    $workspace = app(CurriculumWorkspace::class)->selection($org, $root, $node->id, 'en');
+    expect($workspace['selected']['translation']['content']['settings']['duration_minutes'])->toBe(25)->and($workspace['selected']['translation']['content']['settings']['competencies'][0])->toBe('Information literacy');
 });
 
 it('refuses invalid hierarchy and foreign parent identifiers before creating a node', function (): void {
