@@ -18,8 +18,8 @@ final class OrderRegister
             ->join('accounts as a', fn ($join) => $join->on('a.id', 'o.account_id')->on('a.organization_id', 'o.organization_id'))
             ->join('sales_order_lines as l', fn ($join) => $join->on('l.sales_order_id', 'o.id')->on('l.organization_id', 'o.organization_id'))
             ->where('o.organization_id', $org)
-            ->selectRaw('o.id as id, o.reference as reference, a.name as account_name, l.title_en as offer_name, l.title_fr as offer_fr, o.status as status, o.currency as currency, o.created_at as created');
-        $page = TableQuery::page($index, ['reference', 'account_name', 'offer_name', 'status', 'currency', 'created'], ['status', 'currency'], 'created desc, id desc', ['offer_fr'], batchFacets: true);
+            ->selectRaw('o.id as id, o.reference as reference, a.name as account_name, l.title_en as offer_name, l.title_fr as offer_fr, o.status as status, o.origin as origin, o.currency as currency, o.created_at as created');
+        $page = TableQuery::page($index, ['reference', 'account_name', 'offer_name', 'status', 'origin', 'currency', 'created'], ['status', 'origin', 'currency'], 'created desc, id desc', ['offer_fr'], batchFacets: true);
         $orders = SalesOrder::query()->where('organization_id', $org)->with(['account', 'line'])->whereIn('id', $page['ids'])->get()->keyBy('id');
         $rows = [];
         foreach ($page['ids'] as $id) {
@@ -47,7 +47,7 @@ final class OrderRegister
         return [
             'id' => $order->id, 'reference' => $order->reference, 'account_name' => $order->account->name ?? '',
             'offer_name' => $line->title_en ?? '', 'offer_fr' => $line->title_fr ?? '',
-            'status' => $order->status, 'currency' => $order->currency, 'minor_units' => $order->minor_units,
+            'status' => $order->status, 'origin' => $order->origin, 'currency' => $order->currency, 'minor_units' => $order->minor_units,
             'total' => $order->total, 'created' => $order->created_at->toIso8601String(),
         ];
     }
@@ -65,7 +65,7 @@ final class OrderRegister
             'scope_en' => $line->scope_en, 'scope_fr' => $line->scope_fr,
             'source_request' => FixedRequestOrderSource::backlink($order),
             'confirmed_at' => $order->confirmed_at?->toIso8601String(), 'accepted_at' => $order->accepted_at?->toIso8601String(),
-            'buyer_accepted_on' => $order->buyer_accepted_on?->toDateString(), 'acceptance_reference' => $order->acceptance_reference,
+            'buyer_accepted_on' => $order->buyer_accepted_on?->toDateString(), 'acceptance_reference' => $order->origin === 'fixed_request' ? $order->acceptance_reference : null,
             'cancelled_at' => $order->cancelled_at?->toIso8601String(), 'cancellation_reason' => $order->cancellation_reason,
         ];
     }

@@ -6,6 +6,7 @@ use App\Contracts\Calendar\AccountingYearEvidence;
 use App\Contracts\Finance\BillingLedger;
 use App\Contracts\Finance\ClientInvoices;
 use App\Contracts\Finance\EntityMonetaryEvidence;
+use App\Contracts\Finance\OrderAccessHolds;
 use App\Contracts\Finance\OrderBilling;
 use App\Contracts\Finance\ProjectExpenses;
 use App\Contracts\Finance\Receivables;
@@ -19,6 +20,7 @@ use Modules\Finance\Services\Contracts\FinanceAccountingYearEvidence;
 use Modules\Finance\Services\Contracts\FinanceBillingLedger;
 use Modules\Finance\Services\Contracts\FinanceMediaSpace;
 use Modules\Finance\Services\Contracts\FinanceMonetaryEvidence;
+use Modules\Finance\Services\Contracts\FinanceOrderAccessHolds;
 use Modules\Finance\Services\Contracts\FinanceOrderBilling;
 use Modules\Finance\Services\Contracts\FinanceReceivables;
 use Modules\Finance\Services\Contracts\IssuedClientInvoices;
@@ -34,6 +36,7 @@ class FinanceServiceProvider extends ModuleServiceProvider
         ProjectExpenses::class => PostedProjectExpenses::class,
         Receivables::class => FinanceReceivables::class,
         BillingLedger::class => FinanceBillingLedger::class,
+        OrderAccessHolds::class => FinanceOrderAccessHolds::class,
         OrderBilling::class => FinanceOrderBilling::class,
         ReceivingInstructions::class => ApprovedReceivingInstructions::class,
     ];
