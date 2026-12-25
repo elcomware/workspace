@@ -31,7 +31,12 @@ export default function OfferPage({
     contact,
     offer,
     fixedRequest,
-}: SitePageProps & { offer: Offer; fixedRequest?: FixedRequestReview | null }) {
+    purchaseReviewUrl,
+}: SitePageProps & {
+    offer: Offer;
+    fixedRequest?: FixedRequestReview | null;
+    purchaseReviewUrl?: string | null;
+}) {
     const { t } = useT();
     const category = offer.category ? productCategories[offer.category] : null;
     const sections = [
@@ -111,7 +116,24 @@ export default function OfferPage({
                         <h1 id="pc-offer-title">{offer.title}</h1>
                         {offer.summary && <p>{offer.summary}</p>}
                         <div className="pc-detail-request">
-                            {fixedRequest ? (
+                            {purchaseReviewUrl ? (
+                                <>
+                                    <div className="pc-price">
+                                        <strong>
+                                            {t('Reviewed purchase terms')}
+                                        </strong>
+                                    </div>
+                                    <p>
+                                        {t(
+                                            'Review the exact price and conditions before accepting an order.',
+                                        )}
+                                    </p>
+                                    <a className="btn" href={purchaseReviewUrl}>
+                                        {t('Review purchase terms')}{' '}
+                                        <Glyph name="arrow" size={18} />
+                                    </a>
+                                </>
+                            ) : fixedRequest ? (
                                 <>
                                     <div className="pc-price">
                                         <small>{t('Reviewed total')}</small>

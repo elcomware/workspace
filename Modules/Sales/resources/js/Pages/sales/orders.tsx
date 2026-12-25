@@ -1,4 +1,4 @@
-import { Head, router, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import {
     Check,
@@ -50,6 +50,7 @@ type Detail = Row & {
     accepted_at: string | null;
     buyer_accepted_on: string | null;
     acceptance_reference: string | null;
+    source_request?: { enquiry_id: number; lead_key: string } | null;
     cancelled_at: string | null;
     cancellation_reason: string | null;
 };
@@ -322,6 +323,18 @@ function OrderDetail({
                     <p>
                         {order.account_name} · {t(originLabel(order.origin))}
                     </p>
+                    {order.source_request && (
+                        <Link
+                            className="v-button v-secondary v-size-sm"
+                            href={
+                                base.replace(/\/orders$/, '') +
+                                '?open=' +
+                                order.source_request.lead_key
+                            }
+                        >
+                            {t('View source request')}
+                        </Link>
+                    )}
                 </div>
                 <dl className="sales-order-values">
                     <div>

@@ -21,7 +21,7 @@ export function Health({
     const formatter = useFormat();
     const { t } = useT();
     const categories: [string, number][] = [
-        ['Service revenue', s.revenue],
+        ['Operating revenue', s.revenue],
         ['Direct costs', s.movement.direct],
         [
             'Operating expenses',

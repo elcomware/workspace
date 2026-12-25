@@ -29,6 +29,7 @@ final class LedgerChart
         'equipment' => ['Equipment at cost', 'asset'],
         'depreciation' => ['Accumulated depreciation', 'asset'],
         'vendor' => ['Supplier balances', 'liability'],
+        'vat_collected' => ['VAT collected', 'liability'],
         'equipmentVendor' => ['Equipment payable', 'liability'],
         'wages' => ['Net salaries payable', 'liability'],
         'provisions' => ['Payroll deductions and provisions', 'liability'],
@@ -36,7 +37,7 @@ final class LedgerChart
         'longLoan' => ['Long-term loans', 'liability'],
         'capital' => ['Contributed capital', 'equity'],
         'drawings' => ['Distributions', 'liability'],
-        'sales' => ['Service revenue', 'income'],
+        'sales' => ['Operating revenue', 'income'],
         'direct' => ['Direct delivery costs', 'expense'],
         'payroll' => ['Staff costs', 'expense'],
         'overhead' => ['Operating expenses', 'expense'],
@@ -45,7 +46,7 @@ final class LedgerChart
         'tax' => ['Income tax expense', 'expense'],
     ];
 
-    private const array CREDIT_NORMAL = ['depreciation', 'vendor', 'equipmentVendor', 'wages', 'provisions', 'shortLoan', 'longLoan', 'capital', 'sales', 'drawings'];
+    private const array CREDIT_NORMAL = ['depreciation', 'vendor', 'vat_collected', 'equipmentVendor', 'wages', 'provisions', 'shortLoan', 'longLoan', 'capital', 'sales', 'drawings'];
 
     /** @var list<array{0: string, 1: string, 2: string, 3: string}> [label, debit key, credit key, cash-flow group] */
     public const array JOURNAL_TYPES = [

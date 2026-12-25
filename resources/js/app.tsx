@@ -27,7 +27,9 @@ function shell(name: string) {
         name.startsWith('site/') ||
         name === 'portal/home' ||
         name === 'portal/invitation' ||
-        name === 'portal/project'
+        name === 'portal/project' ||
+        name === 'portal/commerce-review' ||
+        name === 'portal/commerce-orders'
     )
         return 'none';
     if (name.startsWith('auth/')) return 'auth';

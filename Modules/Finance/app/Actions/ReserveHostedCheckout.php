@@ -8,7 +8,7 @@ use App\Contracts\Commerce\CheckoutContext;
 use App\Contracts\Commerce\CheckoutMinorUnits;
 use App\Contracts\Commerce\CheckoutRequest;
 use App\Contracts\Commerce\CheckoutUnavailable;
-use App\Contracts\Commerce\HostedCheckout;
+use App\Contracts\Commerce\HostedCheckoutResolver;
 use App\Contracts\Finance\OrderBilling;
 use App\Contracts\Finance\OrderBillingSnapshot;
 use App\Contracts\Sales\AcceptedOrders;
@@ -27,7 +27,7 @@ final class ReserveHostedCheckout
         private readonly AuditTrail $audit,
         private readonly AcceptedOrders $orders,
         private readonly OrderBilling $billing,
-        private readonly HostedCheckout $checkout,
+        private readonly HostedCheckoutResolver $checkouts,
     ) {}
 
     public function handle(Organization $organization, Membership $actor, int $orderId): HostedCheckoutReservation
@@ -59,7 +59,7 @@ final class ReserveHostedCheckout
             } catch (InvalidArgumentException) {
                 throw self::unavailable();
             }
-            $context = $this->checkout->contextForCurrency($order->currency);
+            $context = $this->checkouts->selected()->contextForCurrency($order->currency);
             if ($context === null || ! self::validContext($context)) {
                 throw self::unavailable();
             }

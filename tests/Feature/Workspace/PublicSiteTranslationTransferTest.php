@@ -33,8 +33,12 @@ it('uses the explicit public route language and sends only its public interface 
         ->assertJsonPath('props.translations.Helping people', 'Aider chacun à')
         ->assertJsonPath('props.translations.View :role and apply', 'Voir le poste :role et postuler')
         ->assertJsonPath('props.translations.Privacy & cookies', 'Confidentialité et cookies')
+        ->assertJsonPath('props.translations.Reviewed purchase terms', 'Conditions validées')
+        ->assertJsonPath('props.translations.Review purchase terms', 'Voir les conditions')
+        ->assertJsonMissingPath('props.translations.Accept order')
         ->assertJsonMissingPath('props.translations.Trial balance');
-    expect($public->json('props.translations'))->toHaveCount(770)
+    expect($public->json('props.translations'))->toHaveCount(773)->not->toHaveKey('Payment is unavailable. No charge will be made.')
+        ->and($public->json('props.translations')['Review the exact price and conditions before accepting an order.'])->toBe('Vérifiez le prix et les conditions avant d’accepter la commande.')
         ->and($public->json('props.translations')['Attach this plan to my brief'])->toBe('Joindre ce plan à ma demande')
         ->and($public->json('props.translations')['Please shorten your answers.'])->toBe('Raccourcissez vos réponses.');
     $key = collect($public->json('onceProps', []))->search(fn ($meta) => $meta['prop'] === 'translations');
@@ -46,7 +50,11 @@ it('uses the explicit public route language and sends only its public interface 
         ->assertJsonPath('props.locale', 'en')
         ->assertJsonPath('props.translations.Dark theme', 'Dark theme')
         ->assertJsonPath('props.translations.Free tools & templates', 'Free tools & templates')
+        ->assertJsonPath('props.translations.Reviewed purchase terms', 'Reviewed purchase terms')
+        ->assertJsonPath('props.translations.Review purchase terms', 'Review purchase terms')
+        ->assertJsonMissingPath('props.translations.Accept order')
         ->assertJsonMissingPath('props.translations.Trial balance');
+    expect($english->json('props.translations')['Review the exact price and conditions before accepting an order.'])->toBe('Review the exact price and conditions before accepting an order.');
     $englishKey = collect($english->json('onceProps', []))->search(fn ($meta) => $meta['prop'] === 'translations');
     expect($englishKey)->toBeString()->not->toBe($key);
 
@@ -108,7 +116,7 @@ REGEX, $source, $matches, PREG_SET_ORDER);
         }
     }
     $keys = array_values(array_unique($keys));
-    expect($keys)->toHaveCount(77);
+    expect($keys)->toHaveCount(80);
     foreach (['en', 'fr'] as $locale) {
         expect(array_diff($keys, array_keys(PublicSiteTranslations::forLocale($locale))))->toBe([]);
     }

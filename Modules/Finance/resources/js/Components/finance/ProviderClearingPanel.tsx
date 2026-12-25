@@ -8,6 +8,7 @@ import { Panel } from '@/components/design-system/Panel';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import '@Modules/Finance/resources/css/receiving-instructions.css';
+import '@Modules/Finance/resources/css/provider-clearing.css';
 
 type Account = { id: number; code: string; name: string };
 type Reviewer = { id: number; name: string };
@@ -268,7 +269,7 @@ export function ProviderClearingPanel({
                             </p>
                         )}
                         {page.rows.length ? (
-                            <ul className="fw-list receiving-list">
+                            <ul className="fw-list provider-clearing-list">
                                 {page.rows.map((row) => (
                                     <li key={row.id}>
                                         <div>
@@ -281,6 +282,8 @@ export function ProviderClearingPanel({
                                                 {row.currency} · {t('Version')}{' '}
                                                 {row.version}
                                             </p>
+                                        </div>
+                                        <div>
                                             <p>
                                                 {t('Clearing account')}:{' '}
                                                 {accountText(row.clearing)}
@@ -289,6 +292,8 @@ export function ProviderClearingPanel({
                                                 {t('Receivable account')}:{' '}
                                                 {accountText(row.receivable)}
                                             </p>
+                                        </div>
+                                        <div>
                                             <small>
                                                 {t('Independent reviewer')}:{' '}
                                                 {row.reviewerName || '—'}
@@ -314,6 +319,16 @@ export function ProviderClearingPanel({
                                             >
                                                 {t(statusText[row.status])}
                                             </span>
+                                            {(row.revokedAt ||
+                                                row.decidedAt) && (
+                                                <small>
+                                                    {f.dateTime(
+                                                        row.revokedAt ??
+                                                            row.decidedAt ??
+                                                            '',
+                                                    )}
+                                                </small>
+                                            )}
                                             {row.canReview && (
                                                 <Button
                                                     variant="primary"

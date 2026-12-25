@@ -4,6 +4,7 @@ namespace Modules\Finance\Services\Contracts;
 
 use App\Contracts\Finance\BillingLedger;
 use App\Contracts\Finance\BillingMovement;
+use Illuminate\Support\Facades\DB;
 use Modules\Finance\Models\Allocation;
 use Modules\Finance\Models\Invoice;
 use Modules\Finance\Models\Payment;
@@ -17,8 +18,10 @@ final class FinanceBillingLedger implements BillingLedger
         $movements = [];
         $invoices = Invoice::query()->where('organization_id', $organizationId)->whereNotIn('status', ['draft', 'void', 'cancelled'])->with(['lines', 'allocations'])->get();
         $payments = Payment::query()->where('organization_id', $organizationId)->pluck('paid_on', 'id');
+        $orderAmounts = DB::table('order_invoice_bindings as b')->join('issued_invoice_tax_snapshots as f', fn ($j) => $j->on('f.organization_id', '=', 'b.organization_id')->on('f.invoice_id', '=', 'b.invoice_id'))
+            ->where('b.organization_id', $organizationId)->pluck('f.gross', 'f.invoice_id');
         foreach ($invoices as $invoice) {
-            $movements[] = new BillingMovement($invoice->issued_on->toDateString(), 'invoice', $invoice->project_id, BillingBook::total($invoice));
+            $movements[] = new BillingMovement($invoice->issued_on->toDateString(), 'invoice', $invoice->project_id, $orderAmounts->has($invoice->id) ? (float) $orderAmounts[$invoice->id] : BillingBook::total($invoice));
             foreach ($invoice->allocations as $allocation) {
                 /** @var Allocation $allocation */
                 $paid = $payments->get($allocation->payment_id);
