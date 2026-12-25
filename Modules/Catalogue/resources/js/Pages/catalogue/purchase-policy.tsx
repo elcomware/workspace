@@ -1,8 +1,17 @@
+import { useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
 import { ArrowLeft, Check, Settings } from 'lucide-react';
 import { Button } from '@/components/design-system/Button';
 import { Panel } from '@/components/design-system/Panel';
 import { Combobox } from '@/components/design-system/Controls';
+import { DateField } from '@/components/design-system/DateField';
+import { CmsLocalePicker } from '@/components/design-system/CmsLocalePicker';
+import {
+    CMS_LANGUAGES,
+    CMS_LANGUAGE_NAMES,
+} from '@/components/design-system/cms-locales';
+import { HelpTip } from '@/components/design-system/HelpTip';
+import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import '@Modules/Catalogue/resources/css/offers-premium.css';
 
@@ -19,7 +28,12 @@ type Props = {
     offer: { id: number; name: string; published: boolean };
     latest: Policy | null;
     approved: Policy | null;
-    entities: { id: number; name: string; currency: string }[];
+    entities: {
+        id: number;
+        name: string;
+        currency: string;
+        minorUnits: number | null;
+    }[];
 };
 
 const defaults = {
@@ -54,7 +68,11 @@ export default function PurchasePolicy({
     approved,
     entities,
 }: Props) {
-    const { t } = useT();
+    const { t, locale } = useT();
+    const f = useFormat();
+    const [editingLanguage, setEditingLanguage] = useState<'en' | 'fr'>(
+        locale.startsWith('fr') ? 'fr' : 'en',
+    );
     const base = `/work/${organization.slug}/catalogue`;
     const target = `${base}/offers/${offer.id}/purchase-policy`;
     const values = Object.fromEntries(
@@ -77,17 +95,48 @@ export default function PurchasePolicy({
         type = 'text',
         multiline = false,
     ) => (
-        <label className="offer-policy-field">
-            <span>{t(label)}</span>
-            {multiline ? (
+        <div className="offer-policy-field">
+            <span className="offer-panel-title">
+                {t(label)}
+                {key === 'tax_policy' && (
+                    <HelpTip
+                        label={t(label)}
+                        ariaLabel={t('Tax policy reference')}
+                    >
+                        {t(
+                            'Use the effective, accountant-approved tax policy. Do not estimate a rate.',
+                        )}
+                    </HelpTip>
+                )}
+                {key === 'minor_units' && (
+                    <HelpTip
+                        label={t(label)}
+                        ariaLabel={t('Currency decimals')}
+                    >
+                        {t(
+                            'Precision follows the chosen legal entity currency.',
+                        )}
+                    </HelpTip>
+                )}
+            </span>
+            {type === 'date' ? (
+                <DateField
+                    label={t(label)}
+                    value={terms[key]}
+                    onChange={(value) => set(key, value)}
+                />
+            ) : multiline ? (
                 <textarea
+                    aria-label={t(label)}
                     rows={3}
                     value={terms[key]}
                     onChange={(e) => set(key, e.target.value)}
                 />
             ) : (
                 <input
+                    aria-label={t(label)}
                     type={type}
+                    readOnly={key === 'currency' || key === 'minor_units'}
                     value={terms[key]}
                     inputMode={
                         key === 'net' || key === 'tax_rate'
@@ -98,7 +147,7 @@ export default function PurchasePolicy({
                 />
             )}
             {error(key) && <small role="alert">{error(key)}</small>}
-        </label>
+        </div>
     );
     const modeLabel = (mode: string) =>
         t(
@@ -256,9 +305,11 @@ export default function PurchasePolicy({
                                                 currency:
                                                     entity?.currency ?? '',
                                                 minor_units:
-                                                    entity?.currency === 'XOF'
-                                                        ? '0'
-                                                        : '',
+                                                    entity?.minorUnits == null
+                                                        ? ''
+                                                        : String(
+                                                              entity.minorUnits,
+                                                          ),
                                             });
                                         }}
                                     />
@@ -292,27 +343,45 @@ export default function PurchasePolicy({
                                         'Effective to',
                                         'date',
                                     )}
+                                </div>
+                                <div className="offer-policy-field">
+                                    <CmsLocalePicker
+                                        value={editingLanguage}
+                                        onChange={setEditingLanguage}
+                                        locales={CMS_LANGUAGES.map((code) => ({
+                                            code,
+                                            label: t(CMS_LANGUAGE_NAMES[code]),
+                                            status:
+                                                terms[`scope_${code}`].trim() &&
+                                                terms[`terms_${code}`].trim()
+                                                    ? 'draft'
+                                                    : 'missing',
+                                        }))}
+                                        showSummary
+                                        progress={{
+                                            completed: CMS_LANGUAGES.filter(
+                                                (code) =>
+                                                    terms[
+                                                        `scope_${code}`
+                                                    ].trim() &&
+                                                    terms[
+                                                        `terms_${code}`
+                                                    ].trim(),
+                                            ).length,
+                                            total: CMS_LANGUAGES.length,
+                                        }}
+                                    />
+                                </div>
+                                <div className="offer-policy-fields">
                                     {field(
-                                        'scope_en',
-                                        'Scope (English)',
+                                        `scope_${editingLanguage}`,
+                                        'Scope',
                                         'text',
                                         true,
                                     )}
                                     {field(
-                                        'scope_fr',
-                                        'Scope (French)',
-                                        'text',
-                                        true,
-                                    )}
-                                    {field(
-                                        'terms_en',
-                                        'Terms (English)',
-                                        'text',
-                                        true,
-                                    )}
-                                    {field(
-                                        'terms_fr',
-                                        'Terms (French)',
+                                        `terms_${editingLanguage}`,
+                                        'Terms',
                                         'text',
                                         true,
                                     )}
@@ -349,8 +418,12 @@ export default function PurchasePolicy({
                     </p>
                     {approved?.mode === 'fixed_request' && (
                         <p>
-                            {t('Approved total')}: {approved.terms.total}{' '}
-                            {approved.terms.currency}
+                            {t('Approved total')}:{' '}
+                            {f.money(
+                                String(approved.terms.total),
+                                String(approved.terms.currency),
+                                Number(approved.terms.minor_units),
+                            )}
                         </p>
                     )}
                     {!offer.published && (

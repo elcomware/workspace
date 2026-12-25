@@ -36,8 +36,18 @@ final class SavePurchasePolicyDraft
             if ($latest?->id !== $expectedLatest) {
                 throw ValidationException::withMessages(['revision' => __('Purchase policy changed. Review the latest version.')]);
             }
-            if (isset($terms['seller_id']) && $this->entities->find($organization->id, (int) $terms['seller_id']) === null) {
-                throw ValidationException::withMessages(['seller_id' => __('Choose a legal entity in this organisation.')]);
+            if (isset($terms['seller_id'])) {
+                $entity = $this->entities->find($organization->id, (int) $terms['seller_id']);
+                if ($entity === null || $entity->status !== 'active') {
+                    throw ValidationException::withMessages(['seller_id' => __('Choose a legal entity in this organisation.')]);
+                }
+                $scale = PurchasePolicyTerms::currencyScale($entity->currency);
+                if ($scale === null || (isset($terms['currency']) && $terms['currency'] !== $entity->currency)
+                    || (isset($terms['minor_units']) && (int) $terms['minor_units'] !== $scale)) {
+                    throw ValidationException::withMessages(['currency' => __('Check the amount, tax rate and currency precision.')]);
+                }
+                $terms['currency'] = $entity->currency;
+                $terms['minor_units'] = $scale;
             }
             if (isset($terms['asset_id'])) {
                 $asset = $this->media->find($organization->id, [(int) $terms['asset_id']])[(int) $terms['asset_id']] ?? null;

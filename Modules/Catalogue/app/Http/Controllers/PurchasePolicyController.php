@@ -33,7 +33,7 @@ final class PurchasePolicyController
             'offer' => ['id' => $offer->id, 'name' => $offer->name, 'published' => $hash !== null],
             'latest' => $latest === null ? null : ['id' => $latest->id, 'status' => $latest->status, 'terms' => $latest->terms, 'current' => $latest->publication_hash === $hash],
             'approved' => $approved === null ? null : ['id' => $approved->id, 'mode' => $approved->mode->value, 'terms' => $approved->terms, 'current' => $hash !== null && $approved->publication_hash === $hash],
-            'entities' => array_values(array_map(static fn ($entity): array => ['id' => $entity->id, 'name' => $entity->name, 'currency' => $entity->currency],
+            'entities' => array_values(array_map(static fn ($entity): array => ['id' => $entity->id, 'name' => $entity->name, 'currency' => $entity->currency, 'minorUnits' => PurchasePolicyTerms::currencyScale($entity->currency)],
                 array_filter($entities->forOrganization($organization->id), static fn ($entity): bool => $entity->status === 'active'))),
         ]);
     }

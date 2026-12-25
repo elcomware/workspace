@@ -20,6 +20,7 @@
     "Offer content": "Offer content",
     "Offer preview": "Offer preview",
     "Output format": "Output format",
+    "Precision follows the chosen legal entity currency.": "Precision follows the chosen legal entity currency.",
     "Premium access": "Premium access",
     "Preview the catalogue content. Open the live offer to see its website layout.": "Preview the catalogue content. Open the live offer to see its website layout.",
     "Price before tax": "Price before tax",
@@ -37,8 +38,10 @@
     "Software download": "Software download",
     "Tax policy reference": "Tax policy reference",
     "Template download": "Template download",
+    "Terms": "Terms",
     "Terms (English)": "Terms (English)",
     "Terms (French)": "Terms (French)",
     "Terms version": "Terms version",
-    "This public offer code is already reserved.": "This public offer code is already reserved."
+    "This public offer code is already reserved.": "This public offer code is already reserved.",
+    "Use the effective, accountant-approved tax policy. Do not estimate a rate.": "Use the effective, accountant-approved tax policy. Do not estimate a rate."
 }

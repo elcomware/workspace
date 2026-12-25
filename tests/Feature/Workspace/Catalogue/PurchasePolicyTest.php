@@ -15,6 +15,7 @@ use Modules\Catalogue\Actions\SavePurchasePolicyDraft;
 use Modules\Catalogue\Actions\ToggleOfferStatus;
 use Modules\Catalogue\Models\Offer;
 use Modules\Catalogue\Models\OfferPurchasePolicy;
+use Modules\Catalogue\Services\PurchasePolicyTerms;
 
 /** @return array{Organization,Membership,Offer,array<string,mixed>} */
 function commercePolicyFixture(string $slug): array
@@ -109,4 +110,16 @@ it('exposes policy editing only to authorized tenant staff and keeps public webs
     expect(OfferPurchasePolicy::query()->where('status', 'approved')->count())->toBe(1);
     config(['app.public_site_organization' => $org->slug]);
     $this->getJson('/api/public')->assertOk()->assertJsonMissingPath('entries.0.terms');
+});
+
+it('derives currency precision from the legal entity and rejects mismatches', function () {
+    [$org, $actor, $offer, $terms] = commercePolicyFixture('commerce-precision');
+    $save = app(SavePurchasePolicyDraft::class);
+    expect(fn () => $save->handle($org, $actor, $offer, [...$terms, 'minor_units' => 2], null))->toThrow(ValidationException::class);
+    expect(fn () => $save->handle($org, $actor, $offer, [...$terms, 'currency' => 'EUR'], null))->toThrow(ValidationException::class);
+    $draft = $save->handle($org, $actor, $offer, [...$terms, 'currency' => null, 'minor_units' => null], null);
+    expect($draft->terms['currency'])->toBe('XOF')->and($draft->terms['minor_units'])->toBe(0);
+    expect(PurchasePolicyTerms::currencyScale('EUR'))->toBe(2)
+        ->and(PurchasePolicyTerms::currencyScale('KWD'))->toBe(3)
+        ->and(PurchasePolicyTerms::currencyScale('ZZZ'))->toBeNull();
 });

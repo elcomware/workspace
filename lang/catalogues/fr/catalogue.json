@@ -20,6 +20,7 @@
     "Offer content": "Contenu de l’offre",
     "Offer preview": "Aperçu de l’offre",
     "Output format": "Format de sortie",
+    "Precision follows the chosen legal entity currency.": "Les décimales suivent la devise de l’entité choisie.",
     "Premium access": "Accès premium",
     "Preview the catalogue content. Open the live offer to see its website layout.": "Aperçu du catalogue. Ouvrez l’offre publiée pour voir sa mise en page.",
     "Price before tax": "Prix hors taxes",
@@ -37,8 +38,10 @@
     "Software download": "Télécharger le logiciel",
     "Tax policy reference": "Référence fiscale",
     "Template download": "Télécharger le modèle",
+    "Terms": "Conditions",
     "Terms (English)": "Conditions (anglais)",
     "Terms (French)": "Conditions (français)",
     "Terms version": "Version des conditions",
-    "This public offer code is already reserved.": "Ce code d’offre est déjà réservé."
+    "This public offer code is already reserved.": "Ce code d’offre est déjà réservé.",
+    "Use the effective, accountant-approved tax policy. Do not estimate a rate.": "Utilisez la règle fiscale en vigueur validée par la comptabilité. Ne supposez pas de taux."
 }

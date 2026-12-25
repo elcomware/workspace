@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Catalogue\Models\Offer;
+use NumberFormatter;
+use ResourceBundle;
 
 /** Normalize only explicitly supplied values. The web starting price never supplies checkout price. */
 final class PurchasePolicyTerms
@@ -78,7 +80,7 @@ final class PurchasePolicyTerms
         $net = (string) $terms['net'];
         $rate = (string) $terms['tax_rate'];
         if (! is_numeric($net) || ! is_numeric($rate) || bccomp($net, bcadd($net, '0', $scale), 4) !== 0 || bccomp($rate, '100', 4) > 0
-            || ($terms['currency'] === 'XOF' && $scale !== 0)) {
+            || self::currencyScale((string) $terms['currency']) !== $scale) {
             throw ValidationException::withMessages(['net' => __('Check the amount, tax rate and currency precision.')]);
         }
         // Explicit scale; half-up rounding of non-negative tax. No floats or hidden tax defaults.
@@ -100,6 +102,26 @@ final class PurchasePolicyTerms
         $terms['total'] = bcadd($total, '0', 4);
 
         return $terms;
+    }
+
+    /** ISO currency precision comes from the installed ICU data, not a manager-entered number. */
+    public static function currencyScale(string $currency): ?int
+    {
+        if (! class_exists(NumberFormatter::class) || ! class_exists(ResourceBundle::class)) {
+            return null;
+        }
+        $bundle = ResourceBundle::create('en', 'ICUDATA-curr');
+        $currencies = $bundle?->get('Currencies');
+        if (! $currencies instanceof ResourceBundle || $currencies->get($currency) === null) {
+            return null;
+        }
+        $formatter = new NumberFormatter('en', NumberFormatter::CURRENCY);
+        if (! $formatter->setTextAttribute(NumberFormatter::CURRENCY_CODE, $currency)) {
+            return null;
+        }
+        $digits = $formatter->getAttribute(NumberFormatter::FRACTION_DIGITS);
+
+        return $digits >= 0 && $digits <= 4 ? $digits : null;
     }
 
     /** Canonical content digest; republishing even identical copy requires a new approval. */
