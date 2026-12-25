@@ -1,8 +1,11 @@
+import { CmsLocalePicker } from '@/components/design-system/CmsLocalePicker';
+import { SplitPane } from '@/components/design-system/SplitPane';
+import { TabList } from '@/components/design-system/TabList';
 import { Button } from '@/components/design-system/Button';
 import { Combobox } from '@/components/design-system/Controls';
 import { MediaField } from '@/components/design-system/MediaPicker';
 import { useT } from '@/lib/i18n';
-import { router, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import {
     ArrowDown,
     ArrowUp,
@@ -49,7 +52,11 @@ import { Slider } from '@/components/design-system/Slider';
 import type { Entry } from '@/components/design-system/cmsModel';
 import type { Props } from '../../types';
 import { PageCanvas, type Device } from './page-canvas';
-import { downloadPath, downloads, isPageDownloadAddress } from './site-downloads';
+import {
+    downloadPath,
+    downloads,
+    isPageDownloadAddress,
+} from './site-downloads';
 import { SectionIconPicker } from './SectionIconPicker';
 import {
     block,
@@ -131,6 +138,12 @@ const tools = {
     feature: { name: 'Image and text', icon: Image },
     callout: { name: 'Call to action', icon: PanelBottom },
     download: { name: 'Publication or template', icon: FileDown },
+};
+const sectionDescriptions = {
+    text: 'Headings and paragraphs',
+    feature: 'A picture beside your message',
+    callout: 'Invite visitors to act',
+    download: 'A published file or guide',
 };
 const actionTypes = ['text', 'feature', 'callout', 'download'] as const;
 
@@ -259,6 +272,7 @@ function Preview({
     title,
     lang,
     previewUrl,
+    locales,
     draft,
     close,
 }: {
@@ -266,6 +280,7 @@ function Preview({
     title: string;
     lang: Lang;
     previewUrl: string;
+    locales: readonly { code: Lang; label: string }[];
     draft?: BuilderLayout;
     close: () => void;
 }) {
@@ -273,11 +288,15 @@ function Preview({
     const [device, setDevice] = useState<Device>('desktop');
     const [token] = useState(() => uid());
     const frame = useRef<HTMLIFrameElement>(null);
+    const [previewLang, setPreviewLang] = useState<Lang>(lang);
+    const actualUrl = previewUrl.startsWith('/' + lang + '/')
+        ? previewUrl.replace('/' + lang + '/', '/' + previewLang + '/')
+        : previewUrl.replace(/([?&]lang=)(en|fr)\b/, '$1' + previewLang);
     const source = draft
-        ? previewUrl +
-          (previewUrl.includes('?') ? '&' : '?') +
+        ? actualUrl +
+          (actualUrl.includes('?') ? '&' : '?') +
           new URLSearchParams({ 'layout-preview': token }).toString()
-        : previewUrl;
+        : actualUrl;
     useEffect(() => {
         if (!draft) return;
         function send(event: MessageEvent) {
@@ -303,9 +322,13 @@ function Preview({
             name={t('Draft preview')}
             toolbar={
                 <div className="pg-framebar">
-                    <span>
-                        {lang.toUpperCase()} · {title}
-                    </span>
+                    <span>{title}</span>
+                    <CmsLocalePicker
+                        value={previewLang}
+                        locales={locales}
+                        label={t('Preview language')}
+                        onChange={setPreviewLang}
+                    />
                     <div
                         className="pg-tabs"
                         role="group"
@@ -333,7 +356,7 @@ function Preview({
             }
         >
             <iframe
-                key={pageId + '-' + lang}
+                key={pageId + '-' + previewLang}
                 className={device === 'desktop' ? '' : 'pg-' + device}
                 title={t('Website draft')}
                 ref={frame}
@@ -641,6 +664,12 @@ function Editor({
     const [baseSerial, setBaseSerial] = useState(serial(saved));
     const [selected, setSelected] = useState(draft.blocks[0]?.id ?? '');
     const [lang, setLang] = useState<Lang>('en');
+    const locales: { code: Lang; label: string }[] = [
+        { code: 'en', label: t('English') },
+        ...(active.locales.fr
+            ? [{ code: 'fr' as const, label: t('French') }]
+            : []),
+    ];
     const [dialog, setDialog] = useState<
         '' | 'preview' | 'create' | 'discard' | 'unpublish' | 'reset' | 'remove'
     >('');
@@ -1148,7 +1177,12 @@ function Editor({
                 );
                 setBaseSerial(result.base);
                 setDraft(result.page);
-                setStored(remember(key, serial(result.page) === result.base ? null : result));
+                setStored(
+                    remember(
+                        key,
+                        serial(result.page) === result.base ? null : result,
+                    ),
+                );
                 if (
                     parkedHistoryDraft &&
                     matchesScope(parkedHistoryDraft.scope, {
@@ -1290,7 +1324,7 @@ function Editor({
                 </span>
                 <div className="pg-entry-context">
                     <div className="pg-entry-title">
-                        <h2>{pageTitle(active)}</h2>
+                        <h2 className="sr-only">{pageTitle(active)}</h2>
                         <span
                             className={
                                 'pg-badge' +
@@ -1484,8 +1518,19 @@ function Editor({
                                             }
                                         }}
                                     >
-                                        <Icon size={16} />
-                                        <span>{title}</span>
+                                        <span className="pg-outline-icon">
+                                            <Icon size={19} />
+                                        </span>
+                                        <span className="pg-item-description">
+                                            <strong>{title}</strong>
+                                            <small>
+                                                {t(
+                                                    item.kind === 'built-in'
+                                                        ? 'Template section'
+                                                        : tools[item.kind].name,
+                                                )}
+                                            </small>
+                                        </span>
                                     </button>
                                     <div
                                         className="pg-row-tools"
@@ -1551,6 +1596,7 @@ function Editor({
                             return (
                                 <button
                                     key={k}
+                                    className="pg-add-choice"
                                     type="button"
                                     disabled={draft.blocks.length >= 60}
                                     onClick={() =>
@@ -1571,22 +1617,25 @@ function Editor({
                                         section: t(tools[k].name),
                                     })}
                                 >
-                                    <Icon size={17} />
-                                    {t(tools[k].name)}
+                                    <span className="pg-outline-icon">
+                                        <Icon size={19} />
+                                    </span>
+                                    <span className="pg-item-description">
+                                        <strong>{t(tools[k].name)}</strong>
+                                        <small>
+                                            {t(sectionDescriptions[k])}
+                                        </small>
+                                    </span>
                                     <Plus size={16} />
                                 </button>
                             );
                         })}
                     </div>
                     <div className="pg-bottom">
-                        <button
-                            type="button"
-                            className="pg-action"
-                            onClick={() => router.get(base, { view: 'menus' })}
-                        >
-                            <Link2 size={15} />
-                            {t('Menu builder')} <ArrowUpRight size={14} />
-                        </button>
+                        <Link className="pg-action" href={base + '?view=menus'}>
+                            <Link2 size={15} /> {t('Menu builder')}{' '}
+                            <ArrowUpRight size={14} />
+                        </Link>
                         {template && (
                             <button
                                 type="button"
@@ -1599,837 +1648,1133 @@ function Editor({
                         )}
                     </div>
                 </div>
-                <div className="pg-panel pg-canvas">
-                    <div className="pg-heading">
-                        <span>
-                            <Monitor size={17} />
-                            {t('Canvas')}
-                            <HelpTip label={t('Canvas')}>
-                                {t(
-                                    'A live layout of this page at the chosen width. Click a section to edit it. Alt+Up and Alt+Down move the selected section. Preview shows the page on the website itself.',
-                                )}
-                            </HelpTip>
-                        </span>
-                        <div
-                            className="pg-tabs pg-devices"
-                            role="group"
-                            aria-label={t('Canvas width')}
-                        >
-                            {(
-                                [
-                                    ['desktop', 'Desktop', Monitor],
-                                    ['tablet', 'Tablet', Tablet],
-                                    ['mobile', 'Mobile', Smartphone],
-                                ] as const
-                            ).map(([id, name, DeviceIcon]) => (
-                                <button
-                                    type="button"
-                                    key={id}
-                                    aria-pressed={device === id}
-                                    aria-label={t(name)}
-                                    title={t(name)}
-                                    onClick={() => setPrefs({ device: id })}
+                <SplitPane
+                    id="page-builder-inspector"
+                    className="pg-split"
+                    defaultSize={62}
+                    min={45}
+                    max={72}
+                    stackBelow={700}
+                    startLabel={t('Canvas')}
+                    endLabel={t('Section editor')}
+                    start={
+                        <div className="pg-panel pg-canvas">
+                            <div className="pg-heading">
+                                <span>
+                                    <Monitor size={17} />
+                                    {t('Canvas')}
+                                    <HelpTip label={t('Canvas')}>
+                                        {t(
+                                            'A live layout of this page at the chosen width. Click a section to edit it. Alt+Up and Alt+Down move the selected section. Preview shows the page on the website itself.',
+                                        )}
+                                    </HelpTip>
+                                </span>
+                                <div
+                                    className="pg-tabs pg-devices"
+                                    role="group"
+                                    aria-label={t('Canvas width')}
                                 >
-                                    <DeviceIcon size={15} />
-                                    <span>{name}</span>
-                                </button>
-                            ))}
+                                    {(
+                                        [
+                                            ['desktop', 'Desktop', Monitor],
+                                            ['tablet', 'Tablet', Tablet],
+                                            ['mobile', 'Mobile', Smartphone],
+                                        ] as const
+                                    ).map(([id, name, DeviceIcon]) => (
+                                        <button
+                                            type="button"
+                                            key={id}
+                                            aria-pressed={device === id}
+                                            aria-label={t(name)}
+                                            title={t(name)}
+                                            onClick={() =>
+                                                setPrefs({ device: id })
+                                            }
+                                        >
+                                            <DeviceIcon size={15} />
+                                            <span>{t(name)}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                            <PageCanvas
+                                blocks={draft.blocks}
+                                selectedId={chosen?.id ?? ''}
+                                lang={lang}
+                                device={device}
+                                url={liveUrl(lang)}
+                                title={liveTitle}
+                                names={label}
+                                nativeContent={(item) => {
+                                    const section = info(item);
+                                    if (!section?.edit) return undefined;
+                                    const kind = section.edit;
+                                    const published = entries.filter(
+                                        (entry) =>
+                                            entry.published &&
+                                            (entry.kind === kind ||
+                                                entry.id === kind ||
+                                                (kind === 'offers' &&
+                                                    entry.kind === 'offer')),
+                                    );
+                                    const first = published[0]?.published;
+                                    if (!first) return undefined;
+                                    const image =
+                                        first.cover?.url ||
+                                        imageURL(first.image, true);
+                                    return {
+                                        title: first[lang].title,
+                                        text: first[lang].summary,
+                                        image,
+                                        cards:
+                                            published.length > 1
+                                                ? published
+                                                      .slice(0, 4)
+                                                      .map((entry) => ({
+                                                          title: entry
+                                                              .published![lang]
+                                                              .title,
+                                                          image:
+                                                              entry.published!
+                                                                  .cover?.url ||
+                                                              imageURL(
+                                                                  entry
+                                                                      .published!
+                                                                      .image,
+                                                                  true,
+                                                              ) ||
+                                                              '',
+                                                      }))
+                                                : undefined,
+                                    };
+                                }}
+                                editable={(b) => !info(b)}
+                                atLimit={draft.blocks.length >= 60}
+                                hasLiveOffer={(code) =>
+                                    canLinkOffer && isPublishedOffer(code)
+                                }
+                                onSelect={focusBlock}
+                                onMove={nudge}
+                                onDuplicate={duplicate}
+                                onToggle={toggle}
+                                onRemove={(id) => {
+                                    setSelected(id);
+                                    setDialog('remove');
+                                }}
+                            />
                         </div>
-                    </div>
-                    <PageCanvas
-                        blocks={draft.blocks}
-                        selectedId={chosen?.id ?? ''}
-                        lang={lang}
-                        device={device}
-                        url={liveUrl(lang)}
-                        title={liveTitle}
-                        names={label}
-                        editable={(b) => !info(b)}
-                        atLimit={draft.blocks.length >= 60}
-                        hasLiveOffer={(code) =>
-                            canLinkOffer && isPublishedOffer(code)
-                        }
-                        onSelect={focusBlock}
-                        onMove={nudge}
-                        onDuplicate={duplicate}
-                        onToggle={toggle}
-                        onRemove={(id) => {
-                            setSelected(id);
-                            setDialog('remove');
-                        }}
-                    />
-                </div>
-                <div
-                    className="pg-panel pg-inspector"
-                    ref={inspector}
-                    data-open={inspectorOpen}
-                >
-                    <div className="pg-heading">
-                        <span>
-                            <FilePenLine size={17} />
-                            <span className="pg-label">
-                                {t('Section editor')}
-                            </span>
-                            <HelpTip label={t('Section editor')}>
-                                {native
-                                    ? t(
-                                          'Leave fields empty to keep the original wording. Use the outline to move or hide this section and preview the result.',
-                                      )
-                                    : t(
-                                          'Separate paragraphs with a blank line. Start each list item with a hyphen and a space. Empty French fields use the English version.',
-                                      )}
-                            </HelpTip>
-                        </span>
+                    }
+                    end={
                         <div
-                            className="pg-tabs"
-                            role="group"
-                            aria-label={t('Editing language')}
+                            className="pg-panel pg-inspector"
+                            ref={inspector}
+                            data-open={inspectorOpen}
                         >
-                            {(['en', 'fr'] as const).map((code) => (
+                            <div className="pg-heading">
+                                <span>
+                                    <FilePenLine size={17} />
+                                    <span className="pg-label">
+                                        {t('Section editor')}
+                                    </span>
+                                    <HelpTip label={t('Section editor')}>
+                                        {native
+                                            ? t(
+                                                  'Leave fields empty to keep the original wording. Use the outline to move or hide this section and preview the result.',
+                                              )
+                                            : t(
+                                                  'Separate paragraphs with a blank line. Start each list item with a hyphen and a space. Empty French fields use the English version.',
+                                              )}
+                                    </HelpTip>
+                                </span>
                                 <button
                                     type="button"
-                                    key={code}
-                                    aria-pressed={code === lang}
+                                    className="pg-tool pg-collapse"
+                                    aria-expanded={inspectorOpen}
                                     aria-label={
-                                        code === 'en' ? 'English' : 'Français'
+                                        inspectorOpen
+                                            ? t('Collapse section editor')
+                                            : t('Expand section editor')
                                     }
                                     title={
-                                        code === 'en' ? 'English' : 'Français'
+                                        inspectorOpen
+                                            ? t('Collapse section editor')
+                                            : t('Expand section editor')
                                     }
-                                    onClick={() => setLang(code)}
+                                    onClick={() =>
+                                        setPrefs({ inspector: !inspectorOpen })
+                                    }
                                 >
-                                    {code.toUpperCase()}
+                                    {inspectorOpen ? (
+                                        <PanelRightClose size={17} />
+                                    ) : (
+                                        <PanelRightOpen size={17} />
+                                    )}
                                 </button>
-                            ))}
-                        </div>
-                        <button
-                            type="button"
-                            className="pg-tool pg-collapse"
-                            aria-expanded={inspectorOpen}
-                            aria-label={
-                                inspectorOpen
-                                    ? t('Collapse section editor')
-                                    : t('Expand section editor')
-                            }
-                            title={
-                                inspectorOpen
-                                    ? t('Collapse section editor')
-                                    : t('Expand section editor')
-                            }
-                            onClick={() =>
-                                setPrefs({ inspector: !inspectorOpen })
-                            }
-                        >
-                            {inspectorOpen ? (
-                                <PanelRightClose size={17} />
-                            ) : (
-                                <PanelRightOpen size={17} />
-                            )}
-                        </button>
-                    </div>
-                    {!template && (
-                        <div className="pg-form pg-titles">
-                            <label>
-                                {t('Page title')}
-                                <input
-                                    lang={lang}
-                                    value={draft.title[lang]}
-                                    maxLength={125}
-                                    placeholder={draft.title.en}
-                                    onChange={(e) =>
-                                        change({
-                                            ...draft,
-                                            title: {
-                                                ...draft.title,
-                                                [lang]: e.target.value,
-                                            },
-                                        })
-                                    }
+                            </div>
+                            <div className="pg-edit-language">
+                                <CmsLocalePicker
+                                    value={lang}
+                                    locales={locales}
+                                    onChange={setLang}
+                                    showSummary
                                 />
-                            </label>
-                            <span className="pg-path">{liveUrl(lang)}</span>
-                            {active.template === 'custom' &&
-                                (lang === 'en' || active.locales.fr) && (
-                                    <>
-                                        <div className="suite-row">
-                                            <label htmlFor="pg-search-description">
-                                                {t('Search description')}
-                                            </label>
-                                            <HelpTip
-                                                label={t('Search description')}
-                                                ariaLabel={t(
-                                                    'Help with search description',
-                                                )}
-                                            >
-                                                {t(
-                                                    'A short summary for search results. Leave blank to omit it for this language.',
-                                                )}
-                                            </HelpTip>
-                                        </div>
-                                        <textarea
-                                            id="pg-search-description"
+                            </div>
+                            {!template && (
+                                <div className="pg-form pg-titles">
+                                    <label>
+                                        {t('Page title')}
+                                        <input
                                             lang={lang}
-                                            rows={2}
-                                            maxLength={320}
-                                            value={
-                                                draft.description?.[lang] ?? ''
-                                            }
+                                            value={draft.title[lang]}
+                                            maxLength={125}
+                                            placeholder={draft.title.en}
                                             onChange={(e) =>
                                                 change({
                                                     ...draft,
-                                                    description: {
-                                                        en:
-                                                            draft.description
-                                                                ?.en ?? '',
-                                                        fr:
-                                                            draft.description
-                                                                ?.fr ?? '',
+                                                    title: {
+                                                        ...draft.title,
                                                         [lang]: e.target.value,
                                                     },
                                                 })
                                             }
                                         />
-                                    </>
-                                )}
-                        </div>
-                    )}
-                    {chosen ? (
-                        <div className="pg-editor">
-                            <div className="pg-edit-title">
-                                <h3>
-                                    {t(
-                                        native?.name ??
-                                            (chosen.kind === 'built-in'
-                                                ? 'Section'
-                                                : tools[chosen.kind].name),
-                                    )}
-                                </h3>
-                                <div
-                                    className="pg-tabs pg-mode"
-                                    role="group"
-                                    aria-label={t('Section options')}
-                                >
-                                    <button
-                                        type="button"
-                                        aria-pressed={tab === 'copy'}
-                                        onClick={() => setTab('copy')}
-                                    >
-                                        {t('Content')}
-                                    </button>
-                                    {!native && (
-                                        <button
-                                            type="button"
-                                            aria-pressed={tab === 'style'}
-                                            onClick={() => setTab('style')}
-                                        >
-                                            {t('Design & icons')}
-                                        </button>
-                                    )}
-                                    <button
-                                        type="button"
-                                        aria-pressed={tab === 'settings'}
-                                        onClick={() => setTab('settings')}
-                                    >
-                                        {t('Settings')}
-                                    </button>
-                                </div>
-                                {!native && (
-                                    <>
-                                        <button
-                                            type="button"
-                                            className="pg-tool"
-                                            title={t('Duplicate section')}
-                                            aria-label={t('Duplicate section')}
-                                            disabled={draft.blocks.length >= 60}
-                                            onClick={() => duplicate(chosen.id)}
-                                        >
-                                            <Copy size={16} />
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="pg-tool"
-                                            title={t('Remove section')}
-                                            aria-label={t('Remove section')}
-                                            onClick={() => setDialog('remove')}
-                                        >
-                                            <Trash2 size={16} />
-                                        </button>
-                                    </>
-                                )}
-                            </div>
-                            {!chosen.visible && tab !== 'settings' && (
-                                <p className="pg-warning">
-                                    {t('Hidden on the website.')}{' '}
-                                    <button
-                                        type="button"
-                                        className="pg-action"
-                                        onClick={() =>
-                                            changeBlock(chosen, {
-                                                visible: true,
-                                            })
-                                        }
-                                    >
-                                        {t('Show section')}
-                                    </button>
-                                </p>
-                            )}
-                            {tab === 'settings' ||
-                            (native && tab !== 'copy') ? (
-                                <div className="pg-form pg-flush pg-settings">
-                                    <h4>{t('Visibility')}</h4>
-                                    <button
-                                        type="button"
-                                        className="pg-switch"
-                                        role="switch"
-                                        aria-checked={chosen.visible}
-                                        onClick={() => toggle(chosen.id)}
-                                    >
-                                        {chosen.visible ? (
-                                            <Eye size={16} />
-                                        ) : (
-                                            <EyeOff size={16} />
-                                        )}
-                                        <span>
-                                            {chosen.visible
-                                                ? t('Shown on the website')
-                                                : t('Hidden from the website')}
-                                        </span>
-                                        <i aria-hidden="true" />
-                                    </button>
-                                    <h4>{t('Layout')}</h4>
-                                    <Slider
-                                        label={t('Section spacing')}
-                                        min={0}
-                                        max={2}
-                                        step={1}
-                                        largeStep={1}
-                                        value={[
-                                            'compact',
-                                            'normal',
-                                            'spacious',
-                                        ].indexOf(chosen.spacing)}
-                                        marks={[0, 1, 2]}
-                                        format={(v) =>
-                                            t(
-                                                [
-                                                    'Compact',
-                                                    'Normal',
-                                                    'Spacious',
-                                                ][v],
-                                            )
-                                        }
-                                        onChange={(v) =>
-                                            changeBlock(chosen, {
-                                                spacing: (
-                                                    [
-                                                        'compact',
-                                                        'normal',
-                                                        'spacious',
-                                                    ] as const
-                                                )[v],
-                                            })
-                                        }
-                                    />
-                                    <div className="pg-field">
-                                        <span id="pg-align">
-                                            {t('Text alignment')}
-                                        </span>
-                                        <div
-                                            className="pg-tabs pg-mode"
-                                            role="group"
-                                            aria-labelledby="pg-align"
-                                        >
-                                            {(
-                                                [
-                                                    ['start', 'Left'],
-                                                    ['center', 'Centred'],
-                                                ] as const
-                                            ).map(([value, name]) => (
-                                                <button
-                                                    type="button"
-                                                    key={value}
-                                                    aria-pressed={
-                                                        chosen.align === value
-                                                    }
-                                                    onClick={() =>
-                                                        changeBlock(chosen, {
-                                                            align: value,
-                                                        })
-                                                    }
-                                                >
-                                                    {t(name)}
-                                                </button>
-                                            ))}
-                                        </div>
-                                    </div>
-                                    <label>
-                                        {t('Link anchor')}
-                                        <input
-                                            value={chosen.anchor}
-                                            maxLength={40}
-                                            placeholder={t(
-                                                'for example: pricing',
-                                            )}
-                                            onChange={(e) =>
-                                                changeBlock(chosen, {
-                                                    anchor: e.target.value
-                                                        .toLowerCase()
-                                                        .replace(
-                                                            /[^a-z0-9-]+/g,
-                                                            '-',
-                                                        )
-                                                        .replace(
-                                                            /^[^a-z]+/,
-                                                            '',
-                                                        ),
-                                                })
-                                            }
-                                        />
-                                        <small>
-                                            {t(
-                                                'Lets a button link straight to this section:',
-                                            )}{' '}
-                                            {liveUrl(lang)}#
-                                            {chosen.anchor || 'anchor'}
-                                        </small>
                                     </label>
-                                    <h4>{t('Section position')}</h4>
-                                    <div className="pg-order">
-                                        <button
-                                            type="button"
-                                            className="pg-button"
-                                            disabled={
-                                                draft.blocks.indexOf(chosen) ===
-                                                0
-                                            }
-                                            onClick={() => nudge(chosen.id, -1)}
-                                        >
-                                            <ArrowUp size={15} />
-                                            {t('Move up')}
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="pg-button"
-                                            disabled={
-                                                draft.blocks.indexOf(chosen) ===
-                                                draft.blocks.length - 1
-                                            }
-                                            onClick={() => nudge(chosen.id, 1)}
-                                        >
-                                            <ArrowDown size={15} />
-                                            {t('Move down')}
-                                        </button>
-                                    </div>
-                                </div>
-                            ) : native ? (
-                                <div className="pg-form pg-flush">
-                                    {source && (
-                                        <div className="pg-spot">
-                                            <img
-                                                src={imageURL(
-                                                    source.image,
-                                                    true,
-                                                )}
-                                                alt=""
-                                            />
-                                            <div>
-                                                <small>
-                                                    {t('Published content')}
-                                                </small>
-                                                <strong>
-                                                    {source[lang].title}
-                                                </strong>
-                                                <p>{source[lang].summary}</p>
-                                            </div>
-                                        </div>
-                                    )}
-                                    {chosen.section === 'hero' && (
-                                        <MediaField
-                                            label={
-                                                chosen.section === 'hero'
-                                                    ? t('Choose hero images')
-                                                    : t('Choose images')
-                                            }
-                                            multiple
-                                            value={chosen.media}
-                                            onChange={(media) =>
-                                                changeBlock(chosen, {
-                                                    media,
-                                                    image: '',
-                                                })
-                                            }
-                                        />
-                                    )}
-                                    {native.marker && field('marker')}
-                                    {native.title && field('title')}
-                                    {native.text && field('text')}
-                                    {native.edit && (
-                                        <div className="pg-linked">
-                                            <p>
-                                                {native.edit === 'offers'
-                                                    ? t(
-                                                          'The same offers appear in service details and project briefs.',
-                                                      )
-                                                    : t(
-                                                          'This section uses shared website content. Edit the source to update every page that uses it.',
-                                                      )}
-                                            </p>
-                                            <button
-                                                type="button"
-                                                className="pg-action"
-                                                onClick={() => {
-                                                    if (
-                                                        native.edit === 'offers'
-                                                    ) {
-                                                        router.get(
-                                                            `/work/${organization.slug}/catalogue`,
-                                                        );
-                                                        return;
-                                                    }
-                                                    const target = entries.find(
-                                                        (e) =>
-                                                            e.kind ===
-                                                                native.edit ||
-                                                            e.id ===
-                                                                native.edit,
-                                                    );
-                                                    router.get(
-                                                        base,
-                                                        target &&
-                                                            native.edit !==
-                                                                'cms'
-                                                            ? {
-                                                                  open: target.id,
-                                                              }
-                                                            : {},
-                                                    );
-                                                }}
-                                            >
-                                                {native.edit === 'offers'
-                                                    ? t('View offers')
-                                                    : t('Edit shared content')}
-                                                <ArrowUpRight size={15} />
-                                            </button>
-                                        </div>
-                                    )}
-                                    {!native.edit &&
-                                        !native.marker &&
-                                        !native.title &&
-                                        !native.text && (
-                                            <p>
-                                                {t(
-                                                    'Use the outline to hide this section or move it. Preview to check the result.',
-                                                )}
-                                            </p>
-                                        )}
-                                </div>
-                            ) : tab === 'copy' ? (
-                                <div className="pg-form pg-flush">
-                                    {chosen.kind === 'download' && (
-                                        <div className="pg-choice-field">
-                                            <span>{t('Document')}</span>
-                                            <Combobox
-                                                label={t('Document')}
-                                                value={
-                                                    downloads.find(
-                                                        (file) =>
-                                                            downloadPath(
-                                                                file,
-                                                                'en',
-                                                            ) === chosen.href,
-                                                    )?.id ?? ''
-                                                }
-                                                options={[
-                                                    {
-                                                        value: '',
-                                                        label: t(
-                                                            'Custom HTTPS link',
-                                                        ),
-                                                    },
-                                                    ...downloads.map(
-                                                        (file) => ({
-                                                            value: file.id,
-                                                            label: `${file[lang].title} · ${file.format.toUpperCase()}`,
-                                                        }),
-                                                    ),
-                                                ]}
-                                                onChange={(value) => {
-                                                    const file = downloads.find(
-                                                        (f) => f.id === value,
-                                                    );
-                                                    changeBlock(
-                                                        chosen,
-                                                        file
-                                                            ? downloadFields(
-                                                                  file,
-                                                              )
-                                                            : { href: '' },
-                                                    );
-                                                }}
-                                            />
-                                            <small>
-                                                {t(
-                                                    'Choosing a library file fills both languages and replaces this section’s copy. Visitors get the matching English, French or Arabic edition.',
-                                                )}
-                                            </small>
-                                        </div>
-                                    )}
-                                    {field('marker')}
-                                    {field('title')}
-                                    {field('text')}
-                                    {chosen.image || chosen.media?.length
-                                        ? field('alt')
-                                        : null}
-                                    {field('action')}
-                                    {chosen.kind === 'callout' &&
-                                        canLinkOffer && (
-                                            <div className="pg-choice-field">
-                                                <span>
-                                                    {t('Catalogue offer')}
-                                                </span>
-                                                <Combobox
-                                                    label={t('Catalogue offer')}
+                                    <span className="pg-path">
+                                        {liveUrl(lang)}
+                                    </span>
+                                    {active.template === 'custom' &&
+                                        (lang === 'en' ||
+                                            active.locales.fr) && (
+                                            <>
+                                                <div className="suite-row">
+                                                    <label htmlFor="pg-search-description">
+                                                        {t(
+                                                            'Search description',
+                                                        )}
+                                                    </label>
+                                                    <HelpTip
+                                                        label={t(
+                                                            'Search description',
+                                                        )}
+                                                        ariaLabel={t(
+                                                            'Help with search description',
+                                                        )}
+                                                    >
+                                                        {t(
+                                                            'A short summary for search results. Leave blank to omit it for this language.',
+                                                        )}
+                                                    </HelpTip>
+                                                </div>
+                                                <textarea
+                                                    id="pg-search-description"
+                                                    lang={lang}
+                                                    rows={2}
+                                                    maxLength={320}
                                                     value={
-                                                        chosen.offerCode ?? ''
+                                                        draft.description?.[
+                                                            lang
+                                                        ] ?? ''
                                                     }
-                                                    options={[
-                                                        {
-                                                            value: '',
-                                                            label: t(
-                                                                'Use a regular link',
-                                                            ),
-                                                        },
-                                                        ...(chosen.offerCode &&
-                                                        !isPublishedOffer(
-                                                            chosen.offerCode,
-                                                        )
-                                                            ? [
-                                                                  {
-                                                                      value: chosen.offerCode,
-                                                                      label: t(
-                                                                          'Offer no longer available',
-                                                                      ),
-                                                                      disabled: true,
-                                                                  },
-                                                              ]
-                                                            : []),
-                                                        ...publishedOffers.map(
-                                                            (offer) => ({
-                                                                value: offer.code,
-                                                                label: offer[
-                                                                    lang
-                                                                ],
-                                                            }),
-                                                        ),
-                                                    ]}
-                                                    onChange={(value) =>
-                                                        changeBlock(chosen, {
-                                                            offerCode:
-                                                                value ||
-                                                                undefined,
-                                                            ...(value
-                                                                ? { href: '' }
-                                                                : {}),
+                                                    onChange={(e) =>
+                                                        change({
+                                                            ...draft,
+                                                            description: {
+                                                                en:
+                                                                    draft
+                                                                        .description
+                                                                        ?.en ??
+                                                                    '',
+                                                                fr:
+                                                                    draft
+                                                                        .description
+                                                                        ?.fr ??
+                                                                    '',
+                                                                [lang]: e.target
+                                                                    .value,
+                                                            },
                                                         })
                                                     }
                                                 />
-                                                <HelpTip
-                                                    label={t('Catalogue offer')}
-                                                >
-                                                    {t(
-                                                        'Prefills the project brief using a published offer. The button hides if the offer is withdrawn.',
+                                            </>
+                                        )}
+                                </div>
+                            )}
+                            {chosen ? (
+                                <div className="pg-editor">
+                                    <div className="pg-edit-title">
+                                        <h3>
+                                            {t(
+                                                native?.name ??
+                                                    (chosen.kind === 'built-in'
+                                                        ? 'Section'
+                                                        : tools[chosen.kind]
+                                                              .name),
+                                            )}
+                                        </h3>
+                                        {!native && (
+                                            <>
+                                                <button
+                                                    type="button"
+                                                    className="pg-tool"
+                                                    title={t(
+                                                        'Duplicate section',
                                                     )}
-                                                </HelpTip>
+                                                    aria-label={t(
+                                                        'Duplicate section',
+                                                    )}
+                                                    disabled={
+                                                        draft.blocks.length >=
+                                                        60
+                                                    }
+                                                    onClick={() =>
+                                                        duplicate(chosen.id)
+                                                    }
+                                                >
+                                                    <Copy size={16} />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    className="pg-tool"
+                                                    title={t('Remove section')}
+                                                    aria-label={t(
+                                                        'Remove section',
+                                                    )}
+                                                    onClick={() =>
+                                                        setDialog('remove')
+                                                    }
+                                                >
+                                                    <Trash2 size={16} />
+                                                </button>
+                                            </>
+                                        )}
+                                    </div>
+                                    <TabList
+                                        id="pg-section"
+                                        label={t('Section options')}
+                                        className="pg-section-tabs"
+                                        attached
+                                        value={tab}
+                                        onChange={setTab}
+                                        items={[
+                                            {
+                                                id: 'copy',
+                                                label: t('Content'),
+                                                panelId: 'pg-section-panel',
+                                            },
+                                            ...(!native
+                                                ? [
+                                                      {
+                                                          id: 'style' as const,
+                                                          label: t(
+                                                              'Design & icons',
+                                                          ),
+                                                          panelId:
+                                                              'pg-section-panel',
+                                                      },
+                                                  ]
+                                                : []),
+                                            {
+                                                id: 'settings',
+                                                label: t('Settings'),
+                                                panelId: 'pg-section-panel',
+                                            },
+                                        ]}
+                                    />
+                                    <div
+                                        id="pg-section-panel"
+                                        role="tabpanel"
+                                        aria-labelledby={
+                                            'pg-section-tab-' + tab
+                                        }
+                                        className="pg-section-panel"
+                                    >
+                                        {!chosen.visible &&
+                                            tab !== 'settings' && (
+                                                <p className="pg-warning">
+                                                    {t(
+                                                        'Hidden on the website.',
+                                                    )}{' '}
+                                                    <button
+                                                        type="button"
+                                                        className="pg-action"
+                                                        onClick={() =>
+                                                            changeBlock(
+                                                                chosen,
+                                                                {
+                                                                    visible: true,
+                                                                },
+                                                            )
+                                                        }
+                                                    >
+                                                        {t('Show section')}
+                                                    </button>
+                                                </p>
+                                            )}
+                                        {tab === 'settings' ||
+                                        (native && tab !== 'copy') ? (
+                                            <div className="pg-form pg-flush pg-settings">
+                                                <h4>{t('Visibility')}</h4>
+                                                <button
+                                                    type="button"
+                                                    className="pg-switch"
+                                                    role="switch"
+                                                    aria-checked={
+                                                        chosen.visible
+                                                    }
+                                                    onClick={() =>
+                                                        toggle(chosen.id)
+                                                    }
+                                                >
+                                                    {chosen.visible ? (
+                                                        <Eye size={16} />
+                                                    ) : (
+                                                        <EyeOff size={16} />
+                                                    )}
+                                                    <span>
+                                                        {chosen.visible
+                                                            ? t(
+                                                                  'Shown on the website',
+                                                              )
+                                                            : t(
+                                                                  'Hidden from the website',
+                                                              )}
+                                                    </span>
+                                                    <i aria-hidden="true" />
+                                                </button>
+                                                <h4>{t('Layout')}</h4>
+                                                <Slider
+                                                    label={t('Section spacing')}
+                                                    min={0}
+                                                    max={2}
+                                                    step={1}
+                                                    largeStep={1}
+                                                    value={[
+                                                        'compact',
+                                                        'normal',
+                                                        'spacious',
+                                                    ].indexOf(chosen.spacing)}
+                                                    marks={[0, 1, 2]}
+                                                    format={(v) =>
+                                                        t(
+                                                            [
+                                                                'Compact',
+                                                                'Normal',
+                                                                'Spacious',
+                                                            ][v],
+                                                        )
+                                                    }
+                                                    onChange={(v) =>
+                                                        changeBlock(chosen, {
+                                                            spacing: (
+                                                                [
+                                                                    'compact',
+                                                                    'normal',
+                                                                    'spacious',
+                                                                ] as const
+                                                            )[v],
+                                                        })
+                                                    }
+                                                />
+                                                <div className="pg-field">
+                                                    <span id="pg-align">
+                                                        {t('Text alignment')}
+                                                    </span>
+                                                    <div
+                                                        className="pg-tabs pg-mode"
+                                                        role="group"
+                                                        aria-labelledby="pg-align"
+                                                    >
+                                                        {(
+                                                            [
+                                                                [
+                                                                    'start',
+                                                                    'Left',
+                                                                ],
+                                                                [
+                                                                    'center',
+                                                                    'Centred',
+                                                                ],
+                                                            ] as const
+                                                        ).map(
+                                                            ([value, name]) => (
+                                                                <button
+                                                                    type="button"
+                                                                    key={value}
+                                                                    aria-pressed={
+                                                                        chosen.align ===
+                                                                        value
+                                                                    }
+                                                                    onClick={() =>
+                                                                        changeBlock(
+                                                                            chosen,
+                                                                            {
+                                                                                align: value,
+                                                                            },
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    {t(name)}
+                                                                </button>
+                                                            ),
+                                                        )}
+                                                    </div>
+                                                </div>
+                                                <label>
+                                                    {t('Link anchor')}
+                                                    <input
+                                                        value={chosen.anchor}
+                                                        maxLength={40}
+                                                        placeholder={t(
+                                                            'for example: pricing',
+                                                        )}
+                                                        onChange={(e) =>
+                                                            changeBlock(
+                                                                chosen,
+                                                                {
+                                                                    anchor: e.target.value
+                                                                        .toLowerCase()
+                                                                        .replace(
+                                                                            /[^a-z0-9-]+/g,
+                                                                            '-',
+                                                                        )
+                                                                        .replace(
+                                                                            /^[^a-z]+/,
+                                                                            '',
+                                                                        ),
+                                                                },
+                                                            )
+                                                        }
+                                                    />
+                                                    <small>
+                                                        {t(
+                                                            'Lets a button link straight to this section:',
+                                                        )}{' '}
+                                                        {liveUrl(lang)}#
+                                                        {chosen.anchor ||
+                                                            'anchor'}
+                                                    </small>
+                                                </label>
+                                                <h4>{t('Section position')}</h4>
+                                                <div className="pg-order">
+                                                    <button
+                                                        type="button"
+                                                        className="pg-button"
+                                                        disabled={
+                                                            draft.blocks.indexOf(
+                                                                chosen,
+                                                            ) === 0
+                                                        }
+                                                        onClick={() =>
+                                                            nudge(chosen.id, -1)
+                                                        }
+                                                    >
+                                                        <ArrowUp size={15} />
+                                                        {t('Move up')}
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className="pg-button"
+                                                        disabled={
+                                                            draft.blocks.indexOf(
+                                                                chosen,
+                                                            ) ===
+                                                            draft.blocks
+                                                                .length -
+                                                                1
+                                                        }
+                                                        onClick={() =>
+                                                            nudge(chosen.id, 1)
+                                                        }
+                                                    >
+                                                        <ArrowDown size={15} />
+                                                        {t('Move down')}
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        ) : native ? (
+                                            <div className="pg-form pg-flush">
+                                                {source && (
+                                                    <div className="pg-spot">
+                                                        <img
+                                                            src={imageURL(
+                                                                source.image,
+                                                                true,
+                                                            )}
+                                                            alt=""
+                                                        />
+                                                        <div>
+                                                            <small>
+                                                                {t(
+                                                                    'Published content',
+                                                                )}
+                                                            </small>
+                                                            <strong>
+                                                                {
+                                                                    source[lang]
+                                                                        .title
+                                                                }
+                                                            </strong>
+                                                            <p>
+                                                                {
+                                                                    source[lang]
+                                                                        .summary
+                                                                }
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                )}
+                                                {chosen.section === 'hero' && (
+                                                    <MediaField
+                                                        label={
+                                                            chosen.section ===
+                                                            'hero'
+                                                                ? t(
+                                                                      'Choose hero images',
+                                                                  )
+                                                                : t(
+                                                                      'Choose images',
+                                                                  )
+                                                        }
+                                                        multiple
+                                                        value={chosen.media}
+                                                        onChange={(media) =>
+                                                            changeBlock(
+                                                                chosen,
+                                                                {
+                                                                    media,
+                                                                    image: '',
+                                                                },
+                                                            )
+                                                        }
+                                                    />
+                                                )}
+                                                {native.marker &&
+                                                    field('marker')}
+                                                {native.title && field('title')}
+                                                {native.text && field('text')}
+                                                {native.edit && (
+                                                    <div className="pg-linked">
+                                                        <p>
+                                                            {native.edit ===
+                                                            'offers'
+                                                                ? t(
+                                                                      'The same offers appear in service details and project briefs.',
+                                                                  )
+                                                                : t(
+                                                                      'This section uses shared website content. Edit the source to update every page that uses it.',
+                                                                  )}
+                                                        </p>
+                                                        <button
+                                                            type="button"
+                                                            className="pg-action"
+                                                            onClick={() => {
+                                                                if (
+                                                                    native.edit ===
+                                                                    'offers'
+                                                                ) {
+                                                                    router.get(
+                                                                        `/work/${organization.slug}/catalogue`,
+                                                                    );
+                                                                    return;
+                                                                }
+                                                                const target =
+                                                                    entries.find(
+                                                                        (e) =>
+                                                                            e.kind ===
+                                                                                native.edit ||
+                                                                            e.id ===
+                                                                                native.edit,
+                                                                    );
+                                                                router.get(
+                                                                    base,
+                                                                    target &&
+                                                                        native.edit !==
+                                                                            'cms'
+                                                                        ? {
+                                                                              open: target.id,
+                                                                          }
+                                                                        : {},
+                                                                );
+                                                            }}
+                                                        >
+                                                            {native.edit ===
+                                                            'offers'
+                                                                ? t(
+                                                                      'View offers',
+                                                                  )
+                                                                : t(
+                                                                      'Edit shared content',
+                                                                  )}
+                                                            <ArrowUpRight
+                                                                size={15}
+                                                            />
+                                                        </button>
+                                                    </div>
+                                                )}
+                                                {!native.edit &&
+                                                    !native.marker &&
+                                                    !native.title &&
+                                                    !native.text && (
+                                                        <p>
+                                                            {t(
+                                                                'Use the outline to hide this section or move it. Preview to check the result.',
+                                                            )}
+                                                        </p>
+                                                    )}
+                                            </div>
+                                        ) : tab === 'copy' ? (
+                                            <div className="pg-form pg-flush">
+                                                {chosen.kind === 'download' && (
+                                                    <div className="pg-choice-field">
+                                                        <span>
+                                                            {t('Document')}
+                                                        </span>
+                                                        <Combobox
+                                                            label={t(
+                                                                'Document',
+                                                            )}
+                                                            value={
+                                                                downloads.find(
+                                                                    (file) =>
+                                                                        downloadPath(
+                                                                            file,
+                                                                            'en',
+                                                                        ) ===
+                                                                        chosen.href,
+                                                                )?.id ?? ''
+                                                            }
+                                                            options={[
+                                                                {
+                                                                    value: '',
+                                                                    label: t(
+                                                                        'Custom HTTPS link',
+                                                                    ),
+                                                                },
+                                                                ...downloads.map(
+                                                                    (file) => ({
+                                                                        value: file.id,
+                                                                        label: `${file[lang].title} · ${file.format.toUpperCase()}`,
+                                                                    }),
+                                                                ),
+                                                            ]}
+                                                            onChange={(
+                                                                value,
+                                                            ) => {
+                                                                const file =
+                                                                    downloads.find(
+                                                                        (f) =>
+                                                                            f.id ===
+                                                                            value,
+                                                                    );
+                                                                changeBlock(
+                                                                    chosen,
+                                                                    file
+                                                                        ? downloadFields(
+                                                                              file,
+                                                                          )
+                                                                        : {
+                                                                              href: '',
+                                                                          },
+                                                                );
+                                                            }}
+                                                        />
+                                                        <small>
+                                                            {t(
+                                                                'Choosing a library file fills both languages and replaces this section’s copy. Visitors get the matching English, French or Arabic edition.',
+                                                            )}
+                                                        </small>
+                                                    </div>
+                                                )}
+                                                {chosen.kind === 'feature' && (
+                                                    <>
+                                                        {' '}
+                                                        <h4>{t('Image')}</h4>
+                                                        <MediaField
+                                                            label={
+                                                                chosen.section ===
+                                                                'hero'
+                                                                    ? t(
+                                                                          'Choose hero images',
+                                                                      )
+                                                                    : t(
+                                                                          'Choose images',
+                                                                      )
+                                                            }
+                                                            multiple
+                                                            value={chosen.media}
+                                                            onChange={(media) =>
+                                                                changeBlock(
+                                                                    chosen,
+                                                                    {
+                                                                        media,
+                                                                        image: '',
+                                                                    },
+                                                                )
+                                                            }
+                                                        />{' '}
+                                                        {chosen.image &&
+                                                            !chosen.media
+                                                                ?.length && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() =>
+                                                                        changeBlock(
+                                                                            chosen,
+                                                                            {
+                                                                                image: '',
+                                                                            },
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    {t(
+                                                                        'Remove template image',
+                                                                    )}
+                                                                </button>
+                                                            )}{' '}
+                                                    </>
+                                                )}
+                                                {field('marker')}
+                                                {field('title')}
+                                                {field('text')}
+                                                {chosen.image ||
+                                                chosen.media?.length
+                                                    ? field('alt')
+                                                    : null}
+                                                {field('action')}
+                                                {chosen.kind === 'callout' &&
+                                                    canLinkOffer && (
+                                                        <div className="pg-choice-field">
+                                                            <span>
+                                                                {t(
+                                                                    'Catalogue offer',
+                                                                )}
+                                                            </span>
+                                                            <Combobox
+                                                                label={t(
+                                                                    'Catalogue offer',
+                                                                )}
+                                                                value={
+                                                                    chosen.offerCode ??
+                                                                    ''
+                                                                }
+                                                                options={[
+                                                                    {
+                                                                        value: '',
+                                                                        label: t(
+                                                                            'Use a regular link',
+                                                                        ),
+                                                                    },
+                                                                    ...(chosen.offerCode &&
+                                                                    !isPublishedOffer(
+                                                                        chosen.offerCode,
+                                                                    )
+                                                                        ? [
+                                                                              {
+                                                                                  value: chosen.offerCode,
+                                                                                  label: t(
+                                                                                      'Offer no longer available',
+                                                                                  ),
+                                                                                  disabled: true,
+                                                                              },
+                                                                          ]
+                                                                        : []),
+                                                                    ...publishedOffers.map(
+                                                                        (
+                                                                            offer,
+                                                                        ) => ({
+                                                                            value: offer.code,
+                                                                            label: offer[
+                                                                                lang
+                                                                            ],
+                                                                        }),
+                                                                    ),
+                                                                ]}
+                                                                onChange={(
+                                                                    value,
+                                                                ) =>
+                                                                    changeBlock(
+                                                                        chosen,
+                                                                        {
+                                                                            offerCode:
+                                                                                value ||
+                                                                                undefined,
+                                                                            ...(value
+                                                                                ? {
+                                                                                      href: '',
+                                                                                  }
+                                                                                : {}),
+                                                                        },
+                                                                    )
+                                                                }
+                                                            />
+                                                            <HelpTip
+                                                                label={t(
+                                                                    'Catalogue offer',
+                                                                )}
+                                                            >
+                                                                {t(
+                                                                    'Prefills the project brief using a published offer. The button hides if the offer is withdrawn.',
+                                                                )}
+                                                            </HelpTip>
+                                                        </div>
+                                                    )}
+                                                {!chosen.offerCode && (
+                                                    <label>
+                                                        {chosen.kind ===
+                                                        'download'
+                                                            ? t('File link')
+                                                            : t('Button link')}
+                                                        <input
+                                                            value={chosen.href}
+                                                            maxLength={1790}
+                                                            list={
+                                                                chosen.kind ===
+                                                                'download'
+                                                                    ? undefined
+                                                                    : 'pg-links'
+                                                            }
+                                                            placeholder={
+                                                                chosen.kind ===
+                                                                'download'
+                                                                    ? 'https://example.org/guide.pdf'
+                                                                    : '/en/contact/'
+                                                            }
+                                                            onChange={(e) =>
+                                                                changeBlock(
+                                                                    chosen,
+                                                                    {
+                                                                        href: e
+                                                                            .target
+                                                                            .value,
+                                                                    },
+                                                                )
+                                                            }
+                                                        />
+                                                        <small>
+                                                            {chosen.kind ===
+                                                            'download'
+                                                                ? t(
+                                                                      'For a custom document, paste a public HTTPS link. All languages will use that file.',
+                                                                  )
+                                                                : t(
+                                                                      'Choose a page, enter a site path or paste an HTTPS link. Site links follow the visitor’s language.',
+                                                                  )}
+                                                        </small>
+                                                    </label>
+                                                )}
+                                                <datalist id="pg-links">
+                                                    {pageLinks.map((p) => (
+                                                        <option
+                                                            key={p.href}
+                                                            value={p.href}
+                                                        >
+                                                            {p[lang]}
+                                                        </option>
+                                                    ))}
+                                                </datalist>
+                                            </div>
+                                        ) : (
+                                            <div className="pg-form pg-flush">
+                                                <h4>
+                                                    {t('Section background')}
+                                                </h4>
+                                                <div className="pg-swatches">
+                                                    {(
+                                                        [
+                                                            'paper',
+                                                            'soft',
+                                                            'ink',
+                                                            'gold',
+                                                        ] as const
+                                                    ).map((tone) => (
+                                                        <button
+                                                            key={tone}
+                                                            type="button"
+                                                            data-tone={tone}
+                                                            aria-pressed={
+                                                                chosen.tone ===
+                                                                tone
+                                                            }
+                                                            onClick={() =>
+                                                                changeBlock(
+                                                                    chosen,
+                                                                    {
+                                                                        tone,
+                                                                    },
+                                                                )
+                                                            }
+                                                        >
+                                                            <i />
+                                                            {t(
+                                                                {
+                                                                    paper: 'Default',
+                                                                    soft: 'Soft',
+                                                                    ink: 'Ink',
+                                                                    gold: 'Gold',
+                                                                }[tone],
+                                                            )}
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                                <div className="pg-choice-field">
+                                                    <span>{t('Pattern')}</span>
+                                                    <Combobox
+                                                        label={t('Pattern')}
+                                                        value={chosen.pattern}
+                                                        options={[
+                                                            {
+                                                                value: 'none',
+                                                                label: t(
+                                                                    'Solid',
+                                                                ),
+                                                            },
+                                                            {
+                                                                value: 'grid',
+                                                                label: t(
+                                                                    'Grid',
+                                                                ),
+                                                            },
+                                                            {
+                                                                value: 'lines',
+                                                                label: t(
+                                                                    'Diagonal lines',
+                                                                ),
+                                                            },
+                                                            {
+                                                                value: 'dots',
+                                                                label: t(
+                                                                    'Dots',
+                                                                ),
+                                                            },
+                                                        ]}
+                                                        onChange={(value) =>
+                                                            changeBlock(
+                                                                chosen,
+                                                                {
+                                                                    pattern:
+                                                                        value as PageBlock['pattern'],
+                                                                },
+                                                            )
+                                                        }
+                                                    />
+                                                </div>
+                                                <h4>{t('Section icon')}</h4>
+                                                <SectionIconPicker
+                                                    value={chosen.icon}
+                                                    onChange={(icon) =>
+                                                        changeBlock(chosen, {
+                                                            icon,
+                                                        })
+                                                    }
+                                                />
+                                                {chosen.kind !== 'feature' && (
+                                                    <>
+                                                        {' '}
+                                                        <h4>{t('Image')}</h4>
+                                                        <MediaField
+                                                            label={
+                                                                chosen.section ===
+                                                                'hero'
+                                                                    ? t(
+                                                                          'Choose hero images',
+                                                                      )
+                                                                    : t(
+                                                                          'Choose images',
+                                                                      )
+                                                            }
+                                                            multiple
+                                                            value={chosen.media}
+                                                            onChange={(media) =>
+                                                                changeBlock(
+                                                                    chosen,
+                                                                    {
+                                                                        media,
+                                                                        image: '',
+                                                                    },
+                                                                )
+                                                            }
+                                                        />{' '}
+                                                        {chosen.image &&
+                                                            !chosen.media
+                                                                ?.length && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() =>
+                                                                        changeBlock(
+                                                                            chosen,
+                                                                            {
+                                                                                image: '',
+                                                                            },
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    {t(
+                                                                        'Remove template image',
+                                                                    )}
+                                                                </button>
+                                                            )}{' '}
+                                                    </>
+                                                )}
+                                                {!!(
+                                                    chosen.image ||
+                                                    chosen.media?.length
+                                                ) && (
+                                                    <div className="pg-choice-field">
+                                                        <span>
+                                                            {t(
+                                                                'Image position',
+                                                            )}
+                                                        </span>
+                                                        <Combobox
+                                                            label={t(
+                                                                'Image position',
+                                                            )}
+                                                            value={
+                                                                chosen.flipped
+                                                                    ? 'before'
+                                                                    : 'after'
+                                                            }
+                                                            options={[
+                                                                {
+                                                                    value: 'after',
+                                                                    label: t(
+                                                                        'After text',
+                                                                    ),
+                                                                },
+                                                                {
+                                                                    value: 'before',
+                                                                    label: t(
+                                                                        'Before text',
+                                                                    ),
+                                                                },
+                                                            ]}
+                                                            onChange={(value) =>
+                                                                changeBlock(
+                                                                    chosen,
+                                                                    {
+                                                                        flipped:
+                                                                            value ===
+                                                                            'before',
+                                                                    },
+                                                                )
+                                                            }
+                                                        />
+                                                    </div>
+                                                )}
                                             </div>
                                         )}
-                                    {!chosen.offerCode && (
-                                        <label>
-                                            {chosen.kind === 'download'
-                                                ? t('File link')
-                                                : t('Button link')}
-                                            <input
-                                                value={chosen.href}
-                                                maxLength={1790}
-                                                list={
-                                                    chosen.kind === 'download'
-                                                        ? undefined
-                                                        : 'pg-links'
-                                                }
-                                                placeholder={
-                                                    chosen.kind === 'download'
-                                                        ? 'https://example.org/guide.pdf'
-                                                        : '/en/contact/'
-                                                }
-                                                onChange={(e) =>
-                                                    changeBlock(chosen, {
-                                                        href: e.target.value,
-                                                    })
-                                                }
-                                            />
-                                            <small>
-                                                {chosen.kind === 'download'
-                                                    ? t(
-                                                          'For a custom document, paste a public HTTPS link. All languages will use that file.',
-                                                      )
-                                                    : t(
-                                                          'Choose a page, enter a site path or paste an HTTPS link. Site links follow the visitor’s language.',
-                                                      )}
-                                            </small>
-                                        </label>
-                                    )}
-                                    <datalist id="pg-links">
-                                        {pageLinks.map((p) => (
-                                            <option key={p.href} value={p.href}>
-                                                {p[lang]}
-                                            </option>
-                                        ))}
-                                    </datalist>
+                                    </div>
                                 </div>
                             ) : (
-                                <div className="pg-form pg-flush">
-                                    <h4>{t('Section background')}</h4>
-                                    <div className="pg-swatches">
-                                        {(
-                                            [
-                                                'paper',
-                                                'soft',
-                                                'ink',
-                                                'gold',
-                                            ] as const
-                                        ).map((tone) => (
-                                            <button
-                                                key={tone}
-                                                type="button"
-                                                data-tone={tone}
-                                                aria-pressed={
-                                                    chosen.tone === tone
-                                                }
-                                                onClick={() =>
-                                                    changeBlock(chosen, {
-                                                        tone,
-                                                    })
-                                                }
-                                            >
-                                                <i />
-                                                {t(
-                                                    {
-                                                        paper: 'Default',
-                                                        soft: 'Soft',
-                                                        ink: 'Ink',
-                                                        gold: 'Gold',
-                                                    }[tone],
-                                                )}
-                                            </button>
-                                        ))}
-                                    </div>
-                                    <div className="pg-choice-field">
-                                        <span>{t('Pattern')}</span>
-                                        <Combobox
-                                            label={t('Pattern')}
-                                            value={chosen.pattern}
-                                            options={[
-                                                {
-                                                    value: 'none',
-                                                    label: t('Solid'),
-                                                },
-                                                {
-                                                    value: 'grid',
-                                                    label: t('Grid'),
-                                                },
-                                                {
-                                                    value: 'lines',
-                                                    label: t('Diagonal lines'),
-                                                },
-                                                {
-                                                    value: 'dots',
-                                                    label: t('Dots'),
-                                                },
-                                            ]}
-                                            onChange={(value) =>
-                                                changeBlock(chosen, {
-                                                    pattern:
-                                                        value as PageBlock['pattern'],
-                                                })
-                                            }
-                                        />
-                                    </div>
-                                    <h4>{t('Section icon')}</h4>
-                                    <SectionIconPicker
-                                        value={chosen.icon}
-                                        onChange={(icon) =>
-                                            changeBlock(chosen, { icon })
-                                        }
-                                    />
-                                    <h4>{t('Image')}</h4>
-                                    <MediaField
-                                        label={
-                                            chosen.section === 'hero'
-                                                ? t('Choose hero images')
-                                                : t('Choose images')
-                                        }
-                                        multiple
-                                        value={chosen.media}
-                                        onChange={(media) =>
-                                            changeBlock(chosen, {
-                                                media,
-                                                image: '',
-                                            })
-                                        }
-                                    />{' '}
-                                    {chosen.image && !chosen.media?.length && (
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                changeBlock(chosen, {
-                                                    image: '',
-                                                })
-                                            }
-                                        >
-                                            {t('Remove template image')}
-                                        </button>
-                                    )}{' '}
-                                    {!!(
-                                        chosen.image || chosen.media?.length
-                                    ) && (
-                                        <div className="pg-choice-field">
-                                            <span>{t('Image position')}</span>
-                                            <Combobox
-                                                label={t('Image position')}
-                                                value={
-                                                    chosen.flipped
-                                                        ? 'before'
-                                                        : 'after'
-                                                }
-                                                options={[
-                                                    {
-                                                        value: 'after',
-                                                        label: t('After text'),
-                                                    },
-                                                    {
-                                                        value: 'before',
-                                                        label: t('Before text'),
-                                                    },
-                                                ]}
-                                                onChange={(value) =>
-                                                    changeBlock(chosen, {
-                                                        flipped:
-                                                            value === 'before',
-                                                    })
-                                                }
-                                            />
-                                        </div>
+                                <div className="pg-editor">
+                                    {t(
+                                        'Choose a section type to start building this page.',
                                     )}
                                 </div>
                             )}
                         </div>
-                    ) : (
-                        <div className="pg-editor">
-                            {t(
-                                'Choose a section type to start building this page.',
-                            )}
-                        </div>
-                    )}
-                </div>
+                    }
+                />
             </div>
             <div className="pg-panel pg-save">
                 {!stored && dirty && (
@@ -2579,6 +2924,7 @@ function Editor({
                     pageId={active.id}
                     title={liveTitle}
                     lang={lang}
+                    locales={locales}
                     draft={nativePreview ? draft : undefined}
                     previewUrl={
                         nativePreview

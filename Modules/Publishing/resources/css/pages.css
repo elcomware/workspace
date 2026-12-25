@@ -1634,3 +1634,229 @@ html .ws-root .pg-studio .pg-entry {
         min-height: 2.5rem;
     }
 }
+
+/* Compact premium Page Builder workbench. Keep editor controls on the app
+   surfaces and let the website canvas retain its authored palette. */
+html .ws-root .pg-studio .pg-entry {
+    align-items: center;
+    padding: 0.35rem 0.5rem;
+    margin-block-end: 0.45rem;
+}
+.pg-entry-context {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    min-width: 0;
+}
+.pg-entry-picker {
+    margin-block-start: 0;
+    width: min(24rem, 100%);
+}
+html .ws-root .pg-studio .pg-entry .pg-badge {
+    white-space: nowrap;
+    min-height: 1.7rem;
+}
+.pg-workbench,
+.pg-workbench[data-inspector='closed'] {
+    display: grid;
+    grid-template-columns: clamp(15rem, 23%, 19rem) minmax(0, 1fr);
+    gap: 0.5rem;
+    align-items: start;
+}
+.pg-split {
+    min-width: 0;
+    align-items: start;
+}
+.pg-split .kit-split-pane {
+    min-width: 0;
+}
+html .ws-root .pg-studio .pg-outline {
+    margin: 0.5rem;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+    gap: 0.3rem;
+}
+html .ws-root .pg-studio .pg-row {
+    min-height: 3.65rem;
+    background: var(--surface);
+    box-shadow: var(--cut-frame);
+    border: 0;
+    padding: 0.2rem;
+}
+html .ws-root .pg-studio .pg-row.pg-on {
+    background: var(--canvas);
+    color: var(--ink);
+    box-shadow:
+        var(--cut-pressed),
+        inset 0 0 0 1px var(--accent);
+}
+.pg-row-tools {
+    opacity: 1;
+}
+.pg-outline-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    flex: none;
+    border-radius: var(--r-md);
+    background: var(--canvas);
+    color: var(--accent);
+    box-shadow: var(--cut-frame);
+}
+.pg-item-description {
+    display: grid;
+    text-align: start;
+    gap: 0.15rem;
+    min-width: 0;
+    flex: 1;
+}
+.pg-item-description strong {
+    display: block;
+    font-size: var(--fs-sm);
+    font-weight: 620;
+    line-height: 1.35;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.pg-item-description small {
+    font-size: var(--fs-xs);
+    color: var(--quiet);
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+html .ws-root .pg-studio .pg-add {
+    display: grid;
+    gap: 0.35rem;
+    padding: 0.5rem;
+}
+html .ws-root .pg-studio .pg-add button.pg-add-choice {
+    min-height: 4.5rem;
+    padding: 0.45rem;
+    color: var(--ink);
+    box-shadow: var(--cut-frame);
+}
+.pg-add-choice > svg:last-child {
+    color: var(--accent);
+    flex: none;
+}
+.pg-bottom .pg-action {
+    display: inline-flex;
+    gap: 0.3rem;
+    align-items: center;
+}
+.pg-edit-language {
+    padding: 0.5rem 0.75rem;
+    box-shadow: var(--cut-bottom);
+}
+.pg-inspector .pg-edit-title {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0.25rem;
+    margin-block-end: 0.35rem;
+    box-shadow: none;
+    padding-block-end: 0.25rem;
+}
+.pg-inspector .pg-edit-title h3 {
+    flex: 1;
+}
+.pg-section-tabs {
+    min-width: 0;
+}
+.pg-section-tabs .ew-tab {
+    min-height: 1.875rem;
+    padding: 0.3rem 0.45rem;
+    font-size: var(--fs-xs);
+}
+.pg-section-panel {
+    min-width: 0;
+    box-shadow: var(--cut-frame);
+    border-radius: 0 var(--r-md) var(--r-md) var(--r-md);
+    padding: 0.25rem;
+}
+.pgc-desk {
+    background: var(--canvas);
+    margin: 0.4rem;
+    padding: 0.7rem 0.45rem 1rem;
+    height: min(78dvh, 56rem);
+}
+:root[data-theme='dark'] .pgc-desk {
+    background: var(--canvas);
+}
+.pgc-url {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+}
+.pgc-url > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.pgc-size {
+    color: var(--quiet);
+    text-shadow: none;
+}
+.pgc-native-note {
+    font-size: var(--fs-xs);
+}
+.pgc-native-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    padding-block: 0.5rem;
+}
+.pgc-native-cards > div {
+    border: 1px solid currentColor;
+    padding: 0.5rem;
+    border-radius: var(--r-sm);
+    font-size: var(--fs-xs);
+    overflow-wrap: anywhere;
+}
+.pgc-native-cards img {
+    width: 100%;
+    aspect-ratio: 1.6;
+    object-fit: cover;
+}
+.pgc-btn {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.pgc-feature .pgc-inner,
+.pgc-download .pgc-inner {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.pgc-feature:not(.is-flipped) .pgc-media {
+    order: 2;
+}
+.pgc-feature.is-flipped .pgc-media {
+    order: 0;
+}
+@container pgc (width < 400px) {
+    .pgc-feature .pgc-inner,
+    .pgc-download .pgc-inner {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .pgc-feature .pgc-media {
+        order: 0;
+    }
+}
+@container page-builder (width < 755px) {
+    .pg-workbench,
+    .pg-workbench[data-inspector='closed'] {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .pg-entry-context {
+        flex-wrap: wrap;
+    }
+    .pg-entry-picker {
+        width: 100%;
+    }
+    .pgc-desk {
+        height: min(65dvh, 40rem);
+    }
+}

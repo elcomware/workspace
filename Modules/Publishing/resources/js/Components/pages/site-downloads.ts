@@ -97,11 +97,18 @@ export const downloadPath = (item: Download, lang: string, preview = false) =>
 
 /** Resolve only known published library slots, never authoring preview slots. */
 export function libraryDownload(address: string): Download | undefined {
-    const match = /^\/media\/slot\/site\.download\.([a-z0-9-]+)\.(en|fr|ar)$/.exec(address.trim());
+    const match =
+        /^\/media\/slot\/site\.download\.([a-z0-9-]+)\.(en|fr|ar)$/.exec(
+            address.trim(),
+        );
     return match ? downloads.find((item) => item.id === match[1]) : undefined;
 }
 
 export function isPageDownloadAddress(address: string): boolean {
     const value = address.trim();
-    return Boolean(libraryDownload(value)) || /^https:\/\//i.test(value) || /^\/downloads\/[a-z0-9-]+\.(?:pdf|docx)$/i.test(value);
+    return (
+        Boolean(libraryDownload(value)) ||
+        /^https:\/\//i.test(value) ||
+        /^\/downloads\/[a-z0-9-]+\.(?:pdf|docx)$/i.test(value)
+    );
 }
