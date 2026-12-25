@@ -8,6 +8,7 @@ use App\Contracts\Commerce\CheckoutRequest;
 use App\Contracts\Commerce\CheckoutStatus;
 use App\Contracts\Commerce\CheckoutUnavailable;
 use App\Contracts\Commerce\HostedCheckoutResolver;
+use App\Contracts\Commerce\NullHostedCheckoutResolver;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -90,6 +91,32 @@ final class PayDunyaHostedCheckoutTest extends TestCase
         config(['commerce-checkout.provider' => 'another']);
         self::assertFalse($resolver->selected()->enabled());
         self::assertTrue($resolver->forProvider('paydunya')->enabled());
+        Http::assertNothingSent();
+    }
+
+    public function test_currency_capability_is_required_and_fails_closed_without_network_transport(): void
+    {
+        Http::fake();
+        $unconfigured = app(HostedCheckoutResolver::class)->forProvider('paydunya');
+        self::assertNull($unconfigured->contextForCurrency('XOF'));
+        $null = new NullHostedCheckoutResolver;
+        foreach (['XOF', 'EUR'] as $currency) {
+            self::assertNull($null->selected()->contextForCurrency($currency));
+            self::assertNull($null->forProvider('another')->contextForCurrency($currency));
+        }
+
+        $this->configure();
+        $adapter = app(HostedCheckoutResolver::class)->selected();
+        self::assertSame(true, $adapter->enabled());
+        self::assertEquals($this->context(), $adapter->contextForCurrency('XOF'));
+        foreach (['EUR', 'USD', 'JPY', 'KWD', 'xof', 'XOF ', '', 'XXX'] as $currency) {
+            self::assertNull($adapter->contextForCurrency($currency));
+        }
+        config(['commerce-checkout.provider' => 'another']);
+        self::assertNull(app(HostedCheckoutResolver::class)->selected()->contextForCurrency('XOF'));
+        config(['integrations-paydunya.currency' => 'EUR']);
+        self::assertNull($adapter->contextForCurrency('XOF'));
+        self::assertNull($adapter->contextForCurrency('EUR'));
         Http::assertNothingSent();
     }
 

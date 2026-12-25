@@ -9,10 +9,12 @@ use App\Contracts\Finance\EntityMonetaryEvidence;
 use App\Contracts\Finance\OrderBilling;
 use App\Contracts\Finance\ProjectExpenses;
 use App\Contracts\Finance\Receivables;
+use App\Contracts\Finance\ReceivingInstructions;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Modules\Finance\Console\ApplyChart;
 use Modules\Finance\Models\Invoice;
 use Modules\Finance\Models\Voucher;
+use Modules\Finance\Services\Contracts\ApprovedReceivingInstructions;
 use Modules\Finance\Services\Contracts\FinanceAccountingYearEvidence;
 use Modules\Finance\Services\Contracts\FinanceBillingLedger;
 use Modules\Finance\Services\Contracts\FinanceMediaSpace;
@@ -33,6 +35,7 @@ class FinanceServiceProvider extends ModuleServiceProvider
         Receivables::class => FinanceReceivables::class,
         BillingLedger::class => FinanceBillingLedger::class,
         OrderBilling::class => FinanceOrderBilling::class,
+        ReceivingInstructions::class => ApprovedReceivingInstructions::class,
     ];
 
     /** @var array<int, class-string> */

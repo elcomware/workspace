@@ -34,6 +34,11 @@ final class PayDunyaHostedCheckout implements HostedCheckout
         }
     }
 
+    public function contextForCurrency(string $currency): ?CheckoutContext
+    {
+        return $currency === 'XOF' ? $this->context() : null;
+    }
+
     public function create(CheckoutRequest $request, CheckoutContext $context): CheckoutSession
     {
         // This merchant adapter accepts only zero-decimal XOF.
