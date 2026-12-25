@@ -18,8 +18,11 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Modules\Finance\Models\HostedCheckoutDispatchClaim;
+use Modules\Finance\Models\HostedCheckoutDispatchPreflight;
 use Modules\Finance\Models\HostedCheckoutReservation;
+use Modules\Finance\Services\CheckoutDigitalPreflight;
 use Modules\Finance\Services\CheckoutDispatchPermit;
+use Modules\Finance\Services\CheckoutFinancePreflight;
 use Modules\Finance\Services\HostedCheckoutSessionVault;
 
 /** Internal pre-dispatch claim only. A future worker must claim at top level and perform I/O only after commit. */
@@ -32,6 +35,8 @@ final class ClaimHostedCheckout
         private readonly OrderAccessHolds $holds,
         private readonly HostedCheckoutResolver $checkouts,
         private readonly HostedCheckoutSessionVault $vault,
+        private readonly CheckoutFinancePreflight $preflight,
+        private readonly CheckoutDigitalPreflight $digital,
         private readonly AuditTrail $audit,
     ) {}
 
@@ -87,7 +92,12 @@ final class ClaimHostedCheckout
             // Initial operational gate is sandbox-only; live activation is a separate reviewed change.
             $context = $this->checkouts->selected()->contextForCurrency($order->currency);
             if ($context === null || $context->mode !== 'sandbox' || $context->provider !== $reservation->provider
-                || $context->merchant !== $reservation->merchant || $context->mode !== $reservation->mode || ! $this->vault->prepareLookupWitness()) {
+                || $context->merchant !== $reservation->merchant || $context->mode !== $reservation->mode) {
+                return null;
+            }
+            $digital = $this->digital->resolve($order, $witness);
+            $preflight = $digital === null ? null : $this->preflight->resolve($order, $billing, $context);
+            if ($digital === null || $preflight === null || ! $this->vault->prepareLookupWitness()) {
                 return null;
             }
             $claim = HostedCheckoutDispatchClaim::create([
@@ -95,13 +105,14 @@ final class ClaimHostedCheckout
                 'buyer_origin' => $witness->origin, 'proof_kind' => $witness->proofKind, 'proof_reference' => $witness->proofReference,
                 'order_line_id' => $order->lineId, 'hold_revision' => $holds->revision, 'claimed_at' => now(),
             ]);
+            $evidence = HostedCheckoutDispatchPreflight::create($preflight + $digital + ['organization_id' => $org->id, 'claim_id' => $claim->id]);
             $reservation->forceFill(['state' => 'dispatching'])->save();
             $this->audit->record($org, null, 'finance.checkout.dispatch_claimed', 'hosted_checkout_reservation', $reservation->id, [
                 'claim_id' => $claim->id, 'order_id' => $orderId, 'hold_revision' => $holds->revision, 'origin' => $witness->origin,
             ]);
 
             // Only the fresh transition returns a permit. No repeat can authorize another create.
-            return new CheckoutDispatchPermit($org->id, $reservation->id, $claim->id, $request, $context);
+            return new CheckoutDispatchPermit($org->id, $reservation->id, $claim->id, $evidence->id, $request, $context);
         });
     }
 

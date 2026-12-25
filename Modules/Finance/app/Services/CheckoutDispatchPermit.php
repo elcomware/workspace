@@ -14,6 +14,7 @@ final readonly class CheckoutDispatchPermit implements JsonSerializable
         public int $organizationId,
         public int $reservationId,
         public int $claimId,
+        public int $preflightId,
         #[\SensitiveParameter] public CheckoutRequest $request,
         #[\SensitiveParameter] public CheckoutContext $context,
     ) {}
