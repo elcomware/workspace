@@ -27,7 +27,8 @@ type Kind =
     | 'completion'
     | 'transcript'
     | 'deliverable'
-    | 'invoice';
+    | 'invoice'
+    | 'purchase';
 type Entry = {
     kind: Kind;
     id: number;
@@ -47,6 +48,7 @@ type DocumentPage = {
     search: string;
     cursor: string | null;
     nextCursor: string | null;
+    receiptUrl: string | null;
     kinds: Kind[];
 };
 const labels = {
@@ -55,6 +57,7 @@ const labels = {
     transcript: msg('Transcript'),
     deliverable: msg('Deliverable'),
     invoice: msg('Invoice'),
+    purchase: msg('Purchase record'),
 };
 const icons = {
     certificate: Award,
@@ -62,6 +65,7 @@ const icons = {
     transcript: FileText,
     deliverable: FileArchive,
     invoice: ReceiptText,
+    purchase: ReceiptText,
 };
 const states: Record<string, string> = {
     available: msg('Available'),
@@ -73,6 +77,7 @@ const states: Record<string, string> = {
     approved: msg('Approved'),
     changes_requested: msg('Changes requested'),
     issued: msg('Issued'),
+    accepted: msg('Accepted'),
 };
 function key(row: Entry) {
     return row.kind + ':' + row.id;
@@ -338,6 +343,15 @@ export default function ClientDocuments({
                                             <Download size={16} />
                                             {t('Download')}
                                         </a>
+                                    )}
+                                    {documents.receiptUrl && (
+                                        <Link
+                                            href={documents.receiptUrl}
+                                            className="v-button v-primary v-size-sm"
+                                        >
+                                            <ReceiptText size={16} />
+                                            {t('Payment receipt')}
+                                        </Link>
                                     )}
                                     {row.kind === 'transcript' && (
                                         <a

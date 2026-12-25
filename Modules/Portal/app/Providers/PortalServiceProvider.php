@@ -10,6 +10,7 @@ use App\Contracts\Commerce\GenerationExecutionAuthority;
 use App\Contracts\Commerce\GenerationGrantAccess;
 use App\Contracts\Commerce\PrivateDigitalDeliveryAuthority;
 use App\Contracts\Commerce\VerifiedCommerceIntents;
+use App\Contracts\Portal\ClientDocumentSource;
 use App\Contracts\Portal\ClientLanding;
 use App\Contracts\Portal\ClientPortalHighlights;
 use App\Contracts\Portal\PortalGrants;
@@ -24,6 +25,7 @@ use Modules\Portal\Services\Commerce\CurrentPrivateDigitalDelivery;
 use Modules\Portal\Services\Commerce\IssueCommerceEntitlement;
 use Modules\Portal\Services\Commerce\VerifiedGenerationDispatch;
 use Modules\Portal\Services\CommerceIntents;
+use Modules\Portal\Services\CommercePurchaseDocumentIndex;
 use Modules\Portal\Services\Contracts\ActiveLanding;
 use Modules\Portal\Services\Contracts\CommerceBuyerDirectory;
 use Modules\Portal\Services\Contracts\PortalAccessGrants;
@@ -58,6 +60,12 @@ class PortalServiceProvider extends ModuleServiceProvider
         ClientPortalHighlights::class => PortalHighlights::class,
         PortalGrants::class => PortalAccessGrants::class,
     ];
+
+    public function register(): void
+    {
+        parent::register();
+        $this->app->tag([CommercePurchaseDocumentIndex::class], ClientDocumentSource::TAG);
+    }
 
     public function boot(): void
     {
