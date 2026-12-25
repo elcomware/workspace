@@ -35,6 +35,7 @@ type Attempt = {
     feedback?: string | null;
     draftAnswers?: Record<string, string | string[]>;
     draftRevision?: number;
+    gradeRevision?: number;
 };
 type Assessment = {
     grantId: number;
@@ -404,6 +405,9 @@ export default function LearningAssessment({
                                             : 'Not passed',
                                     )}
                                 </span>
+                            )}
+                            {(attempt.gradeRevision ?? 0) > 0 && (
+                                <span>{t('Corrected result')}</span>
                             )}
                             {attempt.feedback && <p>{attempt.feedback}</p>}
                         </div>

@@ -36,6 +36,14 @@ type Selected = {
     score: number | null;
     passed: boolean | null;
     released: boolean;
+    gradeRevision: number;
+    originalScore: number | null;
+    corrections: {
+        revision: number;
+        score: number;
+        reason: string;
+        createdAt: string;
+    }[];
 };
 function MarkAttempt({ row, base }: { row: Selected; base: string }) {
     const { t } = useT(),
@@ -43,8 +51,17 @@ function MarkAttempt({ row, base }: { row: Selected; base: string }) {
         form = useForm<{
             marks: Record<string, Record<string, number>>;
             feedback: string;
-        }>({ marks: row.marks ?? {}, feedback: row.feedback ?? '' }),
-        [release, setRelease] = useState(false);
+            reason: string;
+            revision: number;
+        }>({
+            marks: row.marks ?? {},
+            feedback: row.feedback ?? '',
+            reason: '',
+            revision: row.gradeRevision,
+        }),
+        [release, setRelease] = useState(false),
+        [correcting, setCorrecting] = useState(false),
+        [confirmCorrection, setConfirmCorrection] = useState(false);
     return (
         <Panel
             title={row.title}
@@ -54,7 +71,9 @@ function MarkAttempt({ row, base }: { row: Selected; base: string }) {
                 className="learning-form"
                 onSubmit={(e) => {
                     e.preventDefault();
-                    form.post(base + '/' + row.id + '/mark');
+                    if (correcting) setConfirmCorrection(true);
+                    else if (row.state === 'pending_marking')
+                        form.post(base + '/' + row.id + '/mark');
                 }}
             >
                 {row.questions.map((q) => (
@@ -86,7 +105,8 @@ function MarkAttempt({ row, base }: { row: Selected; base: string }) {
                                                 max={100}
                                                 step={0.01}
                                                 disabled={
-                                                    row.state === 'graded'
+                                                    row.state === 'graded' &&
+                                                    !correcting
                                                 }
                                                 value={
                                                     form.data.marks[q.id]?.[
@@ -127,19 +147,52 @@ function MarkAttempt({ row, base }: { row: Selected; base: string }) {
                         aria-label={t('Feedback')}
                         rows={4}
                         maxLength={16000}
-                        readOnly={row.state === 'graded'}
+                        readOnly={row.state === 'graded' && !correcting}
                         value={form.data.feedback}
                         onChange={(e) =>
                             form.setData('feedback', e.target.value)
                         }
                     />
                 </label>
+                {correcting && (
+                    <label>
+                        {t('Reason for correction')}
+                        <textarea
+                            aria-label={t('Reason for correction')}
+                            required
+                            maxLength={1000}
+                            rows={2}
+                            value={form.data.reason}
+                            onChange={(e) =>
+                                form.setData('reason', e.target.value)
+                            }
+                        />
+                    </label>
+                )}
                 {Object.values(form.errors).map((error, i) => (
                     <p key={i} role="alert">
                         {typeof error === 'string' ? error : ''}
                     </p>
                 ))}
-                {row.state === 'pending_marking' ? (
+                {correcting ? (
+                    <div className="learning-actions">
+                        <Button
+                            onClick={() => {
+                                form.reset();
+                                setCorrecting(false);
+                            }}
+                        >
+                            {t('Cancel')}
+                        </Button>
+                        <Button
+                            variant="primary"
+                            type="submit"
+                            loading={form.processing}
+                        >
+                            {t('Review correction')}
+                        </Button>
+                    </div>
+                ) : row.state === 'pending_marking' ? (
                     <div className="learning-actions">
                         <Button
                             variant="primary"
@@ -162,6 +215,14 @@ function MarkAttempt({ row, base }: { row: Selected; base: string }) {
                             </span>
                         )}
                         <span className="learning-spacer" />
+                        {row.released && row.gradeRevision < 100 && (
+                            <Button
+                                size="sm"
+                                onClick={() => setCorrecting(true)}
+                            >
+                                {t('Correct grade')}
+                            </Button>
+                        )}
                         {row.released ? (
                             <span>
                                 <CheckCircle2 size={15} /> {t('Released')}
@@ -177,6 +238,59 @@ function MarkAttempt({ row, base }: { row: Selected; base: string }) {
                     </div>
                 )}
             </form>
+            {row.corrections.length > 0 && (
+                <section className="learning-question">
+                    <h3>{t('Grade history')}</h3>
+                    <p>
+                        {t('Original grade')}:{' '}
+                        {f.number((row.originalScore ?? 0) / 100)}%
+                    </p>
+                    {row.corrections.map((correction) => (
+                        <div
+                            key={correction.revision}
+                            className="learning-question"
+                        >
+                            <strong>{f.number(correction.score / 100)}%</strong>{' '}
+                            · {f.date(correction.createdAt)}
+                            <p>{correction.reason}</p>
+                        </div>
+                    ))}
+                </section>
+            )}
+            {confirmCorrection && (
+                <NativeModalFrame
+                    className="learning-modal"
+                    aria-label={t('Review correction')}
+                    onRequestClose={() => setConfirmCorrection(false)}
+                >
+                    <h2>{t('Review correction')}</h2>
+                    <p>
+                        {t(
+                            'The original grade stays in the record. The learner will see the corrected result and feedback.',
+                        )}
+                    </p>
+                    <div className="learning-actions">
+                        <Button onClick={() => setConfirmCorrection(false)}>
+                            {t('Cancel')}
+                        </Button>
+                        <Button
+                            variant="primary"
+                            loading={form.processing}
+                            onClick={() =>
+                                form.post(base + '/' + row.id + '/correct', {
+                                    onSuccess: () => {
+                                        setConfirmCorrection(false);
+                                        setCorrecting(false);
+                                    },
+                                    onError: () => setConfirmCorrection(false),
+                                })
+                            }
+                        >
+                            {t('Release correction')}
+                        </Button>
+                    </div>
+                </NativeModalFrame>
+            )}
             {release && (
                 <NativeModalFrame
                     className="learning-modal"
