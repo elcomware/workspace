@@ -10,28 +10,29 @@ Implemented the approved Media Library asset-browser concept in the existing Med
 
 ## Checks
 
-| Check | Command | Real final output |
-| --- | --- | --- |
-| Pest | vendor/bin/pest | Not run — isolated runtime has production dependencies only (Pest absent) |
-| TypeScript | npm run types:check | TYPECHECK_EXIT=0 |
-| PHPStan | vendor/bin/phpstan | Not run — production-only dependencies |
-| Pint | vendor/bin/pint | Not run — production-only dependencies, no PHP source changes |
-| Vite+ | npm run check | All 1199 files are correctly formatted; no warnings or lint errors in 497 files; VP_CHECK_EXIT=0 |
-| Build | npm run build:ssr | Client and SSR build both completed, each reported built |
-| Module isolation | php scripts/agent/xmod.php | 0 refs |
-| Tokens | python3 scripts/agent/tokenize.py | TOTAL {} dry run |
-| Storage | php artisan media:doctor | Media storage is healthy. All 10 reported issues 0 |
-| Translation | php scripts/agent/build-translation-catalogues.php --check | en: 5633 translation keys; fr: 5633 translation keys; Translation catalogues are consistent. |
-| Focused contracts | node --test scripts/agent/media-premium-review.test.mjs | tests 3; pass 3; fail 0 |
-| Fresh install | php artisan migrate --seed --force | Complete on brand-new synthetic SQLite file only; PostgreSQL fresh install not run |
-| Owner migrate | not run | No migrations added or owner database access |
-| PostgreSQL index audit | not run | SQLite scratch cannot verify PostgreSQL indexes |
+| Check                  | Command                                                    | Real final output                                                                                |
+| ---------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Pest                   | vendor/bin/pest                                            | Not run — isolated runtime has production dependencies only (Pest absent)                        |
+| TypeScript             | npm run types:check                                        | TYPECHECK_EXIT=0                                                                                 |
+| PHPStan                | vendor/bin/phpstan                                         | Not run — production-only dependencies                                                           |
+| Pint                   | vendor/bin/pint                                            | Not run — production-only dependencies, no PHP source changes                                    |
+| Vite+                  | npm run check                                              | All 1199 files are correctly formatted; no warnings or lint errors in 497 files; VP_CHECK_EXIT=0 |
+| Build                  | npm run build:ssr                                          | Client and SSR build both completed, each reported built                                         |
+| Module isolation       | php scripts/agent/xmod.php                                 | 0 refs                                                                                           |
+| Tokens                 | python3 scripts/agent/tokenize.py                          | TOTAL {} dry run                                                                                 |
+| Storage                | php artisan media:doctor                                   | Media storage is healthy. All 10 reported issues 0                                               |
+| Translation            | php scripts/agent/build-translation-catalogues.php --check | en: 5633 translation keys; fr: 5633 translation keys; Translation catalogues are consistent.     |
+| Focused contracts      | node --test scripts/agent/media-premium-review.test.mjs    | tests 3; pass 3; fail 0                                                                          |
+| Fresh install          | php artisan migrate --seed --force                         | Complete on brand-new synthetic SQLite file only; PostgreSQL fresh install not run               |
+| Owner migrate          | not run                                                    | No migrations added or owner database access                                                     |
+| PostgreSQL index audit | not run                                                    | SQLite scratch cannot verify PostgreSQL indexes                                                  |
 
 An earlier concurrent TypeScript attempt was killed with exit 137 due shared resource pressure; rerunning final exact source with the identical shared dependencies returned exit 0. Final browser run returned exit 0, PAGE_ERRORS []. No horizontal document overflow was observed.
 
 ## Screenshots
 
 Actual browser captures available in /tmp/media-premium-evidence (local proof folder, not committed):
+
 - media-en-desktop-grid.png, media-en-desktop-inspector.png, media-en-desktop-list.png
 - media-en-real-editorial-inspector.png — actual three service photos (not generated placeholder records)
 - media-en-phone-grid.png, media-en-phone-folders.png, media-en-phone-inspector.png
