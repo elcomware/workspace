@@ -19,6 +19,13 @@ final class DigitalReleaseDirectory implements EligibleDigitalReleases
         return $resolved === null ? null : $this->describe(...$resolved);
     }
 
+    public function findDatabaseMetadata(int $organizationId, int $releaseId): ?DigitalRelease
+    {
+        $resolved = $this->resolve($organizationId, $releaseId, checkObjectAvailability: false);
+
+        return $resolved === null ? null : $this->describe(...$resolved);
+    }
+
     public function verifyStoredBytes(int $organizationId, int $releaseId): ?DigitalRelease
     {
         $resolved = $this->resolve($organizationId, $releaseId);
@@ -41,13 +48,15 @@ final class DigitalReleaseDirectory implements EligibleDigitalReleases
     }
 
     /** @return array{MediaDigitalRelease,PrivateReleaseFacts}|null */
-    private function resolve(int $organizationId, int $releaseId): ?array
+    private function resolve(int $organizationId, int $releaseId, bool $checkObjectAvailability = true): ?array
     {
         $release = MediaDigitalRelease::query()->where('organization_id', $organizationId)->whereNull('withdrawn_at')->find($releaseId);
         if (! $release instanceof MediaDigitalRelease) {
             return null;
         }
-        $facts = $this->eligibility->inspect($organizationId, $release->version_id, $release->rights_id);
+        $facts = $checkObjectAvailability
+            ? $this->eligibility->inspect($organizationId, $release->version_id, $release->rights_id)
+            : $this->eligibility->inspectDatabaseMetadata($organizationId, $release->version_id, $release->rights_id);
         if ($facts === null || ! $this->eligibility->matches($release, $facts)) {
             return null;
         }

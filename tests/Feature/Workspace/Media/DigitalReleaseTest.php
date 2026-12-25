@@ -107,6 +107,35 @@ it('denies eligibility when the exact right, latest scan, private bytes or selle
     expect($read->find($org->id, $release->id))->toBeNull();
 });
 
+it('rechecks exact approved release metadata under a database transaction without object storage I/O', function () {
+    [$org, , $membership, , , $version, $right] = digitalReleaseFixture();
+    $release = app(ApproveDigitalRelease::class)->handle($org, $membership, $version->id, $right->id, 'Edition 1', true);
+    $read = app(EligibleDigitalReleases::class);
+    $original = $read->find($org->id, $release->id);
+    expect($original)->not->toBeNull();
+    // No disk manager call is allowed in the DB-only authority, including exists, size or byte reads.
+    $storage = Storage::getFacadeRoot();
+    Storage::shouldReceive('disk')->never();
+    try {
+        expect(DB::transaction(fn () => $read->findDatabaseMetadata($org->id, $release->id)))->toEqual($original);
+        expect(DB::transaction(fn () => $read->findDatabaseMetadata($org->id + 99999, $release->id)))->toBeNull();
+        $right->forceFill(['revoked_at' => now()])->save();
+        expect(DB::transaction(fn () => $read->findDatabaseMetadata($org->id, $release->id)))->toBeNull();
+        $right->forceFill(['revoked_at' => null])->save();
+        MediaScan::create(['organization_id' => $org->id, 'asset_id' => $version->asset_id, 'engine' => 'fixture-engine', 'signature_version' => 'fixture-signatures', 'result' => 'infected', 'scanned_at' => now()]);
+        expect(DB::transaction(fn () => $read->findDatabaseMetadata($org->id, $release->id)))->toBeNull();
+        MediaScan::create(['organization_id' => $org->id, 'asset_id' => $version->asset_id, 'engine' => 'fixture-engine', 'signature_version' => 'fixture-signatures', 'result' => 'clean', 'scanned_at' => now()]);
+        expect(DB::transaction(fn () => $read->findDatabaseMetadata($org->id, $release->id)))->toEqual($original);
+    } finally {
+        Storage::swap($storage);
+    }
+    Storage::disk('local')->delete($version->asset->object_key);
+    expect($read->findDatabaseMetadata($org->id, $release->id))->toEqual($original); // Metadata is not availability proof.
+    expect($read->find($org->id, $release->id))->toBeNull()->and($read->verifyStoredBytes($org->id, $release->id))->toBeNull();
+    app(WithdrawDigitalRelease::class)->handle($org, $membership, $release->id);
+    expect($read->findDatabaseMetadata($org->id, $release->id))->toBeNull();
+});
+
 it('rejects altered original bytes and ordinary share or publication of the dedicated space', function () {
     [$org, $owner, $membership, $library, $item, $version, $right] = digitalReleaseFixture();
     Storage::disk('local')->put($version->asset->object_key, 'Altered! download');
