@@ -79,6 +79,8 @@ final class PublishingSiteContent implements SiteContent
             $liveSummaries = [];
             /** @var array<string, string> $liveBodies */
             $liveBodies = [];
+            /** @var array<string, string> $liveImageKeys */
+            $liveImageKeys = [];
 
             foreach ($versions->get($page->id, []) as $v) {
                 $vTitle = (string) $v->title;
@@ -112,6 +114,11 @@ final class PublishingSiteContent implements SiteContent
                         $liveTitles[$lang] = $vTitle;
                         $liveSummaries[$lang] = $vSummary;
                         $liveBodies[$lang] = $vBody;
+                        $image = is_array($decodedFields) ? ($decodedFields['image'] ?? null) : null;
+                        // Only published image slots; draft choices and arbitrary URLs never leave Publishing.
+                        $liveImageKeys[$lang] = is_string($image) && preg_match('/^[a-z0-9][a-z0-9-]*$/', $image)
+                            ? 'site.image.'.$image
+                            : '';
                     }
                 }
             }
@@ -130,6 +137,7 @@ final class PublishingSiteContent implements SiteContent
                 $localizedTitles,
                 $localizedSummaries,
                 $localizedBodies,
+                $liveImageKeys,
             );
         }
 
