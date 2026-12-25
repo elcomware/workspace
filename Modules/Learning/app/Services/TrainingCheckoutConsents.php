@@ -5,6 +5,7 @@ namespace Modules\Learning\Services;
 use App\Contracts\Access\AuditTrail;
 use App\Contracts\Catalogue\FulfilmentKind;
 use App\Contracts\Catalogue\PurchaseMode;
+use App\Contracts\Catalogue\PurchaseSnapshot;
 use App\Contracts\Catalogue\TrainingPurchasePolicies;
 use App\Contracts\Commerce\CheckoutMinorUnits;
 use App\Contracts\Commerce\VerifiedEmailFingerprint;
@@ -216,6 +217,19 @@ final readonly class TrainingCheckoutConsents implements VerifiedTrainingCheckou
         }
 
         return VerifiedEmailFingerprint::for($current->email);
+    }
+
+    /** Current reviewed native offer without making or consuming a consent. Caller owns the transaction. */
+    public function currentPurchase(Organization $organization, User $buyer, string $key): ?PurchaseSnapshot
+    {
+        if (DB::transactionLevel() < 1 || Auth::guard('web')->id() !== $buyer->id || ! Str::isUlid($key)
+            || Organization::query()->whereKey($organization->id)->lockForUpdate()->first() === null
+            || $this->buyerFingerprint($organization->id, $buyer) === null) {
+            return null;
+        }
+        $id = LearningOffering::query()->where('organization_id', $organization->id)->where('public_key', $key)->value('id');
+
+        return $id === null ? null : $this->quote($organization->id, (int) $id)?->purchase;
     }
 
     private function quote(int $organizationId, int $offeringId): ?TrainingCheckoutQuote

@@ -2,6 +2,7 @@
 
 namespace Modules\Finance\Services;
 
+use App\Contracts\Catalogue\PurchaseSnapshot;
 use App\Contracts\Sales\AcceptedOrderSnapshot;
 use Modules\Finance\Models\OrderReceivablePolicy;
 
@@ -14,6 +15,11 @@ final class OrderIncomeScope
     public static function supportsAutomatic(AcceptedOrderSnapshot $order): bool
     {
         return $order->origin === 'digital' || ($order->origin === 'training' && $order->fulfilment === 'service');
+    }
+
+    public static function trainingPurchaseKey(PurchaseSnapshot $purchase): string
+    {
+        return hash('sha256', json_encode(['order_income_scope_v1', $purchase->organizationId, $purchase->sellerId, $purchase->currency, $purchase->offerId, $purchase->id, $purchase->publicationHash, 'training', 'service'], JSON_THROW_ON_ERROR));
     }
 
     public static function key(AcceptedOrderSnapshot $order): string

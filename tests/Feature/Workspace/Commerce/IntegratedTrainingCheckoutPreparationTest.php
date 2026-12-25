@@ -337,6 +337,39 @@ final class IntegratedTrainingCheckoutPreparationTest extends TestCase
         $this->post($path.'/refresh')->assertNotFound();
     }
 
+    public function test_native_offering_quote_and_explicit_consent_create_one_real_order(): void
+    {
+        [$org, , , , $context, $offering] = $this->trainingSetup(false);
+        $fake = Mockery::mock(HostedCheckout::class, HostedCheckoutBrowserDestination::class);
+        $fake->shouldReceive('contextForCurrency')->with('XOF')->andReturn($context);
+        $fake->shouldReceive('supportsBrowserDestination')->with($context)->andReturn(true);
+        $fake->shouldNotReceive('create', 'confirm', 'confirmEvidence', 'notificationIdentity');
+        $this->useHostedCheckout($fake);
+        config(['app.public_site_organization' => $org->slug, 'workspace.commerce_order_review' => true,
+            'finance-hosted-checkout.buyer_enabled' => true, 'finance-hosted-checkout.buyer_release_seconds' => 120,
+            'finance-hosted-checkout.confirmation_enabled' => true, 'finance-provider-capture.automatic_finalize' => true, 'workspace.training_checkout_enabled' => false]);
+        $buyer = User::factory()->create();
+        $participant = User::factory()->create();
+        $path = '/portal/learning/register/'.$offering->public_key;
+        $this->withoutVite()->actingAs($buyer)->postJson($path.'/quote', ['participantEmail' => $participant->email])->assertNotFound();
+        config(['workspace.training_checkout_enabled' => true]);
+        $this->get($path)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('offering.instantCheckout', true));
+        $quote = $this->postJson($path.'/quote', ['participantEmail' => $participant->email])->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertJsonPath('self', false)->assertJsonMissingPath('buyerFingerprint')->assertJsonMissingPath('participantFingerprint')->json();
+        $this->assertDatabaseCount('sales_orders', 2);
+        $this->postJson($path.'/purchase', ['review' => $quote['review'], 'accepted' => false])->assertUnprocessable();
+        $this->assertDatabaseCount('sales_orders', 2);
+        $this->actingAs($participant)->postJson($path.'/purchase', ['review' => $quote['review'], 'accepted' => true])->assertUnprocessable();
+        $response = $this->actingAs($buyer)->postJson($path.'/purchase', ['review' => $quote['review'], 'accepted' => true, 'total' => '1.0000'])->assertCreated()->assertHeader('Cache-Control', 'no-store, private')->assertJsonPath('state', 'held')->json();
+        expect($response['claimCode'])->toMatch('/^[a-f0-9]{64}$/')->and($response['next'])->toStartWith('/portal/commerce/orders/')->not->toContain($response['claimCode']);
+        $this->assertDatabaseCount('sales_orders', 3);
+        $this->assertDatabaseCount('learning_paid_seats', 2);
+        $this->assertDatabaseCount('learning_grants', 0);
+        $this->assertDatabaseCount('invoices', 0);
+        $this->postJson($path.'/purchase', ['review' => $quote['review'], 'accepted' => true])->assertCreated()->assertJsonPath('next', $response['next']);
+        $this->assertDatabaseCount('sales_orders', 3);
+        $this->get($response['next'])->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('order.total', $quote['total'])->where('payment.state', 'awaiting_payment'));
+    }
+
     /** @return array{Organization,User,User,TrainingOrderReservation,CheckoutContext,LearningOffering,VerifiedTrainingCheckoutConsent} */
     private function trainingSetup(bool $self): array
     {

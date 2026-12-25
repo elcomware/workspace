@@ -11,6 +11,7 @@ return [
     'public_registration' => in_array(env('APP_ENV', 'production'), ['local', 'testing'], true),
     // Explicit launch gate for signed-in digital order review and acceptance; no payment processing.
     'commerce_order_review' => env('WORKSPACE_COMMERCE_ORDER_REVIEW', false),
+    'training_checkout_enabled' => env('WORKSPACE_TRAINING_CHECKOUT_ENABLED', false),
     // Explicit opt-in queue only; no synchronous rendering in a buyer request.
     'commerce_generation_dispatch' => env('WORKSPACE_COMMERCE_GENERATION_DISPATCH', false),
     'web_organization_creation' => in_array(env('APP_ENV', 'production'), ['local', 'testing'], true),

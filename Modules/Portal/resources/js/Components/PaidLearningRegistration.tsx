@@ -4,7 +4,9 @@ import { Button } from '@/components/design-system/Button';
 import { TabList } from '@/components/design-system/TabList';
 import { useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
-import { Copy, TicketCheck, UserRoundCheck } from 'lucide-react';
+import { Copy, ShoppingBag, TicketCheck, UserRoundCheck } from 'lucide-react';
+
+import { InstantTrainingPurchase } from './InstantTrainingPurchase';
 
 export type PaidRegistration = {
     offerCode: string;
@@ -24,13 +26,19 @@ type Seat = {
 export function PaidLearningRegistration({
     offeringKey,
     paid,
+    instantCheckout,
+    buyerEmail,
 }: {
     offeringKey: string;
     paid: PaidRegistration;
+    instantCheckout: boolean;
+    buyerEmail: string;
 }) {
     const { t } = useT(),
         f = useFormat();
-    const [tab, setTab] = useState<'reserve' | 'claim'>('reserve'),
+    const [tab, setTab] = useState<'buy' | 'reserve' | 'claim'>(
+            instantCheckout ? 'buy' : 'reserve',
+        ),
         [order, setOrder] = useState(''),
         [email, setEmail] = useState(''),
         [ref, setRef] = useState(''),
@@ -113,6 +121,16 @@ export function PaidLearningRegistration({
                 value={tab}
                 onChange={setTab}
                 items={[
+                    ...(instantCheckout
+                        ? [
+                              {
+                                  id: 'buy' as const,
+                                  label: t('Buy course'),
+                                  icon: ShoppingBag,
+                                  panelId: 'paid-seat-panel',
+                              },
+                          ]
+                        : []),
                     {
                         id: 'reserve',
                         label: t('Reserve seat'),
@@ -133,7 +151,12 @@ export function PaidLearningRegistration({
                 role="tabpanel"
                 aria-labelledby={'paid-seat-tab-' + tab}
             >
-                {tab === 'reserve' ? (
+                {tab === 'buy' && instantCheckout ? (
+                    <InstantTrainingPurchase
+                        base={base}
+                        buyerEmail={buyerEmail}
+                    />
+                ) : tab === 'reserve' ? (
                     <form
                         onSubmit={(e) => {
                             e.preventDefault();
