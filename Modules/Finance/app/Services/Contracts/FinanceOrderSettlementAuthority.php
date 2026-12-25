@@ -15,7 +15,9 @@ use Modules\Finance\Models\OrderInvoiceBinding;
 use Modules\Finance\Services\HostedCheckoutInFlight;
 use Modules\Finance\Services\OrderReceiptAuthority;
 use Modules\Finance\Services\OrderReceivableEvidence;
+use Modules\Finance\Services\ProviderCaptureSettlementEvidence;
 use Modules\Finance\Services\VerifiedManualReceiptEvidence;
+use Modules\Finance\Services\VerifiedProviderReceiptEvidence;
 
 /** Exact current manual full-set evidence. Provider settlement has no authority until its own implementation. */
 final class FinanceOrderSettlementAuthority implements OrderSettlementAuthority
@@ -27,6 +29,7 @@ final class FinanceOrderSettlementAuthority implements OrderSettlementAuthority
         private readonly OrderReceiptAuthority $receipts,
         private readonly OrderAccessHolds $holds,
         private readonly HostedCheckoutInFlight $checkout,
+        private readonly ProviderCaptureSettlementEvidence $provider,
     ) {}
 
     public function find(int $organizationId, int $orderId): ?VerifiedOrderSettlementSnapshot
@@ -47,7 +50,7 @@ final class FinanceOrderSettlementAuthority implements OrderSettlementAuthority
             return null;
         }
         $order = $this->orders->find($organizationId, $orderId);
-        if ($order === null || $order->organizationId !== $organizationId || $order->orderId !== $orderId || $order->origin !== 'fixed_request' || $order->fulfilment !== 'service'
+        if ($order === null || $order->organizationId !== $organizationId || $order->orderId !== $orderId
             || ! is_numeric($order->total) || bccomp($order->total, '0', 4) <= 0 || $order->minorUnits < 0 || $order->minorUnits > 4) {
             return null;
         }
@@ -60,7 +63,7 @@ final class FinanceOrderSettlementAuthority implements OrderSettlementAuthority
             return null;
         }
         $invoice = Invoice::query()->ofEntity($organizationId, $seller->id)->whereKey($binding->invoice_id)->lockForUpdate()->first();
-        if ($invoice === null || $invoice->status !== 'paid' || $this->checkout->blocksManualAllocation($organizationId, $orderId)) {
+        if ($invoice === null || $invoice->status !== 'paid') {
             // Status is only a consistency gate, never the evidence of payment.
             return null;
         }
@@ -78,9 +81,13 @@ final class FinanceOrderSettlementAuthority implements OrderSettlementAuthority
             return null;
         }
         $evidence = $this->receipts->manualEvidence($invoice, $orderId);
-        if ($evidence === null || $evidence === []) {
+        $provider = $this->provider->forInvoice($invoice, $orderId);
+        if ($evidence === null || $provider === null || ($evidence === [] && $provider === [])
+            || ($provider === [] && ($order->origin !== 'fixed_request' || $order->fulfilment !== 'service' || $this->checkout->blocksManualAllocation($organizationId, $orderId)))) {
             return null;
         }
+        $evidence = array_merge($evidence, $provider);
+        usort($evidence, fn ($a, $b): int => strcmp($a->verifiedAt, $b->verifiedAt));
         $received = '0.0000';
         foreach ($evidence as $source) {
             if ($source->receivableAccountId !== $debit->ledger_account_id || bccomp($source->amount, bcadd($source->amount, '0', $order->minorUnits), 4) !== 0) {
@@ -88,11 +95,12 @@ final class FinanceOrderSettlementAuthority implements OrderSettlementAuthority
             }
             $received = bcadd($received, $source->amount, 4);
         }
-        if ($received !== $order->total) {
+        $last = end($evidence);
+        if ($received !== $order->total || $last === false) {
             return null;
         }
-        $digest = hash('sha256', json_encode(['order_manual_settlement_v1', $organizationId, $orderId, $order->lineId, $order->accountId, $order->sellerId, $invoice->id, $binding->binding, $entry->id, $debit->id, $order->currency, $order->minorUnits, $order->total, array_map(fn (VerifiedManualReceiptEvidence $source): string => $source->digest, $evidence)], JSON_THROW_ON_ERROR));
+        $digest = hash('sha256', json_encode([$provider === [] ? 'order_manual_settlement_v1' : 'order_provider_settlement_v1', $organizationId, $orderId, $order->lineId, $order->accountId, $order->sellerId, $invoice->id, $binding->binding, $entry->id, $debit->id, $order->currency, $order->minorUnits, $order->total, array_map(fn (VerifiedManualReceiptEvidence|VerifiedProviderReceiptEvidence $source): string => $source->digest, $evidence)], JSON_THROW_ON_ERROR));
 
-        return new VerifiedOrderSettlementSnapshot($organizationId, $orderId, $order->lineId, $order->accountId, $order->sellerId, $invoice->id, $order->currency, $order->minorUnits, $order->total, $received, $digest, count($evidence), $evidence[array_key_last($evidence)]->verifiedAt);
+        return new VerifiedOrderSettlementSnapshot($organizationId, $orderId, $order->lineId, $order->accountId, $order->sellerId, $invoice->id, $order->currency, $order->minorUnits, $order->total, $received, $digest, count($evidence), $last->verifiedAt);
     }
 }

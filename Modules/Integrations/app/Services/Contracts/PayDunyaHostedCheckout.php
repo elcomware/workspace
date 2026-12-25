@@ -2,6 +2,7 @@
 
 namespace Modules\Integrations\Services\Contracts;
 
+use App\Contracts\Commerce\CheckoutConfirmation;
 use App\Contracts\Commerce\CheckoutContext;
 use App\Contracts\Commerce\CheckoutIdentity;
 use App\Contracts\Commerce\CheckoutRequest;
@@ -70,6 +71,11 @@ final class PayDunyaHostedCheckout implements HostedCheckout
 
     public function confirm(CheckoutRequest $request, #[\SensitiveParameter] CheckoutIdentity $identity): CheckoutStatus
     {
+        return $this->confirmEvidence($request, $identity)->status;
+    }
+
+    public function confirmEvidence(CheckoutRequest $request, #[\SensitiveParameter] CheckoutIdentity $identity): CheckoutConfirmation
+    {
         if ($request->currency !== 'XOF') {
             throw self::uncertain();
         }
@@ -100,13 +106,18 @@ final class PayDunyaHostedCheckout implements HostedCheckout
             throw self::uncertain();
         }
 
-        return match ($data['status'] ?? null) {
+        $status = match ($data['status'] ?? null) {
             'pending' => CheckoutStatus::Pending,
             'canceled', 'cancelled' => CheckoutStatus::Cancelled,
             'completed' => CheckoutStatus::Completed,
             'failed' => CheckoutStatus::Failed,
             default => throw self::uncertain(),
         };
+
+        // The checked completed invoice denotes one full invoice payment. The documented response does not provide
+        // an independent capture identifier or authoritative capture timestamp; never invent either.
+        return new CheckoutConfirmation($status, $identity, $request->reference, $request->amountMinor, $request->currency,
+            $status === CheckoutStatus::Completed ? 'session_full_capture' : null, null, null);
     }
 
     public function notificationIdentity(#[\SensitiveParameter] array $payload): ?CheckoutIdentity

@@ -39,7 +39,7 @@ final class AllocatePayment
             $lockedPayment = Payment::query()->where('organization_id', $organization->id)->whereKey($payment->id)->with('allocations')->lockForUpdate()->firstOrFail();
             $lockedInvoice = Invoice::query()->where('organization_id', $organization->id)->whereKey($invoice->id)->with(['lines', 'allocations'])->lockForUpdate()->firstOrFail();
 
-            if (! $this->orderReceipts->allowsAllocation($lockedInvoice, $lockedPayment, $orderReviewId, $allocAmount)) {
+            if ($lockedPayment->provider_capture_posting_id !== null || ! $this->orderReceipts->allowsAllocation($lockedInvoice, $lockedPayment, $orderReviewId, $allocAmount)) {
                 throw ValidationException::withMessages(['amount' => __('The receipt needs independent evidence matching this order and buyer.')]);
             }
 

@@ -91,7 +91,7 @@ final class BillingBook
                     'amount' => round((float) $allocation->amount, 2),
                     'date' => $payment->paid_on->toDateString(),
                     'reference' => $payment->reference,
-                    'author' => $payment->recorded_by !== null ? ($names[$payment->recorded_by] ?? 'Finance') : 'Imported',
+                    'author' => $payment->provider_capture_posting_id !== null ? 'Provider' : ($payment->recorded_by !== null ? ($names[$payment->recorded_by] ?? 'Finance') : 'Imported'),
                 ];
                 $evidence = $displayAmounts[$invoice->id] ?? null;
                 if (($evidence['source'] ?? null) === 'issued_frozen') {
@@ -162,6 +162,12 @@ final class BillingBook
             ->leftJoin('order_receivable_postings as p', fn ($j) => $j->on('p.organization_id', '=', 'b.organization_id')->on('p.invoice_id', '=', 'b.invoice_id')->on('p.journal_entry_id', '=', 'i.entry_id'))
             ->where('b.organization_id', $organizationId)->where('i.legal_entity_id', $entityId)
             ->get(['b.invoice_id', 'p.journal_entry_id', 'f.net', 'f.tax'])->keyBy('invoice_id');
+        // Provider captures are actual posted journal entries (provider clearing, not cash).
+        // Skip only their virtual receipt row and include their actual journal once below.
+        $captureAllocations = DB::table('allocations as a')
+            ->join('payments as p', fn ($j) => $j->on('p.organization_id', '=', 'a.organization_id')->on('p.id', '=', 'a.payment_id'))
+            ->join('provider_capture_postings as c', fn ($j) => $j->on('c.organization_id', '=', 'p.organization_id')->on('c.id', '=', 'p.provider_capture_posting_id')->on('c.invoice_id', '=', 'a.invoice_id'))
+            ->where('a.organization_id', $organizationId)->where('p.legal_entity_id', $entityId)->pluck('a.id')->map(fn ($id) => (string) $id)->flip();
         foreach ($invoices as $i) {
             if ($i['status'] === 'Draft' || $i['status'] === 'Void') {
                 continue;
@@ -172,6 +178,9 @@ final class BillingBook
             // Tax on the invoice is owed to the state, not earned by the company.
             $post(['id' => 'invoice-tax-'.$i['id'], 'date' => $date, 'kind' => 'Invoice tax', 'reference' => $i['reference'], 'memo' => $i['title'], 'project' => $i['projectId'], 'by' => 'Billing', 'debit' => 'receivable', 'credit' => 'vat_collected', 'amount' => $journal !== null ? (float) $journal->tax : $i['tax'], 'flow' => '', 'estimated' => false, 'invoiceId' => $i['id'], 'entryId' => $journal?->journal_entry_id !== null ? (int) $journal->journal_entry_id : null]);
             foreach ($i['payments'] as $p) {
+                if ($captureAllocations->has($p['id'])) {
+                    continue;
+                }
                 $post(['id' => 'receipt-'.$i['id'].'-'.$p['id'], 'date' => $p['date'], 'kind' => $p['author'] === 'Imported' ? 'Imported receipt' : 'Receipt', 'reference' => $p['reference'], 'memo' => $i['title'], 'project' => $i['projectId'], 'by' => $p['author'], 'debit' => 'cash', 'credit' => 'receivable', 'amount' => $p['amount'], 'flow' => 'Operations', 'estimated' => false, 'invoiceId' => $i['id']]);
             }
         }
@@ -188,7 +197,7 @@ final class BillingBook
 
         $documentEntries = array_filter(array_merge(
             Invoice::query()->ofEntity($organizationId, $entityId)->whereNotNull('entry_id')->pluck('entry_id')->all(),
-            Payment::query()->where('organization_id', $organizationId)->whereNotNull('entry_id')->pluck('entry_id')->all(),
+            Payment::query()->where('organization_id', $organizationId)->whereNotNull('entry_id')->whereNull('provider_capture_posting_id')->pluck('entry_id')->all(),
         ));
         $names = $this->members->displayNames($organizationId);
         $keys = LedgerChart::keysByAccount($organizationId, $entityId);
@@ -220,7 +229,7 @@ final class BillingBook
                     'reference' => $entry->reference,
                     'memo' => $entry->description,
                     'project' => $line->project_id !== null ? (string) $line->project_id : ($credit->project_id !== null ? (string) $credit->project_id : ''),
-                    'by' => $entry->posted_by !== null ? ($names[$entry->posted_by] ?? 'Finance') : 'Finance',
+                    'by' => $entry->provider_capture_posting_id !== null ? 'Provider' : ($entry->posted_by !== null ? ($names[$entry->posted_by] ?? 'Finance') : 'Finance'),
                     'debit' => $debitKey,
                     'credit' => $creditKey,
                     'amount' => round((float) $line->debit, 2),
