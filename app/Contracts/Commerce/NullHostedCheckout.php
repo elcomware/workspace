@@ -1,0 +1,26 @@
+<?php
+
+namespace App\Contracts\Commerce;
+
+final class NullHostedCheckout implements HostedCheckout
+{
+    public function enabled(): bool
+    {
+        return false;
+    }
+
+    public function create(CheckoutRequest $request): CheckoutSession
+    {
+        throw new CheckoutUnavailable('Hosted checkout is not available.');
+    }
+
+    public function confirm(CheckoutRequest $request, CheckoutIdentity $identity): CheckoutStatus
+    {
+        throw new CheckoutUnavailable('Hosted checkout is not available.');
+    }
+
+    public function notificationIdentity(array $payload): ?CheckoutIdentity
+    {
+        return null;
+    }
+}
