@@ -133,4 +133,56 @@ final class OrderDisputeReviewScreenTest extends TestCase
         expect(app(OrderAccessHolds::class)->active($org->id, $order->orderId)?->activeCount)->toBe(1)
             ->and(DB::table('order_dispute_release_decisions')->where('outcome', 'approved')->count())->toBe(0);
     }
+
+    public function test_refund_review_is_opaque_independent_and_never_returns_money(): void
+    {
+        $this->withoutVite();
+        [$org, $actor, $reviewer, $order, $invoice, $case, $receipt] = $this->refundFixture('refund-ui-workflow');
+        $base = "/work/{$org->slug}/finance/order-disputes";
+        $request = $base."/{$case->id}/refund";
+        $this->actingAs($actor->user)->get($base.'?open='.$case->id)->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('selected.refund.canRequest', true)->has('selected.refund.history', 0));
+        $options = $this->getJson($request.'/options')->assertOk()->assertJsonMissingPath('sources.0.receiptId')->assertJsonPath('sources.0.amount', '600.0000')->json();
+        $quote = $this->postJson($request.'/quote', ['source' => $options['sources'][0]['key']])->assertOk()->assertJsonMissingPath('receiptId')->assertJsonPath('unreservedAmount', '600.0000')->json('quoteHandle');
+        $data = ['quote' => $quote, 'amount' => '400', 'request_id' => (string) Str::uuid(), 'reviewer_id' => $reviewer->id];
+        $this->postJson($request, [...$data, 'receipt_id' => $receipt->id])->assertUnprocessable();
+        $this->postJson($request, [...$data, 'amount' => '601'])->assertUnprocessable();
+        $payments = DB::table('payments')->count();
+        $reservation = $this->postJson($request, $data)->assertCreated()->json('id');
+        $this->postJson($request, $data)->assertCreated()->assertJsonPath('id', $reservation);
+        $this->get($base.'?open='.$case->id)->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('selected.refund.history.0.status', 'pending')->where('selected.refund.history.0.canReview', false)
+            ->missing('selected.refund.history.0.receiptId')->missing('selected.refund.history.0.binding'));
+        $reviewUrl = $base."/refunds/{$reservation}";
+        $this->getJson($reviewUrl.'/review')->assertNotFound();
+        $this->actingAs($reviewer->user);
+        $review = $this->getJson($reviewUrl.'/review')->assertOk()->assertJsonMissingPath('binding')->assertJsonMissingPath('receiptId')->assertJsonPath('canApprove', true)->json('reviewHandle');
+        $this->postJson($reviewUrl.'/decision', ['review' => $review, 'outcome' => 'refunded'])->assertUnprocessable();
+        $this->postJson($reviewUrl.'/decision', ['review' => $review, 'outcome' => 'approved'])->assertOk()->assertJsonPath('outcome', 'approved');
+        expect(DB::table('payments')->count())->toBe($payments);
+        expect(app(OrderAccessHolds::class)->active($org->id, $order->orderId)?->activeCount)->toBe(1);
+        expect(app(OrderRefundReservations::class)->quote($org, $actor, $case->id, $receipt->id)['unreservedAmount'])->toBe('200.0000');
+    }
+
+    public function test_disabled_gate_keeps_protected_decline_available(): void
+    {
+        $this->withoutVite();
+        [$org, $actor, $reviewer, $order, $invoice, $case, $receipt] = $this->refundFixture('refund-ui-disabled');
+        $base = "/work/{$org->slug}/finance/order-disputes";
+        $request = $base."/{$case->id}/refund";
+        $this->actingAs($actor->user);
+        $source = $this->getJson($request.'/options')->assertOk()->json('sources.0.key');
+        $quote = $this->postJson($request.'/quote', ['source' => $source])->assertOk()->json('quoteHandle');
+        $service = app(OrderRefundReservations::class);
+        $reservation = $service->submit($org, $actor, $case->id, $receipt->id, '500', '600', $reviewer->id, (string) Str::uuid());
+        $this->postJson($request, ['quote' => $quote, 'amount' => '100', 'request_id' => (string) Str::uuid(), 'reviewer_id' => $reviewer->id])->assertUnprocessable();
+        config(['finance-refund-review.enabled' => false]);
+        $this->get($base.'?open='.$case->id)->assertOk()->assertInertia(fn (Assert $page) => $page->where('selected.refund.enabled', false)->where('selected.refund.canRequest', false)->where('selected.refund.history.0.status', 'pending'));
+        $this->actingAs($reviewer->user);
+        $reviewUrl = $base."/refunds/{$reservation->id}";
+        $review = $this->getJson($reviewUrl.'/review')->assertOk()->assertJsonPath('canApprove', false)->json('reviewHandle');
+        $this->postJson($reviewUrl.'/decision', ['review' => $review, 'outcome' => 'approved'])->assertUnprocessable();
+        $this->postJson($reviewUrl.'/decision', ['review' => $review, 'outcome' => 'declined'])->assertOk()->assertJsonPath('outcome', 'declined');
+        expect(app(OrderAccessHolds::class)->active($org->id, $order->orderId)?->activeCount)->toBe(1);
+    }
 }
