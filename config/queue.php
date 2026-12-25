@@ -54,6 +54,12 @@ return [
             'after_commit' => false,
         ],
 
+        // Buyer request and queue insertion must commit on the same PostgreSQL connection.
+        'commerce_checkout_database' => [
+            'driver' => 'database', 'connection' => null, 'table' => 'jobs',
+            'queue' => 'commerce-checkout', 'retry_after' => 120, 'after_commit' => false,
+        ],
+
         'beanstalkd' => [
             'driver' => 'beanstalkd',
             'host' => env('BEANSTALKD_QUEUE_HOST', 'localhost'),

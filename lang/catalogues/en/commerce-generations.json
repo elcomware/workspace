@@ -1,7 +1,8 @@
 {
     "Approved document tools appear here after access is issued.": "Approved document tools appear here after access is issued.",
     "Check and download result": "Check and download result",
-    "Check the signature details and try again.": "Check the signature details and try again.",
+    "Check the document details and try again.": "Check the document details and try again.",
+    "Generate letterhead": "Generate letterhead",
     "Generate signature": "Generate signature",
     "Generated documents": "Generated documents",
     "Generation access is unavailable.": "Generation access is unavailable.",
@@ -10,12 +11,15 @@
     "Generation unavailable": "Generation unavailable",
     "No generation access issued": "No generation access issued",
     "No output generated": "No output generated",
+    "One letterhead per approved generation. Check your details before submitting.": "One letterhead per approved generation. Check your details before submitting.",
     "One signature per approved generation. Check your details before submitting.": "One signature per approved generation. Check your details before submitting.",
+    "Open the downloaded HTML in your browser and print on A4, or choose Save as PDF.": "Open the downloaded HTML in your browser and print on A4, or choose Save as PDF.",
     "Outcome uncertain": "Outcome uncertain",
     "Result access currently unavailable": "Result access currently unavailable",
     "Result no longer available": "Result no longer available",
     "Result recorded": "Result recorded",
     "Result retained until": "Result retained until",
     "Select a document to view its status.": "Select a document to view its status.",
+    "Tagline": "Tagline",
     "Your request has not produced a result yet.": "Your request has not produced a result yet."
 }

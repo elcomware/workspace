@@ -13,6 +13,7 @@ use Modules\Finance\Models\Invoice;
 use Modules\Finance\Models\OrderInvoiceBinding;
 use Modules\Finance\Services\OrderInvoiceEvidence;
 use Modules\Finance\Services\OrderReceiptAuthority;
+use Modules\Finance\Services\OrderRefundAdjustmentEvidence;
 
 final class FinanceOrderBilling implements OrderBilling
 {
@@ -21,6 +22,7 @@ final class FinanceOrderBilling implements OrderBilling
         private readonly LegalEntities $entities,
         private readonly OrderInvoiceEvidence $evidence,
         private readonly OrderReceiptAuthority $receipts,
+        private readonly OrderRefundAdjustmentEvidence $refunds,
     ) {}
 
     public function find(int $organizationId, int $orderId): ?OrderBillingSnapshot
@@ -76,7 +78,7 @@ final class FinanceOrderBilling implements OrderBilling
         if ($invoice === null) {
             return null;
         }
-        if (! $this->evidence->matches($order, $invoice, $binding->binding)) {
+        if ($this->refunds->blocksCollectible($organizationId, $orderId, $invoice->id) || ! $this->evidence->matches($order, $invoice, $binding->binding)) {
             return null;
         }
 

@@ -90,6 +90,7 @@ final class SetBankTransactionMatch
         $this->actor($user, $organization);
 
         DB::transaction(function () use ($organization, $user, $entityId, $bankId, $transactionId, $expectedMatchId): void {
+            Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail();
             [, $transaction] = $this->lockTransaction($organization->id, $entityId, $bankId, $transactionId);
             $match = $this->current($organization->id, $transactionId);
             if ($match === null || $match->id !== $expectedMatchId || $transaction->entry_id === null) {
@@ -105,6 +106,8 @@ final class SetBankTransactionMatch
             $actor = $this->actor($user, $organization);
 
             abort_if(VerifiedReceipt::query()->where('organization_id', $organization->id)->where('bank_match_id', $match->id)->exists(), 409, __('Review the verified receipt before changing this match.'));
+
+            abort_if(DB::table('order_refund_adjustments')->where('organization_id', $organization->id)->where('bank_match_id', $match->id)->exists(), 409, __('Review the verified returned funds before changing this match.'));
 
             // Only the current association is removed. Journal records and append-only audit survive.
             $match->delete();

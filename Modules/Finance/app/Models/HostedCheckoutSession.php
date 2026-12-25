@@ -15,14 +15,15 @@ use Illuminate\Support\Carbon;
  * @property string $lookup_hmac
  * @property string $external_reference
  * @property string $hosted_url
+ * @property string|null $hosted_url_binding
  * @property Carbon $recorded_at
  */
-#[Fillable(['organization_id', 'reservation_id', 'lookup_hmac', 'external_reference', 'hosted_url', 'recorded_at'])]
+#[Fillable(['organization_id', 'reservation_id', 'lookup_hmac', 'external_reference', 'hosted_url', 'hosted_url_binding', 'recorded_at'])]
 final class HostedCheckoutSession extends Model
 {
     public $timestamps = false;
 
-    protected $hidden = ['lookup_hmac', 'external_reference', 'hosted_url'];
+    protected $hidden = ['lookup_hmac', 'external_reference', 'hosted_url', 'hosted_url_binding'];
 
     protected function casts(): array
     {

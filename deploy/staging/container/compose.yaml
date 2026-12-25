@@ -67,6 +67,38 @@ services:
                 '--timeout=60',
                 '--sleep=1',
             ]
+    # Transactional PostgreSQL checkout queue: never part of ordinary startup.
+    commerce-worker:
+        <<: *runtime
+        profiles: [commerce]
+        mem_limit: 384m
+        cpus: '0.20'
+        command:
+            [
+                'php',
+                'artisan',
+                'queue:work',
+                'commerce_checkout_database',
+                '--queue=commerce-checkout',
+                '--tries=1',
+                '--timeout=90',
+                '--sleep=1',
+                '--no-interaction',
+            ]
+        # Restricted DB reachability only. Queue-age and worker throughput require separate monitoring.
+        healthcheck:
+            test:
+                [
+                    'CMD',
+                    'php',
+                    'artisan',
+                    'workspace:failed-jobs-count',
+                    '--no-interaction',
+                    '--quiet',
+                ]
+            interval: 60s
+            timeout: 10s
+            retries: 3
     scheduler:
         <<: *runtime
         profiles: [scheduler]
