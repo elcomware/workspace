@@ -45,7 +45,7 @@ final class PrivateReleaseEligibility
             return null;
         }
 
-        return new PrivateReleaseFacts($version, $asset, $right, $evidence, $scan,
+        return new PrivateReleaseFacts($version, $asset, $right, $evidenceVersion, $evidence, $scan,
             self::fingerprint([$version->id, $version->item_id, $version->revision, self::assetFingerprint($asset)]),
             self::fingerprint([$right->id, $right->version_id, $right->rights_holder, $right->license, $right->permitted_use, $right->public_use, $right->starts->toDateString(), $right->ends?->toDateString(), self::assetFingerprint($evidence)]),
             self::scanFingerprint($scan),
@@ -57,7 +57,7 @@ final class PrivateReleaseEligibility
         $scan = MediaScan::query()->where('organization_id', $release->organization_id)->where('asset_id', $facts->asset->id)->find($release->scan_id);
 
         return $release->withdrawn_at === null && $release->item_id === $facts->version->item_id
-            && $release->version_id === $facts->version->id && $release->rights_id === $facts->right->id
+            && $release->version_id === $facts->version->id && $release->rights_id === $facts->right->id && $release->evidence_version_id === $facts->evidenceVersion->id
             && hash_equals($release->content_fingerprint, $facts->contentFingerprint) && hash_equals($release->rights_fingerprint, $facts->rightsFingerprint)
             && $scan instanceof MediaScan && $scan->result === 'clean' && hash_equals($release->scan_fingerprint, self::scanFingerprint($scan));
     }

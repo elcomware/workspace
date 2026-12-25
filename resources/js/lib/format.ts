@@ -26,6 +26,10 @@ type Shared = {
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
+function isExactDecimal(value: string): value is `${number}` {
+    return /^-?\d+(?:\.\d+)?$/.test(value);
+}
+
 function toDate(value: string | number | Date): Date {
     if (value instanceof Date) return value;
     // A plain calendar date has no time zone: read it as noon UTC so it never
@@ -101,11 +105,13 @@ export function makeFormatter(
             }).format(toDate(value as string));
         },
         money(
-            amount: number | null | undefined,
+            amount: number | string | null | undefined,
             code: string = currency,
             digits?: number,
         ): string {
             if (amount === null || amount === undefined || Number.isNaN(amount))
+                return '—';
+            if (typeof amount === 'string' && !isExactDecimal(amount))
                 return '—';
             return new Intl.NumberFormat(locale, {
                 style: 'currency',

@@ -12,6 +12,7 @@ use LogicException;
  * @property int $item_id
  * @property int $version_id
  * @property int $rights_id
+ * @property int $evidence_version_id
  * @property int $scan_id
  * @property string $label
  * @property string $content_fingerprint
@@ -24,7 +25,7 @@ use LogicException;
  */
 final class MediaDigitalRelease extends Model
 {
-    protected $fillable = ['organization_id', 'item_id', 'version_id', 'rights_id', 'scan_id', 'label', 'content_fingerprint', 'rights_fingerprint', 'scan_fingerprint', 'approved_by', 'approved_at', 'withdrawn_by', 'withdrawn_at'];
+    protected $fillable = ['organization_id', 'item_id', 'version_id', 'rights_id', 'evidence_version_id', 'scan_id', 'label', 'content_fingerprint', 'rights_fingerprint', 'scan_fingerprint', 'approved_by', 'approved_at', 'withdrawn_by', 'withdrawn_at'];
 
     /** @return array<string, string> */
     protected function casts(): array

@@ -50,7 +50,7 @@ final class MoveMediaItems
                 $detached = [];
                 if ($item->library_id !== $targetLibrary->id) {
                     if ($sourceLibrary->code === PrivateReleaseEligibility::SPACE || $targetLibrary->code === PrivateReleaseEligibility::SPACE) {
-                        throw ValidationException::withMessages(['item' => 'Upload release files directly into the private release space; cross-space moves are not allowed.']);
+                        throw ValidationException::withMessages(['item' => __('media-release.private_move')]);
                     }
                     $targetLibrary->checkCapacity((int) DB::table('media_versions as v')->join('assets as a', 'a.id', '=', 'v.asset_id')->where('v.id', $item->current_version_id)->value('a.bytes'));
                     // Both composite keys are immediate. Detach just the locked

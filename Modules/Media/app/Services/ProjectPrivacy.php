@@ -34,7 +34,7 @@ final class ProjectPrivacy
     public static function ensureShareable(MediaLibrary $library, MediaItem $item): void
     {
         if ($library->code === PrivateReleaseEligibility::SPACE) {
-            throw ValidationException::withMessages(['item' => 'Private commercial release files cannot use ordinary sharing links.']);
+            throw ValidationException::withMessages(['item' => __('media-release.private_share')]);
         }
         if ($library->scope_type === 'project' && self::restricted($library, $library->folders()->findOrFail($item->folder_id))) {
             throw ValidationException::withMessages(['item' => 'Files in Internal cannot be shared.']);

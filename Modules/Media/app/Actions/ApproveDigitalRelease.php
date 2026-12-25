@@ -21,14 +21,14 @@ final class ApproveDigitalRelease
 {
     public function __construct(private readonly AccessControl $access, private readonly AuditTrail $audit, private readonly PrivateReleaseEligibility $eligibility) {}
 
-    public function handle(Organization $organization, Membership $actor, int $versionId, int $rightId, string $label, bool $commercialDistributionReviewed): MediaDigitalRelease
+    public function handle(Organization $organization, Membership $actor, int $versionId, int $rightId, string $label, mixed $commercialDistributionReviewed): MediaDigitalRelease
     {
         $user = User::query()->find($actor->user_id);
         if ($actor->organization_id !== $organization->id || ! $user instanceof User || ! $this->access->hasPermission($user, $organization, 'access.manage')) {
             throw new AuthorizationException;
         }
         $label = trim($label);
-        if (! $commercialDistributionReviewed || $label === '' || mb_strlen($label) > 80 || preg_match('/[\p{C}]/u', $label) === 1) {
+        if ($commercialDistributionReviewed !== true || $label === '' || mb_strlen($label) > 80 || preg_match('/[\p{C}]/u', $label) === 1) {
             throw self::invalid();
         }
         $facts = $this->eligibility->inspect($organization->id, $versionId, $rightId);
@@ -44,8 +44,13 @@ final class ApproveDigitalRelease
         return DB::transaction(function () use ($organization, $actor, $user, $versionId, $rightId, $label, $facts): MediaDigitalRelease {
             $currentActor = $this->access->lockGlobalPermission($organization, $actor, 'access.manage');
             $library = MediaLibrary::query()->where('organization_id', $organization->id)->lockForUpdate()->findOrFail($facts->version->item->library_id);
-            MediaItem::query()->where('organization_id', $organization->id)->where('library_id', $library->id)->lockForUpdate()->findOrFail($facts->version->item_id);
-            foreach ([['media_versions', $versionId], ['assets', $facts->asset->id], ['media_rights', $rightId], ['media_scans', $facts->scan->id], ['assets', $facts->evidence->id]] as [$table, $id]) {
+            $itemIds = array_values(array_unique([$facts->version->item_id, $facts->evidenceVersion->item_id]));
+            sort($itemIds, SORT_NUMERIC);
+            $lockedIds = MediaItem::query()->where('organization_id', $organization->id)->where('library_id', $library->id)->whereIn('id', $itemIds)->orderBy('id')->lockForUpdate()->pluck('id')->all();
+            if ($lockedIds !== $itemIds) {
+                throw self::invalid();
+            }
+            foreach ([['media_versions', $versionId], ['media_versions', $facts->evidenceVersion->id], ['assets', $facts->asset->id], ['media_rights', $rightId], ['media_scans', $facts->scan->id], ['assets', $facts->evidence->id]] as [$table, $id]) {
                 DB::table($table)->where('organization_id', $organization->id)->where('id', $id)->lockForUpdate()->firstOrFail();
             }
             $current = $this->eligibility->inspect($organization->id, $versionId, $rightId);
@@ -60,7 +65,7 @@ final class ApproveDigitalRelease
                 throw self::invalid();
             }
             $release = MediaDigitalRelease::create([
-                'organization_id' => $organization->id, 'item_id' => $current->version->item_id, 'version_id' => $versionId, 'rights_id' => $rightId,
+                'organization_id' => $organization->id, 'item_id' => $current->version->item_id, 'version_id' => $versionId, 'rights_id' => $rightId, 'evidence_version_id' => $current->evidenceVersion->id,
                 'scan_id' => $current->scan->id, 'label' => $label, 'content_fingerprint' => $current->contentFingerprint, 'rights_fingerprint' => $current->rightsFingerprint,
                 'scan_fingerprint' => $current->scanFingerprint, 'approved_by' => $currentActor->id, 'approved_at' => now(),
             ]);
@@ -72,6 +77,6 @@ final class ApproveDigitalRelease
 
     private static function invalid(): ValidationException
     {
-        return ValidationException::withMessages(['release' => 'The private release needs a verified file, current scan and reviewed distribution rights.']);
+        return ValidationException::withMessages(['release' => __('media-release.needs_review')]);
     }
 }

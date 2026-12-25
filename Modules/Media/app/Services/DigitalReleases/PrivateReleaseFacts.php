@@ -14,6 +14,7 @@ final readonly class PrivateReleaseFacts
         public MediaVersion $version,
         public Asset $asset,
         public MediaRight $right,
+        public MediaVersion $evidenceVersion,
         public Asset $evidence,
         public MediaScan $scan,
         public string $contentFingerprint,
