@@ -401,3 +401,13 @@
     gap: 0.65rem;
     padding: 0.85rem;
 }
+.client-lesson-tree-detail {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    white-space: nowrap;
+}
+.client-lesson-tree-detail small {
+    font-size: var(--fs-xs);
+    color: var(--quiet);
+}

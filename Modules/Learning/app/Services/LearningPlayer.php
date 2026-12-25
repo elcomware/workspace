@@ -168,7 +168,7 @@ final readonly class LearningPlayer implements ClientLearning
         }
         $tree = [];
         foreach ($nodes as $node) {
-            $tree[] = ['id' => $node['id'], 'parentId' => $node['id'] === $offering->course_node_id ? null : $node['parent_id'], 'kind' => $node['kind'], 'title' => $node['translations'][$locale]['title'], 'completed' => in_array($node['id'], $completed, true)];
+            $tree[] = ['id' => $node['id'], 'parentId' => $node['id'] === $offering->course_node_id ? null : $node['parent_id'], 'kind' => $node['kind'], 'title' => $node['translations'][$locale]['title'], 'completed' => in_array($node['id'], $completed, true), 'durationMinutes' => $node['kind'] === 'lesson' ? TeachingContent::duration($node['translations'][$locale]['content'] ?? []) : null];
         }
 
         return ['id' => $grantId, 'title' => $nodes[0]['translations'][$locale]['title'], 'coverUrl' => isset($nodes[0]['translations'][$locale]['content']['cover']) ? '/portal/learning/'.$grantId.'/cover?locale='.rawurlencode($locale) : null, 'locale' => $locale, 'locales' => $release->locales, 'tree' => $tree, 'completed' => count(array_filter($lessons, fn ($lesson) => in_array($lesson['id'], $completed, true))), 'total' => count($lessons), 'completion' => $this->completion->evaluate($grant, array_values($completed)),

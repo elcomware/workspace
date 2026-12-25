@@ -2,6 +2,11 @@ export type Organization = { id: number; name: string; slug: string };
 export type Kind = 'programme' | 'course' | 'module' | 'unit' | 'lesson';
 export type TeachingContent = {
     format: 'plain' | 'rich';
+    settings?: {
+        framework?: string | null;
+        duration_minutes?: number | null;
+        competencies?: string[];
+    };
     outcomes: { level: string; text: string }[];
     activities: { stage: string; minutes: number; text: string }[];
     resources: { kind: string; title: string; url: string }[];
@@ -36,6 +41,12 @@ export type Node = {
     title: string | null;
     state: string;
 };
+export type AuthorPreview = {
+    index: number;
+    title: string;
+    kind: 'image' | 'video' | 'audio';
+    url: string;
+};
 export type Selected = {
     id: number;
     kind: Kind;
@@ -43,6 +54,8 @@ export type Selected = {
     translation: Translation | null;
     source: Translation | null;
     statuses: { locale: string; state: string }[];
+    previewResources: AuthorPreview[];
+    sourcePreviewResources: AuthorPreview[];
 };
 export type CatalogueRow = {
     id: number;
