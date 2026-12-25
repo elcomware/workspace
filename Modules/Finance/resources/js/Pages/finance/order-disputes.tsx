@@ -15,6 +15,7 @@ import {
     type DataServerState,
 } from '@/components/design-system/DataTable';
 import { HelpTip } from '@/components/design-system/HelpTip';
+import { TabList } from '@/components/design-system/TabList';
 import { Panel } from '@/components/design-system/Panel';
 import { tableVisit } from '@/components/design-system/tableVisit';
 import { useFormat } from '@/lib/format';
@@ -24,7 +25,17 @@ import {
     OrderReviewModal as Modal,
 } from '../../Components/finance/OrderReviewShared';
 
-type Status = 'pending' | 'continued' | 'dismissed' | 'unavailable';
+import {
+    OrderDisputeRelease,
+    type ReleaseSummary,
+} from '../../Components/finance/OrderDisputeRelease';
+
+type Status =
+    | 'pending'
+    | 'continued'
+    | 'dismissed'
+    | 'released'
+    | 'unavailable';
 type BillingState = 'collectible' | 'settled' | 'unavailable' | null;
 type Row = {
     id: number;
@@ -48,6 +59,7 @@ type Selected = Row & {
     activeHolds: number | null;
     currentState: BillingState;
     currentReceived: string | null;
+    release: ReleaseSummary | null;
 };
 type Props = {
     organization: { slug: string; name: string };
@@ -87,6 +99,7 @@ const labels: Record<Status, string> = {
     pending: 'Pending dispute review',
     continued: 'Hold retained',
     dismissed: 'Dispute dismissed',
+    released: 'Case hold released',
     unavailable: 'Evidence unavailable',
 };
 const reasonLabels: Record<string, string> = {
@@ -544,6 +557,11 @@ export default function OrderDisputes({
     const base = '/work/' + organization.slug + '/finance/order-disputes';
     const [opening, setOpening] = useState(false),
         [reviewing, setReviewing] = useState<number | null>(null);
+    const [releaseTabCase, setReleaseTabCase] = useState<number | null>(null);
+    const inspectorTab =
+        selected?.release && releaseTabCase === selected.id
+            ? 'release'
+            : 'facts';
     function open(row: Row) {
         const query = new URLSearchParams(url.split('?')[1] ?? '');
         query.set('open', String(row.id));
@@ -559,21 +577,27 @@ export default function OrderDisputes({
         selected && reviewing === selected.id && selected.canReview
             ? selected
             : null;
-    const statuses: Status[] = ['pending', 'continued', 'dismissed'];
+    const statuses: Status[] = [
+        'pending',
+        'continued',
+        'dismissed',
+        'released',
+    ];
     if ((counts.unavailable ?? 0) > 0) statuses.push('unavailable');
     return (
         <>
             <Head title={t('Order disputes')} />
             <div className="fr-review-root">
                 <div className="fr-review-overview">
-                    <div className="fr-review-counts">
+                    <div className="fr-review-counts fr-dispute-counts">
                         {statuses.map((status) => {
                             const Icon =
                                 status === 'pending'
                                     ? Clock3
                                     : status === 'continued'
                                       ? ShieldAlert
-                                      : status === 'dismissed'
+                                      : status === 'dismissed' ||
+                                          status === 'released'
                                         ? CheckCircle2
                                         : ShieldX;
                             return (
@@ -724,73 +748,149 @@ export default function OrderDisputes({
                                     </strong>
                                 </div>
                                 <HoldCount value={selected.activeHolds} />
-                                <dl className="fr-review-evidence">
-                                    <div>
-                                        <dt>{t('Invoice')}</dt>
-                                        <dd>{selected.invoice}</dd>
-                                    </div>
-                                    <div>
-                                        <dt>{t('Client account')}</dt>
-                                        <dd>{selected.account ?? '—'}</dd>
-                                    </div>
-                                    <div>
-                                        <dt>{t('Requested by')}</dt>
-                                        <dd>{selected.requester}</dd>
-                                    </div>
-                                    <div>
-                                        <dt>{t('Independent reviewer')}</dt>
-                                        <dd>{selected.reviewer}</dd>
-                                    </div>
-                                    <div>
-                                        <dt>{t('Requested')}</dt>
-                                        <dd>
-                                            {f.dateTime(selected.requested)}
-                                        </dd>
-                                    </div>
-                                    {selected.decided && (
-                                        <div>
-                                            <dt>{t('Decision date')}</dt>
-                                            <dd>
-                                                {f.dateTime(selected.decided)}
-                                            </dd>
-                                        </div>
-                                    )}
-                                </dl>
-                                <h3>{t('Evidence recorded at request')}</h3>
-                                <dl className="fr-review-evidence">
-                                    <BillingFacts
-                                        state={selected.observedState}
-                                        received={selected.observedReceived}
-                                        currency={selected.currency}
-                                        minorUnits={selected.minorUnits}
+                                {selected.release && (
+                                    <TabList
+                                        id="dispute-inspector"
+                                        label={t('Dispute details')}
+                                        attached
+                                        value={inspectorTab}
+                                        items={[
+                                            {
+                                                id: 'facts',
+                                                label: t('Case facts'),
+                                                panelId:
+                                                    'dispute-inspector-panel-facts',
+                                            },
+                                            {
+                                                id: 'release',
+                                                label: t('Hold release'),
+                                                icon: ShieldCheck,
+                                                panelId:
+                                                    'dispute-inspector-panel-release',
+                                            },
+                                        ]}
+                                        onChange={(tab) =>
+                                            setReleaseTabCase(
+                                                tab === 'release'
+                                                    ? selected.id
+                                                    : null,
+                                            )
+                                        }
                                     />
-                                </dl>
-                                <h3>{t('Current verified billing')}</h3>
-                                <dl className="fr-review-evidence">
-                                    <BillingFacts
-                                        state={selected.currentState}
-                                        received={selected.currentReceived}
-                                        currency={selected.currency}
-                                        minorUnits={selected.minorUnits}
-                                    />
-                                </dl>
-                                {selected.status === 'continued' && (
-                                    <p className="fr-review-help">
-                                        {t(
-                                            'This case’s hold remains active. Follow-up release is not available here.',
-                                        )}
-                                    </p>
                                 )}
-                                {selected.canReview && (
-                                    <Button
-                                        variant="primary"
-                                        onClick={() =>
-                                            setReviewing(selected.id)
+                                {selected.release &&
+                                inspectorTab === 'release' ? (
+                                    <section
+                                        id="dispute-inspector-panel-release"
+                                        role="tabpanel"
+                                        aria-labelledby="dispute-inspector-tab-release"
+                                        className="fr-release-tabpanel"
+                                    >
+                                        <OrderDisputeRelease
+                                            key={selected.id}
+                                            base={base}
+                                            row={selected}
+                                            release={selected.release}
+                                            finished={() => finish()}
+                                        />
+                                    </section>
+                                ) : (
+                                    <section
+                                        id="dispute-inspector-panel-facts"
+                                        role={
+                                            selected.release
+                                                ? 'tabpanel'
+                                                : undefined
+                                        }
+                                        aria-labelledby={
+                                            selected.release
+                                                ? 'dispute-inspector-tab-facts'
+                                                : undefined
+                                        }
+                                        className={
+                                            selected.release
+                                                ? 'fr-release-tabpanel'
+                                                : 'fr-case-facts'
                                         }
                                     >
-                                        <ClipboardCheck size={16} />
-                                        {t('Review dispute')}
-                                    </Button>
+                                        <dl className="fr-review-evidence">
+                                            <div>
+                                                <dt>{t('Invoice')}</dt>
+                                                <dd>{selected.invoice}</dd>
+                                            </div>
+                                            <div>
+                                                <dt>{t('Client account')}</dt>
+                                                <dd>
+                                                    {selected.account ?? '—'}
+                                                </dd>
+                                            </div>
+                                            <div>
+                                                <dt>{t('Requested by')}</dt>
+                                                <dd>{selected.requester}</dd>
+                                            </div>
+                                            <div>
+                                                <dt>
+                                                    {t('Independent reviewer')}
+                                                </dt>
+                                                <dd>{selected.reviewer}</dd>
+                                            </div>
+                                            <div>
+                                                <dt>{t('Requested')}</dt>
+                                                <dd>
+                                                    {f.dateTime(
+                                                        selected.requested,
+                                                    )}
+                                                </dd>
+                                            </div>
+                                            {selected.decided && (
+                                                <div>
+                                                    <dt>
+                                                        {t('Decision date')}
+                                                    </dt>
+                                                    <dd>
+                                                        {f.dateTime(
+                                                            selected.decided,
+                                                        )}
+                                                    </dd>
+                                                </div>
+                                            )}
+                                        </dl>
+                                        <h3>
+                                            {t('Evidence recorded at request')}
+                                        </h3>
+                                        <dl className="fr-review-evidence">
+                                            <BillingFacts
+                                                state={selected.observedState}
+                                                received={
+                                                    selected.observedReceived
+                                                }
+                                                currency={selected.currency}
+                                                minorUnits={selected.minorUnits}
+                                            />
+                                        </dl>
+                                        <h3>{t('Current verified billing')}</h3>
+                                        <dl className="fr-review-evidence">
+                                            <BillingFacts
+                                                state={selected.currentState}
+                                                received={
+                                                    selected.currentReceived
+                                                }
+                                                currency={selected.currency}
+                                                minorUnits={selected.minorUnits}
+                                            />
+                                        </dl>
+                                        {selected.canReview && (
+                                            <Button
+                                                variant="primary"
+                                                onClick={() =>
+                                                    setReviewing(selected.id)
+                                                }
+                                            >
+                                                <ClipboardCheck size={16} />
+                                                {t('Review dispute')}
+                                            </Button>
+                                        )}
+                                    </section>
                                 )}
                             </>
                         ) : (
