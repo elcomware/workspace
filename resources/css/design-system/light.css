@@ -1631,8 +1631,6 @@
         --edge: var(--rule);
         --node: var(--surface);
     }
-    html[data-theme='light'] .eco > header nav,
-    html[data-theme='light'] .eco-caption,
     html[data-theme='light'] .eco-path nav {
         background: var(--canvas);
     }
@@ -1640,29 +1638,8 @@
         background: var(--paper-gradient);
     }
     html[data-theme='light'] .eco-title > span,
-    html[data-theme='light'] .eco-panel p,
-    html[data-theme='light'] .eco-modules svg,
-    html[data-theme='light'] .eco-storage svg {
+    html[data-theme='light'] .eco-panel p {
         color: var(--body-ink);
-    }
-    html[data-theme='light'] .eco-pipe {
-        --trace: var(--accent);
-    }
-    html[data-theme='light'] .eco-pipe span:before {
-        background: var(--chip);
-    }
-    html[data-theme='light'] .eco-core {
-        background: var(--paper-gradient);
-        border-color: #b49151;
-    }
-    html[data-theme='light'] .eco-core .eco-title span {
-        color: var(--accent);
-    }
-    html[data-theme='light'] .eco-providers .eco-live {
-        color: var(--success);
-    }
-    html[data-theme='light'] .eco-caption strong {
-        color: var(--ink);
     }
     html[data-theme='light'] .eco-journey select {
         border-color: var(--field-edge);
@@ -1680,15 +1657,9 @@
         color: var(--ink);
         background: var(--ws-gold);
     }
-    html[data-theme='light'] .eco > header a[aria-current] {
-        background: var(--warm-tint);
-        box-shadow: 0 1px 3px #30271820;
-    }
     html[data-theme='light'] .eco-path nav button[aria-current] {
         background: var(--warm-tint);
     }
-    html[data-theme='light'] .eco-modules a:hover,
-    html[data-theme='light'] .eco-providers a:hover,
     html[data-theme='light'] .eco-path nav button:hover {
         background-color: var(--hover-wash);
         color: var(--ink);
