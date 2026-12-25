@@ -22,8 +22,19 @@ final class PrivateReleaseEligibility
 
     public function inspect(int $org, int $versionId, int $rightId): ?PrivateReleaseFacts
     {
+        return $this->inspectInternal($org, $versionId, $rightId, checkObjectAvailability: true);
+    }
+
+    /** Database/fingerprint authorization only, suitable for a short database transaction. */
+    public function inspectDatabaseMetadata(int $org, int $versionId, int $rightId): ?PrivateReleaseFacts
+    {
+        return $this->inspectInternal($org, $versionId, $rightId, checkObjectAvailability: false);
+    }
+
+    private function inspectInternal(int $org, int $versionId, int $rightId, bool $checkObjectAvailability): ?PrivateReleaseFacts
+    {
         $version = MediaVersion::query()->where('organization_id', $org)->with(['asset', 'item.library', 'item.folder'])->find($versionId);
-        if (! $version instanceof MediaVersion || ! $this->privateVersion($org, $version)) {
+        if (! $version instanceof MediaVersion || ! $this->privateVersion($org, $version, $checkObjectAvailability)) {
             return null;
         }
         $asset = $version->asset;
@@ -37,7 +48,7 @@ final class PrivateReleaseEligibility
             return null;
         }
         $evidenceVersion = MediaVersion::query()->where('organization_id', $org)->where('asset_id', $right->evidence_id)->with(['asset', 'item.library', 'item.folder'])->first();
-        if (! $evidenceVersion instanceof MediaVersion || ! $this->privateVersion($org, $evidenceVersion)) {
+        if (! $evidenceVersion instanceof MediaVersion || ! $this->privateVersion($org, $evidenceVersion, $checkObjectAvailability)) {
             return null;
         }
         $evidence = $evidenceVersion->asset;
@@ -129,7 +140,7 @@ final class PrivateReleaseEligibility
         }
     }
 
-    private function privateVersion(int $org, MediaVersion $version): bool
+    private function privateVersion(int $org, MediaVersion $version, bool $checkObjectAvailability): bool
     {
         $item = $version->item;
         $asset = $version->asset;
@@ -157,6 +168,9 @@ final class PrivateReleaseEligibility
             || DB::table('media_shares')->where('organization_id', $org)->where('version_id', $version->id)->whereNull('revoked_at')->where('expires_at', '>', now())->exists()
             || DB::table('media_holds')->where('organization_id', $org)->where('item_id', $item->id)->whereNull('released_at')->exists()) {
             return false;
+        }
+        if (! $checkObjectAvailability) {
+            return true;
         }
         try {
             $disk = Storage::disk(MediaStorage::PRIVATE_DISK);

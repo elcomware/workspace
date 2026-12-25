@@ -34,7 +34,7 @@ final class EntitlementAuthority
         private readonly DigitalCapabilities $capabilities,
     ) {}
 
-    public function lock(Organization $organization, int $orderId): ?EntitlementIssueFacts
+    public function lock(Organization $organization, int $orderId, bool $metadataOnly = false): ?EntitlementIssueFacts
     {
         if (DB::transactionLevel() === 0) {
             throw new LogicException('Entitlement authority requires a caller transaction.');
@@ -77,7 +77,7 @@ final class EntitlementAuthority
             return null;
         }
         $kind = FulfilmentKind::tryFrom($order->fulfilment);
-        if ($kind === null || $kind === FulfilmentKind::Service || ! $this->sourceEligible($accepted, $kind)) {
+        if ($kind === null || $kind === FulfilmentKind::Service || ! $this->sourceEligible($accepted, $kind, $metadataOnly)) {
             return null;
         }
         $policy = $this->windows->find($organization->id, $orderId, $order->lineId);
@@ -107,6 +107,11 @@ final class EntitlementAuthority
     private static function matchesWindow(AcceptedDigitalOrderSnapshot $accepted, ReviewedEntitlementWindow $policy, FulfilmentKind $kind): bool
     {
         $order = $accepted->order;
+        $reviewed = $accepted->accessWindow;
+        if ($reviewed === null || ! $reviewed->validFor($kind, $accepted->durationDays)
+            || $reviewed->startBasis !== $policy->startBasis || $reviewed->durationDays !== $policy->durationDays || $reviewed->nonExpiring !== $policy->nonExpiring) {
+            return false;
+        }
         if ($policy->organizationId !== $order->organizationId || $policy->orderId !== $order->orderId || $policy->lineId !== $order->lineId
             || $policy->purchasePolicyId !== $order->purchasePolicyId || ! hash_equals($accepted->snapshotDigest, $policy->snapshotDigest)
             || trim($policy->policyVersion) === '' || mb_strlen($policy->policyVersion) > 100 || ! self::validDigest($policy->policyDigest)
@@ -123,12 +128,12 @@ final class EntitlementAuthority
         return $kind !== FulfilmentKind::Premium || $policy->durationDays === $accepted->durationDays;
     }
 
-    private function sourceEligible(AcceptedDigitalOrderSnapshot $accepted, FulfilmentKind $kind): bool
+    private function sourceEligible(AcceptedDigitalOrderSnapshot $accepted, FulfilmentKind $kind, bool $metadataOnly): bool
     {
         $org = $accepted->order->organizationId;
         if (in_array($kind, [FulfilmentKind::Software, FulfilmentKind::Template], true)) {
             $pin = $accepted->release;
-            $source = $pin === null ? null : $this->releases->find($org, $pin->id);
+            $source = $pin === null ? null : ($metadataOnly ? $this->releases->findDatabaseMetadata($org, $pin->id) : $this->releases->find($org, $pin->id));
 
             return $pin !== null && $source !== null && $accepted->capability === null && get_object_vars($source) === get_object_vars($pin);
         }

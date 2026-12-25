@@ -15,6 +15,7 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia;
 use Modules\Access\Actions\BootstrapOrganization;
 use Modules\Catalogue\Actions\SaveOfferEntry;
+use Modules\Catalogue\Models\OfferPurchasePolicy;
 use Modules\Portal\Services\CommerceIntents;
 use Modules\Sales\Actions\RequestOrder;
 use Modules\Sales\Actions\ReviewOrder;
@@ -139,6 +140,16 @@ it('retains exact v2 reviewed access facts across later publication, while legac
         ->and($authority->find($org->id, $order->orderId, $order->lineId + 1))->toBeNull();
     app(SaveOfferEntry::class)->handle($org, $actor, $offer, $offer->published_content ?? [], 'publish');
     expect($authority->find($org->id, $order->orderId, $order->lineId)?->policyDigest)->toBe($window?->policyDigest);
+    // Test-only corruption simulation: an immutable approved policy row must not be mistaken for another commercial scope.
+    $policy = OfferPurchasePolicy::query()->findOrFail($prepared->purchase->id);
+    $originalTerms = $policy->terms;
+    foreach (['seller_id' => $order->sellerId + 1, 'currency' => 'EUR', 'terms_version' => 'other', 'total' => '1.0000', 'minor_units' => 2] as $key => $changed) {
+        DB::table('offer_purchase_policies')->where('id', $policy->id)->update(['terms' => json_encode([...$originalTerms, $key => $changed], JSON_THROW_ON_ERROR)]);
+        expect($authority->find($org->id, $order->orderId, $order->lineId))->toBeNull();
+    }
+    DB::table('offer_purchase_policies')->where('id', $policy->id)->update(['terms' => json_encode($originalTerms, JSON_THROW_ON_ERROR)]);
+    expect($authority->find($org->id, $order->orderId, $order->lineId)?->policyDigest)->toBe($window?->policyDigest);
+
     // Import-shaped test-only fixture: simulate a retained v1 order and policy from the earlier release.
     // Never runs against a deployed or owner's database; intentionally bypasses application append-only writes only in this synthetic test.
     $legacy = new PreparedDigitalOffer($prepared->purchase, $prepared->release, null, null, null, null);
