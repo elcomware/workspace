@@ -5,6 +5,7 @@ namespace Modules\Finance\Actions;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Modules\Finance\Services\CheckoutDatabaseBoundary;
 use Modules\Finance\Services\CheckoutDispatchAuthority;
 use Modules\Finance\Services\CheckoutDispatchPermit;
 use Modules\Finance\Services\HostedCheckoutSessionLocator;
@@ -32,7 +33,7 @@ final class DispatchHostedCheckout
         }
         try {
             $provider = $this->authority->provider($organization, $buyer, $permit);
-            if ($provider === null || DB::transactionLevel() !== 0) {
+            if ($provider === null || ! CheckoutDatabaseBoundary::outsideTransaction()) {
                 $this->hold($permit);
 
                 return null;

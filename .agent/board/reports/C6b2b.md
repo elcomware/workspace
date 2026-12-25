@@ -14,7 +14,7 @@ Recovered exact combined #456 candidate `ef60eb650880b10eebce0ea798c32520f413b55
 - Ambiguous fake provider failure holds the one claim as uncertain, no session/payment, no retry.
 - Selected provider context changes between committed claim and pre-call recheck: held, no create. No call to confirm or notification in this slice.
 
-Changed PHP formatting passed. Exact hosted CI required; no local whole-suite claim. The tests were drafted before implementation; executor reset prevented a separate verified b2 red run, so no red result is claimed. All actual provider I/O is prohibited in these tests; fake responses only and no HTTP requests sent.
+The first exact hosted run 51742864528 failed only PHPStan: two repeated strict transaction-level comparisons were statically narrowed to zero across an intervening transaction. The correction retains the real second runtime check through shared `CheckoutDatabaseBoundary::outsideTransaction()`; no analysis suppression. Targeted PHPStan for both workers and helper subsequently passed, zero errors. Changed PHP formatting passed. Exact hosted CI required; no local whole-suite claim. The tests were drafted before implementation; executor reset prevented a separate verified b2 red run, so no red result is claimed. All actual provider I/O is prohibited in these tests; fake responses only and no HTTP requests sent.
 
 ## Screenshots
 

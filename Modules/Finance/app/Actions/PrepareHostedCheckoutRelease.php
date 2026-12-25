@@ -18,6 +18,7 @@ use InvalidArgumentException;
 use Modules\Finance\Models\HostedCheckoutDispatchClaim;
 use Modules\Finance\Models\HostedCheckoutReleaseReadinessProof;
 use Modules\Finance\Models\HostedCheckoutReservation;
+use Modules\Finance\Services\CheckoutDatabaseBoundary;
 use Modules\Finance\Services\CheckoutDigitalEvidence;
 use Modules\Finance\Services\CheckoutFileEligibility;
 use Modules\Finance\Services\CheckoutFilePreparation;
@@ -74,7 +75,7 @@ final class PrepareHostedCheckoutRelease
         if ($initial instanceof CheckoutReadinessState) {
             return $initial;
         }
-        if (DB::transactionLevel() !== 0) {
+        if (! CheckoutDatabaseBoundary::outsideTransaction()) {
             return CheckoutReadinessState::Unavailable;
         }
         // The full bounded actual asset and rights-evidence verification may use remote storage. No locks held here.
