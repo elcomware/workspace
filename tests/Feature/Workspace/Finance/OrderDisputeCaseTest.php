@@ -9,6 +9,7 @@ use App\Contracts\Finance\OrderBilling;
 use App\Models\Membership;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -141,5 +142,90 @@ final class OrderDisputeCaseTest extends TestCase
             ->and(DB::table('verified_receipts')->count())->toBe(1)
             ->and(DB::table('journal_entries')->count())->toBe(1)
             ->and(app(OrderBilling::class)->find($org->id, $order->orderId)?->verifiedReceived)->toBe($order->total);
+    }
+
+    public function test_continued_hold_releases_only_its_case_after_separate_independent_approval(): void
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Exact linked billing requires PostgreSQL.');
+        }
+        [$org, $actor, $order, $invoice, $reviewer] = $this->fixture('dispute-release');
+        $this->freezeReviewedFixture($org, $actor, $order, $invoice, $reviewer);
+        app(LinkAcceptedOrderInvoice::class)->handle($org, $actor, $order->orderId, $invoice->id);
+        $service = app(OrderDisputeCases::class);
+        $holds = app(OrderAccessHolds::class);
+        $one = $service->submit($org, $actor, $order->orderId, $reviewer->id, (string) Str::uuid(), 'dispute', 'source_discrepancy');
+        $two = $service->submit($org, $actor, $order->orderId, $reviewer->id, (string) Str::uuid(), 'dispute', 'possible_duplicate');
+        $service->decide($org, $reviewer, $one->id, $one->binding, 'continue_hold');
+        $service->decide($org, $reviewer, $two->id, $two->binding, 'continue_hold');
+        expect($holds->active($org->id, $order->orderId)?->activeCount)->toBe(2)->and($holds->active($org->id, $order->orderId)?->revision)->toBe(4);
+        expect(fn () => $service->requestRelease($org, $actor, $one->id, $actor->id, (string) Str::uuid(), 'evidence_reconciled'))->toThrow(ValidationException::class);
+        $uuid = (string) Str::uuid();
+        $request = $service->requestRelease($org, $actor, $one->id, $reviewer->id, $uuid, 'evidence_reconciled');
+        expect($service->requestRelease($org, $actor, $one->id, $reviewer->id, $uuid, 'evidence_reconciled')->id)->toBe($request->id);
+        expect(fn () => $service->requestRelease($org, $actor, $one->id, $reviewer->id, (string) Str::uuid(), 'evidence_reconciled'))->toThrow(ValidationException::class);
+        expect(fn () => $service->decideRelease($org, $actor, $request->id, $request->binding, 'approved'))->toThrow(HttpException::class);
+        expect(fn () => $service->decideRelease($org, $reviewer, $request->id, str_repeat('0', 64), 'approved'))->toThrow(ValidationException::class);
+        $review = $service->reviewRelease($org, $reviewer, $request->id);
+        $rejected = $service->decideRelease($org, $reviewer, $request->id, $review->binding, 'rejected');
+        expect($rejected->outcome)->toBe('rejected')->and($holds->active($org->id, $order->orderId)?->activeCount)->toBe(2)->and($holds->active($org->id, $order->orderId)?->revision)->toBe(6);
+        $next = $service->requestRelease($org, $actor, $one->id, $reviewer->id, (string) Str::uuid(), 'evidence_reconciled');
+        $decision = $service->decideRelease($org, $reviewer, $next->id, $next->binding, 'approved');
+        expect($service->decideRelease($org, $reviewer, $next->id, $next->binding, 'approved')->id)->toBe($decision->id)
+            ->and($holds->active($org->id, $order->orderId)?->activeCount)->toBe(1)->and($holds->active($org->id, $order->orderId)?->revision)->toBe(8)
+            ->and(DB::table('order_dispute_decisions')->where('outcome', 'continue_hold')->count())->toBe(2)
+            ->and(DB::table('payments')->count())->toBe(0)->and(DB::table('journal_entries')->count())->toBe(0)->and($invoice->refresh()->status)->toBe('issued');
+        expect(fn () => $service->requestRelease($org, $actor, $one->id, $reviewer->id, (string) Str::uuid(), 'evidence_reconciled'))->toThrow(ValidationException::class);
+        $migration = require base_path('Modules/Finance/database/migrations/2026_12_26_000242_create_order_dispute_release_reviews.php');
+        expect(fn () => $migration->down())->toThrow(RuntimeException::class);
+    }
+
+    public function test_expired_or_stale_release_requests_never_release_the_original_hold(): void
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Exact linked billing requires PostgreSQL.');
+        }
+        [$org, $actor, $order, $invoice, $reviewer] = $this->fixture('dispute-release-stale');
+        $this->freezeReviewedFixture($org, $actor, $order, $invoice, $reviewer);
+        app(LinkAcceptedOrderInvoice::class)->handle($org, $actor, $order->orderId, $invoice->id);
+        $service = app(OrderDisputeCases::class);
+        $case = $service->submit($org, $actor, $order->orderId, $reviewer->id, (string) Str::uuid(), 'dispute', 'source_discrepancy');
+        $service->decide($org, $reviewer, $case->id, $case->binding, 'continue_hold');
+        $first = $service->requestRelease($org, $actor, $case->id, $reviewer->id, (string) Str::uuid(), 'evidence_reconciled');
+        $foreign = app(BootstrapOrganization::class)->handle(User::factory()->create(), 'Other seller', 'release-foreign', 'XOF');
+        $outsider = Membership::query()->where('organization_id', $foreign->id)->sole();
+        expect(fn () => $service->decideRelease($foreign, $outsider, $first->id, $first->binding, 'approved'))->toThrow(ModelNotFoundException::class);
+        $this->travel(7)->days();
+        expect(fn () => $service->decideRelease($org, $reviewer, $first->id, $first->binding, 'approved'))->toThrow(ValidationException::class);
+        expect(app(OrderAccessHolds::class)->active($org->id, $order->orderId)?->activeCount)->toBe(1);
+        $next = $service->requestRelease($org, $actor, $case->id, $reviewer->id, (string) Str::uuid(), 'evidence_reconciled');
+        $invoice->forceFill(['reference' => 'SYNTHETIC-STALE-RELEASE'])->save();
+        expect(fn () => $service->decideRelease($org, $reviewer, $next->id, $next->binding, 'approved'))->toThrow(ValidationException::class);
+        expect(app(OrderAccessHolds::class)->active($org->id, $order->orderId)?->activeCount)->toBe(1)->and(DB::table('order_dispute_release_decisions')->count())->toBe(0);
+    }
+
+    public function test_unknown_current_billing_and_revoked_reviewer_cannot_release_a_continued_hold(): void
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Exact linked billing requires PostgreSQL.');
+        }
+        [$org, $actor, $order, $invoice, $reviewer] = $this->fixture('dispute-release-unavailable');
+        $this->freezeReviewedFixture($org, $actor, $order, $invoice, $reviewer);
+        app(LinkAcceptedOrderInvoice::class)->handle($org, $actor, $order->orderId, $invoice->id);
+        $service = app(OrderDisputeCases::class);
+        $case = $service->submit($org, $actor, $order->orderId, $reviewer->id, (string) Str::uuid(), 'dispute', 'source_discrepancy');
+        expect(fn () => $service->requestRelease($org, $actor, $case->id, $reviewer->id, (string) Str::uuid(), 'evidence_reconciled'))->toThrow(ValidationException::class);
+        $service->decide($org, $reviewer, $case->id, $case->binding, 'continue_hold');
+        $release = $service->requestRelease($org, $actor, $case->id, $reviewer->id, (string) Str::uuid(), 'evidence_reconciled');
+        $reviewer->forceFill(['status' => 'suspended'])->save();
+        expect(fn () => $service->decideRelease($org, $reviewer, $release->id, $release->binding, 'approved'))->toThrow(AuthorizationException::class);
+        $reviewer->forceFill(['status' => 'active'])->save();
+        [$bank, $transaction] = $this->matchedReceiptFixture($org, $actor, $order, '50.0000', 'SYNTHETIC-RELEASE-PENDING');
+        app(OrderReceiptReviews::class)->submit($org, $actor, $order->orderId, $bank->id, $transaction->id, $reviewer->id, 'Synthetic payer', 'SYNTHETIC-UNVERIFIED');
+        expect(app(OrderBilling::class)->find($org->id, $order->orderId))->toBeNull();
+        expect(fn () => $service->decideRelease($org, $reviewer, $release->id, $release->binding, 'approved'))->toThrow(ValidationException::class);
+        expect(app(OrderAccessHolds::class)->active($org->id, $order->orderId)?->activeCount)->toBe(1)
+            ->and(DB::table('order_dispute_release_decisions')->count())->toBe(0)
+            ->and(DB::table('payments')->count())->toBe(0);
     }
 }
