@@ -15,7 +15,24 @@ final class OrderInvoiceEvidence
 
     public function binding(AcceptedOrderSnapshot $order, Invoice $invoice): ?string
     {
-        if (DB::getDriverName() !== 'pgsql' || $invoice->organization_id !== $order->organizationId
+        return $this->bindings($order, $invoice)[0] ?? null;
+    }
+
+    public function matches(AcceptedOrderSnapshot $order, Invoice $invoice, string $stored): bool
+    {
+        foreach ($this->bindings($order, $invoice) ?? [] as $candidate) {
+            if (hash_equals($stored, $candidate)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @return list<string>|null */
+    private function bindings(AcceptedOrderSnapshot $order, Invoice $invoice): ?array
+    {
+        if (! in_array($order->origin, ['fixed_request', 'digital'], true) || DB::getDriverName() !== 'pgsql' || $invoice->organization_id !== $order->organizationId
             || $invoice->legal_entity_id !== $order->sellerId || $invoice->account_id !== $order->accountId
             || $invoice->currency !== $order->currency || $invoice->issued_on->toDateString() < $order->buyerAcceptedOn
             || ! in_array($invoice->status, ['issued', 'partially_paid', 'paid'], true) || str_starts_with($invoice->reference, 'DRAFT-')
@@ -77,9 +94,30 @@ final class OrderInvoiceEvidence
             return null;
         }
 
-        // Frozen commercial and financial evidence; no buyer data or payment coordinates in audit.
-        return hash('sha256', json_encode([$order, $invoice->id, $invoice->reference, $invoice->issued_on->toDateString(),
-            $fingerprint, $frozen->id, $application->id, $policy], JSON_THROW_ON_ERROR));
+        // Explicit stable v1 field order is the historical persisted fixed-request JSON
+        // shape. DTO additions must never silently change an existing evidence digest.
+        $commercial = [
+            'organizationId' => $order->organizationId, 'orderId' => $order->orderId, 'lineId' => $order->lineId,
+            'reference' => $order->reference, 'accountId' => $order->accountId, 'sellerId' => $order->sellerId,
+            'purchasePolicyId' => $order->purchasePolicyId, 'offerId' => $order->offerId, 'offerCode' => $order->offerCode,
+            'publicationHash' => $order->publicationHash, 'fulfilment' => $order->fulfilment, 'currency' => $order->currency, 'minorUnits' => $order->minorUnits,
+            'net' => $order->net, 'taxRate' => $order->taxRate, 'tax' => $order->tax, 'total' => $order->total,
+            'taxPolicy' => $order->taxPolicy, 'titleEn' => $order->titleEn, 'titleFr' => $order->titleFr, 'scopeEn' => $order->scopeEn,
+            'scopeFr' => $order->scopeFr, 'termsVersion' => $order->termsVersion, 'termsEn' => $order->termsEn, 'termsFr' => $order->termsFr,
+            'acceptedAt' => $order->acceptedAt, 'buyerAcceptedOn' => $order->buyerAcceptedOn,
+        ];
+        $financial = [$invoice->id, $invoice->reference, $invoice->issued_on->toDateString(), $fingerprint, $frozen->id, $application->id, $policy];
+        if ($order->origin === 'fixed_request') {
+            return [
+                hash('sha256', json_encode([$commercial, ...$financial], JSON_THROW_ON_ERROR)),
+                // Accept the exact short-lived origin-appended fixed shape as well,
+                // without rewriting its stored hash (other receipt evidence may bind it).
+                hash('sha256', json_encode([$commercial + ['origin' => 'fixed_request'], ...$financial], JSON_THROW_ON_ERROR)),
+            ];
+        }
+
+        // A digital origin must never be interchangeable with the legacy staff-recorded order.
+        return [hash('sha256', json_encode([['version' => 'order_invoice_v2', 'origin' => 'digital', 'commercial' => $commercial], ...$financial], JSON_THROW_ON_ERROR))];
     }
 
     /** @phpstan-assert-if-true numeric-string $value */

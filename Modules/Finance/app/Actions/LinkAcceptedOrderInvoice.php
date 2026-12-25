@@ -48,7 +48,7 @@ final class LinkAcceptedOrderInvoice
                 $this->invalid();
             }
             if ($existing !== null) {
-                if ($existing->invoice_id !== $invoiceId || $existing->order_line_id !== $order->lineId || ! hash_equals($existing->binding, $binding)) {
+                if ($existing->invoice_id !== $invoiceId || $existing->order_line_id !== $order->lineId || ! $this->evidence->matches($order, $invoice, $existing->binding)) {
                     $this->invalid();
                 }
 
