@@ -23,7 +23,7 @@ use Modules\Finance\Models\HostedCheckoutSession;
 final class BuyerCheckoutEligibility
 {
     public function __construct(private readonly HostedCheckoutResolver $checkouts, private readonly CheckoutFinancePreflight $finance,
-        private readonly CheckoutDigitalEvidence $digital, private readonly CheckoutFileEligibility $files, private readonly CheckoutDigitalPreflight $digitalPreflight, private readonly AutomaticCheckoutExecutionAuthority $automatic) {}
+        private readonly CheckoutDigitalEvidence $digital, private readonly CheckoutFileEligibility $files, private readonly CheckoutDigitalPreflight $digitalPreflight, private readonly CheckoutPurposePreflight $purpose, private readonly AutomaticCheckoutExecutionAuthority $automatic) {}
 
     public function browserAvailable(string $currency): bool
     {
@@ -35,7 +35,7 @@ final class BuyerCheckoutEligibility
 
     public function candidate(BuyerCheckoutFacts $facts): ?BuyerCheckoutCandidate
     {
-        if (! BuyerCheckoutGate::enabled() || $facts->order->origin !== 'digital' || $facts->billing === null || $facts->billing->state !== 'collectible'
+        if (! BuyerCheckoutGate::enabled() || ! OrderIncomeScope::supportsAutomatic($facts->order) || $facts->billing === null || $facts->billing->state !== 'collectible'
             || $facts->holds === null || $facts->holds->activeCount !== 0 || $facts->holds->lineId !== $facts->order->lineId || $facts->holds->revision < 0) {
             return null;
         }
@@ -43,7 +43,7 @@ final class BuyerCheckoutEligibility
         if ($reservation === null || ! CheckoutReservationFacts::matches($reservation, $facts->billing, $facts->order)) {
             return null;
         }
-        if ($reservation->automatic_execution_id !== null) {
+        if ($reservation->automatic_execution_id !== null && $facts->order->origin !== 'training') {
             $org = Organization::query()->whereKey($facts->order->organizationId)->first();
             if ($org === null || ! $this->automatic->reservationCurrent($org, $reservation)) {
                 return null;
@@ -69,16 +69,25 @@ final class BuyerCheckoutEligibility
             return null;
         }
         $finance = $this->finance->resolve($facts->order, $facts->billing, $context);
-        $digital = $this->digital->resolve($facts->order, $facts->witness);
-        if ($finance === null || $digital === null) {
+        if ($finance === null) {
             return null;
         }
-        if (in_array($digital->kind, [FulfilmentKind::Software, FulfilmentKind::Template], true)) {
-            if (HostedCheckoutReleaseReadiness::freshnessSeconds() === null || $this->files->resolve($digital) === null) {
+        if ($facts->order->origin === 'training') {
+            if ($this->purpose->resolve($facts->order, $facts->witness, $reservation) === null) {
                 return null;
             }
-        } elseif ($this->digitalPreflight->resolve($facts->order, $facts->witness, $reservation) === null) {
-            return null;
+        } else {
+            $digital = $this->digital->resolve($facts->order, $facts->witness);
+            if ($digital === null) {
+                return null;
+            }
+            if (in_array($digital->kind, [FulfilmentKind::Software, FulfilmentKind::Template], true)) {
+                if (HostedCheckoutReleaseReadiness::freshnessSeconds() === null || $this->files->resolve($digital) === null) {
+                    return null;
+                }
+            } elseif ($this->digitalPreflight->resolve($facts->order, $facts->witness, $reservation) === null) {
+                return null;
+            }
         }
 
         return new BuyerCheckoutCandidate($reservation, $provider, $context, $finance);
@@ -106,13 +115,13 @@ final class BuyerCheckoutEligibility
             return null;
         }
         $proof = HostedCheckoutDispatchPreflight::query()->where('organization_id', $r->organization_id)->where('claim_id', $claim->id)->first();
-        $digital = $this->digitalPreflight->resolve($facts->order, $facts->witness, $r);
-        if ($proof === null || $digital === null || $proof->checked_at->gt($claim->claimed_at)) {
+        $purpose = $this->purpose->resolve($facts->order, $facts->witness, $r);
+        if ($proof === null || $purpose === null || $proof->checked_at->gt($claim->claimed_at)) {
             return null;
         }
         $finance = $candidate->finance;
         unset($finance['checked_at']);
-        foreach ($finance + $digital as $field => $value) {
+        foreach ($finance + $purpose as $field => $value) {
             if ($proof->getAttribute($field) !== $value) {
                 return null;
             }
@@ -166,11 +175,11 @@ final class BuyerCheckoutEligibility
     public function confirmationReservation(BuyerCheckoutFacts $facts): ?HostedCheckoutReservation
     {
         $order = $facts->order;
-        if ($order->origin !== 'digital') {
+        if (! OrderIncomeScope::supportsAutomatic($order)) {
             return null;
         }
         $r = HostedCheckoutReservation::query()->where('organization_id', $order->organizationId)->where('order_id', $order->orderId)->lockForUpdate()->first();
-        if ($r === null || $r->mode !== 'sandbox' || ! in_array($r->state, ['session_ready', 'uncertain'], true) || $r->order_line_id !== $order->lineId
+        if ($r === null || ($order->origin === 'training' && $r->automatic_execution_id === null) || $r->mode !== 'sandbox' || ! in_array($r->state, ['session_ready', 'uncertain'], true) || $r->order_line_id !== $order->lineId
             || $r->order_reference !== $order->reference || $r->account_id !== $order->accountId || $r->seller_id !== $order->sellerId || $r->currency !== $order->currency
             || $r->purchase_policy_id !== $order->purchasePolicyId || $r->publication_hash !== $order->publicationHash || $r->order_total !== $order->total) {
             return null;

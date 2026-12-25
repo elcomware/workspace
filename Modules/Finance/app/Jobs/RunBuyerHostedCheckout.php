@@ -15,6 +15,7 @@ use Modules\Finance\Models\HostedCheckoutBuyerRequest;
 use Modules\Finance\Models\HostedCheckoutReservation;
 use Modules\Finance\Services\BuyerCheckoutGate;
 use Modules\Finance\Services\CheckoutReadinessState;
+use Modules\Finance\Services\OrderIncomeScope;
 use Throwable;
 
 /** Queue opaque local request ID/generation only. */
@@ -48,8 +49,8 @@ final class RunBuyerHostedCheckout implements ShouldQueue
         try {
             $order = $orders->find($org->id, $r->order_id);
             $kind = $order === null ? null : FulfilmentKind::tryFrom($order->fulfilment);
-            if ($order !== null && $order->origin === 'digital' && $kind !== null) {
-                $ready = ! in_array($kind, [FulfilmentKind::Software, FulfilmentKind::Template], true) || $prepare->handle($org, $buyer, $r->order_id) === CheckoutReadinessState::Ready;
+            if ($order !== null && OrderIncomeScope::supportsAutomatic($order) && $kind !== null) {
+                $ready = $order->origin === 'training' || ! in_array($kind, [FulfilmentKind::Software, FulfilmentKind::Template], true) || $prepare->handle($org, $buyer, $r->order_id) === CheckoutReadinessState::Ready;
                 if ($ready && BuyerCheckoutGate::enabled() && HostedCheckoutBuyerRequest::query()->whereKey($request->id)->where('generation', $this->generation)->where('state', 'queued')->exists()) {
                     $dispatch->handle($org, $buyer, $r->order_id);
                 }

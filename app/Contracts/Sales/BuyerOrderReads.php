@@ -10,6 +10,9 @@ use Illuminate\Container\Attributes\Bind;
 #[Bind(NullBuyerOrderReads::class)]
 interface BuyerOrderReads
 {
+    /** @return array{orderId:int,summary:BuyerOrderSummary}|null */
+    public function trainingByReference(Organization $organization, User $buyer, string $reference): ?array;
+
     /**
      * Present at most 25 accepted orders for the current buyer using fresh, consumed Portal identity witnesses.
      * No raw commercial pin, identity fingerprint, or provider reference is returned.
