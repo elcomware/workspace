@@ -81,7 +81,6 @@ type Props = {
     groups: OfferGroup[];
     base: string;
     query: string;
-    currency: string;
     canManage: boolean;
     liveOfferUrls?: Record<string, Partial<Record<Lang, string>>>;
     publicPricingUrls?: Partial<Record<Lang, string>>;
@@ -93,7 +92,6 @@ export function OfferCatalogue({
     groups,
     base,
     query,
-    currency,
     canManage,
     liveOfferUrls,
     publicPricingUrls,
@@ -185,14 +183,18 @@ export function OfferCatalogue({
         <span
             className={
                 'offer-status ' +
-                (status(entry) === 'Published'
+                (status(entry) === 'Published' && live(entry)
                     ? 'is-live'
                     : entry.published
                       ? 'is-changed'
                       : 'is-draft')
             }
         >
-            {t(status(entry))}
+            {t(
+                status(entry) === 'Published' && !live(entry)
+                    ? 'Not on site'
+                    : status(entry),
+            )}
         </span>
     );
     return (
@@ -210,9 +212,7 @@ export function OfferCatalogue({
                         )}{' '}
                         {t('With drafts')}
                     </span>
-                    <span className="offer-status is-draft">
-                        {currency === 'XOF' ? 'FCFA' : currency}
-                    </span>
+                    <span className="offer-status is-draft">FCFA</span>
                 </div>
                 <div className="offer-actions">
                     {publicPricingUrls?.[primary] && (
@@ -279,7 +279,7 @@ export function OfferCatalogue({
                                 { value: 'all', label: t('All statuses') },
                                 { value: 'live', label: t('Live on site') },
                                 { value: 'draft', label: t('With drafts') },
-                                { value: 'hidden', label: t('Draft') },
+                                { value: 'hidden', label: t('Not on site') },
                             ]}
                         />
                         <div

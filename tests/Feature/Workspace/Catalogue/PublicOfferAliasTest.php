@@ -193,3 +193,30 @@ it('lists only routable bound offers even if the publication adapter emits inval
     $this->get('/sitemap.xml')->assertOk()->assertSee('/en/offers/123/')->assertSee('/fr/offers/123/')
         ->assertDontSee('/offers/duplicate/')->assertDontSee('/offers/unbound/')->assertDontSee('/offers/unsafe_alias/')->assertDontSee('/offers/not-offer/');
 });
+
+it('only gives workspace editors routable published locale links for the configured public catalogue', function () {
+    [$org, $actor, $group] = publicAliasFixture('offer-links-site');
+    [$foreign, $foreignActor, $otherGroup] = publicAliasFixture('offer-links-other');
+    config(['app.public_site_organization' => $org->slug, 'inertia.ssr.enabled' => false]);
+    $offer = legacyPublicAlias($org, $group, 'real_offer', true, true);
+    $englishOnly = legacyPublicAlias($org, $group, 'english_only', true, true);
+    $englishOnly->forceFill(['published_content' => ['en' => ['title' => 'English only'], 'fr' => ['title' => ''], 'service' => 'technology', 'price' => 0]])->save();
+    $draft = legacyPublicAlias($org, $group, 'draft_only', true, false);
+    $collision = legacyPublicAlias($org, $group, 'collision_offer', true, true);
+    legacyPublicAlias($org, $group, 'collision-offer', false, false);
+    legacyPublicAlias($foreign, $otherGroup, 'private_offer', true, true);
+
+    $this->actingAs(User::query()->findOrFail($actor->user_id))
+        ->get("/work/{$org->slug}/catalogue")->assertOk()
+        ->assertInertia(fn ($page) => $page->component('catalogue/index')
+            ->where("liveOfferUrls.{$offer->id}.en", '/en/offers/real-offer/')
+            ->where("liveOfferUrls.{$offer->id}.fr", '/fr/offers/real-offer/')
+            ->where("liveOfferUrls.{$englishOnly->id}.en", '/en/offers/english-only/')
+            ->missing("liveOfferUrls.{$englishOnly->id}.fr")
+            ->missing("liveOfferUrls.{$draft->id}")
+            ->missing("liveOfferUrls.{$collision->id}")
+            ->where('publicPricingUrls.en', '/en/pricing/'));
+    $this->actingAs(User::query()->findOrFail($foreignActor->user_id))
+        ->get("/work/{$foreign->slug}/catalogue")->assertOk()
+        ->assertInertia(fn ($page) => $page->where('liveOfferUrls', [])->where('publicPricingUrls', []));
+});
