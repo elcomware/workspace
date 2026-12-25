@@ -3,14 +3,18 @@
 namespace Modules\Publishing\Services\Contracts;
 
 use App\Contracts\Publishing\PublishedEntry;
+use App\Contracts\Publishing\PublishedHomeLocale;
 use App\Contracts\Publishing\PublishedMenuIcons;
 use App\Contracts\Publishing\PublishedPage;
 use App\Contracts\Publishing\PublishedWebsite;
+use App\Support\PublicSiteSeo;
+use Modules\Publishing\Models\Locale;
 use Modules\Publishing\Models\Menu;
 use Modules\Publishing\Models\MenuItem;
 use Modules\Publishing\Models\Page;
 use Modules\Publishing\Models\PageRoute;
 use Modules\Publishing\Models\Site;
+use Modules\Publishing\Models\SiteLocale;
 use Modules\Publishing\Services\CmsEntries;
 use Modules\Publishing\Support\PageBuilderBlocks;
 
@@ -101,6 +105,82 @@ final class LiveWebsite implements PublishedMenuIcons, PublishedWebsite
         }
 
         return $pages;
+    }
+
+    /** @return list<PublishedHomeLocale> */
+    public function homeLocales(int $organizationId, string $organizationSlug): array
+    {
+        $site = Site::query()->where('organization_id', $organizationId)->orderBy('id')->first(['id', 'default_locale_id']);
+        if (! $site) {
+            return [];
+        }
+
+        $locales = Locale::query()
+            ->where('organization_id', $organizationId)
+            ->whereIn('id', SiteLocale::query()->where('organization_id', $organizationId)->where('site_id', $site->id)->where('enabled', true)->select('locale_id'))
+            ->orderBy('id')
+            ->get(['id', 'tag', 'label']);
+        if ($locales->isEmpty()) {
+            return [];
+        }
+
+        // Only direct, published home routes are offered; a draft or a
+        // fallback in a different language is not a public locale choice.
+        $homes = PageRoute::query()
+            ->where('page_routes.organization_id', $organizationId)
+            ->where('page_routes.path', '/')
+            ->join('locales', fn ($join) => $join->on('locales.id', '=', 'page_routes.locale_id')->on('locales.organization_id', '=', 'page_routes.organization_id'))
+            ->join('pages', fn ($join) => $join->on('pages.id', '=', 'page_routes.page_id')->on('pages.organization_id', '=', 'page_routes.organization_id'))
+            ->select('page_routes.id', 'page_routes.site_id', 'page_routes.locale_id', 'locales.tag as route_locale_tag', 'pages.template as route_template')
+            ->selectRaw(self::SEO_ENABLED_SQL)
+            ->withExists(['versions as has_published_version' => fn ($query) => $query->where('status', 'published')])
+            ->orderBy('page_routes.id')
+            ->get();
+
+        // The marketing renderer uses the first matching homepage template
+        // in its actual supported languages, even if that route is a draft.
+        // Mirror that identity before supplying the shorter canonical URL.
+        $canonical = [];
+        if ($organizationSlug === config('app.public_site_organization', 'elcomware-studio')) {
+            foreach ($homes as $home) {
+                $language = strtolower(explode('-', (string) $home->getAttribute('route_locale_tag'))[0]);
+                if ($home->site_id === $site->id
+                    && in_array($home->getAttribute('route_template'), ['front', 'home', 'landing'], true)
+                    && in_array($language, PublicSiteSeo::LANGUAGES, true)) {
+                    $canonical[$language] ??= $home;
+                }
+            }
+        }
+
+        // The general public route does not take a site id. Never advertise
+        // an ambiguous URL which might resolve to another site of this org.
+        $generic = $homes->filter(static fn (PageRoute $home): bool => (bool) $home->getAttribute('seo_enabled'))->groupBy('locale_id');
+        $choices = [];
+        foreach ($locales as $locale) {
+            $language = strtolower(explode('-', $locale->tag)[0]);
+            $route = $canonical[$language] ?? null;
+            $rank = 100;
+            if ($route && $route->locale_id === $locale->id && $route->getAttribute('has_published_version')) {
+                $href = PublicSiteSeo::path($language, '');
+                $rank = 1 + (int) array_search($language, PublicSiteSeo::LANGUAGES, true);
+            } else {
+                $matches = $generic->get($locale->id);
+                $route = $matches?->count() === 1 ? $matches->first() : null;
+                if (! $route || $route->site_id !== $site->id || ! $route->getAttribute('has_published_version')) {
+                    continue;
+                }
+                $href = route('publishing.public.show', ['organization' => $organizationSlug, 'localeTag' => $locale->tag], false);
+            }
+
+            $label = trim((string) $locale->getAttribute('label'));
+            $choices[] = [
+                'rank' => $locale->id === $site->default_locale_id ? 0 : $rank,
+                'locale' => new PublishedHomeLocale($locale->tag, $label !== '' ? $label : $locale->tag, $href),
+            ];
+        }
+        usort($choices, static fn (array $a, array $b): int => $a['rank'] <=> $b['rank']);
+
+        return array_column($choices, 'locale');
     }
 
     public function page(int $organizationId, string $lang, string $slug): ?PublishedPage

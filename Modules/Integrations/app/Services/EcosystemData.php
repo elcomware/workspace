@@ -7,6 +7,7 @@ use App\Contracts\Delivery\PortfolioSnapshot;
 use App\Contracts\Delivery\ProjectPortfolio;
 use App\Contracts\Delivery\ProjectSummary;
 use App\Contracts\Finance\BillingLedger;
+use App\Contracts\Publishing\PublishedWebsite;
 use App\Contracts\Publishing\SiteContent;
 use App\Contracts\Sales\ClientCorrespondence;
 use App\Contracts\Sales\DealJourneys;
@@ -22,6 +23,7 @@ final class EcosystemData
 {
     public function __construct(
         private readonly SiteContent $content,
+        private readonly PublishedWebsite $website,
         private readonly ProjectPortfolio $projects,
         private readonly PortfolioSnapshot $portfolio,
         private readonly DealJourneys $deals,
@@ -52,6 +54,7 @@ final class EcosystemData
 
         return [
             'published' => $published,
+            'websiteLocales' => $this->website->homeLocales($org, $organization->slug),
             'activeProjects' => count($active),
             'canReadFinance' => $canReadFinance,
         ];
