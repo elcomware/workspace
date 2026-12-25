@@ -2,6 +2,7 @@
 
 namespace Modules\Integrations\Services\Contracts;
 
+use App\Contracts\Commerce\CheckoutContext;
 use App\Contracts\Commerce\CheckoutIdentity;
 use App\Contracts\Commerce\CheckoutRequest;
 use App\Contracts\Commerce\CheckoutSession;
@@ -19,18 +20,26 @@ final class PayDunyaHostedCheckout implements HostedCheckout
 {
     public function enabled(): bool
     {
-        try {
-            PayDunyaConfiguration::load();
+        return $this->context() !== null;
+    }
 
-            return true;
+    public function context(): ?CheckoutContext
+    {
+        try {
+            $config = PayDunyaConfiguration::load();
+
+            return new CheckoutContext('paydunya', $config->merchant, $config->mode);
         } catch (CheckoutUnavailable) {
-            return false;
+            return null;
         }
     }
 
-    public function create(CheckoutRequest $request): CheckoutSession
+    public function create(CheckoutRequest $request, CheckoutContext $context): CheckoutSession
     {
         $config = PayDunyaConfiguration::load();
+        if ($context->provider !== 'paydunya' || $context->merchant !== $config->merchant || $context->mode !== $config->mode) {
+            throw new CheckoutUnavailable('Hosted checkout is not available.');
+        }
         try {
             $response = $this->http($config)->post($config->api().'create', [
                 'invoice' => ['total_amount' => $request->amount],
@@ -43,7 +52,7 @@ final class PayDunyaHostedCheckout implements HostedCheckout
         }
         $data = self::response($response);
         $token = $data['token'] ?? null;
-        if (! self::validToken($token) || ($data['response_text'] ?? null) !== $config->hostedUrl($token)) {
+        if (! is_string($token) || ! self::validToken($token) || ($data['response_text'] ?? null) !== $config->hostedUrl($token)) {
             throw self::uncertain();
         }
 
@@ -96,7 +105,7 @@ final class PayDunyaHostedCheckout implements HostedCheckout
             'live' => 'live',
             default => null,
         } : null;
-        if ($mode === null || ! is_array($data)) {
+        if ($mode === null) {
             return null;
         }
         try {
@@ -110,7 +119,7 @@ final class PayDunyaHostedCheckout implements HostedCheckout
         $invoice = $data['invoice'] ?? null;
         $token = is_array($invoice) ? ($invoice['token'] ?? null) : null;
 
-        return self::validToken($token) ? self::identity($config, $token) : null;
+        return is_string($token) && self::validToken($token) ? self::identity($config, $token) : null;
     }
 
     private static function identity(PayDunyaConfiguration $config, string $token): CheckoutIdentity
@@ -137,10 +146,9 @@ final class PayDunyaHostedCheckout implements HostedCheckout
         return $data;
     }
 
-    /** @phpstan-assert-if-true string $token */
-    private static function validToken(mixed $token): bool
+    private static function validToken(string $token): bool
     {
-        return is_string($token) && preg_match('/\A[A-Za-z0-9_-]{8,128}\z/', $token) === 1;
+        return preg_match('/\A[A-Za-z0-9_-]{8,128}\z/', $token) === 1;
     }
 
     private static function sameAmount(mixed $value, int $amount): bool

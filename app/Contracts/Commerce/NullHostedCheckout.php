@@ -9,7 +9,12 @@ final class NullHostedCheckout implements HostedCheckout
         return false;
     }
 
-    public function create(CheckoutRequest $request): CheckoutSession
+    public function context(): ?CheckoutContext
+    {
+        return null;
+    }
+
+    public function create(CheckoutRequest $request, CheckoutContext $context): CheckoutSession
     {
         throw new CheckoutUnavailable('Hosted checkout is not available.');
     }

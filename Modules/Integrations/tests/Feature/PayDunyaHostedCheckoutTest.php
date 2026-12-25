@@ -2,6 +2,7 @@
 
 namespace Modules\Integrations\Tests\Feature;
 
+use App\Contracts\Commerce\CheckoutContext;
 use App\Contracts\Commerce\CheckoutIdentity;
 use App\Contracts\Commerce\CheckoutRequest;
 use App\Contracts\Commerce\CheckoutStatus;
@@ -40,7 +41,7 @@ final class PayDunyaHostedCheckoutTest extends TestCase
             }
             self::assertFalse($adapter->enabled());
             try {
-                $adapter->create($this->request());
+                $adapter->create($this->request(), $this->context());
                 self::fail('Invalid configuration accepted');
             } catch (CheckoutUnavailable $exception) {
                 self::assertSame('Hosted checkout is not available.', $exception->getMessage());
@@ -54,7 +55,7 @@ final class PayDunyaHostedCheckoutTest extends TestCase
         $this->configure();
         $url = 'https://app.paydunya.com/sandbox-checkout/invoice/'.self::TOKEN;
         Http::fake([self::API.'create' => Http::response(['response_code' => '00', 'response_text' => $url, 'token' => self::TOKEN])]);
-        $session = app(HostedCheckoutResolver::class)->selected()->create($this->request());
+        $session = app(HostedCheckoutResolver::class)->selected()->create($this->request(), $this->context());
         self::assertSame(self::TOKEN, $session->identity->externalReference);
         self::assertSame('sandbox', $session->identity->mode);
         self::assertSame($url, $session->url);
@@ -147,7 +148,7 @@ final class PayDunyaHostedCheckoutTest extends TestCase
         $this->configure();
         Http::fake([self::API.'create' => Http::response(['response_code' => '00', 'response_text' => 'https://outside.example/private', 'token' => self::TOKEN])]);
         try {
-            app(HostedCheckoutResolver::class)->selected()->create($this->request());
+            app(HostedCheckoutResolver::class)->selected()->create($this->request(), $this->context());
             self::fail('Untrusted redirect accepted');
         } catch (CheckoutUnavailable $exception) {
             self::assertSame('Hosted checkout result could not be verified.', $exception->getMessage());
@@ -167,6 +168,74 @@ final class PayDunyaHostedCheckoutTest extends TestCase
         }
     }
 
+    public function test_create_requires_the_already_claimed_context_and_old_modes_are_not_reinterpreted(): void
+    {
+        $this->configure();
+        $adapter = app(HostedCheckoutResolver::class)->selected();
+        self::assertEquals($this->context(), $adapter->context());
+        Http::fake([self::API.'confirm/'.self::TOKEN => Http::response($this->confirmed('completed'))]);
+        config(['integrations-paydunya.mode' => 'live']);
+        try {
+            $adapter->create($this->request(), $this->context());
+            self::fail('Stale checkout context accepted');
+        } catch (CheckoutUnavailable) {
+            Http::assertNothingSent();
+        }
+        self::assertSame(CheckoutStatus::Completed, $adapter->confirm($this->request(), $this->identity()));
+        Http::assertSentCount(1);
+    }
+
+    public function test_live_mode_uses_only_live_credentials_and_old_sandbox_attempts_stay_separate(): void
+    {
+        $this->configure();
+        config([
+            'integrations-paydunya.mode' => 'live',
+            'integrations-paydunya.live' => ['merchant_id' => 'synthetic-live-merchant', 'master_key' => 'synthetic-live-master', 'private_key' => 'synthetic-live-private', 'token' => 'synthetic-live-token'],
+        ]);
+        $liveToken = 'opaqueLiveInvoice';
+        $url = 'https://app.paydunya.com/checkout/invoice/'.$liveToken;
+        $liveApi = 'https://app.paydunya.com/api/v1/checkout-invoice/';
+        $confirmed = array_replace($this->confirmed('completed'), ['hash' => hash('sha512', 'synthetic-live-master'), 'mode' => 'live', 'invoice' => ['token' => $liveToken, 'total_amount' => 15000]]);
+        Http::fake([
+            $liveApi.'create' => Http::response(['response_code' => '00', 'response_text' => $url, 'token' => $liveToken]),
+            $liveApi.'confirm/'.$liveToken => Http::response($confirmed),
+            self::API.'confirm/'.self::TOKEN => Http::response($this->confirmed('completed')),
+        ]);
+        $adapter = app(HostedCheckoutResolver::class)->selected();
+        $context = new CheckoutContext('paydunya', 'synthetic-live-merchant', 'live');
+        self::assertEquals($context, $adapter->context());
+        $session = $adapter->create($this->request(), $context);
+        self::assertEquals(new CheckoutIdentity('paydunya', 'synthetic-live-merchant', 'live', $liveToken), $session->identity);
+        self::assertSame($url, $session->url);
+        self::assertSame(CheckoutStatus::Completed, $adapter->confirm($this->request(), $session->identity));
+        self::assertSame(CheckoutStatus::Completed, $adapter->confirm($this->request(), $this->identity()));
+        Http::assertSent(fn (Request $request) => $request->url() === $liveApi.'create' && $request->hasHeader('PAYDUNYA-MASTER-KEY', 'synthetic-live-master') && $request->hasHeader('PAYDUNYA-PRIVATE-KEY', 'synthetic-live-private') && $request->hasHeader('PAYDUNYA-TOKEN', 'synthetic-live-token'));
+        Http::assertSent(fn (Request $request) => $request->url() === self::API.'confirm/'.self::TOKEN && $request->hasHeader('PAYDUNYA-MASTER-KEY', self::MASTER));
+        Http::assertSentCount(3);
+    }
+
+    public function test_http_failure_is_redacted_and_never_implicitly_retried(): void
+    {
+        $this->configure();
+        Http::fake([self::API.'create' => Http::sequence()->push(['response_text' => 'private-customer-data'], 503)->push('not-json')->push(str_repeat('x', 262145))]);
+        $adapter = app(HostedCheckoutResolver::class)->selected();
+        for ($n = 1; $n <= 3; $n++) {
+            try {
+                $adapter->create($this->request(), $this->context());
+                self::fail('Uncertain response accepted');
+            } catch (CheckoutUnavailable $exception) {
+                self::assertSame('Hosted checkout result could not be verified.', $exception->getMessage());
+                self::assertNull($exception->getPrevious());
+            }
+            Http::assertSentCount($n);
+        }
+    }
+
+    private function context(): CheckoutContext
+    {
+        return new CheckoutContext('paydunya', 'synthetic-sandbox-merchant', 'sandbox');
+    }
+
     private function identity(): CheckoutIdentity
     {
         return new CheckoutIdentity('paydunya', 'synthetic-sandbox-merchant', 'sandbox', self::TOKEN);
@@ -182,11 +251,13 @@ final class PayDunyaHostedCheckoutTest extends TestCase
         return new CheckoutRequest(self::REFERENCE, 15000, 'XOF');
     }
 
+    /** @return array<string, mixed> */
     private function notification(): array
     {
         return ['data' => ['hash' => hash('sha512', self::MASTER), 'invoice' => ['token' => self::TOKEN, 'total_amount' => '1'], 'status' => 'completed', 'mode' => 'test']];
     }
 
+    /** @return array<string, mixed> */
     private function confirmed(string $status): array
     {
         return ['response_code' => '00', 'hash' => hash('sha512', self::MASTER), 'mode' => 'test', 'status' => $status, 'invoice' => ['token' => self::TOKEN, 'total_amount' => '15000'], 'custom_data' => ['order_reference' => self::REFERENCE, 'currency' => 'XOF']];
