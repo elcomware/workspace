@@ -362,7 +362,7 @@ export default function PurchasePolicy({
                                                             value: choiceKey(
                                                                 item,
                                                             ),
-                                                            label: `${item.label} · ${item.version}`,
+                                                            label: `${t(item.label)} · ${item.version}`,
                                                         }),
                                                     )}
                                                     disabled={
