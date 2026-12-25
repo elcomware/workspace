@@ -1,17 +1,14 @@
 import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { Tag as Label } from '@/components/design-system/OperationsKit';
 import { statusLabel } from './documents';
-import {
-    SpaceDialog,
-    FolderDialog,
-    MoreActions,
-    type FolderChange,
-} from './SpaceDialogs';
+import { SpaceDialog, FolderDialog, type FolderChange } from './SpaceDialogs';
 import { router } from '@inertiajs/react';
 import {
     ArrowLeft,
     ChevronRight,
     FolderOpen,
+    FolderPlus,
     LayoutGrid,
     List,
     RotateCcw,
@@ -94,6 +91,7 @@ export function MediaWorkspace({
     mediaTable: initialTable,
 }: Props) {
     const formatter = useFormat();
+    const { t, tc } = useT();
     const [spaces, setSpaces] = useState<SpaceNode[]>([]);
     const [collections, setCollections] = useState<CollectionNode[]>([]);
     const [tags, setTags] = useState<string[]>([]);
@@ -109,6 +107,7 @@ export function MediaWorkspace({
     const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
     const [filtersOpen, setFiltersOpen] = useState(false);
     const [search, setSearch] = useState('');
+    const searchField = useRef<HTMLInputElement>(null);
     const [kindFilter, setKindFilter] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
     const [tagFilter, setTagFilter] = useState('');
@@ -121,6 +120,8 @@ export function MediaWorkspace({
     const [nextCursor, setNextCursor] = useState<number | null>(null);
     const [totalCount, setTotalCount] = useState(0);
     const [loadingItems, setLoadingItems] = useState(false);
+    const [gridError, setGridError] = useState(false);
+    const gridRequest = useRef<AbortController | null>(null);
 
     const [selectedIds, setSelectedIds] = useState<number[]>([]);
     const [inspectedId, setInspectedId] = useState<number | null>(null);
@@ -285,7 +286,11 @@ export function MediaWorkspace({
     const loadItems = useCallback(
         async (cursor: number | null = null, append = false) => {
             if (scope === 'storage') return;
+            gridRequest.current?.abort();
+            const controller = new AbortController();
+            gridRequest.current = controller;
             setLoadingItems(true);
+            setGridError(false);
             const params = new URLSearchParams(scopeParams);
             params.set('per_page', '24');
             if (cursor !== null) params.set('cursor', String(cursor));
@@ -293,18 +298,23 @@ export function MediaWorkspace({
             try {
                 const res = await fetch(`/media/items?${params.toString()}`, {
                     headers: { Accept: 'application/json' },
+                    signal: controller.signal,
                 });
-                if (!res.ok) return;
+                if (!res.ok) throw new Error('Grid request failed');
                 const d = (await res.json()) as {
                     items: GridItem[];
                     next_cursor: number | null;
                     total: number;
                 };
+                if (controller.signal.aborted) return;
                 setItems((prev) => (append ? [...prev, ...d.items] : d.items));
                 setNextCursor(d.next_cursor);
-                setTotalCount(d.total);
+                // Cursor pages return the remaining count; preserve the total of the first page.
+                if (!append) setTotalCount(d.total);
+            } catch {
+                if (!controller.signal.aborted) setGridError(true);
             } finally {
-                setLoadingItems(false);
+                if (!controller.signal.aborted) setLoadingItems(false);
             }
         },
         [scope, scopeParams],
@@ -315,6 +325,7 @@ export function MediaWorkspace({
             setSelectedIds([]);
             void loadItems(null, false);
         }
+        return () => gridRequest.current?.abort();
     }, [loadItems, viewMode, treeVersion]);
 
     // Infinite scroll sentinel for grid cursor pagination.
@@ -323,7 +334,8 @@ export function MediaWorkspace({
             viewMode !== 'grid' ||
             scope === 'storage' ||
             nextCursor === null ||
-            loadingItems
+            loadingItems ||
+            gridError
         )
             return;
         const el = sentinelRef.current;
@@ -338,7 +350,7 @@ export function MediaWorkspace({
         );
         observer.observe(el);
         return () => observer.disconnect();
-    }, [viewMode, scope, nextCursor, loadingItems, loadItems]);
+    }, [viewMode, scope, nextCursor, loadingItems, gridError, loadItems]);
 
     const refreshAll = () => {
         setTreeVersion((v) => v + 1);
@@ -405,7 +417,7 @@ export function MediaWorkspace({
     const listColumns: DataColumn<TableRow>[] = [
         {
             key: 'title',
-            label: 'Document',
+            label: t('Document'),
             align: 'left',
             value: (r) => r.title,
             render: (r) => (
@@ -424,28 +436,28 @@ export function MediaWorkspace({
         },
         {
             key: 'kind',
-            label: 'Type',
+            label: t('Type'),
             filter: true,
             render: (r) => <Label>{statusLabel(r.kind)}</Label>,
             value: (r) => r.kind,
         },
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             filter: true,
             value: (r) => r.status,
             render: (r) => <Label>{statusLabel(r.status)}</Label>,
         },
         {
             key: 'shared',
-            label: 'Sharing',
+            label: t('Sharing'),
             filter: true,
             sortable: false,
             value: (r) => r.shared_label,
         },
         {
             key: 'usage_count',
-            label: 'Used',
+            label: t('Used'),
             align: 'right',
             sortable: false,
             value: (r) => r.usage_count,
@@ -456,14 +468,14 @@ export function MediaWorkspace({
         },
         {
             key: 'bytes',
-            label: 'Size',
+            label: t('Size'),
             align: 'right',
             value: (r) => r.bytes,
             render: (r) => formatBytes(formatter, r.bytes),
         },
         {
             key: 'updated_at',
-            label: 'Updated',
+            label: t('Updated'),
             value: (r) => r.updated_at ?? '',
             render: (r) => shortDate(formatter, r.updated_at),
         },
@@ -523,7 +535,7 @@ export function MediaWorkspace({
 
     const visibleCount =
         viewMode === 'list' ? (mediaTable?.serverState.total ?? 0) : totalCount;
-    const itemCountLabel = `${visibleCount} ${visibleCount === 1 ? 'item' : 'items'}`;
+    const itemCountLabel = tc(':count item|:count items', visibleCount);
 
     const railElement = (
         <SpacesTree
@@ -594,9 +606,29 @@ export function MediaWorkspace({
         <p>
             <button type="button" className="ml-btn" onClick={newFolder}>
                 <actionIcons.add size={15} />
-                New folder
+                {t('New folder')}
             </button>
         </p>
+    );
+    const viewControl = (
+        <div className="kit-seg" role="group" aria-label={t('View mode')}>
+            <button
+                type="button"
+                aria-pressed={viewMode === 'grid'}
+                onClick={() => setViewMode('grid')}
+                aria-label={t('Grid view')}
+            >
+                <LayoutGrid size={14} />
+            </button>
+            <button
+                type="button"
+                aria-pressed={viewMode === 'list'}
+                onClick={() => setViewMode('list')}
+                aria-label={t('List view')}
+            >
+                <List size={14} />
+            </button>
+        </div>
     );
     const mainArea = (
         <div
@@ -609,7 +641,7 @@ export function MediaWorkspace({
         >
             <section
                 className={'ml-center' + (over ? ' ml-drop-active' : '')}
-                aria-label="Media browser"
+                aria-label={t('Media browser')}
                 onDragOver={(e) => {
                     if (e.dataTransfer.types.includes('Files')) {
                         e.preventDefault();
@@ -637,7 +669,7 @@ export function MediaWorkspace({
                             type="button"
                             className="ml-btn ml-btn-icon ml-mobile-only"
                             onClick={() => setDrawerOpen(true)}
-                            aria-label="Open spaces and folders"
+                            aria-label={t('Open spaces and folders')}
                         >
                             <FolderOpen size={15} />
                         </button>
@@ -650,13 +682,13 @@ export function MediaWorkspace({
                                 folderId === null
                             }
                             onClick={goBack}
-                            aria-label="Back"
+                            aria-label={t('Back')}
                         >
                             <ArrowLeft size={15} />
                         </button>
                         <nav
                             className="ml-breadcrumbs"
-                            aria-label="Breadcrumbs"
+                            aria-label={t('Breadcrumbs')}
                         >
                             <button
                                 type="button"
@@ -666,30 +698,30 @@ export function MediaWorkspace({
                                     setFolderId(null);
                                 }}
                             >
-                                Media
+                                {t('Media')}
                             </button>
                             {scope === 'recent' && (
                                 <span className="ml-crumb-seg">
                                     <ChevronRight size={14} />
-                                    <strong>Recent</strong>
+                                    <strong>{t('Recent')}</strong>
                                 </span>
                             )}
                             {scope === 'shared' && (
                                 <span className="ml-crumb-seg">
                                     <ChevronRight size={14} />
-                                    <strong>Shared</strong>
+                                    <strong>{t('Shared media')}</strong>
                                 </span>
                             )}
                             {scope === 'trash' && (
                                 <span className="ml-crumb-seg">
                                     <ChevronRight size={14} />
-                                    <strong>Trash</strong>
+                                    <strong>{t('Trash')}</strong>
                                 </span>
                             )}
                             {scope === 'storage' && (
                                 <span className="ml-crumb-seg">
                                     <ChevronRight size={14} />
-                                    <strong>Storage</strong>
+                                    <strong>{t('Storage')}</strong>
                                 </span>
                             )}
                             {scope === 'collection' && (
@@ -698,7 +730,7 @@ export function MediaWorkspace({
                                     <strong>
                                         {collections.find(
                                             (c) => c.id === collectionId,
-                                        )?.title ?? 'Collection'}
+                                        )?.title ?? t('Collection')}
                                     </strong>
                                 </span>
                             )}
@@ -735,74 +767,21 @@ export function MediaWorkspace({
                                         )}
                                     </span>
                                 ))}
-                            {scope !== 'storage' && (
-                                <span className="ml-badge">
-                                    {itemCountLabel}
-                                </span>
-                            )}
                         </nav>
-
-                        {viewMode === 'grid' && (
-                            <div className="ml-search-box">
-                                <Search size={15} />
-                                <input
-                                    type="search"
-                                    className="ml-input"
-                                    value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
-                                    placeholder="Search across spaces…"
-                                    aria-label="Search media across spaces"
-                                />
-                            </div>
-                        )}
-
-                        {scope !== 'storage' && viewMode === 'grid' && (
-                            <button
-                                type="button"
-                                className="ml-btn"
-                                aria-expanded={filtersOpen}
-                                aria-pressed={filtersOpen}
-                                onClick={() => setFiltersOpen((v) => !v)}
-                            >
-                                <SlidersHorizontal size={14} />
-                                <span>Filters</span>
-                                {activeFilterCount > 0 && (
-                                    <span className="ml-badge is-accent">
-                                        {activeFilterCount}
-                                    </span>
-                                )}
-                            </button>
-                        )}
-
-                        {scope !== 'storage' && (
-                            <div
-                                className="kit-seg"
-                                role="group"
-                                aria-label="View mode"
-                            >
-                                <button
-                                    type="button"
-                                    aria-pressed={viewMode === 'grid'}
-                                    onClick={() => setViewMode('grid')}
-                                    aria-label="Grid view"
-                                >
-                                    <LayoutGrid size={14} />
-                                </button>
-                                <button
-                                    type="button"
-                                    aria-pressed={viewMode === 'list'}
-                                    onClick={() => setViewMode('list')}
-                                    aria-label="List view"
-                                >
-                                    <List size={14} />
-                                </button>
-                            </div>
-                        )}
 
                         <div className="ml-upload-split">
                             <button
                                 type="button"
-                                className="ml-btn ml-btn-main"
+                                className="ml-btn ml-btn-sm"
+                                disabled={!writable.length}
+                                onClick={newFolder}
+                            >
+                                <FolderPlus size={15} aria-hidden="true" />
+                                {t('New folder')}
+                            </button>
+                            <button
+                                type="button"
+                                className="ml-btn ml-btn-sm ml-btn-main"
                                 disabled={!writable.length}
                                 onClick={() =>
                                     upload(
@@ -813,27 +792,159 @@ export function MediaWorkspace({
                                 }
                             >
                                 <Upload size={15} />
-                                Upload
+                                {t('Upload')}
                             </button>
-                            <MoreActions id="ml-upload-new" label="New" split>
-                                <button
-                                    type="button"
-                                    disabled={!writable.length}
-                                    onClick={newFolder}
-                                >
-                                    <actionIcons.add size={15} />
-                                    New folder
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setSpaceDialog(null)}
-                                >
-                                    <actionIcons.add size={15} />
-                                    New space
-                                </button>
-                            </MoreActions>
+                            {scope !== 'storage' && viewMode === 'list' && (
+                                <>
+                                    {activeFilterCount > 0 && (
+                                        <button
+                                            type="button"
+                                            className="ml-btn ml-btn-sm"
+                                            onClick={clearFilters}
+                                        >
+                                            <X size={13} aria-hidden="true" />{' '}
+                                            {t('Clear filters')}
+                                        </button>
+                                    )}
+                                    {viewControl}
+                                </>
+                            )}
                         </div>
                     </div>
+
+                    {scope !== 'storage' && viewMode === 'grid' && (
+                        <div className="ml-browser-tools">
+                            {
+                                <div className="ml-search-box">
+                                    <Search size={15} />
+                                    <input
+                                        type="search"
+                                        ref={searchField}
+                                        className="ml-input"
+                                        value={search}
+                                        onChange={(e) =>
+                                            setSearch(e.target.value)
+                                        }
+                                        placeholder={t('Search media…')}
+                                        aria-label={t(
+                                            'Search media across spaces',
+                                        )}
+                                    />
+                                    {search && (
+                                        <button
+                                            type="button"
+                                            className="ml-search-clear"
+                                            aria-label={t('Clear search')}
+                                            onClick={() => {
+                                                setSearch('');
+                                                searchField.current?.focus();
+                                            }}
+                                        >
+                                            <X size={13} aria-hidden="true" />
+                                        </button>
+                                    )}
+                                </div>
+                            }
+
+                            {
+                                <div className="ml-basic-filters">
+                                    <select
+                                        className="kit-select"
+                                        aria-label={t('Filter by type')}
+                                        value={kindFilter}
+                                        onChange={(e) =>
+                                            setKindFilter(e.target.value)
+                                        }
+                                    >
+                                        <option value="">
+                                            {t('All types')}
+                                        </option>
+                                        <option value="image">
+                                            {t('Images')}
+                                        </option>
+                                        <option value="document">
+                                            {t('Documents')}
+                                        </option>
+                                        <option value="video">
+                                            {t('Video')}
+                                        </option>
+                                    </select>
+                                    <select
+                                        className="kit-select"
+                                        aria-label={t('Filter by status')}
+                                        value={statusFilter}
+                                        onChange={(e) =>
+                                            setStatusFilter(e.target.value)
+                                        }
+                                    >
+                                        <option value="">
+                                            {t('All statuses')}
+                                        </option>
+                                        <option value="ready">
+                                            {t('Ready')}
+                                        </option>
+                                        <option value="processing">
+                                            {t('Processing')}
+                                        </option>
+                                        <option value="draft">
+                                            {t('Draft')}
+                                        </option>
+                                    </select>
+                                    <select
+                                        className="kit-select"
+                                        aria-label={t('Filter by tag')}
+                                        value={tagFilter}
+                                        onChange={(e) =>
+                                            setTagFilter(e.target.value)
+                                        }
+                                    >
+                                        <option value="">
+                                            {t('All tags')}
+                                        </option>
+                                        {tags.map((t) => (
+                                            <option key={t} value={t}>
+                                                #{t}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            }
+                            {
+                                <button
+                                    type="button"
+                                    className="ml-btn ml-btn-sm"
+                                    aria-expanded={filtersOpen}
+                                    aria-pressed={filtersOpen}
+                                    onClick={() => setFiltersOpen((v) => !v)}
+                                >
+                                    <SlidersHorizontal size={14} />
+                                    <span>{t('More filters')}</span>
+                                    {activeFilterCount > 0 && (
+                                        <span className="ml-badge is-accent">
+                                            {activeFilterCount}
+                                        </span>
+                                    )}
+                                </button>
+                            }
+
+                            {viewControl}
+                        </div>
+                    )}
+                    {scope !== 'storage' && viewMode === 'grid' && (
+                        <div className="ml-result-count" aria-live="polite">
+                            {itemCountLabel}
+                            {activeFilterCount > 0 && (
+                                <button
+                                    type="button"
+                                    className="ml-btn ml-btn-sm"
+                                    onClick={clearFilters}
+                                >
+                                    <X size={13} aria-hidden="true" />{' '}
+                                    {t('Clear filters')}
+                                </button>
+                            )}
+                        </div>
+                    )}
 
                     {scope !== 'storage' &&
                         viewMode === 'grid' &&
@@ -841,104 +952,62 @@ export function MediaWorkspace({
                             <div className="ml-filters">
                                 <select
                                     className="kit-select"
-                                    aria-label="Filter by type"
-                                    value={kindFilter}
-                                    onChange={(e) =>
-                                        setKindFilter(e.target.value)
-                                    }
-                                >
-                                    <option value="">All types</option>
-                                    <option value="image">Images</option>
-                                    <option value="document">Documents</option>
-                                    <option value="video">Video</option>
-                                </select>
-                                <select
-                                    className="kit-select"
-                                    aria-label="Filter by status"
-                                    value={statusFilter}
-                                    onChange={(e) =>
-                                        setStatusFilter(e.target.value)
-                                    }
-                                >
-                                    <option value="">All statuses</option>
-                                    <option value="ready">Ready</option>
-                                    <option value="processing">
-                                        Processing
-                                    </option>
-                                    <option value="draft">Draft</option>
-                                </select>
-                                <select
-                                    className="kit-select"
-                                    aria-label="Filter by tag"
-                                    value={tagFilter}
-                                    onChange={(e) =>
-                                        setTagFilter(e.target.value)
-                                    }
-                                >
-                                    <option value="">All tags</option>
-                                    {tags.map((t) => (
-                                        <option key={t} value={t}>
-                                            #{t}
-                                        </option>
-                                    ))}
-                                </select>
-                                <select
-                                    className="kit-select"
-                                    aria-label="Filter by usage"
+                                    aria-label={t('Filter by usage')}
                                     value={usageFilter}
                                     onChange={(e) =>
                                         setUsageFilter(e.target.value)
                                     }
                                 >
-                                    <option value="">Any usage</option>
-                                    <option value="used">Used</option>
-                                    <option value="unused">Unused</option>
+                                    <option value="">{t('Any usage')}</option>
+                                    <option value="used">{t('Used')}</option>
+                                    <option value="unused">
+                                        {t('Unused')}
+                                    </option>
                                 </select>
                                 <select
                                     className="kit-select"
-                                    aria-label="Date range"
+                                    aria-label={t('Date range')}
                                     value={datePreset}
                                     onChange={(e) =>
                                         applyDatePreset(e.target.value)
                                     }
                                 >
-                                    <option value="">Any time</option>
-                                    <option value="7">Last 7 days</option>
-                                    <option value="30">Last 30 days</option>
-                                    <option value="90">Last 90 days</option>
-                                    <option value="custom">Custom range</option>
+                                    <option value="">{t('Any time')}</option>
+                                    <option value="7">
+                                        {t('Last 7 days')}
+                                    </option>
+                                    <option value="30">
+                                        {t('Last 30 days')}
+                                    </option>
+                                    <option value="90">
+                                        {t('Last 90 days')}
+                                    </option>
+                                    <option value="custom">
+                                        {t('Custom range')}
+                                    </option>
                                 </select>
                                 {datePreset === 'custom' && (
                                     <div className="ml-date-range">
                                         <input
                                             type="date"
                                             className="ml-input"
-                                            aria-label="Updated from"
+                                            aria-label={t('Updated from')}
                                             value={dateFrom}
                                             onChange={(e) =>
                                                 setDateFrom(e.target.value)
                                             }
                                         />
-                                        <span>to</span>
+                                        <span>{t('to')}</span>
                                         <input
                                             type="date"
                                             className="ml-input"
-                                            aria-label="Updated to"
+                                            aria-label={t('Updated to')}
                                             value={dateTo}
                                             onChange={(e) =>
                                                 setDateTo(e.target.value)
                                             }
                                         />
                                     </div>
-                                )}
-                                {activeFilterCount > 0 && (
-                                    <button
-                                        type="button"
-                                        className="ml-btn ml-btn-sm"
-                                        onClick={clearFilters}
-                                    >
-                                        <X size={13} /> Clear filters
-                                    </button>
                                 )}
                             </div>
                         )}
@@ -958,10 +1027,10 @@ export function MediaWorkspace({
                                                     e.target.value,
                                                 )
                                             }
-                                            aria-label="Move destination"
+                                            aria-label={t('Move destination')}
                                         >
                                             <option value="">
-                                                Move to folder…
+                                                {t('Move to folder…')}
                                             </option>
                                             {moveTargets.map((f) => (
                                                 <option key={f.id} value={f.id}>
@@ -997,7 +1066,7 @@ export function MediaWorkspace({
                                                 )
                                             }
                                         >
-                                            Move
+                                            {t('Move')}
                                         </button>
                                     </>
                                 )}
@@ -1052,7 +1121,7 @@ export function MediaWorkspace({
                                         )
                                     }
                                 >
-                                    Share
+                                    {t('Share')}
                                 </button>
                                 <button
                                     type="button"
@@ -1091,14 +1160,14 @@ export function MediaWorkspace({
                   result?.url === url &&
                   result.error ? (
                     <button className="ml-btn" onClick={refreshAll}>
-                        Could not load files. Retry
+                        {t('Could not load files. Retry')}
                     </button>
                 ) : viewMode === 'list' ? (
                     <>
                         <DataTable<TableRow>
                             key={listKey}
                             id="media-library-server"
-                            title={activeSpace?.title ?? 'All media'}
+                            title={activeSpace?.title ?? t('All media')}
                             rows={listRows}
                             columns={listColumns}
                             serverState={{
@@ -1110,15 +1179,15 @@ export function MediaWorkspace({
                                 loading: !mediaTable,
                             }}
                             onQueryChange={queryList}
-                            empty="No media items match these filters."
+                            empty={t('No media items match these filters.')}
                             actions={(r) => [
                                 {
-                                    label: 'Inspect & preview',
+                                    label: t('Inspect & preview'),
                                     icon: actionIcons.preview,
                                     run: () => setInspectedId(r.rawId),
                                 },
                                 {
-                                    label: 'Open folder',
+                                    label: t('Open folder'),
                                     icon: actionIcons.open,
                                     run: () => {
                                         setScope('browse');
@@ -1127,7 +1196,9 @@ export function MediaWorkspace({
                                     },
                                 },
                                 {
-                                    label: r.shared ? 'Make private' : 'Share',
+                                    label: r.shared
+                                        ? t('Make private')
+                                        : t('Share'),
                                     icon: r.shared
                                         ? actionIcons.unpublish
                                         : actionIcons.publish,
@@ -1135,7 +1206,7 @@ export function MediaWorkspace({
                                         handleInspectorAction('share', r.rawId),
                                 },
                                 {
-                                    label: 'Move to trash',
+                                    label: t('Move to trash'),
                                     icon: actionIcons.delete,
                                     danger: true,
                                     run: () =>
@@ -1144,7 +1215,7 @@ export function MediaWorkspace({
                             ]}
                             bulk={[
                                 {
-                                    label: 'Share selected',
+                                    label: t('Share selected'),
                                     icon: actionIcons.publish,
                                     run: (rows) =>
                                         router.post(
@@ -1161,7 +1232,7 @@ export function MediaWorkspace({
                                         ),
                                 },
                                 {
-                                    label: 'Trash selected',
+                                    label: t('Trash selected'),
                                     icon: actionIcons.delete,
                                     danger: true,
                                     run: (rows) =>
@@ -1181,7 +1252,16 @@ export function MediaWorkspace({
                     </>
                 ) : (
                     <>
-                        {items.length === 0 && !loadingItems ? (
+                        {gridError && (
+                            <button
+                                type="button"
+                                className="ml-btn"
+                                onClick={() => void loadItems()}
+                            >
+                                {t('Could not load files. Retry')}
+                            </button>
+                        )}
+                        {items.length === 0 && !loadingItems && !gridError ? (
                             <div
                                 className="ml-plate"
                                 style={{
@@ -1191,8 +1271,10 @@ export function MediaWorkspace({
                                 }}
                             >
                                 {scope === 'trash'
-                                    ? 'Trash is empty.'
-                                    : 'No media items here yet. Upload a file or choose another space.'}
+                                    ? t('Trash is empty.')
+                                    : t(
+                                          'No media items here yet. Upload a file or choose another space.',
+                                      )}
                                 {emptyAction}
                             </div>
                         ) : (
@@ -1241,7 +1323,10 @@ export function MediaWorkspace({
                                                 <input
                                                     type="checkbox"
                                                     checked={isSelected}
-                                                    aria-label={`Select ${item.title}`}
+                                                    aria-label={t(
+                                                        'Select :name',
+                                                        { name: item.title },
+                                                    )}
                                                     onChange={() =>
                                                         toggleSelect(item.id)
                                                     }
@@ -1249,16 +1334,28 @@ export function MediaWorkspace({
                                             </label>
                                             <LazyThumb item={item} />
                                             <div className="ml-card-body">
-                                                <h3
+                                                <button
+                                                    type="button"
                                                     className="ml-card-title"
                                                     title={item.title}
+                                                    aria-label={t(
+                                                        'Inspect :name',
+                                                        { name: item.title },
+                                                    )}
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        setInspectedId(item.id);
+                                                    }}
                                                 >
                                                     {item.title}
-                                                </h3>
+                                                </button>
                                                 <div className="ml-card-meta">
                                                     <span>
-                                                        {item.folder ||
-                                                            item.library}
+                                                        {item.width_px &&
+                                                        item.height_px
+                                                            ? `${item.width_px} × ${item.height_px}`
+                                                            : item.folder ||
+                                                              item.library}
                                                     </span>
                                                     <span>
                                                         {formatBytes(
@@ -1270,12 +1367,12 @@ export function MediaWorkspace({
                                                 <div className="ml-pills">
                                                     {item.published && (
                                                         <span className="ml-badge is-public">
-                                                            Published
+                                                            {t('Published')}
                                                         </span>
                                                     )}
                                                     {item.shared && (
                                                         <span className="ml-badge is-public">
-                                                            Shared
+                                                            {t('Shared media')}
                                                         </span>
                                                     )}
                                                     {item.trashed && (
@@ -1293,7 +1390,7 @@ export function MediaWorkspace({
                                                             <RotateCcw
                                                                 size={11}
                                                             />{' '}
-                                                            Restore
+                                                            {t('Restore')}
                                                         </button>
                                                     )}
                                                 </div>
@@ -1305,11 +1402,14 @@ export function MediaWorkspace({
                         )}
                         <div ref={sentinelRef} className="ml-sentinel">
                             {loadingItems
-                                ? 'Loading media…'
+                                ? t('Loading media…')
                                 : nextCursor !== null
-                                  ? 'Scroll for more…'
+                                  ? t('Scroll for more…')
                                   : items.length > 0
-                                    ? `${items.length} of ${totalCount} loaded`
+                                    ? t(':loaded of :total loaded', {
+                                          loaded: items.length,
+                                          total: totalCount,
+                                      })
                                     : ''}
                         </div>
                     </>
@@ -1332,12 +1432,12 @@ export function MediaWorkspace({
             <SplitPane
                 id="media-workspace-rail"
                 className="ml-split"
-                defaultSize={21}
-                min={16}
+                defaultSize={17}
+                min={15}
                 max={32}
-                stackBelow={960}
-                startLabel="Spaces"
-                endLabel="Media"
+                stackBelow={840}
+                startLabel={t('Spaces')}
+                endLabel={t('Media')}
                 start={railElement}
                 end={mainArea}
             />
