@@ -4,6 +4,8 @@ namespace Modules\Portal\Http\Controllers;
 
 use App\Contracts\Commerce\BuyerCheckout;
 use App\Contracts\Commerce\BuyerCheckoutStatus;
+use App\Contracts\Finance\BuyerPaymentReceipt;
+use App\Contracts\Learning\TrainingCheckoutPortal;
 use App\Contracts\Portal\ClientLanding;
 use App\Contracts\Sales\BuyerOrderReads;
 use App\Contracts\Sales\BuyerOrderSummary;
@@ -23,7 +25,7 @@ final class CommercePaymentController
 
     public function __construct(private readonly CommerceIntents $intents, private readonly BuyerOrderReads $orders, private readonly BuyerCheckout $checkout) {}
 
-    public function show(Request $request, string $reference, ClientLanding $landing): Response
+    public function show(Request $request, string $reference, ClientLanding $landing, TrainingCheckoutPortal $training): Response
     {
         $page = self::page($request);
         $clean = self::query($page);
@@ -43,8 +45,22 @@ final class CommercePaymentController
                 'redirectUrl' => $status->canRedirect ? route('portal.commerce.payment.continue', $parameters, false) : null,
                 'refreshUrl' => $status->canRefresh ? route('portal.commerce.payment.refresh', $parameters, false) : null],
             'ordersUrl' => route('portal.commerce.orders', $clean, false),
+            'training' => $summary->fulfilment === 'service' ? $training->details($seller, $buyer, $orderId) : null,
+            'receiptUrl' => $status->state === 'verified_paid' ? route('portal.commerce.payment.receipt', $parameters, false) : null,
             'projects' => $landing->projects($buyer->id),
         ])->toResponse($request));
+    }
+
+    public function receipt(Request $request, string $reference, BuyerPaymentReceipt $receipts): Response
+    {
+        $selected = $this->selected($request, $reference, self::page($request));
+        abort_if($selected === null, 404);
+        [$seller, $buyer, $orderId] = $selected;
+        $receipt = $receipts->read($seller, $buyer, $orderId);
+        abort_if($receipt === null, 404);
+
+        return self::private(Inertia::render('portal/commerce-receipt', ['receipt' => $receipt,
+            'backUrl' => route('portal.commerce.payment.show', ['reference' => $reference, ...self::query(self::page($request))], false)])->toResponse($request));
     }
 
     public function start(Request $request, string $reference): Response

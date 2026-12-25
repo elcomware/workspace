@@ -8,6 +8,8 @@ import {
     Wallet,
     ArrowRight,
     RefreshCw,
+    GraduationCap,
+    FileCheck,
 } from 'lucide-react';
 import { ClientShell } from '../../Components/ClientShell';
 import { Panel } from '@/components/design-system/Panel';
@@ -80,11 +82,20 @@ export default function CommercePayment({
     payment,
     ordersUrl,
     projects,
+    training,
+    receiptUrl,
 }: {
     order: Order;
     payment: Payment;
     ordersUrl: string;
     projects: { url: string; name: string }[];
+    training: {
+        state: string;
+        self: boolean;
+        key: string;
+        grantId: number | null;
+    } | null;
+    receiptUrl: string | null;
 }) {
     const { t, locale } = useT();
     const f = useFormat();
@@ -209,13 +220,25 @@ export default function CommercePayment({
                                     <ArrowRight size={16} />
                                 </Button>
                             )}
+                            {receiptUrl && (
+                                <Link href={receiptUrl} className="buyer-link">
+                                    <FileCheck size={16} />
+                                    {t('Payment receipt')}
+                                </Link>
+                            )}
                             <Button
                                 variant="ghost"
                                 disabled={busy}
                                 onClick={() =>
                                     payment.refreshUrl
                                         ? router.post(payment.refreshUrl)
-                                        : router.reload({ only: ['payment'] })
+                                        : router.reload({
+                                              only: [
+                                                  'payment',
+                                                  'training',
+                                                  'receiptUrl',
+                                              ],
+                                          })
                                 }
                             >
                                 <RefreshCw size={16} /> {t('Refresh status')}
@@ -223,6 +246,59 @@ export default function CommercePayment({
                         </div>
                     </Panel>
                 </div>
+                {training && (
+                    <Panel
+                        title={
+                            <>
+                                <GraduationCap size={18} />
+                                {t('Course access')}
+                            </>
+                        }
+                    >
+                        <div className="buyer-payment-actions">
+                            <strong>
+                                {t(
+                                    (
+                                        {
+                                            claimed:
+                                                'Your registration is approved.',
+                                            paid: 'Paid · awaiting participant',
+                                            held: 'Seat held',
+                                            expired: 'Seat hold expired',
+                                            review_required:
+                                                'Payment requires allocation review',
+                                            finance_review:
+                                                'Referred to Finance',
+                                            waitlisted: 'Waitlisted',
+                                        } as Record<string, string>
+                                    )[training.state] ?? 'Review required',
+                                )}
+                            </strong>
+                            {training.grantId !== null && training.self ? (
+                                <Link
+                                    className="buyer-link"
+                                    href={
+                                        '/portal/learning/' + training.grantId
+                                    }
+                                >
+                                    {t('Continue learning')}{' '}
+                                    <ArrowRight size={16} />
+                                </Link>
+                            ) : (
+                                <Link
+                                    className="buyer-link"
+                                    href={
+                                        '/portal/learning/register/' +
+                                        training.key
+                                    }
+                                >
+                                    {t('Course registration')}{' '}
+                                    <ArrowRight size={16} />
+                                </Link>
+                            )}
+                        </div>
+                    </Panel>
+                )}
             </div>
         </ClientShell>
     );
