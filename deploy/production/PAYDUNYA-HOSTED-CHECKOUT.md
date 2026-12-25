@@ -6,17 +6,17 @@ This is a disabled-by-default server transport, not a payment launch. There are 
 
 Set values using the server's existing protected environment/secret mechanism, never source control, tickets, browser props, error logs or shared messages. Names only:
 
-| Purpose | Environment variables |
-| --- | --- |
-| Select provider for new attempts | `WORKSPACE_CHECKOUT_PROVIDER` |
-| Kill switch and new-attempt mode | `WORKSPACE_PAYDUNYA_ENABLED`, `WORKSPACE_PAYDUNYA_MODE` |
-| Confirmed account currency and public merchant name | `WORKSPACE_PAYDUNYA_CURRENCY`, `WORKSPACE_PAYDUNYA_STORE_NAME` |
-| Deployment HTTPS origin | `APP_URL` |
-| Application return, cancellation and notification paths | `WORKSPACE_PAYDUNYA_RETURN_URL`, `WORKSPACE_PAYDUNYA_CANCEL_URL`, `WORKSPACE_PAYDUNYA_CALLBACK_URL` |
-| Sandbox account identity | `WORKSPACE_PAYDUNYA_SANDBOX_MERCHANT_ID` |
-| Sandbox credential references | `WORKSPACE_PAYDUNYA_SANDBOX_MASTER_KEY`, `WORKSPACE_PAYDUNYA_SANDBOX_PRIVATE_KEY`, `WORKSPACE_PAYDUNYA_SANDBOX_TOKEN` |
-| Live account identity | `WORKSPACE_PAYDUNYA_LIVE_MERCHANT_ID` |
-| Live credential references | `WORKSPACE_PAYDUNYA_LIVE_MASTER_KEY`, `WORKSPACE_PAYDUNYA_LIVE_PRIVATE_KEY`, `WORKSPACE_PAYDUNYA_LIVE_TOKEN` |
+| Purpose                                                 | Environment variables                                                                                                 |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Select provider for new attempts                        | `WORKSPACE_CHECKOUT_PROVIDER`                                                                                         |
+| Kill switch and new-attempt mode                        | `WORKSPACE_PAYDUNYA_ENABLED`, `WORKSPACE_PAYDUNYA_MODE`                                                               |
+| Confirmed account currency and public merchant name     | `WORKSPACE_PAYDUNYA_CURRENCY`, `WORKSPACE_PAYDUNYA_STORE_NAME`                                                        |
+| Deployment HTTPS origin                                 | `APP_URL`                                                                                                             |
+| Application return, cancellation and notification paths | `WORKSPACE_PAYDUNYA_RETURN_URL`, `WORKSPACE_PAYDUNYA_CANCEL_URL`, `WORKSPACE_PAYDUNYA_CALLBACK_URL`                   |
+| Sandbox account identity                                | `WORKSPACE_PAYDUNYA_SANDBOX_MERCHANT_ID`                                                                              |
+| Sandbox credential references                           | `WORKSPACE_PAYDUNYA_SANDBOX_MASTER_KEY`, `WORKSPACE_PAYDUNYA_SANDBOX_PRIVATE_KEY`, `WORKSPACE_PAYDUNYA_SANDBOX_TOKEN` |
+| Live account identity                                   | `WORKSPACE_PAYDUNYA_LIVE_MERCHANT_ID`                                                                                 |
+| Live credential references                              | `WORKSPACE_PAYDUNYA_LIVE_MASTER_KEY`, `WORKSPACE_PAYDUNYA_LIVE_PRIVATE_KEY`, `WORKSPACE_PAYDUNYA_LIVE_TOKEN`          |
 
 The neutral provider selection is unset by default; the PayDunya kill switch is off. The selected merchant mode accepts only sandbox or live. Merchant IDs are stable opaque operator-assigned identifiers for actual corresponding merchant accounts (not passwords); do not recycle IDs for another account. Credentials must be independently validated against that merchant during onboarding, and configuration cache/processes reloaded through the normal deployment procedure. Duplicate or misbound credential sets are not independent merchant accounts. Do not enable live mode without the explicit launch approval. This adapter supports only whole XOF and rejects any other currency. The URLs must share the exact HTTPS origin of `APP_URL`, with an explicit path and no query, fragment or user information. Do not set them to routes that have not yet been implemented.
 

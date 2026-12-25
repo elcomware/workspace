@@ -11,20 +11,20 @@ Implemented transport only; disabled until a separately approved and verified ac
 
 ## Checks
 
-| Check | Command | Real final output line |
-| --- | --- | --- |
-| Targeted Pest (local) | `vendor/bin/pest Modules/Integrations/tests/Feature/PayDunyaHostedCheckoutTest.php --compact` | `{"tool":"pest","result":"passed","tests":11,"passed":11,"assertions":77,"duration_ms":345}` |
-| Whole Pest | `vendor/bin/pest --parallel` | Not run locally; existing hosted CI gate on exact branch. |
-| TypeScript | `npm run types:check` | Not run locally; no frontend source changed, existing hosted CI gate. |
-| PHPStan (whole repo) | `vendor/bin/phpstan analyse --memory-limit=2G --no-progress` | `{"tool":"phpstan","result":"passed","errors":0}` |
-| Pint (whole repo) | `vendor/bin/pint --test` | `{"tool":"pint","result":"passed"}` |
-| vp | `npm run check` | Not run locally; existing hosted CI gate. |
-| Module isolation (whole repo) | `php scripts/agent/xmod.php` | `0 refs` |
-| Tokens (whole repo) | `python3 scripts/agent/tokenize.py` | `TOTAL {} dry run` |
-| Media doctor | `php artisan media:doctor` | Not run locally; existing hosted fresh-install gate. |
-| Fresh PostgreSQL | CI fresh install | Not run locally; existing hosted CI gate. |
-| Migration on owner database | `php artisan migrate` | Not run, no schema changes; no owner database access. |
-| PostgreSQL index audit | `php artisan db:index-audit` | Not run, no new schema/indexes. |
+| Check                         | Command                                                                                       | Real final output line                                                                                |
+| ----------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Targeted Pest (local)         | `vendor/bin/pest Modules/Integrations/tests/Feature/PayDunyaHostedCheckoutTest.php --compact` | `{"tool":"pest","result":"passed","tests":11,"passed":11,"assertions":77,"duration_ms":345}`          |
+| Whole Pest                    | `vendor/bin/pest --parallel`                                                                  | Not run locally; existing hosted CI gate on exact branch.                                             |
+| TypeScript                    | `npm run types:check`                                                                         | Not run locally; no frontend source changed, existing hosted CI gate.                                 |
+| PHPStan (whole repo)          | `vendor/bin/phpstan analyse --memory-limit=2G --no-progress`                                  | `{"tool":"phpstan","result":"passed","errors":0}`                                                     |
+| Pint (whole repo)             | `vendor/bin/pint --test`                                                                      | `{"tool":"pint","result":"passed"}`                                                                   |
+| vp                            | `npm run check`                                                                               | `pass: All 1270 files are correctly formatted`; `pass: Found no warnings or lint errors in 534 files` |
+| Module isolation (whole repo) | `php scripts/agent/xmod.php`                                                                  | `0 refs`                                                                                              |
+| Tokens (whole repo)           | `python3 scripts/agent/tokenize.py`                                                           | `TOTAL {} dry run`                                                                                    |
+| Media doctor                  | `php artisan media:doctor`                                                                    | Not run locally; existing hosted fresh-install gate.                                                  |
+| Fresh PostgreSQL              | CI fresh install                                                                              | Not run locally; existing hosted CI gate.                                                             |
+| Migration on owner database   | `php artisan migrate`                                                                         | Not run, no schema changes; no owner database access.                                                 |
+| PostgreSQL index audit        | `php artisan db:index-audit`                                                                  | Not run, no new schema/indexes.                                                                       |
 
 Test-first observation: initial 3 tests failed on missing contract; initial implementation 3/28 passed. Identity/resolver extension first failed only on absent interfaces, then 8/56 passed; pre-create context test initially failed on absent context class, then 9/60 passed. Final 11/77 passed including separated synthetic live and sandbox modes and redacted errors. Exact PHP 8.4.29 with existing lock dependencies, no lock edits. Hosted CI results must be checked against the final head before merge.
 
