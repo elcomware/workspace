@@ -275,6 +275,9 @@ final class IntegratedAutomaticBuyerAcceptanceTest extends TestCase
             $response = $this->actingAs($buyer)->post($url)->assertOk()->assertHeader('Content-Disposition', 'attachment; filename="'.$kind.'.html"');
             expect($response->getContent())->toContain($kind === 'letterhead' ? 'Synthetic Studio' : 'Synthetic Buyer');
             expect(hash('sha256', $response->getContent()))->toBe(DB::table('commerce_generation_outputs')->value('sha256'));
+            $this->getJson('/portal/documents?kind=generated')->assertOk()->assertJsonCount(1, 'rows')
+                ->assertJsonPath('rows.0.id', $grant)->assertJsonPath('generationResultUrl', $url);
+
         }
         $this->actingAs(User::factory()->create())->post($url)->assertNotFound();
         $this->get($path)->assertNotFound();

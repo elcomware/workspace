@@ -24,6 +24,7 @@ use Modules\Portal\Services\Commerce\CurrentGenerationGrantAccess;
 use Modules\Portal\Services\Commerce\CurrentPrivateDigitalDelivery;
 use Modules\Portal\Services\Commerce\IssueCommerceEntitlement;
 use Modules\Portal\Services\Commerce\VerifiedGenerationDispatch;
+use Modules\Portal\Services\CommerceGeneratedDocumentIndex;
 use Modules\Portal\Services\CommerceIntents;
 use Modules\Portal\Services\CommercePurchaseDocumentIndex;
 use Modules\Portal\Services\Contracts\ActiveLanding;
@@ -64,7 +65,7 @@ class PortalServiceProvider extends ModuleServiceProvider
     public function register(): void
     {
         parent::register();
-        $this->app->tag([CommercePurchaseDocumentIndex::class], ClientDocumentSource::TAG);
+        $this->app->tag([CommercePurchaseDocumentIndex::class, CommerceGeneratedDocumentIndex::class], ClientDocumentSource::TAG);
     }
 
     public function boot(): void

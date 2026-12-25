@@ -28,7 +28,8 @@ type Kind =
     | 'transcript'
     | 'deliverable'
     | 'invoice'
-    | 'purchase';
+    | 'purchase'
+    | 'generated';
 type Entry = {
     kind: Kind;
     id: number;
@@ -49,6 +50,8 @@ type DocumentPage = {
     cursor: string | null;
     nextCursor: string | null;
     receiptUrl: string | null;
+    generationResultUrl: string | null;
+    generationCsrf: string | null;
     kinds: Kind[];
 };
 const labels = {
@@ -58,6 +61,7 @@ const labels = {
     deliverable: msg('Deliverable'),
     invoice: msg('Invoice'),
     purchase: msg('Purchase record'),
+    generated: msg('Generated document'),
 };
 const icons = {
     certificate: Award,
@@ -66,6 +70,7 @@ const icons = {
     deliverable: FileArchive,
     invoice: ReceiptText,
     purchase: ReceiptText,
+    generated: FileText,
 };
 const states: Record<string, string> = {
     available: msg('Available'),
@@ -353,6 +358,33 @@ export default function ClientDocuments({
                                             {t('Payment receipt')}
                                         </Link>
                                     )}
+                                    {documents.generationResultUrl &&
+                                        documents.generationCsrf && (
+                                            <form
+                                                method="post"
+                                                action={
+                                                    documents.generationResultUrl
+                                                }
+                                            >
+                                                <input
+                                                    type="hidden"
+                                                    name="_token"
+                                                    value={
+                                                        documents.generationCsrf
+                                                    }
+                                                />
+                                                <Button
+                                                    variant="primary"
+                                                    size="sm"
+                                                    type="submit"
+                                                >
+                                                    <Download size={16} />
+                                                    {t(
+                                                        'Check and download result',
+                                                    )}
+                                                </Button>
+                                            </form>
+                                        )}
                                     {row.kind === 'transcript' && (
                                         <a
                                             href={row.viewUrl + '?print=1'}
@@ -369,7 +401,11 @@ export default function ClientDocuments({
                                         href={row.viewUrl}
                                     >
                                         <Eye size={16} />
-                                        {t('Open document')}
+                                        {t(
+                                            row.kind === 'generated'
+                                                ? 'Generated documents'
+                                                : 'Open document',
+                                        )}
                                     </Link>
                                 </span>
                             }

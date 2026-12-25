@@ -12,6 +12,7 @@ use App\Contracts\Finance\VerifiedOrderSettlementSnapshot;
 use App\Contracts\Sales\DigitalOrderAcceptance;
 use App\Models\Membership;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -106,6 +107,7 @@ it('accepts actual validated buyer input once, queues the canonically reserved o
     Queue::assertPushed(GenerateReservedOutputJob::class, 1);
     $this->postJson($url.'/'.$grant->id, ['review' => $handle, 'fields' => $fields])->assertUnprocessable();
     $this->get($url.'?grant='.$grant->id)->assertOk()->assertInertia(fn (Assert $page) => $page->where('selected.phase', 'reserved')->where('selected.resultUrl', null)->where('selected.submitUrl', null));
+    $this->getJson('/portal/documents?kind=generated')->assertOk()->assertJsonCount(0, 'rows');
     $reservation = (int) DB::table('commerce_generation_reservations')->value('id');
     // Execute exactly the queued job's real worker entry without browser authentication.
     auth()->guard('web')->logout();
@@ -114,7 +116,15 @@ it('accepts actual validated buyer input once, queues the canonically reserved o
     $this->actingAs($buyer)->get($url.'?grant='.$grant->id)->assertOk()->assertInertia(fn (Assert $page) => $page->where('selected.phase', 'completed')
         ->where('selected.resultUrl', null)->missing('selected.bytes')->missing('selected.sha256')->missing('selected.outputId'));
     $this->post($url.'/'.$grant->id.'/result')->assertNotFound();
+    $documentUrl = '/portal/documents?kind=generated';
+    $this->getJson($documentUrl)->assertOk()->assertJsonCount(1, 'rows')->assertJsonPath('rows.0.id', $grant->id)
+        ->assertJsonPath('rows.0.kind', 'generated')->assertJsonPath('generationResultUrl', null)
+        ->assertJsonMissingPath('rows.0.encrypted_bytes');
     config(['commerce-generation-results.enabled' => true]);
+    $this->getJson($documentUrl)->assertOk()->assertJsonPath('generationResultUrl', $url.'/'.$grant->id.'/result');
+    $this->getJson($documentUrl.'&search=not-a-matching-document')->assertOk()->assertJsonCount(0, 'rows');
+    $this->actingAs(User::factory()->create())->getJson($documentUrl)->assertOk()->assertJsonCount(0, 'rows');
+    $this->actingAs($buyer);
     $this->get($url.'?grant='.$grant->id)->assertOk()->assertInertia(fn (Assert $page) => $page->where('selected.resultUrl', $url.'/'.$grant->id.'/result')->where('selected.submitUrl', null));
     $result = $this->post($url.'/'.$grant->id.'/result')->assertOk()->assertHeader('Content-Type', 'application/octet-stream')->assertHeader('Cache-Control', 'no-store, private')
         ->assertHeader('Content-Disposition', 'attachment; filename="signature.html"')->assertHeader('X-Content-Type-Options', 'nosniff');
@@ -126,6 +136,11 @@ it('accepts actual validated buyer input once, queues the canonically reserved o
     app(ManageEntitlementRestrictions::class)->hold($org, $actor, $grant->id, 0, 'Synthetic review');
     $this->actingAs($buyer)->post($url.'/'.$grant->id.'/result')->assertNotFound();
     expect(DB::table('commerce_generation_outputs')->count())->toBe(1);
+    $this->travelTo(CarbonImmutable::parse((string) DB::table('commerce_generation_outputs')->value('expires_at'))->addSecond());
+    $this->getJson($documentUrl)->assertOk()->assertJsonCount(0, 'rows');
+    $this->travelBack();
+    $buyer->forceFill(['email_verified_at' => now()->subMinute()])->save();
+    $this->actingAs($buyer)->getJson($documentUrl)->assertOk()->assertJsonCount(0, 'rows');
 });
 
 it('does not resolve current grant or decrypt result during the unselected retained list', function () {

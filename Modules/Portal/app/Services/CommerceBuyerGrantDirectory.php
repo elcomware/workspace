@@ -3,6 +3,7 @@
 namespace Modules\Portal\Services;
 
 use App\Contracts\Catalogue\FulfilmentKind;
+use App\Contracts\Commerce\VerifiedCommerceIntent;
 use App\Contracts\Sales\BuyerOrderReads;
 use App\Models\Organization;
 use App\Models\User;
@@ -23,16 +24,34 @@ final class CommerceBuyerGrantDirectory
             return ['records' => [], 'hasMore' => false];
         }
         $verified = $this->intents->consumedForBuyer($organization, $buyer, $page, $kinds);
-        $orders = $this->orders->indexedForIntents($organization, $buyer, $verified['intents']);
+
+        return ['records' => $this->records($organization, $buyer, $verified['intents'], $kinds), 'hasMore' => $verified['hasMore']];
+    }
+
+    /** @param list<int> $orderIds
+     * @return list<CommerceBuyerGrantRecord>
+     */
+    public function forOrders(Organization $organization, User $buyer, array $orderIds, FulfilmentKind $kind): array
+    {
+        return $this->records($organization, $buyer, $this->intents->consumedForOrders($organization, $buyer, $orderIds), [$kind]);
+    }
+
+    /** @param list<VerifiedCommerceIntent> $intents
+     * @param  list<FulfilmentKind>  $kinds
+     * @return list<CommerceBuyerGrantRecord>
+     */
+    private function records(Organization $organization, User $buyer, array $intents, array $kinds): array
+    {
+        $orders = $this->orders->indexedForIntents($organization, $buyer, $intents);
         if ($orders === []) {
-            return ['records' => [], 'hasMore' => $verified['hasMore']];
+            return [];
         }
         $grants = CommerceEntitlementGrant::query()->where('organization_id', $organization->id)->where('buyer_user_id', $buyer->id)
             ->where('generation', 1)->whereIn('order_id', array_keys($orders))
             ->whereIn('fulfilment', array_map(static fn (FulfilmentKind $kind): string => $kind->value, $kinds))
             ->get()->keyBy('order_id');
         $records = [];
-        foreach ($verified['intents'] as $intent) {
+        foreach ($intents as $intent) {
             $orderId = $intent->consumedOrderId;
             if ($orderId === null || ! isset($orders[$orderId])) {
                 continue;
@@ -50,6 +69,6 @@ final class CommerceBuyerGrantDirectory
             $records[] = new CommerceBuyerGrantRecord($order, $grant);
         }
 
-        return ['records' => $records, 'hasMore' => $verified['hasMore']];
+        return $records;
     }
 }
