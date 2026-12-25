@@ -15,6 +15,7 @@ use Modules\Learning\Actions\PublishCurriculumRelease;
 use Modules\Learning\Actions\RequestLearningRegistration;
 use Modules\Learning\Actions\ReviewCurriculumTranslation;
 use Modules\Learning\Actions\SaveCurriculumTranslation;
+use Modules\Learning\Services\LearnerDirectory;
 use Tests\TestCase;
 
 final class LearningPlayerTest extends TestCase
@@ -68,6 +69,10 @@ final class LearningPlayerTest extends TestCase
         $path = '/portal/learning/'.$grant->id;
         $this->actingAs($learner)->get('/portal')->assertOk()->assertInertia(fn (Assert $page) => $page->component('portal/home')->where('learning.0.grantId', $grant->id)->where('portalLearningUrl', '/portal/learning'));
         $this->get('/portal/learning')->assertOk()->assertInertia(fn (Assert $page) => $page->component('portal/learning-home')->where('learning.rows.0.grantId', $grant->id)->where('learning.rows.0.lessonCount', 1)->where('learning.rows.0.completedLessons', 0));
+        $this->get('/portal/learning?filter=current&search=Nonexistent')->assertOk()->assertInertia(fn (Assert $page) => $page->where('learning.total', 0)->where('learning.summary.inProgress', 1)->where('learning.featured.grantId', $grant->id));
+        $this->get('/portal/learning?filter=completed')->assertOk()->assertInertia(fn (Assert $page) => $page->where('learning.total', 0)->where('learning.summary.completed', 0));
+        $this->get('/portal/learning?locale=fr')->assertOk()->assertInertia(fn (Assert $page) => $page->where('learning.total', 0)->where('learning.featured', null));
+
         $this->get($path.'?node='.$lessons[0].'&locale=en')->assertOk()->assertInertia(fn (Assert $page) => $page->component('portal/learning-course')->where('course.selected.notes', 'Learner notes en')->missing('course.selected.activities')->has('course.tree', 4))->assertDontSee('PRIVATE TEACHER PLAN')->assertDontSee('Other private course');
         $this->get($path.'?node='.$lessons[1])->assertNotFound();
         $this->post($path.'/lessons/'.$lessons[0].'/complete', ['locale' => 'en'])->assertRedirect();
@@ -79,5 +84,26 @@ final class LearningPlayerTest extends TestCase
         app(ChangeLearningGrant::class)->handle($org, $actor, $grant->id, 'suspend', 'Pause');
         $this->actingAs($learner)->get($path)->assertNotFound();
         $this->post($path.'/lessons/'.$lessons[0].'/complete', ['locale' => 'en'])->assertNotFound();
+        $directory = app(LearnerDirectory::class);
+        $measure = function () use ($directory, $learner) {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            try {
+                $result = $directory->page($learner, 1, ['filter' => 'all']);
+
+                return [$result, count(DB::getQueryLog())];
+            } finally {
+                DB::disableQueryLog();
+            }
+        };
+        [$one, $small] = $measure();
+        $otherOffering = app(CreateLearningOffering::class)->handle($org, $actor, $release->id, $courses[1], 'fr', 'self_paced', null, null, null);
+        app(OpenLearningOffering::class)->handle($org, $actor, $otherOffering->id);
+        $otherRegistration = app(RequestLearningRegistration::class)->handle($learner, $otherOffering->public_key);
+        $otherGrant = app(DecideLearningRegistration::class)->handle($org, $actor, $otherRegistration->id, 'approve', null);
+        [$two, $big] = $measure();
+        expect($one['total'])->toBe(1)->and($two['total'])->toBe(2)->and($small)->toBe($big)->toBeLessThanOrEqual(8);
+        $this->get('/portal/learning?locale=fr')->assertOk()->assertInertia(fn (Assert $page) => $page->where('learning.total', 1)->where('learning.rows.0.grantId', $otherGrant->id)->where('learning.featured.grantId', $otherGrant->id));
+
     }
 }

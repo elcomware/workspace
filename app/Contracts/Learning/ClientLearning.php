@@ -18,8 +18,10 @@ interface ClientLearning
     /** @return array<string,mixed>|null */
     public function session(User $user, int $grantId, int $sessionId): ?array;
 
-    /** @return array<string,mixed> */
-    public function page(User $user, int $page): array;
+    /** @param array<string,string> $filters
+     * @return array<string,mixed>
+     */
+    public function page(User $user, int $page, array $filters = []): array;
 
     /** @return array<string,mixed>|null */
     public function course(User $user, int $grantId, ?int $nodeId, ?string $locale): ?array;

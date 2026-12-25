@@ -23,7 +23,7 @@ final class NullClientLearning implements ClientLearning
         return null;
     }
 
-    public function page(User $user, int $page): array
+    public function page(User $user, int $page, array $filters = []): array
     {
         return ['rows' => [], 'total' => 0, 'page' => 1, 'lastPage' => 1];
     }

@@ -21,6 +21,18 @@ final class LearningTranscript
         return $grant === null ? null : $this->report($grant, $page);
     }
 
+    /** @return array<string,mixed> Released attempts and the latest corrected score, not an invented overall grade. */
+    public function summary(LearningGrant $grant): array
+    {
+        $scope = DB::table('learning_attempts')->where('organization_id', $grant->organization_id)->where('grant_id', $grant->id)->where('user_id', $grant->user_id)->where('release_id', $grant->release_id)->where('state', 'graded')->whereNotNull('released_at');
+        $revisions = DB::table('learning_grade_corrections')->where('organization_id', $grant->organization_id)->whereIn('attempt_id', (clone $scope)->select('id'))->selectRaw('attempt_id, MAX(revision) AS revision')->groupBy('attempt_id');
+        $released = DB::table('learning_attempts as a')->leftJoinSub($revisions, 'r', 'a.id', '=', 'r.attempt_id')->leftJoin('learning_grade_corrections as c', fn ($j) => $j->on('a.organization_id', 'c.organization_id')->on('a.id', 'c.attempt_id')->on('r.revision', 'c.revision'))->whereIn('a.id', $scope->select('id'));
+        $stats = (clone $released)->selectRaw('COUNT(*) AS released, SUM(CASE WHEN (CASE WHEN c.id IS NULL THEN a.passed ELSE c.passed END) = true THEN 1 ELSE 0 END) AS passed')->first();
+        $latest = $released->orderByDesc('a.released_at')->orderByDesc('a.id')->selectRaw('COALESCE(c.score, a.score) AS score, a.released_at')->first();
+
+        return ['released' => (int) ($stats->released ?? 0), 'passed' => (int) ($stats->passed ?? 0), 'latestScore' => $latest === null ? null : (int) $latest->score, 'releasedAt' => $latest?->released_at];
+    }
+
     /** @return array<string,mixed> */
     public function report(LearningGrant $grant, int $page): array
     {
