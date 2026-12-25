@@ -16,5 +16,7 @@ return [
     'commerce_guest_verification' => env('WORKSPACE_COMMERCE_GUEST_VERIFICATION', false),
     'commerce_guest_registration' => env('WORKSPACE_COMMERCE_GUEST_REGISTRATION', false),
     'commerce_guest_account_consent_version' => env('WORKSPACE_COMMERCE_GUEST_ACCOUNT_CONSENT_VERSION'),
+    'commerce_guest_account_consent_en' => env('WORKSPACE_COMMERCE_GUEST_ACCOUNT_CONSENT_EN'),
+    'commerce_guest_account_consent_fr' => env('WORKSPACE_COMMERCE_GUEST_ACCOUNT_CONSENT_FR'),
     'commerce_guest_sensitive_retention_minutes' => env('WORKSPACE_COMMERCE_GUEST_SENSITIVE_RETENTION_MINUTES', 0),
 ];
