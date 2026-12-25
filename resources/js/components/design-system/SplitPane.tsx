@@ -1,4 +1,5 @@
 import { usePage } from '@inertiajs/react';
+import { useT } from '@/lib/i18n';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import {
     useCallback,
@@ -15,7 +16,7 @@ import {
 import '@styles/design-system/builders-kit.css';
 import { ResizeGrip } from './ResizeGrip';
 
-type Saved = { size?: number; collapsed?: boolean };
+type Saved = { size?: number; collapsed?: boolean; startCollapsed?: boolean };
 const clamp = (n: number, lo: number, hi: number) =>
     Math.min(hi, Math.max(lo, n));
 
@@ -25,6 +26,7 @@ function read(key: string): Saved {
         return {
             size: Number.isFinite(v.size) ? v.size : undefined,
             collapsed: v.collapsed === true,
+            startCollapsed: v.startCollapsed === true,
         };
     } catch {
         return {};
@@ -49,6 +51,11 @@ export function SplitPane({
     max = 72,
     stackBelow = 820,
     collapsibleEnd = false,
+    collapsibleStart = false,
+    startCollapsed,
+    endCollapsed,
+    onStartCollapsedChange,
+    onEndCollapsedChange,
     className = '',
 }: {
     /** Unique per screen; combined with the signed-in user for storage. */
@@ -65,8 +72,14 @@ export function SplitPane({
     stackBelow?: number;
     /** Allow the end pane to be hidden from the handle. */
     collapsibleEnd?: boolean;
+    collapsibleStart?: boolean;
+    startCollapsed?: boolean;
+    endCollapsed?: boolean;
+    onStartCollapsedChange?: (value: boolean) => void;
+    onEndCollapsedChange?: (value: boolean) => void;
     className?: string;
 }) {
+    const { t } = useT();
     const user =
         usePage<{ auth?: { user?: { id: number } | null } }>().props.auth?.user
             ?.id ?? 'guest';
@@ -74,16 +87,19 @@ export function SplitPane({
     const host = useRef<HTMLDivElement>(null);
     const [size, setSize] = useState(defaultSize);
     const [collapsed, setCollapsed] = useState(false);
+    const [collapsedStart, setCollapsedStart] = useState(false);
     const [stacked, setStacked] = useState(false);
     const [dragging, setDragging] = useState(false);
     const [ready, setReady] = useState(false);
     const labelId = useId();
     const endId = useId();
+    const startId = useId();
 
     useLayoutEffect(() => {
         const saved = read(key);
         if (saved.size !== undefined) setSize(clamp(saved.size, min, max));
         setCollapsed(!!saved.collapsed && collapsibleEnd);
+        setCollapsedStart(!!saved.startCollapsed && collapsibleStart);
         setReady(true);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [key]);
@@ -91,11 +107,18 @@ export function SplitPane({
     useEffect(() => {
         if (!ready || dragging) return;
         try {
-            localStorage.setItem(key, JSON.stringify({ size, collapsed }));
+            localStorage.setItem(
+                key,
+                JSON.stringify({
+                    size,
+                    collapsed,
+                    startCollapsed: collapsedStart,
+                }),
+            );
         } catch {
             /* storage may be unavailable */
         }
-    }, [size, collapsed, dragging, ready, key]);
+    }, [size, collapsed, collapsedStart, dragging, ready, key]);
 
     useLayoutEffect(() => {
         const node = host.current;
@@ -125,13 +148,31 @@ export function SplitPane({
         else if (e.key === 'ArrowRight') set(size + (rtl ? -step : step));
         else if (e.key === 'Home') set(min);
         else if (e.key === 'End') set(max);
-        else if (e.key === 'Enter' && collapsibleEnd) setCollapsed((v) => !v);
+        else if (e.key === 'Enter' && collapsibleEnd) changeEnd(!hideEnd);
+        else if (e.key === 'Enter' && collapsibleStart) changeStart(!hideStart);
         else return;
         e.preventDefault();
     }
 
-    const hideEnd = collapsed && collapsibleEnd && !stacked;
-    const style = { '--kit-split': hideEnd ? 100 : size } as CSSProperties;
+    const hideStart =
+        (startCollapsed ?? collapsedStart) &&
+        collapsibleStart &&
+        (!stacked || startCollapsed !== undefined);
+    const hideEnd =
+        (endCollapsed ?? collapsed) &&
+        collapsibleEnd &&
+        (!stacked || endCollapsed !== undefined);
+    function changeStart(next: boolean) {
+        if (startCollapsed === undefined) setCollapsedStart(next);
+        onStartCollapsedChange?.(next);
+    }
+    function changeEnd(next: boolean) {
+        if (endCollapsed === undefined) setCollapsed(next);
+        onEndCollapsedChange?.(next);
+    }
+    const style = {
+        '--kit-split': hideEnd ? 100 : hideStart ? 0 : size,
+    } as CSSProperties;
 
     return (
         <div
@@ -140,42 +181,73 @@ export function SplitPane({
                 'kit-split' +
                 (stacked ? ' is-stacked' : '') +
                 (dragging ? ' is-dragging' : '') +
-                (hideEnd ? ' is-collapsed' : '') +
+                (hideEnd && !stacked ? ' is-collapsed' : '') +
+                (hideStart && !stacked ? ' is-start-collapsed' : '') +
                 (className ? ' ' + className : '')
             }
             style={style}
         >
             <div
+                id={startId}
+                hidden={hideStart}
                 className="kit-split-pane kit-split-start"
                 role="region"
                 aria-label={startLabel}
             >
                 {start}
             </div>
+            {stacked && hideStart && (
+                <button
+                    type="button"
+                    className="kit-split-restore"
+                    onClick={() => changeStart(false)}
+                >
+                    {t('Show :pane', { pane: startLabel })}
+                </button>
+            )}
             {!stacked && (
                 <div
                     role="separator"
                     tabIndex={0}
                     id={labelId}
                     className="kit-split-handle"
-                    aria-label={`Resize ${startLabel} and ${endLabel}`}
+                    aria-label={t('Resize :start and :end', {
+                        start: startLabel,
+                        end: endLabel,
+                    })}
                     aria-orientation="vertical"
-                    aria-controls={endId}
+                    aria-controls={
+                        collapsibleStart && !collapsibleEnd ? startId : endId
+                    }
                     aria-valuemin={min}
                     aria-valuemax={max}
-                    aria-valuenow={Math.round(hideEnd ? max : size)}
+                    aria-valuenow={Math.round(
+                        hideEnd ? max : hideStart ? min : size,
+                    )}
                     aria-valuetext={
                         hideEnd
-                            ? `${endLabel} hidden`
-                            : `${startLabel} ${Math.round(size)} percent`
+                            ? t(':pane hidden', { pane: endLabel })
+                            : hideStart
+                              ? t(':pane hidden', { pane: startLabel })
+                              : t(':pane :size percent', {
+                                    pane: startLabel,
+                                    size: Math.round(size),
+                                })
                     }
                     onKeyDown={keys}
                     onDoubleClick={() => {
                         set(defaultSize);
-                        setCollapsed(false);
+                        if (collapsibleEnd) changeEnd(false);
+                        if (collapsibleStart) changeStart(false);
                     }}
                     onPointerDown={(e) => {
-                        if (!e.isPrimary || e.button !== 0 || hideEnd) return;
+                        if (
+                            !e.isPrimary ||
+                            e.button !== 0 ||
+                            hideEnd ||
+                            hideStart
+                        )
+                            return;
                         e.preventDefault();
                         e.currentTarget.focus({ preventScroll: true });
                         e.currentTarget.setPointerCapture(e.pointerId);
@@ -186,6 +258,26 @@ export function SplitPane({
                     onPointerCancel={() => setDragging(false)}
                 >
                     <ResizeGrip />
+                    {collapsibleStart && (
+                        <button
+                            type="button"
+                            className="kit-split-toggle"
+                            tabIndex={-1}
+                            aria-label={
+                                hideStart
+                                    ? t('Show :pane', { pane: startLabel })
+                                    : t('Hide :pane', { pane: startLabel })
+                            }
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={() => changeStart(!hideStart)}
+                        >
+                            {hideStart ? (
+                                <ChevronRight size={13} />
+                            ) : (
+                                <ChevronLeft size={13} />
+                            )}
+                        </button>
+                    )}
                     {collapsibleEnd && (
                         <button
                             type="button"
@@ -193,11 +285,11 @@ export function SplitPane({
                             tabIndex={-1}
                             aria-label={
                                 hideEnd
-                                    ? `Show ${endLabel}`
-                                    : `Hide ${endLabel}`
+                                    ? t('Show :pane', { pane: endLabel })
+                                    : t('Hide :pane', { pane: endLabel })
                             }
                             onPointerDown={(e) => e.stopPropagation()}
-                            onClick={() => setCollapsed((v) => !v)}
+                            onClick={() => changeEnd(!hideEnd)}
                         >
                             {hideEnd ? (
                                 <ChevronLeft size={13} />
@@ -217,6 +309,15 @@ export function SplitPane({
             >
                 {end}
             </div>
+            {stacked && hideEnd && (
+                <button
+                    type="button"
+                    className="kit-split-restore"
+                    onClick={() => changeEnd(false)}
+                >
+                    {t('Show :pane', { pane: endLabel })}
+                </button>
+            )}
         </div>
     );
 }

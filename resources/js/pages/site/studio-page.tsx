@@ -1,4 +1,8 @@
-import { Section, usePreview, type Article } from './components/PageSection';
+import {
+    Section,
+    useBuilderPreview,
+    type Article,
+} from './components/PageSection';
 import {
     SiteLayout,
     ownLayout,
@@ -12,7 +16,7 @@ export default function StudioPage({
     contact,
     article,
 }: SitePageProps & { article?: Article | null }) {
-    const preview = usePreview();
+    const { layout: preview, canvas } = useBuilderPreview();
     const page = preview
         ? {
               title: preview.title[lang] || preview.title.en,
@@ -26,21 +30,36 @@ export default function StudioPage({
         ? { title: page.title, description: page.description ?? undefined }
         : defaultMeta;
     return (
-        <SiteLayout lang={lang} path={path} contact={contact} {...meta}>
+        <SiteLayout
+            lang={lang}
+            path={path}
+            contact={contact}
+            canvas={Boolean(canvas)}
+            {...meta}
+        >
             <div id="page-host">
                 {page ? (
                     <>
-                        <div className="wrap pbx-title">
-                            <h1>{page.title}</h1>
-                        </div>
-                        {page.blocks.map((block) => (
-                            <Section
-                                key={block.id}
-                                block={block}
-                                lang={lang}
-                                allowCatalogueOffer
-                            />
-                        ))}
+                        {!canvas?.focus && (
+                            <div className="wrap pbx-title">
+                                <h1>{page.title}</h1>
+                            </div>
+                        )}
+                        {page.blocks
+                            .filter(
+                                (block) =>
+                                    !canvas?.focus ||
+                                    block.id === canvas.selected,
+                            )
+                            .map((block) => (
+                                <Section
+                                    key={block.id}
+                                    block={block}
+                                    lang={lang}
+                                    canvas={canvas}
+                                    allowCatalogueOffer
+                                />
+                            ))}
                     </>
                 ) : (
                     <h1>{t('Page unavailable')}</h1>

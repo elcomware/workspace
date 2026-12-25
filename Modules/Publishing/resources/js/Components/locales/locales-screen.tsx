@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { HelpTip } from '@/components/design-system/HelpTip';
+import { TabList } from '@/components/design-system/TabList';
 import { useT } from '@/lib/i18n';
 import type { Props } from '../../types';
 import {
@@ -1020,33 +1021,39 @@ function LocaleEditor({
                                 </HelpTip>
                             </span>
                         </div>
+                    </div>
+                    <div className="ew-tab-frame lc-settings-frame">
+                        <TabList
+                            id="locale-settings"
+                            label={t('Locale settings')}
+                            className="lc-settings-tabs"
+                            attached
+                            items={tabs.map(([name, Icon], i) => ({
+                                id: String(i),
+                                label: t(name),
+                                icon: Icon,
+                                panelId: 'locale-settings-panel',
+                            }))}
+                            value={String(tab)}
+                            onChange={(next) => switchTab(Number(next))}
+                        />
                         <div
-                            className="lc-tabs"
-                            role="group"
-                            aria-label={t('Locale settings')}
+                            className="ew-tab-panel lc-settings-panel"
+                            id="locale-settings-panel"
+                            role="tabpanel"
+                            aria-labelledby={'locale-settings-tab-' + tab}
                         >
-                            {tabs.map(([name, Icon], i) => (
-                                <button
-                                    key={name}
-                                    type="button"
-                                    aria-pressed={tab === i}
-                                    onClick={() => switchTab(i)}
-                                >
-                                    <Icon size={15} />
-                                    {t(name)}
-                                </button>
-                            ))}
+                            <Settings
+                                key={c.id}
+                                list={list}
+                                defaultLocaleId={data.defaultLocaleId}
+                                phrases={data.phrases}
+                                c={c}
+                                tab={tab}
+                                patch={patch}
+                            />
                         </div>
                     </div>
-                    <Settings
-                        key={c.id}
-                        list={list}
-                        defaultLocaleId={data.defaultLocaleId}
-                        phrases={data.phrases}
-                        c={c}
-                        tab={tab}
-                        patch={patch}
-                    />
                 </section>
                 <Preview
                     c={c}

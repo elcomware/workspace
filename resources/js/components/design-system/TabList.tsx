@@ -10,6 +10,7 @@ export type TabItem<T extends string> = {
     badge?: number | string;
     href?: string;
     panelId?: string;
+    disabled?: boolean;
 };
 
 export function TabList<T extends string>({
@@ -32,6 +33,10 @@ export function TabList<T extends string>({
     currentPage?: boolean;
 }) {
     const list = useRef<HTMLElement>(null);
+    const enabledItems = items.filter((item) => !item.disabled);
+    const focusable =
+        enabledItems.find((item) => item.id === value)?.id ??
+        enabledItems[0]?.id;
 
     useEffect(() => {
         const nav = list.current;
@@ -47,23 +52,31 @@ export function TabList<T extends string>({
     }, [value]);
 
     function move(e: KeyboardEvent<HTMLElement>, index: number) {
-        let next = index;
+        const enabledIndex = enabledItems.findIndex(
+            (item) => item.id === items[index].id,
+        );
+        if (enabledIndex < 0) return;
+        let next = enabledIndex;
         const right =
             getComputedStyle(e.currentTarget).direction === 'rtl' ? -1 : 1;
         if (e.key === 'Home') next = 0;
-        else if (e.key === 'End') next = items.length - 1;
+        else if (e.key === 'End') next = enabledItems.length - 1;
         else if (e.key === 'ArrowLeft')
-            next = (index - right + items.length) % items.length;
+            next =
+                (enabledIndex - right + enabledItems.length) %
+                enabledItems.length;
         else if (e.key === 'ArrowRight')
-            next = (index + right + items.length) % items.length;
+            next =
+                (enabledIndex + right + enabledItems.length) %
+                enabledItems.length;
         else if (e.key === ' ' && items[index].href) {
             e.preventDefault();
             e.currentTarget.click();
             return;
         } else return;
         e.preventDefault();
-        document.getElementById(id + '-tab-' + items[next].id)?.focus();
-        if (!items[next].href) onChange?.(items[next].id);
+        document.getElementById(id + '-tab-' + enabledItems[next].id)?.focus();
+        if (!enabledItems[next].href) onChange?.(enabledItems[next].id);
     }
 
     return (
@@ -84,7 +97,8 @@ export function TabList<T extends string>({
                     'aria-current':
                         currentPage && active ? ('page' as const) : undefined,
                     'aria-controls': item.panelId,
-                    tabIndex: active ? 0 : -1,
+                    'aria-disabled': item.disabled || undefined,
+                    tabIndex: item.id === focusable ? 0 : -1,
                     onKeyDown: (e: KeyboardEvent<HTMLElement>) =>
                         move(e, index),
                     className: 'ew-tab',
@@ -98,7 +112,7 @@ export function TabList<T extends string>({
                         )}
                     </>
                 );
-                return item.href ? (
+                return item.href && !item.disabled ? (
                     <Link key={item.id} href={item.href} {...props}>
                         {content}
                     </Link>
@@ -106,6 +120,7 @@ export function TabList<T extends string>({
                     <button
                         key={item.id}
                         type="button"
+                        disabled={item.disabled}
                         {...props}
                         onClick={() => onChange?.(item.id)}
                     >

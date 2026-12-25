@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Button } from '@/components/design-system/Button';
+import { NativeModalFrame } from '@/components/design-system/NativeModalFrame';
 import { Combobox, MemberPicker } from '@/components/design-system/Controls';
 import {
     DataTable,
@@ -489,130 +490,122 @@ export function InitiativesSection({
             />
 
             {createOpen && (
-                <div className="dir-modal-wrap">
-                    <button
-                        type="button"
-                        className="dir-backdrop"
-                        aria-label={t('Close')}
-                        onClick={() => setCreateOpen(false)}
-                    />
-                    <div
-                        className="dir-dialog"
-                        role="dialog"
-                        aria-modal="true"
-                        aria-label={t('New initiative')}
-                    >
-                        <header className="dir-dialog-head">
-                            <h2>{t('New initiative')}</h2>
-                            <Button
-                                variant="icon"
-                                size="sm"
-                                aria-label={t('Close')}
-                                onClick={() => setCreateOpen(false)}
-                            >
-                                <X size={15} />
-                            </Button>
-                        </header>
-                        <form className="dir-form" onSubmit={createInitiative}>
-                            <label className="dir-field">
-                                {t('Title')}
-                                <input
-                                    className="dir-input"
-                                    required
-                                    value={title}
-                                    onChange={(e) => setTitle(e.target.value)}
+                <NativeModalFrame
+                    className="dir-dialog"
+                    aria-label={t('New initiative')}
+                    onRequestClose={() => setCreateOpen(false)}
+                >
+                    <header className="dir-dialog-head">
+                        <h2 className="ew-modal-title">
+                            <Rocket size={18} aria-hidden />
+                            {t('New initiative')}
+                        </h2>
+                        <Button
+                            variant="icon"
+                            size="sm"
+                            aria-label={t('Close')}
+                            onClick={() => setCreateOpen(false)}
+                        >
+                            <X size={15} />
+                        </Button>
+                    </header>
+                    <form className="dir-form" onSubmit={createInitiative}>
+                        <label className="dir-field">
+                            {t('Title')}
+                            <input
+                                className="dir-input"
+                                required
+                                value={title}
+                                onChange={(e) => setTitle(e.target.value)}
+                            />
+                        </label>
+                        <label className="dir-field">
+                            {t('Description')}
+                            <textarea
+                                className="dir-textarea"
+                                rows={2}
+                                value={desc}
+                                onChange={(e) => setDesc(e.target.value)}
+                            />
+                        </label>
+                        <div className="dir-form-row">
+                            <div className="dir-field">
+                                <span>{t('Objective')}</span>
+                                <Combobox
+                                    label={t('Objective')}
+                                    value={objectiveId}
+                                    options={data.objectives.map((o) => ({
+                                        value: String(o.id),
+                                        label: o.title,
+                                    }))}
+                                    onChange={setObjectiveId}
                                 />
-                            </label>
-                            <label className="dir-field">
-                                {t('Description')}
-                                <textarea
-                                    className="dir-textarea"
-                                    rows={2}
-                                    value={desc}
-                                    onChange={(e) => setDesc(e.target.value)}
-                                />
-                            </label>
-                            <div className="dir-form-row">
-                                <div className="dir-field">
-                                    <span>{t('Objective')}</span>
-                                    <Combobox
-                                        label={t('Objective')}
-                                        value={objectiveId}
-                                        options={data.objectives.map((o) => ({
-                                            value: String(o.id),
-                                            label: o.title,
-                                        }))}
-                                        onChange={setObjectiveId}
-                                    />
-                                </div>
-                                <div className="dir-field">
-                                    <span>{t('Owner')}</span>
-                                    <MemberPicker
-                                        label={t('Owner')}
-                                        value={ownerId}
-                                        members={data.members}
-                                        onChange={setOwnerId}
-                                    />
-                                </div>
                             </div>
                             <div className="dir-field">
-                                <span>{t('Linked Delivery project')}</span>
-                                <Combobox
-                                    label={t('Delivery project')}
-                                    value={projectId}
-                                    options={[
-                                        {
-                                            value: '',
-                                            label: t('None (standalone)'),
-                                        },
-                                        ...data.deliveryProjects.map((p) => ({
-                                            value: String(p.id),
-                                            label: `${p.code} — ${p.name}`,
-                                        })),
-                                    ]}
-                                    onChange={setProjectId}
+                                <span>{t('Owner')}</span>
+                                <MemberPicker
+                                    label={t('Owner')}
+                                    value={ownerId}
+                                    members={data.members}
+                                    onChange={setOwnerId}
                                 />
                             </div>
-                            <div className="dir-form-row">
-                                <label className="dir-field">
-                                    {t('Budget')} ({data.currency})
-                                    <input
-                                        className="dir-input"
-                                        type="number"
-                                        min={0}
-                                        step="any"
-                                        value={budget}
-                                        onChange={(e) =>
-                                            setBudget(e.target.value)
-                                        }
-                                    />
-                                </label>
-                                <label className="dir-field">
-                                    {t('Start date')}
-                                    <DateField
-                                        value={startsOn}
-                                        onChange={setStartsOn}
-                                    />
-                                </label>
-                                <label className="dir-field">
-                                    {t('End date')}
-                                    <DateField
-                                        value={endsOn}
-                                        onChange={setEndsOn}
-                                    />
-                                </label>
-                            </div>
-                            <footer className="dir-dialog-foot">
-                                <Button onClick={() => setCreateOpen(false)}>
-                                    {t('Cancel')}
-                                </Button>
-                                <Button type="submit" variant="primary">
-                                    {t('Create initiative')}
-                                </Button>
-                            </footer>
-                        </form>
-                    </div>
-                </div>
+                        </div>
+                        <div className="dir-field">
+                            <span>{t('Linked Delivery project')}</span>
+                            <Combobox
+                                label={t('Delivery project')}
+                                value={projectId}
+                                options={[
+                                    {
+                                        value: '',
+                                        label: t('None (standalone)'),
+                                    },
+                                    ...data.deliveryProjects.map((p) => ({
+                                        value: String(p.id),
+                                        label: `${p.code} — ${p.name}`,
+                                    })),
+                                ]}
+                                onChange={setProjectId}
+                            />
+                        </div>
+                        <div className="dir-form-row">
+                            <label className="dir-field">
+                                {t('Budget')} ({data.currency})
+                                <input
+                                    className="dir-input"
+                                    type="number"
+                                    min={0}
+                                    step="any"
+                                    value={budget}
+                                    onChange={(e) => setBudget(e.target.value)}
+                                />
+                            </label>
+                            <label className="dir-field">
+                                {t('Start date')}
+                                <DateField
+                                    value={startsOn}
+                                    onChange={setStartsOn}
+                                />
+                            </label>
+                            <label className="dir-field">
+                                {t('End date')}
+                                <DateField
+                                    value={endsOn}
+                                    onChange={setEndsOn}
+                                />
+                            </label>
+                        </div>
+                        <footer className="dir-dialog-foot">
+                            <Button onClick={() => setCreateOpen(false)}>
+                                {t('Cancel')}
+                            </Button>
+                            <Button type="submit" variant="primary">
+                                {t('Create initiative')}
+                            </Button>
+                        </footer>
+                    </form>
+                </NativeModalFrame>
             )}
         </div>
     );

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Button } from '@/components/design-system/Button';
+import { NativeModalFrame } from '@/components/design-system/NativeModalFrame';
 import { Combobox } from '@/components/design-system/Controls';
 import { Tree, TreeRow } from '@/components/design-system/CollapsibleTree';
 import {
@@ -467,55 +468,49 @@ export function KpisSection({
             />
 
             {csvOpen && (
-                <div className="dir-modal-wrap">
-                    <button
-                        type="button"
-                        className="dir-backdrop"
-                        aria-label={t('Close')}
-                        onClick={() => setCsvOpen(false)}
-                    />
-                    <div
-                        className="dir-dialog"
-                        role="dialog"
-                        aria-modal="true"
-                        aria-label={t('Import indicator readings from CSV')}
-                    >
-                        <header className="dir-dialog-head">
-                            <h2>{t('Import indicator readings')}</h2>
-                            <Button
-                                variant="icon"
-                                size="sm"
-                                aria-label={t('Close')}
-                                onClick={() => setCsvOpen(false)}
-                            >
-                                <X size={15} />
+                <NativeModalFrame
+                    className="dir-dialog"
+                    aria-label={t('Import indicator readings from CSV')}
+                    onRequestClose={() => setCsvOpen(false)}
+                >
+                    <header className="dir-dialog-head">
+                        <h2 className="ew-modal-title">
+                            <Upload size={18} aria-hidden />
+                            {t('Import indicator readings')}
+                        </h2>
+                        <Button
+                            variant="icon"
+                            size="sm"
+                            aria-label={t('Close')}
+                            onClick={() => setCsvOpen(false)}
+                        >
+                            <X size={15} />
+                        </Button>
+                    </header>
+                    <form className="dir-form" onSubmit={submitCsv}>
+                        <p className="dir-muted">
+                            {t('CSV columns')}:{' '}
+                            <code>indicator,date,value,note</code>.{' '}
+                            {t('Match by ID or exact name. Dates use')}{' '}
+                            <code>YYYY-MM-DD</code>.
+                        </p>
+                        <textarea
+                            className="dir-textarea dir-mono"
+                            rows={7}
+                            required
+                            value={csvText}
+                            onChange={(e) => setCsvText(e.target.value)}
+                        />
+                        <footer className="dir-dialog-foot">
+                            <Button onClick={() => setCsvOpen(false)}>
+                                {t('Cancel')}
                             </Button>
-                        </header>
-                        <form className="dir-form" onSubmit={submitCsv}>
-                            <p className="dir-muted">
-                                {t('CSV columns')}:{' '}
-                                <code>indicator,date,value,note</code>.{' '}
-                                {t('Match by ID or exact name. Dates use')}{' '}
-                                <code>YYYY-MM-DD</code>.
-                            </p>
-                            <textarea
-                                className="dir-textarea dir-mono"
-                                rows={7}
-                                required
-                                value={csvText}
-                                onChange={(e) => setCsvText(e.target.value)}
-                            />
-                            <footer className="dir-dialog-foot">
-                                <Button onClick={() => setCsvOpen(false)}>
-                                    {t('Cancel')}
-                                </Button>
-                                <Button type="submit" variant="primary">
-                                    {t('Import readings')}
-                                </Button>
-                            </footer>
-                        </form>
-                    </div>
-                </div>
+                            <Button type="submit" variant="primary">
+                                {t('Import readings')}
+                            </Button>
+                        </footer>
+                    </form>
+                </NativeModalFrame>
             )}
         </div>
     );

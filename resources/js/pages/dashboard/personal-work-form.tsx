@@ -3,7 +3,7 @@ import { CheckboxField, Combobox } from '@/components/design-system/Controls';
 import { DateField } from '@/components/design-system/DateField';
 import { HelpTip } from '@/components/design-system/HelpTip';
 import { useT } from '@/lib/i18n';
-import { X } from 'lucide-react';
+import { CalendarDays, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { PersonalItem, PersonalLink } from './types';
 
@@ -308,7 +308,7 @@ export function PersonalForm({
     return (
         <dialog
             ref={dialog}
-            className="pw-dialog"
+            className="pw-dialog pw-task-dialog"
             aria-label={label}
             onCancel={(e) => {
                 e.preventDefault();
@@ -316,10 +316,17 @@ export function PersonalForm({
             }}
         >
             <form className="pw-form" onSubmit={submit}>
-                <header className="pw-toolbar">
-                    <div>
-                        <h2>{label}</h2>
-                        <small>{t('Only you can see personal tasks.')}</small>
+                <header className="pw-toolbar pw-task-header">
+                    <div className="pw-task-heading">
+                        <span className="v-icon-tile" aria-hidden="true">
+                            <CalendarDays size={20} />
+                        </span>
+                        <div>
+                            <h2>{label}</h2>
+                            <small>
+                                {t('Only you can see personal tasks.')}
+                            </small>
+                        </div>
                     </div>
                     <Button
                         variant="icon"
@@ -393,7 +400,14 @@ export function PersonalForm({
                 </div>
                 {!edit && frequency !== 'once' && (
                     <div className="pw-repeat">
-                        <div className="pw-form-grid">
+                        <div
+                            className={
+                                'pw-form-grid' +
+                                (frequency === 'weekly'
+                                    ? ' pw-repeat-weekly'
+                                    : '')
+                            }
+                        >
                             <label className="pw-field">
                                 {t('Repeat every')}
                                 <input
@@ -421,37 +435,43 @@ export function PersonalForm({
                                     />
                                 </label>
                             )}
+                            {frequency === 'weekly' && (
+                                <fieldset className="pw-week">
+                                    <legend>{t('Days of week')}</legend>
+                                    {[
+                                        'Mon',
+                                        'Tue',
+                                        'Wed',
+                                        'Thu',
+                                        'Fri',
+                                        'Sat',
+                                        'Sun',
+                                    ].map((day, index) => (
+                                        <CheckboxField
+                                            key={day}
+                                            label={t(day)}
+                                            checked={weekdays.includes(
+                                                index + 1,
+                                            )}
+                                            onChange={(checked) =>
+                                                setWeekdays(
+                                                    checked
+                                                        ? [
+                                                              ...weekdays,
+                                                              index + 1,
+                                                          ]
+                                                        : weekdays.filter(
+                                                              (d) =>
+                                                                  d !==
+                                                                  index + 1,
+                                                          ),
+                                                )
+                                            }
+                                        />
+                                    ))}
+                                </fieldset>
+                            )}
                         </div>
-                        {frequency === 'weekly' && (
-                            <fieldset className="pw-week">
-                                <legend>{t('Days of week')}</legend>
-                                {[
-                                    'Mon',
-                                    'Tue',
-                                    'Wed',
-                                    'Thu',
-                                    'Fri',
-                                    'Sat',
-                                    'Sun',
-                                ].map((day, index) => (
-                                    <CheckboxField
-                                        key={day}
-                                        label={t(day)}
-                                        checked={weekdays.includes(index + 1)}
-                                        onChange={(checked) =>
-                                            setWeekdays(
-                                                checked
-                                                    ? [...weekdays, index + 1]
-                                                    : weekdays.filter(
-                                                          (d) =>
-                                                              d !== index + 1,
-                                                      ),
-                                            )
-                                        }
-                                    />
-                                ))}
-                            </fieldset>
-                        )}
                         {frequency === 'monthly' && (
                             <div className="pw-field">
                                 <label>{t('Short months')}</label>
@@ -572,7 +592,7 @@ export function PersonalForm({
                         {error}
                     </p>
                 )}
-                <footer className="pw-toolbar">
+                <footer className="pw-toolbar pw-task-footer">
                     <Button onClick={close} disabled={busy}>
                         {t('Cancel')}
                     </Button>

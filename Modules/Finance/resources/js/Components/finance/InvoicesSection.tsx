@@ -1,5 +1,6 @@
 import '@Modules/Finance/resources/css/finance-reviewed-read-totals.css';
 import { Button } from '@/components/design-system/Button';
+import { TabList } from '@/components/design-system/TabList';
 import { useT } from '@/lib/i18n';
 import {
     billingReadLabel,
@@ -76,6 +77,17 @@ export function InvoicesSection({
     const [issueNote, setIssueNote] = useState('');
     const [bucket, setBucket] = useState('');
     const [page, setPage] = useState('Invoices');
+    const recordTabs = [
+        ['invoices', 'Invoices'],
+        ['project-balances', 'Project balances'],
+        ['receipts', 'Receipts'],
+    ] as const;
+    const recordPage =
+        recordTabs.find(([, label]) => label === page) ?? recordTabs[0];
+    const changeRecordTab = (id: (typeof recordTabs)[number][0]) => {
+        const next = recordTabs.find(([key]) => key === id);
+        if (next) setPage(next[1]);
+    };
     const current = edit === 'new' ? undefined : edit;
     const selected = projects.find((p) => p.id === project);
     const invoiced = (projectId: string, except = '') =>
@@ -414,30 +426,37 @@ export function InvoicesSection({
                     ],
                 ]}
             />
-            <nav
-                aria-label={t('Financial records')}
-                className="suite-tabs op-actions ws-view-strip"
-            >
-                {['Invoices', 'Project balances', 'Receipts'].map((v) => (
-                    <button
-                        aria-pressed={page === v}
-                        key={v}
-                        onClick={() => setPage(v)}
-                    >
-                        {t(v)}
-                    </button>
-                ))}
-            </nav>
-            {page === 'Invoices' && (
-                <InvoiceRegister
-                    b={b}
-                    openTax={(invoice) =>
-                        setTax({ entityId: entity.id, invoice })
-                    }
+            <div className="ew-tab-frame">
+                <TabList
+                    id="finance-records"
+                    label={t('Financial records')}
+                    attached
+                    items={recordTabs.map(([id, label]) => ({
+                        id,
+                        label: t(label),
+                        panelId: 'finance-records-panel',
+                    }))}
+                    value={recordPage[0]}
+                    onChange={changeRecordTab}
                 />
-            )}
-            {page === 'Project balances' && <ProjectBalances b={b} />}
-            {page === 'Receipts' && <ReceiptsTable b={b} />}
+                <div
+                    className="ew-tab-panel"
+                    id="finance-records-panel"
+                    role="tabpanel"
+                    aria-labelledby={'finance-records-tab-' + recordPage[0]}
+                >
+                    {page === 'Invoices' && (
+                        <InvoiceRegister
+                            b={b}
+                            openTax={(invoice) =>
+                                setTax({ entityId: entity.id, invoice })
+                            }
+                        />
+                    )}
+                    {page === 'Project balances' && <ProjectBalances b={b} />}
+                    {page === 'Receipts' && <ReceiptsTable b={b} />}
+                </div>
+            </div>
             <InvoiceDialogs b={b} />
             {ctx.canManage && tax?.entityId === entity.id && (
                 <InvoiceTaxEstimate

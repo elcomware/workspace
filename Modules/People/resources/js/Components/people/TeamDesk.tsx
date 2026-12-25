@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { DataTable } from '@/components/design-system/DataTable';
+import { TabList } from '@/components/design-system/TabList';
 import { Monogram } from './OrgChart';
 import { today, type Ctx, type TeamTask } from './people-model';
 import { actionIcons } from '@/components/design-system/actionIcons';
@@ -124,23 +125,7 @@ export function TeamDesk({ c }: { c: Ctx }) {
     return (
         <div className="suite team-desk">
             <div className="suite-head">
-                {assign ? (
-                    <div
-                        className="suite-tabs ws-view-strip"
-                        aria-label={t('Team view')}
-                    >
-                        {views.map(([key, label, Icon]) => (
-                            <button
-                                key={key}
-                                aria-pressed={view === key}
-                                onClick={() => setView(key)}
-                            >
-                                <Icon size={15} />
-                                {label}
-                            </button>
-                        ))}
-                    </div>
-                ) : (
+                {!assign && (
                     <button
                         className="suite-btn"
                         onClick={() => c.go('people')}
@@ -156,329 +141,402 @@ export function TeamDesk({ c }: { c: Ctx }) {
                     </button>
                 )}
             </div>
-            {view === 'Workload' ? (
-                <>
-                    <div className="suite-head">
-                        <h2>Open work across sprints</h2>
-                        <div className="td-summary">
-                            {countChip('people', list.length)}
-                            {countChip(t('open tasks label'), open.length)}
-                            {countChip(t('blocked tasks label'), 0)}
-                        </div>
-                    </div>
-                    <DataTable
-                        title="Workload by person"
-                        help="Open points estimate the effort still needed. The longest bar is the highest open workload in the current team."
-                        rows={list}
-                        pageSize={5}
-                        columns={[
-                            {
-                                key: 'name',
-                                label: 'Person',
-                                value: (r) => r.name,
-                                render: (r) => (
-                                    <button
-                                        className="td-text"
-                                        onClick={() => pick(r.id)}
-                                    >
-                                        {r.name}
-                                    </button>
-                                ),
-                            },
-                            {
-                                key: 'unit',
-                                label: 'Department',
-                                value: (r) => r.unit,
-                                filter: true,
-                            },
-                            {
-                                key: 'projects',
-                                label: 'Projects',
-                                value: (r) => r.projects,
-                                align: 'right',
-                            },
-                            {
-                                key: 'open',
-                                label: 'Open',
-                                value: (r) => r.count,
-                                align: 'right',
-                            },
-                            {
-                                key: 'points',
-                                label: 'Open points',
-                                value: (r) => r.points,
-                                render: (r) => (
-                                    <span className="td-graph">
-                                        {bar(r.points)}
-                                        <strong>{r.points}</strong>
-                                    </span>
-                                ),
-                            },
-                            {
-                                key: 'blocked',
-                                label: 'Blocked',
-                                value: (r) => r.blocked,
-                                align: 'right',
-                            },
-                            {
-                                key: 'late',
-                                label: 'Overdue',
-                                value: (r) => r.late,
-                                align: 'right',
-                            },
-                        ]}
-                        actions={(r) => [
-                            {
-                                icon: actionIcons.open,
-                                label: 'View assignments',
-                                run: () => pick(r.id),
-                            },
-                            {
-                                icon: actionIcons.profile,
-                                label: 'Open profile',
-                                run: () => profile(r.id),
-                            },
-                            {
-                                icon: actionIcons.open,
-                                label: t('View reporting line'),
-                                run: () =>
-                                    c.go('organisation', r.employee ?? ''),
-                            },
-                        ]}
+            <div className={assign ? 'ew-tab-frame' : undefined}>
+                {assign && (
+                    <TabList
+                        id="team-views"
+                        label={t('Team view')}
+                        attached
+                        items={views.map(([id, label, icon]) => ({
+                            id,
+                            label,
+                            icon,
+                            panelId: 'team-views-panel',
+                        }))}
+                        value={view}
+                        onChange={setView}
                     />
-                </>
-            ) : (
-                <div className="td-layout">
-                    <aside className="team-roster" aria-label="Team members">
-                        <label className="org-search">
-                            <Search size={15} />
-                            <input
-                                aria-label="Find a team member"
-                                type="search"
-                                placeholder="Find team members"
-                                value={query}
-                                onChange={(e) => search(e.target.value)}
-                            />
-                        </label>
-                        <div className="td-options">
-                            <button
-                                className="td-option"
-                                aria-pressed={!selected}
-                                onClick={() => {
-                                    pick(null);
-                                    search('');
-                                }}
-                            >
-                                <UsersRound size={19} />
-                                <strong>{t('Whole team')} </strong>
-                                <small>{list.length}</small>
-                            </button>
-                            {roster.map((m) => (
-                                <button
-                                    key={m.id}
-                                    className="td-option"
-                                    aria-label={
-                                        'Show assignments for ' + m.name
-                                    }
-                                    aria-pressed={m.id === choice}
-                                    onClick={() => pick(m.id)}
-                                >
-                                    <Monogram name={m.name} />
-                                    <span>
-                                        <strong>{m.name}</strong>
-                                        <small>{m.role}</small>
-                                        {bar(m.points)}
-                                    </span>
-                                    <span
-                                        title={m.points + ' open points'}
-                                        className="td-total"
-                                    >
-                                        {m.points}
-                                    </span>
-                                </button>
-                            ))}
-                            {!roster.length && (
-                                <p>{t('No matches. Try another name.')} </p>
-                            )}
-                        </div>
-                        <small className="td-key">
-                            {t('Open points · highest first')}
-                        </small>
-                    </aside>
-                    <section
-                        className="td-panel"
-                        aria-label={t('Assignment details')}
-                    >
-                        <div className="suite-head">
-                            <h2>{t('Assignments')} </h2>
-                            <div className="suite-row td-filters">
-                                <select
-                                    aria-label={t('Filter by member')}
-                                    className="td-mobile"
-                                    value={selected?.id ?? ''}
-                                    onChange={(e) =>
-                                        pick(Number(e.target.value) || null)
-                                    }
-                                >
-                                    <option value="">{t('Whole team')} </option>
-                                    {list.map((m) => (
-                                        <option key={m.id} value={m.id}>
-                                            {m.name}
-                                        </option>
-                                    ))}
-                                </select>
-                                <select
-                                    aria-label={t('Filter assignments')}
-                                    value={status}
-                                    onChange={(e) => filter(e.target.value)}
-                                >
-                                    {[
-                                        'Open',
-                                        'Blocked',
-                                        'Overdue',
-                                        'Done',
-                                        'All',
-                                    ].map((key) => (
-                                        <option key={key} value={key}>
-                                            {key === 'Open'
-                                                ? t('Open assignments')
-                                                : t(key)}
-                                        </option>
-                                    ))}
-                                </select>
+                )}
+                <div
+                    id={assign ? 'team-views-panel' : undefined}
+                    role={assign ? 'tabpanel' : undefined}
+                    aria-labelledby={
+                        assign ? 'team-views-tab-' + view : undefined
+                    }
+                    className={
+                        assign ? 'ew-tab-panel td-view-panel' : 'td-view-panel'
+                    }
+                >
+                    {view === 'Workload' ? (
+                        <>
+                            <div className="suite-head">
+                                <h2>Open work across sprints</h2>
+                                <div className="td-summary">
+                                    {countChip('people', list.length)}
+                                    {countChip(
+                                        t('open tasks label'),
+                                        open.length,
+                                    )}
+                                    {countChip(t('blocked tasks label'), 0)}
+                                </div>
                             </div>
-                        </div>
-                        <div className="td-summary" aria-live="polite">
-                            {selected ? (
-                                <button
-                                    className="td-text"
-                                    onClick={() => profile(selected.id)}
-                                >
-                                    {selected.name}
-                                </button>
-                            ) : (
-                                <strong>{t('Whole team')} </strong>
-                            )}
-                            {countChip(t('open tasks label'), statuses.length)}
-                            {countChip(
-                                'pts',
-                                statuses.reduce((n, t) => n + t.points, 0),
-                            )}
-                            {countChip(t('blocked tasks label'), 0)}
-                        </div>
-                        <DataTable
-                            key={(selected?.id ?? '') + status}
-                            title={t('Tasks')}
-                            pageSize={5}
-                            rows={shown}
-                            empty={t(
-                                'No matching assignments. Choose another member or status.',
-                            )}
-                            columns={[
-                                {
-                                    key: 'task',
-                                    label: t('Task'),
-                                    value: (t) => t.title,
-                                    render: (t) => (
-                                        <div className="td-task">
+                            <DataTable
+                                title="Workload by person"
+                                help="Open points estimate the effort still needed. The longest bar is the highest open workload in the current team."
+                                rows={list}
+                                pageSize={5}
+                                columns={[
+                                    {
+                                        key: 'name',
+                                        label: 'Person',
+                                        value: (r) => r.name,
+                                        render: (r) => (
                                             <button
                                                 className="td-text"
-                                                onClick={() =>
-                                                    c.go('board', t.projectId)
-                                                }
+                                                onClick={() => pick(r.id)}
                                             >
-                                                {t.title}
+                                                {r.name}
                                             </button>
-                                            <small>
-                                                {t.project} · {t.points} pts
-                                            </small>
-                                        </div>
-                                    ),
-                                },
-                                {
-                                    key: 'status',
-                                    label: t('Status'),
-                                    value: (t) => t.status,
-                                    filter: true,
-                                    facetLabel: taskStatus,
-                                    render: (task) => taskStatus(task.status),
-                                },
-                                {
-                                    key: 'due',
-                                    label: t('Due'),
-                                    value: (t) => t.due,
-                                    render: (t) => (
-                                        <span
-                                            className={
-                                                t.due &&
-                                                t.due < today() &&
-                                                t.status !== 'Done'
-                                                    ? 'td-blocked'
-                                                    : ''
+                                        ),
+                                    },
+                                    {
+                                        key: 'unit',
+                                        label: 'Department',
+                                        value: (r) => r.unit,
+                                        filter: true,
+                                    },
+                                    {
+                                        key: 'projects',
+                                        label: 'Projects',
+                                        value: (r) => r.projects,
+                                        align: 'right',
+                                    },
+                                    {
+                                        key: 'open',
+                                        label: 'Open',
+                                        value: (r) => r.count,
+                                        align: 'right',
+                                    },
+                                    {
+                                        key: 'points',
+                                        label: 'Open points',
+                                        value: (r) => r.points,
+                                        render: (r) => (
+                                            <span className="td-graph">
+                                                {bar(r.points)}
+                                                <strong>{r.points}</strong>
+                                            </span>
+                                        ),
+                                    },
+                                    {
+                                        key: 'blocked',
+                                        label: 'Blocked',
+                                        value: (r) => r.blocked,
+                                        align: 'right',
+                                    },
+                                    {
+                                        key: 'late',
+                                        label: 'Overdue',
+                                        value: (r) => r.late,
+                                        align: 'right',
+                                    },
+                                ]}
+                                actions={(r) => [
+                                    {
+                                        icon: actionIcons.open,
+                                        label: 'View assignments',
+                                        run: () => pick(r.id),
+                                    },
+                                    {
+                                        icon: actionIcons.profile,
+                                        label: 'Open profile',
+                                        run: () => profile(r.id),
+                                    },
+                                    {
+                                        icon: actionIcons.open,
+                                        label: t('View reporting line'),
+                                        run: () =>
+                                            c.go(
+                                                'organisation',
+                                                r.employee ?? '',
+                                            ),
+                                    },
+                                ]}
+                            />
+                        </>
+                    ) : (
+                        <div className="td-layout">
+                            <aside
+                                className="team-roster"
+                                aria-label="Team members"
+                            >
+                                <label className="org-search">
+                                    <Search size={15} />
+                                    <input
+                                        aria-label="Find a team member"
+                                        type="search"
+                                        placeholder="Find team members"
+                                        value={query}
+                                        onChange={(e) => search(e.target.value)}
+                                    />
+                                </label>
+                                <div className="td-options">
+                                    <button
+                                        className="td-option"
+                                        aria-pressed={!selected}
+                                        onClick={() => {
+                                            pick(null);
+                                            search('');
+                                        }}
+                                    >
+                                        <UsersRound size={19} />
+                                        <strong>{t('Whole team')} </strong>
+                                        <small>{list.length}</small>
+                                    </button>
+                                    {roster.map((m) => (
+                                        <button
+                                            key={m.id}
+                                            className="td-option"
+                                            aria-label={
+                                                'Show assignments for ' + m.name
                                             }
+                                            aria-pressed={m.id === choice}
+                                            onClick={() => pick(m.id)}
                                         >
-                                            {t.due < today() &&
-                                                t.due &&
-                                                t.status !== 'Done' && (
-                                                    <CircleAlert size={13} />
-                                                )}
-                                            {dueDate(formatter, t.due)}
-                                        </span>
-                                    ),
-                                },
-                                {
-                                    key: 'owner',
-                                    label: t('Assigned to'),
-                                    value: (t) => c.member(t.assignee),
-                                    filter: true,
-                                    render: (t) => (
+                                            <Monogram name={m.name} />
+                                            <span>
+                                                <strong>{m.name}</strong>
+                                                <small>{m.role}</small>
+                                                {bar(m.points)}
+                                            </span>
+                                            <span
+                                                title={
+                                                    m.points + ' open points'
+                                                }
+                                                className="td-total"
+                                            >
+                                                {m.points}
+                                            </span>
+                                        </button>
+                                    ))}
+                                    {!roster.length && (
+                                        <p>
+                                            {t(
+                                                'No matches. Try another name.',
+                                            )}{' '}
+                                        </p>
+                                    )}
+                                </div>
+                                <small className="td-key">
+                                    {t('Open points · highest first')}
+                                </small>
+                            </aside>
+                            <section
+                                className="td-panel"
+                                aria-label={t('Assignment details')}
+                            >
+                                <div className="suite-head">
+                                    <h2>{t('Assignments')} </h2>
+                                    <div className="suite-row td-filters">
                                         <select
-                                            className="td-owner"
-                                            aria-label={translate(
-                                                'Assign :task',
-                                                { task: t.title },
-                                            )}
-                                            value={t.assignee ?? ''}
-                                            disabled={saving || !assign}
+                                            aria-label={t('Filter by member')}
+                                            className="td-mobile"
+                                            value={selected?.id ?? ''}
                                             onChange={(e) =>
-                                                assignTo(t, e.target.value)
+                                                pick(
+                                                    Number(e.target.value) ||
+                                                        null,
+                                                )
                                             }
                                         >
-                                            {t.assignee === null && (
-                                                <option value="">
-                                                    {translate('Unassigned')}
-                                                </option>
-                                            )}
-                                            {c.members.map((m) => (
+                                            <option value="">
+                                                {t('Whole team')}{' '}
+                                            </option>
+                                            {list.map((m) => (
                                                 <option key={m.id} value={m.id}>
                                                     {m.name}
                                                 </option>
                                             ))}
                                         </select>
-                                    ),
-                                },
-                            ]}
-                            actions={(t) => [
-                                {
-                                    icon: actionIcons.board,
-                                    label: 'Open sprint board',
-                                    run: () => c.go('board', t.projectId),
-                                },
-                                {
-                                    icon: actionIcons.project,
-                                    label: 'Open project',
-                                    run: () => c.go('projects', t.projectId),
-                                },
-                                {
-                                    icon: actionIcons.profile,
-                                    label: 'View assignee profile',
-                                    run: () => profile(t.assignee),
-                                },
-                            ]}
-                        />
-                    </section>
+                                        <select
+                                            aria-label={t('Filter assignments')}
+                                            value={status}
+                                            onChange={(e) =>
+                                                filter(e.target.value)
+                                            }
+                                        >
+                                            {[
+                                                'Open',
+                                                'Blocked',
+                                                'Overdue',
+                                                'Done',
+                                                'All',
+                                            ].map((key) => (
+                                                <option key={key} value={key}>
+                                                    {key === 'Open'
+                                                        ? t('Open assignments')
+                                                        : t(key)}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                </div>
+                                <div className="td-summary" aria-live="polite">
+                                    {selected ? (
+                                        <button
+                                            className="td-text"
+                                            onClick={() => profile(selected.id)}
+                                        >
+                                            {selected.name}
+                                        </button>
+                                    ) : (
+                                        <strong>{t('Whole team')} </strong>
+                                    )}
+                                    {countChip(
+                                        t('open tasks label'),
+                                        statuses.length,
+                                    )}
+                                    {countChip(
+                                        'pts',
+                                        statuses.reduce(
+                                            (n, t) => n + t.points,
+                                            0,
+                                        ),
+                                    )}
+                                    {countChip(t('blocked tasks label'), 0)}
+                                </div>
+                                <DataTable
+                                    key={(selected?.id ?? '') + status}
+                                    title={t('Tasks')}
+                                    pageSize={5}
+                                    rows={shown}
+                                    empty={t(
+                                        'No matching assignments. Choose another member or status.',
+                                    )}
+                                    columns={[
+                                        {
+                                            key: 'task',
+                                            label: t('Task'),
+                                            value: (t) => t.title,
+                                            render: (t) => (
+                                                <div className="td-task">
+                                                    <button
+                                                        className="td-text"
+                                                        onClick={() =>
+                                                            c.go(
+                                                                'board',
+                                                                t.projectId,
+                                                            )
+                                                        }
+                                                    >
+                                                        {t.title}
+                                                    </button>
+                                                    <small>
+                                                        {t.project} · {t.points}{' '}
+                                                        pts
+                                                    </small>
+                                                </div>
+                                            ),
+                                        },
+                                        {
+                                            key: 'status',
+                                            label: t('Status'),
+                                            value: (t) => t.status,
+                                            filter: true,
+                                            facetLabel: taskStatus,
+                                            render: (task) =>
+                                                taskStatus(task.status),
+                                        },
+                                        {
+                                            key: 'due',
+                                            label: t('Due'),
+                                            value: (t) => t.due,
+                                            render: (t) => (
+                                                <span
+                                                    className={
+                                                        t.due &&
+                                                        t.due < today() &&
+                                                        t.status !== 'Done'
+                                                            ? 'td-blocked'
+                                                            : ''
+                                                    }
+                                                >
+                                                    {t.due < today() &&
+                                                        t.due &&
+                                                        t.status !== 'Done' && (
+                                                            <CircleAlert
+                                                                size={13}
+                                                            />
+                                                        )}
+                                                    {dueDate(formatter, t.due)}
+                                                </span>
+                                            ),
+                                        },
+                                        {
+                                            key: 'owner',
+                                            label: t('Assigned to'),
+                                            value: (t) => c.member(t.assignee),
+                                            filter: true,
+                                            render: (t) => (
+                                                <select
+                                                    className="td-owner"
+                                                    aria-label={translate(
+                                                        'Assign :task',
+                                                        { task: t.title },
+                                                    )}
+                                                    value={t.assignee ?? ''}
+                                                    disabled={saving || !assign}
+                                                    onChange={(e) =>
+                                                        assignTo(
+                                                            t,
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                >
+                                                    {t.assignee === null && (
+                                                        <option value="">
+                                                            {translate(
+                                                                'Unassigned',
+                                                            )}
+                                                        </option>
+                                                    )}
+                                                    {c.members.map((m) => (
+                                                        <option
+                                                            key={m.id}
+                                                            value={m.id}
+                                                        >
+                                                            {m.name}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            ),
+                                        },
+                                    ]}
+                                    actions={(t) => [
+                                        {
+                                            icon: actionIcons.board,
+                                            label: 'Open sprint board',
+                                            run: () =>
+                                                c.go('board', t.projectId),
+                                        },
+                                        {
+                                            icon: actionIcons.project,
+                                            label: 'Open project',
+                                            run: () =>
+                                                c.go('projects', t.projectId),
+                                        },
+                                        {
+                                            icon: actionIcons.profile,
+                                            label: 'View assignee profile',
+                                            run: () => profile(t.assignee),
+                                        },
+                                    ]}
+                                />
+                            </section>
+                        </div>
+                    )}
                 </div>
-            )}
+            </div>
         </div>
     );
 }

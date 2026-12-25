@@ -5,6 +5,7 @@ type PublicProps = {
     site: { name: string; hostname: string; contacts: Record<string, string> };
     locale: { tag: string; direction: 'ltr' | 'rtl' };
     usedFallback: boolean;
+    previewCanvas?: boolean;
     page: {
         title: string;
         description: string | null;
@@ -27,6 +28,7 @@ export default function PublicPage({
     site,
     locale,
     usedFallback,
+    previewCanvas = false,
     page,
     menus,
 }: PublicProps) {
@@ -41,27 +43,32 @@ export default function PublicPage({
         >
             <Head title={`${page.title} · ${site.name}`} />
 
-            <header className="border-b border-[var(--ew-rule)] bg-[var(--ew-surface)]">
-                <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-5 py-4">
-                    <strong className="text-base font-semibold tracking-tight">
-                        {site.name}
-                    </strong>
-                    <nav className="flex flex-wrap gap-4 text-sm">
-                        {headerItems.map((item) => (
-                            <a
-                                key={item.id}
-                                href={item.href}
-                                className="hover:text-primary hover:underline"
-                                {...(item.external
-                                    ? { target: '_blank', rel: 'noreferrer' }
-                                    : {})}
-                            >
-                                {item.label}
-                            </a>
-                        ))}
-                    </nav>
-                </div>
-            </header>
+            {!previewCanvas && (
+                <header className="border-b border-[var(--ew-rule)] bg-[var(--ew-surface)]">
+                    <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-5 py-4">
+                        <strong className="text-base font-semibold tracking-tight">
+                            {site.name}
+                        </strong>
+                        <nav className="flex flex-wrap gap-4 text-sm">
+                            {headerItems.map((item) => (
+                                <a
+                                    key={item.id}
+                                    href={item.href}
+                                    className="hover:text-primary hover:underline"
+                                    {...(item.external
+                                        ? {
+                                              target: '_blank',
+                                              rel: 'noreferrer',
+                                          }
+                                        : {})}
+                                >
+                                    {item.label}
+                                </a>
+                            ))}
+                        </nav>
+                    </div>
+                </header>
+            )}
 
             <main className="mx-auto grid max-w-5xl gap-6 px-5 py-12">
                 {usedFallback && (
@@ -108,24 +115,26 @@ export default function PublicPage({
                 ))}
             </main>
 
-            <footer className="border-t border-[var(--ew-rule)] bg-[var(--ew-surface)]">
-                <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-5 py-6 text-xs text-muted-foreground">
-                    <span>
-                        {site.name} · {site.hostname}
-                    </span>
-                    <div className="flex flex-wrap gap-4">
-                        {footerItems.map((item) => (
-                            <a
-                                key={item.id}
-                                href={item.href}
-                                className="underline"
-                            >
-                                {item.label}
-                            </a>
-                        ))}
+            {!previewCanvas && (
+                <footer className="border-t border-[var(--ew-rule)] bg-[var(--ew-surface)]">
+                    <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-5 py-6 text-xs text-muted-foreground">
+                        <span>
+                            {site.name} · {site.hostname}
+                        </span>
+                        <div className="flex flex-wrap gap-4">
+                            {footerItems.map((item) => (
+                                <a
+                                    key={item.id}
+                                    href={item.href}
+                                    className="underline"
+                                >
+                                    {item.label}
+                                </a>
+                            ))}
+                        </div>
                     </div>
-                </div>
-            </footer>
+                </footer>
+            )}
         </div>
     );
 }

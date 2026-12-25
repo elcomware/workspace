@@ -2,16 +2,25 @@ import { Button } from '@/components/design-system/Button';
 import { Combobox } from '@/components/design-system/Controls';
 import { HelpTip } from '@/components/design-system/HelpTip';
 import { Panel } from '@/components/design-system/Panel';
-import { Segmented } from '@/components/design-system/charts';
+import { TabList } from '@/components/design-system/TabList';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { Head, Link, router } from '@inertiajs/react';
-import { ChevronLeft, Plus, Trash2 } from 'lucide-react';
+import {
+    ChevronLeft,
+    Plus,
+    Trash2,
+    UsersRound,
+    GitBranch,
+    Target,
+} from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import '@Modules/Strategy/resources/css/strategy.css';
+import '@Modules/Strategy/resources/css/b4w-premium.css';
 
 const pillars = ['people', 'process', 'purpose'] as const;
 type Pillar = (typeof pillars)[number];
+const pillarIcons = { people: UsersRound, process: GitBranch, purpose: Target };
 const labels = { people: 'B4W People', process: 'Process', purpose: 'Purpose' };
 const domains = {
     strategic: 'Strategic domain',
@@ -244,7 +253,7 @@ function RulesScreen({
         }
     }
     return (
-        <div className="dir-root dir-stack b4w-company">
+        <div className="dir-root dir-stack b4w-company b4w-rules">
             <Head title={t('Edit measurement rules')} />
             <div className="dir-row-actions">
                 <Link className="v-button v-secondary v-size-sm" href={back}>
@@ -268,210 +277,239 @@ function RulesScreen({
                         }
                     >
                         <div className="dir-stack">
-                            <Segmented
-                                label={t('Pillars')}
-                                value={pillar}
-                                items={pillars.map((p) => ({
-                                    id: p,
-                                    label: t(labels[p]),
-                                }))}
-                                onChange={(p) => setPillar(p as Pillar)}
-                            />
-                            {draft[pillar].map((element, i) => (
-                                <section
-                                    className="dir-well dir-stack"
-                                    key={element.key}
+                            <div className="b4w-rule-tabs">
+                                <TabList
+                                    id="b4w-rule-pillars"
+                                    label={t('Pillars')}
+                                    attached
+                                    value={pillar}
+                                    items={pillars.map((p) => ({
+                                        id: p,
+                                        label: t(labels[p]),
+                                        icon: pillarIcons[p],
+                                        panelId: 'b4w-rule-panel',
+                                    }))}
+                                    onChange={setPillar}
+                                />
+                                <div
+                                    className="b4w-rule-panel"
+                                    role="tabpanel"
+                                    id="b4w-rule-panel"
+                                    aria-labelledby={
+                                        'b4w-rule-pillars-tab-' + pillar
+                                    }
                                 >
-                                    <div className="dir-row-actions">
-                                        <strong>
-                                            {t('Element :number', {
-                                                number: i + 1,
-                                            })}
-                                        </strong>
-                                        <Button
-                                            type="button"
-                                            size="sm"
-                                            onClick={() => remove(element.key)}
+                                    {draft[pillar].map((element, i) => (
+                                        <section
+                                            className="dir-well dir-stack b4w-rule-element"
+                                            key={element.key}
                                         >
-                                            <Trash2 size={14} aria-hidden />
-                                            {t('Remove')}
-                                        </Button>
-                                    </div>
-                                    <div className="dir-form-row">
-                                        <label className="dir-field">
-                                            {t('English label')}
-                                            <input
-                                                className="dir-input"
-                                                maxLength={120}
-                                                value={element.label.en}
-                                                onChange={(e) =>
+                                            <div className="dir-row-actions">
+                                                <strong>
+                                                    {t('Element :number', {
+                                                        number: i + 1,
+                                                    })}
+                                                </strong>
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    onClick={() =>
+                                                        remove(element.key)
+                                                    }
+                                                >
+                                                    <Trash2
+                                                        size={14}
+                                                        aria-hidden
+                                                    />
+                                                    {t('Remove')}
+                                                </Button>
+                                            </div>
+                                            <div className="dir-form-row">
+                                                <label className="dir-field">
+                                                    {t('English label')}
+                                                    <input
+                                                        className="dir-input"
+                                                        maxLength={120}
+                                                        value={element.label.en}
+                                                        onChange={(e) =>
+                                                            patch(
+                                                                pillar,
+                                                                element.key,
+                                                                (old) => ({
+                                                                    ...old,
+                                                                    label: {
+                                                                        ...old.label,
+                                                                        en: e
+                                                                            .target
+                                                                            .value,
+                                                                    },
+                                                                }),
+                                                            )
+                                                        }
+                                                    />
+                                                </label>
+                                                <label className="dir-field">
+                                                    {t('French label')}
+                                                    <input
+                                                        className="dir-input"
+                                                        maxLength={120}
+                                                        value={element.label.fr}
+                                                        onChange={(e) =>
+                                                            patch(
+                                                                pillar,
+                                                                element.key,
+                                                                (old) => ({
+                                                                    ...old,
+                                                                    label: {
+                                                                        ...old.label,
+                                                                        fr: e
+                                                                            .target
+                                                                            .value,
+                                                                    },
+                                                                }),
+                                                            )
+                                                        }
+                                                    />
+                                                </label>
+                                                <label className="dir-field">
+                                                    {t('Element weight')} (%)
+                                                    <input
+                                                        className="dir-input"
+                                                        maxLength={8}
+                                                        inputMode="decimal"
+                                                        value={element.weight}
+                                                        onChange={(e) =>
+                                                            patch(
+                                                                pillar,
+                                                                element.key,
+                                                                (old) => ({
+                                                                    ...old,
+                                                                    weight: e
+                                                                        .target
+                                                                        .value,
+                                                                }),
+                                                            )
+                                                        }
+                                                    />
+                                                </label>
+                                            </div>
+                                            {element.leaves.map((leaf) => (
+                                                <LeafEditor
+                                                    key={leaf.indicator}
+                                                    leaf={leaf}
+                                                    anchors={anchors}
+                                                    pillar={pillar}
+                                                    base={base}
+                                                    year={year}
+                                                    update={(change) =>
+                                                        patch(
+                                                            pillar,
+                                                            element.key,
+                                                            (old) => ({
+                                                                ...old,
+                                                                leaves: old.leaves.map(
+                                                                    (l) =>
+                                                                        l.indicator ===
+                                                                        leaf.indicator
+                                                                            ? change(
+                                                                                  l,
+                                                                              )
+                                                                            : l,
+                                                                ),
+                                                            }),
+                                                        )
+                                                    }
+                                                    remove={() =>
+                                                        patch(
+                                                            pillar,
+                                                            element.key,
+                                                            (old) => ({
+                                                                ...old,
+                                                                leaves: old.leaves.filter(
+                                                                    (l) =>
+                                                                        l.indicator !==
+                                                                        leaf.indicator,
+                                                                ),
+                                                            }),
+                                                        )
+                                                    }
+                                                />
+                                            ))}
+                                            <p className="dir-muted">
+                                                {t('Indicator weights')}:{' '}
+                                                {displayWeight(
+                                                    sum(element.leaves, fr),
+                                                    fr,
+                                                )}
+                                                %
+                                            </p>
+                                            <IndicatorPicker
+                                                key={pillar + element.key}
+                                                anchors={anchors}
+                                                pillar={pillar}
+                                                base={base}
+                                                year={year}
+                                                excluded={selected}
+                                                onChoose={(c) =>
                                                     patch(
                                                         pillar,
                                                         element.key,
                                                         (old) => ({
                                                             ...old,
-                                                            label: {
-                                                                ...old.label,
-                                                                en: e.target
-                                                                    .value,
-                                                            },
+                                                            leaves: [
+                                                                ...old.leaves,
+                                                                {
+                                                                    indicator:
+                                                                        c.indicator,
+                                                                    pin: c.pin,
+                                                                    weight: '',
+                                                                    domain: '',
+                                                                    function:
+                                                                        '',
+                                                                },
+                                                            ],
                                                         }),
                                                     )
                                                 }
                                             />
-                                        </label>
-                                        <label className="dir-field">
-                                            {t('French label')}
-                                            <input
-                                                className="dir-input"
-                                                maxLength={120}
-                                                value={element.label.fr}
-                                                onChange={(e) =>
-                                                    patch(
-                                                        pillar,
-                                                        element.key,
-                                                        (old) => ({
-                                                            ...old,
-                                                            label: {
-                                                                ...old.label,
-                                                                fr: e.target
-                                                                    .value,
-                                                            },
-                                                        }),
-                                                    )
-                                                }
-                                            />
-                                        </label>
-                                        <label className="dir-field">
-                                            {t('Element weight')} (%)
-                                            <input
-                                                className="dir-input"
-                                                maxLength={8}
-                                                inputMode="decimal"
-                                                value={element.weight}
-                                                onChange={(e) =>
-                                                    patch(
-                                                        pillar,
-                                                        element.key,
-                                                        (old) => ({
-                                                            ...old,
-                                                            weight: e.target
-                                                                .value,
-                                                        }),
-                                                    )
-                                                }
-                                            />
-                                        </label>
-                                    </div>
-                                    {element.leaves.map((leaf) => (
-                                        <LeafEditor
-                                            key={leaf.indicator}
-                                            leaf={leaf}
-                                            anchors={anchors}
-                                            pillar={pillar}
-                                            base={base}
-                                            year={year}
-                                            update={(change) =>
-                                                patch(
-                                                    pillar,
-                                                    element.key,
-                                                    (old) => ({
-                                                        ...old,
-                                                        leaves: old.leaves.map(
-                                                            (l) =>
-                                                                l.indicator ===
-                                                                leaf.indicator
-                                                                    ? change(l)
-                                                                    : l,
-                                                        ),
-                                                    }),
-                                                )
-                                            }
-                                            remove={() =>
-                                                patch(
-                                                    pillar,
-                                                    element.key,
-                                                    (old) => ({
-                                                        ...old,
-                                                        leaves: old.leaves.filter(
-                                                            (l) =>
-                                                                l.indicator !==
-                                                                leaf.indicator,
-                                                        ),
-                                                    }),
-                                                )
-                                            }
-                                        />
+                                        </section>
                                     ))}
-                                    <p className="dir-muted">
-                                        {t('Indicator weights')}:{' '}
-                                        {displayWeight(
-                                            sum(element.leaves, fr),
-                                            fr,
-                                        )}
-                                        %
-                                    </p>
-                                    <IndicatorPicker
-                                        key={pillar + element.key}
-                                        anchors={anchors}
-                                        pillar={pillar}
-                                        base={base}
-                                        year={year}
-                                        excluded={selected}
-                                        onChoose={(c) =>
-                                            patch(
-                                                pillar,
-                                                element.key,
-                                                (old) => ({
-                                                    ...old,
-                                                    leaves: [
-                                                        ...old.leaves,
-                                                        {
-                                                            indicator:
-                                                                c.indicator,
-                                                            pin: c.pin,
-                                                            weight: '',
-                                                            domain: '',
-                                                            function: '',
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        disabled={draft[pillar].length >= 100}
+                                        onClick={() =>
+                                            setDraft((old) => ({
+                                                ...old,
+                                                [pillar]: [
+                                                    ...old[pillar],
+                                                    {
+                                                        key:
+                                                            'element-' +
+                                                            crypto.randomUUID(),
+                                                        label: {
+                                                            en: '',
+                                                            fr: '',
                                                         },
-                                                    ],
-                                                }),
-                                            )
+                                                        weight: '',
+                                                        leaves: [],
+                                                    },
+                                                ],
+                                            }))
                                         }
-                                    />
-                                </section>
-                            ))}
-                            <Button
-                                type="button"
-                                size="sm"
-                                disabled={draft[pillar].length >= 100}
-                                onClick={() =>
-                                    setDraft((old) => ({
-                                        ...old,
-                                        [pillar]: [
-                                            ...old[pillar],
-                                            {
-                                                key:
-                                                    'element-' +
-                                                    crypto.randomUUID(),
-                                                label: { en: '', fr: '' },
-                                                weight: '',
-                                                leaves: [],
-                                            },
-                                        ],
-                                    }))
-                                }
-                            >
-                                <Plus size={15} aria-hidden />
-                                {t('Add element')}
-                            </Button>
+                                    >
+                                        <Plus size={15} aria-hidden />
+                                        {t('Add element')}
+                                    </Button>
+                                </div>
+                            </div>
                         </div>
                     </Panel>
                     <Panel
                         title={t('Annual plan coverage')}
                         description={t('Selected indicators')}
                     >
-                        <div className="dir-stack-sm">
+                        <div className="dir-stack-sm b4w-rule-checklist">
                             {pillars.map((p) => (
                                 <Button
                                     key={p}

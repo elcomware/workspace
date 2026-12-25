@@ -1510,8 +1510,7 @@
         width: auto;
     }
     html .ws-root .ws-main .cms-editor .ew-editor-tabs button[role='tab'] {
-        padding: 5px 3px;
-        min-height: 38px;
+        padding-inline: 3px;
         gap: 4px;
     }
     html .ws-root .cms-editor .ew-editor-tabs button svg {

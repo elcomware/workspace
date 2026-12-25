@@ -1,0 +1,358 @@
+/* Company scorecard / measurement rules: decision-first desk, no new data. */
+.b4w-company {
+    container: b4w / inline-size;
+}
+.b4w-company .b4w-desk {
+    display: grid;
+    grid-template-columns: minmax(0, 2.2fr) minmax(15rem, 1fr);
+    align-items: start;
+    gap: 0.75rem;
+}
+.b4w-company :is(.b4w-main-column, .b4w-side-column) {
+    min-width: 0;
+    display: grid;
+    align-content: start;
+    gap: 0.65rem;
+}
+.b4w-company .b4w-context {
+    gap: 0.35rem;
+}
+.b4w-company .b4w-context .dir-muted {
+    font-size: var(--fs-sm);
+}
+.b4w-company .b4w-metrics {
+    grid-template-columns: minmax(0, 1.2fr) repeat(3, minmax(0, 1fr));
+    gap: 0.45rem;
+}
+.b4w-company .b4w-metric {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: start;
+    min-height: 6rem;
+    background: color-mix(
+        in srgb,
+        var(--surface),
+        var(--b4w-tone, var(--ws-direction)) 9%
+    );
+    box-shadow: var(--cut-frame);
+    padding: 0.65rem;
+}
+.b4w-company .b4w-metric[data-pillar='b4w'] {
+    --b4w-tone: var(--brand-accent-text);
+}
+.b4w-company .b4w-metric[data-pillar='people'] {
+    --b4w-tone: var(--ws-finance);
+}
+.b4w-company .b4w-metric[data-pillar='process'] {
+    --b4w-tone: var(--ws-publishing);
+}
+.b4w-company .b4w-metric[data-pillar='purpose'] {
+    --b4w-tone: var(--ws-operations);
+}
+.b4w-company .b4w-metric-title {
+    color: var(--ink);
+    font-size: var(--fs-sm);
+    overflow-wrap: anywhere;
+}
+.b4w-company .b4w-metric > strong {
+    font-size: clamp(1.05rem, 2.1cqi, 1.55rem);
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+    grid-column: 1 / -1;
+}
+.b4w-company .b4w-metric > small {
+    grid-column: 1 / -1;
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+}
+.b4w-company .b4w-score-meter {
+    grid-column: 1 / -1;
+    height: 0.45rem;
+    overflow: hidden;
+    border-radius: var(--r-sm);
+    background: var(--chip);
+    box-shadow: var(--cut-well);
+}
+.b4w-score-meter > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--b4w-tone, var(--ws-direction));
+}
+.b4w-company :is(.b4w-review-ready, .b4w-review-notice) {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.45rem;
+    background: color-mix(in srgb, var(--surface), var(--ws-finance) 10%);
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-frame);
+    padding: 0.5rem 0.65rem;
+}
+.b4w-company :is(.b4w-review-ready, .b4w-review-notice) svg {
+    flex: none;
+    color: var(--ws-finance);
+}
+.b4w-company .b4w-review-notice strong {
+    display: block;
+    margin-bottom: 0.15rem;
+}
+.b4w-company .b4w-review-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.4rem;
+}
+.b4w-company .b4w-history {
+    display: grid;
+    gap: 0;
+}
+.b4w-company .b4w-history li {
+    padding: 0.4rem 0;
+    box-shadow: var(--cut-bottom);
+}
+.b4w-company .b4w-history a[aria-current='page'] {
+    font-weight: 650;
+}
+.b4w-company .b4w-table-scroll {
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+}
+.b4w-company :is(.b4w-breakdown-table, .b4w-attribution-table) {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-size: var(--fs-sm);
+}
+.b4w-company :is(.b4w-breakdown-table, .b4w-attribution-table) :is(th, td) {
+    text-align: start;
+    padding: 0.42rem 0.45rem;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+    box-shadow: var(--cut-bottom);
+}
+.b4w-company :is(.b4w-breakdown-table, .b4w-attribution-table) thead th {
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+}
+.b4w-company .b4w-breakdown-table th:first-child {
+    width: 40%;
+}
+.b4w-company .b4w-attribution-table th:first-child {
+    width: 30%;
+}
+.b4w-company .b4w-pillar-row {
+    background: color-mix(in srgb, var(--surface), var(--b4w-tone) 10%);
+    font-weight: 650;
+}
+.b4w-company [data-pillar='people'] {
+    --b4w-tone: var(--ws-finance);
+}
+.b4w-company [data-pillar='process'] {
+    --b4w-tone: var(--ws-publishing);
+}
+.b4w-company [data-pillar='purpose'] {
+    --b4w-tone: var(--ws-operations);
+}
+.b4w-company .b4w-pillar-label {
+    display: inline-flex;
+    gap: 0.35rem;
+    align-items: center;
+}
+.b4w-company .b4w-pillar-label svg {
+    flex: none;
+    color: var(--b4w-tone);
+}
+.b4w-company .b4w-element-toggle {
+    display: inline-flex;
+    align-items: center;
+    text-align: start;
+    gap: 0.35rem;
+    min-width: 0;
+    color: var(--ink);
+    cursor: pointer;
+}
+.b4w-company .b4w-element-toggle svg {
+    flex: none;
+    transform: rotate(180deg);
+}
+.b4w-company .b4w-element-toggle svg[data-expanded='true'] {
+    transform: rotate(-90deg);
+}
+.b4w-company .b4w-expanded-row {
+    background: var(--chip);
+}
+.b4w-company .b4w-indicator-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) repeat(4, minmax(0, 1fr));
+    gap: 0.35rem;
+}
+.b4w-company .b4w-indicator-grid > span {
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+}
+.b4w-company .b4w-indicator-row {
+    display: contents;
+}
+.b4w-company .b4w-attribution {
+    background: var(--surface);
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-frame);
+    min-width: 0;
+    overflow: hidden;
+}
+.b4w-company .b4w-attribution-body {
+    display: grid;
+    padding: 0.5rem 0.65rem;
+    gap: 0.4rem;
+}
+.b4w-company .b4w-attribution-table td strong {
+    display: block;
+    color: var(--b4w-tone, var(--ink));
+    font-variant-numeric: tabular-nums;
+}
+.b4w-company .b4w-attribution-table td small {
+    display: block;
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+}
+.b4w-rules .b4w-rule-tabs {
+    display: grid;
+    box-shadow: var(--cut-frame);
+    background: var(--surface);
+    border-radius: var(--r-sm);
+    overflow: hidden;
+}
+.b4w-rules .b4w-rule-panel {
+    min-width: 0;
+    display: grid;
+    padding: 0.55rem;
+    gap: 0.55rem;
+}
+.b4w-rules .b4w-rule-element {
+    padding: 0.65rem;
+}
+.b4w-rules .b4w-rule-checklist > button {
+    justify-content: flex-start;
+    text-align: start;
+}
+@container b4w (max-width: 60rem) {
+    .b4w-company .b4w-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@container b4w (max-width: 48rem) {
+    .b4w-company .b4w-desk {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .b4w-company .b4w-side-column {
+        grid-row: 2;
+    }
+    .b4w-company .b4w-breakdown-table {
+        min-width: 0;
+    }
+    .b4w-company .b4w-attribution-table {
+        min-width: 0;
+    }
+}
+@media (max-width: 480px) {
+    .b4w-company .b4w-review-actions > button {
+        flex: 1 0 auto;
+    }
+    .b4w-company .b4w-metric > strong {
+        font-size: var(--fs-lg);
+    }
+}
+
+.b4w-company .b4w-element-toggle.v-button {
+    min-height: 1.65rem;
+    padding-inline: 0.2rem;
+    white-space: normal;
+    justify-content: flex-start;
+}
+.b4w-company .b4w-expanded-row[hidden] {
+    display: none;
+}
+@container b4w (max-width: 48rem) {
+    .b4w-company .b4w-desk {
+        display: flex;
+        flex-direction: column;
+    }
+    .b4w-company .b4w-main-column {
+        display: contents;
+    }
+    .b4w-company .b4w-main-column > * {
+        order: 3;
+    }
+    .b4w-company .b4w-main-column > .b4w-metrics {
+        order: 1;
+    }
+    .b4w-company .b4w-side-column {
+        order: 2;
+        width: 100%;
+    }
+    .b4w-company .b4w-main-column > * {
+        width: 100%;
+        min-width: 0;
+    }
+}
+
+.b4w-company .b4w-context-line {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.35rem 0.75rem;
+}
+.b4w-company .b4w-attribution-table td {
+    position: relative;
+}
+.b4w-rules .b4w-rule-element > .dir-row-actions,
+.b4w-rules .b4w-rule-leaf > .dir-row-actions {
+    justify-content: space-between;
+    align-items: flex-start;
+}
+.b4w-rules .b4w-rule-panel > .v-button,
+.b4w-rules .b4w-rule-leaf > .v-button {
+    justify-self: start;
+    max-width: 100%;
+}
+@container b4w (max-width: 32rem) {
+    .b4w-company :is(.b4w-breakdown-table, .b4w-attribution-table) :is(th, td) {
+        padding: 0.35rem 0.25rem;
+        font-size: var(--fs-xs);
+    }
+    .b4w-company .b4w-breakdown-table th:first-child {
+        width: 34%;
+    }
+    .b4w-company .b4w-attribution-table th:first-child {
+        width: 28%;
+    }
+    .b4w-company .b4w-element-toggle.v-button {
+        font-size: var(--fs-xs);
+    }
+    .b4w-company .b4w-indicator-grid {
+        grid-template-columns: minmax(0, 1.2fr) repeat(4, minmax(0, 1fr));
+        font-size: var(--fs-xs);
+        gap: 0.2rem;
+        overflow-wrap: anywhere;
+    }
+}
+
+.b4w-company .b4w-attribution-table th small {
+    display: block;
+    font-weight: 400;
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+}
+.b4w-company .b4w-movement-grid [data-pillar='b4w'] {
+    --b4w-tone: var(--brand-accent-text);
+}
+.b4w-company .b4w-movement-grid [data-pillar='people'] {
+    --b4w-tone: var(--ws-finance);
+}
+.b4w-company .b4w-movement-grid [data-pillar='process'] {
+    --b4w-tone: var(--ws-publishing);
+}
+.b4w-company .b4w-movement-grid [data-pillar='purpose'] {
+    --b4w-tone: var(--ws-operations);
+}

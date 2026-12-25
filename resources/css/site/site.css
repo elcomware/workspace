@@ -19,3 +19,20 @@
 .lost a {
     margin: 1.75rem 0.7rem 0 0;
 }
+
+/* Only the authenticated in-memory editor channel activates page-only mode.
+   Normal public pages and the full live-preview retain their usual chrome. */
+.ew-edit-canvas [data-editor-block] {
+    outline-offset: -2px;
+    cursor: pointer;
+}
+.ew-edit-canvas [data-editor-selected='true'],
+.ew-edit-canvas [data-editor-block]:focus-visible {
+    outline: 2px solid var(--gold);
+}
+.ew-edit-canvas *,
+.ew-edit-canvas *::before,
+.ew-edit-canvas *::after {
+    animation-play-state: paused !important;
+    transition-duration: 0s !important;
+}

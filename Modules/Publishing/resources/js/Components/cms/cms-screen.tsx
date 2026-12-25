@@ -9,6 +9,7 @@ type CmsData = {
     entries: Entry[];
     urls: Record<string, Partial<Record<Lang, string>>>;
     home: Partial<Record<Lang, string | null>>;
+    proofHome?: Partial<Record<Lang, string>>;
 };
 
 /** Website CMS (prototype office/CMS.tsx, view "cms"): pages, services, showcases and articles in English and French. */
@@ -48,9 +49,9 @@ export function CmsScreen({ organization, capabilities }: Props) {
         entries: cms.entries,
         member: String(page.props.auth.user.id),
         go,
-        liveUrl: (entry: Entry, lang: Lang) =>
-            cms.urls[entry.id]?.[lang] ?? '#',
-        homeUrl: (lang: Lang) => cms.home[lang] ?? 'about:blank',
+        liveUrl: (entry: Entry, lang: Lang) => cms.urls[entry.id]?.[lang] ?? '',
+        homeUrl: (lang: Lang) => cms.home[lang] ?? '',
+        proofHomeUrl: (lang: Lang) => cms.proofHome?.[lang] ?? '',
     };
 
     return (
@@ -64,7 +65,11 @@ export function CmsScreen({ organization, capabilities }: Props) {
                     canPublish={capabilities.publish}
                 />
             ) : (
-                <CmsRegister {...shared} canManage={capabilities.manage} />
+                <CmsRegister
+                    {...shared}
+                    scope={organization.slug}
+                    canManage={capabilities.manage}
+                />
             )}
         </div>
     );
