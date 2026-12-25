@@ -1,0 +1,242 @@
+[
+    {
+        "title": {
+            "en": "Leadership for teams",
+            "fr": "Leadership des équipes"
+        },
+        "summary": {
+            "en": "Develop practical habits for leading people, setting direction and reviewing progress.",
+            "fr": "Développer des pratiques pour guider les équipes, définir la direction et suivre les progrès."
+        },
+        "cover": "leadership.webp",
+        "module": {
+            "en": "Leading with purpose",
+            "fr": "Diriger avec une vision"
+        },
+        "unit": {
+            "en": "From purpose to daily work",
+            "fr": "De la vision au travail quotidien"
+        },
+        "lessons": [
+            {
+                "title": {
+                    "en": "Set a clear direction",
+                    "fr": "Définir une direction claire"
+                },
+                "notes": {
+                    "en": "State the shared outcome, identify the people affected and define a practical sign of success. Invite your team to describe what could prevent progress.",
+                    "fr": "Formulez le résultat commun, identifiez les personnes concernées et définissez un signe de réussite. Invitez l’équipe à nommer les obstacles."
+                },
+                "outcome": {
+                    "en": "Define one shared outcome and a measurable indicator.",
+                    "fr": "Définir un résultat commun et un indicateur mesurable."
+                }
+            },
+            {
+                "title": {
+                    "en": "Build effective routines",
+                    "fr": "Créer des routines utiles"
+                },
+                "notes": {
+                    "en": "Use a short check-in, a clear owner and a deadline. Review the evidence before choosing the next action; avoid creating unnecessary meetings.",
+                    "fr": "Utilisez un point bref, un responsable et une échéance. Examinez les preuves avant de décider de l’action suivante, sans multiplier les réunions."
+                },
+                "outcome": {
+                    "en": "Design a short feedback routine for a real team.",
+                    "fr": "Concevoir une routine de retour pour une équipe."
+                }
+            },
+            {
+                "title": {
+                    "en": "Review and improve",
+                    "fr": "Évaluer et améliorer"
+                },
+                "notes": {
+                    "en": "Compare progress with the original goal and discuss what worked. Choose one change to test and agree how to measure it.",
+                    "fr": "Comparez les progrès à l’objectif initial. Choisissez un changement à tester et convenez de sa mesure."
+                },
+                "outcome": {
+                    "en": "Propose an evidence-based improvement.",
+                    "fr": "Proposer une amélioration fondée sur des preuves."
+                }
+            }
+        ],
+        "question": {
+            "en": "What should a useful team check-in establish?",
+            "fr": "Que doit établir un point d’équipe utile ?"
+        },
+        "choices": [
+            {
+                "en": "Evidence, ownership and a next action",
+                "fr": "Des preuves, un responsable et une action"
+            },
+            {
+                "en": "More meetings with no clear decision",
+                "fr": "Davantage de réunions sans décision claire"
+            }
+        ],
+        "prompt": {
+            "en": "Describe a practical team routine and how you would measure its impact.",
+            "fr": "Décrivez une routine d’équipe et la manière de mesurer son impact."
+        }
+    },
+    {
+        "title": {
+            "en": "Digital skills for educators",
+            "fr": "Compétences numériques pour éducateurs"
+        },
+        "summary": {
+            "en": "Use accessible digital tools, evaluate information and organize learning evidence.",
+            "fr": "Utiliser des outils numériques accessibles, évaluer l’information et organiser les preuves d’apprentissage."
+        },
+        "cover": "digital.webp",
+        "module": {
+            "en": "Working with information",
+            "fr": "Travailler avec l’information"
+        },
+        "unit": {
+            "en": "Digital confidence and source evaluation",
+            "fr": "Confiance numérique et évaluation des sources"
+        },
+        "lessons": [
+            {
+                "title": { "en": "Getting started", "fr": "Bien débuter" },
+                "notes": {
+                    "en": "Begin with a learning objective, not an application. Select a tool that learners can access and identify how they will demonstrate their understanding.",
+                    "fr": "Commencez par un objectif d’apprentissage, pas par une application. Choisissez un outil accessible et identifiez comment les apprenants démontreront leur compréhension."
+                },
+                "outcome": {
+                    "en": "Select an accessible tool for a clear learning goal.",
+                    "fr": "Choisir un outil accessible pour un objectif précis."
+                }
+            },
+            {
+                "title": {
+                    "en": "Evaluating a source",
+                    "fr": "Évaluer une source"
+                },
+                "notes": {
+                    "en": "Not all online information is reliable. Check currency, relevance, authority, accuracy and purpose. Ask who created the material, why it was made and what evidence supports it. Compare with another trustworthy source.",
+                    "fr": "Toutes les informations en ligne ne sont pas fiables. Vérifiez la date, la pertinence, l’autorité, la précision et le but. Identifiez l’auteur, son intention et les preuves disponibles. Comparez avec une autre source fiable."
+                },
+                "outcome": {
+                    "en": "Judge whether an information source is trustworthy and relevant.",
+                    "fr": "Juger la pertinence et la fiabilité d’une source."
+                }
+            },
+            {
+                "title": {
+                    "en": "Apply your learning",
+                    "fr": "Mettre en pratique"
+                },
+                "notes": {
+                    "en": "Plan a small digital activity, identify evidence of learning and select one improvement after reviewing learner work.",
+                    "fr": "Planifiez une courte activité numérique, identifiez les preuves d’apprentissage et choisissez une amélioration après avoir examiné le travail des apprenants."
+                },
+                "outcome": {
+                    "en": "Design and evaluate one purposeful digital learning activity.",
+                    "fr": "Concevoir et évaluer une activité numérique pertinente."
+                }
+            }
+        ],
+        "question": {
+            "en": "Before sharing a source, which action best supports reliable learning?",
+            "fr": "Avant de partager une source, quelle action favorise un apprentissage fiable ?"
+        },
+        "choices": [
+            {
+                "en": "Check its author, evidence and purpose",
+                "fr": "Vérifier son auteur, ses preuves et son but"
+            },
+            {
+                "en": "Share it because its design looks professional",
+                "fr": "La partager parce que sa présentation paraît professionnelle"
+            }
+        ],
+        "prompt": {
+            "en": "Explain how you would compare two resources for a lesson.",
+            "fr": "Expliquez comment comparer deux ressources pour une leçon."
+        }
+    },
+    {
+        "title": {
+            "en": "Climate action foundations",
+            "fr": "Les bases de l’action climatique"
+        },
+        "summary": {
+            "en": "Identify local environmental priorities and translate evidence into practical action.",
+            "fr": "Identifier les priorités environnementales locales et transformer les preuves en actions concrètes."
+        },
+        "cover": "climate.webp",
+        "module": {
+            "en": "Understanding local impacts",
+            "fr": "Comprendre les impacts locaux"
+        },
+        "unit": {
+            "en": "Evidence and practical responses",
+            "fr": "Données et réponses pratiques"
+        },
+        "lessons": [
+            {
+                "title": {
+                    "en": "Observe your surroundings",
+                    "fr": "Observer son environnement"
+                },
+                "notes": {
+                    "en": "Record a local environmental concern and who is affected. Separate observations from assumptions, and identify what further information is needed.",
+                    "fr": "Identifiez une préoccupation locale et les personnes concernées. Distinguez observations et hypothèses, puis précisez les informations manquantes."
+                },
+                "outcome": {
+                    "en": "Describe a local concern using observable evidence.",
+                    "fr": "Décrire une préoccupation locale avec des preuves observables."
+                }
+            },
+            {
+                "title": {
+                    "en": "Prioritize practical responses",
+                    "fr": "Prioriser les réponses pratiques"
+                },
+                "notes": {
+                    "en": "Compare options by likely impact, available resources and the people who must participate. Choose a realistic pilot with a clear result.",
+                    "fr": "Comparez les options selon l’impact, les ressources et les personnes impliquées. Choisissez une expérimentation réaliste avec un résultat clair."
+                },
+                "outcome": {
+                    "en": "Compare practical actions against clear criteria.",
+                    "fr": "Comparer des actions à l’aide de critères précis."
+                }
+            },
+            {
+                "title": {
+                    "en": "Measure your contribution",
+                    "fr": "Mesurer sa contribution"
+                },
+                "notes": {
+                    "en": "Define a baseline and measure again after the intervention. Report limitations and choose the next action based on the evidence.",
+                    "fr": "Définissez une situation initiale et mesurez de nouveau après l’intervention. Indiquez les limites et choisissez l’action suivante selon les preuves."
+                },
+                "outcome": {
+                    "en": "Define an indicator and a plan for monitoring local action.",
+                    "fr": "Définir un indicateur et un plan de suivi de l’action locale."
+                }
+            }
+        ],
+        "question": {
+            "en": "How can you check whether a local action has helped?",
+            "fr": "Comment vérifier l’effet d’une action locale ?"
+        },
+        "choices": [
+            {
+                "en": "Compare a defined measure before and after",
+                "fr": "Comparer une mesure définie avant et après"
+            },
+            {
+                "en": "Count only the number of meetings",
+                "fr": "Compter uniquement le nombre de réunions"
+            }
+        ],
+        "prompt": {
+            "en": "Choose a local environmental action and describe how you would monitor it.",
+            "fr": "Choisissez une action environnementale locale et décrivez son suivi."
+        }
+    }
+]
