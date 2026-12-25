@@ -65,6 +65,16 @@ it('runs server paging for personal work and excludes other members shared proje
     }
     $this->get('/dashboard?view=mine&work_page=2')->assertInertia(fn (Assert $page) => $page
         ->where('overview.personal.total', 26)->where('overview.personal.page', 2)->has('overview.personal.items', 1)
+        ->has('overview.personal.agenda', 5)->where('overview.personal.agenda.0.title', 'Task 0')
+        ->where('overview.personal.month_counts.0.date', $today)->where('overview.personal.month_counts.0.count', 26)
         ->has('overview.portfolio.tasks', 0));
+    $this->get('/dashboard?view=mine&work_filter=done')->assertInertia(fn (Assert $page) => $page->has('overview.personal.items', 0)
+        ->has('overview.personal.agenda', 5)->where('overview.personal.month_counts.0.count', 26));
+    $nextMonth = Carbon::parse($today, 'UTC')->startOfMonth()->addMonth()->format('Y-m');
+    $this->get('/dashboard?view=mine&agenda_month='.$nextMonth)->assertInertia(fn (Assert $page) => $page
+        ->where('overview.personal.agenda_month', $nextMonth)->has('overview.personal.month_counts', 0)->has('overview.personal.agenda', 5));
+    $this->actingAs($other)->get('/dashboard?view=mine')->assertInertia(fn (Assert $page) => $page
+        ->has('overview.personal.agenda', 0)->has('overview.personal.month_counts', 0));
+    $this->actingAs($user)->get('/dashboard?view=mine&work_mode=board')->assertInertia(fn (Assert $page) => $page->missing('overview.personal.agenda'));
     $this->get('/dashboard?view=mine&work_page=999999999999&assigned_page=999999999999')->assertOk()->assertInertia(fn (Assert $page) => $page->where('overview.assigned_page', 10000));
 });

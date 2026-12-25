@@ -9,17 +9,12 @@ import {
     type KeyboardEvent,
     type PointerEvent,
 } from 'react';
-import {
-    Maximize2,
-    Minimize2,
-    GripVertical,
-    GripHorizontal,
-    RotateCcw,
-} from 'lucide-react';
+import { Maximize2, Minimize2, RotateCcw } from 'lucide-react';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { HelpTip } from './HelpTip';
 import { ZoomControl } from './ZoomControl';
+import { ResizeGrip } from './ResizeGrip';
 
 type Preferences = {
     width?: number;
@@ -293,11 +288,9 @@ export function PreviewFrame({
                     setPrefs((p) => ({ ...p, [axis]: undefined }))
                 }
             >
-                {horizontal ? (
-                    <GripVertical size={18} />
-                ) : (
-                    <GripHorizontal size={18} />
-                )}
+                <ResizeGrip
+                    orientation={horizontal ? 'vertical' : 'horizontal'}
+                />
             </div>
         );
     }

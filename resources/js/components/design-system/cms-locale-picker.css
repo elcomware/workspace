@@ -1,0 +1,81 @@
+.cms-locale-picker {
+    display: inline-flex;
+    position: relative;
+    align-items: center;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    color: var(--quiet);
+}
+.cms-locale-picker > svg {
+    position: absolute;
+    inset-inline-start: 0.55rem;
+    z-index: 1;
+    pointer-events: none;
+}
+.cms-locale-picker > .vc-wrap {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+}
+.cms-locale-picker .vc-control {
+    padding-inline-start: 1.9rem;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+}
+
+.cms-language-summary {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.5rem;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+}
+.cms-language-label,
+.cms-language-count {
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+    white-space: nowrap;
+}
+.cms-language-label {
+    font-weight: 600;
+}
+.cms-language-count {
+    border-inline-start: 1px solid var(--rule);
+    padding-inline-start: 0.5rem;
+}
+.cms-language-progress {
+    display: inline-flex;
+    align-items: center;
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+    gap: 0.32rem;
+    white-space: nowrap;
+}
+.cms-language-progress meter {
+    appearance: none;
+    width: 3.25rem;
+    height: 0.38rem;
+    accent-color: var(--success);
+    border: 0;
+}
+.cms-language-progress meter::-webkit-meter-bar {
+    border: 0;
+    border-radius: var(--r-pill);
+    background: var(--chip);
+    box-shadow: var(--cut-pressed);
+}
+.cms-language-progress meter::-webkit-meter-optimum-value,
+.cms-language-progress meter::-webkit-meter-suboptimum-value,
+.cms-language-progress meter::-webkit-meter-even-less-good-value {
+    border-radius: var(--r-pill);
+    background: var(--success);
+}
+.cms-language-progress meter::-moz-meter-bar {
+    border-radius: var(--r-pill);
+    background: var(--success);
+}
+.cms-language-progress b {
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}

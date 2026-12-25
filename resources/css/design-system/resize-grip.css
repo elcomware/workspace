@@ -1,0 +1,29 @@
+/* Compact three-dot grip, shared by every resizable separator. */
+.ew-resize-grip {
+    position: relative;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    inline-size: 0.75rem;
+    block-size: 1.65rem;
+    border-radius: var(--r-pill);
+    background: var(--surface);
+    color: var(--quiet);
+    box-shadow: var(--cut-frame);
+    pointer-events: none;
+}
+.ew-resize-grip[data-orientation='horizontal'] {
+    inline-size: 1.65rem;
+    block-size: 0.75rem;
+}
+.ew-resize-grip svg {
+    flex: none;
+}
+[role='separator']:is(:hover, :focus-visible) > .ew-resize-grip {
+    color: var(--accent);
+}
+[role='separator']:focus-visible > .ew-resize-grip,
+.kit-split.is-dragging .ew-resize-grip,
+.ew-proof-view.pf-dragging .ew-resize-grip {
+    box-shadow: var(--cut-pressed);
+}

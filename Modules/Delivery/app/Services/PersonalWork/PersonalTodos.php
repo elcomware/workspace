@@ -163,7 +163,7 @@ final class PersonalTodos
     }
 
     /** @return array<string,mixed> */
-    public function desk(Organization $org, Membership $actor, string $today, string $filter, int $page): array
+    public function desk(Organization $org, Membership $actor, string $today, string $filter, int $page, ?string $agendaMonth = null): array
     {
         $owner = $this->owner($org, $actor);
         $filter = in_array($filter, ['open', 'today', 'overdue', 'upcoming', 'done', 'all', 'skipped'], true) ? $filter : 'open';
@@ -188,7 +188,20 @@ final class PersonalTodos
             $rows = $query->paginate(25, $columns, page: $rows->lastPage());
         }
 
-        return $this->display($org, $owner, $rows) + ['filter' => $filter];
+        $result = $this->display($org, $owner, $rows) + ['filter' => $filter];
+        if ($agendaMonth === null || preg_match('/\A(?:19[0-9]{2}|20[0-9]{2}|2100)-(?:0[1-9]|1[0-2])\z/', $agendaMonth) !== 1) {
+            return $result;
+        }
+        // The agenda and month projection are independent of the task list filter and pagination.
+        $open = DB::table('personal_todo_occurrences')->where('organization_id', $org->id)->where('owner_membership_id', $owner->id)->whereIn('status', ['todo', 'in_progress']);
+        $next = (clone $open)->where('due_on', '>=', $today)->orderBy('due_on')->orderBy('id')->limit(5)->get($columns);
+        $agenda = $this->display($org, $owner, new LengthAwarePaginator($next, $next->count(), 5, 1))['items'];
+        $first = Carbon::parse($agendaMonth.'-01', 'UTC')->startOfMonth();
+        $counts = (clone $open)->whereBetween('due_on', [$first->toDateString(), $first->copy()->endOfMonth()->toDateString()])
+            ->selectRaw('due_on, count(*) as total')->groupBy('due_on')->orderBy('due_on')->get()
+            ->map(fn (object $row): array => ['date' => substr((string) $row->due_on, 0, 10), 'count' => (int) $row->total])->all();
+
+        return $result + ['agenda' => $agenda, 'agenda_month' => $agendaMonth, 'month_counts' => $counts];
     }
 
     /** @return array<string,mixed> */

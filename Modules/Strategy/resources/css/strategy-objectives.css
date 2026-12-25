@@ -1,0 +1,470 @@
+/* Objectives register and reusable objective inspector. The shared table,
+   split pane and panel primitives own interaction; these rules set density. */
+.okr-workbench .okr-toolbar {
+    padding: 0;
+    justify-content: flex-start;
+    gap: 0.45rem;
+    background: transparent;
+    box-shadow: none;
+    align-items: center;
+}
+
+.okr-workbench > .okr-toolbar > .dir-row-actions {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+}
+
+.okr-workbench > .okr-toolbar > .v-button {
+    flex: 0 0 auto;
+    margin-inline-start: auto;
+}
+
+.dir-root .okr-workbench .okr-table-tools.ew-table.ew-table {
+    flex: 1 1 22rem;
+    min-width: 0;
+    display: block;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    container-type: normal;
+}
+
+.ws-root
+    .dir-root
+    .okr-workbench
+    .okr-table-tools.ew-table.ew-table
+    > .et-tools {
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    box-shadow: none;
+    gap: 0.4rem;
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+}
+
+.dir-root .okr-table-tools.ew-table .et-tools .et-heading {
+    display: none;
+}
+
+.dir-root .okr-table-tools.ew-table .et-tools .et-search {
+    flex: 1 1 10rem;
+    max-width: 25rem;
+    min-width: 7rem;
+    margin-inline-start: auto;
+}
+
+.dir-root
+    .okr-workbench
+    .okr-table-tools.ew-table.ew-table
+    .et-tools
+    > :not(.et-search, .et-heading) {
+    flex-shrink: 0;
+}
+
+/* The export's accessible label and title stay on the real DataTable action. */
+.dir-root
+    .okr-table-tools.ew-table
+    .et-tools
+    > button:last-of-type
+    .et-export-label {
+    display: none;
+}
+
+.dir-root .okr-table-tools.ew-table .et-tools > button[aria-controls]::after {
+    content: '';
+    inline-size: 0.35rem;
+    block-size: 0.35rem;
+    border-inline-end: 1px solid currentColor;
+    border-block-end: 1px solid currentColor;
+    transform: translateY(-0.1rem) rotate(45deg);
+}
+
+.dir-root
+    .okr-table-tools.ew-table
+    .et-tools
+    > button[aria-controls][aria-expanded='true']::after {
+    transform: translateY(0.1rem) rotate(225deg);
+}
+
+.okr-workbench .okr-table-tools.ew-table .et-tools .et-popover {
+    z-index: 4;
+}
+
+.dir-root .okr-register .ew-table table :is(th, td) {
+    padding: 0.42rem 0.5rem;
+    font-size: var(--fs-sm);
+    line-height: 1.35;
+}
+
+.dir-root .okr-register .ew-table table th {
+    font-size: var(--fs-xs);
+    padding-block: 0.35rem;
+}
+
+.dir-root .okr-register .ew-table table td:not(.et-action, .et-check) {
+    min-width: 0;
+}
+
+.dir-root .okr-register .ew-table table [data-column='title'] {
+    min-width: 8rem;
+    width: 37%;
+}
+
+.dir-root .okr-register .ew-table table [data-column='perspectiveUnit'] {
+    min-width: 6.2rem;
+}
+
+.dir-root .okr-register .ew-table table [data-column='progress'] {
+    min-width: 6.2rem;
+}
+
+.dir-root .okr-register .ew-table table .et-action {
+    width: 2.2rem;
+    padding-inline: 0.25rem;
+}
+
+.dir-root .okr-register .ew-table table th.et-action {
+    font-size: var(--fs-2xs);
+}
+
+.dir-root .okr-register .ew-table td[data-column] .okr-row-trigger {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 600;
+    text-align: start;
+}
+
+.okr-row-trigger .v-icon-tile {
+    flex: none;
+}
+
+.okr-row-trigger strong {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.dir-root
+    .okr-register
+    .ew-table
+    tbody
+    tr:has(.okr-row-trigger[aria-current='true']) {
+    outline: 1px solid var(--accent);
+    outline-offset: -1px;
+}
+
+.dir-root
+    .okr-register
+    .ew-table
+    tbody
+    tr:has(.okr-row-trigger[aria-current='true'])
+    td {
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+    box-shadow: var(--cut-top);
+}
+
+.okr-perspective-unit {
+    display: grid;
+    gap: 0.1rem;
+}
+
+.okr-perspective-unit small {
+    font-size: var(--fs-xs);
+    color: var(--quiet);
+}
+
+.okr-register .dir-inline-meter {
+    display: flex;
+    gap: 0.35rem;
+    min-width: 5.4rem;
+    width: 100%;
+}
+
+.okr-register .dir-inline-meter .vz-segs {
+    flex: 1 1 3rem;
+    min-width: 2.5rem;
+}
+
+.okr-register .dir-inline-meter .dir-num {
+    text-align: end;
+    flex: none;
+}
+
+.okr-inspector {
+    padding: 0.55rem;
+    gap: 0.45rem;
+    container-type: inline-size;
+}
+
+.okr-inspector > .v-panel-head {
+    gap: 0.45rem;
+    padding: 0.45rem 0.55rem;
+    align-items: start;
+    flex-wrap: nowrap;
+}
+
+.okr-inspector > .v-panel-head > div:first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.okr-inspector > .v-panel-head > .dir-row-actions {
+    flex: none;
+    justify-content: flex-end;
+}
+
+.okr-inspector > .v-panel-head h2 {
+    font-size: var(--fs-lg);
+    line-height: 1.2;
+}
+
+.okr-inspector > .v-panel-head h2 .v-icon-tile {
+    flex: none;
+}
+
+.ws-root
+    .dir-root
+    .okr-inspector
+    > .v-panel-head.v-card-heading
+    h2:has(> .v-icon-tile) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.okr-objective-title {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.okr-inspector > .v-panel-head p {
+    margin-block-start: 0.15rem;
+}
+
+.okr-objective-meta,
+.okr-kr-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.55rem;
+    font-size: var(--fs-xs);
+}
+
+.okr-objective-meta > span,
+.okr-kr-meta > span {
+    display: inline-flex;
+    gap: 0.3rem;
+    align-items: center;
+    min-width: 0;
+}
+
+.okr-objective-meta svg,
+.okr-kr-meta svg {
+    flex: none;
+    color: var(--quiet);
+}
+
+.okr-objective-description {
+    margin: 0;
+    font-size: var(--fs-md);
+    line-height: 1.35;
+}
+
+.okr-summary-line {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.85rem;
+}
+
+.okr-overall-progress {
+    flex: 1 1 10rem;
+    min-width: 0;
+    display: grid;
+    gap: 0.35rem;
+}
+
+.okr-overall-progress > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.okr-results-heading {
+    font-size: var(--fs-lg);
+}
+
+.okr-inspector .okr-kr-card {
+    padding: 0.55rem;
+    gap: 0.5rem;
+    border: 1px solid var(--rule);
+}
+
+.okr-kr-main {
+    display: grid;
+    gap: 0.65rem;
+}
+
+.okr-kr-main:has(.okr-kr-trend) {
+    grid-template-columns: minmax(0, 1fr) minmax(6rem, 36%);
+    align-items: center;
+}
+
+.okr-kr-copy {
+    display: grid;
+    gap: 0.2rem;
+    min-width: 0;
+}
+
+.okr-kr-title {
+    display: flex;
+    gap: 0.35rem;
+    align-items: start;
+    font-size: var(--fs-md);
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.okr-kr-title .v-icon-tile {
+    flex: none;
+}
+
+.okr-kr-values {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.1rem 0.35rem;
+}
+
+.okr-kr-progress {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: var(--fs-sm);
+}
+
+.okr-kr-trend .dir-spark-wrap {
+    padding: 0;
+    box-shadow: none;
+    gap: 0.2rem;
+}
+
+.okr-kr-trend .dir-spark-meta {
+    font-size: var(--fs-2xs);
+    gap: 0.15rem 0.3rem;
+    flex-wrap: wrap;
+}
+
+.okr-kr-trend .okr-trend-values {
+    flex-wrap: nowrap;
+}
+
+.okr-kr-trend .okr-trend-values:has(> :only-child) {
+    justify-content: center;
+}
+
+.okr-kr-trend .dir-spark-svg {
+    height: 1.85rem;
+}
+
+.okr-kr-meta .v-button {
+    margin-inline-start: auto;
+}
+
+@container (max-width: 20rem) {
+    .okr-kr-main:has(.okr-kr-trend) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .okr-kr-trend .dir-spark-meta {
+        font-size: var(--fs-xs);
+    }
+    .okr-inspector > .v-panel-head {
+        flex-wrap: wrap;
+    }
+}
+
+@media (max-width: 768px) {
+    .dir-root .okr-workbench .ew-table.okr-table-tools.ew-table {
+        display: none;
+    }
+    .okr-inspector {
+        position: static;
+        max-height: none;
+        overflow: visible;
+    }
+}
+
+@media (min-width: 769px) and (max-width: 1180px) {
+    .ws-root
+        .dir-root
+        .okr-workbench
+        .okr-table-tools.ew-table.ew-table
+        > .et-tools {
+        flex-wrap: wrap;
+    }
+}
+
+/* Render the icon and objective text as one stable row, not inline wrapping. */
+.dir-root .okr-register .ew-table .okr-row-trigger {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.45rem;
+    width: 100%;
+}
+.dir-root .okr-table-tools.ew-table .et-tools {
+    background: transparent;
+    box-shadow: none;
+}
+.okr-inspector > .v-panel-head.v-card-heading {
+    padding: 0.4rem 0.55rem;
+    min-height: 0;
+}
+.okr-inspector .okr-kr-card {
+    padding: 0.45rem;
+    gap: 0.35rem;
+}
+.okr-inspector .okr-kr-main {
+    gap: 0.4rem;
+}
+.dir-root
+    .okr-register
+    .ew-table
+    tbody
+    td[data-column]:first-child
+    > button.dt-link.okr-row-trigger {
+    display: grid;
+}
+.dir-root
+    .okr-workbench
+    .okr-table-tools.ew-table.ew-table
+    .et-tools.v-card-heading {
+    background: transparent;
+    box-shadow: none;
+}
+
+/* Align the title and subtitle beside the icon (the tinted band is not a hero). */
+.dir-root .okr-inspector > .v-panel-head.v-card-heading {
+    align-items: center;
+    padding: 0.4rem 0.55rem;
+}
+.dir-root .okr-inspector > .v-panel-head > div:first-child {
+    position: relative;
+    padding-inline-start: 3rem;
+    min-height: 2.65rem;
+    display: grid;
+    align-content: center;
+    gap: 0.15rem;
+}
+.dir-root .okr-inspector > .v-panel-head h2 .v-icon-tile {
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-start: 50%;
+    transform: translateY(-50%);
+}
+.dir-root .okr-inspector > .v-panel-head p {
+    margin: 0;
+}

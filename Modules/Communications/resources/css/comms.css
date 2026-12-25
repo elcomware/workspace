@@ -785,3 +785,331 @@
         max-height: 60dvh;
     }
 }
+
+/* The approved Inbox is an attached, single-frame conversation workbench. */
+html .ws-root .ws-main .comm-review {
+    --ws: var(--ws-delivery);
+    --comm-ink: var(--ink);
+    --comm-sub: var(--quiet);
+    --comm-stroke: var(--rule);
+    --comm-gold: var(--accent);
+    color: var(--ink);
+    color-scheme: inherit;
+}
+.comm-review .comm-view-panel {
+    padding: 0.6rem;
+}
+.comm-review .comm-toolbar {
+    margin: 0 0 0.55rem;
+    gap: 0.55rem;
+    justify-content: space-between;
+}
+.comm-review .comm-summary {
+    gap: 0.55rem 1.15rem;
+}
+.comm-review .comm-summary strong {
+    font-size: var(--fs-md);
+}
+html .ws-root .ws-main .comm-review .comm-shell {
+    grid-template-columns: minmax(0, 36%) minmax(0, 1fr);
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    box-shadow: none;
+    min-block-size: clamp(32rem, calc(100dvh - 10.5rem), 54rem);
+}
+html .ws-root .ws-main .comm-review .comm-list {
+    background: var(--surface);
+    box-shadow: none;
+    border-inline-end: 1px solid var(--rule);
+}
+.comm-review .comm-tools {
+    padding: 0.85rem;
+    gap: 0.65rem;
+    box-shadow: none;
+}
+html .ws-root .ws-main .comm-review .comm-search {
+    background: var(--field, var(--canvas));
+    border-color: var(--rule);
+    box-shadow: var(--cut-frame);
+}
+.comm-review .comm-threads {
+    padding: 0.25rem 0.5rem;
+    max-height: clamp(27rem, 68dvh, 48rem);
+}
+html .ws-root .ws-main .comm-review .comm-choice {
+    background: var(--surface);
+    padding: 0.32rem 0.55rem;
+    min-height: 4.25rem;
+    gap: 0.55rem;
+    border: 1px solid transparent;
+    border-block-end-color: color-mix(in srgb, var(--ink) 16%, var(--rule));
+    border-radius: 0;
+    box-shadow: var(--cut-bottom);
+    align-items: center;
+}
+html .ws-root .ws-main .comm-review .comm-choice[aria-current] {
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--rule));
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-pressed);
+}
+html
+    .ws-root
+    .ws-main
+    .comm-review
+    .comm-choice:not([aria-current]):not(:disabled):hover {
+    background: var(--chip);
+    color: var(--ink);
+}
+.comm-review .comm-title {
+    gap: 0.18rem;
+}
+html .ws-root .ws-main .comm-review .comm-title strong {
+    font-size: var(--fs-lg);
+    font-weight: 650;
+}
+.comm-review .comm-thread-meta {
+    gap: 0.4rem;
+}
+.comm-review .comm-channel {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    flex: none !important;
+    color: var(--quiet);
+}
+html .ws-root .ws-main .comm-review .comm-header {
+    padding: 1rem 1rem 0.65rem;
+    gap: 0.5rem;
+    background: var(--surface);
+    border-bottom: 0;
+    box-shadow: none;
+}
+.comm-review .comm-header h2 {
+    font-size: var(--fs-2xl);
+    font-weight: 650;
+}
+.comm-review .comm-header .comm-switch {
+    color: var(--quiet);
+}
+html .ws-root .ws-main .comm-review .comm-brief {
+    margin: 0 1rem 0.5rem;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-md);
+    background: var(--canvas);
+    box-shadow: none;
+}
+.comm-review .comm-brief summary {
+    color: var(--ink);
+    padding: 0.15rem 0;
+}
+.comm-review .comm-brief p {
+    margin: 0.35rem 0;
+    color: var(--ink);
+}
+.comm-brief-meta {
+    margin: 0.45rem 0 0;
+    padding-block-start: 0.45rem;
+    border-block-start: 1px solid var(--rule);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.2rem;
+}
+.comm-brief-meta > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem;
+}
+.comm-brief-meta dt {
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+}
+.comm-brief-meta dd {
+    margin: 0;
+    font-weight: 550;
+}
+html .ws-root .ws-main .comm-review .comm-stream {
+    padding: 0.65rem 1rem;
+    gap: 0.75rem;
+    background: var(--surface);
+    min-height: clamp(17rem, 34dvh, 28rem);
+}
+.comm-day-rule {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+}
+.comm-day-rule::before,
+.comm-day-rule::after {
+    content: '';
+    height: 1px;
+    background: var(--rule);
+    flex: 1;
+}
+.comm-day-rule span {
+    border: 1px solid var(--rule);
+    border-radius: var(--r-xs);
+    padding: 0.15rem 0.45rem;
+    background: var(--canvas);
+}
+.comm-review .comm-stream article {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    max-width: 90%;
+}
+.comm-review .comm-stream .comm-outgoing {
+    flex-direction: row-reverse;
+}
+.comm-review .comm-message-avatar {
+    background: color-mix(in srgb, var(--ws) 12%, var(--surface));
+    color: var(--ws);
+    width: 2.35rem;
+    height: 2.35rem;
+}
+.comm-review .comm-outgoing .comm-message-avatar {
+    background: color-mix(in srgb, var(--accent) 15%, var(--surface));
+    color: var(--accent);
+}
+.comm-message-content {
+    display: grid;
+    gap: 0.25rem;
+    min-inline-size: 0;
+}
+.comm-message-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.65rem;
+    align-items: baseline;
+}
+.comm-message-meta strong {
+    color: var(--ink);
+    font-weight: 600;
+}
+.comm-outgoing .comm-message-meta {
+    justify-content: flex-end;
+}
+html .ws-root .ws-main .comm-review .comm-stream .comm-bubble,
+html .ws-root .ws-main .comm-review .comm-stream .comm-outgoing .comm-bubble {
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    padding: 0.6rem 0.8rem;
+    background: var(--canvas);
+    color: var(--ink);
+    box-shadow: none;
+}
+html .ws-root .ws-main .comm-review .comm-stream .comm-outgoing .comm-bubble {
+    background: color-mix(in srgb, var(--ws) 10%, var(--surface));
+    border-color: color-mix(in srgb, var(--ws) 24%, var(--rule));
+}
+html .ws-root .ws-main .comm-review .comm-compose {
+    margin: 0.5rem 1rem 1rem;
+    padding: 0.65rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-md);
+    background: var(--surface);
+    box-shadow: none;
+}
+html .ws-root .ws-main .comm-review .comm-compose textarea {
+    background: var(--field, var(--canvas));
+    border-color: var(--rule);
+}
+@container (max-width: 750px) {
+    html .ws-root .ws-main .comm-review .comm-shell {
+        grid-template-columns: minmax(0, 1fr);
+        min-block-size: 0;
+    }
+    html .ws-root .ws-main .comm-review .comm-list {
+        border-inline-end: none;
+    }
+    .comm-review .comm-threads {
+        max-height: 65dvh;
+    }
+    html .ws-root .ws-main .comm-review .comm-header,
+    html .ws-root .ws-main .comm-review .comm-stream {
+        padding-inline: 0.65rem;
+    }
+    html .ws-root .ws-main .comm-review .comm-brief,
+    html .ws-root .ws-main .comm-review .comm-compose {
+        margin-inline: 0.65rem;
+    }
+    .comm-review .comm-stream article {
+        max-width: 100%;
+    }
+}
+
+/* Compact contact rows and direction-aware speech bubbles. */
+html .ws-root .ws-main .comm-review .comm-choice .comm-avatar {
+    width: 2rem;
+    height: 2rem;
+    font-size: var(--fs-xs);
+}
+html .ws-root .ws-main .comm-review .comm-choice small,
+html .ws-root .ws-main .comm-review .comm-choice time {
+    font-size: var(--fs-xs);
+    line-height: 1.25;
+}
+html .ws-root .ws-main .comm-review .comm-header {
+    border-block-end: 1px solid var(--rule);
+    box-shadow: var(--cut-bottom);
+}
+html .ws-root .ws-main .comm-review .comm-stream .comm-bubble,
+html .ws-root .ws-main .comm-review .comm-stream .comm-outgoing .comm-bubble {
+    --comm-bubble-fill: var(--surface);
+    --comm-bubble-rule: var(--rule);
+    position: relative;
+    display: grid;
+    gap: 0.18rem;
+    border: 1px solid var(--comm-bubble-rule);
+    border-radius: var(--r-lg);
+    border-start-start-radius: var(--r-xs);
+    padding: 0.48rem 0.72rem 0.3rem;
+    background: var(--comm-bubble-fill);
+    color: var(--ink);
+    white-space: normal;
+    box-shadow: var(--cut-frame);
+}
+html .ws-root .ws-main .comm-review .comm-stream .comm-outgoing .comm-bubble {
+    --comm-bubble-fill: color-mix(in srgb, var(--ws) 13%, var(--surface));
+    --comm-bubble-rule: color-mix(in srgb, var(--ws) 30%, var(--rule));
+    border-start-start-radius: var(--r-lg);
+    border-start-end-radius: var(--r-xs);
+}
+.comm-review .comm-bubble::before {
+    content: '';
+    position: absolute;
+    inset-inline-start: -0.28rem;
+    inset-block-start: 0.4rem;
+    width: 0.55rem;
+    height: 0.55rem;
+    transform: rotate(45deg);
+    background: var(--comm-bubble-fill);
+    border-inline-start: 1px solid var(--comm-bubble-rule);
+    border-block-end: 1px solid var(--comm-bubble-rule);
+    pointer-events: none;
+}
+.comm-review .comm-outgoing .comm-bubble::before {
+    inset-inline-start: auto;
+    inset-inline-end: -0.28rem;
+    border-inline-start: 0;
+    border-block-end: 0;
+    border-inline-end: 1px solid var(--comm-bubble-rule);
+    border-block-start: 1px solid var(--comm-bubble-rule);
+}
+.comm-review .comm-bubble:dir(rtl)::before {
+    transform: rotate(-45deg);
+}
+.comm-review .comm-message-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.comm-review .comm-message-time {
+    justify-self: end;
+    font-size: var(--fs-xs);
+    line-height: 1.25;
+    color: var(--quiet);
+}
