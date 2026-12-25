@@ -14,17 +14,23 @@ final class AutomaticCheckoutExecutionEvidence
 
     public static function binding(AutomaticCheckoutExecution $execution, AcceptedOrderSnapshot $order): string
     {
-        return hash('sha256', json_encode(['automatic_checkout_execution_v1', $execution->organization_id, $execution->policy_id, $execution->policy_binding,
+        $facts = [$execution->organization_id, $execution->policy_id, $execution->policy_binding,
             $execution->order_id, $execution->order_line_id, $execution->seller_id, $execution->account_id, $execution->snapshot_digest,
             $order->reference, $order->purchasePolicyId, $order->publicationHash, $order->offerId, $order->origin, $order->fulfilment, $order->currency,
             $order->minorUnits, $order->net, $order->taxRate, $order->tax, $order->total, $order->taxPolicy, $order->acceptedAt,
-            $execution->issue_date->toDateString(), $execution->due_date->toDateString(), $execution->locale, $execution->prepared_at->copy()->utc()->format('Y-m-d\TH:i:sP')], JSON_THROW_ON_ERROR));
+            $execution->issue_date->toDateString(), $execution->due_date->toDateString(), $execution->locale, $execution->prepared_at->copy()->utc()->format('Y-m-d\TH:i:sP')];
+
+        // Preserve the exact historical digital binding. Training has its own version and seat witness.
+        return hash('sha256', json_encode($order->origin === 'training' ? ['automatic_training_checkout_execution_v1', ...$facts, $execution->training_seat_digest] : ['automatic_checkout_execution_v1', ...$facts], JSON_THROW_ON_ERROR));
     }
 
     public function find(AcceptedOrderSnapshot $order, int $id): ?AutomaticCheckoutExecution
     {
         $execution = AutomaticCheckoutExecution::query()->where('organization_id', $order->organizationId)->whereKey($id)->first();
-        if ($execution === null || $order->origin !== 'digital' || $execution->order_id !== $order->orderId || $execution->order_line_id !== $order->lineId
+        if ($execution === null || ! OrderIncomeScope::supportsAutomatic($order) || $execution->purpose !== $order->origin
+            || ($order->origin === 'digital' && $execution->training_seat_digest !== null)
+            || ($order->origin === 'training' && ($execution->training_seat_digest === null || preg_match('/\A[a-f0-9]{64}\z/', $execution->training_seat_digest) !== 1))
+            || $execution->order_id !== $order->orderId || $execution->order_line_id !== $order->lineId
             || $execution->seller_id !== $order->sellerId || $execution->account_id !== $order->accountId
             || ! hash_equals($execution->binding, self::binding($execution, $order))) {
             return null;

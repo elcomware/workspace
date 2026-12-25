@@ -34,7 +34,7 @@ final class OrderInvoiceEvidence
     /** @return list<string>|null */
     private function bindings(AcceptedOrderSnapshot $order, Invoice $invoice): ?array
     {
-        if (! in_array($order->origin, ['fixed_request', 'digital'], true) || DB::getDriverName() !== 'pgsql' || $invoice->organization_id !== $order->organizationId
+        if (! in_array($order->origin, ['fixed_request', 'digital', 'training'], true) || DB::getDriverName() !== 'pgsql' || $invoice->organization_id !== $order->organizationId
             || $invoice->legal_entity_id !== $order->sellerId || $invoice->account_id !== $order->accountId
             || $invoice->currency !== $order->currency || $invoice->issued_on->toDateString() < $order->buyerAcceptedOn
             || ! in_array($invoice->status, ['issued', 'partially_paid', 'paid'], true) || str_starts_with($invoice->reference, 'DRAFT-')
@@ -128,8 +128,13 @@ final class OrderInvoiceEvidence
             ];
         }
 
+        if ($order->origin === 'training' && ($execution === null || $execution->purpose !== 'training')) {
+            return null;
+        }
         if ($execution !== null) {
-            return [hash('sha256', json_encode([['version' => 'order_invoice_automatic_v1', 'execution' => $execution->id, 'execution_binding' => $execution->binding, 'commercial' => $commercial], ...$financial], JSON_THROW_ON_ERROR))];
+            $version = $order->origin === 'training' ? 'order_invoice_automatic_training_v1' : 'order_invoice_automatic_v1';
+
+            return [hash('sha256', json_encode([['version' => $version, 'execution' => $execution->id, 'execution_binding' => $execution->binding, 'commercial' => $commercial], ...$financial], JSON_THROW_ON_ERROR))];
         }
 
         // A digital origin must never be interchangeable with the legacy staff-recorded order.
