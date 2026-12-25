@@ -17,9 +17,9 @@ final class ContactWorkbenchData
         $query = Account::query()->where('organization_id', $orgId);
         if ($search !== '') {
             $like = '%'.strtr(mb_strtolower($search), ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
-            $query->whereRaw("lower(name) like ? escape '!'", [$like]);
+            $query->where(fn ($searchQuery) => $searchQuery->whereRaw("lower(name) like ? escape '!'", [$like])->orWhereRaw("lower(coalesce(short_code, '')) like ? escape '!'", [$like]));
         }
-        $result = $query->orderBy('name')->orderBy('id')->simplePaginate(self::LIMIT, ['id', 'name', 'kind', 'status'], 'page', $page);
+        $result = $query->orderBy('name')->orderBy('id')->simplePaginate(self::LIMIT, ['id', 'name', 'kind', 'status', 'short_code'], 'page', $page);
 
         return [
             'accounts' => $result->getCollection()->map(static fn (Account $account): array => [
@@ -27,6 +27,7 @@ final class ContactWorkbenchData
                 'name' => $account->name,
                 'kind' => $account->kind,
                 'status' => $account->status,
+                'short_code' => $account->short_code,
             ])->values()->all(),
             'page' => $result->currentPage(),
             'more' => $result->hasMorePages(),
@@ -49,7 +50,7 @@ final class ContactWorkbenchData
                 $contactId = $id;
                 break;
             case 'e':
-                $enquiry = Enquiry::query()->where('organization_id', $orgId)->findOrFail($id);
+                $enquiry = Enquiry::query()->where('organization_id', $orgId)->whereIn('status', ['new', 'lost'])->whereDoesntHave('opportunity')->findOrFail($id);
                 $contactId = $enquiry->contact_id;
                 $lead = self::enquiryRow($enquiry);
                 break;
@@ -64,7 +65,7 @@ final class ContactWorkbenchData
         $contact = $contactId === null ? null : Contact::query()->where('organization_id', $orgId)
             ->when($accountId !== null, fn ($query) => $query->where('account_id', $accountId))->findOrFail($contactId);
         $accountId ??= $contact?->account_id;
-        $account = $accountId === null ? null : Account::query()->where('organization_id', $orgId)->with('owner.user')->findOrFail($accountId);
+        $account = $accountId === null ? null : Account::query()->where('organization_id', $orgId)->with(['owner' => fn ($query) => $query->where('organization_id', $orgId)->with('user')])->findOrFail($accountId);
         $people = [];
         $peopleCount = 0;
         $enquiries = ['rows' => [], 'count' => 0];

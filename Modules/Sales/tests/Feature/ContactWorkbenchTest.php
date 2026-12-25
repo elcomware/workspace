@@ -1,6 +1,7 @@
 <?php
 
 use App\Contracts\Access\OrganizationProvisioning;
+use App\Models\Membership;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Sales\Models\Account;
@@ -9,8 +10,10 @@ use Modules\Sales\Models\Enquiry;
 use Tests\TestCase;
 
 use function Pest\Laravel\actingAs;
+use function Pest\Laravel\get;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\post;
+use function Pest\Laravel\postJson;
 
 uses(TestCase::class, RefreshDatabase::class);
 
@@ -42,8 +45,16 @@ it('returns a bounded account choice and scoped contact and account profiles wit
     getJson($base.'/profile/e'.$enquiry->id)->assertOk()->assertJsonPath('contact', null)->assertJsonPath('account', null)
         ->assertJsonPath('lead.id', 'e'.$enquiry->id);
     getJson($base.'/profile/c'.$foreignPerson->id)->assertNotFound();
+    get('/work/desk/sales?view=contacts&open=c'.$person->id)->assertInertia(fn ($page) => $page->has('accounts', 0));
+    postJson('/work/desk/sales/duplicate-advisory', ['contacts' => ['person@example.test']])->assertOk()->assertExactJson(['matches' => [0]]);
     getJson($base.'/profile/a'.$foreign->id)->assertNotFound();
     getJson('/work/other-desk/sales/directory/accounts')->assertNotFound();
+    $reader = User::factory()->create();
+    Membership::create(['organization_id' => $org->id, 'user_id' => $reader->id, 'status' => 'active']);
+    actingAs($reader);
+    getJson($base.'/profile/c'.$person->id)->assertOk();
+    post('/work/desk/sales/contacts', ['name' => 'Not permitted', 'account_id' => $account->id])->assertForbidden();
+    post('/work/desk/sales/accounts', ['name' => 'Not permitted', 'kind' => 'client', 'status' => 'active'])->assertForbidden();
     actingAs($otherUser);
     getJson($base.'/profile/c'.$person->id)->assertNotFound();
 });

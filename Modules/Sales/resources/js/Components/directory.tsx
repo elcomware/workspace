@@ -165,7 +165,7 @@ type DirectoryProps = {
     };
 };
 
-async function duplicateAdvisory(
+export async function duplicateAdvisory(
     base: string,
     contacts: string[],
     signal: AbortSignal,
@@ -204,7 +204,7 @@ async function duplicateAdvisory(
     return result.matches;
 }
 
-function ImportProspects({
+export function ImportProspects({
     c,
     close,
     done,
