@@ -7,6 +7,7 @@ use App\Contracts\Commerce\BuyerCheckout;
 use App\Contracts\Commerce\ProviderCaptureCompletion;
 use App\Contracts\Commerce\VerifiedProviderCaptures;
 use App\Contracts\Finance\BillingLedger;
+use App\Contracts\Finance\BuyerPaymentReceipt;
 use App\Contracts\Finance\ClientInvoices;
 use App\Contracts\Finance\EntityMonetaryEvidence;
 use App\Contracts\Finance\OrderAccessHolds;
@@ -30,6 +31,7 @@ use Modules\Finance\Services\Contracts\ApprovedReceivingInstructions;
 use Modules\Finance\Services\Contracts\FinanceAccountingYearEvidence;
 use Modules\Finance\Services\Contracts\FinanceBillingLedger;
 use Modules\Finance\Services\Contracts\FinanceBuyerCheckout;
+use Modules\Finance\Services\Contracts\FinanceBuyerPaymentReceipt;
 use Modules\Finance\Services\Contracts\FinanceMediaSpace;
 use Modules\Finance\Services\Contracts\FinanceMonetaryEvidence;
 use Modules\Finance\Services\Contracts\FinanceOrderAccessHolds;
@@ -62,6 +64,7 @@ class FinanceServiceProvider extends ModuleServiceProvider
         OrderSettlementAuthority::class => FinanceOrderSettlementAuthority::class,
         TrainingPaymentEvidence::class => FinanceTrainingPaymentEvidence::class,
         TrainingCheckoutAvailability::class => FinanceTrainingCheckoutAvailability::class,
+        BuyerPaymentReceipt::class => FinanceBuyerPaymentReceipt::class,
         ReceivingInstructions::class => ApprovedReceivingInstructions::class,
     ];
 

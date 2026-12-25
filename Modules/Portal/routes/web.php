@@ -56,6 +56,7 @@ Route::middleware(['auth', 'verified'])->prefix('/portal/commerce')->name('porta
     Route::post('/review', [CommerceCheckoutController::class, 'accept'])->middleware('throttle:10,1,commerce-review-accept:')->block(10, 10)->name('accept');
     Route::get('/orders', [CommerceCheckoutController::class, 'orders'])->name('orders');
     Route::get('/orders/{reference}/payment', [CommercePaymentController::class, 'show'])->where('reference', '[A-Za-z0-9_-]{1,80}')->middleware('throttle:30,1,commerce-payment-show:')->name('payment.show');
+    Route::get('/orders/{reference}/payment/receipt', [CommercePaymentController::class, 'receipt'])->where('reference', '[A-Za-z0-9_-]{1,80}')->middleware('throttle:15,1,commerce-payment-receipt:')->name('payment.receipt');
     Route::post('/orders/{reference}/payment/start', [CommercePaymentController::class, 'start'])->where('reference', '[A-Za-z0-9_-]{1,80}')->middleware('throttle:5,1,commerce-payment-start:')->block(10, 10)->name('payment.start');
     Route::post('/orders/{reference}/payment/continue', [CommercePaymentController::class, 'continue'])->where('reference', '[A-Za-z0-9_-]{1,80}')->middleware('throttle:10,1,commerce-payment-continue:')->block(10, 10)->name('payment.continue');
     Route::post('/orders/{reference}/payment/refresh', [CommercePaymentController::class, 'refresh'])->where('reference', '[A-Za-z0-9_-]{1,80}')->middleware('throttle:5,1,commerce-payment-refresh:')->block(10, 10)->name('payment.refresh');

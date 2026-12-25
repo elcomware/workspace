@@ -8,6 +8,11 @@ use App\Models\User;
 
 final class NullTrainingCheckoutPortal implements TrainingCheckoutPortal
 {
+    public function details(Organization $organization, User $buyer, int $orderId): ?array
+    {
+        return null;
+    }
+
     public function available(Organization $organization, User $buyer, string $key): bool
     {
         return false;

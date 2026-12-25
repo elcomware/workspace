@@ -9,11 +9,39 @@ use App\Contracts\Sales\TrainingOrderAcceptance;
 use App\Contracts\Sales\TrainingOrderReservation;
 use App\Models\Organization;
 use App\Models\User;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 final readonly class TrainingCheckoutPortalDirectory implements TrainingCheckoutPortal
 {
-    public function __construct(private TrainingCheckoutConsents $consents, private TrainingCheckoutAvailability $finance, private TrainingOrderAcceptance $orders) {}
+    public function __construct(private TrainingCheckoutConsents $consents, private TrainingCheckoutAvailability $finance, private TrainingOrderAcceptance $orders, private LearnerAccess $access) {}
+
+    public function details(Organization $organization, User $buyer, int $orderId): ?array
+    {
+        if (DB::getDriverName() !== 'pgsql' || Auth::guard('web')->id() !== $buyer->id) {
+            return null;
+        }
+
+        return DB::transaction(function () use ($organization, $buyer, $orderId): ?array {
+            $consent = $this->consents->consumed($organization, $buyer, $orderId);
+            if ($consent === null) {
+                return null;
+            }
+            $seat = DB::table('learning_paid_seats as s')->join('learning_offerings as o', fn ($join) => $join->on('s.organization_id', 'o.organization_id')->on('s.offering_id', 'o.id'))
+                ->where('s.organization_id', $organization->id)->where('s.order_id', $orderId)->where('s.buyer_user_id', $buyer->id)->where('s.offering_id', $consent->offeringId)
+                ->where('s.policy_id', $consent->paidPolicyId)->first(['s.state', 's.expires_at', 's.participant_fingerprint', 's.participant_user_id', 's.grant_id', 'o.public_key']);
+            if ($seat === null || ! hash_equals($consent->participantFingerprint, $seat->participant_fingerprint)) {
+                return null;
+            }
+            $self = hash_equals($consent->buyerFingerprint, $consent->participantFingerprint);
+            $grant = $self && $seat->state === 'claimed' && $seat->participant_user_id === $buyer->id && $seat->grant_id !== null
+                ? $this->access->active($buyer, (int) $seat->grant_id) : null;
+            $state = $seat->state === 'held' && Carbon::parse($seat->expires_at) <= now() ? 'expired' : $seat->state;
+
+            return ['state' => $state, 'self' => $self, 'key' => $seat->public_key, 'grantId' => $grant?->id];
+        });
+    }
 
     public function available(Organization $organization, User $buyer, string $key): bool
     {
