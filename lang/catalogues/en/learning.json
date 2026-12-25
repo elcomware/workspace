@@ -1,0 +1,18 @@
+{
+    "A newer release exists. Reload before publishing.": "A newer release exists. Reload before publishing.",
+    "Add at least one lesson in a valid curriculum before publishing.": "Add at least one lesson in a valid curriculum before publishing.",
+    "Choose a programme or course and its reviewed languages.": "Choose a programme or course and its reviewed languages.",
+    "Choose a valid content language.": "Choose a valid content language.",
+    "Enter a title and notes within the allowed length.": "Enter a title and notes within the allowed length.",
+    "Every selected language needs reviewed, current content.": "Every selected language needs reviewed, current content.",
+    "Review all source content before publishing.": "Review all source content before publishing.",
+    "Save the source language first.": "Save the source language first.",
+    "Save the translation against the current source before review.": "Save the translation against the current source before review.",
+    "This curriculum item is not available.": "This curriculum item is not available.",
+    "This item cannot be added at that level.": "This item cannot be added at that level.",
+    "This item has reached its language limit.": "This item has reached its language limit.",
+    "This level has reached its item limit.": "This level has reached its item limit.",
+    "This release exceeds the content limit.": "This release exceeds the content limit.",
+    "This release exceeds the curriculum item limit.": "This release exceeds the curriculum item limit.",
+    "This translation has changed. Reload it before saving.": "This translation has changed. Reload it before saving."
+}

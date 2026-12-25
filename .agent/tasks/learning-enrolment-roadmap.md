@@ -1,6 +1,6 @@
 # C8 · Learning enrolment and learner portal
 
-**Status:** design proposal for review only. This expands C8 in [commerce-roadmap.md](commerce-roadmap.md), not the current commerce implementation. Do not build an LMS, activate a payment method, create a live course, send email, or show an operational enrolment widget from this document alone.
+**Status:** native Learning implementation approved by the owner on 25 December 2026. The [native implementation plan](learning-native-implementation.md) supersedes this document’s earlier deferral of course authoring, delivery and assessment; the original registration, settlement, privacy and eligibility boundaries below remain applicable. No live payments, live course publication, real learner email or deployment is authorized by this design approval.
 
 **Goal:** Elcomware can offer live and self-paced training as genuine published products or services. Every learner gets the right access, actual learning records and their own documents, without being made an employee, staff user, or project administrator. The learning delivery system may be built later or connected to an external LMS; the commercial order, verified settlement, enrolment and portal entitlement must remain independent of that choice.
 

@@ -1,0 +1,98 @@
+<?php
+
+use App\Models\Membership;
+use App\Models\Organization;
+use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
+use Modules\Access\Actions\BootstrapOrganization;
+use Modules\Learning\Actions\CreateCurriculumNode;
+use Modules\Learning\Actions\PublishCurriculumRelease;
+use Modules\Learning\Actions\ReviewCurriculumTranslation;
+use Modules\Learning\Actions\SaveCurriculumTranslation;
+use Tests\TestCase;
+
+uses(TestCase::class, RefreshDatabase::class);
+
+/** @return array{Organization, Membership} */
+function learningFixture(string $slug): array
+{
+    $owner = User::factory()->create();
+    $org = app(BootstrapOrganization::class)->handle($owner, 'Synthetic learning', $slug);
+    $actor = Membership::query()->where('organization_id', $org->id)->where('user_id', $owner->id)->firstOrFail();
+
+    return [$org, $actor];
+}
+
+it('installs the curriculum tables without installing a second account system', function (): void {
+    expect(Schema::hasTable('learning_curriculum_nodes'))->toBeTrue()
+        ->and(Schema::hasTable('learning_curriculum_translations'))->toBeTrue()
+        ->and(Schema::hasTable('learning_curriculum_releases'))->toBeTrue();
+});
+
+it('shares a stable curriculum node across authored locales and freezes reviewed releases', function (): void {
+    [$org, $actor] = learningFixture('learning-versions');
+    $create = app(CreateCurriculumNode::class);
+    $save = app(SaveCurriculumTranslation::class);
+    $review = app(ReviewCurriculumTranslation::class);
+    $publish = app(PublishCurriculumRelease::class);
+    $programme = $create->handle($org, $actor, null, 'programme', 'en');
+    $course = $create->handle($org, $actor, $programme->id, 'course', 'en');
+    $module = $create->handle($org, $actor, $course->id, 'module', 'en');
+    $unit = $create->handle($org, $actor, $module->id, 'unit', 'en');
+    $lesson = $create->handle($org, $actor, $unit->id, 'lesson', 'en');
+    foreach ([$programme, $course, $module, $unit, $lesson] as $node) {
+        $en = $save->handle($org, $actor, $node->id, 'en', 0, 'Original '.$node->kind, 'Learning notes');
+        $review->handle($org, $actor, $node->id, 'en', $en->revision);
+        $fr = $save->handle($org, $actor, $node->id, 'fr', 0, 'Version française '.$node->kind, 'Notes');
+        $review->handle($org, $actor, $node->id, 'fr', $fr->revision);
+    }
+    $release = $publish->handle($org, $actor, $programme->id, ['en', 'fr'], 0);
+    $snapshot = $release->snapshot;
+    expect(count($snapshot))->toBe(5)
+        ->and($snapshot[4]['id'])->toBe($lesson->id)
+        ->and($snapshot[4]['translations']['fr']['title'])->toBe('Version française lesson')
+        ->and($release->revision)->toBe(1);
+    $save->handle($org, $actor, $lesson->id, 'en', 1, 'Revised source', 'Updated notes');
+    expect($release->fresh()->snapshot)->toBe($snapshot)
+        ->and(DB::table('learning_curriculum_nodes')->where('organization_id', $org->id)->count())->toBe(5)
+        ->and(DB::table('learning_curriculum_translations')->where('node_id', $lesson->id)->where('locale', 'fr')->value('state'))->toBe('needs_review');
+    expect(fn () => $publish->handle($org, $actor, $programme->id, ['en', 'fr'], 1))->toThrow(ValidationException::class);
+    expect(fn () => $save->handle($org, $actor, $lesson->id, 'en', 1, 'Stale', 'Notes'))->toThrow(ValidationException::class);
+});
+
+it('refuses invalid hierarchy and foreign parent identifiers before creating a node', function (): void {
+    [$org, $actor] = learningFixture('learning-local');
+    [$foreign, $other] = learningFixture('learning-foreign');
+    $create = app(CreateCurriculumNode::class);
+    $course = $create->handle($org, $actor, null, 'course', 'en');
+    $foreignCourse = $create->handle($foreign, $other, null, 'course', 'en');
+    expect(fn () => $create->handle($org, $actor, $course->id, 'lesson', 'en'))->toThrow(ValidationException::class)
+        ->and(fn () => $create->handle($org, $actor, $foreignCourse->id, 'module', 'en'))->toThrow(ValidationException::class);
+    expect(DB::table('learning_curriculum_nodes')->where('organization_id', $org->id)->count())->toBe(1);
+});
+
+it('does not allow ordinary members or a foreign administrator to author another tenant curriculum', function (): void {
+    [$org, $actor] = learningFixture('learning-authority');
+    [$foreign, $foreignActor] = learningFixture('learning-unrelated');
+    $user = User::factory()->create();
+    $member = Membership::query()->create(['organization_id' => $org->id, 'user_id' => $user->id, 'status' => 'active']);
+    $create = app(CreateCurriculumNode::class);
+    expect(fn () => $create->handle($org, $member, null, 'course', 'en'))->toThrow(AuthorizationException::class)
+        ->and(fn () => $create->handle($org, $foreignActor, null, 'course', 'en'))->toThrow(AuthorizationException::class);
+    expect(DB::table('learning_curriculum_nodes')->count())->toBe(0);
+});
+
+it('enforces the composite tenant parent constraint in the database', function (): void {
+    [$org, $actor] = learningFixture('learning-fk-local');
+    [$foreign, $foreignActor] = learningFixture('learning-fk-foreign');
+    $root = app(CreateCurriculumNode::class)->handle($foreign, $foreignActor, null, 'course', 'en');
+    expect(fn () => DB::table('learning_curriculum_nodes')->insert([
+        'organization_id' => $org->id, 'parent_id' => $root->id, 'kind' => 'module',
+        'source_locale' => 'en', 'position' => 1, 'created_at' => now(), 'updated_at' => now(),
+    ]))->toThrow(QueryException::class);
+});
