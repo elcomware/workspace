@@ -18,6 +18,7 @@ use App\Contracts\Finance\ReceivingInstructions;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Modules\Finance\Console\ApplyChart;
+use Modules\Finance\Console\RecheckHostedCheckouts;
 use Modules\Finance\Console\ReconcileProviderCaptureCompletion;
 use Modules\Finance\Models\Invoice;
 use Modules\Finance\Models\Voucher;
@@ -56,7 +57,7 @@ class FinanceServiceProvider extends ModuleServiceProvider
     ];
 
     /** @var array<int, class-string> */
-    protected array $commands = [ApplyChart::class, ReconcileProviderCaptureCompletion::class];
+    protected array $commands = [ApplyChart::class, RecheckHostedCheckouts::class, ReconcileProviderCaptureCompletion::class];
 
     protected string $name = 'Finance';
 
@@ -81,6 +82,9 @@ class FinanceServiceProvider extends ModuleServiceProvider
 
         $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
             $schedule->command('finance:reconcile-provider-captures')->everyFiveMinutes()->withoutOverlapping();
+            $schedule->command('finance:recheck-hosted-checkouts')->everyMinute()->withoutOverlapping()
+                ->when(static fn (): bool => config('finance-hosted-checkout.confirmation_enabled') === true
+                    && config('finance-hosted-checkout.reconciliation_enabled') === true);
         });
 
         // Polymorphic aliases for this module's records (media attachments point at them).

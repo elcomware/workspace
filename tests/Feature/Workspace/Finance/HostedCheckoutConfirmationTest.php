@@ -14,9 +14,15 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Modules\Finance\Actions\ConfirmHostedCheckout;
 use Modules\Finance\Actions\DispatchHostedCheckout;
 use Modules\Finance\Actions\PrepareHostedCheckoutRelease;
+use Modules\Finance\Actions\ProcessHostedCheckoutCapture;
+use Modules\Finance\Actions\QueueProviderCheckoutConfirmation;
+use Modules\Finance\Actions\RecheckHostedCheckout;
+use Modules\Finance\Jobs\CompleteHostedCheckoutCapture;
+use Modules\Finance\Jobs\ConfirmHostedCheckoutJob;
 use Modules\Finance\Models\HostedCheckoutCaptureObservation;
 use Modules\Finance\Services\CheckoutReadinessState;
 use Tests\Support\Commerce\HostedCheckoutFileFixture;
@@ -188,6 +194,123 @@ final class HostedCheckoutConfirmationTest extends TestCase
         expect(app(VerifiedProviderCaptures::class)->find($org->id, $observation->id))->not->toBeNull();
         expect(DB::table('audit_events')->where('action', 'finance.checkout.capture_observed')->count())->toBe(1);
         $this->assertDatabaseCount('payments', 0);
+        Http::assertNothingSent();
+    }
+
+    public function test_scoped_notification_only_queues_authoritative_confirmation_and_never_trusts_payload(): void
+    {
+        [$org, $reservation, $identity] = $this->fixedSessionFixture('notification-recheck');
+        Queue::fake();
+        $payload = ['status' => 'completed', 'amount' => 1];
+        $reader = $this->mock(HostedCheckout::class, function ($mock) use ($payload, $identity): void {
+            $mock->shouldReceive('notificationIdentity')->with($payload)->once()->andReturn($identity);
+            $mock->shouldReceive('notificationIdentity')->with(['unknown' => true])->once()->andReturnNull();
+            $mock->shouldNotReceive('create', 'confirm', 'confirmEvidence');
+        });
+        $this->mock(HostedCheckoutResolver::class, function ($mock) use ($reader): void {
+            $mock->shouldReceive('forProvider')->with('synthetic-provider')->twice()->andReturn($reader);
+            $mock->shouldNotReceive('selected');
+        });
+        $trigger = app(QueueProviderCheckoutConfirmation::class);
+        expect($trigger->handle('synthetic-provider', $payload))->toBeFalse();
+        config(['finance-hosted-checkout.confirmation_enabled' => true]);
+        expect($trigger->handle('synthetic-provider', ['unknown' => true]))->toBeFalse();
+        expect($trigger->handle('synthetic-provider', $payload))->toBeTrue();
+        Queue::assertPushed(ConfirmHostedCheckoutJob::class, fn ($job) => $job->organizationId === $org->id && $job->reservationId === $reservation->id);
+        $this->assertDatabaseCount('hosted_checkout_capture_observations', 0);
+        Http::assertNothingSent();
+    }
+
+    public function test_durable_pending_recheck_is_bounded_and_cooldown_is_shared_by_queue_sources(): void
+    {
+        [$org, $reservation, $identity] = $this->fixedSessionFixture('durable-recheck');
+        Queue::fake();
+        config(['finance-hosted-checkout.confirmation_enabled' => true]);
+        $reader = $this->mock(HostedCheckout::class, function ($mock) use ($identity, $reservation): void {
+            $mock->shouldReceive('confirmEvidence')->twice()->andReturn(
+                new CheckoutConfirmation(CheckoutStatus::Pending, $identity, $reservation->reference, $reservation->amount_minor, 'XOF', null, null, null),
+                new CheckoutConfirmation(CheckoutStatus::Completed, $identity, $reservation->reference, $reservation->amount_minor, 'XOF', 'session_full_capture', null, null),
+            );
+            $mock->shouldNotReceive('create', 'confirm', 'notificationIdentity');
+        });
+        $this->mock(HostedCheckoutResolver::class, function ($mock) use ($reader): void {
+            $mock->shouldReceive('forProvider')->with('synthetic-provider')->twice()->andReturn($reader);
+            $mock->shouldNotReceive('selected');
+        });
+        $action = app(RecheckHostedCheckout::class);
+        $this->artisan('finance:recheck-hosted-checkouts')->assertSuccessful();
+        Queue::assertNothingPushed();
+        config(['finance-hosted-checkout.reconciliation_enabled' => true]);
+        $this->artisan('finance:recheck-hosted-checkouts', ['--limit' => 1])->assertSuccessful();
+        Queue::assertPushed(ConfirmHostedCheckoutJob::class, fn ($job) => $job->automatic && $job->organizationId === $org->id);
+        (new ConfirmHostedCheckoutJob($org->id, $reservation->id, true))->handle($action);
+        $this->assertDatabaseHas('hosted_checkout_rechecks', ['organization_id' => $org->id, 'reservation_id' => $reservation->id, 'attempts' => 1, 'last_status' => 'pending']);
+        (new ConfirmHostedCheckoutJob($org->id, $reservation->id))->handle($action);
+        (new ConfirmHostedCheckoutJob($org->id + 99999, $reservation->id))->handle($action);
+        $this->travel(2)->minutes();
+        (new ConfirmHostedCheckoutJob($org->id, $reservation->id, true))->handle($action);
+        $this->assertDatabaseHas('hosted_checkout_rechecks', ['organization_id' => $org->id, 'reservation_id' => $reservation->id, 'attempts' => 2, 'last_status' => 'completed', 'next_check_at' => null]);
+        (new ConfirmHostedCheckoutJob($org->id, $reservation->id))->handle($action);
+        $this->assertDatabaseCount('hosted_checkout_capture_observations', 1);
+        $this->assertDatabaseCount('payments', 0);
+        Http::assertNothingSent();
+    }
+
+    public function test_unavailable_vault_has_durable_backoff_and_stops_automatic_checks(): void
+    {
+        [$org, $reservation] = $this->fixedSessionFixture('unavailable-recheck');
+        config(['finance-hosted-checkout.confirmation_enabled' => true, 'finance-hosted-checkout.reconciliation_enabled' => true, 'finance-hosted-checkout.lookup_key' => null]);
+        $this->mock(HostedCheckoutResolver::class, fn ($mock) => $mock->shouldNotReceive('selected', 'forProvider'));
+        $action = app(RecheckHostedCheckout::class);
+        for ($i = 0; $i < 10; $i++) {
+            $action->handle($org->id, $reservation->id, true);
+            $this->travel(2)->hours();
+        }
+        $this->assertDatabaseHas('hosted_checkout_rechecks', ['organization_id' => $org->id, 'reservation_id' => $reservation->id, 'attempts' => 8, 'last_status' => 'unavailable', 'next_check_at' => null]);
+        Queue::fake();
+        $this->artisan('finance:recheck-hosted-checkouts')->assertSuccessful();
+        Queue::assertNothingPushed();
+        $this->artisan('finance:recheck-hosted-checkouts', ['--limit' => 51])->assertExitCode(2);
+        $this->assertDatabaseCount('hosted_checkout_capture_observations', 0);
+        Http::assertNothingSent();
+    }
+
+    public function test_queued_authoritative_read_schedules_actual_accounting_completion_and_grant_once(): void
+    {
+        [$org, $buyer, $order, $reservation] = $this->fileFixture('recheck-to-entitlement');
+        expect(app(PrepareHostedCheckoutRelease::class)->handle($org, $buyer, $order->orderId))->toBe(CheckoutReadinessState::Ready);
+        $context = new CheckoutContext('synthetic-provider', 'synthetic-merchant', 'sandbox');
+        $identity = new CheckoutIdentity($context->provider, $context->merchant, $context->mode, 'synthetic-recheck-entitlement-token');
+        $creator = $this->mock(HostedCheckout::class, function ($mock) use ($context, $identity): void {
+            $mock->shouldReceive('contextForCurrency')->with('XOF')->andReturn($context);
+            $mock->shouldReceive('create')->once()->andReturn(new CheckoutSession($identity, 'https://checkout.example.test/session'));
+            $mock->shouldNotReceive('confirm', 'confirmEvidence', 'notificationIdentity');
+        });
+        $this->useHostedCheckout($creator);
+        $this->assertNotNull(app(DispatchHostedCheckout::class)->handle($org, $buyer, $order->orderId));
+        $reader = $this->mock(HostedCheckout::class, function ($mock) use ($identity, $reservation): void {
+            $mock->shouldReceive('confirmEvidence')->once()->andReturn(new CheckoutConfirmation(
+                CheckoutStatus::Completed, $identity, $reservation->reference, $reservation->amount_minor, 'XOF', 'session_full_capture', null, null,
+            ));
+            $mock->shouldNotReceive('create', 'confirm', 'notificationIdentity');
+        });
+        $this->mock(HostedCheckoutResolver::class, function ($mock) use ($reader): void {
+            $mock->shouldReceive('forProvider')->with('synthetic-provider')->once()->andReturn($reader);
+            $mock->shouldNotReceive('selected');
+        });
+        config(['finance-hosted-checkout.confirmation_enabled' => true, 'finance-provider-capture.automatic_finalize' => true]);
+        Queue::fake();
+        $job = new ConfirmHostedCheckoutJob($org->id, $reservation->id);
+        $job->handle(app(RecheckHostedCheckout::class));
+        $job->handle(app(RecheckHostedCheckout::class));
+        Queue::assertPushed(CompleteHostedCheckoutCapture::class, 1);
+        $completion = new CompleteHostedCheckoutCapture($org->id, $reservation->id);
+        $completion->handle(app(ProcessHostedCheckoutCapture::class));
+        $completion->handle(app(ProcessHostedCheckoutCapture::class));
+        $this->assertDatabaseCount('hosted_checkout_capture_observations', 1);
+        $this->assertDatabaseCount('provider_capture_postings', 1);
+        $this->assertDatabaseCount('payments', 1);
+        $this->assertDatabaseCount('commerce_entitlement_grants', 1);
         Http::assertNothingSent();
     }
 

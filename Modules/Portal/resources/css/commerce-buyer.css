@@ -444,3 +444,51 @@
         grid-template-columns: auto minmax(0, 1fr) auto;
     }
 }
+
+.buyer-generation-phase {
+    font-size: var(--fs-sm);
+    color: var(--quiet);
+}
+
+.buyer-generation-form,
+.buyer-generation-fields {
+    display: grid;
+    gap: 0.65rem;
+    min-width: 0;
+}
+
+.buyer-generation-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.buyer-generation-fields label {
+    display: grid;
+    gap: 0.25rem;
+    color: var(--ink);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+}
+
+.buyer-generation-note {
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+}
+
+.buyer-generation-form > .v-button {
+    justify-self: start;
+}
+
+@media (max-width: 780px) {
+    .buyer-generation-list a {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    .buyer-generation-phase {
+        grid-column: 2;
+        grid-row: 2;
+    }
+
+    .buyer-generation-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

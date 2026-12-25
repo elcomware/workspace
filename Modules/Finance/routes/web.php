@@ -49,6 +49,11 @@ Route::middleware(['auth', 'verified', 'org.member'])
         Route::post('/order-disputes/{case}/release', [OrderDisputeReviewController::class, 'releaseStore'])->whereNumber('case')->name('order-disputes.release.store');
         Route::get('/order-disputes/releases/{release}/review', [OrderDisputeReviewController::class, 'releaseReview'])->whereNumber('release')->name('order-disputes.release.review');
         Route::post('/order-disputes/releases/{release}/decision', [OrderDisputeReviewController::class, 'releaseDecide'])->whereNumber('release')->name('order-disputes.release.decide');
+        Route::get('/order-disputes/{case}/refund/options', [OrderDisputeReviewController::class, 'refundOptions'])->whereNumber('case')->block(10, 10)->name('order-disputes.refund.options');
+        Route::post('/order-disputes/{case}/refund/quote', [OrderDisputeReviewController::class, 'refundQuote'])->whereNumber('case')->block(10, 10)->name('order-disputes.refund.quote');
+        Route::post('/order-disputes/{case}/refund', [OrderDisputeReviewController::class, 'refundStore'])->whereNumber('case')->block(10, 10)->name('order-disputes.refund.store');
+        Route::get('/order-disputes/refunds/{reservation}/review', [OrderDisputeReviewController::class, 'refundReview'])->whereNumber('reservation')->block(10, 10)->name('order-disputes.refund.review');
+        Route::post('/order-disputes/refunds/{reservation}/decision', [OrderDisputeReviewController::class, 'refundDecide'])->whereNumber('reservation')->block(10, 10)->name('order-disputes.refund.decide');
         Route::prefix('provider-clearing')->middleware(EnsureFinanceRead::class)->name('provider-clearing.')->group(function (): void {
             Route::get('/', [ProviderClearingController::class, 'index'])->name('index');
             Route::get('/options', [ProviderClearingController::class, 'options'])->name('options');

@@ -13,6 +13,7 @@ import {
     ReceiptText,
     ShoppingBag,
     Download,
+    FilePenLine,
     Check,
 } from 'lucide-react';
 import { WorkspaceShell } from '@/components/workspace/workspace-shell';
@@ -142,6 +143,13 @@ export function ClientShell({
                     label: t('Downloads'),
                     icon: Download,
                     href: '/portal/commerce/downloads',
+                    ownHeading: true,
+                },
+                {
+                    key: 'commerce-generations',
+                    label: t('Documents'),
+                    icon: FilePenLine,
+                    href: '/portal/commerce/generations',
                     ownHeading: true,
                 },
             ],

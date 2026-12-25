@@ -13,9 +13,9 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Modules\Documents\Console\PurgeSignaturePayloads;
 use Modules\Documents\Models\DocumentVersion;
-use Modules\Documents\Services\Commerce\SignatureOutputRenderer;
-use Modules\Documents\Services\Commerce\SignaturePayloads;
-use Modules\Documents\Services\Commerce\SignatureTemplateRegistry;
+use Modules\Documents\Services\Commerce\DocumentGenerationOutputRenderer;
+use Modules\Documents\Services\Commerce\DocumentGenerationPayloads;
+use Modules\Documents\Services\Commerce\DocumentGenerationRegistry;
 use Modules\Documents\Services\Contracts\DocumentRevisionDirectory;
 use Modules\Documents\Services\Contracts\StudioDocumentLibrary;
 use Modules\Documents\Services\Contracts\StudioLetterDrafts;
@@ -41,10 +41,10 @@ class DocumentsServiceProvider extends ModuleServiceProvider
      * @var array<class-string, class-string>
      */
     public array $bindings = [
-        DigitalCapabilities::class => SignatureTemplateRegistry::class,
-        GenerationPayloadAuthority::class => SignaturePayloads::class,
-        GenerationInputPreparation::class => SignaturePayloads::class,
-        GenerationOutputRenderer::class => SignatureOutputRenderer::class,
+        DigitalCapabilities::class => DocumentGenerationRegistry::class,
+        GenerationPayloadAuthority::class => DocumentGenerationPayloads::class,
+        GenerationInputPreparation::class => DocumentGenerationPayloads::class,
+        GenerationOutputRenderer::class => DocumentGenerationOutputRenderer::class,
         DocumentLibrary::class => StudioDocumentLibrary::class,
         DocumentRevisions::class => DocumentRevisionDirectory::class,
         LetterDrafts::class => StudioLetterDrafts::class,
