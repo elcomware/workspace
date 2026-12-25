@@ -1,0 +1,149 @@
+.sales-order-workspace,
+.sales-order-main,
+.sales-order-fields {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+    align-content: start;
+}
+.sales-order-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 10px;
+    min-width: 0;
+    align-items: start;
+}
+.sales-order-counts {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+}
+.sales-order-count {
+    padding: 9px;
+    gap: 4px;
+    align-items: start;
+}
+.sales-order-count > strong {
+    font-size: var(--fs-2xl);
+    font-weight: 650;
+}
+.sales-order-panel {
+    padding: 10px;
+    min-width: 0;
+}
+.sales-order-heading,
+.sales-order-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.sales-order-actions {
+    justify-content: flex-end;
+}
+.sales-order-status {
+    color: var(--quiet);
+    background: var(--chip);
+    border-radius: var(--r-xs);
+    display: inline-flex;
+    padding: 2px 6px;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+}
+.sales-order-status[data-status='requested'] {
+    color: var(--warning);
+}
+.sales-order-status[data-status='confirmed'],
+.sales-order-status[data-status='accepted'] {
+    color: var(--success);
+}
+.sales-order-status[data-status='cancelled'] {
+    color: var(--danger);
+}
+.sales-order-link {
+    color: var(--ink);
+    background: none;
+    border: 0;
+    cursor: pointer;
+    font: inherit;
+    text-align: start;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.sales-order-link[aria-pressed='true'] {
+    font-weight: 650;
+}
+.sales-order-fields label {
+    display: grid;
+    gap: 4px;
+}
+.sales-order-fields input,
+.sales-order-fields textarea {
+    min-width: 0;
+    width: 100%;
+    box-shadow: var(--cut-well);
+    border: 1px solid var(--rule);
+    color: var(--ink);
+    background: var(--surface);
+    border-radius: var(--r-xs);
+    padding: 6px 8px;
+    font: inherit;
+}
+.sales-order-fields input:focus-visible,
+.sales-order-fields textarea:focus-visible {
+    outline: 2px solid var(--quiet);
+    outline-offset: -2px;
+}
+.sales-order-values {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+}
+.sales-order-values > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+}
+.sales-order-values dd {
+    margin: 0;
+    text-align: end;
+    overflow-wrap: anywhere;
+}
+.sales-order-values dt {
+    color: var(--quiet);
+}
+.sales-order-total {
+    padding-block: 5px;
+    border-block-start: 1px solid var(--rule);
+    font-weight: 650;
+}
+.sales-order-text {
+    padding-block: 6px;
+    border-block-start: 1px solid var(--rule);
+}
+.sales-order-text p,
+.sales-order-text small {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+@media (max-width: 1000px) {
+    .sales-order-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (max-width: 560px) {
+    .sales-order-counts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.sales-order-status,
+.sales-order-link,
+.sales-order-workspace [data-column='total'] {
+    white-space: nowrap;
+    overflow-wrap: normal;
+}
+.sales-order-workspace [data-column='reference'] {
+    min-width: 120px;
+}

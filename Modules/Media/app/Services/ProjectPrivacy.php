@@ -8,6 +8,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\Media\Models\MediaFolder;
 use Modules\Media\Models\MediaItem;
 use Modules\Media\Models\MediaLibrary;
+use Modules\Media\Services\DigitalReleases\PrivateReleaseEligibility;
 
 final class ProjectPrivacy
 {
@@ -32,6 +33,9 @@ final class ProjectPrivacy
 
     public static function ensureShareable(MediaLibrary $library, MediaItem $item): void
     {
+        if ($library->code === PrivateReleaseEligibility::SPACE) {
+            throw ValidationException::withMessages(['item' => __('media-release.private_share')]);
+        }
         if ($library->scope_type === 'project' && self::restricted($library, $library->folders()->findOrFail($item->folder_id))) {
             throw ValidationException::withMessages(['item' => 'Files in Internal cannot be shared.']);
         }
