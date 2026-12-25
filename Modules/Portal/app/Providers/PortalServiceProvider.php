@@ -4,13 +4,22 @@ namespace Modules\Portal\Providers;
 
 use App\Contracts\Commerce\BuyerOrderAccess;
 use App\Contracts\Commerce\DigitalEntitlementIssuance;
+use App\Contracts\Commerce\GeneratedOutputAccess;
+use App\Contracts\Commerce\GenerationDispatch;
+use App\Contracts\Commerce\GenerationExecutionAuthority;
 use App\Contracts\Commerce\PrivateDigitalDeliveryAuthority;
 use App\Contracts\Commerce\VerifiedCommerceIntents;
 use App\Contracts\Portal\ClientLanding;
 use App\Contracts\Portal\PortalGrants;
+use Illuminate\Console\Scheduling\Schedule;
 use Modules\Portal\Console\ClearExpiredGuestProof;
+use Modules\Portal\Console\MarkStaleGenerationAttempts;
+use Modules\Portal\Console\PurgeGeneratedOutputs;
+use Modules\Portal\Services\Commerce\CurrentGeneratedOutput;
+use Modules\Portal\Services\Commerce\CurrentGenerationExecution;
 use Modules\Portal\Services\Commerce\CurrentPrivateDigitalDelivery;
 use Modules\Portal\Services\Commerce\IssueCommerceEntitlement;
+use Modules\Portal\Services\Commerce\VerifiedGenerationDispatch;
 use Modules\Portal\Services\CommerceIntents;
 use Modules\Portal\Services\Contracts\ActiveLanding;
 use Modules\Portal\Services\Contracts\CommerceBuyerDirectory;
@@ -24,7 +33,7 @@ class PortalServiceProvider extends ModuleServiceProvider
     protected string $nameLower = 'portal';
 
     /** @var string[] */
-    protected array $commands = [ClearExpiredGuestProof::class];
+    protected array $commands = [ClearExpiredGuestProof::class, PurgeGeneratedOutputs::class, MarkStaleGenerationAttempts::class];
 
     /** @var string[] */
     protected array $providers = [
@@ -35,9 +44,21 @@ class PortalServiceProvider extends ModuleServiceProvider
     public array $bindings = [
         BuyerOrderAccess::class => CommerceBuyerDirectory::class,
         DigitalEntitlementIssuance::class => IssueCommerceEntitlement::class,
+        GenerationExecutionAuthority::class => CurrentGenerationExecution::class,
+        GenerationDispatch::class => VerifiedGenerationDispatch::class,
+        GeneratedOutputAccess::class => CurrentGeneratedOutput::class,
         PrivateDigitalDeliveryAuthority::class => CurrentPrivateDigitalDelivery::class,
         VerifiedCommerceIntents::class => CommerceIntents::class,
         ClientLanding::class => ActiveLanding::class,
         PortalGrants::class => PortalAccessGrants::class,
     ];
+
+    public function boot(): void
+    {
+        parent::boot();
+        $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
+            $schedule->command('commerce:purge-generated-outputs')->everyFifteenMinutes()->withoutOverlapping();
+            $schedule->command('commerce:mark-stale-generation-attempts')->everyFiveMinutes()->withoutOverlapping();
+        });
+    }
 }

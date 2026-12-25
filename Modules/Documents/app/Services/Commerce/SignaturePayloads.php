@@ -2,8 +2,12 @@
 
 namespace Modules\Documents\Services\Commerce;
 
+use App\Contracts\Commerce\GenerationExecutionAuthority;
+use App\Contracts\Commerce\GenerationExecutionWitness;
+use App\Contracts\Commerce\GenerationInputPreparation;
 use App\Contracts\Commerce\GenerationPayloadAuthority;
 use App\Contracts\Commerce\ValidatedGenerationPayload;
+use App\Contracts\Sales\AcceptedDigitalOrders;
 use App\Contracts\Sales\AcceptedDigitalOrderSnapshot;
 use App\Models\Organization;
 use App\Models\User;
@@ -18,11 +22,11 @@ use LogicException;
 use Modules\Documents\Models\DocumentSignaturePayload;
 
 /** Internal preparation and digest-only witness. Never dispatches, renders, grants or returns raw fields. */
-final class SignaturePayloads implements GenerationPayloadAuthority
+final class SignaturePayloads implements GenerationInputPreparation, GenerationPayloadAuthority
 {
     private const MAX_PREPARATIONS = 5;
 
-    public function __construct(private readonly SignatureOrderScope $scope, private readonly SignatureTemplateRegistry $registry, private readonly PayloadEncryption $encryption) {}
+    public function __construct(private readonly SignatureOrderScope $scope, private readonly SignatureTemplateRegistry $registry, private readonly PayloadEncryption $encryption, private readonly GenerationExecutionAuthority $executions, private readonly AcceptedDigitalOrders $orders) {}
 
     /** @param array<string,mixed> $input */
     public function prepare(Organization $organization, User $buyer, int $orderId, string $payloadId, #[\SensitiveParameter] array $input): ?ValidatedGenerationPayload
@@ -90,7 +94,45 @@ final class SignaturePayloads implements GenerationPayloadAuthority
         return $row === null ? null : $this->witness($row, $accepted, $review['review_reference']);
     }
 
+    /** Internal Documents-only current server execution read, never callable from an HTTP route.
+     * @return array{fields:SignatureFields,witness:GenerationExecutionWitness}|null
+     */
+    public function fieldsForRunningExecution(int $organizationId, int $reservationId, string $executionId): ?array
+    {
+        $execution = $this->executions->lock($organizationId, $reservationId, $executionId);
+        if ($execution === null || $execution->capabilityKey !== SignatureRenderer::KEY || $execution->capabilityVersion !== SignatureRenderer::VERSION
+            || $execution->format !== SignatureRenderer::FORMAT || ! Schema::hasTable('document_signature_payloads')) {
+            return null;
+        }
+        $accepted = $this->orders->find($organizationId, $execution->orderId);
+        $review = $this->registry->reviewed($organizationId);
+        if ($accepted === null || $review === null || $accepted->buyerUserId !== $execution->buyerUserId
+            || $accepted->order->organizationId !== $organizationId || $accepted->order->orderId !== $execution->orderId || $accepted->order->lineId !== $execution->lineId
+            || ! hash_equals($accepted->snapshotDigest, $execution->snapshotDigest) || $accepted->outputFormat !== $execution->format
+            || $accepted->capability?->key !== $execution->capabilityKey || $accepted->capability->version !== $execution->capabilityVersion) {
+            return null;
+        }
+        $row = DocumentSignaturePayload::query()->where('organization_id', $organizationId)->where('buyer_user_id', $execution->buyerUserId)
+            ->where('order_id', $execution->orderId)->where('line_id', $execution->lineId)->where('payload_id', $execution->payloadId)->lockForUpdate()->first();
+        if ($row === null || ! hash_equals($row->payload_digest, $execution->payloadDigest)) {
+            return null;
+        }
+        $fields = $this->validatedFields($row, $accepted, $review['review_reference']);
+
+        return $fields === null ? null : ['fields' => $fields, 'witness' => $execution];
+    }
+
     private function witness(DocumentSignaturePayload $row, AcceptedDigitalOrderSnapshot $accepted, string $reviewReference): ?ValidatedGenerationPayload
+    {
+        if ($this->validatedFields($row, $accepted, $reviewReference) === null) {
+            return null;
+        }
+
+        return new ValidatedGenerationPayload($row->organization_id, $accepted->buyerUserId, $row->order_id, $row->line_id, $row->payload_id,
+            SignatureRenderer::KEY, SignatureRenderer::VERSION, SignatureRenderer::FORMAT, $row->payload_digest);
+    }
+
+    private function validatedFields(DocumentSignaturePayload $row, AcceptedDigitalOrderSnapshot $accepted, string $reviewReference): ?SignatureFields
     {
         $order = $accepted->order;
         if ($row->organization_id !== $order->organizationId || $row->order_id !== $order->orderId || $row->line_id !== $order->lineId
@@ -115,8 +157,7 @@ final class SignaturePayloads implements GenerationPayloadAuthority
             return null;
         }
 
-        return new ValidatedGenerationPayload($row->organization_id, $accepted->buyerUserId, $row->order_id, $row->line_id, $row->payload_id,
-            SignatureRenderer::KEY, SignatureRenderer::VERSION, SignatureRenderer::FORMAT, $digest);
+        return $fields;
     }
 
     private static function digest(AcceptedDigitalOrderSnapshot $accepted, string $payloadId, string $reviewReference, #[\SensitiveParameter] SignatureFields $fields): ?string
