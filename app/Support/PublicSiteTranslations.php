@@ -6,6 +6,28 @@ namespace App\Support;
 final class PublicSiteTranslations
 {
     private const KEYS = [
+        'Ask a question',
+        'Back to offer',
+        'Before tax',
+        'Fixed-scope service request',
+        'I have reviewed the scope, price and terms for this request.',
+        'No payment is taken now. This is a request for review, not an accepted order.',
+        'Request received',
+        'Request this service',
+        'Review the defined scope and terms before sending a request.',
+        'Reviewed scope',
+        'Reviewed terms',
+        'Reviewed total',
+        'Send request',
+        'Tax',
+        'Tell us what you need.',
+        'Terms version',
+        'The offer has changed. Review the latest terms before sending a new request.',
+        'Valid until',
+        'We could not send your request. Please try again.',
+        'We will contact you to review your request. No payment has been taken.',
+        'Your brief',
+
         'Filter by price',
         'All prices',
         'Starting price',

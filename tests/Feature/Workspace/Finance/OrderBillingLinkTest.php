@@ -2,6 +2,7 @@
 
 use App\Contracts\Access\OrganizationProvisioning;
 use App\Contracts\Finance\OrderBilling;
+use App\Contracts\Sales\AcceptedOrderSnapshot;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -11,6 +12,7 @@ use Modules\Access\Actions\BootstrapOrganization;
 use Modules\Finance\Actions\LinkAcceptedOrderInvoice;
 use Modules\Finance\Actions\RecordInvoicePayment;
 use Modules\Finance\Actions\VerifyBankReceipt;
+use Modules\Finance\Services\OrderInvoiceEvidence;
 use Modules\Finance\Services\OrderReceiptReviews;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\Support\Commerce\OrderBillingFixture;
@@ -128,5 +130,45 @@ final class OrderBillingLinkTest extends TestCase
         expect($claim->refresh()->status)->toBe('rejected')->and(DB::table('payments')->count())->toBe(0);
         expect(app(OrderBilling::class)->find($org->id, $order->orderId)->verifiedReceived)->toBe('0.0000');
         expect(fn () => $service->submit($org, $actor, $order->orderId, $bank->id, $transaction->id, $reviewer->id, 'Synthetic payer', 'TEST-NEW'))->toThrow(ValidationException::class);
+    }
+
+    public function test_populated_fixed_order_binding_keeps_pre_origin_fingerprint_after_contract_upgrade(): void
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Exact reviewed order evidence requires PostgreSQL.');
+        }
+        [$org, $actor, $order, $invoice, $reviewer] = $this->fixture('synthetic-order-origin-upgrade');
+        $this->freezeReviewedFixture($org, $actor, $order, $invoice, $reviewer);
+        $binding = app(LinkAcceptedOrderInvoice::class)->handle($org, $actor, $order->orderId, $invoice->id);
+        $frozen = DB::table('issued_invoice_tax_snapshots')->where('invoice_id', $invoice->id)->sole();
+        $application = DB::table('draft_invoice_tax_applications')->where('id', $frozen->application_id)->sole();
+        // Reproduce the exact pre-origin DTO byte shape of persisted C3b bindings.
+        $beforeOrigin = get_object_vars($order);
+        unset($beforeOrigin['origin']);
+        $legacy = hash('sha256', json_encode([$beforeOrigin, $invoice->id, $invoice->reference, $invoice->issued_on->toDateString(),
+            $application->draft_fingerprint, $frozen->id, $application->id, json_decode((string) $application->policy_evidence, true)], JSON_THROW_ON_ERROR));
+        $digitalShape = new AcceptedOrderSnapshot(
+            $order->organizationId, $order->orderId, $order->lineId, $order->reference, $order->accountId, $order->sellerId,
+            $order->purchasePolicyId, $order->offerId, $order->offerCode, $order->publicationHash, $order->fulfilment, $order->currency,
+            $order->minorUnits, $order->net, $order->taxRate, $order->tax, $order->total, $order->taxPolicy, $order->titleEn, $order->titleFr,
+            $order->scopeEn, $order->scopeFr, $order->termsVersion, $order->termsEn, $order->termsFr, $order->acceptedAt, $order->buyerAcceptedOn, 'digital',
+        );
+        $evidence = app(OrderInvoiceEvidence::class);
+        expect($evidence->binding($order, $invoice))->toBe($legacy)
+            ->and($evidence->binding($digitalShape, $invoice))->not->toBe($legacy)
+            ->and($evidence->matches($digitalShape, $invoice, $legacy))->toBeFalse();
+        $binding->forceFill(['binding' => $legacy])->save(); // Synthetic upgrade witness, not a production rewrite.
+        expect(app(OrderBilling::class)->find($org->id, $order->orderId)?->remaining)->toBe('1126.0000');
+        expect(app(LinkAcceptedOrderInvoice::class)->handle($org, $actor, $order->orderId, $invoice->id)->binding)->toBe($legacy);
+        expect($binding->refresh()->binding)->toBe($legacy);
+        // Rows briefly persisted after the trailing origin field was introduced stay readable too.
+        $postOrigin = hash('sha256', json_encode([$order, $invoice->id, $invoice->reference, $invoice->issued_on->toDateString(),
+            $application->draft_fingerprint, $frozen->id, $application->id, json_decode((string) $application->policy_evidence, true)], JSON_THROW_ON_ERROR));
+        $binding->forceFill(['binding' => $postOrigin])->save();
+        expect(app(OrderBilling::class)->find($org->id, $order->orderId)?->remaining)->toBe('1126.0000');
+        expect($binding->refresh()->binding)->toBe($postOrigin);
+        // A changed immutable commercial fact must fail both historical shapes.
+        DB::table('sales_order_lines')->where('organization_id', $org->id)->where('id', $order->lineId)->update(['terms_en' => 'Tampered synthetic terms']);
+        expect(app(OrderBilling::class)->find($org->id, $order->orderId))->toBeNull();
     }
 }

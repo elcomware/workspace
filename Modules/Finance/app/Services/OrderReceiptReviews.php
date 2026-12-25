@@ -44,7 +44,7 @@ final class OrderReceiptReviews
             $order = $this->orders->find($org->id, $orderId);
             $payer = trim($payer);
             $evidence = trim($evidence);
-            if ($billing === null || $order === null || $order->fulfilment !== 'service' || $billing->state !== 'collectible'
+            if ($billing === null || $order === null || $order->origin !== 'fixed_request' || $order->fulfilment !== 'service' || $billing->state !== 'collectible'
                 || OrderReceiptReview::query()->where('organization_id', $org->id)->where('order_id', $orderId)->where('status', 'approved')->count() >= 100
                 || ! preg_match("/^[\\p{L}\\p{N}\\p{M} .,&’'()\\-]{2,120}$/uD", $payer)
                 || ! preg_match('/^[a-zA-Z0-9_ .:()\\/-]{3,160}$/D', $evidence)) {

@@ -34,7 +34,7 @@ it('uses the explicit public route language and sends only its public interface 
         ->assertJsonPath('props.translations.View :role and apply', 'Voir le poste :role et postuler')
         ->assertJsonPath('props.translations.Privacy & cookies', 'Confidentialité et cookies')
         ->assertJsonMissingPath('props.translations.Trial balance');
-    expect($public->json('props.translations'))->toHaveCount(749)
+    expect($public->json('props.translations'))->toHaveCount(770)
         ->and($public->json('props.translations')['Attach this plan to my brief'])->toBe('Joindre ce plan à ma demande')
         ->and($public->json('props.translations')['Please shorten your answers.'])->toBe('Raccourcissez vos réponses.');
     $key = collect($public->json('onceProps', []))->search(fn ($meta) => $meta['prop'] === 'translations');
@@ -108,7 +108,20 @@ REGEX, $source, $matches, PREG_SET_ORDER);
         }
     }
     $keys = array_values(array_unique($keys));
-    expect($keys)->toHaveCount(74);
+    expect($keys)->toHaveCount(77);
+    foreach (['en', 'fr'] as $locale) {
+        expect(array_diff($keys, array_keys(PublicSiteTranslations::forLocale($locale))))->toBe([]);
+    }
+});
+
+it('covers the reviewed fixed service request interface in both public languages', function () {
+    $source = file_get_contents(base_path('resources/js/pages/site/offer-request.tsx'));
+    expect($source)->toContain('useT()')->not->toContain('const t = (en:');
+    preg_match_all(<<<'REGEX'
+/\bt\(\s*(['"])((?:\\.|(?!\1).)*?)\1\s*,?\s*\)/s
+REGEX, $source, $matches, PREG_SET_ORDER);
+    $keys = array_values(array_unique(array_column($matches, 2)));
+    expect($keys)->toHaveCount(27);
     foreach (['en', 'fr'] as $locale) {
         expect(array_diff($keys, array_keys(PublicSiteTranslations::forLocale($locale))))->toBe([]);
     }
